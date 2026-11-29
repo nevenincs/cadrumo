@@ -63,6 +63,8 @@ def test_runtime_machine_secret_inventory_remains_leaf_only_and_scope_disjoint()
         "config.profile.automation.create",
         "config.profile.automation.change",
         "config.auth.certificate.secret.set",
+        "config.auth.credential.set",
+        "config.auth.apoderado.configure",
     }
     assert required_owners == {node.spec.result_schema.identity for node in adopters}
     for node in adopters:

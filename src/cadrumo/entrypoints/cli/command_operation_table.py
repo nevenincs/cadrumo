@@ -7,8 +7,10 @@ submits or sends, changes, write it again with::
     python -m dev.operation_contract_manifest.command_operation_derivation --connection-requests
 
 Each row pairs one executable command with one operation its handler can
-submit. The command is spelled by its operator path without the executable's
-own name, so the root callback has the empty path. A command that submits
+submit. ``aeat`` commands and ``cadrumo-runtime`` commands have separate rows,
+and an operation has no command only when neither executable submits it. The
+command is spelled by its operator path without the executable's own name, so
+the root callback of each executable has the empty path. A command that submits
 nothing has one row whose operation is ``None``: that it submits nothing is
 recorded, not left out. A group's rows describe the group's own callback and
 not the commands below it.
@@ -480,28 +482,61 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("config", "storage", "reclaim"), None),
     (("config", "storage", "view"), None),
 )
-"""One row for each executable command and each operation it can submit."""
+"""One row for each executable ``aeat`` command and each operation it can submit."""
+
+AUTHENTICATION_COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = (
+    ((), None),
+    (("config", "activity"), None),
+    (("config", "auth", "apoderado", "check"), "auth.apoderado.check"),
+    (("config", "auth", "apoderado", "clear"), "auth.apoderado.clear"),
+    (("config", "auth", "apoderado", "configure"), "auth.apoderado.configure"),
+    (("config", "auth", "apoderado", "scopes", "list"), None),
+    (("config", "auth", "apoderado", "status"), "auth.apoderado.status"),
+    (("config", "auth", "certificate", "check"), "auth.certificate.source.check"),
+    (("config", "auth", "certificate", "list"), "auth.certificate.source.list"),
+    (("config", "auth", "certificate", "register"), "auth.certificate.source.register"),
+    (("config", "auth", "certificate", "remove"), "auth.certificate.source.remove"),
+    (("config", "auth", "certificate", "secret", "remove"), "auth.certificate.secret.remove"),
+    (("config", "auth", "certificate", "secret", "set"), "auth.certificate.secret.set"),
+    (("config", "auth", "certificate", "select"), "auth.certificate.source.select"),
+    (("config", "auth", "configure"), "auth.provider.configure"),
+    (("config", "auth", "credential", "set"), "auth.credential.save"),
+    (("config", "auth", "diagnostics", "list"), "auth.local-read"),
+    (("config", "auth", "diagnostics", "report"), "auth.diagnostics.phone-state-report"),
+    (("config", "auth", "diagnostics", "view"), "auth.local-read"),
+    (("config", "auth", "login"), "auth.session.acquire"),
+    (("config", "auth", "logout"), "auth.session.logout"),
+    (("config", "auth", "providers"), None),
+    (("config", "auth", "reset"), "auth.session.reset"),
+    (("config", "auth", "status"), "auth.local-read"),
+    (("config", "auth", "test"), "auth.local-read"),
+    (("config", "google", "login"), "config.google.login"),
+    (("config", "google", "logout"), "config.google.logout"),
+    (("config", "google", "status"), "config.google.status"),
+    (("config", "passphrase", "change"), "auth.profile.passphrase-rotate"),
+    (("config", "passphrase", "reset"), None),
+    (("config", "profile", "automation", "approve"), "user-profile.automation-approve"),
+    (("config", "profile", "automation", "approve"), "user-profile.automation-inventory"),
+    (("config", "profile", "automation", "change"), None),
+    (("config", "profile", "automation", "create"), None),
+    (("config", "profile", "automation", "decline"), "user-profile.automation-decline"),
+    (("config", "profile", "automation", "decline"), "user-profile.automation-inventory"),
+    (("config", "profile", "automation", "deny"), None),
+    (("config", "profile", "automation", "disclosures"), "user-profile.automation-inventory"),
+    (("config", "profile", "automation", "inspect"), "user-profile.automation-inventory"),
+    (("config", "profile", "automation", "list"), "user-profile.automation-inventory"),
+    (("config", "profile", "disclosures"), None),
+    (("config", "profile", "lock"), None),
+    (("config", "profile", "recovery", "disable"), None),
+    (("config", "profile", "recovery", "enable"), None),
+    (("config", "profile", "recovery", "status"), "user-profile.recovery.status"),
+    (("config", "profile", "resume"), None),
+    (("config", "profile", "sessions"), None),
+    (("config", "sign-in-status"), None),
+)
+"""One row for each executable ``cadrumo-runtime`` command and each operation it can submit."""
 
 OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
-    "auth.apoderado.check",
-    "auth.apoderado.clear",
-    "auth.apoderado.configure",
-    "auth.apoderado.status",
-    "auth.certificate.secret.remove",
-    "auth.certificate.secret.set",
-    "auth.certificate.source.check",
-    "auth.certificate.source.list",
-    "auth.certificate.source.register",
-    "auth.certificate.source.remove",
-    "auth.certificate.source.select",
-    "auth.diagnostics.phone-state-report",
-    "auth.profile.passphrase-rotate",
-    "auth.session.acquire",
-    "auth.session.logout",
-    "auth.session.reset",
-    "config.google.login",
-    "config.google.logout",
-    "config.google.status",
     "diagnostics.connectivity.probe",
     "diagnostics.secure-objects.check",
     "diagnostics.secure-objects.quarantine",
@@ -541,9 +576,6 @@ OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
     "operations.history.list",
     "profile.history.timeline",
     "reference.corpus.search",
-    "user-profile.automation-approve",
-    "user-profile.automation-decline",
-    "user-profile.automation-inventory",
     "user-profile.automation-renew",
     "user-profile.automation-request",
     "user-profile.automation-rotate",
@@ -554,10 +586,9 @@ OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
     "user-profile.imputation-election.set",
     "user-profile.record-groups",
     "user-profile.recovery.revoke",
-    "user-profile.recovery.status",
     "workbench.generation",
 )
-"""Every registered operation no command submits."""
+"""Every registered operation no command of either executable submits."""
 
 COMMAND_CONNECTION_REQUEST_ROWS: Final[tuple[tuple[tuple[str, ...], str], ...]] = (
     (("config", "login"), "human_sign_out"),

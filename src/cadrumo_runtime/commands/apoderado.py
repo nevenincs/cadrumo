@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import typer
+from pydantic import SecretStr
 
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import tr
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.output import activate_subcommand_output_language
 from cadrumo_client.commands.profile_binding import bound_profile_client
+from cadrumo_client.commands.secure_input import MachineSecretPayload
 
 from .presentation import emit_envelope
 from .runtime_auth_apoderado import (
@@ -18,6 +20,16 @@ from .runtime_auth_apoderado import (
     configure_apoderado,
     read_apoderado_status,
 )
+
+
+class ApoderadoConfigureSecrets(MachineSecretPayload):
+    """Strict machine-channel payload for ``apoderado configure``.
+
+    The represented party's NIF is private taxpayer data, so it is never an
+    ``argv`` value that the process table and shell history would keep.
+    """
+
+    represented_nif: SecretStr
 
 
 def apoderado_scopes_list(
@@ -70,29 +82,36 @@ def apoderado_status(
 
 def apoderado_configure(
     ctx: typer.Context,
-    represented_nif: str | None = None,
     scope: list[str] | None = None,
+    secrets_stdin: bool = False,
+    secrets_fd: int | None = None,
     output_language: OutputLanguage | None = None,
 ) -> None:
     """Configure the active profile's apoderado representation.
 
-    When ``--represented-nif`` is supplied the verb configures
-    non-interactively from the flags (the automation and piped-host path).
-    When it is omitted the verb becomes a door hosting the paged apoderado
-    flow: the operator answers the represented-party and scope pages on the
-    best frontend the host supports, and the reviewed answers commit through
-    the same :class:`~cadrumo.application.auth.apoderado_service.ApoderadoService`. Either way
-    the write lands only in the apoderado encrypted namespace -- never as a
+    With ``--secrets-stdin`` or ``--secrets-fd`` the represented NIF arrives as
+    one bounded strict-JSON object and ``--scope`` names the scopes (the
+    automation and piped-host path). Without a channel, ``--scope`` asks for the
+    NIF through a hidden prompt on a real console; with neither, the verb hosts
+    the paged apoderado flow, whose reviewed answers commit through the same
+    :class:`~cadrumo.application.auth.apoderado_service.ApoderadoService`. Either
+    way the write lands only in the apoderado encrypted namespace -- never as a
     profile fact.
     """
     activate_subcommand_output_language(ctx, output_language)
     from cadrumo.application.auth.apoderado_flow import collect_apoderado_flow_answers
     from cadrumo.application.auth.apoderado_service import ApoderadoRepresentedNifInvalidError
     from cadrumo.application.flows.errors import FlowUnsupportedConsoleError
+    from cadrumo_client.commands.secure_input import (
+        prompt_secret_no_echo,
+        read_machine_secret_payload,
+        select_machine_secret_channel,
+    )
 
+    selection = select_machine_secret_channel(secrets_stdin=secrets_stdin, secrets_fd=secrets_fd)
     catalogue = apoderado_catalogue(ctx)
     scope_tokens = tuple(scope or ())
-    if represented_nif is None:
+    if selection is None and not scope_tokens:
         try:
             represented_nif, scope_tokens = collect_apoderado_flow_answers(catalogue)
         except FlowUnsupportedConsoleError as exc:
@@ -107,11 +126,17 @@ def apoderado_configure(
         if not scope_tokens:
             # A late, catalogue-driven refusal must enumerate the accepted
             # scope set, never bare "value required" -- the CLI gate is the
-            # operator's first instructive surface.
+            # operator's first instructive surface. It refuses before the
+            # secret channel is read, so no NIF is consumed for nothing.
             raise CliRefusedBoundaryError(
                 translated_message="cli.config.auth.apoderado.configure.scope_required",
                 context={"codes": ", ".join(sorted(catalogue.code_set()))},
             )
+        if selection is not None:
+            secrets = read_machine_secret_payload(ApoderadoConfigureSecrets, selection=selection)
+            represented_nif = secrets.represented_nif.get_secret_value()
+        else:
+            represented_nif = prompt_secret_no_echo(tr("cli.config.auth.apoderado.configure.represented_nif_prompt"))
 
     try:
         result = configure_apoderado(ctx, represented_nif=represented_nif, scope_tokens=scope_tokens)
@@ -142,10 +167,13 @@ def apoderado_configure(
 
 def apoderado_clear(
     ctx: typer.Context,
+    yes: bool = False,
     output_language: OutputLanguage | None = None,
 ) -> None:
-    """Clear the stored apoderado configuration of the bound profile."""
+    """Clear the stored apoderado configuration of the bound profile, only with ``--yes``."""
     activate_subcommand_output_language(ctx, output_language)
+    if not yes:
+        raise CliRefusedBoundaryError(translated_message="cli.config.auth.apoderado.clear_requires_yes")
     from cadrumo_client.commands.payloads import ApoderadoClearResult
 
     profile_id = bound_profile_client(ctx).profile_id
@@ -174,6 +202,7 @@ def apoderado_check(
 
 
 __all__ = [
+    "ApoderadoConfigureSecrets",
     "apoderado_check",
     "apoderado_clear",
     "apoderado_configure",

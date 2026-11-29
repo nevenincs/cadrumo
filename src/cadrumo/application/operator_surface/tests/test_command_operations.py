@@ -45,14 +45,32 @@ def test_the_join_carries_both_directions_and_keeps_their_empty_cases() -> None:
 
 
 def test_the_join_serializes_to_plain_json_values() -> None:
-    join = join_command_operations(((("app", "ledger", "add"), "ledger.add"),), operations_without_command=())
+    join = join_command_operations(
+        ((("app", "ledger", "add"), "ledger.add"),),
+        operations_without_command=(),
+        authentication_rows=((("config", "auth", "login"), "auth.session.acquire"),),
+    )
 
     assert join.model_dump(mode="json") == {
         "commands": [
             {"cli_path": ["app", "ledger", "add"], "operation_ids": ["ledger.add"], "connection_requests": []}
         ],
-        "operations": [{"operation_id": "ledger.add", "cli_paths": [["app", "ledger", "add"]]}],
+        "operations": [
+            {
+                "operation_id": "auth.session.acquire",
+                "cli_paths": [],
+                "authentication_cli_paths": [["config", "auth", "login"]],
+            },
+            {"operation_id": "ledger.add", "cli_paths": [["app", "ledger", "add"]], "authentication_cli_paths": []},
+        ],
         "connection_requests": [],
+        "authentication_commands": [
+            {
+                "cli_path": ["config", "auth", "login"],
+                "operation_ids": ["auth.session.acquire"],
+                "connection_requests": [],
+            }
+        ],
     }
 
 

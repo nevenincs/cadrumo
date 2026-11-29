@@ -138,6 +138,39 @@ def _leaf(
 
 
 _PROVIDER = _option("provider", ("--provider",), TEXT_VALUE, "cli.config.auth.provider_help")
+_SECRETS_STDIN = _option(
+    "secrets_stdin",
+    ("--secrets-stdin",),
+    FLAG_VALUE,
+    "cli.config.custody.secrets_stdin_help",
+    flag=True,
+    machine_secret_channel=MachineSecretChannelKind.STDIN,
+)
+_SECRETS_FD = _option(
+    "secrets_fd",
+    ("--secrets-fd",),
+    WHOLE_NUMBER_VALUE,
+    "cli.config.custody.secrets_fd_help",
+    machine_secret_channel=MachineSecretChannelKind.FILE_DESCRIPTOR,
+)
+
+
+def _yes(help_key: str) -> OptionSpec:
+    return _option("yes", ("--yes",), FLAG_VALUE, help_key, flag=True)
+
+
+def _single_secret(variant: str, field: str, module: str, model: str) -> MachineSecretSpec:
+    return MachineSecretSpec(
+        (
+            MachineSecretVariantSpec(
+                variant,
+                (MachineSecretFieldSpec(field),),
+                DeferredTarget(module, model, __package__),
+            ),
+        )
+    )
+
+
 _NAME_REGISTER = _option(
     "name", ("--name",), TEXT_VALUE, "cli.config.auth.certificate.register.name_help", required=True
 )
@@ -242,8 +275,31 @@ AUTH_COMMAND_SPECS = (
         (
             _PROVIDER,
             _option("all_providers", ("--all",), FLAG_VALUE, "cli.config.auth.reset_all_help", flag=True),
-            _option("yes", ("--yes",), FLAG_VALUE, "cli.config.auth.reset_yes_help", flag=True),
+            _yes("cli.config.auth.reset_yes_help"),
         ),
+    ),
+    state_free_group_spec("config_auth_credential", "config_auth", "credential", "cli.config.auth.credential.help"),
+    _leaf(
+        "config_auth_credential_set",
+        "config_auth_credential",
+        "set",
+        "cli.config.auth.credential.set_help",
+        "auth",
+        "auth_credential_set",
+        "AuthCredentialSetPayload",
+        ENCRYPTED_WRITE,
+        (
+            _option(
+                "provider",
+                ("--provider",),
+                TEXT_VALUE,
+                "cli.config.auth.credential.set.provider_help",
+                required=True,
+            ),
+            _SECRETS_STDIN,
+            _SECRETS_FD,
+        ),
+        _single_secret("credential", "password", ".auth", "AuthCredentialSetSecrets"),
     ),
     state_free_group_spec("config_auth_diagnostics", "config_auth", "diagnostics", "cli.config.auth.diagnostics.help"),
     _leaf(
@@ -320,14 +376,11 @@ AUTH_COMMAND_SPECS = (
         "ApoderadoConfigureResult",
         ENCRYPTED_WRITE,
         (
-            _option(
-                "represented_nif",
-                ("--represented-nif",),
-                TEXT_VALUE,
-                "cli.config.auth.apoderado.configure.represented_nif_help",
-            ),
             _option("scope", ("--scope",), TEXT_VALUE, "cli.config.auth.apoderado.configure.scope_help", multiple=True),
+            _SECRETS_STDIN,
+            _SECRETS_FD,
         ),
+        _single_secret("apoderado", "represented_nif", ".apoderado", "ApoderadoConfigureSecrets"),
     ),
     _leaf(
         "config_auth_apoderado_clear",
@@ -338,6 +391,7 @@ AUTH_COMMAND_SPECS = (
         "apoderado_clear",
         "ApoderadoClearResult",
         ENCRYPTED_DESTRUCTIVE,
+        (_yes("cli.config.auth.apoderado.clear_yes_help"),),
     ),
     _leaf(
         "config_auth_apoderado_check",
@@ -423,7 +477,10 @@ AUTH_COMMAND_SPECS = (
         "certificate_remove",
         "CertificateSourceMutationPayload",
         ENCRYPTED_DESTRUCTIVE,
-        (_option("name", ("--name",), TEXT_VALUE, "cli.config.auth.certificate.remove.name_help", required=True),),
+        (
+            _option("name", ("--name",), TEXT_VALUE, "cli.config.auth.certificate.remove.name_help", required=True),
+            _yes("cli.config.auth.certificate.remove.yes_help"),
+        ),
     ),
     _leaf(
         "config_auth_certificate_check",
@@ -449,35 +506,10 @@ AUTH_COMMAND_SPECS = (
         ENCRYPTED_WRITE,
         (
             _option("name", ("--name",), TEXT_VALUE, "cli.config.auth.certificate.secret.set.name_help", required=True),
-            _option(
-                "secrets_stdin",
-                ("--secrets-stdin",),
-                FLAG_VALUE,
-                "cli.config.custody.secrets_stdin_help",
-                flag=True,
-                machine_secret_channel=MachineSecretChannelKind.STDIN,
-            ),
-            _option(
-                "secrets_fd",
-                ("--secrets-fd",),
-                WHOLE_NUMBER_VALUE,
-                "cli.config.custody.secrets_fd_help",
-                machine_secret_channel=MachineSecretChannelKind.FILE_DESCRIPTOR,
-            ),
+            _SECRETS_STDIN,
+            _SECRETS_FD,
         ),
-        MachineSecretSpec(
-            (
-                MachineSecretVariantSpec(
-                    "certificate",
-                    (MachineSecretFieldSpec("certificate_passphrase"),),
-                    DeferredTarget(
-                        ".certificate",
-                        "CertificateSecretSetSecrets",
-                        __package__,
-                    ),
-                ),
-            )
-        ),
+        _single_secret("certificate", "certificate_passphrase", ".certificate", "CertificateSecretSetSecrets"),
     ),
     _leaf(
         "config_auth_certificate_secret_remove",
@@ -492,6 +524,7 @@ AUTH_COMMAND_SPECS = (
             _option(
                 "name", ("--name",), TEXT_VALUE, "cli.config.auth.certificate.secret.remove.name_help", required=True
             ),
+            _yes("cli.config.auth.certificate.secret.remove.yes_help"),
         ),
     ),
 )

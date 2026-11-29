@@ -1,5 +1,4 @@
-@setup cadrumo-runtime config auth apoderado configure --represented-nif 00001000B --scope IVA --scope PAGOSF
 @step Show the apoderado configuration recorded for the active profile.
 @result cadrumo-runtime --format json config auth apoderado status
-@expect result.configured == true
+@expect result.configured == false
 @expect exit_code == 0

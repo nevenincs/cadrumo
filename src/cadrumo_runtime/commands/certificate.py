@@ -35,6 +35,7 @@ from pydantic import SecretStr
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.json_contract import Notice, NoticeSeverity
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.output import activate_subcommand_output_language
 from cadrumo_client.commands.secure_input import MachineSecretPayload
 
@@ -147,10 +148,13 @@ def certificate_select(
 def certificate_remove(
     ctx: typer.Context,
     name: str,
+    yes: bool = False,
     output_language: OutputLanguage | None = None,
 ) -> None:
-    """Remove ``name`` from the certificate-source registry. A no-op when ``name`` is not registered."""
+    """Remove ``name`` from the certificate-source registry, only with ``--yes``. A no-op when it is not registered."""
     activate_subcommand_output_language(ctx, output_language)
+    if not yes:
+        raise CliRefusedBoundaryError(translated_message="cli.config.auth.certificate.remove.requires_yes")
     from .runtime_certificate import remove_source
 
     result = remove_source(ctx, name=name)
@@ -304,10 +308,13 @@ def certificate_secret_set(
 def certificate_secret_remove(
     ctx: typer.Context,
     name: str,
+    yes: bool = False,
     output_language: OutputLanguage | None = None,
 ) -> None:
-    """Remove the passphrase bound to the named certificate source. A no-op when unset."""
+    """Remove the passphrase bound to the named certificate source, only with ``--yes``. A no-op when unset."""
     activate_subcommand_output_language(ctx, output_language)
+    if not yes:
+        raise CliRefusedBoundaryError(translated_message="cli.config.auth.certificate.secret.remove.requires_yes")
     from .runtime_certificate import remove_source_passphrase
 
     result = remove_source_passphrase(ctx, name=name)

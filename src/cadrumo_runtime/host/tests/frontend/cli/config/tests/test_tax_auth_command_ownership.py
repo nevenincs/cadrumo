@@ -39,6 +39,8 @@ def test_tax_graph_keeps_direct_auth_entrypoints_and_drops_moved_auth_verbs() ->
             "config_auth_certificate_secret_set",
             "config_auth_certificate_secret_remove",
             "config_auth_configure",
+            "config_auth_credential",
+            "config_auth_credential_set",
             "config_auth_status",
             "config_auth_test",
             "config_auth_login",

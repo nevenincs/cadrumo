@@ -548,6 +548,10 @@ def _config_authentication_section() -> HelpSection:
                 description=tr("cli.operator_surface.help.config.auth_configure"),
             ),
             HelpEntry(
+                command="cadrumo-runtime config auth credential set",
+                description=tr("cli.operator_surface.help.config.credential_set"),
+            ),
+            HelpEntry(
                 command="cadrumo-runtime config auth status",
                 description=tr("cli.operator_surface.help.config.auth_status"),
             ),

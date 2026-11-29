@@ -2494,11 +2494,16 @@ cli:
           zárva). Használd a 'cadrumo-runtime config auth apoderado status' parancsot
           az offline olvasáshoz.
         clear_help: A meghatalmazotti beállítás megszüntetése.
+        clear_requires_yes: A törlés eltávolítja a helyi meghatalmazotti beállítást.
+          A megerősítéshez futtasd újra a --yes kapcsolóval.
+        clear_yes_help: A helyi meghatalmazotti beállítás eltávolításának megerősítése
         configure:
           no_console_hint: 'A meghatalmazás interaktív beállításához konzol szükséges.
             Állítsd be nem interaktív módon: cadrumo-runtime config auth apoderado
-            configure --represented-nif NIF --scope SCOPE.'
+            configure --secrets-stdin --scope SCOPE, és add meg a {"represented_nif":
+            "NIF"} objektumot a szabványos bemeneten.'
           represented_nif_help: A képviselt fél NIF-je.
+          represented_nif_prompt: 'A képviselt fél NIF-je (rejtett bevitel): '
           scope_help: Hatóköri tokenek (ismételhető).
           scope_required: 'Nincs megadva hatókör. Add meg a --scope kapcsolót az alábbiak
             közül eggyel vagy többel: %{codes}.'
@@ -2533,12 +2538,18 @@ cli:
         register_help: Nevesített tanúsítványforrás regisztrálása vagy átirányítása
         remove:
           name_help: Az eltávolítandó regisztrált tanúsítványforrás
+          requires_yes: A tanúsítványforrás eltávolítása törli a regisztrációját.
+            A megerősítéshez futtasd újra a --yes kapcsolóval.
+          yes_help: A tanúsítványforrás eltávolításának megerősítése
         remove_help: Regisztrált tanúsítványforrás eltávolítása
         secret:
           help: A nevesített tanúsítványforráshoz kötött jelszó kezelése
           remove:
             name_help: A regisztrált tanúsítványforrás, amelynek jelszavát el kell
               távolítani
+            requires_yes: A jelmondat eltávolítása törli azt a biztonságos tárolóból.
+              A megerősítéshez futtasd újra a --yes kapcsolóval.
+            yes_help: A tárolt jelmondat eltávolításának megerősítése
           remove_help: Eltávolítja egy regisztrált tanúsítványforráshoz kötött jelszót
           set:
             name_help: A regisztrált tanúsítványforrás, amelyhez a jelszó kapcsolódik
@@ -2549,6 +2560,15 @@ cli:
           name_help: Az aktiválandó regisztrált tanúsítványforrás
         select_help: Az aktív tanúsítványforrás kiválasztása
       configure_help: Az aktív hitelesítési szolgáltató konfigurálása.
+      credential:
+        help: Az AEAT-belépéshez tárolt jelszó kezelése
+        set:
+          password_prompt: 'Jelszó (rejtett bevitel): '
+          password_required: A jelszó üres. Adj meg egy nem üres jelszót.
+          provider_help: 'A szolgáltató, amelynek jelszavát tárolod: clave_permanente
+            vagy certificate'
+        set_help: Tárold el az aktív profilhoz a Cl@ve Permanente jelszót vagy a tanúsítvány
+          jelmondatát
       diagnostics:
         help: Titkosított hitelesítési diagnosztika vizsgálata.
         id_help: Diagnosztikai azonosító.
@@ -4350,6 +4370,7 @@ cli:
         certificate_secret_remove: Eltávolítja a tárolt tanúsítvány-titkot.
         certificate_secret_set: A tanúsítvány titkos kulcsát a biztonságos tárolóba
           menti.
+        credential_set: Tárold el a Cl@ve Permanente jelszót vagy a tanúsítvány jelmondatát.
         diagnostics_logs: A beállított naplóútvonal és a legújabb sorok megjelenítése.
         diagnostics_quarantine: Olvashatatlan biztonságos objektumok karanténba helyezése.
         diagnostics_repair: Helyi konfiguráció és tár állapotának diagnosztikája.

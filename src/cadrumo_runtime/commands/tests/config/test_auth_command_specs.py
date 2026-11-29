@@ -14,12 +14,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
 def test_auth_specs_are_complete_and_resolve_public_targets() -> None:
-    assert len(AUTH_COMMAND_SPECS) == 28
+    assert len(AUTH_COMMAND_SPECS) == 30
     assert len({spec.key for spec in AUTH_COMMAND_SPECS}) == len(AUTH_COMMAND_SPECS)
     assert {spec.token for spec in AUTH_COMMAND_SPECS if spec.parent_key == "config_auth"} == {
         "apoderado",
         "certificate",
         "configure",
+        "credential",
         "diagnostics",
         "login",
         "logout",

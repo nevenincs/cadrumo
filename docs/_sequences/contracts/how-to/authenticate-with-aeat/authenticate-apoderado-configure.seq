@@ -1,4 +1,3 @@
-@step Record who you represent and the scopes that match the grant at AEAT.
-@result cadrumo-runtime --format json config auth apoderado configure --represented-nif 00001000B --scope IVA --scope PAGOSF
-@expect result.catalogue_version == "2026.05.bootstrap"
-@expect exit_code == 0
+@step Record the scopes that match the grant at AEAT, then type the represented NIF at the hidden prompt.
+@static cadrumo-runtime config auth apoderado configure --scope IVA --scope PAGOSF
+@blocked interactive-tty Prompts for the represented NIF without echo; the hermetic runner supplies no secret payload to a leaf command.
