@@ -93,3 +93,65 @@ The status read is the smallest backend addition that removes domain judgement f
 - Stop takes effect after the current step: an in-flight AEAT request finishes first. Adding cooperative cancel to the live captures would need a new decision.
 - Borrador 100 has no capture operation; its area is updated by importing a downloaded PDF and is not part of "Update from AEAT".
 - Four contract changes to existing operations require manifest regeneration and CLI parity checks.
+
+## Amendment 2026-11-29: full pull capability, parity and reviewable one-way sync
+
+Basis: operator ruling 2026-11-29, given to the FILING-SMOKE session on the AEAT-SYNC verified matrix (issue FS-005), and
+approved by the operator in the AEAT-SYNC session the same day ("do not stifle my request. the work is available"). (1) Justificantes and all remote AEAT data must be pullable: every live read the
+backend has is admitted to the desktop and no family is left command-line only. (2) CLI and desktop offer the same sync
+capability, defined by the backend operations, not by per-surface lists. (3) Synchronisation is one way, AEAT to local
+Cadrumo; nothing is sent to AEAT. (4) The operator decides what is synced and, for what was fetched, what is accepted,
+rejected, overwritten or kept, and reviews every proposal before it changes local records.
+
+This amendment reverses four earlier rulings of this record: the rejection of `live.filed-history.pull` for the window;
+"this page fetches no notification document"; "no selection screen"; and "there is no dry run: every read keeps what it
+reads". Borrador 100 is unchanged: the backend has no live read of it (separate issue, separate decision).
+
+Admission. The host's admitted list stays a closed Rust constant tested against the contract manifest, but its membership
+rule changes from case-by-case to complete: every registered operation that reads AEAT, and every local read that renders
+what those operations stored, is admitted. A manifest-driven test fails when a live read exists that the host does not
+admit or that has no CLI command, so parity is enforced from the operations, not from either surface's list. Today that
+adds `live.filed-capture.single`, `live.filed-capture.source`, `live.filed-list`, `live.filed-history.pull`,
+`live.expedientes.capture.single/.bulk`, `live.justificante.capture`, `live.notifications.document.capture`,
+`live.iva-wallet.capture`, `live.iva-wallet.evidence-capture`, and the local reads `live.expedientes.list/show/latest`,
+`live.justificante.list/show`, `live.notifications.list/show`, `live.notifications.document.view/history`,
+`live.iva-wallet.history`, `live.verify.list/view/latest`. Submission paths stay excluded by the existing access gate. The
+TUI follows only while it exists; it is being removed.
+
+Selection. Before a run the person chooses families, years, modelos and periods from a scope the backend serves (years
+from the support envelope, modelos and periods from discovery and the registry, the IVA wallet target period from a
+backend rule); the window computes none of them. "Update from AEAT" with no choice keeps today's full default.
+`live.filed-history.pull` is offered as the one-step whole-history alternative, uncancellable, with partial outcome; the
+per-item queue remains the default because it has stop points. Notification documents are fetched only for notifications
+AEAT already shows as read; the backend refuses an unread one before any request, so a pull never counts as receiving a
+notification. An identity check AEAT does not serve for the profile's sign-in method (NIF-IVA without a certificate) is
+served as unavailable for that reason and skipped, not run and failed.
+
+Review. Fetched observations become a reviewable proposal against current local state (new, identical, differs,
+conflicts with a local value) before they change canonical local facts. For each item the person accepts, rejects,
+overwrites local or keeps local; the decision is recorded, and the fetched evidence (hash, source, time) is kept either
+way. The mechanism is one shared backend mechanism for every family, decided in its own record after a design reviewed by
+FILING-SMOKE; it builds on the census prepare/preview/review pattern, the captures' dry runs and the registered-operation
+review interaction. Until it lands, an admitted capture keeps its current semantics, and the lane's matrix lists every
+capture that writes straight to local custody without review.
+
+AEAT sign-in from the agent (issue FS-019, operator ruling 2026-11-29: "User signing in cadrumo means the session is
+available. The AEAT configuration and signing is the user's own and authenticates AEAT. It isn't a separate signing.
+Agents isn't even available unless the user has signed in to a profile in Cadrumo."). The person's Cadrumo sign-in is
+the authority; the agent exists only inside it. The profile's AEAT access and AEAT session are the person's own, acquired
+with the person's configured method, and acquiring that session is not an authentication of the agent. The agent may
+therefore start AEAT session acquisition (`auth.session.acquire`) inside the signed-in profile, and every frontend shows
+its progress; a Cl@ve Movil approval still happens on the person's phone. Secrets stay out of the agent's path: the agent
+never reads or supplies a password, numero de soporte or certificate passphrase, so `auth.credential.save` and the entry
+of those facts stay in the person's protected access editor. The `auth.local-read` setup handoff names the next step
+from backend facts: the access editor (`profile/aeat-access`) while a sign-in requirement is missing, AEAT sign-in once
+access is complete but the profile holds no valid AEAT session (read locally, without contacting AEAT), nothing once a
+valid session exists. This amends the ruling "the page has no sign-in step" only so far as the page and the agent may
+start a sign-in without a run.
+
+Outcomes. Each item and area settles to a closed set served by the host from its outcome table: brought, partial,
+nothing found, refused, unavailable, failed (with reason) and unknown. Unknown is still never retried automatically.
+
+Unchanged: reads only; no operation id, path, third-party tax number, certificate or snapshot identifier, or error code
+reaches the window; the host keeps notification and declaration identifiers to address per-row requests; all sync logic,
+staleness, scope and classification stay in the backend.
