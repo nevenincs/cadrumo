@@ -46,6 +46,7 @@ import { AeatSyncFlow } from "./AeatSyncFlow";
 import { AeatSyncRunView } from "./AeatSyncProgress";
 import { BorradorImport } from "./BorradorImport";
 import { Results } from "./Results";
+import { UpdateChoice, type AeatSyncChoice } from "./UpdateChoice";
 
 // An icon and a token colour for each standing, so the state reads at a glance.
 const STATE_LOOK: Record<AeatSyncState, { icon: IconName; tone: string }> = {
@@ -177,12 +178,17 @@ export const AeatSyncPage = memo(function AeatSyncPage({
   // A paused update the person chose to leave for now.
   const [parked, setParked] = useState(false);
   // An update asked for and waiting for the person's word, since starting
-  // it signs in to the AEAT and reads from it.
+  // it signs in to the AEAT and reads from it. "Update from AEAT" first lets
+  // the person choose what to bring.
   const [asking, setAsking] = useState<{
     areas: AeatSyncAreaId[];
     title: string;
+    choose: boolean;
   } | null>(null);
-  const wanted = useRef<AeatSyncAreaId[]>([]);
+  const wanted = useRef<AeatSyncChoice>({
+    kind: "queue",
+    request: { areas: [] },
+  });
   const preparing = useRef(false);
   const { refresh } = status;
   const profile = status.data?.profile_id;
@@ -206,22 +212,19 @@ export const AeatSyncPage = memo(function AeatSyncPage({
   if (connected && going && !parked && stage.kind === "overview")
     setStage({ kind: "update" });
   const request = useCallback(
-    async (areas: AeatSyncAreaId[]) => {
+    async (choice: AeatSyncChoice) => {
       if (profile === undefined) return;
-      await port.start(profile, {
-        areas: areas.filter(
-          (area): area is AeatSyncBringArea => area !== "borrador",
-        ),
-      });
+      if (choice.kind === "whole") await port.startWholeHistory(profile);
+      else await port.start(profile, choice.request);
     },
     [port, profile],
   );
   const start = useCallback(
-    async (areas: AeatSyncAreaId[]) => {
+    async (choice: AeatSyncChoice) => {
       if (profile === undefined || runUncertain || going) return;
       setFailure(null);
       if (connected) {
-        wanted.current = areas;
+        wanted.current = choice;
         preparing.current = true;
         setParked(false);
         setStage({ kind: "before" });
@@ -229,7 +232,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
       }
       setStarting(true);
       try {
-        await request(areas);
+        await request(choice);
       } catch (error) {
         setFailure(aeatSyncFailure(error) === "unknown" ? "unknown" : "failed");
       } finally {
@@ -279,7 +282,8 @@ export const AeatSyncPage = memo(function AeatSyncPage({
   const rows = AEAT_SYNC_AREAS.map((id) => ({ id, area: served.get(id) }));
   const bringable = (status.data?.areas ?? [])
     .filter((area) => area.update === "bring")
-    .map((area) => area.area);
+    .map((area) => area.area)
+    .filter((area): area is AeatSyncBringArea => area !== "borrador");
 
   const title = t("desktop.aeat_sync.title");
   // The page's one action sits in the header, so it stays in view while the
@@ -395,6 +399,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
             setAsking({
               areas: bringable,
               title: t("desktop.aeat_sync.bring_all"),
+              choose: true,
             })
           }
         >
@@ -478,6 +483,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
                               title: t("desktop.aeat_sync.update_area", {
                                 area: name,
                               }),
+                              choose: false,
                             })
                           }
                         >
@@ -543,28 +549,46 @@ export const AeatSyncPage = memo(function AeatSyncPage({
         }}
       >
         <DialogContent closeLabel={t("desktop.aeat_sync.before.cancel")}>
-          <DialogHeader>
-            <DialogTitle>{asking?.title}</DialogTitle>
-            <DialogDescription>
-              {t("desktop.aeat_sync.confirm")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAsking(null)}>
-              {t("desktop.aeat_sync.before.cancel")}
-            </Button>
-            <Button
-              className="aeat-sync-confirm"
-              onClick={() => {
-                const areas = asking?.areas ?? [];
+          {asking?.choose && profile !== undefined ? (
+            <UpdateChoice
+              port={port}
+              profile={profile}
+              offered={bringable}
+              title={asking.title}
+              onCancel={() => setAsking(null)}
+              onChoose={(choice) => {
                 setAsking(null);
-                void start(areas);
+                void start(choice);
               }}
-            >
-              <Icon name="sync" size="xs" />
-              {t("desktop.aeat_sync.update")}
-            </Button>
-          </DialogFooter>
+            />
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>{asking?.title}</DialogTitle>
+                <DialogDescription>
+                  {t("desktop.aeat_sync.confirm")}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setAsking(null)}>
+                  {t("desktop.aeat_sync.before.cancel")}
+                </Button>
+                <Button
+                  className="aeat-sync-confirm"
+                  onClick={() => {
+                    const areas = (asking?.areas ?? []).filter(
+                      (area): area is AeatSyncBringArea => area !== "borrador",
+                    );
+                    setAsking(null);
+                    void start({ kind: "queue", request: { areas } });
+                  }}
+                >
+                  <Icon name="sync" size="xs" />
+                  {t("desktop.aeat_sync.update")}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </section>

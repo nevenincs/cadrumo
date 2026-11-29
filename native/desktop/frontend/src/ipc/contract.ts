@@ -415,14 +415,29 @@ export interface HostCommands {
   aeat_sync_observe: { args: { updates: Channel<null> }; result: number };
   aeat_sync_unobserve: { args: { subscription: number }; result: null };
   /** Asks the host to bring the named areas, each over every year the
-   * backend serves; while a run still goes on, the request reattaches to it.
-   * A rejection carries `{ code }`: `unknown` means the request was
-   * submitted and its outcome was not confirmed, and it is never retried. */
+   * backend serves unless the request names the years and modelos of filed
+   * declarations by the keys `aeat_sync_scope` served; while a run still
+   * goes on, the request reattaches to it. A rejection carries `{ code }`:
+   * `unknown` means the request was submitted and its outcome was not
+   * confirmed, and it is never retried. */
   aeat_sync_start: {
     args: {
       profile: string;
       request: import("../shell/aeatSync").AeatSyncStart;
     };
+    result: null;
+  };
+  /** What the person may choose before an update, read from the status the
+   * backend serves, with keys the host minted; no network. */
+  aeat_sync_scope: {
+    args: { profile: string };
+    result: import("../shell/aeatSync").AeatSyncScope;
+  };
+  /** Brings the whole filed history, the VAT balance and the notifications
+   * in one step, which cannot be stopped once started. Refused with `busy`
+   * while an update goes on. */
+  aeat_sync_whole_history: {
+    args: { profile: string };
     result: null;
   };
   /** What the last reads came to, per kind of data, with the filed

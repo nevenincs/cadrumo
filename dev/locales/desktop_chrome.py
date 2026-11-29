@@ -100,7 +100,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "expedientes.name",
         ),
         "desktop.aeat_sync.attempt.": ("failed", "nothing_found", "unknown"),
-        "desktop.aeat_sync.part.": ("nif_iva", "tgvi", "list", "document", "history", "wallet"),
+        "desktop.aeat_sync.part.": ("nif_iva", "tgvi", "list", "document", "history", "wallet", "whole_history"),
         "desktop.aeat_sync.progress.": (
             "title",
             "running",
@@ -111,6 +111,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "done_problems",
             "stop",
             "stop_hint",
+            "no_stop_hint",
             "paused",
             "resume",
             "waiting",
@@ -120,6 +121,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "outcome.failed",
             "outcome.unknown",
             "outcome.not_available",
+            "outcome.partial",
             "reason.session_ended",
             "reason.no_access",
             "reason.unavailable",
@@ -189,6 +191,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "other",
             "sign_in_method",
             "no_period",
+            "partly",
         ),
         "desktop.aeat_sync.results.register_count.": ("one", "other"),
         "desktop.startup.": (

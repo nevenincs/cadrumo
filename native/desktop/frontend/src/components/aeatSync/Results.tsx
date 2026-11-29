@@ -57,6 +57,8 @@ function news(t: Translate, result: AeatSyncResult): string[] {
 /** How the last update of the area ended, in a sentence. */
 function ending(t: Translate, result: AeatSyncResult): string {
   switch (result.outcome) {
+    case "partial":
+      return t("desktop.aeat_sync.results.partly");
     case "failed":
       return t(
         result.failed.length > 0 && news(t, result).length > 0

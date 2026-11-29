@@ -13,6 +13,7 @@ mod borrador;
 pub(crate) mod outcome;
 mod rows;
 mod run;
+mod scope;
 
 use super::picked_files::Purpose;
 use super::relay::{self, Failure, Result, lock, protocol};
@@ -30,6 +31,8 @@ use tauri::{State, ipc::Channel};
 
 /// The most areas one request may name.
 const SELECTION_LIMIT: usize = 64;
+/// The most years, or forms, one choice of filed declarations may name.
+const CHOICE_LIMIT: usize = 256;
 /// A modelo number: short, ASCII and alphanumeric.
 const FORM_LENGTH: std::ops::RangeInclusive<usize> = 1..=5;
 /// The most served years one reply carries.
@@ -48,21 +51,50 @@ const BORRADOR_PERIOD: &str = "0A";
 const BORRADOR_KINDS: &str = "PDF";
 
 /// The areas the window asks to bring: every one for "Update from AEAT", one
-/// for an area's own update. Each reads every year the backend serves.
+/// for an area's own update, or those the person chose. Without `filed` the
+/// filed declarations read every year and form the discovery finds.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Selection {
     areas: Vec<Area>,
+    #[serde(default)]
+    filed: Option<FiledSelection>,
 }
 
-/// A request the host accepts: its areas in run order, once each, and every
-/// definition they submit on the closed list.
+/// The years and forms of filed declarations the person chose, by the keys
+/// the host served them under; never a year or form the window wrote.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FiledSelection {
+    years: Vec<String>,
+    forms: Vec<String>,
+}
+
+/// A request the host accepts: its areas in run order, once each, every
+/// definition they submit on the closed list, and the filed declarations'
+/// years and forms where the person chose them.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Plan {
     pub(crate) areas: Vec<Area>,
+    pub(crate) filed: Option<scope::Chosen>,
+    /// The whole history in one operation instead of the queue.
+    pub(crate) whole_history: bool,
+}
+impl Plan {
+    /// The whole filed history, VAT balance and notifications in one step.
+    pub(crate) fn whole_history() -> Self {
+        Self {
+            areas: vec![Area::Filed],
+            filed: None,
+            whole_history: true,
+        }
+    }
 }
 impl Selection {
-    pub(crate) fn admit(self) -> Result<Plan> {
+    /// The plan of this request for the session `identity`. Once a scope was
+    /// served to the session, only its areas may be named, and a choice of
+    /// years and forms must name them by the keys of the latest one.
+    pub(crate) fn admit(self, book: &scope::Book, identity: &Value) -> Result<Plan> {
         if self.areas.len() > SELECTION_LIMIT {
             return Err(invalid());
         }
@@ -77,7 +109,30 @@ impl Selection {
         if areas.is_empty() || !closed {
             return Err(invalid());
         }
-        Ok(Plan { areas })
+        let latest = book.latest(identity);
+        if latest.is_some_and(|served| areas.iter().any(|area| !served.areas.contains(area))) {
+            return Err(invalid());
+        }
+        let filed = match self.filed {
+            None => None,
+            Some(choice) => {
+                if !areas.contains(&Area::Filed)
+                    || choice.years.len() > CHOICE_LIMIT
+                    || choice.forms.len() > CHOICE_LIMIT
+                {
+                    return Err(invalid());
+                }
+                Some(
+                    book.resolve(identity, &choice.years, &choice.forms)
+                        .ok_or_else(invalid)?,
+                )
+            }
+        };
+        Ok(Plan {
+            areas,
+            filed,
+            whole_history: false,
+        })
     }
 }
 
@@ -121,6 +176,9 @@ pub(crate) struct SyncHost {
     sign_in: Mutex<Option<Arc<tokio::sync::Notify>>>,
     /// The filed rows the window was served, by the keys the host minted.
     rows: Mutex<rows::Book>,
+    /// The scopes the window was served to choose from, by the keys the
+    /// host minted.
+    scope: Mutex<scope::Book>,
 }
 impl Default for SyncHost {
     fn default() -> Self {
@@ -130,6 +188,7 @@ impl Default for SyncHost {
             changes: tokio::sync::watch::Sender::new(0),
             sign_in: Mutex::new(None),
             rows: Mutex::new(rows::Book::default()),
+            scope: Mutex::new(scope::Book::default()),
         }
     }
 }
@@ -147,6 +206,7 @@ impl SyncHost {
             waiting.notify_one();
         }
         lock(&self.rows).clear();
+        lock(&self.scope).clear();
     }
     /// The run of the session `identity` names. A run of another session is
     /// discarded: its person signed out or switched profile.
@@ -470,7 +530,9 @@ fn documents_to_bring(status: &Value) -> Option<Vec<String>> {
         .map(|entry| {
             entry["certificado_id"]
                 .as_str()
-                .filter(|id| (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric()))
+                .filter(|id| {
+                    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
+                })
                 .map(str::to_owned)
         })
         .collect()
@@ -546,6 +608,7 @@ impl run::Driver for RelayDriver {
                     "year_to": year, "modelos": forms});
                 self.capture("live.filed-capture.bulk", payload).await.0
             }
+            Step::History => self.capture(admitted::WHOLE_HISTORY, profile).await.0,
         }
     }
     async fn current(&self) -> bool {
@@ -879,16 +942,51 @@ pub async fn aeat_sync_start(
     profile: String,
     request: Value,
 ) -> Result<()> {
-    let plan = serde_json::from_value::<Selection>(request)
-        .map_err(|_| invalid())?
-        .admit()?;
+    let selection = serde_json::from_value::<Selection>(request).map_err(|_| invalid())?;
     let person = held(&host, &profile).await?;
     let identity = relay::identity(&person).await?;
     let sync = host.aeat_sync();
+    let plan = selection.admit(&lock(&sync.scope), &identity)?;
     if let Some(fresh) = sync.begin(&identity, &plan) {
         sync.drive(&host, person, profile, identity, &fresh);
         sync.changed();
     }
+    Ok(())
+}
+
+/// What the person may choose before a run, as the status read serves it:
+/// the areas a run reads from AEAT, and the years and forms of filed
+/// declarations under keys the host minted. It reaches no network.
+#[tauri::command]
+pub async fn aeat_sync_scope(
+    host: State<'_, Arc<ProfileHost>>,
+    profile: String,
+) -> Result<scope::Scope> {
+    let person = held(&host, &profile).await?;
+    let identity = relay::identity(&person).await?;
+    let result = read_status(&host, &person, &profile).await?;
+    let served = scope::served(&result).ok_or_else(protocol)?;
+    lock(&host.aeat_sync().scope)
+        .publish(&identity, served)
+        .ok_or_else(|| bare("unavailable"))
+}
+
+/// Brings the whole filed history, VAT balance and notifications in one
+/// operation. It has no stop point: once started it runs to its end. Refused
+/// as busy while a run of the session still moves.
+#[tauri::command]
+pub async fn aeat_sync_whole_history(
+    host: State<'_, Arc<ProfileHost>>,
+    profile: String,
+) -> Result<()> {
+    let person = held(&host, &profile).await?;
+    let identity = relay::identity(&person).await?;
+    let sync = host.aeat_sync();
+    let fresh = sync
+        .begin(&identity, &Plan::whole_history())
+        .ok_or_else(|| bare("busy"))?;
+    sync.drive(&host, person, profile, identity, &fresh);
+    sync.changed();
     Ok(())
 }
 
@@ -1136,14 +1234,19 @@ fn filed_row(row: &Value) -> Result<FiledRow> {
         Value::Null => Vec::new(),
         Value::Array(reads) if reads.len() <= RowAction::ALL.len() => reads
             .iter()
-            .map(|read| read.as_str().and_then(RowAction::served).ok_or_else(protocol))
+            .map(|read| {
+                read.as_str()
+                    .and_then(RowAction::served)
+                    .ok_or_else(protocol)
+            })
             .collect::<Result<Vec<_>>>()?,
         _ => return Err(protocol()),
     };
     let read_period = match &row["read_period"] {
         Value::Null => None,
         Value::String(token)
-            if (1..=8).contains(&token.len()) && token.bytes().all(|b| b.is_ascii_alphanumeric()) =>
+            if (1..=8).contains(&token.len())
+                && token.bytes().all(|b| b.is_ascii_alphanumeric()) =>
         {
             Some(token.clone())
         }
@@ -1209,7 +1312,10 @@ fn filed_rows(result: &Value) -> Result<Vec<FiledRow>> {
 }
 
 /// The settled parts whose outcome `pick` reads a reason from.
-fn parts(settled: &[(&run::Item, Outcome)], pick: impl Fn(Outcome) -> Option<Reason>) -> Vec<FailedPart> {
+fn parts(
+    settled: &[(&run::Item, Outcome)],
+    pick: impl Fn(Outcome) -> Option<Reason>,
+) -> Vec<FailedPart> {
     settled
         .iter()
         .filter_map(|(item, outcome)| {
@@ -1267,6 +1373,7 @@ fn results_reply(run: Option<&Run>, status: Status, filed: Vec<FiledRow>) -> Res
                 changed_count: total.changed,
                 failed: parts(&settled, |outcome| match outcome {
                     Outcome::Failed(reason) => Some(reason),
+                    Outcome::Partial => Some(Reason::Partly),
                     _ => None,
                 }),
                 not_available: parts(&settled, |outcome| match outcome {
@@ -1615,6 +1722,8 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         aeat_sync_sign_in,
         aeat_sync_sign_in_cancel,
         aeat_sync_start,
+        aeat_sync_scope,
+        aeat_sync_whole_history,
         aeat_sync_progress,
         aeat_sync_observe,
         aeat_sync_unobserve,

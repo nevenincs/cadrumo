@@ -2,7 +2,8 @@
 //! held by the profile host so it survives page navigation and reattaches on a
 //! repeat start. Items run one at a time in the fixed area order; a stop lets
 //! the item in flight settle and starts nothing further, and an ended AEAT
-//! session pauses the run at that item until the person signs in again.
+//! session pauses the run at that item until the person signs in again. The
+//! whole history in one step is a run of one item that cannot be stopped.
 //!
 //! The run keeps item addresses and closed states only. Which operation an
 //! item submits, and how its settlement reads, belong to the driver.
@@ -38,6 +39,9 @@ pub(crate) enum Step {
         year: u16,
         forms: Vec<String>,
     },
+    /// The whole filed history, VAT balance and notifications in one
+    /// operation, with no stop point inside it.
+    History,
 }
 
 /// How an item settled, with what the driver read beside its outcome.
@@ -70,6 +74,7 @@ pub(crate) enum ItemState {
     Waiting,
     Running,
     Brought,
+    Partial,
     NothingFound,
     Failed,
     NotAvailable,
@@ -88,6 +93,8 @@ pub(crate) enum Part {
     Document,
     History,
     Wallet,
+    /// The whole history in one step.
+    WholeHistory,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -134,6 +141,7 @@ impl Item {
     pub(crate) fn outcome(&self) -> Option<Outcome> {
         Some(match self.state {
             ItemState::Brought => Outcome::Brought,
+            ItemState::Partial => Outcome::Partial,
             ItemState::NothingFound => Outcome::NothingFound,
             ItemState::Failed => Outcome::Failed(self.reason.unwrap_or(Reason::Other)),
             ItemState::NotAvailable => {
@@ -193,6 +201,9 @@ pub(crate) struct AreaView {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Snapshot {
     pub(crate) state: RunState,
+    /// False for the whole history in one step, which runs to its end once
+    /// started.
+    pub(crate) stoppable: bool,
     pub(crate) areas: Vec<AreaView>,
 }
 
@@ -216,6 +227,11 @@ pub(crate) struct Run {
     /// Whether a driver loop is following the queue.
     driving: bool,
     next_id: u32,
+    /// The years and forms of filed declarations the person chose; none
+    /// reads every year and form the discovery finds.
+    filed: Option<super::scope::Chosen>,
+    /// False for a run of one operation that has no stop point.
+    stoppable: bool,
 }
 
 impl Run {
@@ -225,12 +241,27 @@ impl Run {
             areas: Vec::new(),
             driving: false,
             next_id: 0,
+            filed: plan.filed.clone(),
+            stoppable: !plan.whole_history,
         };
+        if plan.whole_history {
+            let mut item = run.item(None, Step::History, ItemState::Waiting, false);
+            item.part = Some(Part::WholeHistory);
+            run.areas.push(AreaRun {
+                area: Area::Filed,
+                items: vec![item],
+            });
+            return run;
+        }
         for &area in &plan.areas {
             let steps: Vec<(Step, Option<Part>, bool)> = match area {
                 Area::Census => vec![(Step::Census, None, false)],
                 Area::Identity => vec![
-                    (Step::Verify("live.verify.nif-iva"), Some(Part::NifIva), false),
+                    (
+                        Step::Verify("live.verify.nif-iva"),
+                        Some(Part::NifIva),
+                        false,
+                    ),
                     (Step::Verify("live.verify.tgvi"), Some(Part::Tgvi), false),
                 ],
                 Area::Notifications => vec![(Step::Notifications, Some(Part::List), false)],
@@ -273,6 +304,7 @@ impl Run {
     pub(crate) fn snapshot(&self) -> Snapshot {
         Snapshot {
             state: self.state,
+            stoppable: self.stoppable,
             areas: self
                 .areas
                 .iter()
@@ -393,9 +425,17 @@ impl Run {
         let pause = session_ended || outcome == Outcome::Failed(Reason::SessionEnded);
         match (&item.step, outcome, discovered) {
             (Step::Discover, Outcome::Brought | Outcome::NothingFound, Some(found)) => {
+                let chosen = self.filed.as_ref();
                 let parts = found
                     .into_iter()
-                    .map(|(year, forms)| (year, forms.into_iter().collect()))
+                    .filter(|(year, _)| chosen.is_none_or(|choice| choice.years.contains(year)))
+                    .map(|(year, forms)| {
+                        let forms = forms
+                            .into_iter()
+                            .filter(|form| chosen.is_none_or(|choice| choice.forms.contains(form)))
+                            .collect();
+                        (year, forms)
+                    })
                     .collect();
                 fresh = Some((index, parts));
             }
@@ -405,6 +445,7 @@ impl Run {
                 item.review_pending = review_pending;
                 let (state, reason) = match outcome {
                     Outcome::Brought => (ItemState::Brought, None),
+                    Outcome::Partial => (ItemState::Partial, None),
                     Outcome::NothingFound => (ItemState::NothingFound, None),
                     Outcome::Failed(reason) => (ItemState::Failed, Some(reason)),
                     Outcome::NotAvailable(reason) => (ItemState::NotAvailable, Some(reason)),
@@ -457,8 +498,12 @@ impl Run {
     }
 
     /// Asks the run to stop after the item in flight. A run no driver follows
-    /// stops at once.
+    /// stops at once; one that has no stop point runs to its end, and stops
+    /// only while it is paused with nothing in flight.
     pub(crate) fn stop(&mut self) {
+        if !self.stoppable && self.state != RunState::Paused {
+            return;
+        }
         match self.state {
             RunState::Running if self.driving => self.state = RunState::Stopping,
             RunState::Running | RunState::Paused => {
@@ -512,7 +557,7 @@ impl Run {
         let again = |i: &Item| {
             matches!(
                 i.state,
-                ItemState::Failed | ItemState::Unknown | ItemState::NotStarted
+                ItemState::Failed | ItemState::Partial | ItemState::Unknown | ItemState::NotStarted
             )
         };
         let chosen: Vec<usize> = match item {

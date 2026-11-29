@@ -61,7 +61,7 @@ function Action({
   onConfirm(item: number | null): void;
   onRetry: Retry;
 }) {
-  if (item.state === "failed")
+  if (item.state === "failed" || item.state === "partial")
     return (
       <Button
         size="xs"
@@ -273,8 +273,11 @@ function Summary({
     icon = <Icon name="check" />;
     key = `${KEY}done_all`;
   }
+  // The whole history in one step runs to its end; it stops only while its
+  // AEAT session has ended.
   const stoppable =
-    state === "running" || state === "paused" || state === "stopping";
+    (snapshot.stoppable || state === "paused") &&
+    (state === "running" || state === "paused" || state === "stopping");
   return (
     <div
       className="flex flex-col gap-2 rounded-lg border bg-card p-3"
@@ -309,7 +312,9 @@ function Summary({
         />
       )}
       {state === "running" && (
-        <p className="text-sm text-muted-foreground">{t(`${KEY}stop_hint`)}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(snapshot.stoppable ? `${KEY}stop_hint` : `${KEY}no_stop_hint`)}
+        </p>
       )}
     </div>
   );
@@ -324,7 +329,8 @@ type Run = ReturnType<typeof useAeatSyncRun>;
  * again only when the person presses; a part whose outcome is unknown is
  * never shown as done or as failed, and is read again only after the person
  * is told it may already have been brought. The host owns the queue and the
- * outcomes; this draws what it serves. `paused` replaces the sign-in prompt
+ * outcomes; this draws what it serves. The whole history in one step has no
+ * stop, and says so while it runs. `paused` replaces the sign-in prompt
  * of a run whose AEAT session ended, for a caller that signs in itself before
  * it resumes the run.
  */

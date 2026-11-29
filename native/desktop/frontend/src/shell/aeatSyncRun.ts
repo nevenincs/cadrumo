@@ -16,6 +16,7 @@ export type AeatSyncItemState =
   | "waiting"
   | "running"
   | "brought"
+  | "partial"
   | "nothing_found"
   | "failed"
   | "not_available"
@@ -25,7 +26,13 @@ export type AeatSyncItemState =
 /** Which part of an area with several kinds of part an item reads, as the
  * host names it. */
 export type AeatSyncRunPart =
-  "nif_iva" | "tgvi" | "list" | "document" | "history" | "wallet";
+  | "nif_iva"
+  | "tgvi"
+  | "list"
+  | "document"
+  | "history"
+  | "wallet"
+  | "whole_history";
 
 /** One part of an area: the whole area, or one year of filed declarations. */
 export type AeatSyncRunItem = {
@@ -62,6 +69,9 @@ export type AeatSyncRunState =
 
 export type AeatSyncRunSnapshot = {
   state: AeatSyncRunState;
+  /** False for the whole history in one step, which runs to its end once
+   * started. */
+  stoppable: boolean;
   /** In the order the host runs them. */
   areas: AeatSyncRunArea[];
 };
@@ -89,7 +99,12 @@ export type AeatSyncRunPort = {
 
 /** How an area came out once its parts settled, as the host serves it. */
 export type AeatSyncAreaOutcome =
-  "brought" | "nothing_found" | "failed" | "not_available" | "unknown";
+  | "brought"
+  | "partial"
+  | "nothing_found"
+  | "failed"
+  | "not_available"
+  | "unknown";
 
 /** How many parts are done, and how many there are, for a progress bar. */
 export function aeatSyncRunShare(snapshot: AeatSyncRunSnapshot): {
@@ -104,11 +119,15 @@ export function aeatSyncRunShare(snapshot: AeatSyncRunSnapshot): {
   };
 }
 
-/** The parts that failed or whose outcome is unknown, which need a look. */
+/** The parts that failed, partly failed or whose outcome is unknown, which
+ * need a look. */
 export function aeatSyncRunProblems(snapshot: AeatSyncRunSnapshot): number {
   return snapshot.areas
     .flatMap((a) => a.items)
-    .filter((i) => i.state === "failed" || i.state === "unknown").length;
+    .filter(
+      (i) =>
+        i.state === "failed" || i.state === "partial" || i.state === "unknown",
+    ).length;
 }
 
 export type AeatSyncRunProblem = "failed" | "unknown";

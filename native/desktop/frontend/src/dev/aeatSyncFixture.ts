@@ -1,6 +1,7 @@
 import type {
   AeatSyncArea,
   AeatSyncPort,
+  AeatSyncScope,
   AeatSyncStart,
   AeatSyncStatus,
 } from "../shell/aeatSync";
@@ -178,12 +179,43 @@ function never(): AeatSyncArea[] {
   }));
 }
 
+/** The modelos the demo host offers a choice of for filed declarations, in
+ * the registry's order. */
+export const DEMO_FILED_FORMS: readonly string[] = ["100", "130", "303", "390"];
+
+/** What the demo host serves to choose from: every area an update reads,
+ * the last four supported filing years and the demo modelos, each under a
+ * key as the host mints them. */
+export function demoAeatSyncScope(): AeatSyncScope {
+  return {
+    areas: [
+      "census",
+      "identity",
+      "notifications",
+      "vat",
+      "filed",
+      "expedientes",
+    ],
+    filed: {
+      years: servedFilingYears
+        .slice(-4)
+        .map((year, index) => ({ key: `year-${index}`, year })),
+      forms: DEMO_FILED_FORMS.map((form, index) => ({
+        key: `form-${index}`,
+        form,
+      })),
+    },
+  };
+}
+
 /** The AEAT data page's host port over demo data. A start is recorded and
- * tells `started`, which stands for the run the host would begin. */
+ * tells `started`, which stands for the run the host would begin, and the
+ * whole history in one step tells `startedWhole`. */
 export function aeatSyncFixture(
   mode: AeatSyncMode,
   say: (line: string) => void,
   started: () => void = () => undefined,
+  startedWhole: () => void = started,
 ): AeatSyncPort {
   const listeners = new Set<() => void>();
   return {
@@ -209,8 +241,22 @@ export function aeatSyncFixture(
       return Promise.resolve(() => listeners.delete(changed));
     },
     start(_profile: string, request: AeatSyncStart) {
-      say(`aeatSync.start ${request.areas.join(",")}`);
+      const chosen = request.filed
+        ? ` years=${request.filed.years.join(",")} forms=${request.filed.forms.join(",")}`
+        : "";
+      say(`aeatSync.start ${request.areas.join(",")}${chosen}`);
       started();
+      listeners.forEach((listener) => listener());
+      return Promise.resolve();
+    },
+    scope() {
+      if (mode === "unavailable")
+        return Promise.reject({ code: "unavailable" });
+      return Promise.resolve(demoAeatSyncScope());
+    },
+    startWholeHistory() {
+      say("aeatSync.startWholeHistory");
+      startedWhole();
       listeners.forEach((listener) => listener());
       return Promise.resolve();
     },

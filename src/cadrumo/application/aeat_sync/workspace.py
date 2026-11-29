@@ -807,6 +807,40 @@ class AeatSyncIvaWalletTargetV1(BaseModel):
     """The registry period token of the target declaration."""
 
 
+class AeatSyncSelectionScopeV1(BaseModel):
+    """What a person may choose to bring before a run, as the backend owns each dimension.
+
+    ``areas`` are the areas a run can read from AEAT, in catalogue order:
+    every area except Borrador 100, which has no AEAT read and is imported
+    from a file. ``filed_declaration_modelos`` are the registry modelos a
+    filed-declarations capture queries for at least one of the status's
+    ``filed_declaration_years``, which are the years that area may take. A
+    run still reads only what AEAT's own register shows for a chosen year.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+    areas: tuple[AeatSyncStatusArea, ...]
+    filed_declaration_modelos: tuple[
+        Annotated[
+            str,
+            StringConstraints(min_length=_MODELO_ID_LENGTH, max_length=_MODELO_ID_LENGTH, pattern=_MODELO_ID_SHAPE),
+        ],
+        ...,
+    ]
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _coherent(self) -> Self:
+        if AeatSyncStatusArea.BORRADOR_100 in self.areas:
+            raise ValueError("Borrador 100 has no AEAT read to choose")
+        catalogue = tuple(AeatSyncStatusArea)
+        if tuple(sorted(set(self.areas), key=catalogue.index)) != self.areas:
+            raise ValueError("selectable areas are unique and in catalogue order")
+        if len(set(self.filed_declaration_modelos)) != len(self.filed_declaration_modelos):
+            raise ValueError("a selectable modelo is served once")
+        return self
+
+
 class AeatSyncNotificationDocumentV1(BaseModel):
     """One notification AEAT shows as read whose document the profile does not hold.
 
@@ -947,6 +981,8 @@ class AeatSyncStatusV1(BaseModel):
     """Each identity check once, in catalogue order, with whether it can be asked for."""
     notification_documents: tuple[AeatSyncNotificationDocumentV1, ...] = ()
     """The read notifications whose documents a run brings, in the stored capture's order."""
+    selection_scope: AeatSyncSelectionScopeV1
+    """What a person may choose to bring before a run."""
 
     @field_validator("observed_at")
     @classmethod

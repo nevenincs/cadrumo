@@ -1129,6 +1129,13 @@ desktop:
       phone_title: Aprova al mòbil
       try_again: Torna-ho a provar
     bring_all: Actualitza des de l'AEAT
+    choose:
+      areas: Què vols actualitzar
+      form: Modelo {form}
+      forms: Models de les declaracions presentades
+      none: Tria'n almenys un de cada.
+      unavailable: No s'ha pogut carregar què pots triar, així que s'actualitza tot.
+      years: Anys de les declaracions presentades
     confirm: Cadrumo iniciarà sessió a l'AEAT amb el teu accés configurat i llegirà
       aquestes dades. No es presenta ni es canvia res a l'AEAT.
     count:
@@ -1145,6 +1152,7 @@ desktop:
       nif_iva: NIF-IVA
       tgvi: NIF
       wallet: Saldo pendent
+      whole_history: Tot l'historial
     progress:
       action_failed: No s'ha pogut fer. Torna-ho a provar.
       action_unknown: No se sap si s'ha fet.
@@ -1153,12 +1161,14 @@ desktop:
       done_all: Fet
       done_problems: Fet, amb problemes
       last_known: Últim progrés conegut
+      no_stop_hint: Aquesta actualització no es pot aturar un cop iniciada
       not_started: Sense començar
       outcome:
         brought: Fet
         failed: No s'ha pogut actualitzar
         not_available: No disponible
         nothing_found: Res de nou
+        partial: Actualitzat en part
         unknown: No s'ha pogut confirmar
       paused: Ha caducat el teu accés a l'AEAT. Inicia la sessió de nou per continuar.
       paused_status: En pausa
@@ -1282,6 +1292,7 @@ desktop:
         no_access: L'AEAT no ha acceptat el teu accés.
         no_period: Encara no hi ha cap declaració d'IVA per consultar.
         other: Alguna cosa ha fallat.
+        partly: Una part no s'ha pogut llegir.
         refused: L'AEAT ho ha rebutjat.
         session_ended: Accés caducat.
         sign_in_method: No disponible amb aquest mètode d'accés.
@@ -1316,6 +1327,12 @@ desktop:
     unavailable: Ara no es poden mostrar les dades de l'AEAT.
     update: Actualitza
     update_area: Actualitza {area}
+    whole:
+      action: Tot l'historial d'un cop
+      confirm: Cadrumo iniciarà sessió a l'AEAT i llegirà les teves declaracions presentades,
+        el teu saldo d'IVA i les teves notificacions d'un cop. Un cop iniciada no
+        es pot aturar. Si una part falla, es conserva el que s'hagi llegit. No es
+        presenta ni es canvia res a l'AEAT.
   automation_access:
     cancel: Cancel·la
     cleanup_pending: Eliminada. Cadrumo encara està esborrant la clau desada d’aquest

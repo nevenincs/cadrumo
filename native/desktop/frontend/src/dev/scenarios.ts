@@ -39,6 +39,8 @@ export type Scenario = {
   aeatUpdate?: {
     before?: AeatSyncPrepareMode;
     run?: AeatSyncRunMode;
+    /** Where the whole history in one step ends; left out, partly. */
+    wholeRun?: AeatSyncRunMode;
     results?: AeatSyncResultsMode;
   };
   /** The Sede browser: left out, it opens; `browser_missing`, the runtime

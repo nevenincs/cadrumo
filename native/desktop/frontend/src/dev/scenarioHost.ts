@@ -1103,8 +1103,12 @@ export function scenarioHost(
           ledger,
           backgroundTasks: jobs.port,
           modelo,
-          aeatSync: aeatSyncFixture(scenario.aeatSync ?? "mixed", say, () =>
-            aeatSyncRun.begin(aeatUpdate.run ?? "done"),
+          aeatSync: aeatSyncFixture(
+            scenario.aeatSync ?? "mixed",
+            say,
+            () => aeatSyncRun.begin(aeatUpdate.run ?? "done"),
+            () =>
+              aeatSyncRun.begin(aeatUpdate.wholeRun ?? "whole_history_partial"),
           ),
           aeatSyncRun,
           aeatSyncResults: aeatSyncResultsFixture(

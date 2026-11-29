@@ -141,6 +141,34 @@ def filed_capture_unsupported_reason(
     )
 
 
+def filed_capture_modelos(years: Sequence[int], *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
+    """Name, in registry order, each modelo a bulk capture queries for at least one of ``years``.
+
+    The test is the one :func:`filed_capture_unsupported_reason` applies to a
+    pair: a covering registry revision declares the declarations-register
+    read. A modelo that test refuses for every year is left out, since a
+    capture asked for it would only report it unsupported. Only revisions
+    whose directory selector covers one of ``years`` are hydrated.
+    """
+    found: list[str] = []
+    for modelo in operation.modelo_ids():
+        try:
+            directory = operation.modelo_directory(modelo)
+            covering = (
+                metadata.id
+                for metadata in directory.revisions
+                if any(metadata.period_selector.includes_year(year) for year in years)
+            )
+            if any(
+                _declares_filed_declarations_read_surface((operation.revision(modelo, revision_id),))
+                for revision_id in covering
+            ):
+                found.append(modelo)
+        except (RegistrySnapshotError, ValueError):
+            continue
+    return tuple(found)
+
+
 def plan_filed_capture_queries(
     resolved_modelos: Sequence[str],
     *,

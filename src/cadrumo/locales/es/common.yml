@@ -1137,6 +1137,13 @@ desktop:
       phone_title: Aprueba en tu móvil
       try_again: Inténtalo de nuevo
     bring_all: Actualizar desde la AEAT
+    choose:
+      areas: Qué quieres actualizar
+      form: Modelo {form}
+      forms: Modelos de las declaraciones presentadas
+      none: Elige al menos uno de cada.
+      unavailable: No se pudo cargar qué puedes elegir, así que se actualiza todo.
+      years: Años de las declaraciones presentadas
     confirm: Cadrumo iniciará sesión en la AEAT con tu acceso configurado y leerá
       estos datos. No se presenta ni se cambia nada en la AEAT.
     count:
@@ -1153,6 +1160,7 @@ desktop:
       nif_iva: NIF-IVA
       tgvi: NIF
       wallet: Saldo pendiente
+      whole_history: Todo el historial
     progress:
       action_failed: No se pudo hacer. Inténtalo de nuevo.
       action_unknown: No se sabe si se hizo.
@@ -1161,12 +1169,14 @@ desktop:
       done_all: Hecho
       done_problems: Hecho, con problemas
       last_known: Último progreso conocido
+      no_stop_hint: Esta actualización no se puede detener una vez iniciada
       not_started: Sin empezar
       outcome:
         brought: Hecho
         failed: No se pudo actualizar
         not_available: No disponible
         nothing_found: Nada nuevo
+        partial: Actualizado en parte
         unknown: No se pudo confirmar
       paused: Se agotó el tiempo de tu acceso a la AEAT. Inicia sesión de nuevo para
         continuar.
@@ -1291,6 +1301,7 @@ desktop:
         no_access: La AEAT no aceptó tu acceso.
         no_period: Aún no hay declaración de IVA que consultar.
         other: Algo salió mal.
+        partly: Una parte no se pudo leer.
         refused: La AEAT lo rechazó.
         session_ended: Acceso caducado.
         sign_in_method: No disponible con este método de acceso.
@@ -1325,6 +1336,12 @@ desktop:
     unavailable: Ahora no se pueden mostrar los datos de la AEAT.
     update: Actualizar
     update_area: Actualizar {area}
+    whole:
+      action: Todo el historial de una vez
+      confirm: Cadrumo iniciará sesión en la AEAT y leerá tus declaraciones presentadas,
+        tu saldo de IVA y tus notificaciones de una vez. Una vez iniciada no se puede
+        detener. Si una parte falla, se guarda lo que se haya leído. No se presenta
+        ni se cambia nada en la AEAT.
   automation_access:
     cancel: Cancelar
     cleanup_pending: Eliminada. Cadrumo aún está borrando la clave guardada de este

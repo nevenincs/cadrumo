@@ -9,7 +9,8 @@ import { AeatSyncProgress } from "./AeatSyncProgress";
 
 // The update from AEAT as it goes, over the scenario port's demo run: under
 // way, partly failed, an outcome that could not be confirmed, nothing new,
-// stopping, stopped, the AEAT session timing out, and all done. Stop, a
+// stopping, stopped, the AEAT session timing out, all done, and the whole
+// history in one step, which has no stop, under way and ended partly. Stop, a
 // retry and the sign-in resume move the demo along so each can be followed.
 
 const noop = () => undefined;
@@ -43,4 +44,8 @@ export const SessionEndedPaused: Story = { args: { mode: "paused" } };
 export const AllDone: Story = { args: { mode: "done" } };
 export const DocumentsAndSkippedReads: Story = {
   args: { mode: "documents_and_skipped" },
+};
+export const WholeHistoryRunning: Story = { args: { mode: "whole_history" } };
+export const WholeHistoryPartial: Story = {
+  args: { mode: "whole_history_partial" },
 };

@@ -83,6 +83,8 @@ fn index_of(key: &str) -> Option<usize> {
 fn state_of(outcome: Outcome) -> (ActionState, Option<Reason>) {
     match outcome {
         Outcome::Brought => (ActionState::Brought, None),
+        // No row read settles partly; were one to, the person looks again.
+        Outcome::Partial => (ActionState::Failed, Some(Reason::Partly)),
         Outcome::NothingFound => (ActionState::NothingFound, None),
         // A row read is always asked of AEAT; one the backend did not offer
         // is refused before it runs.
@@ -189,7 +191,13 @@ impl Book {
     }
 
     /// Records how `action` of the row `key` settled.
-    pub(crate) fn settle(&mut self, identity: &Value, key: &str, action: RowAction, outcome: Outcome) {
+    pub(crate) fn settle(
+        &mut self,
+        identity: &Value,
+        key: &str,
+        action: RowAction,
+        outcome: Outcome,
+    ) {
         if self.identity.as_ref() != Some(identity) {
             return;
         }
