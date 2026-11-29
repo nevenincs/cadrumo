@@ -18,7 +18,7 @@ from ...core.errors.hierarchy import (
     AeatLoginAssertionError,
     CadrumoError,
 )
-from ...core.identity.documents import IdentityError
+from ...core.identity.documents import IdentityDocument, IdentityError
 from ...core.identity.tax_id import (
     same_tax_identifier,
     tax_id_identity_token,
@@ -26,7 +26,7 @@ from ...core.identity.tax_id import (
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.utc import parse_iso_datetime, validate_utc_aware
-from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
+from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity, validate_runtime_spanish_tax_id
 from ...domain.user_profile.values import ProfileSetupState
 from ..auth_credentials import ActiveCertificateCredentials
 from ..workflow.persistence import workflow_state_repository
@@ -201,14 +201,24 @@ class ClaveCredentials(BaseModel):
     profile_fecha_validez: str = ""
 
     @property
-    def contraste(self) -> str:
-        """Return whichever contraste the operator's document carries.
+    def has_contraste(self) -> bool:
+        """Return whether the contraste the identity's document needs is present.
 
-        Cl@ve asks a NIE holder for the numero de soporte and a DNI
-        holder for the validity date, so exactly one of the two is
-        expected to be present and either satisfies the non-QR route.
+        Cl@ve asks a NIE holder for the numero de soporte and a DNI holder for
+        the validity date, and the page flow types the one that matches the
+        document, so the other value never satisfies the non-QR route. An
+        identity the domain cannot classify is refused on its own account
+        before the form, so either value is accepted for it here.
         """
-        return self.numero_soporte or self.fecha_validez
+        try:
+            document = validate_runtime_identity(self.dni_nie.strip().upper())
+        except IdentityError:
+            return bool(self.numero_soporte or self.fecha_validez)
+        if document is IdentityDocument.NIE:
+            return bool(self.numero_soporte)
+        if document is IdentityDocument.NIF:
+            return bool(self.fecha_validez)
+        return bool(self.numero_soporte or self.fecha_validez)
 
 
 class AuthenticatedAeatSessionResult(BaseModel):
@@ -853,7 +863,7 @@ def _require_clave_credentials(
         return
     if not settings.cadrumo_clave_prefer_non_qr:
         return
-    if not credentials.contraste:
+    if not credentials.has_contraste:
         raise ClaveCredentialsIncompleteError(
             translated_message="application.auth.sessions.errors.clave_contraste_missing",
             context={

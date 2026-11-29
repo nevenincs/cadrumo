@@ -45,6 +45,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _OPERATOR_SCOPE_PORTS = build_inward_operator_scope_ports_for_active_route()
 _TAX_ID = "12345678Z"
 _OTHER_TAX_ID = "00001005Q"
+_NIE = "X0001500M"
 _SOPORTE = "E12345678"
 _FECHA_VALIDEZ = "2030-01-01"
 
@@ -188,12 +189,13 @@ def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting() -> None:
 
     _register_profile(
         **{
+            "identity.tax_id": _NIE,
             "auth.numero_soporte": _SOPORTE,
             "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value,
         },
     )
     with override_settings(
-        cadrumo_clave_movil_dni_nie=SecretStr(_TAX_ID),
+        cadrumo_clave_movil_dni_nie=SecretStr(_NIE),
         cadrumo_clave_prefer_non_qr=True,
     ) as settings:
         bound, _expected_identity = prepare_clave_auth(
@@ -299,6 +301,50 @@ def test_non_qr_route_without_a_contraste_refuses_before_the_browser_opens() -> 
     _assert_non_qr_route_refused_for_missing_contraste()
 
 
+@pytest.mark.parametrize(
+    ("identity", "contraste_fact", "contraste_value"),
+    [
+        pytest.param(_NIE, "auth.fecha_validez", _FECHA_VALIDEZ, id="nie-with-only-a-validity-date"),
+        pytest.param(_TAX_ID, "auth.numero_soporte", _SOPORTE, id="dni-with-only-a-soporte"),
+    ],
+)
+def test_the_other_documents_contraste_does_not_satisfy_the_app_request_route(
+    identity: str,
+    contraste_fact: str,
+    contraste_value: str,
+) -> None:
+    """The page flow types the contraste of the identity's own document.
+
+    Cl@ve asks a NIE holder for the numero de soporte and a DNI holder for the
+    validity date, so the other document's value would reach AEAT's form with
+    the field it asks for still empty. The refusal comes at the session entry.
+    """
+    _register_profile(
+        **{
+            "identity.tax_id": identity,
+            contraste_fact: contraste_value,
+            "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value,
+        },
+    )
+    with (
+        override_settings(
+            cadrumo_clave_movil_dni_nie=SecretStr(identity),
+            cadrumo_clave_movil_nie_soporte=None,
+            cadrumo_clave_movil_dni_fecha=None,
+            cadrumo_clave_prefer_non_qr=True,
+        ) as settings,
+        pytest.raises(ClaveCredentialsIncompleteError) as raised,
+    ):
+        prepare_clave_auth(
+            settings,
+            AuthProviderKind.CLAVE_MOVIL,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            profile_decode_context=leased_profile_decode_context(),
+        )
+
+    assert raised.value.translated_message == "application.auth.sessions.errors.clave_contraste_missing"
+
+
 def test_qr_route_is_not_refused_for_a_missing_contraste() -> None:
     """The QR route never types a contraste, so its absence is not a fault.
 
@@ -350,12 +396,13 @@ def test_profile_app_request_route_requires_contraste_and_reaches_provider_setti
     """The non-QR choice is both validated and bound onto the live provider."""
     _register_profile(
         **{
+            "identity.tax_id": _NIE,
             "auth.numero_soporte": _SOPORTE,
             "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value,
         },
     )
     with override_settings(
-        cadrumo_clave_movil_dni_nie=SecretStr(_TAX_ID),
+        cadrumo_clave_movil_dni_nie=SecretStr(_NIE),
         cadrumo_clave_prefer_non_qr=False,
     ) as settings:
         bound, expected_identity = prepare_clave_auth(
@@ -365,7 +412,7 @@ def test_profile_app_request_route_requires_contraste_and_reaches_provider_setti
             profile_decode_context=leased_profile_decode_context(),
         )
 
-    assert expected_identity == _TAX_ID
+    assert expected_identity == _NIE
     assert bound.cadrumo_clave_prefer_non_qr is True
 
 
