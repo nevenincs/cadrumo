@@ -160,9 +160,8 @@ def test_desktop_delivery_refuses_incomplete_or_stale_installation_kit(tmp_path:
     assert invalid.returncode != 0, f"Incomplete installation kit was accepted: {defect}"
 
 
-def test_native_installer_preserves_configuration_and_clears_stale_desktop(tmp_path: Path) -> None:
-    cmake = shutil.which("cmake")
-    assert cmake is not None
+def _installer_fixture(tmp_path: Path) -> tuple[Path, Path]:
+    """A source graph around the real installer flow, with its distribution owner beside it."""
     source = tmp_path / "source with spaces"
     distribution = source / "native/cmake/distribution"
     distribution.mkdir(parents=True)
@@ -213,6 +212,8 @@ def test_native_installer_preserves_configuration_and_clears_stale_desktop(tmp_p
         'cmake_parse_arguments(CLEAN "" "TARGET" "PATHS" ${ARGN})\n'
         'file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/${CLEAN_TARGET}-clean-$<CONFIG>.txt" '
         'CONTENT "${CLEAN_PATHS}")\nendfunction()\n'
+        f'include("{(REPO_ROOT / "native/cmake/StageRefresh.cmake").as_posix()}")\n'
+        "cadrumo_stage_refresh_request(CADRUMO_STAGE_REFRESH_ACTIVE)\n"
         "add_subdirectory(native)\n"
         "add_custom_target(bundle DEPENDS app-payload)\n"
         'add_custom_target(app-payload COMMAND "${CMAKE_COMMAND}" -E make_directory '
@@ -221,6 +222,13 @@ def test_native_installer_preserves_configuration_and_clears_stale_desktop(tmp_p
         f'include("{module}")\n',
         encoding="utf-8",
     )
+    return source, distribution
+
+
+def test_native_installer_preserves_configuration_and_clears_stale_desktop(tmp_path: Path) -> None:
+    cmake = shutil.which("cmake")
+    assert cmake is not None
+    source, distribution = _installer_fixture(tmp_path)
     binary = tmp_path / "source build"
     nested = source / "build/native-fixture"
     for declared, desktop in [("true", "desktop executable"), ("false", "")]:
@@ -301,3 +309,26 @@ def test_native_installer_preserves_configuration_and_clears_stale_desktop(tmp_p
         first.result()
         second.result()
     assert (nested / "consumed.txt").read_text().splitlines()[0] == (other_binary / "stage/Release/app").as_posix()
+
+
+def test_a_refreshed_tree_refuses_the_installer_and_leaves_it_out_of_the_bundle(tmp_path: Path) -> None:
+    cmake = shutil.which("cmake")
+    assert cmake is not None
+    source, _ = _installer_fixture(tmp_path)
+    binary = tmp_path / "refreshed build"
+    configure = [cmake, "-G", "Ninja Multi-Config", "-S", str(source), "-B", str(binary), "-DFIXTURE_DESKTOP=true"]
+    configured = run_command([*configure, "-DCADRUMO_STAGE_REFRESH=ON"], cwd=source)
+    assert configured.returncode == 0, configured.stdout + configured.stderr
+
+    def build(target: str) -> tuple[int, str]:
+        result = run_command([cmake, "--build", str(binary), "--config", "Release", "--target", target], cwd=source)
+        return result.returncode, result.stdout + result.stderr
+
+    status, output = build("native-installer")
+    assert status != 0
+    assert "native-installer refuses this build tree" in output
+    assert not (binary / "stage/Release/app/ready").exists()
+    status, output = build("bundle")
+    assert status == 0, output
+    assert (binary / "stage/Release/app/ready").is_file()
+    assert not (source / "build/native-fixture").exists()

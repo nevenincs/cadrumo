@@ -8,6 +8,12 @@ import { contentBuild } from "./content-build.mjs";
 
 const desktop = fileURLToPath(new URL("../", import.meta.url));
 const frontend = resolve(desktop, "frontend");
+// `--product` builds the same bundle after a type check of the product sources
+// alone, which import no window projection (a development stage refresh).
+const options = process.argv.slice(3);
+if (options.some((option) => option !== "--product"))
+  throw new Error(`Unknown frontend build options: ${options.join(" ")}`);
+const product = options.includes("--product");
 // TypeScript checks every configured source tree, including development/test
 // code. Dependency content is pinned by the lockfile and checked by install.
 const inputs = readdirSync(frontend)
@@ -74,7 +80,7 @@ inputs.push(
   resolve(desktop, "development-server.json"),
   buildPath("desktop_frontend_generated"),
   // The type check reads the window projections, so a reseed reruns it.
-  buildPath("window_fixtures"),
+  ...(product ? [] : [buildPath("window_fixtures")]),
   resolve(buildPath("generated"), "identity.json"),
   resolve(buildPath("generated"), "desktop-server.json"),
 );
@@ -87,6 +93,7 @@ const changed = contentBuild(
     ],
     record: resolve(buildPath("desktop_cache"), "frontend-build.json"),
     identity: {
+      ...(product ? { typecheck: "product" } : {}),
       node: process.version,
       platform: process.platform,
       arch: process.arch,
@@ -103,7 +110,7 @@ const changed = contentBuild(
   () => {
     const result = spawnSync(
       process.execPath,
-      [process.argv[2], "run", "build"],
+      [process.argv[2], "run", product ? "build:product" : "build"],
       {
         cwd: frontend,
         stdio: "inherit",

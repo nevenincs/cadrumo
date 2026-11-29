@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 4.4)
+# Take the one-configure stage refresh request before any check that can fail (StageRefresh.cmake).
+include(native/cmake/StageRefresh.cmake)
+cadrumo_stage_refresh_request(CADRUMO_STAGE_REFRESH_ACTIVE)
 # --log-context prefixes each configure message with the section that printed it.
 list(APPEND CMAKE_MESSAGE_CONTEXT cadrumo)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
@@ -161,6 +164,10 @@ include(CTest)
 include(native/cmake/CTestEnvironment.cmake)
 cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL cadrumo_finalize_ctest_environment)
 option(CADRUMO_CONFIGURE_PAYLOAD "Configure full payload assembly, documentation and desktop targets" ON)
+cadrumo_stage_refresh_validate()
+if(BUILD_TESTING)
+  cadrumo_stage_refresh_refuse_tests()
+endif()
 add_subdirectory(native)
 include(native/cmake/ToolchainIdentity.cmake)
 if(CADRUMO_CONFIGURE_PAYLOAD)

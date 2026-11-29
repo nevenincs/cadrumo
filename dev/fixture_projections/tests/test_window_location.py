@@ -186,6 +186,10 @@ def test_the_frontend_type_check_is_the_bound_alias_driver_and_never_a_bare_tsc(
     for name in ("build", "check"):
         assert scripts[name].startswith("node scripts/typecheck.mjs && "), name
         assert "tsc " not in scripts[name], name
+    # The stage refresh's build is the same bundle after the product-only check.
+    assert scripts["build:product"] == scripts["build"].replace(
+        "node scripts/typecheck.mjs && ", "node scripts/typecheck.mjs --product && ", 1
+    )
     assert "scripts/tests/*.test.mjs" in scripts["check"]
     playwright = (_FRONTEND / "playwright.config.ts").read_text(encoding="utf-8")
     assert "writeAliasProject(" in playwright
@@ -217,13 +221,21 @@ def test_an_input_file_added_beside_the_others_reruns_the_seed_through_the_listi
 
 def test_every_cmake_target_that_type_checks_the_frontend_seeds_the_window_projections_first() -> None:
     source = _DESKTOP_CMAKE.read_text(encoding="utf-8")
-    wired = re.search(
-        r"foreach\(action IN ITEMS ([a-z ]+)\)\s*"
+    readers = re.search(r"set\(desktop_fixture_readers ([a-z ]+)\)", source)
+    assert readers is not None
+    assert set(readers.group(1).split()) == {"build", "check", "test"}
+    assert re.search(
+        r"foreach\(action IN LISTS desktop_fixture_readers\)\s*"
         r"add_dependencies\(desktop-frontend-\$\{action\}[^)]*\bdesktop-window-fixtures\b",
         source,
     )
-    assert wired is not None
-    assert set(wired.group(1).split()) == {"build", "check", "test"}
+    # Only a stage refresh, whose build type-checks the product sources alone, drops one reader: the build.
+    refresh = re.search(
+        r"if\(CADRUMO_STAGE_REFRESH_ACTIVE\)\s*list\(REMOVE_ITEM desktop_fixture_readers ([a-z ]+)\)", source
+    )
+    assert refresh is not None
+    assert refresh.group(1).split() == ["build"]
+    assert len(re.findall(r"REMOVE_ITEM desktop_fixture_readers", source)) == 1
 
 
 #: Every window producer's own source, beside the family commands that run them.

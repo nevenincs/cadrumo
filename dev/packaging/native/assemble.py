@@ -47,6 +47,7 @@ def assemble(
     agent_dependencies: Path | None = None,
     llama_server: Path | None = None,
     timings: BuildTimings | None = None,
+    stage_refresh: bool = False,
 ) -> None:
     """Publish a complete candidate, retaining the old package if any phase fails.
 
@@ -54,6 +55,7 @@ def assemble(
     agent wheel against both projects' locks; the installed closure must equal
     Cadrumo's base closure with those resolved versions and the agent itself.
     ``llama_server`` is the acquired, verified llama-server tree an application package stages.
+    ``stage_refresh`` marks the package as a development stage refresh, whose documentation is reused.
     """
     contract = load_layout(target)
     with assembly_candidate(
@@ -78,6 +80,7 @@ def assemble(
             llama_server=llama_server,
             timings=timings,
             reuse=reuse,
+            stage_refresh=stage_refresh,
         )
     # The stage is published; its build records now name what it holds.
     record_staging(binary_dir, staged_records)
@@ -103,6 +106,7 @@ def _assemble_candidate(
     llama_server: Path | None,
     timings: BuildTimings | None,
     reuse: AssemblyReuse,
+    stage_refresh: bool,
 ) -> StagedRecords:
     """Relocate native modules while retaining their qualified import names."""
     root, contract, build_identity, layout, files, agent_requirements, installed, distributions = validate_closure(
@@ -182,6 +186,7 @@ def _assemble_candidate(
         pruned,
         user_docs,
         modules,
+        stage_refresh=stage_refresh,
     )
     if not interpreter:
         require_current_notices(target, root, layout, files, binary_dir)

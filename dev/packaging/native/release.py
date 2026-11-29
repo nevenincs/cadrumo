@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from .package_inventory import refuse_stage_refresh
+
 
 def verify_release(manifest: dict[str, Any], expected: dict[str, Any]) -> None:
-    """Refuse target, ABI, interpreter or cohort claims that differ from build inputs."""
+    """Refuse a refreshed stage, or target, ABI, interpreter or cohort claims that differ from build inputs."""
+    refuse_stage_refresh(manifest)
     for key in ("target", "python", "version", "channel"):
         if manifest["build"][key] != expected[key]:
             raise ValueError(f"Package release {key} differs from configured build")

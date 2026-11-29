@@ -13,6 +13,8 @@ from .hashing import digest
 DELEGATED_INVENTORIES = "delegated_inventories"
 # The manifest's explicit statement of whether the user documentation tree ships.
 USER_DOCS = "user_docs"
+# The manifest's statement that a development stage refresh assembled the package.
+STAGE_REFRESH = "stage_refresh"
 _RESERVED_STEM = re.compile(r"(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])")
 
 
@@ -58,6 +60,35 @@ def _digests(value: object, owner: str) -> dict[str, str]:
     return digests
 
 
+def user_docs_statement(directory: str, *, bundled: bool, reused: bool) -> dict[str, object]:
+    """State whether the documentation tree ships and, when it does, whether it was reused.
+
+    Reused documentation is an earlier build's staged tree, copied as it stands without
+    being rebuilt from the sources the rest of the package was assembled from.
+    """
+    if reused and not bundled:
+        raise ValueError("Only bundled documentation can be reused")
+    return {"directory": directory, "bundled": bundled, **({"reused": True} if reused else {})}
+
+
+def stage_refresh_statement() -> dict[str, str]:
+    """What a development stage refresh leaves out of the package it assembles."""
+    return {
+        "frontend_type_check": "product sources only",
+        "installation_kit": "not built",
+        "delivery_checks": "not run",
+    }
+
+
+def refuse_stage_refresh(manifest: Mapping[str, Any]) -> None:
+    """Refuse a package that a development stage refresh assembled."""
+    if STAGE_REFRESH in manifest:
+        raise ValueError(
+            "A development stage refresh assembled this package, and no package, installer or verification "
+            "accepts it. Configure the build without CADRUMO_STAGE_REFRESH and assemble it again."
+        )
+
+
 def user_docs_bundled(manifest: Mapping[str, Any]) -> bool:
     """Return the manifest's documentation statement after proving its inventory agrees with it."""
     statement = manifest.get(USER_DOCS)
@@ -67,6 +98,9 @@ def user_docs_bundled(manifest: Mapping[str, Any]) -> bool:
     directory, bundled = statement.get("directory"), statement.get("bundled")
     if not isinstance(directory, str) or not isinstance(bundled, bool):
         raise ValueError("The package manifest must state whether the user documentation is bundled")
+    reused = statement.get("reused", False)
+    if not isinstance(reused, bool) or (reused and not bundled):
+        raise ValueError("The package manifest can state reused documentation only for documentation it bundles")
     checked_member(directory)
     delegated = manifest.get(DELEGATED_INVENTORIES, {})
     if bundled and directory not in delegated:

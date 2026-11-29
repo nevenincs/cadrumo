@@ -179,7 +179,8 @@ def test_each_recipe_configures_the_host_preset_then_builds_its_target(recipe: s
     # Configure runs on every entry, so a binary directory first configured elsewhere is moved onto this
     # preset. Toolchain validation and authority currency checks happen inside CMake.
     assert len(lines) == 2, lines
-    assert lines[0] == f"cmake --preset {selected}"
+    # The plain configure also drops any stage refresh request a failed refresh configure left cached.
+    assert lines[0] == f"cmake --preset {selected} -UCADRUMO_STAGE_REFRESH"
     build = _BUILD_LINE.fullmatch(lines[1])
     assert build is not None, lines[1]
     assert build.group("target") == _CHAIN[recipe]
@@ -271,7 +272,7 @@ def test_the_standalone_builder_recipe_only_validates_the_existing_toolchain() -
     assert status == 0, output
     lines = _commands(output)
     assert lines == [
-        "cmake --preset windows-x64",
+        "cmake --preset windows-x64 -UCADRUMO_STAGE_REFRESH",
         "cmake --build --preset release --target setup-native-builder",
     ]
     assert not any("uv " in line or "UV_PROJECT_ENVIRONMENT" in line for line in lines)
@@ -280,7 +281,30 @@ def test_the_standalone_builder_recipe_only_validates_the_existing_toolchain() -
     assert "native_builder_python" not in justfile
 
 
-@pytest.mark.parametrize("recipe", sorted(_CHAIN))
+@pytest.mark.parametrize("configuration", ["Release", "Debug"])
+def test_the_stage_refresh_requests_itself_for_one_configure_and_builds_only_the_payload(configuration: str) -> None:
+    selected = _evaluated("native_preset")
+    status, output = _just("--dry-run", "refresh-native-app", configuration)
+    if not selected:
+        assert status != 0
+        assert _HOST_REFUSAL in output
+        return
+    assert status == 0, output
+    lines = _commands(output)
+
+    # The request is the configure's only cache value; CMake clears it once read, so the next
+    # recipe's plain configure restores the complete graph.
+    assert len(lines) == 2, lines
+    assert lines[0] == f"cmake --preset {selected} -DCADRUMO_STAGE_REFRESH=ON"
+    build = _BUILD_LINE.fullmatch(lines[1])
+    assert build is not None, lines[1]
+    assert build.group("target") == "app-payload"
+    preset = _presets("buildPresets")[build.group("preset")]
+    assert preset["configurePreset"] == selected
+    assert preset["configuration"] == configuration
+
+
+@pytest.mark.parametrize("recipe", [*sorted(_CHAIN), "refresh-native-app"])
 def test_an_unknown_configuration_is_refused_before_anything_would_run(recipe: str) -> None:
     refusal = "CONFIGURATION must be Release or Debug" if _evaluated("native_preset") else _HOST_REFUSAL
     status, output = _just("--dry-run", recipe, "RelWithDebInfo")

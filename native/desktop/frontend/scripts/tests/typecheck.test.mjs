@@ -190,6 +190,49 @@ test("an output edited after its seed is refused", (t) => {
   );
 });
 
+// A planted project whose product page loads `main.ts` and whose development
+// module, which no product module imports, carries a type error.
+function productProject(t, main) {
+  const planted = plantedProject(t, { value: 1, decoyValue: 1 });
+  const root = resolve(planted.project, "..");
+  writeFileSync(
+    resolve(root, "index.html"),
+    '<script type="module" src="/src/main.ts"></script>\n',
+  );
+  writeFileSync(resolve(root, "src", "main.ts"), main);
+  mkdirSync(resolve(root, "src", "dev"));
+  writeFileSync(
+    resolve(root, "src", "dev", "tool.ts"),
+    'export const broken: number = "not a number";\n',
+  );
+  return { ...planted, pages: ["index.html"] };
+}
+
+test("the product check follows the product pages alone and needs no seeded projection", (t) => {
+  const planted = productProject(t, "export const answer: number = 1;\n");
+  rmSync(planted.fixtures, { recursive: true });
+  const { diagnostics } = typecheck({ ...planted, product: true });
+  assert.equal(diagnostics.length, 0);
+  assert.throws(
+    () => typecheck(planted),
+    refusedWithRemedy(planted.fixtures, "missing"),
+  );
+});
+
+test("a product import of a window projection fails the product check though a seed exists", (t) => {
+  const planted = productProject(t, 'export { value } from "./reader";\n');
+  const { diagnostics } = typecheck({ ...planted, product: true });
+  assert.deepEqual(
+    diagnostics.map((diagnostic) => diagnostic.code),
+    [2307],
+  );
+  assert.ok(
+    typecheck(planted).diagnostics.some(
+      (diagnostic) => diagnostic.code === 2322,
+    ),
+  );
+});
+
 test("Playwright's project binds every alias absolutely, @fixtures to the given projections", (t) => {
   const root = scratch(t, "typecheck-playwright-");
   const fixtures = seeded(resolve(root, "fixtures"), {

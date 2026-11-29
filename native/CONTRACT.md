@@ -1139,7 +1139,7 @@ divergence before staging. ZIP acceptance also checks the reported Windows versi
 | `agent-uninstall` | Remove generated product dependencies and the selected staged bundle; the next bundle build reconstructs the complete dependency set |
 | `agent-rebuild` | Remove the built agent wheel and dependent payloads, then rebuild the complete bundle from the configured project folder |
 | `agent-checksum` | Build or reuse the agent, then check its recorded wheel checksum |
-| `app-payload` | Internal payload assembly at `stage/<Config>/app`, including application images, runtime and documentation; a Windows desktop payload alone is not a complete delivery |
+| `app-payload` | Internal payload assembly at `stage/<Config>/app`, including application images, runtime and documentation; a Windows desktop payload alone is not a complete delivery. In a tree configured for a stage refresh it is the only payload target, as below |
 | `native-process-quiesce` | Before replacing this build's product images, request shutdown only for verified product processes whose executable images resolve inside this build's `stage`, `cargo` or `bin` trees, including their children; wait 10 seconds, then terminate survivors and refuse replacement if any remain alive |
 | `verify-app-distro` | Build the complete bundle, run its smoke tests and inspect the package inventory, without ZIP or release verification |
 | `zip` | Build the complete bundle, then create its install-based ZIP of the application alone; the services kit staged beside a Windows desktop payload is not archived |
@@ -1448,6 +1448,24 @@ Full checks accept the missing tree only because of that statement and refuse a
 statement that disagrees with the inventory or is absent. Payload validation refuses
 a desktop executable from a package without bundled documentation. The desktop
 project always depends on `user_docs`.
+
+A development stage refresh (`-DCADRUMO_STAGE_REFRESH=ON`, the configure of
+`just refresh-native-app`) holds for the configure that passes it: CMake clears the
+request when read, and refuses it with a frozen `CADRUMO_BUILD_*` stamp or with
+`CADRUMO_CONFIGURE_PAYLOAD=OFF`. In that tree `app-payload` no longer depends on
+`user_docs` and stages the documentation an earlier build left in the tree, refusing
+at configure time when there is none; `desktop-frontend-build` builds the same
+bundle after a type check of the product sources alone and does not depend on
+`desktop-window-fixtures`. `bundle`, `app-distro`, `agent-install`, `zip`,
+`native-installer`, `verify`, `verify-app-distro`, `verify-native-live`,
+`verify-package`, `verify-release` and `release` build nothing and fail. The
+package manifest states `user_docs.reused: true` for that documentation and a
+`stage_refresh` statement of what was left out; release verification, the package
+archive (before CPack writes it) and the distribution configure refuse a manifest
+that carries it. The CTest cases that assert the stage, `bundle.*` and
+`application.package`, require the fixture of a `stage-refresh.refused` setup test
+that fails. The request is read and cleared before any configure check can fail, and
+the plain configure of the native recipes passes `-UCADRUMO_STAGE_REFRESH`.
 
 ## Desktop shell
 
