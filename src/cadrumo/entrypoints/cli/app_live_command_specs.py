@@ -11,6 +11,7 @@ from .app_live_iva_wallet_command_specs import LIVE_IVA_WALLET_COMMAND_SPECS
 from .app_live_justificante_command_specs import LIVE_JUSTIFICANTE_COMMAND_SPECS
 from .app_live_notifications_command_specs import LIVE_NOTIFICATIONS_COMMAND_SPECS
 from .app_live_portals_command_specs import LIVE_PORTALS_COMMAND_SPECS
+from .app_live_sync_command_specs import LIVE_SYNC_COMMAND_SPECS
 from .app_live_verify_command_specs import LIVE_VERIFY_COMMAND_SPECS
 
 LIVE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
@@ -20,6 +21,7 @@ LIVE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     *LIVE_PORTALS_COMMAND_SPECS,
     *LIVE_EXPEDIENTES_COMMAND_SPECS,
     *LIVE_JUSTIFICANTE_COMMAND_SPECS,
+    *LIVE_SYNC_COMMAND_SPECS,
     *LIVE_VERIFY_COMMAND_SPECS,
     *LIVE_BORRADOR_COMMAND_SPECS,
 )

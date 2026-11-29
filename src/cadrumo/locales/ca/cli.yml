@@ -1133,6 +1133,22 @@ cli:
         modelo_help: Filtra per portals vinculats a un model
         portal_id_help: Identificador del portal
         view_help: Mostra una entrada del catàleg de portals
+      sync:
+        app_help: Vista local del que Cadrumo guarda de l'AEAT
+        status:
+          documents_pending: Notificacions llegides sense document desat
+          filed_rows: Declaracions presentades desades
+          freshness:
+            out_of_date: Fora del seu termini
+            within_horizon: Dins del seu termini
+          state:
+            current: Al dia
+            never_brought: Encara sense actualitzar
+            possibly_stale: Pot estar desactualitzat
+            unavailable: No s'ha pogut comprovar
+          wallet_target: Període del saldo d'IVA
+        status_help: Mostra, per àrea de l'AEAT, què hi ha desat i com de recent és,
+          sense contactar amb l'AEAT.
       to_year_help: Últim exercici de presentació
       verify:
         app_help: Registre de només lectura de les comprovacions de NIF

@@ -1060,6 +1060,22 @@ cli:
         modelo_help: Filter by portals linked to a modelo
         portal_id_help: Portal identifier
         view_help: Show a portal catalogue entry
+      sync:
+        app_help: Local view of what Cadrumo holds from AEAT
+        status:
+          documents_pending: Read notifications without a saved document
+          filed_rows: Filed declarations held
+          freshness:
+            out_of_date: Past its horizon
+            within_horizon: Within its horizon
+          state:
+            current: Up to date
+            never_brought: Not updated yet
+            possibly_stale: May be out of date
+            unavailable: Couldn't check
+          wallet_target: VAT balance target
+        status_help: Show, per AEAT area, what is saved and how recent it is, without
+          contacting AEAT.
       to_year_help: Last filing year
       verify:
         app_help: Read-only log of NIF checks

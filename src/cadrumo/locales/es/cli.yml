@@ -1137,6 +1137,22 @@ cli:
         modelo_help: Filtra por portales vinculados a un modelo
         portal_id_help: Identificador del portal
         view_help: Muestra una entrada del catálogo de portales
+      sync:
+        app_help: Vista local de lo que Cadrumo guarda de la AEAT
+        status:
+          documents_pending: Notificaciones leídas sin documento guardado
+          filed_rows: Declaraciones presentadas guardadas
+          freshness:
+            out_of_date: Fuera de su plazo
+            within_horizon: Dentro de su plazo
+          state:
+            current: Al día
+            never_brought: Aún sin actualizar
+            possibly_stale: Puede estar desactualizado
+            unavailable: No se ha podido comprobar
+          wallet_target: Periodo del saldo de IVA
+        status_help: Muestra, por área de la AEAT, qué hay guardado y qué tan reciente
+          es, sin contactar con la AEAT.
       to_year_help: Último ejercicio de presentación
       verify:
         app_help: Registro de solo lectura de las comprobaciones de NIF

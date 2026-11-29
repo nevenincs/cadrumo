@@ -59,6 +59,7 @@ from ..app_live_notifications_command_specs import (
     NOTIFICATION_CERTIFICADO_ID_ARGUMENT,
 )
 from ..app_live_portals_command_specs import LIVE_PORTALS_COMMAND_SPECS
+from ..app_live_sync_command_specs import LIVE_SYNC_COMMAND_SPECS
 from ..app_live_verify_command_specs import LIVE_VERIFY_COMMAND_SPECS, VERIFY_EXPECTED_OPTION
 from ..root_command_specs import ROOT_COMMAND_SPECS
 from .command_runtime_support import build_command_subtree
@@ -106,6 +107,8 @@ EXPECTED_LIVE_PATHS = {
     "app live portals",
     "app live portals list",
     "app live portals view",
+    "app live sync",
+    "app live sync status",
     "app live verify",
     "app live verify latest",
     "app live verify list",
@@ -324,8 +327,8 @@ def test_live_specs_are_the_exact_complete_current_surface() -> None:
     graph = CommandSpecGraph((*ROOT_COMMAND_SPECS, *LIVE_COMMAND_SPECS), resolver=resolve_deferred_target)
     live_keys = {spec.key for spec in LIVE_COMMAND_SPECS}
     actual = {" ".join(node.path[1:]) for node in graph.nodes() if node.spec.key in live_keys}
-    assert len(LIVE_COMMAND_SPECS) == 45
-    assert sum(spec.kind == "leaf" for spec in LIVE_COMMAND_SPECS) == 34
+    assert len(LIVE_COMMAND_SPECS) == 47
+    assert sum(spec.kind == "leaf" for spec in LIVE_COMMAND_SPECS) == 35
     assert actual == EXPECTED_LIVE_PATHS
 
 
@@ -340,6 +343,7 @@ class _SharedSpecs(NamedTuple):
     verify: dict[str, CommandSpec]
     portals: dict[str, CommandSpec]
     notifications: dict[str, CommandSpec]
+    sync: dict[str, CommandSpec]
 
 
 def _shared_specs() -> _SharedSpecs:
@@ -352,6 +356,7 @@ def _shared_specs() -> _SharedSpecs:
         verify={spec.key: spec for spec in LIVE_VERIFY_COMMAND_SPECS},
         portals={spec.key: spec for spec in LIVE_PORTALS_COMMAND_SPECS},
         notifications={spec.key: spec for spec in LIVE_NOTIFICATIONS_COMMAND_SPECS},
+        sync={spec.key: spec for spec in LIVE_SYNC_COMMAND_SPECS},
     )
 
 
@@ -364,6 +369,7 @@ def _assert_group_and_leaf_invocations(specs: _SharedSpecs) -> None:
     verify = specs.verify
     portals = specs.portals
     notifications = specs.notifications
+    sync = specs.sync
     for spec in (
         foundation["app_live"],
         foundation["app_live_filed"],
@@ -373,6 +379,7 @@ def _assert_group_and_leaf_invocations(specs: _SharedSpecs) -> None:
         portals["app_live_portals"],
         notifications["app_live_notifications"],
         notifications["app_live_notifications_document"],
+        sync["app_live_sync"],
         borrador["app_live_borrador"],
         borrador["app_live_borrador_100"],
         expedientes["app_live_expedientes"],
@@ -387,6 +394,7 @@ def _assert_group_and_leaf_invocations(specs: _SharedSpecs) -> None:
         *LIVE_VERIFY_COMMAND_SPECS[1:],
         *LIVE_PORTALS_COMMAND_SPECS[1:],
         *(spec for spec in LIVE_NOTIFICATIONS_COMMAND_SPECS[1:] if spec.kind == "leaf"),
+        *LIVE_SYNC_COMMAND_SPECS[1:],
         *LIVE_BORRADOR_COMMAND_SPECS[2:],
         *LIVE_EXPEDIENTES_COMMAND_SPECS[1:],
     ):
@@ -467,6 +475,7 @@ def _assert_verify_portal_and_notification_policies(specs: _SharedSpecs) -> None
         "app_live_notifications_document_history",
     ):
         assert notifications[key].policy is ENCRYPTED_LOCAL_READ_POLICY
+    assert specs.sync["app_live_sync_status"].policy is ENCRYPTED_LOCAL_READ_POLICY
 
 
 def _assert_option_positions(specs: _SharedSpecs) -> None:
@@ -602,7 +611,7 @@ def test_live_shared_specs_keep_exact_identity_order_and_routes() -> None:
 
 def test_every_live_leaf_has_public_resolvable_behavior_and_schema_targets() -> None:
     leaves = [spec for spec in LIVE_COMMAND_SPECS if spec.kind == "leaf"]
-    assert len(leaves) == 34
+    assert len(leaves) == 35
     for spec in leaves:
         assert spec.handler is not None
         assert spec.handler.target is not None
