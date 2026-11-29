@@ -106,8 +106,12 @@ fn the_areas_submit_only_admitted_definitions_and_leave_none_unused() {
         "live.borrador.100.import",
         "live.borrador.100.query",
         "live.borrador.100.read",
+        "live.expedientes.latest",
+        "live.expedientes.show",
         "live.justificante.list",
         "live.justificante.show",
+        "live.notifications.document.history",
+        "live.notifications.document.view",
         "live.notifications.latest",
         "live.notifications.show",
         "live.sync.status",
@@ -129,7 +133,8 @@ fn areas_run_in_the_fixed_order() {
             Area::Identity,
             Area::Notifications,
             Area::Vat,
-            Area::Filed
+            Area::Filed,
+            Area::Expedientes
         ]
     );
 }
@@ -144,7 +149,7 @@ fn selection(value: Value) -> Result<Plan> {
 fn a_selection_runs_each_area_once_in_the_fixed_order() {
     let plan = selection(json!({"areas": ["filed", "census", "filed", "vat"]})).unwrap();
     assert_eq!(plan.areas, [Area::Census, Area::Vat, Area::Filed]);
-    for area in ["census", "identity", "notifications", "vat", "filed"] {
+    for area in ["census", "identity", "notifications", "vat", "filed", "expedientes"] {
         assert!(selection(json!({"areas": [area]})).is_ok(), "{area}");
     }
 }
@@ -247,7 +252,7 @@ fn plan(value: Value) -> Plan {
     selection(value).unwrap()
 }
 fn everything() -> Plan {
-    plan(json!({"areas": ["filed", "vat", "notifications", "identity", "census"]}))
+    plan(json!({"areas": ["expedientes", "filed", "vat", "notifications", "identity", "census"]}))
 }
 
 /// Starts `plan` and follows it with `driver` until the driver loop ends.
@@ -295,9 +300,11 @@ async fn a_run_brings_the_areas_in_the_fixed_order_and_filed_declarations_year_b
             Step::Verify("live.verify.tgvi"),
             Step::Notifications,
             Step::Vat,
+            Step::Wallet,
             Step::Discover,
             filed(2024, &["130", "303"]),
             filed(2025, &["303"]),
+            Step::Expedientes,
         ]
     );
     assert_eq!(queue::lock(&run).state, RunState::Done);
@@ -416,11 +423,12 @@ async fn an_ended_session_pauses_and_resume_starts_from_the_first_item_not_broug
     again(&run, &driver).await;
     let ran = driver.ran();
     assert_eq!(
-        ran[6..],
+        ran[7..],
         [
             Step::Discover,
             filed(2024, &["130", "303"]),
             filed(2025, &["303"]),
+            Step::Expedientes,
         ]
     );
     assert_eq!(ran.iter().filter(|s| **s == Step::Census).count(), 1);
@@ -447,6 +455,8 @@ async fn an_ended_session_pauses_whatever_the_capture_reported_and_resume_reads_
         (Step::Notifications, "none"),
         (Step::Notifications, "unknown"),
         (Step::Vat, "unknown"),
+        (Step::Wallet, "unknown"),
+        (Step::Expedientes, "unknown"),
         (Step::Discover, "none"),
         (Step::Discover, "unknown"),
         (Step::Discover, "updated"),
@@ -899,7 +909,79 @@ fn results() -> Vec<Row> {
             bulk(0, 0),
             Outcome::NothingFound,
         ),
+        (
+            "live.iva-wallet.capture",
+            json!({"row_count": 2}),
+            Outcome::Brought,
+            json!({"row_count": 0}),
+            Outcome::NothingFound,
+        ),
+        (
+            "live.expedientes.capture.bulk",
+            expedientes(1, 4),
+            Outcome::Brought,
+            expedientes(1, 0),
+            Outcome::NothingFound,
+        ),
+        // A document is brought once it is held, whether this capture or an
+        // earlier one fetched it.
+        (
+            "live.notifications.document.capture",
+            json!({"attachment_id": "a", "already_in_custody": false}),
+            Outcome::Brought,
+            json!({"attachment_id": "a", "already_in_custody": true}),
+            Outcome::Brought,
+        ),
     ]
+}
+
+fn expedientes(snapshots: u64, declarations: u64) -> Value {
+    json!({"captured_snapshot_count": snapshots, "declaration_count": declarations,
+        "failed_count": 0})
+}
+
+#[test]
+fn the_local_reads_the_window_may_open_read_through_the_outcome_table() {
+    for (id, some, none) in [
+        (
+            "live.expedientes.latest",
+            json!({"bucket_id": "b", "snapshot_id": "s", "declaration_count": 2}),
+            Some(json!({"bucket_id": "b", "snapshot_id": null})),
+        ),
+        ("live.expedientes.show", json!({"snapshot_id": "s"}), None),
+        ("live.notifications.document.view", json!({"attachment_id": "a"}), None),
+        (
+            "live.notifications.document.history",
+            json!({"count": 1}),
+            Some(json!({"count": 0})),
+        ),
+    ] {
+        assert!(admitted(id).is_some_and(|(_, kind)| kind == Kind::Read), "{id}");
+        assert_eq!(table::succeeded(id, &some).0, Outcome::Brought, "{id}");
+        if let Some(none) = none {
+            assert_eq!(table::succeeded(id, &none).0, Outcome::NothingFound, "{id}");
+        }
+        assert_eq!(table::succeeded(id, &json!({})).0, Outcome::Unknown, "{id}");
+    }
+}
+
+#[test]
+fn a_register_or_document_read_counts_what_it_kept_and_fails_on_failed_parts() {
+    let failed = table::succeeded(
+        "live.expedientes.capture.bulk",
+        &json!({"captured_snapshot_count": 2, "declaration_count": 3, "failed_count": 1}),
+    );
+    assert_eq!(failed, (Outcome::Failed(Reason::Other), Counts::default()));
+    let fetched = table::succeeded(
+        "live.notifications.document.capture",
+        &json!({"attachment_id": "a", "already_in_custody": false}),
+    );
+    assert_eq!(fetched.1, Counts { new: 1, changed: 0 });
+    let held = table::succeeded(
+        "live.notifications.document.capture",
+        &json!({"attachment_id": "a", "already_in_custody": true}),
+    );
+    assert_eq!(held.1, Counts::default());
 }
 
 #[test]
@@ -975,6 +1057,11 @@ fn an_area_takes_the_worst_of_its_items() {
         Some(Unknown)
     );
     assert_eq!(table::worst([]), None);
+    let skipped = Outcome::NotAvailable(Reason::SignInMethod);
+    assert_eq!(table::worst([skipped, Brought]), Some(Brought));
+    assert_eq!(table::worst([skipped, NothingFound]), Some(NothingFound));
+    assert_eq!(table::worst([skipped]), Some(skipped));
+    assert_eq!(skipped.word(), "not_available");
 }
 
 #[test]
@@ -1050,6 +1137,8 @@ fn leaks(reply: &str) {
         "snapshot",
         "certificado",
         "CERT-1",
+        "26991018",
+        "4T",
         "https://",
         "11111111-2222",
         "B12345678",
@@ -1073,8 +1162,10 @@ fn no_identifier_code_or_path_reaches_the_window() {
         status_area("notifications", "possibly_stale", at),
         status_area("iva_wallet", "never_brought", None),
         status_area("filed_declarations", "current", at),
+        status_area("expedientes", "current", at),
         status_area("borrador_100", "never_brought", None),
     ];
+    areas[5]["expediente_declaration_count"] = json!(7);
     areas[1]["refusal"] = json!("aeat_sync.status.profile_tax_id_missing");
     areas[2]["unread_notification_count"] = json!(2);
     areas[4]["last_attempt_at"] = json!("2026-10-02T10:00:00Z");
@@ -1083,7 +1174,12 @@ fn no_identifier_code_or_path_reaches_the_window() {
         json!({"matched": 3, "aeat_only": 1, "local_only": 0, "differing": 1});
     let status = json!({"bucket_id": "11111111-2222-4333-8444-555555555555", "status": {
         "contract_version": 1, "observed_at": "2026-10-29T10:00:00Z",
-        "filed_declaration_years": [2025], "iva_wallet_years": [2025], "areas": areas}});
+        "filed_declaration_years": [2025], "iva_wallet_years": [2025], "areas": areas,
+        "iva_wallet_target": {"filing_year": 2025, "period": "4T"},
+        "identity_checks": [
+            {"check": "nif_iva", "unavailable": "certificate_sign_in_required"},
+            {"check": "tgvi", "unavailable": null}],
+        "notification_documents": [{"certificado_id": "26991018"}]}});
     let served = status_reply("p", &status).unwrap();
     leaks(&serde_json::to_string(&served).unwrap());
     let names: Vec<&str> = served.areas.iter().map(|a| a.area).collect();
@@ -1095,16 +1191,24 @@ fn no_identifier_code_or_path_reaches_the_window() {
             "notifications",
             "vat",
             "filed",
+            "expedientes",
             "borrador"
         ]
     );
     assert_eq!(served.areas[2].counts[0].value, 2);
     assert_eq!(served.areas[4].counts.len(), 4);
     assert_eq!(
+        served.areas[5].counts,
+        [CountValue {
+            kind: "expediente_declarations",
+            value: 7
+        }]
+    );
+    assert_eq!(
         served.areas[4].last_attempt.as_ref().unwrap().outcome,
         "failed"
     );
-    assert_eq!(served.areas[5].update, "import");
+    assert_eq!(served.areas[6].update, "import");
     let mut unknown_area = status.clone();
     unknown_area["status"]["areas"][0]["area"] = json!("payroll");
     assert!(status_reply("p", &unknown_area).is_err());
@@ -1114,7 +1218,16 @@ fn no_identifier_code_or_path_reaches_the_window() {
     while let Some((id, step)) = run.next() {
         let settled = match step {
             Step::Discover => found(&[(2025, &["303"])]),
+            Step::Notifications => Settled {
+                outcome: Outcome::Brought,
+                documents: documents_to_bring(&status),
+                ..Settled::default()
+            },
+            Step::Verify("live.verify.nif-iva") => {
+                Settled::of(Outcome::NotAvailable(Reason::SignInMethod))
+            }
             Step::Vat => Settled::of(Outcome::Failed(Reason::Refused)),
+            Step::Wallet => Settled::of(Outcome::NotAvailable(Reason::NoPeriod)),
             Step::Census => Settled {
                 outcome: Outcome::Brought,
                 review_pending: true,
@@ -1133,6 +1246,18 @@ fn no_identifier_code_or_path_reaches_the_window() {
     assert!(results.areas[0].review_pending);
     let vat = results.areas.iter().find(|a| a.area == Area::Vat).unwrap();
     assert_eq!((vat.outcome, vat.failed.len()), ("failed", 1));
+    let register = results
+        .areas
+        .iter()
+        .find(|a| a.area == Area::Expedientes)
+        .unwrap();
+    assert_eq!(register.register_count, Some(7));
+    let identity = results.areas.iter().find(|a| a.area == Area::Identity).unwrap();
+    assert_eq!(identity.not_available.len(), 1);
+    assert_eq!(identity.not_available[0].part_kind, Some(Part::NifIva));
+    assert_eq!(identity.not_available[0].reason, Reason::SignInMethod);
+    let notifications = queue_area(&run, Area::Notifications);
+    assert_eq!(notifications.len(), 2, "the list and the one served document");
 
     let row = |certificate: &str, leida: bool, read_on: Option<&str>| {
         json!({"certificado_id": certificate, "tipo": "notificacion", "concepto": "Requerimiento",
@@ -1718,4 +1843,177 @@ fn a_settled_row_action_reads_as_its_outcome_and_reason() {
         serde_json::to_value(row_settled(Outcome::NothingFound)).unwrap(),
         json!({"outcome": "nothing_found", "reason": null})
     );
+}
+
+// The reads that follow the status read's served scope.
+
+fn queue_area(run: &Run, area: Area) -> Vec<queue::ItemView> {
+    run.snapshot()
+        .areas
+        .into_iter()
+        .find(|view| view.area == area)
+        .map(|view| view.items)
+        .unwrap_or_default()
+}
+
+fn listed(documents: &[&str]) -> Settled {
+    Settled {
+        outcome: Outcome::Brought,
+        documents: Some(documents.iter().map(|d| (*d).to_owned()).collect()),
+        ..Settled::default()
+    }
+}
+fn document(certificado: &str) -> Step {
+    Step::Document(certificado.to_owned())
+}
+
+#[tokio::test]
+async fn the_documents_served_to_bring_run_after_the_notifications_list_once_each() {
+    let driver = Scripted::new(|step, times| match step {
+        Step::Notifications => listed(&["1001", "1002", "1001"]),
+        _ => brought(step, times),
+    });
+    let (run, driver) = follow(&plan(json!({"areas": ["vat", "notifications"]})), driver).await;
+    assert_eq!(
+        driver.ran(),
+        [
+            Step::Notifications,
+            document("1001"),
+            document("1002"),
+            Step::Vat,
+            Step::Wallet
+        ]
+    );
+    let snapshot = queue::lock(&run).snapshot();
+    let parts: Vec<_> = snapshot.areas[0].items.iter().map(|i| i.part).collect();
+    assert_eq!(
+        parts,
+        [
+            Some(queue::Part::List),
+            Some(queue::Part::Document),
+            Some(queue::Part::Document)
+        ]
+    );
+    assert_eq!(snapshot.areas[1].items[1].part, Some(queue::Part::Wallet));
+    // A list read again adds no item for a document the area already holds.
+    assert_eq!(
+        queue::lock(&run).retry(Area::Notifications, None, true),
+        Err(queue::Refusal::Refused)
+    );
+}
+
+#[tokio::test]
+async fn a_notifications_list_that_did_not_settle_asks_for_no_document() {
+    for outcome in [Outcome::Unknown, Outcome::Failed(Reason::Other)] {
+        let driver = Scripted::new(move |step, _| match step {
+            Step::Notifications => Settled {
+                outcome,
+                ..listed(&["1001"])
+            },
+            _ => Settled::of(Outcome::Brought),
+        });
+        let (run, driver) = follow(&plan(json!({"areas": ["notifications"]})), driver).await;
+        assert_eq!(driver.ran(), [Step::Notifications]);
+        assert_eq!(queue::lock(&run).snapshot().areas[0].items.len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn documents_left_by_a_stop_or_an_ended_session_are_carried_on_by_resume_only() {
+    let mut driver = Scripted::new(|step, times| match step {
+        Step::Notifications => listed(&["1001", "1002"]),
+        Step::Document(id) if id == "1001" && times == 1 => session_ended("none"),
+        _ => brought(step, times),
+    });
+    driver.during = Box::new(|_, _| {});
+    let (run, driver) = follow(&plan(json!({"areas": ["notifications"]})), driver).await;
+    assert_eq!(queue::lock(&run).state, RunState::Paused);
+    assert!(states(&run).contains(&(Area::Notifications, None, ItemState::NotStarted)));
+    assert_eq!(queue::lock(&run).resume(), Ok(true));
+    again(&run, &driver).await;
+    assert_eq!(
+        driver.ran(),
+        [
+            Step::Notifications,
+            document("1001"),
+            document("1001"),
+            document("1002")
+        ]
+    );
+    assert_eq!(queue::lock(&run).state, RunState::Done);
+
+    let mut driver = Scripted::new(|step, _| match step {
+        Step::Notifications => listed(&["1001"]),
+        _ => Settled::of(Outcome::Brought),
+    });
+    driver.during = Box::new(|step, run| {
+        if *step == Step::Notifications {
+            queue::lock(run).stop();
+        }
+    });
+    let (run, driver) = follow(&plan(json!({"areas": ["notifications"]})), driver).await;
+    assert_eq!(driver.ran(), [Step::Notifications]);
+    assert_eq!(queue::lock(&run).state, RunState::Stopped);
+    let items = &queue::lock(&run).snapshot().areas[0].items;
+    assert_eq!(items[1].state, ItemState::NotStarted);
+}
+
+#[tokio::test]
+async fn a_read_served_as_not_available_is_never_resumed_or_retried() {
+    let driver = Scripted::new(|step, times| match step {
+        Step::Verify("live.verify.nif-iva") => {
+            Settled::of(Outcome::NotAvailable(Reason::SignInMethod))
+        }
+        Step::Wallet => Settled::of(Outcome::NotAvailable(Reason::NoPeriod)),
+        _ => brought(step, times),
+    });
+    let (run, _) = follow(&plan(json!({"areas": ["identity", "vat"]})), driver).await;
+    let snapshot = queue::lock(&run).snapshot();
+    let identity = &snapshot.areas[0];
+    assert_eq!(
+        (identity.items[0].state, identity.items[0].reason),
+        (ItemState::NotAvailable, Some(Reason::SignInMethod))
+    );
+    assert_eq!(identity.outcome, Some("brought"));
+    assert_eq!(snapshot.areas[1].items[1].reason, Some(Reason::NoPeriod));
+    let item = identity.items[0].item;
+    assert_eq!(
+        queue::lock(&run).retry(Area::Identity, Some(item), true),
+        Err(queue::Refusal::Refused)
+    );
+    assert_eq!(
+        queue::lock(&run).retry(Area::Identity, None, true),
+        Err(queue::Refusal::Refused)
+    );
+}
+
+#[test]
+fn the_driver_reads_only_the_scope_the_status_read_serves() {
+    let status = json!({"status": {
+        "identity_checks": [
+            {"check": "nif_iva", "unavailable": "certificate_sign_in_required"},
+            {"check": "tgvi", "unavailable": null}],
+        "iva_wallet_target": {"filing_year": 2025, "period": "4T"},
+        "notification_documents": [{"certificado_id": "1001"}, {"certificado_id": "1002"}]}});
+    assert_eq!(check_unavailable(&status, "live.verify.nif-iva"), Some(true));
+    assert_eq!(check_unavailable(&status, "live.verify.tgvi"), Some(false));
+    assert_eq!(check_unavailable(&status, "live.unlisted"), None);
+    assert_eq!(wallet_target(&status), Some(Some((2025, "4T".to_owned()))));
+    assert_eq!(
+        documents_to_bring(&status),
+        Some(vec!["1001".to_owned(), "1002".to_owned()])
+    );
+    let none = json!({"status": {"iva_wallet_target": null, "notification_documents": []}});
+    assert_eq!(wallet_target(&none), Some(None));
+    assert_eq!(documents_to_bring(&none), Some(Vec::new()));
+    assert_eq!(check_unavailable(&none, "live.verify.tgvi"), None);
+    for refused in [
+        json!({"status": {"iva_wallet_target": {"filing_year": 2025, "period": "../x"}}}),
+        json!({"status": {"iva_wallet_target": {"filing_year": "2025", "period": "4T"}}}),
+        json!({}),
+    ] {
+        assert_eq!(wallet_target(&refused), None, "{refused}");
+    }
+    let bad = json!({"status": {"notification_documents": [{"certificado_id": "a/b"}]}});
+    assert_eq!(documents_to_bring(&bad), None);
 }

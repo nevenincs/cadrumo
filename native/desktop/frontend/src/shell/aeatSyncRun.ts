@@ -18,8 +18,14 @@ export type AeatSyncItemState =
   | "brought"
   | "nothing_found"
   | "failed"
+  | "not_available"
   | "unknown"
   | "not_started";
+
+/** Which part of an area with several kinds of part an item reads, as the
+ * host names it. */
+export type AeatSyncRunPart =
+  "nif_iva" | "tgvi" | "list" | "document" | "history" | "wallet";
 
 /** One part of an area: the whole area, or one year of filed declarations. */
 export type AeatSyncRunItem = {
@@ -27,6 +33,8 @@ export type AeatSyncRunItem = {
   item: number;
   /** The year of a filed-declarations part; null where the area is one part. */
   year: number | null;
+  /** The kind of part, in an area whose parts are not years; null otherwise. */
+  part: AeatSyncRunPart | null;
   state: AeatSyncItemState;
   /** Why a part failed; null for any other state. */
   reason: AeatSyncReason | null;
@@ -81,7 +89,7 @@ export type AeatSyncRunPort = {
 
 /** How an area came out once its parts settled, as the host serves it. */
 export type AeatSyncAreaOutcome =
-  "brought" | "nothing_found" | "failed" | "unknown";
+  "brought" | "nothing_found" | "failed" | "not_available" | "unknown";
 
 /** How many parts are done, and how many there are, for a progress bar. */
 export function aeatSyncRunShare(snapshot: AeatSyncRunSnapshot): {

@@ -14,6 +14,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 
+from ....core.auth_provider import AuthProviderKind
 from ....core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ....core.identity_check_verdict import IdentityCheckVerdict
 from ....core.operations import OperationEffect
@@ -21,9 +22,13 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.deadlines.models import TaxpayerProfile
+from ....domain.deadlines.profiles import taxpayer_profile_from_mapping
 from ....domain.modelos.filing_record import ModeloRecord
 from ....domain.modelos.work_unit import WorkUnit
 from ...live.borrador_100 import Borrador100Snapshot, Borrador100SnapshotReading, Borrador100SnapshotService
+from ...live.expedientes import PersistedExpedientesSnapshot
+from ...live.expedientes_ports import ExpedientesDeclaration
 from ...live.notification_ports import NotificationType, RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
 from ...live.verify import VerifyObservation, VerifySurface
@@ -41,7 +46,13 @@ from ..status_operation import (
     build_aeat_sync_status_registration,
     load_aeat_sync_status,
 )
-from ..workspace import AeatSyncAreaState, AeatSyncFiledRemoteRead, AeatSyncStatusArea
+from ..workspace import (
+    AeatSyncAreaState,
+    AeatSyncFiledRemoteRead,
+    AeatSyncIdentityCheck,
+    AeatSyncIdentityCheckUnavailability,
+    AeatSyncStatusArea,
+)
 from ..workspace_reader import AeatSyncAreaAttempt
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
@@ -53,9 +64,14 @@ _NOW = datetime(_YEAR, 10, 29, 12, 0, tzinfo=UTC)
 _NIF = "B00015016"
 
 
-def _notification(*, leida: bool | None) -> RemoteNotification:
+def _taxpayer(**facts: str) -> TaxpayerProfile:
+    """The profile as the deadline engine reads it; with no IVA facts it files no Modelo 303."""
+    return taxpayer_profile_from_mapping({"identity.tax_id": _NIF, **facts}, tax_id_default=_NIF)
+
+
+def _notification(*, leida: bool | None, certificado_id: str = "2699101808461") -> RemoteNotification:
     return RemoteNotification(
-        certificado_id="2699101808461",
+        certificado_id=certificado_id,
         tipo=NotificationType.NOTIFICACION,
         concepto="Synthetic notification",
         titular_nif=_NIF,
@@ -160,6 +176,10 @@ def _ports(
     borrador_snapshots: Callable[[], Borrador100SnapshotReading | None] = lambda: None,
     verify_observations: Callable[[str], tuple[VerifyObservation, ...]] = lambda _nif: (),
     filings: Callable[[], tuple[ModeloRecord, ...]] = lambda: (),
+    latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None] = lambda: None,
+    held_notification_documents: Callable[[], frozenset[str]] = frozenset,
+    auth_provider: Callable[[], AuthProviderKind | None] = lambda: AuthProviderKind.CLAVE_MOVIL,
+    taxpayer_profile: Callable[[date], TaxpayerProfile] = lambda _today: _taxpayer(),
 ) -> AeatSyncStatusPorts:
     """Real stored values behind each port; a store a scenario does not seed answers empty."""
     return AeatSyncStatusPorts(
@@ -173,6 +193,10 @@ def _ports(
         iva_wallet_captured_at=iva_wallet_captured_at,
         borrador_snapshots=borrador_snapshots,
         verify_observations=verify_observations,
+        latest_expedientes=latest_expedientes,
+        held_notification_documents=held_notification_documents,
+        auth_provider=auth_provider,
+        taxpayer_profile=taxpayer_profile,
     )
 
 
@@ -458,3 +482,188 @@ def test_a_filed_row_offers_its_sources_only_where_the_pinned_revision_reads_ear
         ("111", "1T"): (AeatSyncFiledRemoteRead.RECAPTURE,),
         ("130", "2T"): (AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.SOURCES),
     }
+
+
+_QUARTERLY_IVA_FACTS: dict[str, str] = {
+    "activities.description": "consultoría",
+    "tax_residence.jurisdiction_scope": "common_regime",
+    "iva.regime": "GENERAL",
+    "iva.roi_enrolled": "false",
+    "iva.redeme_enrolled": "false",
+    "iva.cash_accounting_regime_enrolled": "false",
+    "iva.voluntary_sii_enrolled": "false",
+    "iva.hydrocarbon_deposit_advance_payment_deduction_entitled": "false",
+    "enrollment.large_company": "false",
+}
+
+
+def _wallet_target(
+    authority_operation: PinnedAuthorityOperation, observed_at: datetime, **facts: str
+) -> tuple[int, str] | None:
+    profile = _taxpayer(**facts)
+    result = load_aeat_sync_status(
+        _ports(taxpayer_profile=lambda _today: profile),
+        bucket_id=_BUCKET,
+        observed_at=observed_at,
+        operation=authority_operation,
+    )
+    target = result.status.iva_wallet_target
+    return None if target is None else (target.filing_year, target.period)
+
+
+def test_the_wallet_targets_the_next_modelo_303_the_profile_files(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    # Orden EHA/3786/2008 art. 7: a quarter is filed in the first twenty days
+    # of the month after it, the fourth in the first thirty of January. Early
+    # in November the third quarter's window has closed and the fourth is next.
+    november = datetime(_YEAR, 11, 5, 9, 0, tzinfo=UTC)
+
+    assert _wallet_target(authority_operation, november, **_QUARTERLY_IVA_FACTS) == (_YEAR, "4T")
+
+
+def test_the_wallet_targets_the_previous_year_fourth_quarter_while_its_january_window_is_open(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    january = datetime(_YEAR, 1, 10, 9, 0, tzinfo=UTC)
+
+    assert _wallet_target(authority_operation, january, **_QUARTERLY_IVA_FACTS) == (_YEAR - 1, "4T")
+
+
+def test_a_monthly_filer_wallet_targets_the_next_month(authority_operation: PinnedAuthorityOperation) -> None:
+    # A large company files Modelo 303 monthly (RIVA art. 71.3); early in
+    # November, October is the month whose declaration is next.
+    november = datetime(_YEAR, 11, 5, 9, 0, tzinfo=UTC)
+    facts = {**_QUARTERLY_IVA_FACTS, "enrollment.large_company": "true"}
+
+    assert _wallet_target(authority_operation, november, **facts) == (_YEAR, "10")
+
+
+def test_a_profile_that_files_no_modelo_303_is_served_no_wallet_target(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    assert _wallet_target(authority_operation, _NOW) is None
+
+
+def test_an_unreadable_profile_serves_no_wallet_target_and_names_the_wallet_unavailable(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    def broken(_today: date) -> TaxpayerProfile:
+        raise OSError("synthetic storage failure")
+
+    result = _load(_ports(taxpayer_profile=broken), authority_operation)
+
+    assert result.status.iva_wallet_target is None
+    assert _area(result, AeatSyncStatusArea.IVA_WALLET).state is AeatSyncAreaState.UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    ("provider", "reason"),
+    (
+        (AuthProviderKind.CLAVE_MOVIL, AeatSyncIdentityCheckUnavailability.CERTIFICATE_SIGN_IN_REQUIRED),
+        (AuthProviderKind.CLAVE_PERMANENTE, AeatSyncIdentityCheckUnavailability.CERTIFICATE_SIGN_IN_REQUIRED),
+        (None, AeatSyncIdentityCheckUnavailability.CERTIFICATE_SIGN_IN_REQUIRED),
+        (AuthProviderKind.CERTIFICATE, AeatSyncIdentityCheckUnavailability.NOT_SUPPORTED),
+    ),
+)
+def test_the_nif_iva_check_is_served_unavailable_for_the_sign_in_method_and_tgvi_available(
+    authority_operation: PinnedAuthorityOperation,
+    provider: AuthProviderKind | None,
+    reason: AeatSyncIdentityCheckUnavailability,
+) -> None:
+    checks = _load(_ports(auth_provider=lambda: provider), authority_operation).status.identity_checks
+
+    assert [(item.check, item.unavailable) for item in checks] == [
+        (AeatSyncIdentityCheck.NIF_IVA, reason),
+        (AeatSyncIdentityCheck.TGVI, None),
+    ]
+
+
+def _documents_to_bring(
+    authority_operation: PinnedAuthorityOperation,
+    rows: tuple[RemoteNotification, ...],
+    held: frozenset[str] = frozenset(),
+) -> list[str]:
+    snapshot = _snapshot(rows, captured_at=_NOW - timedelta(days=1))
+    result = _load(
+        _ports(latest_notifications=lambda: snapshot, held_notification_documents=lambda: held), authority_operation
+    )
+    return [item.certificado_id for item in result.status.notification_documents]
+
+
+def test_only_read_notifications_whose_document_is_not_held_are_served_to_bring(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    rows = (
+        _notification(leida=True, certificado_id="1000000000001"),
+        _notification(leida=False, certificado_id="1000000000002"),
+        _notification(leida=None, certificado_id="1000000000003"),
+        _notification(leida=True, certificado_id="1000000000004"),
+        _notification(leida=True, certificado_id="1000000000001"),
+    )
+
+    assert _documents_to_bring(authority_operation, rows) == ["1000000000001", "1000000000004"]
+    assert _documents_to_bring(authority_operation, rows, frozenset({"1000000000004"})) == ["1000000000001"]
+
+
+def test_documents_are_never_served_when_the_held_documents_cannot_be_read(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    def broken() -> frozenset[str]:
+        raise OSError("synthetic storage failure")
+
+    snapshot = _snapshot((_notification(leida=True),), captured_at=_NOW - timedelta(days=1))
+    result = _load(
+        _ports(latest_notifications=lambda: snapshot, held_notification_documents=broken), authority_operation
+    )
+
+    assert result.status.notification_documents == ()
+    assert _area(result, AeatSyncStatusArea.NOTIFICATIONS).state is AeatSyncAreaState.UNAVAILABLE
+
+
+def _expedientes(captured_at: datetime, *, count: int, bucket_id: str = _BUCKET) -> PersistedExpedientesSnapshot:
+    period = Period.from_year_and_code(_YEAR, "1T")
+    declarations = tuple(
+        ExpedientesDeclaration(
+            modelo="303",
+            ejercicio=_YEAR,
+            period=period,
+            expediente_id=f"{index:020d}",
+            estado="Presentada",
+            presented_at=captured_at,
+        )
+        for index in range(count)
+    )
+    return PersistedExpedientesSnapshot(
+        snapshot_id="b" * 64,
+        bucket_id=bucket_id,
+        captured_at=captured_at,
+        source_url="declarations:bulk",
+        declarations=declarations,
+        persisted_at=captured_at,
+    )
+
+
+def test_the_latest_expedientes_capture_dates_its_area_and_counts_its_declarations(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    captured_at = _NOW - timedelta(days=2)
+
+    row = _area(
+        _load(_ports(latest_expedientes=lambda: _expedientes(captured_at, count=3)), authority_operation),
+        AeatSyncStatusArea.EXPEDIENTES,
+    )
+
+    assert (row.state, row.last_brought_at, row.expediente_declaration_count, row.stale_after_days) == (
+        AeatSyncAreaState.CURRENT,
+        captured_at,
+        3,
+        90,
+    )
+
+
+def test_an_expedientes_capture_of_another_profile_is_refused(authority_operation: PinnedAuthorityOperation) -> None:
+    foreign = _expedientes(_NOW, count=1, bucket_id=_OTHER_BUCKET)
+
+    with pytest.raises(ProfileAccessRefusedError):
+        _load(_ports(latest_expedientes=lambda: foreign), authority_operation)

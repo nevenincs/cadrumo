@@ -52,8 +52,11 @@ from .workspace import (
     AeatSyncFiledPeriodCountsV1,
     AeatSyncFiledRemoteRead,
     AeatSyncFiledRowV1,
+    AeatSyncIdentityCheckV1,
+    AeatSyncIvaWalletTargetV1,
     AeatSyncJustificanteState,
     AeatSyncLocalFilingState,
+    AeatSyncNotificationDocumentV1,
     AeatSyncOverviewArea,
     AeatSyncRefusedSnapshotV1,
     AeatSyncSourceState,
@@ -804,6 +807,14 @@ class AeatSyncNotificationsCapture:
 
 
 @dataclass(frozen=True, slots=True)
+class AeatSyncExpedientesCapture:
+    """The newest stored expedientes snapshot, reduced to what the status shows."""
+
+    captured_at: UtcInstant
+    declaration_count: int
+
+
+@dataclass(frozen=True, slots=True)
 class AeatSyncStatusSources:
     """Already-loaded stored captures the per-area status judges.
 
@@ -823,6 +834,7 @@ class AeatSyncStatusSources:
     borrador_refused: tuple[AeatSyncRefusedSnapshotV1, ...] = ()
     borrador_outdated: int = 0
     identity_checked_at: UtcInstant | None = None
+    expedientes: AeatSyncExpedientesCapture | None = None
     unreadable: Mapping[AeatSyncStatusArea, NamespacedId] = field(default_factory=lambda: MappingProxyType({}))
     declares_source_reads: Callable[[str, int, str], bool] | None = None
     """Whether the pinned registry revision of one declaration takes values from earlier filings.
@@ -840,6 +852,7 @@ def _area_status(
     refusal: NamespacedId | None = None,
     attempt: AeatSyncAreaAttempt | None = None,
     unread_notification_count: int | None = None,
+    expediente_declaration_count: int | None = None,
     filed_rows: tuple[AeatSyncFiledRowV1, ...] | None = None,
     refused_snapshots: tuple[AeatSyncRefusedSnapshotV1, ...] = (),
     outdated_stored_snapshots: int = 0,
@@ -895,6 +908,7 @@ def _area_status(
         last_attempt_at=last_attempt_at,
         last_attempt_succeeded=last_attempt_succeeded,
         unread_notification_count=unread_notification_count,
+        expediente_declaration_count=expediente_declaration_count,
         filed_rows=filed_rows,
         refused_snapshots=refused_snapshots,
         outdated_stored_snapshots=outdated_stored_snapshots,
@@ -910,6 +924,7 @@ def _captured_area_status(
     last_attempt_at: UtcInstant | None,
     last_attempt_succeeded: bool | None,
     unread_notification_count: int | None,
+    expediente_declaration_count: int | None,
     filed_rows: tuple[AeatSyncFiledRowV1, ...] | None,
     refused_snapshots: tuple[AeatSyncRefusedSnapshotV1, ...],
     outdated_stored_snapshots: int,
@@ -924,6 +939,7 @@ def _captured_area_status(
         last_attempt_at=last_attempt_at,
         last_attempt_succeeded=last_attempt_succeeded,
         unread_notification_count=unread_notification_count,
+        expediente_declaration_count=expediente_declaration_count,
         filed_periods=None if filed_rows is None else _filed_period_counts(filed_rows),
         filed_rows=filed_rows,
         refused_snapshots=refused_snapshots,
@@ -1090,15 +1106,21 @@ def read_aeat_sync_status(
     sources: AeatSyncStatusSources,
     filed_declaration_years: tuple[FilingYear, ...],
     iva_wallet_years: tuple[FilingYear, ...],
+    iva_wallet_target: AeatSyncIvaWalletTargetV1 | None = None,
+    identity_checks: tuple[AeatSyncIdentityCheckV1, ...] = (),
+    notification_documents: tuple[AeatSyncNotificationDocumentV1, ...] = (),
 ) -> AeatSyncStatusV1:
     """Judge every sync area from already-loaded stored captures, contacting nothing.
 
     The workbench projection above reads the same stored census and filed
     captures; this is the cheap per-area view over them plus the notification,
-    IVA wallet, Borrador 100 and identity-check captures the workbench does not
-    carry. Staleness is judged here, once, so every frontend serves the same
-    answer: an area is possibly stale once its last successful capture is
-    strictly older than its horizon.
+    IVA wallet, expedientes, Borrador 100 and identity-check captures the
+    workbench does not carry. The run scope a frontend reads beside the areas
+    (the wallet's target declaration, which identity checks can be asked for
+    and the notification documents to bring) is passed through as given.
+    Staleness is judged here, once, so every frontend serves the same answer:
+    an area is possibly stale once its last successful capture is strictly
+    older than its horizon.
     """
 
     def judge(
@@ -1116,6 +1138,7 @@ def read_aeat_sync_status(
 
     notifications = sources.notifications
     census = sources.census_observation
+    expedientes = sources.expedientes
     return AeatSyncStatusV1(
         observed_at=observed_at,
         areas=(
@@ -1129,6 +1152,13 @@ def read_aeat_sync_status(
             judge(AeatSyncStatusArea.IVA_WALLET, sources.iva_wallet_captured_at),
             _filed_area_status(sources, observed_at=observed_at),
             _area_status(
+                AeatSyncStatusArea.EXPEDIENTES,
+                observed_at=observed_at,
+                captured_at=None if expedientes is None else expedientes.captured_at,
+                refusal=sources.unreadable.get(AeatSyncStatusArea.EXPEDIENTES),
+                expediente_declaration_count=None if expedientes is None else expedientes.declaration_count,
+            ),
+            _area_status(
                 AeatSyncStatusArea.BORRADOR_100,
                 observed_at=observed_at,
                 captured_at=sources.borrador_imported_at,
@@ -1139,11 +1169,15 @@ def read_aeat_sync_status(
         ),
         filed_declaration_years=filed_declaration_years,
         iva_wallet_years=iva_wallet_years,
+        iva_wallet_target=iva_wallet_target,
+        identity_checks=identity_checks,
+        notification_documents=notification_documents,
     )
 
 
 __all__ = [
     "AeatSyncAreaAttempt",
+    "AeatSyncExpedientesCapture",
     "AeatSyncNotificationsCapture",
     "AeatSyncStatusSources",
     "read_aeat_sync_status",

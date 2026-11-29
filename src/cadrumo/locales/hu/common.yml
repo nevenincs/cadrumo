@@ -1066,6 +1066,10 @@ desktop:
       census:
         about: Az AEAT-nál nyilvántartott adataid.
         name: Cenzusadatok
+      expedientes:
+        about: Minden nyilatkozat, amelyet az AEAT benyújtottként tart nyilván nálad,
+          az ügyiratszámával.
+        name: Nyilatkozat-nyilvántartás
       filed:
         about: Amit az AEAT benyújtottként tart nyilván nálad.
         name: Benyújtott nyilatkozatok
@@ -1113,10 +1117,18 @@ desktop:
       beolvassa ezeket az adatokat. Az AEAT-nál semmit nem nyújt be és nem módosít.
     count:
       borrador_refused: '{count} nem használható'
+      expediente_declarations: '{count} a nyilvántartásban'
       filed_aeat_only: '{count} csak az AEAT-nál van'
       filed_differing: '{count} eltér'
       unread_notifications: '{count} olvasatlan'
     loading: Betöltés…
+    part:
+      document: Dokumentum
+      history: Előzmények
+      list: Lista
+      nif_iva: Uniós áfaazonosító
+      tgvi: Adószám
+      wallet: Függő egyenleg
     progress:
       action_failed: Ez nem sikerült. Próbáld újra.
       action_unknown: Nem tudni, hogy sikerült-e.
@@ -1129,15 +1141,18 @@ desktop:
       outcome:
         brought: Kész
         failed: Nem sikerült frissíteni
+        not_available: Nem érhető el
         nothing_found: Nincs újdonság
         unknown: Nem sikerült megerősíteni
       paused: Lejárt az AEAT-bejelentkezésed. Jelentkezz be újra a folytatáshoz.
       paused_status: Szüneteltetve
       reason:
         no_access: Az AEAT nem fogadta el a belépésed
+        no_period: Még nincs ellenőrizhető áfabevallás
         other: Valami hiba történt
         refused: Az AEAT elutasította
         session_ended: Lejárt a bejelentkezés
+        sign_in_method: Ezzel a bejelentkezési móddal nem érhető el
         unavailable: Az AEAT jelenleg nem érhető el
       reload: Folyamatállapot újratöltése
       resume: Bejelentkezés újra
@@ -1232,6 +1247,7 @@ desktop:
         other:
           one: '{count} új bejegyzés'
           other: '{count} új bejegyzés'
+      not_available_named: '{name}: {reason}'
       nothing_found: Nincs találat.
       nothing_new: Nincs újdonság.
       notifications:
@@ -1248,12 +1264,17 @@ desktop:
       problems: '{name}: néhány nem sikerült'
       reason:
         no_access: Az AEAT nem fogadta el a belépésed.
+        no_period: Még nincs ellenőrizhető áfabevallás.
         other: Valami hiba történt.
         refused: Az AEAT elutasította.
         session_ended: Lejárt a bejelentkezés.
+        sign_in_method: Ezzel a bejelentkezési móddal nem érhető el.
         unavailable: Az AEAT jelenleg nem érhető el.
       refresh_failed: Nem sikerült újra betölteni a mentett eredményeket. A korábbi
         eredmények láthatók.
+      register_count:
+        one: '{count} nyilatkozat a nyilvántartásban.'
+        other: '{count} nyilatkozat a nyilvántartásban.'
       reload: Eredmények újratöltése
       retry: Próbáld újra
       retry_failed: Nem sikerült elindítani. Próbáld újra.

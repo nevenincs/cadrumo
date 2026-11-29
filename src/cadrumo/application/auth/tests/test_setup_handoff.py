@@ -200,7 +200,7 @@ def _released_setup(
         revision=1,
         condition=OperationTerminalCondition.SUCCEEDED,
         effect=OperationEffect.NONE,
-        settled_at=datetime(2026, 11, 29, tzinfo=UTC),
+        settled_at=datetime.now(UTC),
         result_ref="b" * 64,
     )
     projection = project_auth_read_result(recorder.result, receipt)

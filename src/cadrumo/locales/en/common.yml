@@ -1041,6 +1041,9 @@ desktop:
       census:
         about: Your registered details at AEAT.
         name: Census details
+      expedientes:
+        about: Every declaration AEAT lists as filed for you, with its record number.
+        name: Declaration register
       filed:
         about: What AEAT has as filed for you.
         name: Filed declarations
@@ -1087,10 +1090,18 @@ desktop:
       this data. Nothing is filed or changed at the AEAT.
     count:
       borrador_refused: '{count} can''t be used'
+      expediente_declarations: '{count} in the register'
       filed_aeat_only: '{count} only at AEAT'
       filed_differing: '{count} differ'
       unread_notifications: '{count} unread'
     loading: Loading…
+    part:
+      document: Document
+      history: History
+      list: List
+      nif_iva: EU VAT number
+      tgvi: Tax number
+      wallet: Pending balance
     progress:
       action_failed: Couldn't do that. Try again.
       action_unknown: Can't tell if that went through.
@@ -1103,15 +1114,18 @@ desktop:
       outcome:
         brought: Done
         failed: Couldn't update
+        not_available: Not available
         nothing_found: Nothing new
         unknown: Couldn't confirm
       paused: Your AEAT sign-in timed out. Sign in again to continue.
       paused_status: Paused
       reason:
         no_access: AEAT didn't accept your sign-in
+        no_period: No VAT return to check yet
         other: Something went wrong
         refused: AEAT refused
         session_ended: Sign-in timed out
+        sign_in_method: Not available for this sign-in method
         unavailable: AEAT isn't available right now
       reload: Reload progress
       resume: Sign in again
@@ -1205,6 +1219,7 @@ desktop:
         other:
           one: '{count} new entry'
           other: '{count} new entries'
+      not_available_named: '{name}: {reason}'
       nothing_found: Nothing found.
       nothing_new: Nothing new.
       notifications:
@@ -1221,11 +1236,16 @@ desktop:
       problems: '{name}: some failed'
       reason:
         no_access: AEAT didn't accept your sign-in.
+        no_period: No VAT return to check yet.
         other: Something went wrong.
         refused: AEAT refused.
         session_ended: Sign-in timed out.
+        sign_in_method: Not available for this sign-in method.
         unavailable: AEAT isn't available right now.
       refresh_failed: Couldn't reload the saved results. Showing the previous results.
+      register_count:
+        one: '{count} declaration in the register.'
+        other: '{count} declarations in the register.'
       reload: Reload results
       retry: Try again
       retry_failed: Couldn't start. Try again.

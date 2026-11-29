@@ -3,12 +3,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 /** The areas of a person's AEAT data the window shows, by the name the host
  * serves them under. */
 export type AeatSyncAreaId =
-  "census" | "filed" | "notifications" | "vat" | "borrador" | "identity";
+  | "census"
+  | "filed"
+  | "expedientes"
+  | "notifications"
+  | "vat"
+  | "borrador"
+  | "identity";
 
 /** The order the overview draws the areas in. */
 export const AEAT_SYNC_AREAS: readonly AeatSyncAreaId[] = [
   "census",
   "filed",
+  "expedientes",
   "notifications",
   "vat",
   "borrador",
@@ -24,9 +31,10 @@ export type AeatSyncState =
   | "unavailable"
   | "capture_refused";
 
-/** How the last try at an area ended. */
+/** How the last try at an area ended. `not_available` is a read the
+ * backend served as not offered now, so nothing was asked of AEAT. */
 export type AeatSyncOutcome =
-  "brought" | "nothing_found" | "failed" | "unknown";
+  "brought" | "nothing_found" | "failed" | "not_available" | "unknown";
 
 /** A number the host serves beside an area. */
 export type AeatSyncCountKind =
@@ -35,6 +43,7 @@ export type AeatSyncCountKind =
   | "filed_aeat_only"
   | "filed_local_only"
   | "filed_differing"
+  | "expediente_declarations"
   | "borrador_refused";
 
 export type AeatSyncArea = {

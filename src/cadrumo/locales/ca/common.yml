@@ -1083,6 +1083,10 @@ desktop:
       census:
         about: Les teves dades registrades a l'AEAT.
         name: Dades censals
+      expedientes:
+        about: Cada declaració que l'AEAT té com a presentada a nom teu, amb el seu
+          número d'expedient.
+        name: Registre de declaracions
       filed:
         about: El que l'AEAT té com a presentat a nom teu.
         name: Declaracions presentades
@@ -1129,10 +1133,18 @@ desktop:
       aquestes dades. No es presenta ni es canvia res a l'AEAT.
     count:
       borrador_refused: '{count} no es poden usar'
+      expediente_declarations: '{count} al registre'
       filed_aeat_only: '{count} només a l''AEAT'
       filed_differing: '{count} difereixen'
       unread_notifications: '{count} sense llegir'
     loading: Carregant…
+    part:
+      document: Document
+      history: Historial
+      list: Llista
+      nif_iva: NIF-IVA
+      tgvi: NIF
+      wallet: Saldo pendent
     progress:
       action_failed: No s'ha pogut fer. Torna-ho a provar.
       action_unknown: No se sap si s'ha fet.
@@ -1145,15 +1157,18 @@ desktop:
       outcome:
         brought: Fet
         failed: No s'ha pogut actualitzar
+        not_available: No disponible
         nothing_found: Res de nou
         unknown: No s'ha pogut confirmar
       paused: Ha caducat el teu accés a l'AEAT. Inicia la sessió de nou per continuar.
       paused_status: En pausa
       reason:
         no_access: L'AEAT no ha acceptat el teu accés
+        no_period: Encara no hi ha cap declaració d'IVA per consultar
         other: Alguna cosa ha fallat
         refused: L'AEAT ho ha rebutjat
         session_ended: Accés caducat
+        sign_in_method: No disponible amb aquest mètode d'accés
         unavailable: L'AEAT no està disponible ara mateix
       reload: Torna a carregar el progrés
       resume: Inicia la sessió de nou
@@ -1248,6 +1263,7 @@ desktop:
         other:
           one: '{count} entrada nova'
           other: '{count} entrades noves'
+      not_available_named: '{name}: {reason}'
       nothing_found: No s'ha trobat res.
       nothing_new: Res de nou.
       notifications:
@@ -1264,12 +1280,17 @@ desktop:
       problems: '{name}: algunes han fallat'
       reason:
         no_access: L'AEAT no ha acceptat el teu accés.
+        no_period: Encara no hi ha cap declaració d'IVA per consultar.
         other: Alguna cosa ha fallat.
         refused: L'AEAT ho ha rebutjat.
         session_ended: Accés caducat.
+        sign_in_method: No disponible amb aquest mètode d'accés.
         unavailable: L'AEAT no està disponible ara mateix.
       refresh_failed: No s'han pogut tornar a carregar els resultats desats. Es mostren
         els resultats anteriors.
+      register_count:
+        one: '{count} declaració al registre.'
+        other: '{count} declaracions al registre.'
       reload: Torna a carregar els resultats
       retry: Torna-ho a provar
       retry_failed: No s'ha pogut iniciar. Torna-ho a provar.

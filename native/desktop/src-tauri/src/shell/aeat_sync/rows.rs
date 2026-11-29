@@ -84,7 +84,11 @@ fn state_of(outcome: Outcome) -> (ActionState, Option<Reason>) {
     match outcome {
         Outcome::Brought => (ActionState::Brought, None),
         Outcome::NothingFound => (ActionState::NothingFound, None),
-        Outcome::Failed(reason) => (ActionState::Failed, Some(reason)),
+        // A row read is always asked of AEAT; one the backend did not offer
+        // is refused before it runs.
+        Outcome::Failed(reason) | Outcome::NotAvailable(reason) => {
+            (ActionState::Failed, Some(reason))
+        }
         Outcome::Unknown => (ActionState::Unknown, None),
     }
 }

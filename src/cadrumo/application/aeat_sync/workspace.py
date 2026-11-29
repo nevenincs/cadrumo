@@ -31,6 +31,7 @@ from ...core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
 from ...core.filing_year import FilingYear
 from ...core.hex import HEX_PATTERN_64, Hex64Str
 from ...core.identifier_grammar import NamespacedId
+from ...core.identity.aeat_certificado import AeatCertificadoId
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import SnapshotId
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -559,8 +560,10 @@ AEAT_SYNC_STATUS_CONTRACT_VERSION: Final[int] = 1
 class AeatSyncStatusArea(StrEnum):
     """The areas the AEAT sync page brings and judges, in the order a run brings them.
 
-    Borrador 100 comes last because it is brought by importing a downloaded PDF
-    and is never part of a run over everything.
+    Expedientes, AEAT's register of each submitted declaration, follow the
+    filed declarations they describe. Borrador 100 comes last because it is
+    brought by importing a downloaded PDF and is never part of a run over
+    everything.
     """
 
     CENSUS = "census"
@@ -568,6 +571,7 @@ class AeatSyncStatusArea(StrEnum):
     NOTIFICATIONS = "notifications"
     IVA_WALLET = "iva_wallet"
     FILED_DECLARATIONS = "filed_declarations"
+    EXPEDIENTES = "expedientes"
     BORRADOR_100 = "borrador_100"
 
 
@@ -600,6 +604,9 @@ AEAT_SYNC_STALENESS_HORIZONS: Final[Mapping[AeatSyncStatusArea, timedelta | None
         AeatSyncStatusArea.NOTIFICATIONS: timedelta(days=_NOTIFICATIONS_FRESHNESS_DAYS),
         AeatSyncStatusArea.IVA_WALLET: timedelta(days=_IVA_WALLET_FRESHNESS_DAYS),
         AeatSyncStatusArea.FILED_DECLARATIONS: timedelta(days=_RARELY_CHANGING_AREA_FRESHNESS_DAYS),
+        # The register of submitted declarations changes when the filed
+        # declarations do, so it takes their horizon.
+        AeatSyncStatusArea.EXPEDIENTES: timedelta(days=_RARELY_CHANGING_AREA_FRESHNESS_DAYS),
         # An imported Borrador 100 PDF is a document the person chose to bring;
         # no ruling gives it an age after which it may be out of date.
         AeatSyncStatusArea.BORRADOR_100: None,
@@ -757,6 +764,60 @@ class AeatSyncFiledRowV1(BaseModel):
             raise ValueError("match group contradicts the local record and the AEAT observation")
 
 
+class AeatSyncIdentityCheck(StrEnum):
+    """The identity checks a run asks AEAT for, in the order it asks."""
+
+    NIF_IVA = "nif_iva"
+    TGVI = "tgvi"
+
+
+class AeatSyncIdentityCheckUnavailability(StrEnum):
+    """Why AEAT cannot be asked for one identity check with this profile's sign-in.
+
+    ``CERTIFICATE_SIGN_IN_REQUIRED``: AEAT serves the check only to certificate
+    sign-ins and the profile signs in another way. ``NOT_SUPPORTED``: the
+    profile signs in with a certificate, but Cadrumo has no route to the
+    check for it.
+    """
+
+    CERTIFICATE_SIGN_IN_REQUIRED = "certificate_sign_in_required"
+    NOT_SUPPORTED = "not_supported"
+
+
+class AeatSyncIdentityCheckV1(BaseModel):
+    """Whether one identity check can be asked for, and why not where it cannot."""
+
+    model_config = STRICT_FROZEN_CONFIG
+    check: AeatSyncIdentityCheck
+    unavailable: AeatSyncIdentityCheckUnavailability | None = None
+    """``None`` when the check can be asked for; a frontend skips it otherwise."""
+
+
+class AeatSyncIvaWalletTargetV1(BaseModel):
+    """The Modelo 303 declaration whose pending compensation a wallet read serves.
+
+    AEAT's wallet answers for one target declaration: the compensation pending
+    from the periods before it. The backend names the next Modelo 303 the
+    profile has to file, so no frontend chooses a year or period.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+    filing_year: FilingYear
+    period: Annotated[str, StringConstraints(min_length=1, max_length=_PERIOD_TOKEN_MAX_LENGTH)]
+    """The registry period token of the target declaration."""
+
+
+class AeatSyncNotificationDocumentV1(BaseModel):
+    """One notification AEAT shows as read whose document the profile does not hold.
+
+    Only a notification the stored capture shows as read is served: fetching
+    its document never counts as receiving it.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+    certificado_id: AeatCertificadoId
+
+
 class AeatSyncRefusedSnapshotV1(BaseModel):
     """One stored capture of an area that the pinned authority refuses to read.
 
@@ -789,6 +850,8 @@ class AeatSyncAreaStatusV1(BaseModel):
     """Only areas whose runs leave a sync-run record carry an attempt."""
     refusal: NamespacedId | None = None
     unread_notification_count: NonNegativeInt | None = None
+    expediente_declaration_count: NonNegativeInt | None = None
+    """The declarations the latest stored expedientes capture lists."""
     filed_periods: AeatSyncFiledPeriodCountsV1 | None = None
     filed_rows: tuple[AeatSyncFiledRowV1, ...] | None = None
     """Each declaration the counts count, served with them and only with them."""
@@ -842,10 +905,13 @@ class AeatSyncAreaStatusV1(BaseModel):
 
     def _validate_counts(self, *, brought: bool) -> None:
         """Require counts to belong to a captured area of the matching kind."""
-        if not brought and (self.unread_notification_count is not None or self.filed_periods is not None):
+        counts = (self.unread_notification_count, self.filed_periods, self.expediente_declaration_count)
+        if not brought and any(count is not None for count in counts):
             raise ValueError("counts require a brought area")
         if self.unread_notification_count is not None and self.area is not AeatSyncStatusArea.NOTIFICATIONS:
             raise ValueError("only notifications carry an unread count")
+        if self.expediente_declaration_count is not None and self.area is not AeatSyncStatusArea.EXPEDIENTES:
+            raise ValueError("only expedientes carry a declaration count")
         if self.filed_periods is not None and self.area is not AeatSyncStatusArea.FILED_DECLARATIONS:
             raise ValueError("only filed declarations carry period counts")
         self._validate_filed_counts()
@@ -875,6 +941,12 @@ class AeatSyncStatusV1(BaseModel):
     areas: tuple[AeatSyncAreaStatusV1, ...]
     filed_declaration_years: tuple[FilingYear, ...]
     iva_wallet_years: tuple[FilingYear, ...]
+    iva_wallet_target: AeatSyncIvaWalletTargetV1 | None = None
+    """The declaration a wallet read targets; ``None`` when the profile has no next Modelo 303 to file."""
+    identity_checks: tuple[AeatSyncIdentityCheckV1, ...] = ()
+    """Each identity check once, in catalogue order, with whether it can be asked for."""
+    notification_documents: tuple[AeatSyncNotificationDocumentV1, ...] = ()
+    """The read notifications whose documents a run brings, in the stored capture's order."""
 
     @field_validator("observed_at")
     @classmethod
@@ -887,6 +959,11 @@ class AeatSyncStatusV1(BaseModel):
     def _every_area_once(self) -> Self:
         if tuple(item.area for item in self.areas) != tuple(AeatSyncStatusArea):
             raise ValueError("areas must cover the closed catalogue in order")
+        if self.identity_checks and tuple(item.check for item in self.identity_checks) != tuple(AeatSyncIdentityCheck):
+            raise ValueError("identity checks must cover the closed catalogue in order")
+        documents = tuple(item.certificado_id for item in self.notification_documents)
+        if len(documents) != len(set(documents)):
+            raise ValueError("a notification document is served once")
         return self
 
 

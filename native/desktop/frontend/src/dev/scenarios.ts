@@ -383,6 +383,19 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     ...base,
+    id: "aeat-sync-documents",
+    title: "AEAT data: documents brought and reads not offered skipped",
+    summary:
+      "An update brings read notifications' documents and skips the reads AEAT does not offer for the sign-in method.",
+    aeatUpdate: { run: "documents_and_skipped", results: "mixed" },
+    signIn: {
+      status: { ...signedOut, state: "present" },
+      profile: "Ana Soler",
+      submit: { kind: "accept" },
+    },
+  },
+  {
+    ...base,
     id: "aeat-sync-partial",
     title: "AEAT data: some parts could not be updated",
     summary: "An update ends with a failed year and a failed area.",

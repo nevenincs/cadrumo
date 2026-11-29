@@ -1091,6 +1091,10 @@ desktop:
       census:
         about: Tus datos registrados en la AEAT.
         name: Datos censales
+      expedientes:
+        about: Cada declaración que la AEAT tiene como presentada a tu nombre, con
+          su número de expediente.
+        name: Registro de declaraciones
       filed:
         about: Lo que la AEAT tiene como presentado a tu nombre.
         name: Declaraciones presentadas
@@ -1137,10 +1141,18 @@ desktop:
       estos datos. No se presenta ni se cambia nada en la AEAT.
     count:
       borrador_refused: '{count} no se pueden usar'
+      expediente_declarations: '{count} en el registro'
       filed_aeat_only: '{count} solo en la AEAT'
       filed_differing: '{count} difieren'
       unread_notifications: '{count} sin leer'
     loading: Cargando…
+    part:
+      document: Documento
+      history: Historial
+      list: Lista
+      nif_iva: NIF-IVA
+      tgvi: NIF
+      wallet: Saldo pendiente
     progress:
       action_failed: No se pudo hacer. Inténtalo de nuevo.
       action_unknown: No se sabe si se hizo.
@@ -1153,6 +1165,7 @@ desktop:
       outcome:
         brought: Hecho
         failed: No se pudo actualizar
+        not_available: No disponible
         nothing_found: Nada nuevo
         unknown: No se pudo confirmar
       paused: Se agotó el tiempo de tu acceso a la AEAT. Inicia sesión de nuevo para
@@ -1160,9 +1173,11 @@ desktop:
       paused_status: En pausa
       reason:
         no_access: La AEAT no aceptó tu acceso
+        no_period: Aún no hay declaración de IVA que consultar
         other: Algo salió mal
         refused: La AEAT lo rechazó
         session_ended: Acceso caducado
+        sign_in_method: No disponible con este método de acceso
         unavailable: La AEAT no está disponible ahora mismo
       reload: Volver a cargar el progreso
       resume: Iniciar sesión de nuevo
@@ -1257,6 +1272,7 @@ desktop:
         other:
           one: '{count} entrada nueva'
           other: '{count} entradas nuevas'
+      not_available_named: '{name}: {reason}'
       nothing_found: No se encontró nada.
       nothing_new: Nada nuevo.
       notifications:
@@ -1273,12 +1289,17 @@ desktop:
       problems: '{name}: algunas fallaron'
       reason:
         no_access: La AEAT no aceptó tu acceso.
+        no_period: Aún no hay declaración de IVA que consultar.
         other: Algo salió mal.
         refused: La AEAT lo rechazó.
         session_ended: Acceso caducado.
+        sign_in_method: No disponible con este método de acceso.
         unavailable: La AEAT no está disponible ahora mismo.
       refresh_failed: No se han podido volver a cargar los resultados guardados. Se
         muestran los resultados anteriores.
+      register_count:
+        one: '{count} declaración en el registro.'
+        other: '{count} declaraciones en el registro.'
       reload: Volver a cargar resultados
       retry: Inténtalo de nuevo
       retry_failed: No se pudo iniciar. Inténtalo de nuevo.

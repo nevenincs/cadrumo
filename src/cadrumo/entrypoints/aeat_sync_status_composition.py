@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from datetime import date
 from functools import cache, wraps
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
     from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
     from ..core.config import Settings
     from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ..domain.user_profile.values import UserProfileRecord
 
 
 def degrade_storage_failure[**P, R](operation: str, read: Callable[P, R]) -> Callable[P, R]:
@@ -66,11 +68,38 @@ def compose_aeat_sync_status_ports(
     def objects() -> SecureObjectRepository:
         return secure_object_repository_for_bucket(bucket_id)
 
-    def profile_tax_id() -> str | None:
-        record = ProfileRecordRepository.for_current_session(
+    @cache
+    def profile_record() -> UserProfileRecord:
+        return ProfileRecordRepository.for_current_session(
             bucket_id, profile_decode_context=operation.profile_decode_context()
         ).load(bucket_id)
-        return declared_tax_id(record_to_path_values(record))
+
+    def profile_tax_id() -> str | None:
+        return declared_tax_id(record_to_path_values(profile_record()))
+
+    def auth_provider():
+        from ..application.auth.preferences import profile_auth_provider
+
+        return profile_auth_provider(record_to_path_values(profile_record()))
+
+    def taxpayer_profile(as_of: date):
+        from ..application.user_profile.projections import projection_for_taxpayer
+
+        return projection_for_taxpayer(
+            profile_record(), schema=operation.profile_schema(), as_of=as_of, withhold_unanswered_iva_block=True
+        )
+
+    def latest_expedientes():
+        from ..application.live.expedientes import ExpedientesService
+        from .adapter_composition_work_ports import build_expedientes_ports
+
+        return ExpedientesService(ports=build_expedientes_ports(bucket_id=bucket_id)).latest(bucket_id=bucket_id)
+
+    def held_notification_documents() -> frozenset[str]:
+        from .live_state_composition import compose_notification_document_service
+
+        service = compose_notification_document_service(settings=settings)
+        return frozenset(record.certificado_id for record in service.list_documents(bucket_id=bucket_id))
 
     def filed_attempt():
         from ..adapters.persistence.profile.sync_runs import SyncRunRecordRepository
@@ -141,6 +170,12 @@ def compose_aeat_sync_status_ports(
         iva_wallet_captured_at=degrade_storage_failure("aeat_sync_status_iva_wallet", iva_wallet_captured_at),
         borrador_snapshots=degrade_storage_failure("aeat_sync_status_borrador_snapshots", borrador_snapshots),
         verify_observations=degrade_storage_failure("aeat_sync_status_verify_observations", verify_observations),
+        latest_expedientes=degrade_storage_failure("aeat_sync_status_expedientes", latest_expedientes),
+        held_notification_documents=degrade_storage_failure(
+            "aeat_sync_status_notification_documents", held_notification_documents
+        ),
+        auth_provider=degrade_storage_failure("aeat_sync_status_auth_provider", auth_provider),
+        taxpayer_profile=degrade_storage_failure("aeat_sync_status_taxpayer_profile", taxpayer_profile),
     )
 
 

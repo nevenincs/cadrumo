@@ -56,9 +56,11 @@ const STATE_LOOK: Record<AeatSyncState, { icon: IconName; tone: string }> = {
   capture_refused: { icon: "alert", tone: "text-destructive" },
 };
 
-// Only the counts that ask for something: the rest are in the results.
+// Only the counts that ask for something, and the register's size, which is
+// that area's whole summary: the rest are in the results.
 const COUNT_KEYS: Partial<Record<AeatSyncCountKind, string>> = {
   unread_notifications: "desktop.aeat_sync.count.unread_notifications",
+  expediente_declarations: "desktop.aeat_sync.count.expediente_declarations",
   filed_aeat_only: "desktop.aeat_sync.count.filed_aeat_only",
   filed_differing: "desktop.aeat_sync.count.filed_differing",
   borrador_refused: "desktop.aeat_sync.count.borrador_refused",

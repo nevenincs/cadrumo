@@ -41,3 +41,6 @@ export const Stopping: Story = { args: { mode: "stopping" } };
 export const Stopped: Story = { args: { mode: "stopped" } };
 export const SessionEndedPaused: Story = { args: { mode: "paused" } };
 export const AllDone: Story = { args: { mode: "done" } };
+export const DocumentsAndSkippedReads: Story = {
+  args: { mode: "documents_and_skipped" },
+};

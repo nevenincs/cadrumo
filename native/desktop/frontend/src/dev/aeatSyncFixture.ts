@@ -66,6 +66,14 @@ function mixed(now: number): AeatSyncArea[] {
       update: "bring",
     },
     {
+      area: "expedientes",
+      state: "current",
+      captured_at: ago(5),
+      last_attempt: { at: ago(5), outcome: "brought" },
+      counts: [{ kind: "expediente_declarations", value: 14 }],
+      update: "bring",
+    },
+    {
       area: "notifications",
       state: "possibly_stale",
       captured_at: ago(20),
@@ -107,6 +115,7 @@ const HORIZON_DAYS = {
   vat: 30,
   census: 90,
   filed: 90,
+  expedientes: 90,
   identity: 90,
 } as const;
 
@@ -114,7 +123,14 @@ const HORIZON_DAYS = {
  * their horizon. */
 function horizon(now: number, beyond: boolean): AeatSyncArea[] {
   const areas = (
-    ["census", "filed", "notifications", "vat", "identity"] as const
+    [
+      "census",
+      "filed",
+      "expedientes",
+      "notifications",
+      "vat",
+      "identity",
+    ] as const
   ).map((area): AeatSyncArea => {
     const at = new Date(
       now - (HORIZON_DAYS[area] + (beyond ? 1 : -1)) * DAY,
@@ -143,7 +159,15 @@ function horizon(now: number, beyond: boolean): AeatSyncArea[] {
 
 function never(): AeatSyncArea[] {
   return (
-    ["census", "filed", "notifications", "vat", "borrador", "identity"] as const
+    [
+      "census",
+      "filed",
+      "expedientes",
+      "notifications",
+      "vat",
+      "borrador",
+      "identity",
+    ] as const
   ).map((area) => ({
     area,
     state: "never_brought",
