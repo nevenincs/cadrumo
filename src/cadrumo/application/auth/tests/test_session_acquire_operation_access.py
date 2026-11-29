@@ -144,7 +144,7 @@ def test_acquire_registration_binds_the_exact_profile_without_requiring_a_person
         assert elsewhere.policy == resolved.policy
 
 
-_INSTANT = datetime(2026, 11, 29, 12, tzinfo=UTC)
+_INSTANT = datetime.now(UTC).replace(microsecond=0)
 
 
 def _agent_decision(

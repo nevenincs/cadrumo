@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.us
 _NIE = "X0001500M"
 _DNI = "12345678Z"
 _SOPORTE = "E12345678"
-_FECHA = "2030-01-01"
+_FECHA = (date.today() + timedelta(days=3650)).isoformat()
 
 type _Call = tuple[str, str, object]
 
