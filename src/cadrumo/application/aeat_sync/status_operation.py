@@ -9,7 +9,9 @@ stores each area needs.
 
 Beside the areas it serves the scope a run reads: the Modelo 303 declaration
 the IVA wallet read targets, which identity checks AEAT serves to the profile's
-sign-in method, and the read notifications whose documents are not yet held.
+sign-in method, the read notifications whose documents are not yet held, and
+what a person may choose to bring: the areas, and for filed declarations the
+years and the modelos the capture can take.
 
 The profile's own tax number is resolved here, in the worker, from the profile
 record. No frontend supplies it, and it never reaches the result.
@@ -43,6 +45,7 @@ from ...domain.calculations.registry.bindings_previous_filing import previous_fi
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ...domain.deadlines.errors import DeadlineError
 from ..ledger.read_access import resolve_ledger_request_read_access
+from ..live.filed_capture_queries import filed_capture_modelos
 from ..live.iva_wallet_target import next_iva_wallet_target
 from ..live.live_operation_execution import (
     publish_live_read_report,
@@ -68,6 +71,7 @@ from .workspace import (
     AeatSyncIvaWalletTargetV1,
     AeatSyncNotificationDocumentV1,
     AeatSyncRefusedSnapshotV1,
+    AeatSyncSelectionScopeV1,
     AeatSyncStatusArea,
     AeatSyncStatusV1,
 )
@@ -100,6 +104,9 @@ _PHASES: Final = ("sync-status.read", "sync-status.result")
 _STORE_UNREADABLE: Final[NamespacedId] = "aeat_sync.status.store_unreadable"
 _TAX_ID_MISSING: Final[NamespacedId] = "aeat_sync.status.profile_tax_id_missing"
 """The profile declares no tax number, so evidence cannot be scoped to it."""
+
+_SELECTABLE_AREAS: Final = tuple(area for area in AeatSyncStatusArea if area is not AeatSyncStatusArea.BORRADOR_100)
+"""The areas a run reads from AEAT; Borrador 100 has no AEAT read and is imported from a file."""
 
 _STORE_READ_FAILURES: Final = (PersistenceDegradationError, LookupError, OSError, ValueError)
 """Failures that mean one store could not provide its data.
@@ -399,6 +406,10 @@ def load_aeat_sync_status(
             # A store that cannot say which documents are held serves none, so
             # a document already in custody is never fetched again blind.
             notification_documents=() if held_documents is None else _documents_to_bring(notifications, held_documents),
+            selection_scope=AeatSyncSelectionScopeV1(
+                areas=_SELECTABLE_AREAS,
+                filed_declaration_modelos=filed_capture_modelos(years, operation=operation),
+            ),
         ),
     )
 

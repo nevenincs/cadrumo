@@ -59,6 +59,7 @@ from .workspace import (
     AeatSyncNotificationDocumentV1,
     AeatSyncOverviewArea,
     AeatSyncRefusedSnapshotV1,
+    AeatSyncSelectionScopeV1,
     AeatSyncSourceState,
     AeatSyncStatusArea,
     AeatSyncStatusV1,
@@ -1109,6 +1110,7 @@ def read_aeat_sync_status(
     iva_wallet_target: AeatSyncIvaWalletTargetV1 | None = None,
     identity_checks: tuple[AeatSyncIdentityCheckV1, ...] = (),
     notification_documents: tuple[AeatSyncNotificationDocumentV1, ...] = (),
+    selection_scope: AeatSyncSelectionScopeV1,
 ) -> AeatSyncStatusV1:
     """Judge every sync area from already-loaded stored captures, contacting nothing.
 
@@ -1116,8 +1118,9 @@ def read_aeat_sync_status(
     captures; this is the cheap per-area view over them plus the notification,
     IVA wallet, expedientes, Borrador 100 and identity-check captures the
     workbench does not carry. The run scope a frontend reads beside the areas
-    (the wallet's target declaration, which identity checks can be asked for
-    and the notification documents to bring) is passed through as given.
+    (the wallet's target declaration, which identity checks can be asked for,
+    the notification documents to bring and what a person may choose to
+    bring) is passed through as given.
     Staleness is judged here, once, so every frontend serves the same answer:
     an area is possibly stale once its last successful capture is strictly
     older than its horizon.
@@ -1172,6 +1175,7 @@ def read_aeat_sync_status(
         iva_wallet_target=iva_wallet_target,
         identity_checks=identity_checks,
         notification_documents=notification_documents,
+        selection_scope=selection_scope,
     )
 
 

@@ -43,7 +43,11 @@ export type AeatSyncRunMode =
   | "done"
   /** Done: read notifications' documents brought, and the reads the
    * backend served as not available skipped. */
-  | "documents_and_skipped";
+  | "documents_and_skipped"
+  /** The whole history in one step, going on: it cannot be stopped. */
+  | "whole_history"
+  /** The whole history in one step, done with part of it failed. */
+  | "whole_history_partial";
 
 let next = 1;
 function part(
@@ -78,6 +82,7 @@ function served(snapshot: AeatSyncRunSnapshot): AeatSyncRunSnapshot {
     "not_available",
     "nothing_found",
     "brought",
+    "partial",
     "failed",
     "unknown",
   ];
@@ -102,10 +107,11 @@ function years(...states: AeatSyncItemState[]) {
 
 function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
   next = 1;
-  const settled = (state: AeatSyncRunState, areas: AeatSyncRunArea[]) => ({
-    state,
-    areas,
-  });
+  const settled = (
+    state: AeatSyncRunState,
+    areas: AeatSyncRunArea[],
+    stoppable = true,
+  ) => ({ state, stoppable, areas });
   switch (mode) {
     case "idle":
       return null;
@@ -205,6 +211,18 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("filed", "finished", years("brought", "brought")),
         area("expedientes", "finished", [part("brought")]),
       ]);
+    case "whole_history":
+      return settled(
+        "running",
+        [area("filed", "running", [named("whole_history", "running")])],
+        false,
+      );
+    case "whole_history_partial":
+      return settled(
+        "done",
+        [area("filed", "finished", [named("whole_history", "partial")])],
+        false,
+      );
   }
 }
 
@@ -257,9 +275,11 @@ export function aeatSyncRunFixture(
   return {
     begin(outcome) {
       if (failAfterStart) failReads = true;
-      current = snapshot("running");
+      const whole =
+        outcome === "whole_history" || outcome === "whole_history_partial";
+      current = snapshot(whole ? "whole_history" : "running");
       push();
-      if (outcome !== "running")
+      if (outcome !== "running" && outcome !== "whole_history")
         setTimeout(() => {
           current = snapshot(outcome);
           push();
@@ -282,6 +302,7 @@ export function aeatSyncRunFixture(
       setTimeout(
         () =>
           set((s) => ({
+            ...s,
             state: "stopped",
             areas: s.areas.map((a) =>
               a.state === "waiting"
@@ -325,6 +346,7 @@ export function aeatSyncRunFixture(
       setTimeout(
         () =>
           set((s) => ({
+            ...s,
             state: "done",
             areas: s.areas.map((a) => ({
               ...a,

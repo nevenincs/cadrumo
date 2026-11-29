@@ -186,6 +186,9 @@ export function tauriHost(): Host {
       observe: observeAeatSync,
       start: (profile, request) =>
         bound("aeat_sync_start", { profile, request }).then(() => undefined),
+      scope: (profile) => bound("aeat_sync_scope", { profile }),
+      startWholeHistory: (profile) =>
+        bound("aeat_sync_whole_history", { profile }).then(() => undefined),
     },
     aeatSyncResults: {
       async results(profile, language) {

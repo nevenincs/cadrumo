@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { DEMO_BORRADOR_YEARS } from "../../src/dev/aeatSyncFixture";
+import {
+  DEMO_BORRADOR_YEARS,
+  demoAeatSyncScope,
+} from "../../src/dev/aeatSyncFixture";
 import { AEAT_SYNC_AREAS } from "../../src/shell/aeatSync";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
@@ -1112,4 +1115,113 @@ test("a cancel of the wait for the phone that fails says why and keeps the wait"
     }),
   );
   await expect(phone).toBeVisible();
+});
+
+// Before "Update from AEAT" the person chooses what to bring from what the
+// host serves, everything chosen to begin with; the whole history in one step
+// is offered beside it and says first that it cannot be stopped.
+
+const box = (scope: Locator, name: string) =>
+  scope.getByRole("checkbox", { name, exact: true });
+const areaName = (id: string) => label(`desktop.aeat_sync.area.${id}.name`);
+const formName = (form: string) =>
+  label("desktop.aeat_sync.choose.form", { form });
+
+test("the update offers every served area, year and modelo, all chosen to begin with", async ({
+  page: target,
+}) => {
+  const page = await open(target, "aeat-sync");
+  const scope = demoAeatSyncScope();
+  await update(page).click();
+  const dialog = confirmation(page);
+  for (const id of scope.areas)
+    await expect(box(dialog, areaName(id))).toBeChecked();
+  for (const year of scope.filed.years)
+    await expect(box(dialog, String(year.year))).toBeChecked();
+  for (const form of scope.filed.forms)
+    await expect(box(dialog, formName(form.form))).toBeChecked();
+  // Filed declarations left out take their years and modelos with them.
+  await box(dialog, areaName("filed")).uncheck();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(scope.areas.length);
+  await box(dialog, areaName("filed")).check();
+  await expect(box(dialog, String(scope.filed.years[0]!.year))).toBeChecked();
+});
+
+test("a choice of years and modelos is sent as the keys the host served", async ({
+  page: target,
+}) => {
+  const page = await open(target, "aeat-sync");
+  const scope = demoAeatSyncScope();
+  await update(page).click();
+  const dialog = confirmation(page);
+  const [firstYear, ...years] = scope.filed.years;
+  const [firstForm, ...forms] = scope.filed.forms;
+  await box(dialog, String(firstYear!.year)).uncheck();
+  await box(dialog, formName(firstForm!.form)).uncheck();
+  await box(dialog, areaName("census")).uncheck();
+  await confirm(page);
+  const asked = scope.areas.filter((id) => id !== "census").join(",");
+  await expect
+    .poll(() => calls(target, "aeatSync.start"))
+    .toEqual([
+      `aeatSync.start ${asked} years=${years.map((y) => y.key).join(",")} forms=${forms.map((f) => f.key).join(",")}`,
+    ]);
+});
+
+test("an update with nothing chosen cannot start", async ({ page: target }) => {
+  const page = await open(target, "aeat-sync");
+  const scope = demoAeatSyncScope();
+  await update(page).click();
+  const dialog = confirmation(page);
+  const start = dialog.getByRole("button", {
+    name: label("desktop.aeat_sync.update"),
+    exact: true,
+  });
+  for (const year of scope.filed.years)
+    await box(dialog, String(year.year)).uncheck();
+  await expect(start).toBeDisabled();
+  await expect(dialog).toContainText(label("desktop.aeat_sync.choose.none"));
+  await box(dialog, areaName("filed")).uncheck();
+  await expect(start).toBeEnabled();
+  for (const id of scope.areas.filter((id) => id !== "filed"))
+    await box(dialog, areaName(id)).uncheck();
+  await expect(start).toBeDisabled();
+  await target.keyboard.press("Escape");
+  await expectNoCalls(target, "aeatSync.start");
+});
+
+test("the whole history in one step says it cannot be stopped, runs without a stop and ends partly", async ({
+  page: target,
+}) => {
+  const page = await open(target, "aeat-sync");
+  await update(page).click();
+  const dialog = confirmation(page);
+  await button(dialog, "desktop.aeat_sync.whole.action").click();
+  await expect(dialog).toContainText(label("desktop.aeat_sync.whole.confirm"));
+  await expectNoCalls(target, "aeatSync.startWholeHistory");
+  await button(dialog, "desktop.aeat_sync.update").click();
+  await expect(dialog).toHaveCount(0);
+  const running = page.locator("[data-run=running]");
+  await expect(running).toContainText(
+    label("desktop.aeat_sync.progress.no_stop_hint"),
+  );
+  await expect(button(running, "desktop.aeat_sync.progress.stop")).toHaveCount(
+    0,
+  );
+  // The queue was not asked for: "aeatSync.start " names only its starts.
+  expect(await calls(target, "aeatSync.start ")).toEqual([]);
+  expect(await calls(target, "aeatSync.startWholeHistory")).toHaveLength(1);
+  await expect(page.locator("[data-run=done]")).toContainText(
+    label("desktop.aeat_sync.progress.done_problems"),
+  );
+  const part = progress(page).locator('[data-area="filed"]');
+  await expect(part).toHaveAttribute("data-outcome", "partial");
+  await expect(part).toContainText(
+    label("desktop.aeat_sync.progress.outcome.partial"),
+  );
+  await expect(
+    button(part, "desktop.aeat_sync.progress.try_again_for", {
+      name: areaName("filed"),
+    }),
+  ).toBeVisible();
 });

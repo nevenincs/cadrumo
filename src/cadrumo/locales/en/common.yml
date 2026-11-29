@@ -1086,6 +1086,13 @@ desktop:
       phone_title: Approve on your phone
       try_again: Try again
     bring_all: Update from AEAT
+    choose:
+      areas: What to update
+      form: Modelo {form}
+      forms: Modelos of filed declarations
+      none: Choose at least one of each.
+      unavailable: Couldn't load what you can choose, so everything is updated.
+      years: Years of filed declarations
     confirm: Cadrumo will sign in to the AEAT with your configured access and read
       this data. Nothing is filed or changed at the AEAT.
     count:
@@ -1102,6 +1109,7 @@ desktop:
       nif_iva: EU VAT number
       tgvi: Tax number
       wallet: Pending balance
+      whole_history: Whole history
     progress:
       action_failed: Couldn't do that. Try again.
       action_unknown: Can't tell if that went through.
@@ -1110,12 +1118,14 @@ desktop:
       done_all: Done
       done_problems: Done, with problems
       last_known: Last known progress
+      no_stop_hint: This update can't be stopped once started
       not_started: Not started
       outcome:
         brought: Done
         failed: Couldn't update
         not_available: Not available
         nothing_found: Nothing new
+        partial: Partly updated
         unknown: Couldn't confirm
       paused: Your AEAT sign-in timed out. Sign in again to continue.
       paused_status: Paused
@@ -1238,6 +1248,7 @@ desktop:
         no_access: AEAT didn't accept your sign-in.
         no_period: No VAT return to check yet.
         other: Something went wrong.
+        partly: Part of it couldn't be read.
         refused: AEAT refused.
         session_ended: Sign-in timed out.
         sign_in_method: Not available for this sign-in method.
@@ -1271,6 +1282,12 @@ desktop:
     unavailable: Can't show AEAT data right now.
     update: Update
     update_area: Update {area}
+    whole:
+      action: Whole history in one step
+      confirm: Cadrumo will sign in to the AEAT and read your filed declarations,
+        VAT balance and notifications in one step. Once started it can't be stopped.
+        If part of it fails, what was read is kept. Nothing is filed or changed at
+        the AEAT.
   automation_access:
     cancel: Cancel
     cleanup_pending: Removed. Cadrumo is still deleting the stored key from this computer.

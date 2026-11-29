@@ -24,6 +24,10 @@ pub(super) enum Kind {
 /// one the census flow asks.
 pub(super) const READINESS: &str = "auth.local-read";
 
+/// The one-step whole-history pull: the filed history, VAT balance and
+/// notifications in one operation, the alternative to the per-item queue.
+pub(super) const WHOLE_HISTORY: &str = "live.filed-history.pull";
+
 /// The areas a run brings, in the fixed order they run.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize,
@@ -79,7 +83,8 @@ pub(crate) enum RowAction {
     Receipt,
 }
 impl RowAction {
-    pub(crate) const ALL: [RowAction; 3] = [RowAction::Recapture, RowAction::Sources, RowAction::Receipt];
+    pub(crate) const ALL: [RowAction; 3] =
+        [RowAction::Recapture, RowAction::Sources, RowAction::Receipt];
     /// The backend's word for the action on a served row.
     pub(super) fn served(word: &str) -> Option<RowAction> {
         Some(match word {
@@ -115,6 +120,7 @@ pub(super) const ADMITTED: &[(&str, Kind)] = &[
     ("live.filed-capture.single", Kind::Capture),
     ("live.filed-capture.source", Kind::Capture),
     ("live.filed-discover", Kind::Capture),
+    (WHOLE_HISTORY, Kind::Capture),
     ("live.iva-wallet.capture", Kind::Capture),
     ("live.iva-wallet.history-capture", Kind::Capture),
     ("live.justificante.capture", Kind::Capture),

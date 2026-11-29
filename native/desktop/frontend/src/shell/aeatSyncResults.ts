@@ -16,7 +16,8 @@ export type AeatSyncReason =
   | "refused"
   | "other"
   | "sign_in_method"
-  | "no_period";
+  | "no_period"
+  | "partly";
 
 /** One part of a read that failed: the year of filed declarations, where
  * the part is one year. */

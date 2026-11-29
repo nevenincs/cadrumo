@@ -59,7 +59,12 @@ function Screen({
   const ports = useMemo(() => {
     const running = aeatSyncRunFixture("idle", noop);
     return {
-      status: aeatSyncFixture("mixed", noop, () => running.begin(run)),
+      status: aeatSyncFixture(
+        "mixed",
+        noop,
+        () => running.begin(run),
+        () => running.begin("whole_history_partial"),
+      ),
       running,
       results: aeatSyncResultsFixture(results, noop),
       prepare: aeatSyncPrepareFixture(before, {
@@ -110,7 +115,8 @@ const meta: Meta<Args> = {
 export default meta;
 type Story = StoryObj<Args>;
 
-const update: NonNullable<Story["play"]> = async ({
+/** Opens the choice before "Update from AEAT". */
+const choose: NonNullable<Story["play"]> = async ({
   canvasElement,
   globals,
 }) => {
@@ -121,16 +127,45 @@ const update: NonNullable<Story["play"]> = async ({
   });
   await waitFor(() => expect(button).toBeEnabled());
   await userEvent.click(button);
+};
+
+const update: NonNullable<Story["play"]> = async (context) => {
+  await choose(context);
+  const words = translator(String(context.globals.locale ?? "en"));
   // The update signs in to the AEAT, so it starts on the person's word.
-  const confirm = await within(canvasElement.ownerDocument.body).findByRole(
-    "button",
-    { name: words("desktop.aeat_sync.update") },
-  );
+  const confirm = await within(
+    context.canvasElement.ownerDocument.body,
+  ).findByRole("button", { name: words("desktop.aeat_sync.update") });
+  await waitFor(() => expect(confirm).toBeEnabled());
   await userEvent.click(confirm);
+};
+
+/** The whole history in one step, after the warning that it cannot be
+ * stopped. */
+const wholeHistory: NonNullable<Story["play"]> = async (context) => {
+  await choose(context);
+  const words = translator(String(context.globals.locale ?? "en"));
+  const body = within(context.canvasElement.ownerDocument.body);
+  await userEvent.click(
+    await body.findByRole("button", {
+      name: words("desktop.aeat_sync.whole.action"),
+    }),
+  );
+  await body.findByText(words("desktop.aeat_sync.whole.confirm"));
+  await userEvent.click(
+    await body.findByRole("button", {
+      name: words("desktop.aeat_sync.update"),
+    }),
+  );
 };
 
 /** What was brought and when, with "Update from AEAT". */
 export const Overview: Story = {};
+/** The choice before the update: areas, then the years and modelos of filed
+ * declarations, everything chosen to begin with. */
+export const Choose: Story = { play: choose };
+/** The whole history in one step: it has no stop and ends partly. */
+export const WholeHistory: Story = { play: wholeHistory };
 /** Update from AEAT: nothing blocks, the update goes on in view and ends in
  * its results. */
 export const UpdateToResults: Story = { play: update };

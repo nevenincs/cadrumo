@@ -115,6 +115,7 @@ fn the_areas_submit_only_admitted_definitions_and_leave_none_unused() {
         "live.notifications.latest",
         "live.notifications.show",
         "live.sync.status",
+        admitted::WHOLE_HISTORY,
     ]);
     for area in Area::ORDER {
         named.extend(area.definitions());
@@ -139,17 +140,35 @@ fn areas_run_in_the_fixed_order() {
     );
 }
 
-fn selection(value: Value) -> Result<Plan> {
+/// The session the selection tests start for.
+fn ours() -> Value {
+    json!({"profile_id": "a", "session_id": "1"})
+}
+
+/// The plan of `value` for a session that was served `book`'s scopes.
+fn chosen(value: Value, book: &scope::Book) -> Result<Plan> {
     serde_json::from_value::<Selection>(value)
         .map_err(|_| invalid())?
-        .admit()
+        .admit(book, &ours())
+}
+
+/// The plan of `value` for a session no scope was served to yet.
+fn selection(value: Value) -> Result<Plan> {
+    chosen(value, &scope::Book::default())
 }
 
 #[test]
 fn a_selection_runs_each_area_once_in_the_fixed_order() {
     let plan = selection(json!({"areas": ["filed", "census", "filed", "vat"]})).unwrap();
     assert_eq!(plan.areas, [Area::Census, Area::Vat, Area::Filed]);
-    for area in ["census", "identity", "notifications", "vat", "filed", "expedientes"] {
+    for area in [
+        "census",
+        "identity",
+        "notifications",
+        "vat",
+        "filed",
+        "expedientes",
+    ] {
         assert!(selection(json!({"areas": [area]})).is_ok(), "{area}");
     }
 }
@@ -166,9 +185,208 @@ fn a_selection_refuses_what_the_window_may_not_name() {
         json!({"areas": ["filed"], "years": [2025]}),
         json!({"areas": ["filed"], "forms": ["303"]}),
         json!({"areas": ["filed"], "dry_run": false}),
+        // A choice of years and forms names keys of a served scope, never the
+        // values, and none was served yet.
+        json!({"areas": ["filed"], "filed": {"years": [2025], "forms": ["303"]}}),
+        json!({"areas": ["filed"], "filed": {"years": ["year-0"], "forms": ["form-0"]}}),
     ] {
         assert!(selection(refused.clone()).is_err(), "{refused}");
     }
+}
+
+/// A status read serving `areas`, `years` and `forms` as its scope.
+fn scoped(areas: &[&str], years: &[u16], forms: &[&str]) -> Value {
+    json!({"status": {"filed_declaration_years": years,
+        "selection_scope": {"areas": areas, "filed_declaration_modelos": forms}}})
+}
+
+fn every_area() -> Vec<&'static str> {
+    vec![
+        "census",
+        "identity_checks",
+        "notifications",
+        "iva_wallet",
+        "filed_declarations",
+        "expedientes",
+    ]
+}
+
+/// A book that served `status` to [`ours`], with the scope it answered.
+fn served_book(status: &Value) -> (scope::Book, scope::Scope) {
+    let mut book = scope::Book::default();
+    let served = scope::served(status).expect("the status serves a scope");
+    let answered = book.publish(&ours(), served).unwrap();
+    (book, answered)
+}
+
+#[test]
+fn the_scope_is_read_from_the_status_and_refused_where_it_does_not_read_as_one() {
+    let served = scope::served(&scoped(&every_area(), &[2024, 2025], &["130", "303"])).unwrap();
+    assert_eq!(served.areas, Area::ORDER);
+    assert_eq!(served.years, [2024, 2025]);
+    assert_eq!(served.forms, ["130", "303"]);
+    for refused in [
+        scoped(&["borrador_100"], &[2025], &["303"]),
+        scoped(&["census", "census"], &[2025], &["303"]),
+        scoped(&["census"], &[2025, 2025], &["303"]),
+        scoped(&["census"], &[2025], &["303", "303"]),
+        scoped(&["census"], &[2025], &["../x"]),
+        scoped(&["census"], &[2025], &[""]),
+        json!({"status": {"filed_declaration_years": [2025]}}),
+        json!({}),
+    ] {
+        assert!(scope::served(&refused).is_none(), "{refused}");
+    }
+}
+
+#[test]
+fn the_window_is_served_each_year_and_form_under_a_key_stable_for_the_session() {
+    let (mut book, first) = served_book(&scoped(&every_area(), &[2024, 2025], &["130", "303"]));
+    let answered = serde_json::to_value(&first).unwrap();
+    assert_eq!(
+        answered,
+        json!({"areas": ["census", "identity", "notifications", "vat", "filed", "expedientes"],
+            "filed": {"years": [{"key": "year-0", "year": 2024}, {"key": "year-1", "year": 2025}],
+                "forms": [{"key": "form-0", "form": "130"}, {"key": "form-1", "form": "303"}]}})
+    );
+    // A later scope keeps the keys of what it still serves.
+    let later = scope::served(&scoped(&every_area(), &[2025], &["303", "111"])).unwrap();
+    let again = serde_json::to_value(book.publish(&ours(), later).unwrap()).unwrap();
+    assert_eq!(
+        again["filed"],
+        json!({"years": [{"key": "year-1", "year": 2025}],
+            "forms": [{"key": "form-1", "form": "303"}, {"key": "form-2", "form": "111"}]})
+    );
+}
+
+#[test]
+fn a_choice_is_resolved_from_the_keys_of_the_latest_scope_served() {
+    let (book, _) = served_book(&scoped(&every_area(), &[2024, 2025], &["130", "303"]));
+    let plan = chosen(
+        json!({"areas": ["filed", "vat"], "filed": {"years": ["year-1"], "forms": ["form-1"]}}),
+        &book,
+    )
+    .unwrap();
+    assert_eq!(plan.areas, [Area::Vat, Area::Filed]);
+    let choice = plan.filed.unwrap();
+    assert_eq!(choice.years, Set::from([2025]));
+    assert_eq!(choice.forms, Set::from(["303".to_owned()]));
+    for refused in [
+        // A key the session was never served, or of the other kind.
+        json!({"areas": ["filed"], "filed": {"years": ["year-9"], "forms": ["form-0"]}}),
+        json!({"areas": ["filed"], "filed": {"years": ["form-0"], "forms": ["form-0"]}}),
+        json!({"areas": ["filed"], "filed": {"years": ["year-00x"], "forms": ["form-0"]}}),
+        // A choice that names nothing, or names years for no filed read.
+        json!({"areas": ["filed"], "filed": {"years": [], "forms": ["form-0"]}}),
+        json!({"areas": ["filed"], "filed": {"years": ["year-0"], "forms": []}}),
+        json!({"areas": ["vat"], "filed": {"years": ["year-0"], "forms": ["form-0"]}}),
+        json!({"areas": ["filed"], "filed": {"years": ["year-0"]}}),
+    ] {
+        assert!(chosen(refused.clone(), &book).is_err(), "{refused}");
+    }
+    // Another session is never resolved against this one's keys.
+    let other = json!({"profile_id": "a", "session_id": "2"});
+    let request = json!({"areas": ["filed"], "filed": {"years": ["year-0"], "forms": ["form-0"]}});
+    assert!(
+        serde_json::from_value::<Selection>(request)
+            .unwrap()
+            .admit(&book, &other)
+            .is_err()
+    );
+}
+
+#[test]
+fn a_key_the_latest_scope_no_longer_serves_and_an_area_outside_it_are_refused() {
+    let (mut book, _) = served_book(&scoped(&every_area(), &[2024, 2025], &["130", "303"]));
+    let narrower = scope::served(&scoped(&["filed_declarations"], &[2025], &["303"])).unwrap();
+    book.publish(&ours(), narrower).unwrap();
+    let stale = json!({"areas": ["filed"], "filed": {"years": ["year-0"], "forms": ["form-1"]}});
+    assert!(chosen(stale, &book).is_err(), "2024 is not served any more");
+    let current = json!({"areas": ["filed"], "filed": {"years": ["year-1"], "forms": ["form-1"]}});
+    assert!(chosen(current, &book).is_ok());
+    assert!(chosen(json!({"areas": ["vat", "filed"]}), &book).is_err());
+}
+
+#[tokio::test]
+async fn no_choice_keeps_the_full_default_queue_whatever_scope_was_served() {
+    let (book, _) = served_book(&scoped(&every_area(), &[2025], &["303"]));
+    let request =
+        json!({"areas": ["expedientes", "filed", "vat", "notifications", "identity", "census"]});
+    let served = chosen(request, &book).unwrap();
+    assert_eq!(served, everything());
+    assert_eq!(served.filed, None);
+    let (_, unchosen) = follow(&everything(), Scripted::new(brought)).await;
+    let (_, after_scope) = follow(&served, Scripted::new(brought)).await;
+    assert_eq!(after_scope.ran(), unchosen.ran());
+    assert_eq!(
+        format!("{:?}", after_scope.ran()),
+        format!("{:?}", unchosen.ran())
+    );
+}
+
+#[tokio::test]
+async fn a_choice_reads_only_the_chosen_years_and_forms_the_discovery_finds() {
+    let (book, _) = served_book(&scoped(&every_area(), &[2024, 2025], &["130", "303"]));
+    let request = json!({"areas": ["filed"], "filed": {"years": ["year-0"], "forms": ["form-0"]}});
+    let (run, driver) = follow(&chosen(request, &book).unwrap(), Scripted::new(brought)).await;
+    assert_eq!(driver.ran(), [Step::Discover, filed(2024, &["130"])]);
+    assert_eq!(
+        states(&run),
+        [(Area::Filed, Some(2024), ItemState::Brought)]
+    );
+    // A chosen year whose chosen forms were not found reads nothing.
+    let request = json!({"areas": ["filed"], "filed": {"years": ["year-1"], "forms": ["form-0"]}});
+    let (run, driver) = follow(&chosen(request, &book).unwrap(), Scripted::new(brought)).await;
+    assert_eq!(driver.ran(), [Step::Discover]);
+    assert_eq!(
+        states(&run),
+        [(Area::Filed, Some(2025), ItemState::NothingFound)]
+    );
+}
+
+#[tokio::test]
+async fn the_whole_history_is_one_step_that_cannot_be_stopped() {
+    let mut driver = Scripted::new(|_, _| Settled::of(Outcome::Partial));
+    driver.during = Box::new(|step, run| {
+        assert_eq!(*step, Step::History);
+        queue::lock(run).stop();
+        assert_eq!(queue::lock(run).state, RunState::Running);
+    });
+    let (run, driver) = follow(&Plan::whole_history(), driver).await;
+    assert_eq!(driver.ran(), [Step::History]);
+    let snapshot = queue::lock(&run).snapshot();
+    assert!(!snapshot.stoppable);
+    assert_eq!(snapshot.state, RunState::Done);
+    assert_eq!(snapshot.areas.len(), 1);
+    assert_eq!(snapshot.areas[0].area, Area::Filed);
+    assert_eq!(snapshot.areas[0].outcome, Some("partial"));
+    let item = &snapshot.areas[0].items[0];
+    assert_eq!(
+        (item.year, item.part, item.state),
+        (None, Some(queue::Part::WholeHistory), ItemState::Partial)
+    );
+    assert!(Run::new(&everything()).snapshot().stoppable);
+}
+
+#[tokio::test]
+async fn a_whole_history_whose_session_ended_may_be_stopped_while_paused() {
+    let driver = Scripted::new(|_, _| session_ended("none"));
+    let (run, _) = follow(&Plan::whole_history(), driver).await;
+    assert_eq!(queue::lock(&run).state, RunState::Paused);
+    queue::lock(&run).stop();
+    assert_eq!(queue::lock(&run).state, RunState::Stopped);
+}
+
+#[test]
+fn the_whole_history_and_the_queue_never_run_together() {
+    let sync = SyncHost::default();
+    let queue_run = sync.begin(&ours(), &everything()).unwrap();
+    assert!(sync.begin(&ours(), &Plan::whole_history()).is_none());
+    assert!(Arc::ptr_eq(&sync.current(&ours()).unwrap(), &queue_run));
+    let sync = SyncHost::default();
+    let history = sync.begin(&ours(), &Plan::whole_history()).unwrap();
+    assert!(sync.begin(&ours(), &everything()).is_none());
+    assert!(Arc::ptr_eq(&sync.current(&ours()).unwrap(), &history));
 }
 
 // The run model, followed by a scripted driver: the queue is tested without a
@@ -949,14 +1167,21 @@ fn the_local_reads_the_window_may_open_read_through_the_outcome_table() {
             Some(json!({"bucket_id": "b", "snapshot_id": null})),
         ),
         ("live.expedientes.show", json!({"snapshot_id": "s"}), None),
-        ("live.notifications.document.view", json!({"attachment_id": "a"}), None),
+        (
+            "live.notifications.document.view",
+            json!({"attachment_id": "a"}),
+            None,
+        ),
         (
             "live.notifications.document.history",
             json!({"count": 1}),
             Some(json!({"count": 0})),
         ),
     ] {
-        assert!(admitted(id).is_some_and(|(_, kind)| kind == Kind::Read), "{id}");
+        assert!(
+            admitted(id).is_some_and(|(_, kind)| kind == Kind::Read),
+            "{id}"
+        );
         assert_eq!(table::succeeded(id, &some).0, Outcome::Brought, "{id}");
         if let Some(none) = none {
             assert_eq!(table::succeeded(id, &none).0, Outcome::NothingFound, "{id}");
@@ -1004,6 +1229,104 @@ fn the_outcome_table_reads_every_capture_an_item_submits() {
         table::succeeded("live.unlisted", &json!({})).0,
         Outcome::Unknown
     );
+}
+
+/// A whole-history result with `pairs`, the VAT balance and notifications
+/// stages, and `failures` stage failures.
+fn history(pairs: Value, wallet: &str, notices: &str, failures: &[&str]) -> Value {
+    let pairs = pairs.as_array().unwrap().clone();
+    let captured: u64 = pairs
+        .iter()
+        .map(|p| p["captured_count"].as_u64().unwrap())
+        .sum();
+    let reached: u64 = pairs
+        .iter()
+        .map(|p| p["reached_count"].as_u64().unwrap())
+        .sum();
+    json!({"dry_run": false, "captured_count": captured, "reached_count": reached,
+        "iva_wallet_status": wallet, "notificaciones_status": notices,
+        "notificaciones_row_count": u64::from(notices == "captured"),
+        "stage_failures": failures, "pairs": pairs})
+}
+fn pair(rows: u64, captured: u64, refused: bool) -> Value {
+    json!({"row_count": rows, "reached_count": captured, "captured_count": captured,
+        "refused": refused})
+}
+
+#[test]
+fn the_whole_history_reads_partial_where_something_was_kept_beside_a_failure() {
+    let id = admitted::WHOLE_HISTORY;
+    assert!(admitted(id).is_some_and(|(_, kind)| kind == Kind::Capture));
+    let read = |document: Value| table::succeeded(id, &document);
+    let kept = json!([pair(3, 2, false)]);
+    assert_eq!(
+        read(history(kept.clone(), "reconciled", "captured", &[])),
+        (Outcome::Brought, Counts { new: 2, changed: 0 })
+    );
+    assert_eq!(
+        read(history(kept.clone(), "skipped_no_target", "captured", &[])).0,
+        Outcome::Brought,
+        "a VAT balance with no period to read is no failure"
+    );
+    for partly in [
+        history(kept.clone(), "failed", "captured", &["iva_wallet: x"]),
+        history(kept.clone(), "reconciled", "failed", &["notificaciones: x"]),
+        history(
+            json!([pair(3, 2, false), pair(0, 0, true)]),
+            "reconciled",
+            "captured",
+            &[],
+        ),
+        history(
+            json!([pair(0, 0, true)]),
+            "reconciled",
+            "not_attempted",
+            &[],
+        ),
+    ] {
+        assert_eq!(read(partly.clone()).0, Outcome::Partial, "{partly}");
+    }
+    assert_eq!(
+        read(history(
+            json!([pair(0, 0, true)]),
+            "failed",
+            "failed",
+            &["x"]
+        ))
+        .0,
+        Outcome::Failed(Reason::Other)
+    );
+    assert_eq!(
+        read(history(
+            json!([]),
+            "not_attempted",
+            "not_attempted",
+            &["discovery: no modelo/ejercicio pair to walk"]
+        ))
+        .0,
+        Outcome::NothingFound
+    );
+    assert_eq!(
+        read(history(
+            json!([pair(0, 0, false)]),
+            "skipped_no_target",
+            "not_attempted",
+            &[]
+        ))
+        .0,
+        Outcome::NothingFound
+    );
+    let mut dry = history(kept.clone(), "not_attempted", "not_attempted", &[]);
+    dry["dry_run"] = json!(true);
+    for unknown in [
+        dry,
+        history(kept.clone(), "blocked", "captured", &[]),
+        history(kept, "reconciled", "partly", &[]),
+        json!({}),
+    ] {
+        assert_eq!(read(unknown.clone()).0, Outcome::Unknown, "{unknown}");
+    }
+    assert_eq!(Outcome::Partial.word(), "partial");
 }
 
 #[test]
@@ -1062,6 +1385,13 @@ fn an_area_takes_the_worst_of_its_items() {
     assert_eq!(table::worst([skipped, NothingFound]), Some(NothingFound));
     assert_eq!(table::worst([skipped]), Some(skipped));
     assert_eq!(skipped.word(), "not_available");
+    let partly = Outcome::Partial;
+    assert_eq!(table::worst([Brought, partly]), Some(partly));
+    assert_eq!(
+        table::worst([partly, Failed(Reason::Other)]),
+        Some(Failed(Reason::Other))
+    );
+    assert_eq!(table::worst([partly, Unknown]), Some(Unknown));
 }
 
 #[test]
@@ -1252,12 +1582,20 @@ fn no_identifier_code_or_path_reaches_the_window() {
         .find(|a| a.area == Area::Expedientes)
         .unwrap();
     assert_eq!(register.register_count, Some(7));
-    let identity = results.areas.iter().find(|a| a.area == Area::Identity).unwrap();
+    let identity = results
+        .areas
+        .iter()
+        .find(|a| a.area == Area::Identity)
+        .unwrap();
     assert_eq!(identity.not_available.len(), 1);
     assert_eq!(identity.not_available[0].part_kind, Some(Part::NifIva));
     assert_eq!(identity.not_available[0].reason, Reason::SignInMethod);
     let notifications = queue_area(&run, Area::Notifications);
-    assert_eq!(notifications.len(), 2, "the list and the one served document");
+    assert_eq!(
+        notifications.len(),
+        2,
+        "the list and the one served document"
+    );
 
     let row = |certificate: &str, leida: bool, read_on: Option<&str>| {
         json!({"certificado_id": certificate, "tipo": "notificacion", "concepto": "Requerimiento",
@@ -1633,7 +1971,10 @@ fn each_row_action_submits_an_admitted_capture_of_the_manifest() {
     );
     for id in definitions {
         assert_eq!(admitted(id), Some((id, Kind::Capture)), "{id}");
-        assert_eq!(contracts[id]["subject_reference"]["kind"], "profile", "{id}");
+        assert_eq!(
+            contracts[id]["subject_reference"]["kind"], "profile",
+            "{id}"
+        );
     }
     for id in ["live.justificante.list", "live.justificante.show"] {
         assert_eq!(admitted(id), Some((id, Kind::Read)), "{id}");
@@ -1662,7 +2003,11 @@ fn the_outcome_table_reads_every_row_action_and_justificante_read() {
             Outcome::Brought,
             "{id}: a declaration already held is found"
         );
-        assert_eq!(table::succeeded(id, &tally(0, 0)).0, Outcome::NothingFound, "{id}");
+        assert_eq!(
+            table::succeeded(id, &tally(0, 0)).0,
+            Outcome::NothingFound,
+            "{id}"
+        );
         assert_eq!(table::succeeded(id, &json!({})).0, Outcome::Unknown, "{id}");
     }
     let receipt = json!({"snapshot_id": "a", "filing_evidence_stamped": false});
@@ -1745,19 +2090,29 @@ fn rows_are_served_under_stable_host_keys_with_where_each_action_stands() {
     let identity = json!({"session": 1});
     let mut book = rows::Book::default();
     let mut periodic = served_row();
-    offering(&mut periodic, json!(["recapture", "sources", "receipt"]), "1T");
+    offering(
+        &mut periodic,
+        json!(["recapture", "sources", "receipt"]),
+        "1T",
+    );
     let status = json!({"status": {"areas": [{
         "area": "filed_declarations", "filed_rows": [periodic, annual_row()]}]}});
 
     let first = published(&mut book, &identity, filed_rows(&status).unwrap());
     let again = published(&mut book, &identity, filed_rows(&status).unwrap());
-    assert_eq!(first, again, "a key names the same declaration for the session");
+    assert_eq!(
+        first, again,
+        "a key names the same declaration for the session"
+    );
     let keys: Vec<_> = first.iter().map(|row| row.key.clone().unwrap()).collect();
     assert_eq!(keys.len(), 2);
     assert_ne!(keys[0], keys[1]);
     let reply = serde_json::to_string(&first).unwrap();
     leaks(&reply);
-    assert!(!reply.contains("0A"), "the period token of an annual read stays in the host");
+    assert!(
+        !reply.contains("0A"),
+        "the period token of an annual read stays in the host"
+    );
     assert_eq!(
         serde_json::to_value(&first[1].actions).unwrap(),
         json!([{"action": "recapture", "state": "idle", "reason": null},
@@ -1765,7 +2120,9 @@ fn rows_are_served_under_stable_host_keys_with_where_each_action_stands() {
     );
 
     // The payload is built from the served coordinates only.
-    let served = book.claim(&identity, &keys[1], RowAction::Receipt, false).unwrap();
+    let served = book
+        .claim(&identity, &keys[1], RowAction::Receipt, false)
+        .unwrap();
     assert_eq!(
         rows::payload("p", &served),
         Some(json!({"profile_id": "p", "modelo": "100", "year": 2025, "period": "0A"}))
@@ -1776,7 +2133,12 @@ fn rows_are_served_under_stable_host_keys_with_where_each_action_stands() {
     );
     let running = published(&mut book, &identity, filed_rows(&status).unwrap());
     assert_eq!(running[1].actions[1].state, rows::ActionState::Running);
-    book.settle(&identity, &keys[1], RowAction::Receipt, Outcome::Failed(Reason::SessionEnded));
+    book.settle(
+        &identity,
+        &keys[1],
+        RowAction::Receipt,
+        Outcome::Failed(Reason::SessionEnded),
+    );
     let failed = published(&mut book, &identity, filed_rows(&status).unwrap());
     assert_eq!(
         serde_json::to_value(&failed[1].actions[1]).unwrap(),
@@ -1796,7 +2158,12 @@ fn rows_are_served_under_stable_host_keys_with_where_each_action_stands() {
         );
     }
     assert_eq!(
-        book.claim(&json!({"session": 2}), &keys[0], RowAction::Recapture, false),
+        book.claim(
+            &json!({"session": 2}),
+            &keys[0],
+            RowAction::Recapture,
+            false
+        ),
         Err(rows::Refusal::Invalid)
     );
     let other = published(&mut book, &json!({"session": 2}), Vec::new());
@@ -1818,7 +2185,8 @@ fn an_unknown_row_action_runs_again_only_once_the_person_was_told() {
         .key
         .clone()
         .unwrap();
-    book.claim(&identity, &key, RowAction::Recapture, false).unwrap();
+    book.claim(&identity, &key, RowAction::Recapture, false)
+        .unwrap();
     book.settle(&identity, &key, RowAction::Recapture, Outcome::Unknown);
     let shown = published(&mut book, &identity, filed_rows(&status).unwrap());
     assert_eq!(shown[0].actions[0].state, rows::ActionState::Unknown);
@@ -1826,7 +2194,10 @@ fn an_unknown_row_action_runs_again_only_once_the_person_was_told() {
         book.claim(&identity, &key, RowAction::Recapture, false),
         Err(rows::Refusal::Unknown)
     );
-    assert!(book.claim(&identity, &key, RowAction::Recapture, true).is_ok());
+    assert!(
+        book.claim(&identity, &key, RowAction::Recapture, true)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -1995,7 +2366,10 @@ fn the_driver_reads_only_the_scope_the_status_read_serves() {
             {"check": "tgvi", "unavailable": null}],
         "iva_wallet_target": {"filing_year": 2025, "period": "4T"},
         "notification_documents": [{"certificado_id": "1001"}, {"certificado_id": "1002"}]}});
-    assert_eq!(check_unavailable(&status, "live.verify.nif-iva"), Some(true));
+    assert_eq!(
+        check_unavailable(&status, "live.verify.nif-iva"),
+        Some(true)
+    );
     assert_eq!(check_unavailable(&status, "live.verify.tgvi"), Some(false));
     assert_eq!(check_unavailable(&status, "live.unlisted"), None);
     assert_eq!(wallet_target(&status), Some(Some((2025, "4T".to_owned()))));

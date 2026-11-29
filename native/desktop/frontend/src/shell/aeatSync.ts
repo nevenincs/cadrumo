@@ -32,9 +32,15 @@ export type AeatSyncState =
   | "capture_refused";
 
 /** How the last try at an area ended. `not_available` is a read the
- * backend served as not offered now, so nothing was asked of AEAT. */
+ * backend served as not offered now, so nothing was asked of AEAT;
+ * `partial` kept something while another part of the read failed. */
 export type AeatSyncOutcome =
-  "brought" | "nothing_found" | "failed" | "not_available" | "unknown";
+  | "brought"
+  | "partial"
+  | "nothing_found"
+  | "failed"
+  | "not_available"
+  | "unknown";
 
 /** A number the host serves beside an area. */
 export type AeatSyncCountKind =
@@ -69,11 +75,24 @@ export type AeatSyncStatus = {
  * file, and the host refuses it in a start. */
 export type AeatSyncBringArea = Exclude<AeatSyncAreaId, "borrador">;
 
-/** What the window asks the host to bring: every area for an update from
- * AEAT, or one area for its own update. Each reads every year the backend
- * serves. */
+/** What the window asks the host to bring: the areas the person chose for
+ * an update from AEAT, or one area for its own update. Without `filed` the
+ * filed declarations read every year and modelo AEAT lists; with it, only
+ * the years and modelos named by the keys the scope served them under. */
 export type AeatSyncStart = {
   areas: AeatSyncBringArea[];
+  filed?: { years: string[]; forms: string[] };
+};
+
+/** What the person may choose before an update, as the host serves it: the
+ * areas an update reads, and the years and modelos of filed declarations,
+ * each under a key the host minted. The window computes none of them. */
+export type AeatSyncScope = {
+  areas: AeatSyncBringArea[];
+  filed: {
+    years: { key: string; year: number }[];
+    forms: { key: string; form: string }[];
+  };
 };
 
 export type AeatSyncPort = {
@@ -86,6 +105,12 @@ export type AeatSyncPort = {
    * status served. A rejection is read by `aeatSyncFailure`; after
    * `unknown` it is not retried. */
   start(profile: string, request: AeatSyncStart): Promise<void>;
+  /** What the person may choose before an update; it reaches no network. */
+  scope(profile: string): Promise<AeatSyncScope>;
+  /** Asks the host to bring the whole filed history, the VAT balance and
+   * the notifications in one step, which cannot be stopped once started.
+   * Refused while an update goes on. */
+  startWholeHistory(profile: string): Promise<void>;
 };
 
 export type AeatSyncFailure =

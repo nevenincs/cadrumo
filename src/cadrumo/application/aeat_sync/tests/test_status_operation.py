@@ -29,6 +29,7 @@ from ....domain.modelos.work_unit import WorkUnit
 from ...live.borrador_100 import Borrador100Snapshot, Borrador100SnapshotReading, Borrador100SnapshotService
 from ...live.expedientes import PersistedExpedientesSnapshot
 from ...live.expedientes_ports import ExpedientesDeclaration
+from ...live.filed_capture_queries import plan_filed_capture_queries
 from ...live.notification_ports import NotificationType, RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
 from ...live.verify import VerifyObservation, VerifySurface
@@ -423,6 +424,33 @@ def test_year_choices_span_the_registry_declared_support_floor_to_horizon(
     assert list(status.filed_declaration_years) == list(
         range(status.filed_declaration_years[0], status.filed_declaration_years[-1] + 1)
     )
+
+
+def test_a_person_may_choose_every_area_a_run_reads_from_aeat_and_not_the_borrador_import(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    scope = _load(_ports(), authority_operation).status.selection_scope
+
+    assert AeatSyncStatusArea.BORRADOR_100 not in scope.areas
+    assert scope.areas == tuple(area for area in AeatSyncStatusArea if area is not AeatSyncStatusArea.BORRADOR_100)
+
+
+def test_the_selectable_modelos_are_exactly_those_the_filed_capture_queries_in_a_served_year(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    status = _load(_ports(), authority_operation).status
+    years = status.filed_declaration_years
+    # The capture's own planner over every registry modelo and served year is
+    # the oracle: a modelo is offered exactly where it would be queried.
+    queried, refused = plan_filed_capture_queries(
+        authority_operation.modelo_ids(), year_from=years[0], year_to=years[-1], operation=authority_operation
+    )
+    offered = status.selection_scope.filed_declaration_modelos
+
+    assert offered
+    assert set(offered) == {modelo for modelo, _year in queried}
+    assert {failure.modelo for failure in refused} - set(offered)
+    assert list(offered) == [modelo for modelo in authority_operation.modelo_ids() if modelo in set(offered)]
 
 
 def test_a_capture_that_belongs_to_another_profile_is_refused_not_reported(

@@ -1,6 +1,6 @@
 //! The one closed table that reads how an admitted operation settled: its
 //! terminal condition, effect and refusal code, and its result's typed
-//! counts, as one of four outcomes. Codes stay here; the window is served
+//! counts, as one closed outcome. Codes stay here; the window is served
 //! the outcome and a closed reason only.
 use serde::Serialize;
 use serde_json::Value;
@@ -35,12 +35,16 @@ pub(crate) enum Reason {
     SignInMethod,
     /// The backend serves no declaration period for the read to target.
     NoPeriod,
+    /// Part of what the read covers was kept and part failed.
+    Partly,
 }
 
 /// How an item settled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Outcome {
     Brought,
+    /// Something was kept and some of what the read covers failed.
+    Partial,
     NothingFound,
     Failed(Reason),
     /// The backend served the read as not available now, so nothing was
@@ -246,7 +250,10 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
             Value::Null if document["bucket_id"].is_string() => {
                 (Outcome::NothingFound, Counts::default())
             }
-            Value::String(_) => (found(count(&document["declaration_count"]).unwrap_or(0) > 0), Counts::default()),
+            Value::String(_) => (
+                found(count(&document["declaration_count"]).unwrap_or(0) > 0),
+                Counts::default(),
+            ),
             _ => unknown,
         },
         "live.expedientes.show" => match document["snapshot_id"].as_str() {
@@ -277,8 +284,67 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
             Some(pairs) => (found(!pairs.is_empty()), Counts::default()),
             None => unknown,
         },
+        "live.filed-history.pull" => whole_history(document).unwrap_or(unknown),
         _ => unknown,
     }
+}
+
+/// The one-step whole-history pull: its declarations, VAT balance and
+/// notifications stages, each settled on its own. Something kept beside a
+/// failed stage or pair is partial; none where the result does not read as
+/// the pull's.
+fn whole_history(document: &Value) -> Option<(Outcome, Counts)> {
+    // The host never asks for a dry run, which keeps nothing.
+    if document["dry_run"].as_bool()? {
+        return None;
+    }
+    let captured = count(&document["captured_count"])?;
+    let reached = count(&document["reached_count"])?;
+    let notified = count(&document["notificaciones_row_count"])?;
+    let stage_failures = document["stage_failures"].as_array()?.len();
+    let pairs = document["pairs"].as_array()?;
+    let mut refused = 0;
+    let mut rows = 0;
+    for pair in pairs {
+        refused += usize::from(pair["refused"].as_bool()?);
+        rows += count(&pair["row_count"])?;
+    }
+    // A stage the pull did not run or skipped for want of a target is not a
+    // failure; any status outside the pull's closed words is unknown.
+    let wallet = match document["iva_wallet_status"].as_str()? {
+        "reconciled" => Some(true),
+        "failed" => Some(false),
+        "not_attempted" | "skipped_no_target" => None,
+        _ => return None,
+    };
+    let notifications = match document["notificaciones_status"].as_str()? {
+        "captured" => Some(true),
+        "failed" => Some(false),
+        "not_attempted" => None,
+        _ => return None,
+    };
+    // Discovery that found nothing to walk ends the pull before its other
+    // stages and names that as its one stage failure: nothing was found.
+    let ended_at_discovery = pairs.is_empty() && wallet.is_none() && notifications.is_none();
+    let failed = !ended_at_discovery
+        && (stage_failures > 0
+            || refused > 0
+            || wallet == Some(false)
+            || notifications == Some(false));
+    let kept = captured + reached + rows + notified > 0 || wallet == Some(true);
+    let outcome = match (kept, failed) {
+        (true, true) => Outcome::Partial,
+        (true, false) => Outcome::Brought,
+        (false, true) => Outcome::Failed(Reason::Other),
+        (false, false) => Outcome::NothingFound,
+    };
+    Some((
+        outcome,
+        Counts {
+            new: captured,
+            changed: 0,
+        },
+    ))
 }
 
 /// The forms a discovery found, by year; none where the document does not
@@ -301,6 +367,7 @@ impl Outcome {
     pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Brought => "brought",
+            Self::Partial => "partial",
             Self::NothingFound => "nothing_found",
             Self::Failed(_) => "failed",
             Self::NotAvailable(_) => "not_available",
@@ -310,15 +377,16 @@ impl Outcome {
 }
 
 /// The worst of an area's outcomes: unknown outranks a failure, a failure
-/// anything brought, something brought nothing found, and nothing found a
-/// read that was not available to ask.
+/// something kept with failures, that anything brought, something brought
+/// nothing found, and nothing found a read that was not available to ask.
 pub(crate) fn worst(outcomes: impl IntoIterator<Item = Outcome>) -> Option<Outcome> {
     let rank = |outcome: &Outcome| match outcome {
         Outcome::NotAvailable(_) => 0,
         Outcome::NothingFound => 1,
         Outcome::Brought => 2,
-        Outcome::Failed(_) => 3,
-        Outcome::Unknown => 4,
+        Outcome::Partial => 3,
+        Outcome::Failed(_) => 4,
+        Outcome::Unknown => 5,
     };
     outcomes.into_iter().max_by_key(rank)
 }

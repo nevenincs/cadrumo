@@ -1113,6 +1113,13 @@ desktop:
       phone_title: Hagyd jóvá a telefonodon
       try_again: Próbáld újra
     bring_all: Frissítés az AEAT-ból
+    choose:
+      areas: Mit frissítesz
+      form: Modelo {form}
+      forms: A benyújtott nyilatkozatok modelljei
+      none: Mindegyikből válassz legalább egyet.
+      unavailable: Nem sikerült betölteni, mit választhatsz, ezért minden frissül.
+      years: A benyújtott nyilatkozatok évei
     confirm: A Cadrumo a beállított hozzáféréseddel bejelentkezik az AEAT-hoz, és
       beolvassa ezeket az adatokat. Az AEAT-nál semmit nem nyújt be és nem módosít.
     count:
@@ -1129,6 +1136,7 @@ desktop:
       nif_iva: Uniós áfaazonosító
       tgvi: Adószám
       wallet: Függő egyenleg
+      whole_history: Teljes előzmények
     progress:
       action_failed: Ez nem sikerült. Próbáld újra.
       action_unknown: Nem tudni, hogy sikerült-e.
@@ -1137,12 +1145,14 @@ desktop:
       done_all: Kész
       done_problems: Kész, hibákkal
       last_known: Utolsó ismert folyamatállapot
+      no_stop_hint: Ez a frissítés indítás után nem állítható le
       not_started: Nem indult el
       outcome:
         brought: Kész
         failed: Nem sikerült frissíteni
         not_available: Nem érhető el
         nothing_found: Nincs újdonság
+        partial: Részben frissítve
         unknown: Nem sikerült megerősíteni
       paused: Lejárt az AEAT-bejelentkezésed. Jelentkezz be újra a folytatáshoz.
       paused_status: Szüneteltetve
@@ -1266,6 +1276,7 @@ desktop:
         no_access: Az AEAT nem fogadta el a belépésed.
         no_period: Még nincs ellenőrizhető áfabevallás.
         other: Valami hiba történt.
+        partly: Egy részét nem sikerült beolvasni.
         refused: Az AEAT elutasította.
         session_ended: Lejárt a bejelentkezés.
         sign_in_method: Ezzel a bejelentkezési móddal nem érhető el.
@@ -1300,6 +1311,12 @@ desktop:
     unavailable: Az AEAT-adatok most nem jeleníthetők meg.
     update: Frissítés
     update_area: '{area} frissítése'
+    whole:
+      action: Teljes előzmények egy lépésben
+      confirm: A Cadrumo bejelentkezik az AEAT-hoz, és egy lépésben beolvassa a benyújtott
+        nyilatkozataidat, az áfa-egyenlegedet és az értesítéseidet. Indítás után nem
+        állítható le. Ha egy része nem sikerül, a beolvasott adatok megmaradnak. Az
+        AEAT-nál semmi nem kerül benyújtásra és semmi nem változik.
   automation_access:
     cancel: Mégse
     cleanup_pending: Eltávolítva. A Cadrumo még törli a tárolt kulcsot erről a számítógépről.
