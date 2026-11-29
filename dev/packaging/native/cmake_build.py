@@ -149,6 +149,8 @@ def main() -> None:
     parser.add_argument("--development", action="store_true")
     parser.add_argument("--interpreter", action="store_true")
     parser.add_argument("--without-user-docs", action="store_true")
+    # A development stage refresh: the package manifest states it, and every package consumer refuses it.
+    parser.add_argument("--stage-refresh", action="store_true")
     # One FILE=ARTIFACT pair per staged application image, resolved by CMake for the selected configuration.
     parser.add_argument("--image", action="append", default=[])
     argv = sys.argv[1:]
@@ -440,6 +442,7 @@ def _assemble_action(
         llama_server=None if arguments.interpreter else paths["llama_server"],
         provenance=_assembly_provenance(paths, runtime, arguments.interpreter),
         timings=timings,
+        stage_refresh=arguments.stage_refresh,
     )
     return destination
 

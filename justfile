@@ -762,6 +762,17 @@ _native-configure CONFIGURATION: (_native-selection CONFIGURATION)
 build-native CONFIGURATION="Release" TARGET="bundle": (_native-configure CONFIGURATION)
     cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target {{quote(TARGET)}}
 
+# A development stage refresh: the one configure that requests it builds only
+# the staged application, reusing this tree's earlier documentation build and
+# skipping the window projections, installers and delivery checks. Its stage
+# is marked and refused by every package, installer and verification target;
+# the next recipe's configure restores the complete graph.
+[doc('Bring the staged application up to date for development, without docs, fixtures, installers or delivery checks.')]
+[group('build')]
+refresh-native-app CONFIGURATION="Release": (_native-selection CONFIGURATION)
+    cmake --preset {{native_preset}} -DCADRUMO_STAGE_REFRESH=ON
+    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target app-payload
+
 [doc('Build the native bundle and run ordinary CTest verification, excluding the opt-in live lane.')]
 [group('test')]
 test-native-bundle CONFIGURATION="Release": (_native-configure CONFIGURATION)

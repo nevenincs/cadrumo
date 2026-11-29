@@ -22,7 +22,14 @@ from .build_log import BuildLog, display_path
 from .build_timing import BuildTimings
 from .hashing import digest
 from .layout import ApplicationImage
-from .package_inventory import DELEGATED_INVENTORIES, USER_DOCS, package_inventory
+from .package_inventory import (
+    DELEGATED_INVENTORIES,
+    STAGE_REFRESH,
+    USER_DOCS,
+    package_inventory,
+    stage_refresh_statement,
+    user_docs_statement,
+)
 from .portable_provenance import shipped_provenance, without_source
 
 
@@ -55,8 +62,10 @@ def write_package_manifest(
     pruned: list[dict[str, str]],
     user_docs: Path | None,
     modules: dict[str, str],
+    *,
+    stage_refresh: bool = False,
 ) -> StagedRecords:
-    """Write package manifest."""
+    """Write package manifest; a development stage refresh states itself and its reused documentation."""
     startup_files = _startup_files(
         layout, entrypoints, staged_images, files, native, root, development, service_descriptors, docs_prefix
     )
@@ -99,7 +108,10 @@ def write_package_manifest(
         # startup never visits it; full package checks expand that delegated inventory.
         "files": inventoried_files,
         DELEGATED_INVENTORIES: {docs_prefix: docs_manifest} if user_docs is not None else {},
-        USER_DOCS: {"directory": docs_prefix, "bundled": user_docs is not None},
+        USER_DOCS: user_docs_statement(
+            docs_prefix, bundled=user_docs is not None, reused=stage_refresh and user_docs is not None
+        ),
+        **({STAGE_REFRESH: stage_refresh_statement()} if stage_refresh else {}),
     }
     observed = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
     if observed != set(package_inventory(root, manifest)):

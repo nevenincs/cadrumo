@@ -8,6 +8,7 @@ execute_process(COMMAND "${CADRUMO_DEV_PYTHON}" -B -c
 cadrumo_product_inputs(product_inputs "${PROJECT_SOURCE_DIR}" ${product_directories})
 include("${CMAKE_CURRENT_LIST_DIR}/Authority.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/CachedCommand.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/StageRefresh.cmake")
 list(APPEND product_inputs "${CADRUMO_PATH_RUNTIME}/ready" "${CADRUMO_PATH_AGENT}/ready"
   "${CADRUMO_PATH_AGENT}/agent-dependencies.txt" "${CADRUMO_PATH_AGENT}/agent-dependencies.json")
 list(JOIN product_inputs "\n" input_lines)
@@ -30,7 +31,7 @@ add_dependencies(python_product python_dependencies registry_authority agent_pro
 cadrumo_register_clean(TARGET python_product PATHS "${CADRUMO_PATH_PRODUCT}")
 cadrumo_build_step(step_comment agent-install GROUP dependencies
   SUMMARY "install the agent into the custom site-packages and assemble the application")
-add_custom_target(agent-install DEPENDS bundle COMMENT "${step_comment}")
+cadrumo_package_target(agent-install DEPENDS bundle COMMENT "${step_comment}")
 cadrumo_build_step(step_comment agent-uninstall GROUP dependencies
   SUMMARY "remove the product and staged bundle containing the agent; the next build restores them")
 add_custom_target(agent-uninstall
@@ -42,14 +43,7 @@ if(CADRUMO_INCLUDE_DEVELOPMENT_BINARY)
 endif()
 include("${PROJECT_SOURCE_DIR}/native/cmake/Docs.cmake")
 option(CADRUMO_PACKAGE_USER_DOCS "Bundle the user documentation in the assembled package" ON)
-if(CADRUMO_PACKAGE_USER_DOCS)
-  set(user_docs_dependencies user_docs "${CADRUMO_PATH_USER_DOCS_STAGE}/ready")
-  cadrumo_build_fact("User documentation" "bundled in the package (CADRUMO_PACKAGE_USER_DOCS=ON)")
-else()
-  set(user_docs_args --without-user-docs)
-  cadrumo_build_fact("User documentation"
-    "not bundled; the package manifest states it (CADRUMO_PACKAGE_USER_DOCS=OFF)")
-endif()
+cadrumo_stage_refresh_user_docs(user_docs_dependencies user_docs_args)
 # Application images are native executables that are not interpreter hosts, declared by the
 # platform mapping. Each names its CMake target and the variable that holds its artifact path,
 # defined in this scope or the native directory's. The layout owner only reports the declarations;
@@ -272,10 +266,10 @@ else()
 endif()
 cadrumo_build_step(step_comment bundle GROUP assembly SUMMARY "${bundle_summary}"
   OUTPUTS "${CADRUMO_PATH_STAGE}/$<CONFIG>/app")
-add_custom_target(bundle ALL ${desktop_delivery_check} DEPENDS app-payload
+cadrumo_package_target(bundle ALL ${desktop_delivery_check} DEPENDS app-payload
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" COMMENT "${step_comment}" VERBATIM)
 cadrumo_build_step(step_comment app-distro GROUP assembly SUMMARY "alias of bundle")
-add_custom_target(app-distro DEPENDS bundle COMMENT "${step_comment}")
+cadrumo_package_target(app-distro DEPENDS bundle COMMENT "${step_comment}")
 cadrumo_register_clean(TARGET bundle DEPENDS app-payload)
 cadrumo_register_clean(TARGET app-distro DEPENDS bundle)
 if(TARGET desktop-headless-test)
@@ -390,27 +384,27 @@ foreach(consumer platform_static_consumer platform_dll_consumer)
 endforeach()
 cadrumo_build_step(step_comment verify GROUP verification
   SUMMARY "build the bundle and native verification targets, then run ordinary CTest tests")
-add_custom_target(verify
+cadrumo_package_target(verify
   COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${PROJECT_BINARY_DIR}" -C "$<CONFIG>" --output-on-failure --no-tests=error -LE external_tool
   DEPENDS bundle ${native_verification_targets}
   COMMENT "${step_comment}" USES_TERMINAL VERBATIM)
 cadrumo_build_step(step_comment verify-app-distro GROUP verification
   SUMMARY "run ordinary bundle and application package CTest tests")
-add_custom_target(verify-app-distro
+cadrumo_package_target(verify-app-distro
   COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${PROJECT_BINARY_DIR}" -C "$<CONFIG>"
     --output-on-failure --no-tests=error -R "^(bundle[.]|application[.]package$)" -LE external_tool
   DEPENDS bundle COMMENT "${step_comment}" USES_TERMINAL VERBATIM)
 if(BUILD_TESTING AND WIN32)
   cadrumo_build_step(step_comment verify-native-live GROUP verification
     SUMMARY "run the opt-in CTest cases that assert the staged native application package")
-  add_custom_target(verify-native-live
+  cadrumo_package_target(verify-native-live
     COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${PROJECT_BINARY_DIR}" -C "$<CONFIG>"
       --output-on-failure --no-tests=error -L external_tool
     DEPENDS bundle ${native_verification_targets}
     COMMENT "${step_comment}" USES_TERMINAL VERBATIM)
 endif()
 if(BUILD_TESTING AND WIN32)
-  add_dependencies(verify-app-distro rust_manager_lifecycle)
+  cadrumo_package_dependencies(verify-app-distro rust_manager_lifecycle)
 endif()
 cadrumo_cached_command(zip_command zip
   INPUTS "${CADRUMO_PATH_STAGE}/$<CONFIG>/app" "${PROJECT_BINARY_DIR}/CPackConfig.cmake"
@@ -422,14 +416,14 @@ cadrumo_cached_command(zip_command zip
 cadrumo_build_step(step_comment zip GROUP package
   SUMMARY "package the bundle as the distributable ZIP"
   OUTPUTS "${CADRUMO_PATH_PACKAGES}/$<CONFIG>/${CADRUMO_ARTIFACT_STEM}-$<CONFIG>.zip")
-add_custom_target(zip
+cadrumo_package_target(zip
   COMMAND ${zip_command} "${CMAKE_CPACK_COMMAND}" --config "${PROJECT_BINARY_DIR}/CPackConfig.cmake" -C "$<CONFIG>"
   DEPENDS bundle COMMENT "${step_comment}" USES_TERMINAL VERBATIM)
 add_custom_target(clean-package DEPENDS clean-zip)
 cadrumo_build_step(step_comment verify-package GROUP verification
   SUMMARY "extract the ZIP and verify the package it contains"
   OUTPUTS "${CADRUMO_PATH_VERIFICATION}/$<CONFIG>")
-add_custom_target(verify-package
+cadrumo_package_target(verify-package
   COMMAND ${CADRUMO_HELPER} run --build "${PROJECT_BINARY_DIR}" -- "${CADRUMO_DEV_PYTHON}" -B -m dev.packaging.native.artifact_verify
     --build "${PROJECT_BINARY_DIR}" --config "$<CONFIG>"
     --application-probe-command "${CADRUMO_APPLICATION_ARTIFACT_PROBE_FILE}"

@@ -112,9 +112,15 @@ add_custom_target(desktop-frontend-install
 cadrumo_build_step(step_comment desktop-frontend-build GROUP desktop
   SUMMARY "build the desktop frontend bundle"
   OUTPUTS "${CADRUMO_PATH_DESKTOP_FRONTEND}")
+# A stage refresh builds the same product bundle after a type check of the product sources alone.
+set(desktop_frontend_build_arguments)
+if(CADRUMO_STAGE_REFRESH_ACTIVE)
+  set(desktop_frontend_build_arguments --product)
+endif()
 add_custom_target(desktop-frontend-build
   COMMAND "${CMAKE_COMMAND}" -E env ${desktop_environment} ${desktop_node_path_arguments}
     "${CADRUMO_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/frontend-build.mjs" "${CADRUMO_NPM_CLI}"
+    ${desktop_frontend_build_arguments}
   DEPENDS desktop-frontend-install
   WORKING_DIRECTORY "${desktop_frontend}" COMMENT "${step_comment}" VERBATIM)
 add_custom_target(clean-desktop-frontend-install
@@ -297,7 +303,14 @@ add_custom_command(OUTPUT "${desktop_window_index}"
   WORKING_DIRECTORY "${CADRUMO_SOURCE_ROOT}" COMMENT "${step_comment}" USES_TERMINAL VERBATIM)
 add_custom_target(desktop-window-fixtures DEPENDS "${desktop_window_index}")
 add_dependencies(desktop-window-fixtures desktop-window-inputs desktop-frontend-install registry_authority)
-foreach(action IN ITEMS build test check)
+# The product sources a stage refresh type-checks import no projection, so only its
+# frontend build neither waits for nor reads the seed; the checks and specs still do.
+set(desktop_fixture_readers build test check)
+if(CADRUMO_STAGE_REFRESH_ACTIVE)
+  list(REMOVE_ITEM desktop_fixture_readers build)
+  add_dependencies(desktop-frontend-build desktop-frontend-generated)
+endif()
+foreach(action IN LISTS desktop_fixture_readers)
   add_dependencies(desktop-frontend-${action} desktop-frontend-generated desktop-window-fixtures)
 endforeach()
 cadrumo_build_step(step_comment desktop-frontend-dev GROUP desktop

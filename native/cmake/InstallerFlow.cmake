@@ -2,6 +2,7 @@
 # The distribution project owns package layout, native tools and installation gates.
 include_guard(GLOBAL)
 include("${CMAKE_CURRENT_LIST_DIR}/BuildLog.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/StageRefresh.cmake")
 set(distribution_source "${PROJECT_SOURCE_DIR}/native/cmake/distribution")
 file(READ "${distribution_source}/CMakePresets.json" distribution_presets)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -98,7 +99,7 @@ file(GENERATE OUTPUT "${distribution_script_path}" CONTENT "${distribution_scrip
 cadrumo_build_step(installer_comment native-installer GROUP package
   SUMMARY "configure the ${distribution_preset} distribution preset on this payload and build its native package"
   OUTPUTS "${distribution_binary}")
-add_custom_target(native-installer
+cadrumo_package_target(native-installer
   COMMAND "${CMAKE_COMMAND}" -P "${distribution_script_path}"
   DEPENDS ${distribution_dependencies}
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" COMMENT "${installer_comment}" USES_TERMINAL VERBATIM)
@@ -109,7 +110,7 @@ if(WIN32 AND distribution_desktop)
   string(JSON bootstrap_directory GET "${installer_layout}" installation bootstrap directory)
   # A staged desktop bundle has the kit its optional services installation consumes beside it.
   # The kit is not installed into the portable archive: the archive and the installer are two deliveries.
-  add_dependencies(bundle native-installer)
+  cadrumo_package_dependencies(bundle native-installer)
   cadrumo_register_clean(TARGET native-installer
     PATHS "${CADRUMO_PATH_STAGE}/$<CONFIG>/${bootstrap_directory}"
       "${PROJECT_BINARY_DIR}/generated/action-msi-bootstrap-kit-$<CONFIG>.json")
