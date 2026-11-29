@@ -16,9 +16,11 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 _ENUM_SOURCE = REPO_ROOT / "native/application/src/error/application.rs"
 _CONTRACT_SOURCE = REPO_ROOT / "native/desktop/frontend/src/ipc/contract.ts"
 
+# One outer attribute per line, anchored at a line start: no two repetitions can
+# match the same text, so attribute-like text is never retried exponentially.
 _RUST_ENUM = re.compile(
-    r"(?P<attributes>(?:[ \t]*#\[[^\n]*\]\s*)*)pub\s+enum\s+ErrorCode\s*\{(?P<body>.*?)\n\}",
-    re.DOTALL,
+    r"^(?P<attributes>(?:[ \t]*#\[[^\n]*\][ \t]*\r?\n)*)[ \t]*pub\s+enum\s+ErrorCode\s*\{(?P<body>.*?)\n\}",
+    re.DOTALL | re.MULTILINE,
 )
 _TS_UNION = re.compile(r"export\s+type\s+HostErrorCode\s*=(?P<body>[^;]*);")
 _TS_MEMBER = re.compile(r'\|\s*"([^"]*)"')
@@ -88,6 +90,11 @@ export type HostErrorCode =
   | "child_failed"
   | "cli_wait_timed_out";
 """
+
+
+@pytest.mark.parametrize("text", ["#[]" + "\t#[]" * 64, "#[" + "]#[" * 64])
+def test_the_enum_reader_declines_attribute_like_text_without_exponential_backtracking(text: str) -> None:
+    assert _RUST_ENUM.search(text) is None
 
 
 def test_the_fixture_readers_agree_when_nothing_drifted() -> None:
