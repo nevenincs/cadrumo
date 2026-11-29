@@ -125,7 +125,7 @@ def test_the_supplied_commit_is_read_from_the_builder_and_must_be_a_full_hash() 
     assert supplied_source_commit({SOURCE_COMMIT_VARIABLE: f" {commit}\n"}) == commit
     assert supplied_source_commit({}) is None
     assert supplied_source_commit({SOURCE_COMMIT_VARIABLE: ""}) is None
-    for refused in ("fedcba9", commit.upper(), commit + "0", "HEAD", "feature/tui"):
+    for refused in ("fedcba9", commit.upper(), commit + "0", "HEAD", "dev"):
         with pytest.raises(ValueError, match=SOURCE_COMMIT_VARIABLE):
             supplied_source_commit({SOURCE_COMMIT_VARIABLE: refused})
 

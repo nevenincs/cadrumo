@@ -191,6 +191,20 @@ not fill it.
   logs, and issues. Tests use synthetic data.
 - Write comments that explain why, not what.
 
+## Branches
+
+The repository keeps two long-lived branches and no others:
+
+- `dev` collects all development work. It is the default branch and the base
+  of every pull request.
+- `main` is the release branch. It moves only when `dev` is promoted to it, and
+  releases are cut from it by hand as [RELEASING.md](RELEASING.md) describes.
+
+Do your work on a short-lived branch cut from `dev`, usually in its own
+worktree. Merge it back into `dev` by a pull request or a local merge, then
+delete the branch, locally and on the remote, together with its worktree. Never
+branch from `main` or commit work to it directly.
+
 ## Before you open a pull request
 
 Run these from the repository root. Each must exit 0:

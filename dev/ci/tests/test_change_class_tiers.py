@@ -33,13 +33,13 @@ _WORKFLOWS_DIR: Final = REPO_ROOT / ".github" / "workflows"
 _MERGE_GATE: Final = _WORKFLOWS_DIR / "merge-gate.yml"
 _RELEASE: Final = _WORKFLOWS_DIR / "release.yml"
 _RELEASE_PLEASE: Final = _WORKFLOWS_DIR / "release-please.yml"
-_DEFAULT_BRANCH: Final = "feature/tui"
-#: Releases are proposed and cut from main only; feature/tui never starts one.
+_DEFAULT_BRANCH: Final = "dev"
+#: Releases are proposed and cut from main only; dev never starts one.
 _RELEASE_BRANCH: Final = "main"
 #: Pull requests into either branch run the merge gate.
 _GATED_BRANCHES: Final = [_DEFAULT_BRANCH, _RELEASE_BRANCH]
 
-#: The workflows a push may start: the release proposal on main, the merge gate on feature/tui.
+#: The workflows a push may start: the release proposal on main, the merge gate on dev.
 _PUSH_WORKFLOWS: Final = frozenset({_RELEASE_PLEASE.name, _MERGE_GATE.name})
 #: The artifact the release build job seals and every verifier downloads.
 _COHORT_ARTIFACT: Final = "cadrumo-release-cohort"
@@ -117,7 +117,7 @@ def _push_workflows(documents: list[tuple[Path, dict[str, Any]]]) -> set[str]:
 
 
 def test_a_push_starts_only_the_release_proposal_on_main_and_the_merge_gate_on_feature_tui() -> None:
-    """A push to main proposes a release; a landing pushed to feature/tui is measured by the merge gate alone."""
+    """A push to main proposes a release; a landing pushed to dev is measured by the merge gate alone."""
     documents = [(path, _document(path)) for path in _workflow_paths()]
     assert _push_workflows(documents) == set(_PUSH_WORKFLOWS)
     release_please = _triggers(_document(_RELEASE_PLEASE))["push"]

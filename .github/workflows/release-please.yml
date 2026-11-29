@@ -1,9 +1,9 @@
 name: Cadrumo Release Please
 
 on:
-  # Releases are proposed and cut from main only. feature/tui is the
+  # Releases are proposed and cut from main only. dev is the
   # development branch and is pushed after every landing; it never starts a
-  # release run. Promotion to main is a pull request from feature/tui.
+  # release run. Promotion to main is a pull request from dev.
   push:
     branches:
       - main

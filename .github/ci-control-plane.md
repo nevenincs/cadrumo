@@ -6,12 +6,18 @@ to both.
 
 ## Branches
 
-`feature/tui` is the development branch. Every landing goes there, and a push
+`dev` is the development branch. Every landing goes there, and a push
 to it runs the merge gate over the full population on the landed head (every
 landed head keeps its own run; a newer push neither cancels nor replaces it);
 it starts no release workflow. `main` is the release
-branch, reached only by a promotion pull request from `feature/tui`. Release
+branch, reached only by a promotion pull request from `dev`. Release
 automation reads, proposes and tags `main` alone.
+
+These are the only two long-lived branches, locally and on the remote. Work
+happens on a short-lived branch in its own worktree, cut from `dev` and merged
+back into `dev` by a pull request or a local merge, then deleted together with
+its worktree. Promotion to `main` and the release that follows are started by
+a person, never by a schedule or by a landing on `dev`.
 
 ## Two lanes: headless and native
 
@@ -61,18 +67,18 @@ keeps an approved run of the headless lane from also starting the native one.
 
 No workflow runs on `pull_request_target`. Every checkout drops its
 credentials. A newer push to a pull request cancels the run it supersedes; a
-push to `feature/tui` cancels nothing (see Concurrency below).
+push to `dev` cancels nothing (see Concurrency below).
 
 A hosted job's caches (uv downloads, npm) are restored and saved only when the
 run is not a fork's, so nothing a fork ran outlives its job. A pull request can
 read caches written by its own earlier runs and by its base branch. The merge
-gate's run on each push to `feature/tui` writes the base branch's caches, so a
+gate's run on each push to `dev` writes the base branch's caches, so a
 pull request's first run restores them.
 
 ## The merge gate, job by job
 
-Triggered by a pull request into `feature/tui` or `main`, by a push to
-`feature/tui` (full population on the landed head), and called by the release
+Triggered by a pull request into `dev` or `main`, by a push to
+`dev` (full population on the landed head), and called by the release
 proof. It is never dispatched by hand: a dispatched run attaches its
 checks to no pull request.
 
@@ -95,7 +101,7 @@ runs after a failure, a skip or a cancellation alike, so it is never the
 skipped check GitHub would count as passing, and it runs no repository code.
 No other job in the gate may be skipped or advisory.
 
-**Scope.** For a pull request into `feature/tui`, `dev.ci.change_scope` maps
+**Scope.** For a pull request into `dev`, `dev.ci.change_scope` maps
 the changed paths to the test directories they can affect, and the plan deals
 those test files into shards (`dev.ci.gate_shards`): at most 400 files to a
 shard, twenty-four shards at most, largest files first onto the lightest shard.
@@ -241,7 +247,7 @@ change that produced it.
 
 ## Repository settings this design relies on
 
-- Rulesets on `feature/tui` and `main` require the check
+- Rulesets on `dev` and `main` require the check
   `Check: Merge gate (Linux)`.
 - Fork pull request workflows require approval for all outside contributors.
 - The allowed-actions list admits every action the workflows pin, including

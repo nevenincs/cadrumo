@@ -2,14 +2,14 @@ name: Cadrumo Merge Gate
 
 on:
   pull_request:
-    branches: [feature/tui, main]
+    branches: [dev, main]
     types: [opened, reopened, synchronize]
-  # A landing reaches feature/tui by a direct push, which no pull request
+  # A landing reaches dev by a direct push, which no pull request
   # event sees; this run measures the landed head over the full population.
   # Every landed head keeps its own run: a newer landing neither cancels nor
   # replaces it.
   push:
-    branches: [feature/tui]
+    branches: [dev]
   # The release proof calls this gate for its full, unscoped population.
   workflow_call:
 

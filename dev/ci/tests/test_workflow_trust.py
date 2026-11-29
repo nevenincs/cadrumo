@@ -111,7 +111,7 @@ def test_every_landed_head_keeps_its_own_run() -> None:
     assert landed_head_violations(documents) == []
     # Anchor: the merge gate is the workflow the rule judges, and it still
     # runs on a push to the development branch alone.
-    assert triggers(_workflow(_MERGE_GATE))["push"] == {"branches": ["feature/tui"]}
+    assert triggers(_workflow(_MERGE_GATE))["push"] == {"branches": ["dev"]}
     judged = [name for name, document in documents if (triggers(document).get("push") or {}).get("branches")]
     assert _MERGE_GATE in judged
 
@@ -292,7 +292,7 @@ _PUSH_SUFFIX: Final = "${{ github.event_name == 'push' && format('-{0}', github.
 _PULL_REQUESTS_ONLY: Final = "${{ github.event_name == 'pull_request' }}"
 
 
-def _landing_workflow(*, group: str, cancel: str, job: str = "", branch: str = "feature/tui") -> str:
+def _landing_workflow(*, group: str, cancel: str, job: str = "", branch: str = "dev") -> str:
     return (
         f"name: Cadrumo Planted\nconcurrency:\n  group: {group}\n  cancel-in-progress: {cancel}\n"
         f"on:\n  pull_request:\n  push:\n    branches: [{branch}]\njobs:\n" + (job or _job())

@@ -4,7 +4,7 @@ on:
   # Advisory on a pull request, and only when it touches the native tree or
   # this lane; the merge verdict belongs to the headless gate alone.
   pull_request:
-    branches: [feature/tui, main]
+    branches: [dev, main]
     types: [opened, reopened, synchronize]
     paths:
       - native/**
