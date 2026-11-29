@@ -288,15 +288,12 @@ _PLURAL_SCRIPT = "_static/cadrumo-plural-expression.js"
 
 
 def _inline_script_digests(page: str) -> str:
-    """Return the policy source list entries admitting the page's own inline scripts."""
-    import base64
-    import hashlib
-    import re
+    """Return the policy source list entries admitting the page's own inline scripts, as the package computes them."""
+    from dev.packaging.native.docs_scan import csp_hash, scan_page, served_media_types
+    from dev.packaging.native.layout import load_layout
 
-    bodies = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", page, flags=re.DOTALL)
-    return "".join(
-        f" 'sha256-{base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()}'" for body in bodies if body
-    )
+    scripts = scan_page(page, served_media_types(load_layout()["user_docs"])).inline_scripts
+    return "".join(f" '{csp_hash(body)}'" for body in scripts)
 
 
 @pytest.fixture(scope="module")
