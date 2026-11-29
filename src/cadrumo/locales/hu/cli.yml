@@ -1113,6 +1113,22 @@ cli:
         modelo_help: Szűrés egy nyomtatványhoz kapcsolt portálokra.
         portal_id_help: Portál azonosítója.
         view_help: Portálkatalógus-bejegyzés megjelenítése.
+      sync:
+        app_help: Helyi nézet arról, mit tárol a Cadrumo az AEAT-ból
+        status:
+          documents_pending: Elolvasott értesítések mentett dokumentum nélkül
+          filed_rows: Elmentett benyújtott bevallások
+          freshness:
+            out_of_date: Az érvényességi időn túl
+            within_horizon: Az érvényességi időn belül
+          state:
+            current: Naprakész
+            never_brought: Még nincs frissítve
+            possibly_stale: Lehet, hogy elavult
+            unavailable: Nem sikerült ellenőrizni
+          wallet_target: Az áfaegyenleg időszaka
+        status_help: Megmutatja AEAT-területenként, mi van elmentve és mennyire friss,
+          az AEAT megkeresése nélkül.
       to_year_help: Utolsó benyújtási év.
       verify:
         app_help: A NIF-ellenőrzések csak olvasható naplója.
