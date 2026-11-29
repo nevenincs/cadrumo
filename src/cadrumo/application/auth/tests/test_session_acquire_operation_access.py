@@ -1,16 +1,22 @@
-"""Provider login admission and projection preserve profile and human authority."""
+"""AEAT session acquisition is open to an agent inside the signed-in profile; access secrets stay the person's."""
 
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
-from uuid import uuid4
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
 import pytest
 from pydantic import BaseModel
 
+from cadrumo.application.auth.credential_operations import (
+    AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID,
+    AuthCredentialSaveRequest,
+)
 from cadrumo.application.auth.operation_definitions import (
+    AUTH_CONFIGURE_OPERATION_DEFINITION_ID,
     AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID,
+    AuthConfigureOperationRequest,
     AuthOperationPorts,
     AuthSessionAcquireOperationRequest,
     build_auth_operation_definitions,
@@ -25,8 +31,24 @@ from cadrumo.application.auth.session_acquire_operation_access import (
 )
 from cadrumo.application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from cadrumo.application.operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
+from cadrumo.application.operations.person_acts import operation_is_persons_act
 from cadrumo.application.operations.registry import OperationRegistry
+from cadrumo.application.user_profile.access_contracts import (
+    AccessEvaluationContext,
+    AccessSession,
+    ApiKeyRecord,
+    AutomationGrant,
+    LoginEligibility,
+    OsLockState,
+    OsLoginContext,
+    ProfileAccessBinding,
+    ProfileAccessState,
+    SessionKind,
+    SessionState,
+)
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.operation_access_policy import evaluate_operation_access
+from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.config import Settings
 from cadrumo.core.operations import (
     OperationEffect,
@@ -34,8 +56,8 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
-from cadrumo_client.contracts.access_refusals import AccessDenialCode
-from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
+from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, AccessDenied
+from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope, AuthorityState, Availability
 
 from ...tests.operator_probe_fakes import fake_operator_probe_ports
 from ...tests.operator_scope_fakes import build_inward_operator_scope_ports
@@ -64,7 +86,7 @@ def _registry() -> OperationRegistry:
 
 
 @pytest.mark.parametrize("action", [AccessAction.START, AccessAction.COMMIT, AccessAction.RESULT])
-def test_login_registration_requires_human_authority_and_exact_profile(action: AccessAction) -> None:
+def test_acquire_registration_binds_the_exact_profile_without_requiring_a_person(action: AccessAction) -> None:
     registry = _registry()
     profile_id = uuid4()
     contract = registry.lookup_public_contract(AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID)
@@ -84,8 +106,17 @@ def test_login_registration_requires_human_authority_and_exact_profile(action: A
         published_authority=Availability.AVAILABLE,
     )
     resolved = resolve_operation_access(registry=registry, request=request, context=context)
-    assert resolved.policy.requires_human
+    assert not resolved.policy.requires_human
+    assert resolved.policy.actions == {
+        AccessAction.SUBMIT,
+        AccessAction.START,
+        AccessAction.COMMIT,
+        AccessAction.OBSERVE,
+        AccessAction.RESULT,
+    }
     assert resolved.request.profile_id == profile_id
+    assert resolved.request.period_independent
+    assert not resolved.request.periods
     assert resolved.policy.provider is Availability.NOT_REQUIRED
     if action is AccessAction.RESULT:
         assert {item.projection_id for item in resolved.policy.disclosures} == {AUTH_SESSION_ACQUIRE_RESULT_SCHEMA_ID}
@@ -93,12 +124,206 @@ def test_login_registration_requires_human_authority_and_exact_profile(action: A
     with pytest.raises(ProfileAccessRefusedError) as refused:
         resolve_operation_access(registry=registry, request=request, context=replace(context, profile_id=uuid4()))
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
+    with pytest.raises(ProfileAccessRefusedError) as other_subject:
+        resolve_operation_access(
+            registry=registry,
+            request=request.model_copy(update={"subject_ref": profile_operation_subject(str(uuid4()))}),
+            context=context,
+        )
+    assert other_subject.value.reason is AccessDenialCode.PROFILE_MISMATCH
+    with pytest.raises(ProfileAccessRefusedError) as undeclared:
+        resolve_operation_access(
+            registry=registry, request=request, context=replace(context, action=AccessAction.DETACH)
+        )
+    assert undeclared.value.reason is AccessDenialCode.OPERATION_DENIED
     for frontend in OperationFrontendProjection:
         elsewhere = resolve_operation_access(
             registry=registry, request=request, context=replace(context, frontend=frontend)
         )
         assert elsewhere.request.frontend is frontend
         assert elsewhere.policy == resolved.policy
+
+
+_INSTANT = datetime(2026, 11, 29, 12, tzinfo=UTC)
+
+
+def _agent_decision(
+    registry: OperationRegistry, request: OperationRequest[BaseModel], *, scope: AccessScope
+) -> AccessAllowed | AccessDenied:
+    """Evaluate one submission by an agent's key session inside the request's profile, on the MCP frontend."""
+    profile_id = UUID(request.subject_ref.removeprefix("profile:"))
+    destination_id, boot, connection_id = uuid4(), uuid4(), uuid4()
+    resolved = resolve_operation_access(
+        registry=registry,
+        request=request,
+        context=OperationAccessContext(
+            profile_id=profile_id,
+            destination_id=destination_id,
+            action=AccessAction.SUBMIT,
+            frontend=OperationFrontendProjection.EXTERNAL_CLIENT,
+            contract=registry.lookup_public_contract(request.definition_id),
+            published_authority=Availability.AVAILABLE,
+        ),
+    )
+    binding = ProfileAccessBinding(
+        profile_id=profile_id,
+        installation_id=uuid4(),
+        os_owner_id="synthetic-owner",
+        custody_generation=1,
+        dek_epoch=uuid4(),
+    )
+    grant = AutomationGrant(
+        grant_id=uuid4(),
+        binding=binding,
+        client_id=destination_id,
+        generation=1,
+        profile_lock_generation=0,
+        state=AuthorityState.ACTIVE,
+        scope=scope,
+        valid_from=_INSTANT - timedelta(days=1),
+        expires_at=_INSTANT + timedelta(days=1),
+        unattended=True,
+        allow_os_lock=True,
+    )
+    key = ApiKeyRecord(
+        key_id=uuid4(),
+        grant_id=grant.grant_id,
+        binding=binding,
+        generation=1,
+        state=AuthorityState.ACTIVE,
+        valid_from=grant.valid_from,
+        expires_at=grant.expires_at,
+    )
+    session = AccessSession(
+        session_id=uuid4(),
+        binding=binding,
+        profile_lock_generation=0,
+        runtime_boot_id=boot,
+        connection_id=connection_id,
+        client_id=destination_id,
+        kind=SessionKind.API_KEY,
+        state=SessionState.ACTIVE,
+        scope=scope,
+        grant_id=grant.grant_id,
+        grant_generation=1,
+        key_id=key.key_id,
+        key_generation=1,
+        issued_at=_INSTANT,
+        expires_at=_INSTANT + timedelta(minutes=5),
+        issued_monotonic=100.0,
+    )
+    return evaluate_operation_access(
+        request=resolved.request,
+        policy=resolved.policy,
+        registry=registry,
+        session=session,
+        ancestors=(),
+        grant=grant,
+        key=key,
+        profile=ProfileAccessState(
+            binding=binding,
+            lock_generation=0,
+            globally_locked=False,
+            automation_enabled=True,
+            scope=scope,
+            storage=Availability.AVAILABLE,
+            automation_custody=Availability.AVAILABLE,
+        ),
+        context=AccessEvaluationContext(
+            now=_INSTANT,
+            monotonic_now=100.0,
+            clock_rollback_detected=False,
+            runtime_boot_id=boot,
+            connection_id=connection_id,
+            authenticated_client_id=destination_id,
+            login_contexts=(
+                OsLoginContext(
+                    login_id="login-a",
+                    os_owner_id=binding.os_owner_id,
+                    active=True,
+                    lock_state=OsLockState.UNLOCKED,
+                    unattended=LoginEligibility.ELIGIBLE,
+                    credential_facilities=Availability.AVAILABLE,
+                ),
+            ),
+            private_work_available=True,
+        ),
+    )
+
+
+def _agent_scope(*definition_ids: str, allow_network: bool = True, allow_changes_records: bool = True) -> AccessScope:
+    return AccessScope(
+        operations=frozenset(definition_ids),
+        actions=frozenset(AccessAction),
+        disclosures=frozenset(),
+        periods=None,
+        allow_period_independent=True,
+        allow_delegation=False,
+        allow_changes_records=allow_changes_records,
+        allow_network=allow_network,
+    )
+
+
+def _profile_request(definition_id: str, payload: BaseModel, profile_id: UUID) -> OperationRequest[BaseModel]:
+    return OperationRequest[BaseModel](
+        definition_id=definition_id, subject_ref=profile_operation_subject(str(profile_id)), payload=payload
+    )
+
+
+def test_an_agent_inside_the_profile_may_start_aeat_session_acquisition() -> None:
+    registry = _registry()
+    request = _profile_request(
+        AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID, AuthSessionAcquireOperationRequest(), uuid4()
+    )
+    contract = registry.lookup_public_contract(AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID)
+
+    # The request carries no secret: the stored access the person configured is what signs in.
+    assert not contract.ephemeral_secret_required
+    assert not operation_is_persons_act(contract.definition_id, ephemeral_secret_required=False)
+    decision = _agent_decision(registry, request, scope=_agent_scope(AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID))
+    assert isinstance(decision, AccessAllowed)
+
+
+@pytest.mark.parametrize(
+    ("allow_network", "allow_changes_records"), [(False, True), (True, False)], ids=["no_network", "read_only"]
+)
+def test_a_narrower_agent_scope_refuses_acquisition_like_a_live_capture(
+    allow_network: bool, allow_changes_records: bool
+) -> None:
+    registry = _registry()
+    request = _profile_request(
+        AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID, AuthSessionAcquireOperationRequest(), uuid4()
+    )
+    scope = _agent_scope(
+        AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID,
+        allow_network=allow_network,
+        allow_changes_records=allow_changes_records,
+    )
+
+    assert _agent_decision(registry, request, scope=scope) == AccessDenied(code=AccessDenialCode.OPERATION_DENIED)
+
+
+def test_configuring_access_and_saving_a_credential_stay_the_persons_acts() -> None:
+    registry = _registry()
+    profile_id = uuid4()
+    configure = _profile_request(
+        AUTH_CONFIGURE_OPERATION_DEFINITION_ID,
+        AuthConfigureOperationRequest(provider=AuthProviderKind.CLAVE_MOVIL),
+        profile_id,
+    )
+    save = _profile_request(
+        AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID, AuthCredentialSaveRequest(provider="certificate"), profile_id
+    )
+    scope = _agent_scope(AUTH_CONFIGURE_OPERATION_DEFINITION_ID, AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID)
+
+    assert _agent_decision(registry, configure, scope=scope) == AccessDenied(
+        code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    )
+    save_contract = registry.lookup_public_contract(AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID)
+    assert save_contract.ephemeral_secret_required
+    assert operation_is_persons_act(save_contract.definition_id, ephemeral_secret_required=True)
+    # Saving a credential needs a person and carries a secret, so either rule alone refuses it to an agent.
+    assert _agent_decision(registry, save, scope=scope) == AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
 
 
 def _result() -> AuthLoginResult:

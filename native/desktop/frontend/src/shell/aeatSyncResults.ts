@@ -43,6 +43,40 @@ export type FiledMatch = "matched" | "aeat_only" | "local_only" | "differing";
  * than once. */
 export type FiledDifference = "status";
 
+/** A read of AEAT the person can start for one declaration, as the backend
+ * offered it on the row: the declaration read again, the earlier
+ * declarations it takes values from, or its receipt. None sends anything. */
+export type FiledRowAction = "recapture" | "sources" | "receipt";
+
+/** Where one action of a row stands, as the host keeps it. */
+export type FiledRowActionState = "idle" | "running" | AeatSyncOutcome;
+
+export type FiledRowActionView = {
+  action: FiledRowAction;
+  state: FiledRowActionState;
+  /** Why it failed; null otherwise. */
+  reason: AeatSyncReason | null;
+};
+
+/** How one row action settled. */
+export type FiledRowActionSettled = {
+  outcome: AeatSyncOutcome;
+  reason: AeatSyncReason | null;
+};
+
+/** Why a row action could not start, from a rejection's `{ code }`: `busy`
+ * while an update goes on or the action runs, `unknown` after an unknown
+ * outcome the person was not told of, `invalid` for a row the host no longer
+ * serves; anything else is unavailable. */
+export function rowActionFailure(
+  error: unknown,
+): "busy" | "unknown" | "invalid" | "unavailable" {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "busy" || code === "unknown" || code === "invalid"
+    ? code
+    : "unavailable";
+}
+
 export type FiledRow = {
   /** A modelo number such as "303". */
   form: string;
@@ -58,6 +92,12 @@ export type FiledRow = {
   /** Whether AEAT's receipt for it was checked and confirmed. */
   receipt: "confirmed" | "not_confirmed";
   differences: FiledDifference[];
+  /** The host's own name for the row, which an action names; null when the
+   * host offers no action on it. */
+  key: string | null;
+  /** The reads of AEAT the backend offered on the row, with where each
+   * stands. */
+  actions: FiledRowActionView[];
 };
 
 export type NotificationRow = {
@@ -112,6 +152,17 @@ export type AeatSyncResultsPort = {
     part: number | null,
     acknowledgedUnknown: boolean,
   ): Promise<void>;
+  /** Reads AEAT for one declaration: `row` is the key the host served and
+   * `action` one it offered on the row. An action whose last outcome is
+   * unknown runs again only when `acknowledgedUnknown` says the person was
+   * told it may already have been brought. A rejection is read by
+   * `rowActionFailure`; it is never retried by itself. */
+  rowAction(
+    profile: string,
+    row: string,
+    action: FiledRowAction,
+    acknowledgedUnknown: boolean,
+  ): Promise<FiledRowActionSettled>;
   /** Null when the person closes the dialog without choosing. */
   pickBorrador(): Promise<BorradorFile | null>;
   /** Reads the chosen Borrador PDF into the profile, for the filing `year`

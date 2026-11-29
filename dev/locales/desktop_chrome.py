@@ -154,6 +154,15 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "other.one",
             "other.other",
         ),
+        # A row's served actions and the outcomes they settle to.
+        "desktop.aeat_sync.results.filed.action.": (
+            "recapture",
+            "sources",
+            "receipt",
+            "brought",
+            "nothing_found",
+            "unknown",
+        ),
         "desktop.aeat_sync.results.filed.differs.": ("status",),
         "desktop.aeat_sync.results.filed.group.": ("aeat_only", "differing", "local_only", "matched"),
         "desktop.aeat_sync.results.filed.record.": ("draft", "marked_filed"),

@@ -1186,6 +1186,17 @@ desktop:
           other: '{count} bejegyzés változott'
       failed: Nem sikerült frissíteni.
       filed:
+        action:
+          brought: Lekérve az AEAT-tól.
+          busy: Várd meg, amíg a frissítés befejeződik.
+          failed: Nem sikerült lekérni.
+          label: '{action}: {name}'
+          nothing_found: Az AEAT-nál nem található semmi.
+          recapture: Újraolvasás az AEAT-tól
+          receipt: Igazolás lekérése
+          running: Olvasás az AEAT-tól…
+          sources: Korábbi bevallások lekérése
+          unknown: Nem tudni, sikerült-e lekérni. Előbb ellenőrizd.
         aeat:
           none: Nem található
           shown: 'Megtalálva: {date}'

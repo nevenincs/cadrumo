@@ -106,6 +106,8 @@ fn the_areas_submit_only_admitted_definitions_and_leave_none_unused() {
         "live.borrador.100.import",
         "live.borrador.100.query",
         "live.borrador.100.read",
+        "live.justificante.list",
+        "live.justificante.show",
         "live.notifications.latest",
         "live.notifications.show",
         "live.sync.status",
@@ -113,6 +115,7 @@ fn the_areas_submit_only_admitted_definitions_and_leave_none_unused() {
     for area in Area::ORDER {
         named.extend(area.definitions());
     }
+    named.extend(RowAction::ALL.map(RowAction::definition));
     let admitted: BTreeSet<&str> = ADMITTED.iter().map(|(id, _)| *id).collect();
     assert_eq!(named, admitted);
 }
@@ -1291,7 +1294,7 @@ fn filed_rows_keep_the_record_the_aeat_observation_and_the_receipt_apart() {
         json!([{"form": "303", "year": 2025, "period": "1T", "match": "differing",
             "record": {"status": "draft", "on": "2026-09-01T10:00:00Z"},
             "aeat": {"seen_on": "2026-10-01T10:00:00Z"}, "receipt": "not_confirmed",
-            "differences": ["status"]}])
+            "differences": ["status"], "key": null, "actions": []}])
     );
     let mut annual = served_row();
     annual["period"] = Value::Null;
@@ -1482,4 +1485,237 @@ fn the_window_sends_each_command_the_argument_names_tauri_binds() {
         }
     }
     assert_eq!(camel("acknowledged_unknown"), "acknowledgedUnknown");
+}
+
+// The per-row reads of AEAT on the filed declarations.
+
+fn offering(row: &mut Value, reads: Value, period: &str) {
+    row["remote_reads"] = reads;
+    row["read_period"] = json!(period);
+}
+
+#[test]
+fn each_row_action_submits_an_admitted_capture_of_the_manifest() {
+    let contracts = contracts();
+    let definitions: Vec<&str> = RowAction::ALL.map(RowAction::definition).to_vec();
+    assert_eq!(
+        definitions,
+        [
+            "live.filed-capture.single",
+            "live.filed-capture.source",
+            "live.justificante.capture"
+        ]
+    );
+    for id in definitions {
+        assert_eq!(admitted(id), Some((id, Kind::Capture)), "{id}");
+        assert_eq!(contracts[id]["subject_reference"]["kind"], "profile", "{id}");
+    }
+    for id in ["live.justificante.list", "live.justificante.show"] {
+        assert_eq!(admitted(id), Some((id, Kind::Read)), "{id}");
+    }
+    for action in RowAction::ALL {
+        let word = serde_json::to_value(action).unwrap();
+        assert_eq!(RowAction::served(word.as_str().unwrap()), Some(action));
+    }
+}
+
+#[test]
+fn the_outcome_table_reads_every_row_action_and_justificante_read() {
+    let tally = |captured: u64, reached: u64| {
+        json!({"captured_count": captured, "reached_count": reached,
+            "calculation_observation_count": 0, "filing_evidence_stamped_count": 0,
+            "filing_evidence_conflict_count": 1})
+    };
+    for id in ["live.filed-capture.single", "live.filed-capture.source"] {
+        assert_eq!(
+            table::succeeded(id, &tally(2, 2)),
+            (Outcome::Brought, Counts { new: 2, changed: 1 }),
+            "{id}"
+        );
+        assert_eq!(
+            table::succeeded(id, &tally(0, 1)).0,
+            Outcome::Brought,
+            "{id}: a declaration already held is found"
+        );
+        assert_eq!(table::succeeded(id, &tally(0, 0)).0, Outcome::NothingFound, "{id}");
+        assert_eq!(table::succeeded(id, &json!({})).0, Outcome::Unknown, "{id}");
+    }
+    let receipt = json!({"snapshot_id": "a", "filing_evidence_stamped": false});
+    assert_eq!(
+        table::succeeded("live.justificante.capture", &receipt).0,
+        Outcome::Brought
+    );
+    assert_eq!(
+        table::succeeded("live.justificante.capture", &json!({"snapshot_id": "a"})).0,
+        Outcome::Unknown
+    );
+    assert_eq!(
+        table::succeeded("live.justificante.list", &json!({"count": 0})).0,
+        Outcome::NothingFound
+    );
+    assert_eq!(
+        table::succeeded("live.justificante.list", &json!({"count": 2})).0,
+        Outcome::Brought
+    );
+    assert_eq!(
+        table::succeeded("live.justificante.show", &json!({"snapshot_id": "a"})).0,
+        Outcome::Brought
+    );
+    assert_eq!(
+        table::succeeded("live.justificante.show", &json!({})).0,
+        Outcome::Unknown
+    );
+}
+
+#[test]
+fn a_filed_row_keeps_its_offered_reads_and_their_period_in_the_host() {
+    let mut row = served_row();
+    offering(&mut row, json!(["recapture", "sources", "receipt"]), "1T");
+    let rows = filed_rows(&filed_status(row)).unwrap();
+    assert_eq!(
+        (rows[0].offered.as_slice(), rows[0].read_period.as_deref()),
+        (
+            [RowAction::Recapture, RowAction::Sources, RowAction::Receipt].as_slice(),
+            Some("1T")
+        )
+    );
+    let reply = serde_json::to_value(&rows).unwrap();
+    assert!(reply[0].get("read_period").is_none() && reply[0].get("offered").is_none());
+
+    for (reads, period) in [
+        (json!(["submit"]), json!("1T")),
+        (json!(["receipt", "recapture"]), json!("1T")),
+        (json!(["recapture", "recapture"]), json!("1T")),
+        (json!(["recapture"]), Value::Null),
+        (json!([]), json!("1T")),
+        (json!(["recapture"]), json!("../1T")),
+        (json!("recapture"), json!("1T")),
+    ] {
+        let mut row = served_row();
+        row["remote_reads"] = reads.clone();
+        row["read_period"] = period.clone();
+        assert!(filed_rows(&filed_status(row)).is_err(), "{reads} {period}");
+    }
+    let mut unseen = served_row();
+    unseen["aeat_shown_at"] = Value::Null;
+    unseen["match"] = json!("local_only");
+    unseen["differences"] = json!([]);
+    offering(&mut unseen, json!(["recapture", "receipt"]), "1T");
+    assert!(
+        filed_rows(&filed_status(unseen)).is_err(),
+        "a receipt needs a declaration AEAT showed"
+    );
+}
+
+fn annual_row() -> Value {
+    let mut row = served_row();
+    row["modelo"] = json!("100");
+    row["period"] = Value::Null;
+    offering(&mut row, json!(["recapture", "receipt"]), "0A");
+    row
+}
+
+#[test]
+fn rows_are_served_under_stable_host_keys_with_where_each_action_stands() {
+    let identity = json!({"session": 1});
+    let mut book = rows::Book::default();
+    let mut periodic = served_row();
+    offering(&mut periodic, json!(["recapture", "sources", "receipt"]), "1T");
+    let status = json!({"status": {"areas": [{
+        "area": "filed_declarations", "filed_rows": [periodic, annual_row()]}]}});
+
+    let first = published(&mut book, &identity, filed_rows(&status).unwrap());
+    let again = published(&mut book, &identity, filed_rows(&status).unwrap());
+    assert_eq!(first, again, "a key names the same declaration for the session");
+    let keys: Vec<_> = first.iter().map(|row| row.key.clone().unwrap()).collect();
+    assert_eq!(keys.len(), 2);
+    assert_ne!(keys[0], keys[1]);
+    let reply = serde_json::to_string(&first).unwrap();
+    leaks(&reply);
+    assert!(!reply.contains("0A"), "the period token of an annual read stays in the host");
+    assert_eq!(
+        serde_json::to_value(&first[1].actions).unwrap(),
+        json!([{"action": "recapture", "state": "idle", "reason": null},
+            {"action": "receipt", "state": "idle", "reason": null}])
+    );
+
+    // The payload is built from the served coordinates only.
+    let served = book.claim(&identity, &keys[1], RowAction::Receipt, false).unwrap();
+    assert_eq!(
+        rows::payload("p", &served),
+        Some(json!({"profile_id": "p", "modelo": "100", "year": 2025, "period": "0A"}))
+    );
+    assert_eq!(
+        book.claim(&identity, &keys[1], RowAction::Receipt, false),
+        Err(rows::Refusal::Busy)
+    );
+    let running = published(&mut book, &identity, filed_rows(&status).unwrap());
+    assert_eq!(running[1].actions[1].state, rows::ActionState::Running);
+    book.settle(&identity, &keys[1], RowAction::Receipt, Outcome::Failed(Reason::SessionEnded));
+    let failed = published(&mut book, &identity, filed_rows(&status).unwrap());
+    assert_eq!(
+        serde_json::to_value(&failed[1].actions[1]).unwrap(),
+        json!({"action": "receipt", "state": "failed", "reason": "session_ended"})
+    );
+
+    // Only an offered action of a served row, for the session that was served it.
+    assert_eq!(
+        book.claim(&identity, &keys[1], RowAction::Sources, false),
+        Err(rows::Refusal::Invalid)
+    );
+    for key in ["row-99", "row-", "row-01x", "303-2025-1T", ""] {
+        assert_eq!(
+            book.claim(&identity, key, RowAction::Recapture, false),
+            Err(rows::Refusal::Invalid),
+            "{key}"
+        );
+    }
+    assert_eq!(
+        book.claim(&json!({"session": 2}), &keys[0], RowAction::Recapture, false),
+        Err(rows::Refusal::Invalid)
+    );
+    let other = published(&mut book, &json!({"session": 2}), Vec::new());
+    assert!(other.is_empty());
+    assert_eq!(
+        book.claim(&identity, &keys[0], RowAction::Recapture, false),
+        Err(rows::Refusal::Invalid),
+        "another session's book discarded this one"
+    );
+}
+
+#[test]
+fn an_unknown_row_action_runs_again_only_once_the_person_was_told() {
+    let identity = json!({"session": 1});
+    let mut book = rows::Book::default();
+    let status = json!({"status": {"areas": [{
+        "area": "filed_declarations", "filed_rows": [annual_row()]}]}});
+    let key = published(&mut book, &identity, filed_rows(&status).unwrap())[0]
+        .key
+        .clone()
+        .unwrap();
+    book.claim(&identity, &key, RowAction::Recapture, false).unwrap();
+    book.settle(&identity, &key, RowAction::Recapture, Outcome::Unknown);
+    let shown = published(&mut book, &identity, filed_rows(&status).unwrap());
+    assert_eq!(shown[0].actions[0].state, rows::ActionState::Unknown);
+    assert_eq!(
+        book.claim(&identity, &key, RowAction::Recapture, false),
+        Err(rows::Refusal::Unknown)
+    );
+    assert!(book.claim(&identity, &key, RowAction::Recapture, true).is_ok());
+}
+
+#[test]
+fn a_settled_row_action_reads_as_its_outcome_and_reason() {
+    assert_eq!(
+        serde_json::to_value(row_settled(Outcome::Failed(Reason::NoAccess))).unwrap(),
+        json!({"outcome": "failed", "reason": "no_access"})
+    );
+    assert_eq!(
+        serde_json::to_value(row_settled(Outcome::Unknown)).unwrap(),
+        json!({"outcome": "unknown", "reason": null})
+    );
+    assert_eq!(
+        serde_json::to_value(row_settled(Outcome::NothingFound)).unwrap(),
+        json!({"outcome": "nothing_found", "reason": null})
+    );
 }

@@ -60,7 +60,7 @@ def _presentation_report(
 ) -> FiledDataCaptureReport:
     """Restore the existing renderer report from its safe public projection."""
     if (
-        projection.output_root != str(request.output_root)
+        (request.output_root is not None and projection.output_root != str(request.output_root))
         or projection.modelo != request.modelo
         or projection.year != request.year
     ):
@@ -82,7 +82,7 @@ def read_filed_single_capture_for_cli(
     *,
     modelo: str,
     year: int,
-    output_root: Path,
+    output_root: Path | None,
     period: Period | None,
     expediente_id: str | None,
     limit: int | None,

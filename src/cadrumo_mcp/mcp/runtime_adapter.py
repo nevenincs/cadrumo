@@ -6,7 +6,7 @@ import asyncio
 import sys
 from collections.abc import Callable
 from threading import Event
-from typing import Any, TypeVar
+from typing import Any, Final, TypeVar, cast
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -37,6 +37,8 @@ from .corpus_query import corpus_query
 from .lifecycle_notices import LifecycleNoticeBoard
 from .operation_contract_cache import OperationContractCache
 from .protocol_contract import (
+    AEAT_ACCESS_SETUP_REMEDY,
+    AEAT_SIGN_IN_REMEDY,
     MCP_TOOL_NAMES,
     PERSON_ACT_DENIAL_CODES,
     PERSON_ACT_REMEDY,
@@ -78,6 +80,94 @@ _SESSION_ENDED = frozenset(
     }
 )
 """The refusals by which the runtime says the session a connection holds no longer admits anything."""
+
+
+def _served_aeat_setup(name: str, reply: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the AEAT setup handoff a successful ``auth.local-read`` setup result served, if this reply holds one."""
+    holder = reply if name == "result" else reply.get("completion") if name == "execute" else None
+    document = holder.get("document") if isinstance(holder, dict) else None
+    if not isinstance(document, dict) or document.get("outcome") != "success":
+        return None
+    projection = document.get("projection")
+    if not isinstance(projection, dict) or projection.get("kind") != "setup":
+        return None
+    setup = projection.get("setup")
+    if not isinstance(setup, dict) or setup.get("kind") != "aeat_authentication":
+        return None
+    return cast("dict[str, Any]", setup)
+
+
+def aeat_setup_step_hint(name: str, reply: dict[str, Any]) -> None:
+    """Follow the next step the backend served in an AEAT setup handoff, adding nothing the handoff did not name.
+
+    ``configure_access`` sends the agent to the person and their access editor;
+    ``sign_in`` offers the one operation the handoff names; ``none`` needs nothing.
+    """
+    setup = _served_aeat_setup(name, reply)
+    if setup is None:
+        return
+    step = setup.get("next_step")
+    if step == "configure_access":
+        reply["remedy"] = AEAT_ACCESS_SETUP_REMEDY
+    elif step == "sign_in" and isinstance(definition := setup.get("next_definition"), str):
+        reply["remedy"] = AEAT_SIGN_IN_REMEDY
+        reply["next_call"] = {
+            "tool": "execute",
+            "arguments": {"definition_id": definition, "payload": {}, "wait_seconds": 2},
+        }
+
+
+_STORED_ACCESS_REFUSAL_CODES: Final = frozenset(
+    {
+        # Every key of each code is a stored access value missing or unusable: the
+        # method itself, the certificate path or file, the Cl@ve identity or contraste.
+        "REFUSED_AUTH_LOGIN_PRECONDITION",
+        "REFUSED_CLAVE_CREDENTIALS_INCOMPLETE",
+    }
+)
+_STORED_IDENTITY_REFUSAL_KEYS: Final = frozenset(
+    {
+        # The identity mismatch code also covers a persisted session whose identity
+        # differs from the profile's, which no access edit fixes; only these keys
+        # name the profile's own stored identity.
+        "application.auth.sessions.errors.profile_identity_cleared",
+        "application.auth.sessions.errors.profile_tax_id_missing",
+        "application.auth.sessions.errors.profile_identity_malformed",
+        "application.auth.sessions.errors.clave_identity_malformed",
+        "application.auth.sessions.errors.clave_identity_profile_mismatch",
+    }
+)
+_STORED_IDENTITY_REFUSAL_CODE: Final = "REFUSED_AUTH_PROFILE_IDENTITY_MISMATCH"
+
+
+def stopped_for_stored_aeat_access(name: str, reply: dict[str, Any]) -> bool:
+    """Tell whether a settled operation stopped because a stored AEAT access value is missing or unusable.
+
+    The registered code, and for the identity family its catalogue key, of the
+    recorded error detail decides; the worded sentence never does.
+    """
+    holder = reply if name == "result" else reply.get("completion") if name == "execute" else None
+    detail = holder.get("error_detail") if isinstance(holder, dict) else None
+    if not isinstance(detail, dict):
+        return False
+    code, key = detail.get("error_code"), detail.get("message_key")
+    if not isinstance(code, str):
+        return False
+    return code in _STORED_ACCESS_REFUSAL_CODES or (
+        code == _STORED_IDENTITY_REFUSAL_CODE and isinstance(key, str) and key in _STORED_IDENTITY_REFUSAL_KEYS
+    )
+
+
+def _setup_read_call(profile_id: UUID) -> dict[str, Any]:
+    """The local setup read that serves the next AEAT access step and the editor link."""
+    return {
+        "tool": "execute",
+        "arguments": {
+            "definition_id": "auth.local-read",
+            "payload": {"profile_id": str(profile_id), "kind": "setup"},
+            "wait_seconds": 2,
+        },
+    }
 
 
 class RuntimeMcpAdapter:
@@ -410,6 +500,10 @@ class RuntimeMcpAdapter:
         code = reply.get("code") if reply.get("outcome") == "refused" else denial
         if code in PERSON_ACT_DENIAL_CODES:
             self._person_act_remedy(name, args, reply)
+        aeat_setup_step_hint(name, reply)
+        if self.profile_id is not None and stopped_for_stored_aeat_access(name, reply):
+            reply["remedy"] = PERSON_ACT_REMEDY
+            reply["next_call"] = _setup_read_call(self.profile_id)
         if code or has_refusal(reply):
             # These replies are protocol successes, so transport exception
             # logging cannot see them. Never log arguments or tool results.
@@ -425,14 +519,7 @@ class RuntimeMcpAdapter:
             and name == "execute"
             and args.get("definition_id") in {"auth.provider.configure", "auth.credential.save"}
         ):
-            reply["next_call"] = {
-                "tool": "execute",
-                "arguments": {
-                    "definition_id": "auth.local-read",
-                    "payload": {"profile_id": str(self.profile_id), "kind": "setup"},
-                    "wait_seconds": 2,
-                },
-            }
+            reply["next_call"] = _setup_read_call(self.profile_id)
 
     async def _answer(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         """Serve one tool call, turning every failure into its stable refusal.

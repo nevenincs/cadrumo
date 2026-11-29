@@ -202,6 +202,13 @@ export function tauriHost(): Host {
           item: part,
           acknowledgedUnknown,
         }).then(() => undefined),
+      rowAction: (profile, row, action, acknowledgedUnknown) =>
+        bound("aeat_sync_row_action", {
+          profile,
+          row,
+          action,
+          acknowledgedUnknown,
+        }),
       pickBorrador: () => bound("aeat_sync_borrador_pick", {}),
       importBorrador: (profile, file, year) =>
         bound("aeat_sync_borrador_import", { profile, file, year }),

@@ -90,7 +90,9 @@ def test_every_row_link_the_views_tool_returns_opens_on_the_window() -> None:
 
 
 def test_the_aeat_setup_handoff_link_opens_on_the_window() -> None:
-    assert _opens_on_the_window(auth_setup_handoff(AuthSyncReadiness()).url)
+    url = auth_setup_handoff(AuthSyncReadiness(), aeat_session_valid=False).url
+    assert url is not None
+    assert _opens_on_the_window(url)
 
 
 @pytest.mark.parametrize("view_id", ["installation"])

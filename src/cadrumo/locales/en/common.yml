@@ -1159,6 +1159,17 @@ desktop:
           other: '{count} entries changed'
       failed: Couldn't update.
       filed:
+        action:
+          brought: Brought from AEAT.
+          busy: Wait for the update to finish.
+          failed: Couldn't bring it.
+          label: '{action}: {name}'
+          nothing_found: Nothing found at AEAT.
+          recapture: Read again from AEAT
+          receipt: Bring receipt
+          running: Reading from AEAT…
+          sources: Bring earlier declarations
+          unknown: Can't tell if it was brought. Check first.
         aeat:
           none: Not found
           shown: Found {date}

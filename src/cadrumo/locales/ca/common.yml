@@ -1202,6 +1202,17 @@ desktop:
           other: '{count} entrades han canviat'
       failed: No s'ha pogut actualitzar.
       filed:
+        action:
+          brought: Portat de l'AEAT.
+          busy: Espera que acabi l'actualització.
+          failed: No s'ha pogut portar.
+          label: '{action}: {name}'
+          nothing_found: No s'ha trobat res a l'AEAT.
+          recapture: Torna a llegir de l'AEAT
+          receipt: Porta el justificant
+          running: S'està llegint de l'AEAT…
+          sources: Porta les declaracions anteriors
+          unknown: No se sap si s'ha portat. Comprova-ho abans.
         aeat:
           none: No trobada
           shown: Trobada {date}

@@ -132,6 +132,25 @@ def test_single_capture_submits_exact_profile_and_reconstructs_report(monkeypatc
     assert options["result_type"] is FiledSingleCapturePublicResultV1
 
 
+def test_single_capture_without_a_named_root_leaves_the_default_to_the_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    submissions = _bind(monkeypatch, _projection(), effect=OperationEffect.UPDATED)
+
+    read = bridge.read_filed_single_capture_for_cli(
+        cast(typer.Context, cast(object, None)),
+        modelo="303",
+        year=2025,
+        output_root=None,
+        period=Period.from_year_and_code(2025, "1T"),
+        expediente_id="exp-1",
+        limit=2,
+    )
+
+    assert submissions[0][1].output_root is None
+    assert read.report.output_root == str(_OUTPUT_ROOT)
+
+
 @pytest.mark.parametrize("mismatch", ["pair", "effect", "terminal"])
 def test_single_capture_mismatch_refuses_with_correlated_receipt(
     monkeypatch: pytest.MonkeyPatch, mismatch: str
@@ -159,7 +178,6 @@ def test_single_capture_cli_emits_restored_metrics_and_notices(monkeypatch: pyte
     _bind(monkeypatch, _projection(), effect=OperationEffect.UPDATED)
     read = _read()
     monkeypatch.setattr(bridge, "read_filed_single_capture_for_cli", lambda *_args, **_kwargs: read)
-    monkeypatch.setattr(handler, "resolve_optional_root", lambda *_args, **_kwargs: _OUTPUT_ROOT)
     envelopes: list[dict[str, object]] = []
     monkeypatch.setattr(handler, "emit_envelope", lambda *_args, **kwargs: envelopes.append(kwargs))
 
