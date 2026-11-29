@@ -682,3 +682,33 @@ def test_a_letter_that_capitalizes_into_plain_ascii_never_becomes_a_code_letter(
     schema = xml_value_schema(DefusedElementTree.fromstring(_CODE_TYPE_XSD), source_id="fixture", root_tag="Doc")
 
     assert canonical_xml_text(schema, "Doc/Code", typed) == kept
+
+
+# XML 1.0 (Fifth Edition) section 2.2, production [2]:
+# Char ::= #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
+_XML_CHAR_RANGES = ((0x9, 0x9), (0xA, 0xA), (0xD, 0xD), (0x20, 0xD7FF), (0xE000, 0xFFFD), (0x10000, 0x10FFFF))
+_RANGE_EDGES = sorted(
+    {point for low, high in _XML_CHAR_RANGES for point in (low - 1, low, high, high + 1) if 0 <= point <= 0x10FFFF}
+)
+
+
+@pytest.mark.parametrize("code_point", _RANGE_EDGES, ids=[f"U+{point:04X}" for point in _RANGE_EDGES])
+def test_a_character_is_refused_exactly_when_xml_1_0_cannot_carry_it(code_point: int) -> None:
+    schema = DefusedElementTree.fromstring(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        '<xs:element name="Declaracion"><xs:complexType><xs:sequence>'
+        '<xs:element name="Texto" type="xs:string"/>'
+        "</xs:sequence></xs:complexType></xs:element></xs:schema>"
+    )
+    document = Element("Declaracion")
+    held = Element("Texto")
+    held.text = f"A{chr(code_point)}A"
+    document.append(held)
+    carried = any(low <= code_point <= high for low, high in _XML_CHAR_RANGES)
+
+    if carried:
+        refuse_xml_values_outside_schema(document, schema=schema, source_id="literal", entries=())
+        return
+    with pytest.raises(ModeloApplicationError) as refused:
+        refuse_xml_values_outside_schema(document, schema=schema, source_id="literal", entries=())
+    assert _message(refused.value) == "xml_value_illegal_characters"

@@ -77,7 +77,7 @@ _LEXICAL_NUMBERS = {
 }
 # The XML 1.0 ``Char`` production. Nothing outside it can be carried by the file at
 # all, whatever a type's own facets say.
-_NOT_XML_CHAR = re.compile("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]")
+_NOT_XML_CHAR = re.compile(r"[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\U00010000-\U0010FFFF]")
 
 
 @dataclass(frozen=True, slots=True)
