@@ -231,6 +231,50 @@ def test_product_inputs_include_wheel_sources_without_installer_or_authoring_too
     }
 
 
+def test_agent_inputs_exclude_by_project_relative_name_wherever_the_project_lives(tmp_path: Path) -> None:
+    """An agent snapshot under a worktree's .tmp/ keeps its sources; its own .tmp and tests stay out."""
+    agent = tmp_path / ".tmp/x/agent"
+    _touch(
+        agent,
+        "pyproject.toml",
+        "uv.lock",
+        "src/cadrumo_agent/__init__.py",
+        "src/cadrumo_agent/harness/persona.md",
+        "src/cadrumo_agent/conftest.py",
+        "src/cadrumo_agent/tests/test_x.py",
+        "src/cadrumo_agent/.tmp/scratch.txt",
+        "src/cadrumo_agent/__pycache__/x.cpython-313.pyc",
+        "tests/test_top.py",
+    )
+    (tmp_path / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 4.4)\nproject(AgentInputs LANGUAGES NONE)\n"
+        f'include("{(REPO_ROOT / "native/cmake/PackageInputs.cmake").as_posix()}")\n'
+        f'cadrumo_agent_source_inputs(inputs "{agent.as_posix()}")\n'
+        'list(JOIN inputs "\\n" input_lines)\n'
+        'file(WRITE "${CMAKE_BINARY_DIR}/inputs-agent.txt" "${input_lines}\\n")\n',
+        encoding="utf-8",
+    )
+    cmake = shutil.which("cmake")
+    assert cmake is not None
+    build = tmp_path / "build"
+    result = run_command([cmake, "-S", str(tmp_path), "-B", str(build)], cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    manifest = build / "inputs-agent.txt"
+
+    observed = {path.relative_to(agent).as_posix() for path in enrolled_input_paths(manifest)}
+    assert observed == {
+        "pyproject.toml",
+        "uv.lock",
+        "src/cadrumo_agent/__init__.py",
+        "src/cadrumo_agent/harness/persona.md",
+    }
+    baseline = fingerprint(manifest)
+    (agent / "src/cadrumo_agent/.tmp/scratch.txt").write_text("changed scratch", encoding="utf-8")
+    assert fingerprint(manifest) == baseline
+    (agent / "src/cadrumo_agent/harness/persona.md").write_text("changed harness", encoding="utf-8")
+    assert fingerprint(manifest) != baseline
+
+
 def _touch(root: Path, *names: str) -> None:
     for name in names:
         path = root / name

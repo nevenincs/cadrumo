@@ -37,6 +37,21 @@ function(cadrumo_product_inputs output source_root)
   set(${output}_trees "${trees}" PARENT_SCOPE)
 endfunction()
 
+function(cadrumo_agent_source_inputs output agent_source)
+  # Exclusions apply to names relative to the agent project, so the folder's own location (a
+  # snapshot under some worktree's .tmp/, say) never removes the project's sources.
+  file(GLOB_RECURSE names CONFIGURE_DEPENDS RELATIVE "${agent_source}" "${agent_source}/src/*")
+  foreach(name pyproject.toml uv.lock README.md LICENSE NOTICE .gitignore package.json package-lock.json .node-version
+      runtime/node.json openapi.json)
+    if(EXISTS "${agent_source}/${name}")
+      list(APPEND names "${name}")
+    endif()
+  endforeach()
+  list(FILTER names EXCLUDE REGEX "(^|/)(tests|testing|service_tests|capability_tests|acceptance|\\.pytest[^/]*|\\.git|\\.venv|__pycache__|dist|build|\\.tmp[^/]*)/|^src/cadrumo_agent/conftest\\.py$|\\.pyc$")
+  list(TRANSFORM names PREPEND "${agent_source}/")
+  set(${output} "${names}" PARENT_SCOPE)
+endfunction()
+
 function(cadrumo_assembly_product_inputs output product_root)
   # Assembly reads installed payloads and provenance, never wheel-build scratch.
   set(${output} "${product_root}/dependencies" "${product_root}/build/product-wheels.json"
