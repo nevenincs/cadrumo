@@ -633,9 +633,9 @@ def _write_export_staging(
         # (aeat-cli-contract: structured provenance
         # rides on context). The generic write-failed message otherwise masks
         # structural causes the operator must act on — most importantly a modelo
-        # whose registry snapshot declares no export layout (e.g. Modelo 202 has
-        # no Diseño de Registros authored, so a verified-complete revision cannot
-        # be written to fichero-BOE), which reads as a misleading disk/IO failure.
+        # whose registry snapshot declares no export layout, so a verified-complete
+        # revision cannot be written to fichero-BOE, which reads as a misleading
+        # disk/IO failure.
         raise export_write_failure(command, exc) from exc
 
 
