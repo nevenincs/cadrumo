@@ -44,7 +44,7 @@ Desktop targets can also be built directly once configured: `cmake --build --pre
 - Build steps are fingerprinted by content hash with receipts; an unchanged input set is reused.
 - **Any edit under `src` stales the product wheels and the packaged documentation**, because both fingerprint the whole `src` tree (the documentation also covers `docs` and `dev/docs`). There is no Python-only incremental target for a built bundle: a backend change means `python_product` and reassembly through `just build-native` or `app-payload` ([package inputs](../../../../native/cmake/PackageInputs.cmake#L18), [docs inputs](../../../../native/cmake/Docs.cmake#L30)).
 - **The documentation build is the slow part of a bundle.** `bundle` requires `user_docs` while the cache option `CADRUMO_PACKAGE_USER_DOCS` is on. Configuring with `-DCADRUMO_PACKAGE_USER_DOCS=OFF` skips it for behaviour work; such a bundle has no documentation and is not a release candidate. `CADRUMO_DOCS_SHARED_CACHE` (on by default) reuses a documentation build for an identical source graph ([docs module](../../../../native/cmake/Docs.cmake#L20), [bundle dependency](../../../../native/cmake/Packaging.cmake#L47)).
-- **The agent is packed from the named agent folder as it is on disk.** Editing that folder during a build breaks or contaminates the build.
+- **The agent is packed from the named agent folder as it is on disk.** Editing that folder during a build breaks or contaminates the build. Content changes in the agent folder are detected by the input fingerprint, and `agent-rebuild` forces a repack.
 - `desktop-host-test` needs the frontend build, the documentation and `app-payload`; `desktop-host-unit-test` needs none of them.
 - Do not run two builds of one preset at once.
 
