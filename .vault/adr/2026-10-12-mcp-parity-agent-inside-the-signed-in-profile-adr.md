@@ -143,3 +143,13 @@ The wording of constraint 2, "by resuming the person's live sign-in for the acti
 ## Package rename note 2026-10-21
 
 (Locators as observed on their original dates; the MCP package was renamed from `cadrumo_harness` to `cadrumo_mcp` on 2026-10-21, drift repair toward cadrumo-agent `2026-10-15-agent-harness-adr`, authorized by the user in session TUI-REFACTOR. See the harness boundary amendment of `2026-07-02-agent-harness-refoundation-adr`. No commitment of this record changes.)
+
+## Amendment 2026-11-29: AEAT session acquisition is not agent authentication
+
+Operator ruling 2026-11-29 (issue FS-019), recorded in full in `2026-10-29-desktop-aeat-sync-adr`, amendment of the same
+date. Constraint 2 governs authentication to Cadrumo: the agent exists only inside a profile the person has signed in to,
+and that sign-in is the authority. Acquiring the profile's AEAT session with the person's configured AEAT access method
+is not authentication by the agent and is not authentication administration, so the agent may start it
+(`auth.session.acquire`) inside the signed-in profile. Constraint 1 is unchanged: configuring AEAT access secrets
+(`auth.credential.save` and the password, numero de soporte or certificate passphrase facts) remains a credential act
+of the person's, refused on MCP.
