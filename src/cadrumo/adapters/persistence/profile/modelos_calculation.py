@@ -48,12 +48,14 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 from collections import OrderedDict
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 from functools import cache
 from threading import Lock
+from time import perf_counter
 from types import MappingProxyType
 from typing import TYPE_CHECKING, TypedDict
 from weakref import ReferenceType, WeakKeyDictionary, ref
@@ -63,7 +65,7 @@ from pydantic import TypeAdapter, ValidationError
 from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
 from ....core.bucket_pointer import resolve_repository_bucket_id
-from ....core.diagnostic_log import diagnostic_timing_event
+from ....core.diagnostic_log import diagnostic_event, diagnostic_timing_event
 from ....core.external_constants import UTF_8_ENCODING
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
@@ -90,6 +92,7 @@ from ....domain.modelos.calculation_revision_aggregate import (
     CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY,
     CalculationRevisionAggregateContext,
 )
+from ....domain.modelos.calculation_revision_invariants import revision_is_validated_against_its_aggregate
 from ....domain.modelos.calculation_revision_rendering import (
     SAVED_RENDERING_BODIES_CONTEXT,
     SAVED_RENDERING_REFERENCE_SERIALIZATION,
@@ -215,22 +218,29 @@ class _ValidatedCatalogue:
         """The validated revisions ``stored`` may reuse because their stored JSON is unchanged.
 
         A revision is reused only under the same pinned operation, governed
-        facts, day and aggregate context, and only when the body of its
-        rendering was itself reused rather than read again.
+        facts and day, and only when the body of its rendering was itself
+        reused rather than read again. A revision whose validation reads the
+        aggregate context, a rectificativa, is reused only under an equal one:
+        every write of a work unit moves that context, and the other revisions
+        validate the same under any.
         """
         held = self.inputs
         if (
             held.operation is not inputs.operation
             or held.governed_facts is not inputs.governed_facts
             or held.validated_on != inputs.validated_on
-            or held.aggregate_context != inputs.aggregate_context
         ):
             return {}
+        same_aggregate = held.aggregate_context == inputs.aggregate_context
         reusable: dict[str, CalculationRevision] = {}
         for revision_id, fingerprint in stored.fingerprints.items():
             unchanged = self.revision_fingerprints.get(revision_id) == fingerprint
             revision = self.catalogue.revisions.get(revision_id) if unchanged else None
-            if revision is not None and _rendering_was_reused(revision, rendering_bodies):
+            if (
+                revision is not None
+                and (same_aggregate or not revision_is_validated_against_its_aggregate(revision))
+                and _rendering_was_reused(revision, rendering_bodies)
+            ):
                 reusable[revision_id] = revision
         return reusable
 
@@ -637,6 +647,7 @@ class CalculationRevisionCatalogueRepository:
         referenced: tuple[str, ...],
     ) -> CalculationRevisionCatalogue:
         """Validate and hold ``payload``, verifying only the rendering bodies ``held`` cannot vouch for."""
+        began = perf_counter()
         reused = {} if held is None else held.reusable_rendering_bodies(inputs)
         rendering_bodies = {
             **reused,
@@ -659,6 +670,18 @@ class CalculationRevisionCatalogueRepository:
         )
         self._last_validated = validated
         _SESSION_VALIDATED_CATALOGUES.remember(self._objects.engine, validated)
+        # A write makes the next read decode what it changed; how much it decoded says why a read was slow.
+        diagnostic_event(
+            _LOGGER,
+            "calculation_catalogue_validated",
+            fields={
+                "revisions": len(catalogue),
+                "revisions_reused": len(revisions),
+                "validation_held": held is not None,
+                "validated_ms": round((perf_counter() - began) * 1000),
+            },
+            level=logging.INFO,
+        )
         return catalogue
 
     def _held_validation(self, engine: Engine) -> _ValidatedCatalogue | None:

@@ -10,7 +10,7 @@ additional miss rather than reusing a proof under a different schema identity.
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Hashable, Iterable
 from dataclasses import dataclass, is_dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -31,7 +31,14 @@ from ..operations.dataclass_fields import dataclass_instance_fields, dataclass_t
 from ..operations.public_mirror import bare_annotation
 from .work_form_service import ModeloWorkFormLoadV1
 
-__all__ = ["FormProjectionContext", "FormProjectionPair", "form_projection_identity", "form_projection_is_immutable"]
+__all__ = [
+    "FormIdentities",
+    "FormProjectionContext",
+    "FormProjectionPair",
+    "FormSectionPair",
+    "form_identities",
+    "form_projection_is_immutable",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,17 +223,22 @@ class _Snapshot:
         return (tuple, tuple(self.value(child) for child in value))
 
     def _model(self, value: BaseModel) -> Hashable:
-        if (
-            bool(value.model_extra)
-            or bool(value.__pydantic_private__)
-            or set(vars(value)) != set(type(value).model_fields)
-        ):
+        cls = type(value)
+        declared = cls.model_fields
+        if bool(value.model_extra) or bool(value.__pydantic_private__) or vars(value).keys() != declared.keys():
             raise _NotReusableError
+        if cls is ModeloVerificationFinding:
+            if not self.capture:
+                for name in declared:
+                    self._field(value, name)
+                return None
+            return (cls, tuple((name, self._field(value, name)) for name in declared))
+        held = vars(value)
         if not self.capture:
-            for name in type(value).model_fields:
-                self._field(value, name)
+            for name in declared:
+                self.value(held[name])
             return None
-        return (type(value), tuple((name, self._field(value, name)) for name in type(value).model_fields))
+        return (cls, tuple((name, self.value(held[name])) for name in declared))
 
     def _record(self, value: object) -> Hashable:
         declared = dataclass_instance_fields(value)
@@ -255,27 +267,55 @@ class _Snapshot:
         return self.value(value)
 
 
-def form_projection_identity(value: BaseModel, public_type: type[BaseModel]) -> Hashable | None:
-    """Copy exact immutable values and current schemas, or decline reuse.
+def form_projection_is_immutable(
+    value: BaseModel, public_type: type[BaseModel], *, settled: Iterable[object] = ()
+) -> bool:
+    """Check retained values without allocating a second, unused value-key tree.
 
-    This is an eligibility check, not validation. Pair retention uses the same
-    checks without allocating another value key; misses run the original validators.
+    ``settled`` are parts of ``value`` this check already passed, the very
+    objects and not copies of them; they are not walked again.
+    """
+    try:
+        _, canonical_types = _schemas(ModeloWorkFormLoadV1)
+        _, public_types = _schemas(public_type)
+        snapshot = _Snapshot(canonical_types | public_types, capture=False)
+        snapshot.memo.update((id(part), None) for part in settled)
+        snapshot.value(value)
+    except _NotReusableError:
+        return False
+    return True
+
+
+@dataclass(frozen=True, slots=True)
+class FormSectionPair:
+    """One section's public mirror and the canonical section its strict restoration gave."""
+
+    public: BaseModel
+    canonical: BaseModel
+
+
+@dataclass(frozen=True, slots=True)
+class FormIdentities:
+    """One form's exact identity and, page by page, each section's, under the schemas they were read with."""
+
+    schemas: Hashable
+    form: Hashable
+    sections: tuple[tuple[Hashable, ...], ...]
+
+
+def form_identities(load: ModeloWorkFormLoadV1, public_type: type[BaseModel]) -> FormIdentities | None:
+    """Copy the form's and each section's exact values in one walk; ``None`` declines reuse.
+
+    ``form`` copies exact immutable values and the current schemas; this is an eligibility check,
+    not validation. A section's identity is the same kind of copy, so two sections share one only when
+    every value in them, its type and its decimal representation are the same.
     """
     try:
         canonical_schema, canonical_types = _schemas(ModeloWorkFormLoadV1)
         public_schema, public_types = _schemas(public_type)
         snapshot = _Snapshot(canonical_types | public_types)
-        return (canonical_schema, public_schema, snapshot.value(value))
+        sections = tuple(tuple(snapshot.value(section) for section in page.sections) for page in load.form.pages)
+        form = (canonical_schema, public_schema, snapshot.value(load))
     except _NotReusableError:
         return None
-
-
-def form_projection_is_immutable(value: BaseModel, public_type: type[BaseModel]) -> bool:
-    """Check retained values without allocating a second, unused value-key tree."""
-    try:
-        _, canonical_types = _schemas(ModeloWorkFormLoadV1)
-        _, public_types = _schemas(public_type)
-        _Snapshot(canonical_types | public_types, capture=False).value(value)
-    except _NotReusableError:
-        return False
-    return True
+    return FormIdentities(schemas=(canonical_schema, public_schema), form=form, sections=sections)
