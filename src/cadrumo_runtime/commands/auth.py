@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 import typer
+from pydantic import SecretStr
 
 from cadrumo.application.auth.operator_results import AuthLogoutResult, AuthResetResult
 from cadrumo.core.external_constants import OutputLanguage
@@ -15,6 +16,7 @@ from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.output import activate_subcommand_output_language, precondition_action_lines
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import submitted_operation_error
+from cadrumo_client.commands.secure_input import MachineSecretPayload
 from cadrumo_client.contracts.contracts import RefusalCode
 
 from .presentation import emit_envelope, resolve_cli_precondition_action
@@ -95,6 +97,56 @@ def auth_configure(
     lines = _auth_configure_lines(configure_result)
     lines.extend(precondition_action_lines(precondition_action))
     emit_envelope(ctx, command="config.auth.configure", result=auth_configure_payload, lines=lines)
+
+
+class AuthCredentialSetSecrets(MachineSecretPayload):
+    """Strict machine-channel payload for ``credential set``: the provider password, never an argv value."""
+
+    password: SecretStr
+
+
+def auth_credential_set(
+    ctx: typer.Context,
+    provider: str,
+    secrets_stdin: bool = False,
+    secrets_fd: int | None = None,
+    output_language: OutputLanguage | None = None,
+) -> None:
+    """Store the Cl@ve Permanente password or the certificate passphrase for the active profile.
+
+    The password arrives through one bounded strict-JSON machine channel or a
+    hidden no-echo prompt on a real console, never through ``argv``.
+    """
+    activate_subcommand_output_language(ctx, output_language)
+    from cadrumo_client.commands.secure_input import (
+        prompt_secret_no_echo,
+        read_machine_secret_payload,
+        select_machine_secret_channel,
+    )
+
+    from .runtime_auth_credential import credential_provider, run_auth_credential_save
+
+    admitted = credential_provider(provider)
+    selection = select_machine_secret_channel(secrets_stdin=secrets_stdin, secrets_fd=secrets_fd)
+    if selection is not None:
+        secret = read_machine_secret_payload(AuthCredentialSetSecrets, selection=selection).password.get_secret_value()
+    else:
+        secret = prompt_secret_no_echo(tr("cli.config.auth.credential.set.password_prompt"))
+    if not secret:
+        raise CliRefusedBoundaryError(translated_message="cli.config.auth.credential.set.password_required")
+    try:
+        result = run_auth_credential_save(ctx, provider=admitted, password=bytearray(secret.encode("utf-8")))
+    finally:
+        secret = ""
+
+    from cadrumo_client.commands.payloads import AuthCredentialSetPayload
+
+    emit_envelope(
+        ctx,
+        command="config.auth.credential.set",
+        result=AuthCredentialSetPayload(provider=result.provider, saved=result.saved),
+        lines=(f"provider	{result.provider}", f"saved	{result.saved}"),
+    )
 
 
 class _PreconditionBearingResult(Protocol):
@@ -306,7 +358,9 @@ def _teardown_presentation_error(
 
 
 __all__ = [
+    "AuthCredentialSetSecrets",
     "auth_configure",
+    "auth_credential_set",
     "auth_login",
     "auth_logout",
     "auth_providers",

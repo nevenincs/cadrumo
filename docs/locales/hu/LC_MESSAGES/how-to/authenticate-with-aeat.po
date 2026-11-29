@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-11-29 17:31+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo localization <docs@cadrumo>\n"
 "Language: hu\n"
@@ -169,27 +169,47 @@ msgstr ""
 
 #: ../../how-to/authenticate-with-aeat.md:69
 msgid ""
-"`certificate`: bind the passphrase to a registered certificate source "
-"with `cadrumo-runtime config auth certificate secret set`, or set the "
-"`CADRUMO_CERTIFICATE_PASSWORD_SECRET` environment variable."
+"`certificate`: store the passphrase with `cadrumo-runtime config auth "
+"credential set --provider certificate`, bind it to a registered "
+"certificate source with `cadrumo-runtime config auth certificate secret "
+"set`, or set the `CADRUMO_CERTIFICATE_PASSWORD_SECRET` environment "
+"variable."
 msgstr ""
-"`certificate`: a jelmondatot az `cadrumo-runtime config auth certificate "
-"secret set` paranccsal kösd egy regisztrált tanúsítványforráshoz, vagy "
-"állítsd be a `CADRUMO_CERTIFICATE_PASSWORD_SECRET` környezeti változót."
-
-#: ../../how-to/authenticate-with-aeat.md:72
-msgid ""
-"`clave_permanente`: set `CADRUMO_CLAVE_PERMANENTE_DNI_NIE` and "
-"`CADRUMO_CLAVE_PERMANENTE_PASSWORD`."
-msgstr ""
-"`clave_permanente`: állítsd be a `CADRUMO_CLAVE_PERMANENTE_DNI_NIE` és a "
-"`CADRUMO_CLAVE_PERMANENTE_PASSWORD` változót."
+"`certificate`: tárold a jelmondatot a `cadrumo-runtime config auth "
+"credential set --provider certificate` paranccsal, rendeld egy "
+"regisztrált tanúsítványforráshoz a `cadrumo-runtime config auth "
+"certificate secret set` paranccsal, vagy állítsd be a "
+"`CADRUMO_CERTIFICATE_PASSWORD_SECRET` környezeti változót."
 
 #: ../../how-to/authenticate-with-aeat.md:74
+msgid ""
+"`clave_permanente`: store the password with `cadrumo-runtime config auth "
+"credential set --provider clave_permanente`, or set "
+"`CADRUMO_CLAVE_PERMANENTE_DNI_NIE` and "
+"`CADRUMO_CLAVE_PERMANENTE_PASSWORD`."
+msgstr ""
+"`clave_permanente`: tárold a jelszót a `cadrumo-runtime config auth "
+"credential set --provider clave_permanente` paranccsal, vagy állítsd be a"
+" `CADRUMO_CLAVE_PERMANENTE_DNI_NIE` és a "
+"`CADRUMO_CLAVE_PERMANENTE_PASSWORD` változót."
+
+#: ../../how-to/authenticate-with-aeat.md:79
+#, python-brace-format
+msgid ""
+"`credential set` asks for the password at a hidden prompt. A script "
+"passes it as one JSON object, `{\"password\": \"...\"}`, with `--secrets-"
+"stdin` or `--secrets-fd`; the password is never a command argument."
+msgstr ""
+"A `credential set` rejtett bekéréssel kéri a jelszót. Egy szkript "
+"egyetlen JSON-objektumként adja át, `{\"password\": \"...\"}`, a "
+"`--secrets-stdin` vagy a `--secrets-fd` kapcsolóval; a jelszó soha nem "
+"parancsargumentum."
+
+#: ../../how-to/authenticate-with-aeat.md:82
 msgid "`clave_movil`: set `CADRUMO_CLAVE_MOVIL_DNI_NIE`."
 msgstr "`clave_movil`: állítsd be a `CADRUMO_CLAVE_MOVIL_DNI_NIE` változót."
 
-#: ../../how-to/authenticate-with-aeat.md:76
+#: ../../how-to/authenticate-with-aeat.md:84
 msgid ""
 "The [environment overrides reference](../reference/environment-"
 "overrides.md) describes these variables."
@@ -197,15 +217,15 @@ msgstr ""
 "Ezeket a változókat a [környezeti felülbírálások "
 "referenciája](../reference/environment-overrides.md) írja le."
 
-#: ../../how-to/authenticate-with-aeat.md:79
+#: ../../how-to/authenticate-with-aeat.md:87
 msgid "Check local readiness"
 msgstr "A helyi felkészültség ellenőrzése"
 
-#: ../../how-to/authenticate-with-aeat.md:81
+#: ../../how-to/authenticate-with-aeat.md:89
 msgid "Check what is configured:"
 msgstr "Ellenőrizd, mi van beállítva:"
 
-#: ../../how-to/authenticate-with-aeat.md:87
+#: ../../how-to/authenticate-with-aeat.md:95
 msgid ""
 "If you want to inspect a specific provider, use `--provider` with either "
 "command."
@@ -213,11 +233,11 @@ msgstr ""
 "Ha meg szeretnél vizsgálni egy adott szolgáltatót, használd a "
 "`--provider` kapcsolót bármelyik paranccsal."
 
-#: ../../how-to/authenticate-with-aeat.md:91
+#: ../../how-to/authenticate-with-aeat.md:99
 msgid "Renew your certificate before it expires"
 msgstr "Újítsd meg a tanúsítványodat, mielőtt lejár"
 
-#: ../../how-to/authenticate-with-aeat.md:93
+#: ../../how-to/authenticate-with-aeat.md:101
 msgid ""
 "A digital certificate has an expiry date. The tool reads that date from "
 "the certificate file and warns you as it approaches. This helps you avoid"
@@ -227,15 +247,15 @@ msgstr ""
 " tanúsítványfájlból olvassa ki, és figyelmeztet, ahogy közeledik. Ez "
 "segít elkerülni a lejárt tanúsítvány miatt meghiúsuló élő olvasást."
 
-#: ../../how-to/authenticate-with-aeat.md:97
+#: ../../how-to/authenticate-with-aeat.md:105
 msgid "Check the remaining validity:"
 msgstr "Ellenőrizd a hátralévő érvényességet:"
 
-#: ../../how-to/authenticate-with-aeat.md:103
+#: ../../how-to/authenticate-with-aeat.md:111
 msgid "The report tells you how the certificate stands:"
 msgstr "A jelentés megmutatja a tanúsítvány állapotát:"
 
-#: ../../how-to/authenticate-with-aeat.md:105
+#: ../../how-to/authenticate-with-aeat.md:113
 msgid ""
 "More than 60 days left: the certificate is valid and reports the days "
 "remaining."
@@ -243,7 +263,7 @@ msgstr ""
 "Több mint 60 nap van hátra: a tanúsítvány érvényes, és jelenti a "
 "hátralévő napok számát."
 
-#: ../../how-to/authenticate-with-aeat.md:107
+#: ../../how-to/authenticate-with-aeat.md:115
 msgid ""
 "60 days or fewer left: a warning appears: `The certificate expires in N "
 "days. Plan the renewal.` Start the renewal now."
@@ -252,7 +272,7 @@ msgstr ""
 "certificate expires in N days. Plan the renewal.` Kezdje el most a "
 "megújítást."
 
-#: ../../how-to/authenticate-with-aeat.md:109
+#: ../../how-to/authenticate-with-aeat.md:117
 msgid ""
 "14 days or fewer left: the warning is critical. Renew before your next "
 "live read."
@@ -260,7 +280,7 @@ msgstr ""
 "14 nap vagy kevesebb van hátra: a figyelmeztetés kritikus. Újítsd meg a "
 "következő élő olvasás előtt."
 
-#: ../../how-to/authenticate-with-aeat.md:111
+#: ../../how-to/authenticate-with-aeat.md:119
 msgid ""
 "Already expired: `The certificate expired N days ago. Renew it before "
 "authenticating.` A live read is refused until you replace it."
@@ -268,7 +288,7 @@ msgstr ""
 "Már lejárt: `The certificate expired N days ago. Renew it before "
 "authenticating.` Az élő olvasás elutasításra kerül, amíg le nem cseréli."
 
-#: ../../how-to/authenticate-with-aeat.md:114
+#: ../../how-to/authenticate-with-aeat.md:122
 msgid ""
 "Renew the certificate with the body that issued it, such as the Fábrica "
 "Nacional de Moneda y Timbre (FNMT) or AEAT. This happens outside the "
@@ -280,11 +300,11 @@ msgstr ""
 "(FNMT) vagy az AEAT-val. Ez az eszközön kívül történik. Töltsd le a "
 "megújított tanúsítványfájlt (`.p12` vagy `.pfx`) a gépedre."
 
-#: ../../how-to/authenticate-with-aeat.md:118
+#: ../../how-to/authenticate-with-aeat.md:126
 msgid "Point the tool at the renewed file:"
 msgstr "Irányítsd az eszközt a megújított fájlra:"
 
-#: ../../how-to/authenticate-with-aeat.md:123
+#: ../../how-to/authenticate-with-aeat.md:131
 #, python-brace-format
 msgid ""
 "If the renewed file uses a new password, register it as a [named "
@@ -301,19 +321,19 @@ msgstr ""
 " `{\"certificate_passphrase\": \"...\"}` értéket olvassa be a `--secrets-"
 "stdin` vagy a `--secrets-fd` csatornáról:"
 
-#: ../../how-to/authenticate-with-aeat.md:133
+#: ../../how-to/authenticate-with-aeat.md:141
 msgid "Confirm the new expiry:"
 msgstr "Erősítsd meg az új lejárati dátumot:"
 
-#: ../../how-to/authenticate-with-aeat.md:139
+#: ../../how-to/authenticate-with-aeat.md:147
 msgid "The report now shows the renewed certificate's later expiry date."
 msgstr "A jelentés most a megújított tanúsítvány későbbi lejárati dátumát mutatja."
 
-#: ../../how-to/authenticate-with-aeat.md:141
+#: ../../how-to/authenticate-with-aeat.md:149
 msgid "Manage several certificates"
 msgstr "Több tanúsítvány kezelése"
 
-#: ../../how-to/authenticate-with-aeat.md:143
+#: ../../how-to/authenticate-with-aeat.md:151
 msgid ""
 "If you act for several entities, register one certificate per entity. Do "
 "not reconfigure `cadrumo-runtime config auth configure --file` every time"
@@ -323,27 +343,33 @@ msgstr ""
 "szervezetenként. Ne állítsd be újra az `cadrumo-runtime config auth "
 "configure --file` parancsot minden váltáskor."
 
-#: ../../how-to/authenticate-with-aeat.md:146
+#: ../../how-to/authenticate-with-aeat.md:154
 msgid "Register each certificate under a name:"
 msgstr "Regisztrálj minden tanúsítványt egy név alatt:"
 
-#: ../../how-to/authenticate-with-aeat.md:151
+#: ../../how-to/authenticate-with-aeat.md:159
 msgid "List every registered certificate:"
 msgstr "Listázd az összes regisztrált tanúsítványt:"
 
-#: ../../how-to/authenticate-with-aeat.md:157
+#: ../../how-to/authenticate-with-aeat.md:165
 msgid "Select the one you want active:"
 msgstr "Válaszd ki azt, amelyiket aktívvá szeretnéd tenni:"
 
-#: ../../how-to/authenticate-with-aeat.md:162
-msgid "Remove a registered certificate you no longer need:"
-msgstr "Távolíts el egy regisztrált tanúsítványt, amelyre már nincs szükséged:"
+#: ../../how-to/authenticate-with-aeat.md:170
+msgid ""
+"Remove a registered certificate you no longer need. Add `--yes` to "
+"confirm the removal; `certificate secret remove` asks for the same "
+"confirmation:"
+msgstr ""
+"Távolítsd el a már nem szükséges regisztrált tanúsítványt. Az eltávolítás"
+" megerősítéséhez add hozzá a `--yes` kapcsolót; a `certificate secret "
+"remove` ugyanezt a megerősítést kéri:"
 
-#: ../../how-to/authenticate-with-aeat.md:168
+#: ../../how-to/authenticate-with-aeat.md:177
 msgid "Check every registered certificate's expiry"
 msgstr "Minden regisztrált tanúsítvány lejáratának ellenőrzése"
 
-#: ../../how-to/authenticate-with-aeat.md:170
+#: ../../how-to/authenticate-with-aeat.md:179
 msgid ""
 "Each registered certificate has its own expiry date. Check all registered"
 " certificates in one pass, not only the active one:"
@@ -351,15 +377,15 @@ msgstr ""
 "Minden regisztrált tanúsítványnak saját lejárati dátuma van. Ellenőrizd "
 "az összes regisztrált tanúsítványt egy menetben, ne csak az aktívat:"
 
-#: ../../how-to/authenticate-with-aeat.md:177
+#: ../../how-to/authenticate-with-aeat.md:186
 msgid "The report lists each registered certificate with its status:"
 msgstr "A jelentés minden regisztrált tanúsítványt felsorol az állapotával:"
 
-#: ../../how-to/authenticate-with-aeat.md:179
+#: ../../how-to/authenticate-with-aeat.md:188
 msgid "`ok`: valid, with the days remaining."
 msgstr "`ok`: érvényes, a hátralévő napok számával."
 
-#: ../../how-to/authenticate-with-aeat.md:180
+#: ../../how-to/authenticate-with-aeat.md:189
 msgid ""
 "`expiring`: within the renewal window (60 days or fewer by default, or 14"
 " days or fewer for the critical window). A warning names the certificate."
@@ -368,11 +394,11 @@ msgstr ""
 "kevesebb, illetve a kritikus időszakhoz 14 nap vagy kevesebb). A "
 "figyelmeztetés megnevezi a tanúsítványt."
 
-#: ../../how-to/authenticate-with-aeat.md:182
+#: ../../how-to/authenticate-with-aeat.md:191
 msgid "`expired`: already expired. A warning names the certificate."
 msgstr "`expired`: már lejárt. A figyelmeztetés megnevezi a tanúsítványt."
 
-#: ../../how-to/authenticate-with-aeat.md:183
+#: ../../how-to/authenticate-with-aeat.md:192
 msgid ""
 "`file_missing`, `unreadable`, or `corrupt`: Cadrumo cannot read the file,"
 " or cannot open it with the stored passphrase."
@@ -380,7 +406,7 @@ msgstr ""
 "`file_missing`, `unreadable` vagy `corrupt`: a Cadrumo nem tudja "
 "beolvasni a fájlt, vagy nem tudja megnyitni a tárolt jelmondattal."
 
-#: ../../how-to/authenticate-with-aeat.md:186
+#: ../../how-to/authenticate-with-aeat.md:195
 msgid ""
 "Renew an expiring or expired certificate with the body that issued it, "
 "then re-register it under its existing name:"
@@ -388,7 +414,7 @@ msgstr ""
 "Újíts meg egy lejáró vagy lejárt tanúsítványt annál a szervezetnél, amely"
 " kiállította, majd regisztráld újra a jelenlegi nevén:"
 
-#: ../../how-to/authenticate-with-aeat.md:192
+#: ../../how-to/authenticate-with-aeat.md:201
 msgid ""
 "Re-run `cadrumo-runtime config auth certificate check` to confirm the new"
 " expiry date."
@@ -396,21 +422,21 @@ msgstr ""
 "Futtasd újra az `cadrumo-runtime config auth certificate check` "
 "parancsot, hogy megerősítsd az új lejárati dátumot."
 
-#: ../../how-to/authenticate-with-aeat.md:195
+#: ../../how-to/authenticate-with-aeat.md:204
 msgid "Start or check a live session"
 msgstr "Élő munkamenet indítása vagy ellenőrzése"
 
-#: ../../how-to/authenticate-with-aeat.md:197
+#: ../../how-to/authenticate-with-aeat.md:206
 msgid "When you are ready to use a live-read command:"
 msgstr "Amikor készen áll egy élő olvasási parancs használatára:"
 
-#: ../../how-to/authenticate-with-aeat.md:202
+#: ../../how-to/authenticate-with-aeat.md:211
 msgid "If you need to intentionally reauthenticate, force a fresh authentication:"
 msgstr ""
 "Ha szándékosan újra kell hitelesítened, kényszeríts ki egy friss "
 "hitelesítést:"
 
-#: ../../how-to/authenticate-with-aeat.md:207
+#: ../../how-to/authenticate-with-aeat.md:216
 msgid ""
 "If a previous login was interrupted and left the authentication step "
 "stuck, use `--reset-lock`. Run it when `login` reports another login is "
@@ -420,11 +446,11 @@ msgstr ""
 " lépés, használd a `--reset-lock` kapcsolót. Akkor futtasd, ha a `login` "
 "azt jelzi, hogy egy másik bejelentkezés folyamatban van, pedig nincs."
 
-#: ../../how-to/authenticate-with-aeat.md:211
+#: ../../how-to/authenticate-with-aeat.md:220
 msgid "End sessions or reset authentication"
 msgstr "Munkamenetek befejezése vagy a hitelesítés visszaállítása"
 
-#: ../../how-to/authenticate-with-aeat.md:213
+#: ../../how-to/authenticate-with-aeat.md:222
 msgid ""
 "To end the local certificate-provider session without removing its "
 "configuration:"
@@ -432,7 +458,7 @@ msgstr ""
 "A helyi tanúsítványszolgáltató munkamenetének befejezéséhez a "
 "konfigurációja eltávolítása nélkül:"
 
-#: ../../how-to/authenticate-with-aeat.md:220
+#: ../../how-to/authenticate-with-aeat.md:229
 msgid ""
 "To remove one provider's local configuration, sessions, sign-in lock, "
 "registered certificates, and stored certificate secrets:"
@@ -441,17 +467,17 @@ msgstr ""
 "bejelentkezési zárjának, regisztrált tanúsítványainak és tárolt "
 "tanúsítvány-titkainak eltávolításához:"
 
-#: ../../how-to/authenticate-with-aeat.md:227
+#: ../../how-to/authenticate-with-aeat.md:236
 msgid "To remove local authentication state for every configured provider:"
 msgstr ""
 "Minden beállított szolgáltató helyi hitelesítési állapotának "
 "eltávolításához:"
 
-#: ../../how-to/authenticate-with-aeat.md:233
+#: ../../how-to/authenticate-with-aeat.md:242
 msgid "Act for someone else (apoderado)"
 msgstr "Eljárás valaki más nevében (meghatalmazott képviselő)"
 
-#: ../../how-to/authenticate-with-aeat.md:235
+#: ../../how-to/authenticate-with-aeat.md:244
 msgid ""
 "If you act as an authorized tax representative for another taxpayer, "
 "record locally who you represent and the relevant AEAT <span "
@@ -463,7 +489,7 @@ msgstr ""
 "rögzítsd, kit képviselsz, és a vonatkozó AEAT meghatalmazási hatóköröket."
 " A meghatalmazott képviselő például könyvelő vagy adótanácsadó."
 
-#: ../../how-to/authenticate-with-aeat.md:239
+#: ../../how-to/authenticate-with-aeat.md:248
 msgid ""
 "The power of attorney itself is granted at AEAT. The represented party "
 "authorizes you through AEAT's own power of attorney procedures. The "
@@ -480,35 +506,35 @@ msgstr ""
 "le meghatalmazást az AEAT-nál. Egyetlen parancs sem ír képviseleti "
 "állapotot az AEAT-hoz."
 
-#: ../../how-to/authenticate-with-aeat.md:245
+#: ../../how-to/authenticate-with-aeat.md:254
 msgid "See the accepted scopes"
 msgstr "Az elfogadott hatókörök megtekintése"
 
-#: ../../how-to/authenticate-with-aeat.md:247
+#: ../../how-to/authenticate-with-aeat.md:256
 msgid "List the scope codes the tool accepts:"
 msgstr "Listázd az eszköz által elfogadott hatókörkódokat:"
 
-#: ../../how-to/authenticate-with-aeat.md:253
+#: ../../how-to/authenticate-with-aeat.md:262
 msgid "Each scope is an AEAT power of attorney area. Examples include:"
 msgstr "Minden hatókör egy AEAT-meghatalmazási terület. Például:"
 
-#: ../../how-to/authenticate-with-aeat.md:255
+#: ../../how-to/authenticate-with-aeat.md:264
 msgid "`RENT` for Modelos 100 and 714."
 msgstr "`RENT` a Modelo 100 és 714 esetében."
 
-#: ../../how-to/authenticate-with-aeat.md:256
+#: ../../how-to/authenticate-with-aeat.md:265
 msgid "`IVA` for Modelos 303 and 390."
 msgstr "`IVA` a Modelo 303 és 390 esetében."
 
-#: ../../how-to/authenticate-with-aeat.md:257
+#: ../../how-to/authenticate-with-aeat.md:266
 msgid "`PAGOSF` for Modelos 130 and 131."
 msgstr "`PAGOSF` a Modelo 130 és 131 esetében."
 
-#: ../../how-to/authenticate-with-aeat.md:258
+#: ../../how-to/authenticate-with-aeat.md:267
 msgid "`RETEN` for withholding modelos."
 msgstr "`RETEN` a levonási nyomtatványok esetében."
 
-#: ../../how-to/authenticate-with-aeat.md:259
+#: ../../how-to/authenticate-with-aeat.md:268
 msgid ""
 "`GENERALNT`, `CENSO`, `INFORM`, `NOTIFIC`, and `EXPED` for their "
 "respective authority areas."
@@ -516,11 +542,11 @@ msgstr ""
 "`GENERALNT`, `CENSO`, `INFORM`, `NOTIFIC` és `EXPED` a hozzájuk tartozó "
 "hatósági területekhez."
 
-#: ../../how-to/authenticate-with-aeat.md:262
+#: ../../how-to/authenticate-with-aeat.md:271
 msgid "Record who you represent"
 msgstr "Rögzítsd, kit képviselsz"
 
-#: ../../how-to/authenticate-with-aeat.md:264
+#: ../../how-to/authenticate-with-aeat.md:273
 msgid ""
 "Set the represented party's tax identifier (a NIF or NIE) and the scopes "
 "that match the grant at AEAT:"
@@ -528,20 +554,38 @@ msgstr ""
 "Add meg a képviselt fél adóazonosítóját (NIF vagy NIE) és az AEAT-nál "
 "megadott felhatalmazásnak megfelelő hatóköröket:"
 
-#: ../../how-to/authenticate-with-aeat.md:271
+#: ../../how-to/authenticate-with-aeat.md:280
 msgid ""
 "Repeat `--scope` for each code. The CLI rejects a comma-separated list. "
 "Scope codes are uppercase. Use `--scope ALL` to record every catalogue "
-"scope at once. The CLI rejects unknown codes. Without any `--scope`, it "
-"refuses with a message that lists the accepted codes."
+"scope at once. The CLI rejects unknown codes. Without any `--scope`, the "
+"command asks for both the represented party and the scopes on its own "
+"pages."
 msgstr ""
-"Ismételd meg a `--scope` kapcsolót minden kódhoz. A CLI elutasítja a "
+"Ismételd a `--scope` kapcsolót minden kódhoz. A CLI elutasítja a "
 "vesszővel elválasztott listát. A hatókörkódok nagybetűsek. A `--scope "
-"ALL` kapcsolóval egyszerre rögzítheted az összes katalógusbeli hatókört. "
-"A CLI elutasítja az ismeretlen kódokat. `--scope` nélkül a parancs olyan "
-"üzenettel utasít el, amely felsorolja az elfogadott kódokat."
+"ALL` egyszerre rögzíti a katalógus összes hatókörét. A CLI elutasítja az "
+"ismeretlen kódokat. `--scope` nélkül a parancs saját oldalain kéri be a "
+"képviselt felet és a hatóköröket."
 
-#: ../../how-to/authenticate-with-aeat.md:276
+#: ../../how-to/authenticate-with-aeat.md:285
+#, python-brace-format
+msgid ""
+"The represented identifier is private data, so it is never a command "
+"argument. The command asks for it at a hidden prompt. A script passes it "
+"as one JSON object, `{\"represented_nif\": \"...\"}`, on standard input "
+"with `--secrets-stdin` or on a descriptor with `--secrets-fd`. On that "
+"path, `--scope` is required, and without it the command refuses with a "
+"message that lists the accepted codes."
+msgstr ""
+"A képviselt azonosító személyes adat, ezért soha nem parancsargumentum. A"
+" parancs rejtett bekéréssel kéri. Egy szkript egyetlen JSON-objektumként "
+"adja át, `{\"represented_nif\": \"...\"}`, a szabványos bemeneten a "
+"`--secrets-stdin` kapcsolóval vagy egy leírón a `--secrets-fd` "
+"kapcsolóval. Ezen az úton a `--scope` kötelező, és nélküle a parancs az "
+"elfogadott kódokat felsoroló üzenettel elutasítja a kérést."
+
+#: ../../how-to/authenticate-with-aeat.md:292
 msgid ""
 "The active profile holds at most one apoderado configuration; configuring"
 " again replaces it. The represented identifier is stored encrypted."
@@ -549,15 +593,15 @@ msgstr ""
 "Az aktív profil legfeljebb egy képviselői konfigurációt tárol; az újbóli "
 "beállítás felülírja azt. A képviselt azonosító titkosítva van tárolva."
 
-#: ../../how-to/authenticate-with-aeat.md:279
+#: ../../how-to/authenticate-with-aeat.md:295
 msgid "Review or retire the configuration"
 msgstr "A konfiguráció áttekintése vagy megszüntetése"
 
-#: ../../how-to/authenticate-with-aeat.md:281
+#: ../../how-to/authenticate-with-aeat.md:297
 msgid "Show what is recorded for the active profile:"
 msgstr "Nézd meg, mi van rögzítve az aktív profilhoz:"
 
-#: ../../how-to/authenticate-with-aeat.md:287
+#: ../../how-to/authenticate-with-aeat.md:303
 msgid ""
 "`cadrumo-runtime config auth apoderado check` is the command for the live"
 " check, but the live check is not available. It refuses with `The live "
@@ -571,11 +615,15 @@ msgstr ""
 "üzenettel utasítja el a műveletet. Az offline konfiguráció beolvasásához "
 "használd az `cadrumo-runtime config auth apoderado status` parancsot."
 
-#: ../../how-to/authenticate-with-aeat.md:289
-msgid "Remove the configuration when the representation ends:"
-msgstr "Távolítsd el a konfigurációt, amikor a képviselet megszűnik:"
+#: ../../how-to/authenticate-with-aeat.md:305
+msgid ""
+"Remove the configuration when the representation ends. The command "
+"removes nothing until you add `--yes`:"
+msgstr ""
+"Távolítsd el a beállítást, amikor a képviselet véget ér. A parancs semmit"
+" sem távolít el, amíg hozzá nem adod a `--yes` kapcsolót:"
 
-#: ../../how-to/authenticate-with-aeat.md:295
+#: ../../how-to/authenticate-with-aeat.md:312
 msgid ""
 "Clearing removes only the local record. The power of attorney at AEAT is "
 "unaffected. Revoke it through AEAT's own procedures."
@@ -584,23 +632,23 @@ msgstr ""
 "meghatalmazást ez nem érinti. Azt az AEAT saját eljárásain keresztül "
 "vonja vissza."
 
-#: ../../how-to/authenticate-with-aeat.md:298
+#: ../../how-to/authenticate-with-aeat.md:315
 msgid "Next steps"
 msgstr "Következő lépések"
 
-#: ../../how-to/authenticate-with-aeat.md:300
+#: ../../how-to/authenticate-with-aeat.md:317
 msgid "[Maintain Modelo 036 census facts in your profile](censo-update.md)"
 msgstr "[Tartsd karban a profilod Modelo 036-os censo-adatait](censo-update.md)"
 
-#: ../../how-to/authenticate-with-aeat.md:301
+#: ../../how-to/authenticate-with-aeat.md:318
 msgid "[Set up your taxpayer profile](profile-setup.md)"
 msgstr "[Állítsd be az adózói profilod](profile-setup.md)"
 
-#: ../../how-to/authenticate-with-aeat.md:302
+#: ../../how-to/authenticate-with-aeat.md:319
 msgid "[Diagnose and repair your local setup](troubleshooting.md)"
 msgstr "[Diagnosztizáld és javítsd a helyi beállításaidat](troubleshooting.md)"
 
-#: ../../how-to/authenticate-with-aeat.md:304
+#: ../../how-to/authenticate-with-aeat.md:321
 msgid ""
 "Run `cadrumo-runtime config auth test` before each live-read task. Follow"
 " [Renew your certificate before it expires](#renew-your-certificate-"

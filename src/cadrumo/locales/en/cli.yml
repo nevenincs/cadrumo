@@ -2362,11 +2362,16 @@ cli:
         check_help: Verify against AEAT (unavailable; live reads are sealed). Use
           'cadrumo-runtime config auth apoderado status' for the offline read.
         clear_help: Retire the apoderado configuration
+        clear_requires_yes: Clearing removes the local apoderado configuration. Re-run
+          with --yes to confirm.
+        clear_yes_help: Confirm removing the local apoderado configuration
         configure:
           no_console_hint: 'Interactive apoderado configuration needs a console. Configure
             non-interactively with: cadrumo-runtime config auth apoderado configure
-            --represented-nif NIF --scope SCOPE.'
+            --secrets-stdin --scope SCOPE, passing {"represented_nif": "NIF"} on standard
+            input.'
           represented_nif_help: NIF of the represented party
+          represented_nif_prompt: 'NIF of the represented party (hidden input): '
           scope_help: Scope tokens (can be repeated)
           scope_required: 'No scope provided. Pass --scope with one or more of: %{codes}.'
         configure_help: Set active apoderado configuration
@@ -2399,11 +2404,17 @@ cli:
         register_help: Register or re-point a named certificate source
         remove:
           name_help: Registered certificate source to remove
+          requires_yes: Removing a certificate source deletes its registration. Re-run
+            with --yes to confirm.
+          yes_help: Confirm removing the certificate source
         remove_help: Remove a registered certificate source
         secret:
           help: Manage the passphrase bound to a named certificate source
           remove:
             name_help: Registered certificate source whose passphrase should be removed
+            requires_yes: Removing the passphrase deletes it from secure storage.
+              Re-run with --yes to confirm.
+            yes_help: Confirm removing the stored passphrase
           remove_help: Remove the passphrase bound to a registered certificate source
           set:
             name_help: Registered certificate source the passphrase is bound to
@@ -2413,6 +2424,14 @@ cli:
           name_help: Registered certificate source to activate
         select_help: Select the active certificate source
       configure_help: Configure the active authentication provider
+      credential:
+        help: Manage the stored AEAT sign-in password
+        set:
+          password_prompt: 'Password (hidden input): '
+          password_required: The password is empty. Supply a non-empty password.
+          provider_help: 'Provider whose password you store: clave_permanente or certificate'
+        set_help: Store the Cl@ve Permanente password or the certificate passphrase
+          for the active profile
       diagnostics:
         help: Inspect encrypted auth diagnostics.
         id_help: Diagnostic id.
@@ -4108,6 +4127,7 @@ cli:
         certificate_check: Check the active certificate credential.
         certificate_secret_remove: Remove the stored certificate secret.
         certificate_secret_set: Store the certificate secret in secure storage.
+        credential_set: Store the Cl@ve Permanente password or the certificate passphrase.
         diagnostics_logs: Show the configured log path and recent lines.
         diagnostics_quarantine: Quarantine unreadable secure objects.
         diagnostics_repair: Diagnose local configuration and storage health.

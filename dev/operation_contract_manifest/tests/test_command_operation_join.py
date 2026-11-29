@@ -24,7 +24,10 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.application.operator_surface.command_operations import join_command_operations
+from cadrumo.application.operator_surface.errors import OperatorSurfaceContractError
 from cadrumo.entrypoints.cli.command_operation_table import (
+    AUTHENTICATION_COMMAND_OPERATION_ROWS,
     COMMAND_CONNECTION_REQUEST_ROWS,
     COMMAND_OPERATION_ROWS,
     OPERATIONS_WITHOUT_COMMAND,
@@ -35,7 +38,10 @@ from cadrumo.entrypoints.tests.source_tree_support import SourceTree
 from cadrumo.tests.cli_fixture_ports import FreshCliInvocation
 from cadrumo.tests.inventory import SRC_CADRUMO, production_python_files, read_source
 from cadrumo_client.contracts.command_ports import CommandNodeKind
+from cadrumo_runtime.commands.command_specs import RUNTIME_COMMAND_GRAPH
 from dev.operation_contract_manifest.command_operation_derivation import (
+    AUTHENTICATION_COMMAND_LINE_PACKAGE,
+    AUTHENTICATION_SELECTED_OPERATIONS,
     COMMAND_LINE_PACKAGE,
     SCANNED_PACKAGES,
     SELECTED_OPERATIONS,
@@ -44,10 +50,13 @@ from dev.operation_contract_manifest.command_operation_derivation import (
     CliPath,
     CommandOperationDerivation,
     SelectedOperations,
+    authentication_command_line_files,
     command_line_files,
     derive_command_operations,
+    derive_live_authentication_command_operations,
     derive_live_command_connection_requests,
     derive_live_command_operations,
+    operations_without_any_command,
     render_command_operation_table,
 )
 from dev.operation_contract_manifest.submission_flow import SubmissionFlow
@@ -77,20 +86,37 @@ def test_the_derivation_settles_every_command_and_accounts_for_every_submission(
     assert not findings, "the command-operation join is not exact:\n" + "\n".join(findings)
 
 
+def test_the_authentication_derivation_settles_every_command_and_accounts_for_every_submission() -> None:
+    """The ``cadrumo-runtime`` graph is read to the same standard as the ``aeat`` graph."""
+    findings = derive_live_authentication_command_operations().findings
+    assert not findings, "the cadrumo-runtime command-operation join is not exact:\n" + "\n".join(findings)
+    assert all(selection.reason.strip() for selection in AUTHENTICATION_SELECTED_OPERATIONS)
+    files = authentication_command_line_files()
+    assert files, "the cadrumo-runtime command package has no production file; the denominator is empty"
+    assert all(path.startswith(AUTHENTICATION_COMMAND_LINE_PACKAGE) and "/tests/" not in path for path in files)
+
+
 def test_the_recorded_table_is_the_derived_join() -> None:
     """The table a consumer reads says exactly what the live tree derives."""
     derivation = derive_live_command_operations()
-    derived_rows = {
-        (cli_path, operation_id)
-        for cli_path, operation_ids in derivation.operations.items()
-        for operation_id in sorted(operation_ids) or (None,)
-    }
-    recorded_rows = set(COMMAND_OPERATION_ROWS)
-    stale = sorted(recorded_rows - derived_rows, key=repr)
-    missing = sorted(derived_rows - recorded_rows, key=repr)
-    assert not stale, f"recorded but no longer derived: {stale}; {_REGENERATE}"
-    assert not missing, f"derived but not recorded: {missing}; {_REGENERATE}"
-    assert frozenset(OPERATIONS_WITHOUT_COMMAND) == derivation.operations_without_command, _REGENERATE
+    authentication = derive_live_authentication_command_operations()
+    for recorded, derived in (
+        (COMMAND_OPERATION_ROWS, derivation),
+        (AUTHENTICATION_COMMAND_OPERATION_ROWS, authentication),
+    ):
+        derived_rows = {
+            (cli_path, operation_id)
+            for cli_path, operation_ids in derived.operations.items()
+            for operation_id in sorted(operation_ids) or (None,)
+        }
+        recorded_rows = set(recorded)
+        stale = sorted(recorded_rows - derived_rows, key=repr)
+        missing = sorted(derived_rows - recorded_rows, key=repr)
+        assert not stale, f"recorded but no longer derived: {stale}; {_REGENERATE}"
+        assert not missing, f"derived but not recorded: {missing}; {_REGENERATE}"
+    assert frozenset(OPERATIONS_WITHOUT_COMMAND) == operations_without_any_command(derivation, authentication), (
+        _REGENERATE
+    )
     sent = derive_live_command_connection_requests()
     derived_requests = {(cli_path, action) for cli_path, actions in sent.items() for action in actions}
     recorded_requests = set(COMMAND_CONNECTION_REQUEST_ROWS)
@@ -98,7 +124,8 @@ def test_the_recorded_table_is_the_derived_join() -> None:
         f"recorded but no longer derived: {sorted(recorded_requests - derived_requests)}; "
         f"derived but not recorded: {sorted(derived_requests - recorded_requests)}; {_REGENERATE}"
     )
-    assert TABLE_PATH.read_text(encoding="utf-8") == render_command_operation_table(derivation, sent), (
+    rendered = render_command_operation_table(derivation, sent, authentication=authentication)
+    assert TABLE_PATH.read_text(encoding="utf-8") == rendered, (
         f"the recorded table carries the derived rows in another spelling; {_REGENERATE}"
     )
 
@@ -117,18 +144,89 @@ def test_the_join_covers_every_executable_node_of_the_live_graph() -> None:
     )
 
 
+def test_the_authentication_join_covers_every_executable_node_of_the_runtime_graph() -> None:
+    """Every ``cadrumo-runtime`` leaf and group callback has a row, as the ``aeat`` graph's do."""
+    recorded = {row.cli_path for row in recorded_command_operation_join().authentication_commands}
+    executable = {node.path[1:] for node in RUNTIME_COMMAND_GRAPH.nodes() if node.spec.handler is not None}
+    assert ("config", "auth", "credential", "set") in executable
+    assert recorded == executable, (
+        f"executable but not in the join: {sorted(executable - recorded)}; "
+        f"in the join but not executable: {sorted(recorded - executable)}"
+    )
+
+
+def test_every_authentication_operation_has_a_command_in_one_executable() -> None:
+    """Provider, credential, certificate, apoderado and session operations are all reachable from a CLI."""
+    registered = {definition.definition_id for definition in production_operation_registry().definitions}
+    authentication = {operation_id for operation_id in registered if operation_id.startswith("auth.")}
+    assert "auth.credential.save" in authentication
+    unreachable = sorted(authentication.intersection(OPERATIONS_WITHOUT_COMMAND))
+    assert not unreachable, f"an authentication operation has no command in either executable: {unreachable}"
+    submitters = {row.operation_id: row for row in recorded_command_operation_join().operations}
+    assert submitters["auth.credential.save"].authentication_cli_paths == (("config", "auth", "credential", "set"),)
+    assert submitters["auth.apoderado.configure"].cli_paths == ()
+
+
+def test_an_operation_only_the_runtime_submits_is_not_recorded_without_a_command() -> None:
+    """The combined record keeps an operation either executable submits out of the no-command list."""
+    aeat = CommandOperationDerivation(
+        operations={("app", "ledger", "add"): frozenset({"ledger.add"})},
+        operations_without_command=frozenset({"auth.only", "nobody"}),
+        reached_submitters=frozenset(),
+        findings=(),
+    )
+    runtime = CommandOperationDerivation(
+        operations={("config", "auth", "only"): frozenset({"auth.only"}), (): frozenset()},
+        operations_without_command=frozenset({"ledger.add", "nobody"}),
+        reached_submitters=frozenset(),
+        findings=(),
+    )
+    assert operations_without_any_command(aeat, runtime) == {"nobody"}
+    rendered = render_command_operation_table(aeat, authentication=runtime)
+    recorded = {
+        statement.target.id: ast.literal_eval(statement.value)
+        for statement in ast.parse(rendered).body
+        if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.value
+    }
+    assert recorded["OPERATIONS_WITHOUT_COMMAND"] == ("nobody",)
+    assert set(recorded["AUTHENTICATION_COMMAND_OPERATION_ROWS"]) == {
+        (("config", "auth", "only"), "auth.only"),
+        ((), None),
+    }
+    join = join_command_operations(
+        recorded["COMMAND_OPERATION_ROWS"],
+        operations_without_command=recorded["OPERATIONS_WITHOUT_COMMAND"],
+        authentication_rows=recorded["AUTHENTICATION_COMMAND_OPERATION_ROWS"],
+    )
+    by_operation = {row.operation_id: row for row in join.operations}
+    assert by_operation["auth.only"].authentication_cli_paths == (("config", "auth", "only"),)
+    assert by_operation["auth.only"].cli_paths == ()
+    assert by_operation["nobody"].cli_paths == by_operation["nobody"].authentication_cli_paths == ()
+    # Without the runtime rows the same operation reads as having no command, which the join refuses to hide.
+    with pytest.raises(OperatorSurfaceContractError):
+        join_command_operations(
+            recorded["COMMAND_OPERATION_ROWS"],
+            operations_without_command=("auth.only",),
+            authentication_rows=recorded["AUTHENTICATION_COMMAND_OPERATION_ROWS"],
+        )
+
+
 def test_the_join_and_the_registry_name_the_same_operations() -> None:
     """Every operation in the join is registered, and every registered operation is in the join."""
     join = recorded_command_operation_join()
     registered = {definition.definition_id for definition in production_operation_registry().definitions}
     joined = {row.operation_id for row in join.operations}
-    submitted = {operation_id for row in join.commands for operation_id in row.operation_ids}
+    submitted = {
+        operation_id for row in (*join.commands, *join.authentication_commands) for operation_id in row.operation_ids
+    }
     assert joined == registered, (
         f"in the join but not registered: {sorted(joined - registered)}; "
         f"registered but not in the join: {sorted(registered - joined)}"
     )
     assert submitted <= registered, f"a command submits an unregistered operation: {sorted(submitted - registered)}"
-    unsubmitted = {row.operation_id for row in join.operations if not row.cli_paths}
+    unsubmitted = {
+        row.operation_id for row in join.operations if not row.cli_paths and not row.authentication_cli_paths
+    }
     assert unsubmitted == registered - submitted
 
 
@@ -137,6 +235,11 @@ def test_each_direction_of_the_join_says_what_the_other_says() -> None:
     join = recorded_command_operation_join()
     forward = {(row.cli_path, operation_id) for row in join.commands for operation_id in row.operation_ids}
     inverse = {(cli_path, row.operation_id) for row in join.operations for cli_path in row.cli_paths}
+    assert forward == inverse
+    forward = {
+        (row.cli_path, operation_id) for row in join.authentication_commands for operation_id in row.operation_ids
+    }
+    inverse = {(cli_path, row.operation_id) for row in join.operations for cli_path in row.authentication_cli_paths}
     assert forward == inverse
 
 

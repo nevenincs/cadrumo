@@ -4366,6 +4366,7 @@
         "cadrumo_runtime.commands.runtime_access_management",
         "cadrumo_runtime.commands.runtime_auth_apoderado",
         "cadrumo_runtime.commands.runtime_auth_configure",
+        "cadrumo_runtime.commands.runtime_auth_credential",
         "cadrumo_runtime.commands.runtime_auth_diagnostic_report",
         "cadrumo_runtime.commands.runtime_auth_login",
         "cadrumo_runtime.commands.runtime_auth_read",

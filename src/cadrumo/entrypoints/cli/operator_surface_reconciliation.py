@@ -448,6 +448,7 @@ def recorded_command_operation_join() -> CommandOperationJoin:
     """
     from ...application.operator_surface.command_operations import join_command_operations
     from .command_operation_table import (
+        AUTHENTICATION_COMMAND_OPERATION_ROWS,
         COMMAND_CONNECTION_REQUEST_ROWS,
         COMMAND_OPERATION_ROWS,
         OPERATIONS_WITHOUT_COMMAND,
@@ -457,4 +458,5 @@ def recorded_command_operation_join() -> CommandOperationJoin:
         COMMAND_OPERATION_ROWS,
         operations_without_command=OPERATIONS_WITHOUT_COMMAND,
         connection_request_rows=COMMAND_CONNECTION_REQUEST_ROWS,
+        authentication_rows=AUTHENTICATION_COMMAND_OPERATION_ROWS,
     )

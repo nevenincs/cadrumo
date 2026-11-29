@@ -3,28 +3,6 @@
     {
       "argv": [
         "cadrumo-runtime",
-        "config",
-        "auth",
-        "apoderado",
-        "configure",
-        "--represented-nif",
-        "00001000B",
-        "--scope",
-        "IVA",
-        "--scope",
-        "PAGOSF"
-      ],
-      "captures": [],
-      "envelope": null,
-      "envelope_source": null,
-      "exit_code": 0,
-      "kind": "setup",
-      "stderr_text": null,
-      "text": null
-    },
-    {
-      "argv": [
-        "cadrumo-runtime",
         "--format",
         "json",
         "config",
@@ -47,14 +25,11 @@
         ],
         "result": {
           "bucket_id": "<bucket-id>",
-          "catalogue_version": "2026.05.bootstrap",
-          "configured": true,
-          "configured_at": "2026-04-01T09:00:00+00:00",
-          "granted_scopes": [
-            "IVA",
-            "PAGOSF"
-          ],
-          "represented_nif": "sha256:be4475cd"
+          "catalogue_version": null,
+          "configured": false,
+          "configured_at": null,
+          "granted_scopes": [],
+          "represented_nif": null
         },
         "schema_version": "2",
         "status": "warning"

@@ -626,6 +626,13 @@ class AuthLoginPayload(OutputSchema, AuthLoginResult):
     """
 
 
+class AuthCredentialSetPayload(OutputSchema):
+    """Secret-free JSON envelope for ``cadrumo-runtime config auth credential set``."""
+
+    provider: str
+    saved: bool
+
+
 class AuthLogoutPayload(OutputSchema):
     """Secret-free JSON envelope for ``cadrumo-runtime config auth logout``."""
 

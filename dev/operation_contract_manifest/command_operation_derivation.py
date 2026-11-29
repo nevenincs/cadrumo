@@ -13,6 +13,10 @@ submitting an operation. The connection requests are derived by tracing the
 records constructed by each command's handler, so a command that sends one
 is not read as a command that sends nothing.
 
+Both shipped executables are read: ``aeat`` and ``cadrumo-runtime``, which
+owns authentication administration. Each has its own rows, and an operation
+is recorded as having no command only when neither executable submits it.
+
 The derivation is the authority and the recorded table is its copy. Run this
 module to write the table again after a command, or what a command submits or
 sends, changes::
@@ -40,7 +44,8 @@ from pydantic import BaseModel
 from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
 from cadrumo.entrypoints.operation_composition import build_production_operation_registry
 from cadrumo.entrypoints.tests.source_tree_support import SourceTree
-from cadrumo.tests.inventory import SRC_CADRUMO, production_python_files
+from cadrumo.tests.inventory import SRC_CADRUMO, production_python_files, python_files_under
+from cadrumo_client.commands.graph import CommandSpecGraph
 from dev.operation_contract_manifest.submission_flow import SubmissionFlow
 from dev.operation_contract_manifest.submission_source import FlowValue, Submission, SubmissionReading, Symbol
 
@@ -55,6 +60,12 @@ SCANNED_PACKAGES: Final[tuple[str, ...]] = (
 """The packages a command handler's submissions can come from: the command line and the shared client."""
 
 COMMAND_LINE_PACKAGE: Final[str] = "cadrumo/entrypoints/cli/"
+
+AUTHENTICATION_COMMAND_LINE_PACKAGE: Final[str] = "cadrumo_runtime/commands/"
+"""The ``cadrumo-runtime`` command package, which owns authentication administration."""
+
+AUTHENTICATION_SCANNED_PACKAGES: Final[tuple[str, ...]] = (*SCANNED_PACKAGES, AUTHENTICATION_COMMAND_LINE_PACKAGE)
+"""The packages a ``cadrumo-runtime`` command handler's submissions can come from."""
 
 SUBMISSION_RECORD: Final[Symbol] = ("cadrumo_client/contracts/operation_access.py", "OperationSubmit")
 """The record whose construction is a submission."""
@@ -105,6 +116,43 @@ SELECTED_OPERATIONS: Final[tuple[SelectedOperations, ...]] = (
     SelectedOperations(("app", "overview", "prepare"), frozenset({"overview.prepare"}), _OVERVIEW_READ_REASON),
     SelectedOperations(("app", "overview", "status"), frozenset({"overview.status"}), _OVERVIEW_READ_REASON),
 )
+
+_AUTOMATION_READ_REASON: Final[str] = (
+    "the automation inventory read takes its definition id from the public contract it looks up, "
+    "and that lookup is not a constant the reading follows"
+)
+_AUTOMATION_DECISION_REASON: Final[str] = (
+    "a decision first reads the inventory to find the reviewed request, then takes the approve or decline "
+    "definition id from the contract the decision argument selects"
+)
+AUTHENTICATION_SELECTED_OPERATIONS: Final[tuple[SelectedOperations, ...]] = (
+    SelectedOperations(
+        ("config", "profile", "automation", "approve"),
+        frozenset({"user-profile.automation-inventory", "user-profile.automation-approve"}),
+        _AUTOMATION_DECISION_REASON,
+    ),
+    SelectedOperations(
+        ("config", "profile", "automation", "decline"),
+        frozenset({"user-profile.automation-inventory", "user-profile.automation-decline"}),
+        _AUTOMATION_DECISION_REASON,
+    ),
+    SelectedOperations(
+        ("config", "profile", "automation", "disclosures"),
+        frozenset({"user-profile.automation-inventory"}),
+        _AUTOMATION_READ_REASON,
+    ),
+    SelectedOperations(
+        ("config", "profile", "automation", "inspect"),
+        frozenset({"user-profile.automation-inventory"}),
+        _AUTOMATION_READ_REASON,
+    ),
+    SelectedOperations(
+        ("config", "profile", "automation", "list"),
+        frozenset({"user-profile.automation-inventory"}),
+        _AUTOMATION_READ_REASON,
+    ),
+)
+"""The operations ``cadrumo-runtime`` commands select where the source cannot say which."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,10 +377,10 @@ def _spelled(cli_path: CliPath) -> str:
     return " ".join(cli_path) if cli_path else "(root)"
 
 
-def live_command_handlers() -> dict[CliPath, Symbol | None]:
-    """Name the handler of every executable node of the live command graph."""
+def live_command_handlers(graph: CommandSpecGraph = COMMAND_GRAPH) -> dict[CliPath, Symbol | None]:
+    """Name the handler of every executable node of one live command graph, ``aeat``'s by default."""
     handlers: dict[CliPath, Symbol | None] = {}
-    for node in COMMAND_GRAPH.nodes():
+    for node in graph.nodes():
         binding = node.spec.handler
         if binding is None:
             continue
@@ -367,6 +415,40 @@ def command_line_files() -> tuple[str, ...]:
     root = SRC_CADRUMO.parent
     paths = (path.relative_to(root).as_posix() for path in production_python_files())
     return tuple(path for path in paths if path.startswith(COMMAND_LINE_PACKAGE))
+
+
+def authentication_command_line_files() -> tuple[str, ...]:
+    """Name every production file of the ``cadrumo-runtime`` command package, relative to the source tree."""
+    root = SRC_CADRUMO.parent
+    package = root / AUTHENTICATION_COMMAND_LINE_PACKAGE
+    return tuple(
+        path.relative_to(root).as_posix()
+        for path in python_files_under(package, include_data=False)
+        if "tests" not in path.relative_to(package).parts and not path.name.startswith("test_")
+    )
+
+
+@cache
+def derive_live_authentication_command_operations() -> CommandOperationDerivation:
+    """Derive the join of the ``cadrumo-runtime`` command graph, read over its own package and the shared client."""
+    from cadrumo_runtime.commands.command_specs import RUNTIME_COMMAND_GRAPH
+
+    tree = SourceTree(SRC_CADRUMO.parent, packages=frozenset({SRC_CADRUMO.name, "cadrumo_client", "cadrumo_runtime"}))
+    flow = SubmissionFlow(tree, scanned=AUTHENTICATION_SCANNED_PACKAGES, submission=SUBMISSION_RECORD)
+    return derive_command_operations(
+        handlers=live_command_handlers(RUNTIME_COMMAND_GRAPH),
+        flow=flow,
+        operation_request_types=live_operation_request_types(),
+        command_line_symbols=tuple(
+            symbol for path in authentication_command_line_files() for symbol in flow.symbols(path)
+        ),
+        selections=AUTHENTICATION_SELECTED_OPERATIONS,
+    )
+
+
+def operations_without_any_command(*derivations: CommandOperationDerivation) -> frozenset[str]:
+    """Name the registered operations no command of any of the given executables submits."""
+    return frozenset[str].intersection(*(derivation.operations_without_command for derivation in derivations))
 
 
 @cache
@@ -517,8 +599,10 @@ submits or sends, changes, write it again with::
     python -m dev.operation_contract_manifest.command_operation_derivation --connection-requests
 
 Each row pairs one executable command with one operation its handler can
-submit. The command is spelled by its operator path without the executable's
-own name, so the root callback has the empty path. A command that submits
+submit. ``aeat`` commands and ``cadrumo-runtime`` commands have separate rows,
+and an operation has no command only when neither executable submits it. The
+command is spelled by its operator path without the executable's own name, so
+the root callback of each executable has the empty path. A command that submits
 nothing has one row whose operation is ``None``: that it submits nothing is
 recorded, not left out. A group's rows describe the group's own callback and
 not the commands below it.
@@ -540,26 +624,41 @@ from typing import Final
 
 
 def render_command_operation_table(
-    derivation: CommandOperationDerivation, connection_requests: Mapping[CliPath, frozenset[str]] | None = None
+    derivation: CommandOperationDerivation,
+    connection_requests: Mapping[CliPath, frozenset[str]] | None = None,
+    *,
+    authentication: CommandOperationDerivation | None = None,
 ) -> str:
     """Render the derived join as the source of the recorded table module.
 
     Args:
-        derivation: The derived command-to-operation join.
+        derivation: The derived command-to-operation join of ``aeat``.
         connection_requests: The connection requests each command sends. When given,
             the table also records one row for each command and each request,
             and a command that sends none has no such row.
+        authentication: The derived join of ``cadrumo-runtime``. When given,
+            the table records its rows apart, and an operation either
+            executable submits is not recorded as having no command.
     """
     lines = [_TABLE_HEADER, "COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = (\n"]
-    for cli_path in sorted(derivation.operations):
-        operation_ids = sorted(derivation.operations[cli_path])
-        lines.extend(_row(cli_path, operation_id) for operation_id in operation_ids or (None,))
+    lines.extend(_operation_rows(derivation))
     lines.append(")\n")
-    lines.append('"""One row for each executable command and each operation it can submit."""\n\n')
+    lines.append('"""One row for each executable ``aeat`` command and each operation it can submit."""\n\n')
+    without_command = derivation.operations_without_command
+    if authentication is not None:
+        lines.append(
+            "AUTHENTICATION_COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = (\n"
+        )
+        lines.extend(_operation_rows(authentication))
+        lines.append(")\n")
+        lines.append(
+            '"""One row for each executable ``cadrumo-runtime`` command and each operation it can submit."""\n\n'
+        )
+        without_command = operations_without_any_command(derivation, authentication)
     lines.append("OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (\n")
-    lines.extend(f'    "{operation_id}",\n' for operation_id in sorted(derivation.operations_without_command))
+    lines.extend(f'    "{operation_id}",\n' for operation_id in sorted(without_command))
     lines.append(")\n")
-    lines.append('"""Every registered operation no command submits."""\n')
+    lines.append('"""Every registered operation no command of either executable submits."""\n')
     if connection_requests is not None:
         lines.append("\nCOMMAND_CONNECTION_REQUEST_ROWS: Final[tuple[tuple[tuple[str, ...], str], ...]] = (\n")
         for cli_path in sorted(connection_requests):
@@ -569,6 +668,13 @@ def render_command_operation_table(
             '"""One row for each executable command and each connection request or installation act it can send."""\n'
         )
     return "".join(lines)
+
+
+def _operation_rows(derivation: CommandOperationDerivation) -> Iterator[str]:
+    """Render one row per command and operation, and one ``None`` row for a command that submits nothing."""
+    for cli_path in sorted(derivation.operations):
+        operation_ids = sorted(derivation.operations[cli_path])
+        yield from (_row(cli_path, operation_id) for operation_id in operation_ids or (None,))
 
 
 def _row(cli_path: CliPath, operation_id: str | None) -> str:
@@ -591,13 +697,15 @@ def main(arguments: Sequence[str] = ()) -> int:
         print(f"unknown argument: {' '.join(unknown)}")
         return 2
     derivation = derive_live_command_operations()
-    if derivation.findings:
+    authentication = derive_live_authentication_command_operations()
+    findings = (*derivation.findings, *(f"cadrumo-runtime {finding}" for finding in authentication.findings))
+    if findings:
         print("the command-operation join is not exact; the table was not written:")
-        for finding in derivation.findings:
+        for finding in findings:
             print(f"  - {finding}")
         return 1
     connection_requests = derive_live_command_connection_requests() if "--connection-requests" in arguments else None
-    rendered = render_command_operation_table(derivation, connection_requests)
+    rendered = render_command_operation_table(derivation, connection_requests, authentication=authentication)
     TABLE_PATH.write_text(rendered, encoding="utf-8", newline="\n")
     print(f"wrote {TABLE_PATH} ({len(derivation.operations)} commands)")
     return 0

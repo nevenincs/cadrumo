@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-11-29 17:31+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0000\n"
 "Last-Translator: Cadrumo translation team <docs@cadrumo.example>\n"
 "Language: ca\n"
@@ -173,27 +173,46 @@ msgstr ""
 
 #: ../../how-to/authenticate-with-aeat.md:69
 msgid ""
-"`certificate`: bind the passphrase to a registered certificate source "
-"with `cadrumo-runtime config auth certificate secret set`, or set the "
-"`CADRUMO_CERTIFICATE_PASSWORD_SECRET` environment variable."
+"`certificate`: store the passphrase with `cadrumo-runtime config auth "
+"credential set --provider certificate`, bind it to a registered "
+"certificate source with `cadrumo-runtime config auth certificate secret "
+"set`, or set the `CADRUMO_CERTIFICATE_PASSWORD_SECRET` environment "
+"variable."
 msgstr ""
-"`certificate`: vincula la frase de contrasenya a un origen de certificat "
-"registrat amb `cadrumo-runtime config auth certificate secret set`, o "
-"defineix la variable d'entorn `CADRUMO_CERTIFICATE_PASSWORD_SECRET`."
-
-#: ../../how-to/authenticate-with-aeat.md:72
-msgid ""
-"`clave_permanente`: set `CADRUMO_CLAVE_PERMANENTE_DNI_NIE` and "
-"`CADRUMO_CLAVE_PERMANENTE_PASSWORD`."
-msgstr ""
-"`clave_permanente`: defineix `CADRUMO_CLAVE_PERMANENTE_DNI_NIE` i "
-"`CADRUMO_CLAVE_PERMANENTE_PASSWORD`."
+"`certificate`: desa la frase de contrasenya amb `cadrumo-runtime config "
+"auth credential set --provider certificate`, associa-la a una font de "
+"certificat registrada amb `cadrumo-runtime config auth certificate secret"
+" set`, o defineix la variable d'entorn "
+"`CADRUMO_CERTIFICATE_PASSWORD_SECRET`."
 
 #: ../../how-to/authenticate-with-aeat.md:74
+msgid ""
+"`clave_permanente`: store the password with `cadrumo-runtime config auth "
+"credential set --provider clave_permanente`, or set "
+"`CADRUMO_CLAVE_PERMANENTE_DNI_NIE` and "
+"`CADRUMO_CLAVE_PERMANENTE_PASSWORD`."
+msgstr ""
+"`clave_permanente`: desa la contrasenya amb `cadrumo-runtime config auth "
+"credential set --provider clave_permanente`, o defineix "
+"`CADRUMO_CLAVE_PERMANENTE_DNI_NIE` i `CADRUMO_CLAVE_PERMANENTE_PASSWORD`."
+
+#: ../../how-to/authenticate-with-aeat.md:79
+#, python-brace-format
+msgid ""
+"`credential set` asks for the password at a hidden prompt. A script "
+"passes it as one JSON object, `{\"password\": \"...\"}`, with `--secrets-"
+"stdin` or `--secrets-fd`; the password is never a command argument."
+msgstr ""
+"`credential set` et demana la contrasenya amb una sol·licitud oculta. Un "
+"script la passa com un únic objecte JSON, `{\"password\": \"...\"}`, amb "
+"`--secrets-stdin` o `--secrets-fd`; la contrasenya mai no és un argument "
+"de l'ordre."
+
+#: ../../how-to/authenticate-with-aeat.md:82
 msgid "`clave_movil`: set `CADRUMO_CLAVE_MOVIL_DNI_NIE`."
 msgstr "`clave_movil`: defineix `CADRUMO_CLAVE_MOVIL_DNI_NIE`."
 
-#: ../../how-to/authenticate-with-aeat.md:76
+#: ../../how-to/authenticate-with-aeat.md:84
 msgid ""
 "The [environment overrides reference](../reference/environment-"
 "overrides.md) describes these variables."
@@ -201,15 +220,15 @@ msgstr ""
 "La [referència de substitucions d'entorn](../reference/environment-"
 "overrides.md) descriu aquestes variables."
 
-#: ../../how-to/authenticate-with-aeat.md:79
+#: ../../how-to/authenticate-with-aeat.md:87
 msgid "Check local readiness"
 msgstr "Comprova la preparació local"
 
-#: ../../how-to/authenticate-with-aeat.md:81
+#: ../../how-to/authenticate-with-aeat.md:89
 msgid "Check what is configured:"
 msgstr "Comprova què hi ha configurat:"
 
-#: ../../how-to/authenticate-with-aeat.md:87
+#: ../../how-to/authenticate-with-aeat.md:95
 msgid ""
 "If you want to inspect a specific provider, use `--provider` with either "
 "command."
@@ -217,11 +236,11 @@ msgstr ""
 "Si vols inspeccionar un proveïdor concret, usa `--provider` amb qualsevol"
 " de les dues ordres."
 
-#: ../../how-to/authenticate-with-aeat.md:91
+#: ../../how-to/authenticate-with-aeat.md:99
 msgid "Renew your certificate before it expires"
 msgstr "Renova el certificat abans que caduqui"
 
-#: ../../how-to/authenticate-with-aeat.md:93
+#: ../../how-to/authenticate-with-aeat.md:101
 msgid ""
 "A digital certificate has an expiry date. The tool reads that date from "
 "the certificate file and warns you as it approaches. This helps you avoid"
@@ -232,15 +251,15 @@ msgstr ""
 "t'ajuda a evitar una lectura en directe fallida per un certificat "
 "caducat."
 
-#: ../../how-to/authenticate-with-aeat.md:97
+#: ../../how-to/authenticate-with-aeat.md:105
 msgid "Check the remaining validity:"
 msgstr "Comprova la validesa restant:"
 
-#: ../../how-to/authenticate-with-aeat.md:103
+#: ../../how-to/authenticate-with-aeat.md:111
 msgid "The report tells you how the certificate stands:"
 msgstr "L'informe et diu en quin estat es troba el certificat:"
 
-#: ../../how-to/authenticate-with-aeat.md:105
+#: ../../how-to/authenticate-with-aeat.md:113
 msgid ""
 "More than 60 days left: the certificate is valid and reports the days "
 "remaining."
@@ -248,7 +267,7 @@ msgstr ""
 "Més de 60 dies restants: el certificat és vàlid i informa dels dies que "
 "queden."
 
-#: ../../how-to/authenticate-with-aeat.md:107
+#: ../../how-to/authenticate-with-aeat.md:115
 msgid ""
 "60 days or fewer left: a warning appears: `The certificate expires in N "
 "days. Plan the renewal.` Start the renewal now."
@@ -256,7 +275,7 @@ msgstr ""
 "60 dies o menys restants: apareix un avís: `The certificate expires in N "
 "days. Plan the renewal.` Comença la renovació ara."
 
-#: ../../how-to/authenticate-with-aeat.md:109
+#: ../../how-to/authenticate-with-aeat.md:117
 msgid ""
 "14 days or fewer left: the warning is critical. Renew before your next "
 "live read."
@@ -264,7 +283,7 @@ msgstr ""
 "14 dies o menys restants: l'avís és crític. Renova'l abans de la propera "
 "lectura en directe."
 
-#: ../../how-to/authenticate-with-aeat.md:111
+#: ../../how-to/authenticate-with-aeat.md:119
 msgid ""
 "Already expired: `The certificate expired N days ago. Renew it before "
 "authenticating.` A live read is refused until you replace it."
@@ -273,7 +292,7 @@ msgstr ""
 "authenticating.` Es rebutja una lectura en directe fins que el "
 "substitueixis."
 
-#: ../../how-to/authenticate-with-aeat.md:114
+#: ../../how-to/authenticate-with-aeat.md:122
 msgid ""
 "Renew the certificate with the body that issued it, such as the Fábrica "
 "Nacional de Moneda y Timbre (FNMT) or AEAT. This happens outside the "
@@ -285,11 +304,11 @@ msgstr ""
 "Descarrega el fitxer del certificat renovat (`.p12` o `.pfx`) a la teva "
 "màquina."
 
-#: ../../how-to/authenticate-with-aeat.md:118
+#: ../../how-to/authenticate-with-aeat.md:126
 msgid "Point the tool at the renewed file:"
 msgstr "Apunta l'eina cap al fitxer renovat:"
 
-#: ../../how-to/authenticate-with-aeat.md:123
+#: ../../how-to/authenticate-with-aeat.md:131
 #, python-brace-format
 msgid ""
 "If the renewed file uses a new password, register it as a [named "
@@ -307,21 +326,21 @@ msgstr ""
 "`{\"certificate_passphrase\": \"...\"}` de `--secrets-stdin` o "
 "`--secrets-fd`:"
 
-#: ../../how-to/authenticate-with-aeat.md:133
+#: ../../how-to/authenticate-with-aeat.md:141
 msgid "Confirm the new expiry:"
 msgstr "Confirma la nova data de caducitat:"
 
-#: ../../how-to/authenticate-with-aeat.md:139
+#: ../../how-to/authenticate-with-aeat.md:147
 msgid "The report now shows the renewed certificate's later expiry date."
 msgstr ""
 "Ara l'informe mostra la data de caducitat posterior del certificat "
 "renovat."
 
-#: ../../how-to/authenticate-with-aeat.md:141
+#: ../../how-to/authenticate-with-aeat.md:149
 msgid "Manage several certificates"
 msgstr "Gestiona diversos certificats"
 
-#: ../../how-to/authenticate-with-aeat.md:143
+#: ../../how-to/authenticate-with-aeat.md:151
 msgid ""
 "If you act for several entities, register one certificate per entity. Do "
 "not reconfigure `cadrumo-runtime config auth configure --file` every time"
@@ -331,27 +350,33 @@ msgstr ""
 "cadascuna. No tornis a executar `cadrumo-runtime config auth configure "
 "--file` cada cop que canvies."
 
-#: ../../how-to/authenticate-with-aeat.md:146
+#: ../../how-to/authenticate-with-aeat.md:154
 msgid "Register each certificate under a name:"
 msgstr "Registra cada certificat sota un nom:"
 
-#: ../../how-to/authenticate-with-aeat.md:151
+#: ../../how-to/authenticate-with-aeat.md:159
 msgid "List every registered certificate:"
 msgstr "Llista tots els certificats registrats:"
 
-#: ../../how-to/authenticate-with-aeat.md:157
+#: ../../how-to/authenticate-with-aeat.md:165
 msgid "Select the one you want active:"
 msgstr "Selecciona el que vols activar:"
 
-#: ../../how-to/authenticate-with-aeat.md:162
-msgid "Remove a registered certificate you no longer need:"
-msgstr "Elimina un certificat registrat que ja no necessites:"
+#: ../../how-to/authenticate-with-aeat.md:170
+msgid ""
+"Remove a registered certificate you no longer need. Add `--yes` to "
+"confirm the removal; `certificate secret remove` asks for the same "
+"confirmation:"
+msgstr ""
+"Elimina un certificat registrat que ja no necessitis. Afegeix `--yes` per"
+" confirmar l'eliminació; `certificate secret remove` demana la mateixa "
+"confirmació:"
 
-#: ../../how-to/authenticate-with-aeat.md:168
+#: ../../how-to/authenticate-with-aeat.md:177
 msgid "Check every registered certificate's expiry"
 msgstr "Comprova la caducitat de cada certificat registrat"
 
-#: ../../how-to/authenticate-with-aeat.md:170
+#: ../../how-to/authenticate-with-aeat.md:179
 msgid ""
 "Each registered certificate has its own expiry date. Check all registered"
 " certificates in one pass, not only the active one:"
@@ -359,15 +384,15 @@ msgstr ""
 "Cada certificat registrat té la seva pròpia data de caducitat. Comprova "
 "tots els certificats registrats en una sola passada, no només l'actiu:"
 
-#: ../../how-to/authenticate-with-aeat.md:177
+#: ../../how-to/authenticate-with-aeat.md:186
 msgid "The report lists each registered certificate with its status:"
 msgstr "L'informe llista cada certificat registrat amb el seu estat:"
 
-#: ../../how-to/authenticate-with-aeat.md:179
+#: ../../how-to/authenticate-with-aeat.md:188
 msgid "`ok`: valid, with the days remaining."
 msgstr "`ok`: vàlid, amb els dies que queden."
 
-#: ../../how-to/authenticate-with-aeat.md:180
+#: ../../how-to/authenticate-with-aeat.md:189
 msgid ""
 "`expiring`: within the renewal window (60 days or fewer by default, or 14"
 " days or fewer for the critical window). A warning names the certificate."
@@ -376,11 +401,11 @@ msgstr ""
 "defecte, o 14 dies o menys per a la finestra crítica). Un avís anomena el"
 " certificat."
 
-#: ../../how-to/authenticate-with-aeat.md:182
+#: ../../how-to/authenticate-with-aeat.md:191
 msgid "`expired`: already expired. A warning names the certificate."
 msgstr "`expired`: ja caducat. Un avís anomena el certificat."
 
-#: ../../how-to/authenticate-with-aeat.md:183
+#: ../../how-to/authenticate-with-aeat.md:192
 msgid ""
 "`file_missing`, `unreadable`, or `corrupt`: Cadrumo cannot read the file,"
 " or cannot open it with the stored passphrase."
@@ -388,7 +413,7 @@ msgstr ""
 "`file_missing`, `unreadable` o `corrupt`: Cadrumo no pot llegir el fitxer"
 " o no pot obrir-lo amb la frase de contrasenya desada."
 
-#: ../../how-to/authenticate-with-aeat.md:186
+#: ../../how-to/authenticate-with-aeat.md:195
 msgid ""
 "Renew an expiring or expired certificate with the body that issued it, "
 "then re-register it under its existing name:"
@@ -396,7 +421,7 @@ msgstr ""
 "Renova un certificat que caduca o que ja ha caducat amb l'organisme que "
 "el va emetre i, tot seguit, torna'l a registrar amb el seu nom existent:"
 
-#: ../../how-to/authenticate-with-aeat.md:192
+#: ../../how-to/authenticate-with-aeat.md:201
 msgid ""
 "Re-run `cadrumo-runtime config auth certificate check` to confirm the new"
 " expiry date."
@@ -404,21 +429,21 @@ msgstr ""
 "Torna a executar `cadrumo-runtime config auth certificate check` per "
 "confirmar la nova data de caducitat."
 
-#: ../../how-to/authenticate-with-aeat.md:195
+#: ../../how-to/authenticate-with-aeat.md:204
 msgid "Start or check a live session"
 msgstr "Inicia o comprova una sessió en directe"
 
-#: ../../how-to/authenticate-with-aeat.md:197
+#: ../../how-to/authenticate-with-aeat.md:206
 msgid "When you are ready to use a live-read command:"
 msgstr "Quan estiguis a punt per utilitzar una ordre de lectura en directe:"
 
-#: ../../how-to/authenticate-with-aeat.md:202
+#: ../../how-to/authenticate-with-aeat.md:211
 msgid "If you need to intentionally reauthenticate, force a fresh authentication:"
 msgstr ""
 "Si necessites tornar a autenticar-te expressament, força una autenticació"
 " nova:"
 
-#: ../../how-to/authenticate-with-aeat.md:207
+#: ../../how-to/authenticate-with-aeat.md:216
 msgid ""
 "If a previous login was interrupted and left the authentication step "
 "stuck, use `--reset-lock`. Run it when `login` reports another login is "
@@ -428,11 +453,11 @@ msgstr ""
 "pas d'autenticació, fes servir `--reset-lock`. Fes-lo servir quan `login`"
 " informi que hi ha un altre inici de sessió en curs, però no és així."
 
-#: ../../how-to/authenticate-with-aeat.md:211
+#: ../../how-to/authenticate-with-aeat.md:220
 msgid "End sessions or reset authentication"
 msgstr "Finalitza sessions o restableix l'autenticació"
 
-#: ../../how-to/authenticate-with-aeat.md:213
+#: ../../how-to/authenticate-with-aeat.md:222
 msgid ""
 "To end the local certificate-provider session without removing its "
 "configuration:"
@@ -440,7 +465,7 @@ msgstr ""
 "Per finalitzar la sessió local del proveïdor de certificat sense "
 "eliminar-ne la configuració:"
 
-#: ../../how-to/authenticate-with-aeat.md:220
+#: ../../how-to/authenticate-with-aeat.md:229
 msgid ""
 "To remove one provider's local configuration, sessions, sign-in lock, "
 "registered certificates, and stored certificate secrets:"
@@ -449,15 +474,15 @@ msgstr ""
 "bloqueig d'inici de sessió, els certificats registrats i els secrets de "
 "certificat emmagatzemats:"
 
-#: ../../how-to/authenticate-with-aeat.md:227
+#: ../../how-to/authenticate-with-aeat.md:236
 msgid "To remove local authentication state for every configured provider:"
 msgstr "Per eliminar l'estat d'autenticació local de cada proveïdor configurat:"
 
-#: ../../how-to/authenticate-with-aeat.md:233
+#: ../../how-to/authenticate-with-aeat.md:242
 msgid "Act for someone else (apoderado)"
 msgstr "Actua en nom d'una altra persona (apoderat)"
 
-#: ../../how-to/authenticate-with-aeat.md:235
+#: ../../how-to/authenticate-with-aeat.md:244
 msgid ""
 "If you act as an authorized tax representative for another taxpayer, "
 "record locally who you represent and the relevant AEAT <span "
@@ -470,7 +495,7 @@ msgstr ""
 "corresponents. Un apoderat és un representant autoritzat, com ara un "
 "gestor o assessor."
 
-#: ../../how-to/authenticate-with-aeat.md:239
+#: ../../how-to/authenticate-with-aeat.md:248
 msgid ""
 "The power of attorney itself is granted at AEAT. The represented party "
 "authorizes you through AEAT's own power of attorney procedures. The "
@@ -486,35 +511,35 @@ msgstr ""
 "Mai no registren, amplien, revoquen ni renuncien a un apoderament a "
 "l'AEAT. Cap ordre no escriu l'estat de representació a l'AEAT."
 
-#: ../../how-to/authenticate-with-aeat.md:245
+#: ../../how-to/authenticate-with-aeat.md:254
 msgid "See the accepted scopes"
 msgstr "Consulta els àmbits admesos"
 
-#: ../../how-to/authenticate-with-aeat.md:247
+#: ../../how-to/authenticate-with-aeat.md:256
 msgid "List the scope codes the tool accepts:"
 msgstr "Llista els codis d'àmbit que accepta l'eina:"
 
-#: ../../how-to/authenticate-with-aeat.md:253
+#: ../../how-to/authenticate-with-aeat.md:262
 msgid "Each scope is an AEAT power of attorney area. Examples include:"
 msgstr "Cada àmbit és una àrea d'apoderament de l'AEAT. Alguns exemples són:"
 
-#: ../../how-to/authenticate-with-aeat.md:255
+#: ../../how-to/authenticate-with-aeat.md:264
 msgid "`RENT` for Modelos 100 and 714."
 msgstr "`RENT` per als models 100 i 714."
 
-#: ../../how-to/authenticate-with-aeat.md:256
+#: ../../how-to/authenticate-with-aeat.md:265
 msgid "`IVA` for Modelos 303 and 390."
 msgstr "`IVA` per als models 303 i 390."
 
-#: ../../how-to/authenticate-with-aeat.md:257
+#: ../../how-to/authenticate-with-aeat.md:266
 msgid "`PAGOSF` for Modelos 130 and 131."
 msgstr "`PAGOSF` per als models 130 i 131."
 
-#: ../../how-to/authenticate-with-aeat.md:258
+#: ../../how-to/authenticate-with-aeat.md:267
 msgid "`RETEN` for withholding modelos."
 msgstr "`RETEN` per als models de retencions."
 
-#: ../../how-to/authenticate-with-aeat.md:259
+#: ../../how-to/authenticate-with-aeat.md:268
 msgid ""
 "`GENERALNT`, `CENSO`, `INFORM`, `NOTIFIC`, and `EXPED` for their "
 "respective authority areas."
@@ -522,11 +547,11 @@ msgstr ""
 "`GENERALNT`, `CENSO`, `INFORM`, `NOTIFIC` i `EXPED` per a les seves àrees"
 " d'autoritat respectives."
 
-#: ../../how-to/authenticate-with-aeat.md:262
+#: ../../how-to/authenticate-with-aeat.md:271
 msgid "Record who you represent"
 msgstr "Registra qui representes"
 
-#: ../../how-to/authenticate-with-aeat.md:264
+#: ../../how-to/authenticate-with-aeat.md:273
 msgid ""
 "Set the represented party's tax identifier (a NIF or NIE) and the scopes "
 "that match the grant at AEAT:"
@@ -534,20 +559,38 @@ msgstr ""
 "Indica l'identificador fiscal de la part representada (un NIF o NIE) i "
 "els àmbits que coincideixen amb la concessió a l'AEAT:"
 
-#: ../../how-to/authenticate-with-aeat.md:271
+#: ../../how-to/authenticate-with-aeat.md:280
 msgid ""
 "Repeat `--scope` for each code. The CLI rejects a comma-separated list. "
 "Scope codes are uppercase. Use `--scope ALL` to record every catalogue "
-"scope at once. The CLI rejects unknown codes. Without any `--scope`, it "
-"refuses with a message that lists the accepted codes."
+"scope at once. The CLI rejects unknown codes. Without any `--scope`, the "
+"command asks for both the represented party and the scopes on its own "
+"pages."
 msgstr ""
 "Repeteix `--scope` per a cada codi. La CLI rebutja una llista separada "
-"per comes. Els codis d'àmbit van en majúscules. Usa `--scope ALL` per "
-"registrar tots els àmbits del catàleg alhora. La CLI rebutja els codis "
-"desconeguts. Si no indiques cap `--scope`, es nega amb un missatge que "
-"llista els codis admesos."
+"per comes. Els codis d'àmbit van en majúscules. Fes servir `--scope ALL` "
+"per registrar d'una vegada tots els àmbits del catàleg. La CLI rebutja "
+"els codis desconeguts. Si no indiques cap `--scope`, l'ordre et demana la"
+" part representada i els àmbits a les seves pròpies pàgines."
 
-#: ../../how-to/authenticate-with-aeat.md:276
+#: ../../how-to/authenticate-with-aeat.md:285
+#, python-brace-format
+msgid ""
+"The represented identifier is private data, so it is never a command "
+"argument. The command asks for it at a hidden prompt. A script passes it "
+"as one JSON object, `{\"represented_nif\": \"...\"}`, on standard input "
+"with `--secrets-stdin` or on a descriptor with `--secrets-fd`. On that "
+"path, `--scope` is required, and without it the command refuses with a "
+"message that lists the accepted codes."
+msgstr ""
+"L'identificador representat és una dada privada, així que mai no és un "
+"argument de l'ordre. L'ordre te'l demana amb una sol·licitud oculta. Un "
+"script el passa com un únic objecte JSON, `{\"represented_nif\": "
+"\"...\"}`, per l'entrada estàndard amb `--secrets-stdin` o per un "
+"descriptor amb `--secrets-fd`. En aquesta via, `--scope` és obligatori, i"
+" sense ell l'ordre es nega amb un missatge que enumera els codis admesos."
+
+#: ../../how-to/authenticate-with-aeat.md:292
 msgid ""
 "The active profile holds at most one apoderado configuration; configuring"
 " again replaces it. The represented identifier is stored encrypted."
@@ -556,15 +599,15 @@ msgstr ""
 "tornes a configurar, el substitueixes. L'identificador representat "
 "s'emmagatzema xifrat."
 
-#: ../../how-to/authenticate-with-aeat.md:279
+#: ../../how-to/authenticate-with-aeat.md:295
 msgid "Review or retire the configuration"
 msgstr "Revisa o retira la configuració"
 
-#: ../../how-to/authenticate-with-aeat.md:281
+#: ../../how-to/authenticate-with-aeat.md:297
 msgid "Show what is recorded for the active profile:"
 msgstr "Mostra què hi ha registrat per al perfil actiu:"
 
-#: ../../how-to/authenticate-with-aeat.md:287
+#: ../../how-to/authenticate-with-aeat.md:303
 msgid ""
 "`cadrumo-runtime config auth apoderado check` is the command for the live"
 " check, but the live check is not available. It refuses with `The live "
@@ -579,11 +622,15 @@ msgstr ""
 "config auth apoderado status` per a la lectura de la configuració fora de"
 " línia."
 
-#: ../../how-to/authenticate-with-aeat.md:289
-msgid "Remove the configuration when the representation ends:"
-msgstr "Elimina la configuració quan finalitzi la representació:"
+#: ../../how-to/authenticate-with-aeat.md:305
+msgid ""
+"Remove the configuration when the representation ends. The command "
+"removes nothing until you add `--yes`:"
+msgstr ""
+"Elimina la configuració quan acabi la representació. L'ordre no elimina "
+"res fins que no hi afegeixis `--yes`:"
 
-#: ../../how-to/authenticate-with-aeat.md:295
+#: ../../how-to/authenticate-with-aeat.md:312
 msgid ""
 "Clearing removes only the local record. The power of attorney at AEAT is "
 "unaffected. Revoke it through AEAT's own procedures."
@@ -592,23 +639,23 @@ msgstr ""
 "no es veu afectat. Revoca'l mitjançant els procediments de la mateixa "
 "AEAT."
 
-#: ../../how-to/authenticate-with-aeat.md:298
+#: ../../how-to/authenticate-with-aeat.md:315
 msgid "Next steps"
 msgstr "Passos següents"
 
-#: ../../how-to/authenticate-with-aeat.md:300
+#: ../../how-to/authenticate-with-aeat.md:317
 msgid "[Maintain Modelo 036 census facts in your profile](censo-update.md)"
 msgstr "[Mantén les dades censals del Modelo 036 al teu perfil](censo-update.md)"
 
-#: ../../how-to/authenticate-with-aeat.md:301
+#: ../../how-to/authenticate-with-aeat.md:318
 msgid "[Set up your taxpayer profile](profile-setup.md)"
 msgstr "[Configura el teu perfil de contribuent](profile-setup.md)"
 
-#: ../../how-to/authenticate-with-aeat.md:302
+#: ../../how-to/authenticate-with-aeat.md:319
 msgid "[Diagnose and repair your local setup](troubleshooting.md)"
 msgstr "[Diagnostica i repara la teva configuració local](troubleshooting.md)"
 
-#: ../../how-to/authenticate-with-aeat.md:304
+#: ../../how-to/authenticate-with-aeat.md:321
 msgid ""
 "Run `cadrumo-runtime config auth test` before each live-read task. Follow"
 " [Renew your certificate before it expires](#renew-your-certificate-"

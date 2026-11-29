@@ -2503,11 +2503,16 @@ cli:
           segellades). Fes servir 'cadrumo-runtime config auth apoderado status' per
           a la lectura sense connexió.
         clear_help: Retirar la configuració d'apoderat
+        clear_requires_yes: Retirar esborra la configuració local d'apoderat. Torna
+          a executar l'ordre amb --yes per confirmar.
+        clear_yes_help: Confirmar la retirada de la configuració local d'apoderat
         configure:
           no_console_hint: 'La configuració interactiva de l''apoderament requereix
             una consola. Configura''l de manera no interactiva amb: cadrumo-runtime
-            config auth apoderado configure --represented-nif NIF --scope SCOPE.'
+            config auth apoderado configure --secrets-stdin --scope SCOPE, i passa
+            {"represented_nif": "NIF"} per l''entrada estàndard.'
           represented_nif_help: NIF de la part representada
+          represented_nif_prompt: 'NIF de la part representada (entrada oculta): '
           scope_help: Tokens d'abast (es poden repetir)
           scope_required: 'No s''ha indicat cap àmbit. Afegeix --scope amb un o més
             de: %{codes}.'
@@ -2541,12 +2546,18 @@ cli:
         register_help: Registra o redirigeix una font de certificat amb nom
         remove:
           name_help: Font de certificat registrada a eliminar
+          requires_yes: Retirar una font de certificat n'esborra el registre. Torna
+            a executar l'ordre amb --yes per confirmar.
+          yes_help: Confirmar la retirada de la font de certificat
         remove_help: Elimina una font de certificat registrada
         secret:
           help: Gestiona la contrasenya vinculada a una font de certificat amb nom
           remove:
             name_help: Font de certificat registrada la contrasenya de la qual s'ha
               d'eliminar
+            requires_yes: Retirar la contrasenya l'esborra de l'emmagatzematge segur.
+              Torna a executar l'ordre amb --yes per confirmar.
+            yes_help: Confirmar la retirada de la contrasenya desada
           remove_help: Elimina la contrasenya vinculada a una font de certificat registrada
           set:
             name_help: Font de certificat registrada a la qual es vincula la contrasenya
@@ -2556,6 +2567,16 @@ cli:
           name_help: Font de certificat registrada a activar
         select_help: Selecciona la font de certificat activa
       configure_help: Configurar el proveïdor d'autenticació actiu
+      credential:
+        help: Gestiona la contrasenya desada per entrar a l'AEAT
+        set:
+          password_prompt: 'Contrasenya (entrada oculta): '
+          password_required: La contrasenya és buida. Indica una contrasenya que no
+            sigui buida.
+          provider_help: 'Proveïdor la contrasenya del qual deses: clave_permanente
+            o certificate'
+        set_help: Desa la contrasenya de Cl@ve Permanente o la del certificat per
+          al perfil actiu
       diagnostics:
         help: Inspecciona els diagnòstics d'autenticació xifrats.
         id_help: Identificador del diagnòstic.
@@ -4386,6 +4407,7 @@ cli:
         certificate_check: Comprova la credencial de certificat activa.
         certificate_secret_remove: Elimina el secret del certificat emmagatzemat.
         certificate_secret_set: Desa el secret del certificat a l'emmagatzematge segur.
+        credential_set: Desa la contrasenya de Cl@ve Permanente o la del certificat.
         diagnostics_logs: Mostrar la ruta del registre configurada i les últimes línies.
         diagnostics_quarantine: Gestionar els elements en quarantena.
         diagnostics_repair: Executar comprovacions de salut i reparar l'estat de l'aplicació.

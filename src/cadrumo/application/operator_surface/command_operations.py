@@ -8,6 +8,10 @@ A command may also send a connection request or installation act without an
 operation. Those actions are recorded by command and in reverse, so a command
 that sends none is not confused with one whose behavior is unknown.
 
+Both shipped executables have commands: ``aeat`` and ``cadrumo-runtime``,
+which owns authentication administration. Their paths are recorded apart, so
+an operation only ``cadrumo-runtime`` submits still names its commands.
+
 The relation is an upper bound on one handler’s reachable code. It lists every
 operation and connection action any mode can send; a group row describes its
 own callback. Admission remains the connected service’s decision.
@@ -47,12 +51,17 @@ class CommandOperations(BaseModel):
 
 
 class OperationCommands(BaseModel):
-    """The executable commands that can submit one registered operation."""
+    """The executable commands that can submit one registered operation.
+
+    ``cli_paths`` are ``aeat`` commands and ``authentication_cli_paths`` are
+    ``cadrumo-runtime`` commands; an operation with neither has no command.
+    """
 
     model_config = _FROZEN
 
     operation_id: str = Field(min_length=1)
     cli_paths: tuple[tuple[str, ...], ...] = ()
+    authentication_cli_paths: tuple[tuple[str, ...], ...] = ()
 
 
 class ConnectionRequestCommands(BaseModel):
@@ -72,6 +81,8 @@ class CommandOperationJoin(BaseModel):
     commands: tuple[CommandOperations, ...]
     operations: tuple[OperationCommands, ...]
     connection_requests: tuple[ConnectionRequestCommands, ...] = ()
+    authentication_commands: tuple[CommandOperations, ...] = ()
+    """The ``cadrumo-runtime`` commands, whose connection requests are not recorded here."""
 
 
 def join_command_operations(
@@ -79,6 +90,7 @@ def join_command_operations(
     *,
     operations_without_command: Iterable[str],
     connection_request_rows: Iterable[tuple[tuple[str, ...], str]] = (),
+    authentication_rows: Iterable[tuple[tuple[str, ...], str | None]] = (),
 ) -> CommandOperationJoin:
     """Build both directions of the join from its recorded rows.
 
@@ -87,10 +99,11 @@ def join_command_operations(
             that submits nothing has exactly one row, whose operation is
             ``None``.
         operations_without_command: Every registered operation no command
-            submits.
+            of either executable submits.
         connection_request_rows: One row for each command and connection request or
             installation act it can send, named by the request's action. A
             command that sends none has no row here.
+        authentication_rows: The ``cadrumo-runtime`` rows, shaped like ``rows``.
 
     Returns:
         The join, with commands ordered by path, operations by id and connection
@@ -104,7 +117,13 @@ def join_command_operations(
     """
     diagnostics: list[str] = []
     by_command = _index_commands(rows, diagnostics)
-    by_operation = _index_operations(by_command, operations_without_command, diagnostics)
+    authentication_by_command = _index_commands(authentication_rows, diagnostics)
+    by_operation = _commands_by_operation(by_command)
+    authentication_by_operation = _commands_by_operation(authentication_by_command)
+    for operation_id in _operations_without_command(
+        operations_without_command, frozenset(by_operation) | frozenset(authentication_by_operation), diagnostics
+    ):
+        by_operation[operation_id] = []
     connection_requests_by_command, by_connection_request = _index_connection_requests(
         connection_request_rows,
         by_command,
@@ -122,12 +141,20 @@ def join_command_operations(
             for cli_path in sorted(by_command)
         ),
         operations=tuple(
-            OperationCommands(operation_id=operation_id, cli_paths=tuple(by_operation[operation_id]))
-            for operation_id in sorted(by_operation)
+            OperationCommands(
+                operation_id=operation_id,
+                cli_paths=tuple(by_operation.get(operation_id, ())),
+                authentication_cli_paths=tuple(authentication_by_operation.get(operation_id, ())),
+            )
+            for operation_id in sorted(frozenset(by_operation) | frozenset(authentication_by_operation))
         ),
         connection_requests=tuple(
             ConnectionRequestCommands(action=action, cli_paths=tuple(by_connection_request[action]))
             for action in sorted(by_connection_request)
+        ),
+        authentication_commands=tuple(
+            CommandOperations(cli_path=cli_path, operation_ids=tuple(sorted(authentication_by_command[cli_path])))
+            for cli_path in sorted(authentication_by_command)
         ),
     )
 
@@ -163,27 +190,30 @@ def _index_commands(
     return by_command
 
 
-def _index_operations(
-    by_command: _CommandIndex,
-    operations_without_command: Iterable[str],
-    diagnostics: list[str],
-) -> dict[str, list[_CommandPath]]:
+def _commands_by_operation(by_command: _CommandIndex) -> dict[str, list[_CommandPath]]:
     by_operation: dict[str, list[tuple[str, ...]]] = {}
     for cli_path in sorted(by_command):
         for operation_id in by_command[cli_path]:
             by_operation.setdefault(operation_id, []).append(cli_path)
-    submitted_operations = frozenset(by_operation)
+    return by_operation
+
+
+def _operations_without_command(
+    operations_without_command: Iterable[str],
+    submitted_operations: frozenset[str],
+    diagnostics: list[str],
+) -> list[str]:
+    admitted: list[str] = []
     for operation_id in operations_without_command:
         if not operation_id.strip():
             diagnostics.append("an operation without a command has a blank id")
         elif operation_id in submitted_operations:
             diagnostics.append(f"operation is recorded both with and without a command: {operation_id!r}")
-        elif operation_id in by_operation:
+        elif operation_id in admitted:
             diagnostics.append(f"operation without a command repeats: {operation_id!r}")
         else:
-            by_operation[operation_id] = []
-
-    return by_operation
+            admitted.append(operation_id)
+    return admitted
 
 
 def _index_connection_requests(

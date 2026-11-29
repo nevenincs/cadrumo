@@ -66,11 +66,19 @@ Keep credential files private and do not share them.
 The command stores the provider choice and the certificate path, never a
 secret. Supply the secrets separately:
 
-- `certificate`: bind the passphrase to a registered certificate source with
+- `certificate`: store the passphrase with
+  `cadrumo-runtime config auth credential set --provider certificate`, bind it
+  to a registered certificate source with
   `cadrumo-runtime config auth certificate secret set`, or set the
   `CADRUMO_CERTIFICATE_PASSWORD_SECRET` environment variable.
-- `clave_permanente`: set `CADRUMO_CLAVE_PERMANENTE_DNI_NIE` and
+- `clave_permanente`: store the password with
+  `cadrumo-runtime config auth credential set --provider clave_permanente`, or
+  set `CADRUMO_CLAVE_PERMANENTE_DNI_NIE` and
   `CADRUMO_CLAVE_PERMANENTE_PASSWORD`.
+
+`credential set` asks for the password at a hidden prompt. A script passes it
+as one JSON object, `{"password": "..."}`, with `--secrets-stdin` or
+`--secrets-fd`; the password is never a command argument.
 - `clave_movil`: set `CADRUMO_CLAVE_MOVIL_DNI_NIE`.
 
 The [environment overrides reference](../reference/environment-overrides.md)
@@ -159,7 +167,8 @@ Select the one you want active:
 ```{cli-sequence} authenticate-certificate-select
 ```
 
-Remove a registered certificate you no longer need:
+Remove a registered certificate you no longer need. Add `--yes` to confirm
+the removal; `certificate secret remove` asks for the same confirmation:
 
 ```{cli-sequence} authenticate-certificate-remove
 :verify: Confirm the tool removes a registered certificate by name.
@@ -265,13 +274,19 @@ Set the represented party's tax identifier (a NIF or NIE) and the scopes that
 match the grant at AEAT:
 
 ```{cli-sequence} authenticate-apoderado-configure
-:verify: Confirm the tool records the represented party and scopes locally.
 ```
 
 Repeat `--scope` for each code. The CLI rejects a comma-separated list. Scope
 codes are uppercase. Use `--scope ALL` to record every catalogue scope at
-once. The CLI rejects unknown codes. Without any `--scope`, it refuses with a
-message that lists the accepted codes.
+once. The CLI rejects unknown codes. Without any `--scope`, the command asks
+for both the represented party and the scopes on its own pages.
+
+The represented identifier is private data, so it is never a command
+argument. The command asks for it at a hidden prompt. A script passes it as
+one JSON object, `{"represented_nif": "..."}`, on standard input with
+`--secrets-stdin` or on a descriptor with `--secrets-fd`. On that path,
+`--scope` is required, and without it the command refuses with a message
+that lists the accepted codes.
 
 The active profile holds at most one apoderado configuration; configuring
 again replaces it. The represented identifier is stored encrypted.
@@ -286,7 +301,8 @@ Show what is recorded for the active profile:
 
 `cadrumo-runtime config auth apoderado check` is the command for the live check, but the live check is not available. It refuses with `The live check of representatives is unavailable, or contact with the AEAT failed.` Use `cadrumo-runtime config auth apoderado status` for the offline configuration read.
 
-Remove the configuration when the representation ends:
+Remove the configuration when the representation ends. The command removes
+nothing until you add `--yes`:
 
 ```{cli-sequence} authenticate-apoderado-clear
 :verify: Confirm the tool removes the local apoderado record.

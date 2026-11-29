@@ -1,6 +1,8 @@
 # serial: shares the process-global master-key-provider / active-profile state
 # that flakes under `-n auto` worker interleaving; runs in the serial (-n0) pass.
 import json
+import os
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,6 +34,30 @@ pytestmark = [
 
 __all__ = ["diagnostics_native_profile"]
 
+_SYNTHETIC_NIF = "X0001502F"
+
+
+def _nif_descriptor(represented_nif: str) -> int:
+    """Stage the represented NIF on an inherited descriptor; profile admission already owns stdin."""
+    read_end, write_end = os.pipe()
+    try:
+        os.write(write_end, json.dumps({"represented_nif": represented_nif}).encode("utf-8"))
+    finally:
+        os.close(write_end)
+    return read_end
+
+
+def _configure(represented_nif: str, *arguments: str):
+    descriptor = _nif_descriptor(represented_nif)
+    try:
+        return invoke_diagnostics_cli(
+            ["config", "auth", "apoderado", "configure", *arguments, "--secrets-fd", str(descriptor)]
+        )
+    finally:
+        # A refusal before the read leaves the descriptor open; a read closes it.
+        with suppress(OSError):
+            os.close(descriptor)
+
 
 def test_apoderado_status_refuses_when_runtime_is_unavailable(tmp_path: Path) -> None:
     """An unavailable runtime cannot authoritatively declare that a profile is absent."""
@@ -57,12 +83,10 @@ def test_apoderado_happy_path_uses_exact_encrypted_profile_worker(
     assert status.exit_code == 0, f"apoderado status failed: {status.output}"
     assert "configured\tFalse" in status.output
 
-    configure = invoke_diagnostics_cli(
-        ["config", "auth", "apoderado", "configure", "--represented-nif", "X0001502F", "--scope", "RENT"],
-    )
+    configure = _configure(_SYNTHETIC_NIF, "--scope", "RENT")
     assert configure.exit_code == 0, f"apoderado configure failed: {configure.output}"
     assert "represented_nif\tsha256:" in configure.output
-    assert "X0001502F" not in configure.output, f"raw NIF leaked into CLI output: {configure.output!r}"
+    assert _SYNTHETIC_NIF not in configure.output, f"raw NIF leaked into CLI output: {configure.output!r}"
     assert "RENT" in configure.output
 
     status_after = invoke_diagnostics_cli(["config", "auth", "apoderado", "status"])
@@ -75,34 +99,53 @@ def test_apoderado_happy_path_uses_exact_encrypted_profile_worker(
         f"check leaked a stored-config status as a live result: {check.output!r}"
     )
 
-    clear = invoke_diagnostics_cli(["config", "auth", "apoderado", "clear"])
+    unconfirmed = invoke_diagnostics_cli(["config", "auth", "apoderado", "clear"])
+    assert unconfirmed.exit_code != 0, unconfirmed.output
+    assert "--yes" in unconfirmed.output, unconfirmed.output
+    still_configured = invoke_diagnostics_cli(["config", "auth", "apoderado", "status"])
+    assert "configured\tTrue" in still_configured.output, still_configured.output
+
+    clear = invoke_diagnostics_cli(["config", "auth", "apoderado", "clear", "--yes"])
     assert clear.exit_code == 0, f"apoderado clear failed: {clear.output}"
     assert "cleared\tTrue" in clear.output
 
 
-def test_apoderado_configure_without_nif_refuses_naming_the_flags(
+def test_apoderado_configure_refuses_the_represented_nif_as_an_argument(
     diagnostics_native_profile: NativeCliProfileFixture,
 ) -> None:
-    """The interactive door under a non-interactive host names the recovery flags.
+    """The represented party's NIF is private data and has no argv spelling, not even a retired alias."""
+    result = invoke_diagnostics_cli(
+        ["config", "auth", "apoderado", "configure", "--represented-nif", _SYNTHETIC_NIF, "--scope", "RENT"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "Traceback" not in result.output, result.output
+    assert _SYNTHETIC_NIF not in result.output, result.output
+    status = invoke_diagnostics_cli(["config", "auth", "apoderado", "status"])
+    assert "configured\tFalse" in status.output, status.output
 
-    Invoked without ``--represented-nif`` the verb opens the paged flow; the
-    test runner is a non-interactive host, so the door refuses -- and the
-    refusal must name ``--represented-nif`` (the real recovery), not the
-    generic scripted-answer-file copy.
-    """
-    result = invoke_diagnostics_cli(["config", "auth", "apoderado", "configure", "--scope", "RENT"])
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(("--scope", "RENT"), id="hidden-prompt"),
+        pytest.param((), id="paged-flow"),
+    ],
+)
+def test_apoderado_configure_without_a_channel_refuses_naming_the_secret_channel(
+    diagnostics_native_profile: NativeCliProfileFixture, arguments: tuple[str, ...]
+) -> None:
+    """Under a non-interactive host both console doors refuse and name the machine channel as the recovery."""
+    result = invoke_diagnostics_cli(["config", "auth", "apoderado", "configure", *arguments])
     assert result.exit_code != 0, result.output
     assert "Traceback" not in result.output, result.output
-    assert "--represented-nif" in result.output, result.output
+    assert "--secrets-stdin" in result.output, result.output
 
 
 def test_apoderado_configure_without_scope_lists_the_accepted_codes(
     diagnostics_native_profile: NativeCliProfileFixture,
 ) -> None:
     """A missing --scope refuses by enumerating the accepted catalogue codes."""
-    result = invoke_diagnostics_cli(
-        ["config", "auth", "apoderado", "configure", "--represented-nif", "X0001502F"],
-    )
+    result = _configure(_SYNTHETIC_NIF)
     assert result.exit_code != 0, result.output
     assert "Traceback" not in result.output, result.output
     # The refusal enumerates the accepted set (never a bare "value required").
@@ -110,17 +153,15 @@ def test_apoderado_configure_without_scope_lists_the_accepted_codes(
     assert "GENERALNT" in result.output, result.output
 
 
-def test_apoderado_configure_rejects_invalid_nif_on_the_flags_path(
+def test_apoderado_configure_rejects_invalid_nif_on_the_machine_channel(
     diagnostics_native_profile: NativeCliProfileFixture,
 ) -> None:
-    """The flags path validates the represented NIF through the same identity authority.
+    """The machine-channel path validates the represented NIF through the same identity authority.
 
-    A malformed ``--represented-nif`` refuses (parity with the interactive
-    page validator) and never echoes the raw value.
+    A malformed represented NIF refuses (parity with the interactive page
+    validator) and never echoes the raw value.
     """
-    result = invoke_diagnostics_cli(
-        ["config", "auth", "apoderado", "configure", "--represented-nif", "NOTANIF", "--scope", "RENT"],
-    )
+    result = _configure("NOTANIF", "--scope", "RENT")
     assert result.exit_code != 0, result.output
     assert "Traceback" not in result.output, result.output
     assert "NOTANIF" not in result.output, f"raw represented NIF leaked: {result.output!r}"
@@ -150,9 +191,7 @@ def test_apoderado_configure_leaves_profile_facts_untouched(
     before_document = json.loads(before.stdout)
     before_facts = before_document["result"]["facts"]
 
-    configure = invoke_diagnostics_cli(
-        ["config", "auth", "apoderado", "configure", "--represented-nif", "X0001502F", "--scope", "RENT"],
-    )
+    configure = _configure(_SYNTHETIC_NIF, "--scope", "RENT")
     assert configure.exit_code == 0, f"apoderado configure failed: {configure.output}"
 
     after = run_cadrumo_cli(

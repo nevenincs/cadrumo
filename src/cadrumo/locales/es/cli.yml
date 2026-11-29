@@ -2522,11 +2522,16 @@ cli:
           están selladas). Usa 'cadrumo-runtime config auth apoderado status' para
           la lectura sin conexión.
         clear_help: Retirar la configuración de apoderado
+        clear_requires_yes: Retirar borra la configuración local de apoderado. Vuelve
+          a ejecutar el comando con --yes para confirmar.
+        clear_yes_help: Confirmar la retirada de la configuración local de apoderado
         configure:
           no_console_hint: 'La configuración interactiva del apoderamiento requiere
             una consola. Configúralo de forma no interactiva con: cadrumo-runtime
-            config auth apoderado configure --represented-nif NIF --scope SCOPE.'
+            config auth apoderado configure --secrets-stdin --scope SCOPE, y pasa
+            {"represented_nif": "NIF"} por la entrada estándar.'
           represented_nif_help: NIF de la parte representada
+          represented_nif_prompt: 'NIF de la parte representada (entrada oculta): '
           scope_help: Tokens de ámbito (se pueden repetir)
           scope_required: 'No se ha indicado ningún ámbito. Añade --scope con uno
             o varios de: %{codes}.'
@@ -2560,11 +2565,17 @@ cli:
         register_help: Registra o redirige una fuente de certificado con nombre
         remove:
           name_help: Fuente de certificado registrada a eliminar
+          requires_yes: Retirar una fuente de certificado borra su registro. Vuelve
+            a ejecutar el comando con --yes para confirmar.
+          yes_help: Confirmar la retirada de la fuente de certificado
         remove_help: Elimina una fuente de certificado registrada
         secret:
           help: Gestiona la contraseña vinculada a una fuente de certificado con nombre
           remove:
             name_help: Fuente de certificado registrada cuya contraseña debe eliminarse
+            requires_yes: Retirar la contraseña la borra del almacenamiento seguro.
+              Vuelve a ejecutar el comando con --yes para confirmar.
+            yes_help: Confirmar la retirada de la contraseña guardada
           remove_help: Elimina la contraseña vinculada a una fuente de certificado
             registrada
           set:
@@ -2576,6 +2587,15 @@ cli:
           name_help: Fuente de certificado registrada a activar
         select_help: Selecciona la fuente de certificado activa
       configure_help: Configurar el proveedor de autenticación activo
+      credential:
+        help: Gestiona la contraseña guardada para entrar en la AEAT
+        set:
+          password_prompt: 'Contraseña (entrada oculta): '
+          password_required: La contraseña está vacía. Indica una contraseña que no
+            esté vacía.
+          provider_help: 'Proveedor cuya contraseña guardas: clave_permanente o certificate'
+        set_help: Guarda la contraseña de Cl@ve Permanente o la del certificado para
+          el perfil activo
       diagnostics:
         help: Inspecciona los diagnósticos de autenticación cifrados.
         id_help: Identificador del diagnóstico.
@@ -4414,6 +4434,7 @@ cli:
         certificate_secret_remove: Elimina el secreto del certificado almacenado.
         certificate_secret_set: Guarda el secreto del certificado en el almacenamiento
           seguro.
+        credential_set: Guarda la contraseña de Cl@ve Permanente o la del certificado.
         diagnostics_logs: Mostrar la ruta del registro configurada y sus últimas líneas.
         diagnostics_quarantine: Gestionar los elementos en cuarentena.
         diagnostics_repair: Ejecutar comprobaciones de salud y reparar el estado de
