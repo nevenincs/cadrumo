@@ -7,5 +7,6 @@ export const OUTCOME_ICONS: Record<AeatSyncOutcome, IconName> = {
   brought: "check",
   nothing_found: "info",
   failed: "alert",
+  not_available: "info",
   unknown: "unknown",
 };

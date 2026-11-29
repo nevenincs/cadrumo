@@ -35,14 +35,16 @@ pub(crate) enum Area {
     Notifications,
     Vat,
     Filed,
+    Expedientes,
 }
 impl Area {
-    pub(crate) const ORDER: [Area; 5] = [
+    pub(crate) const ORDER: [Area; 6] = [
         Area::Census,
         Area::Identity,
         Area::Notifications,
         Area::Vat,
         Area::Filed,
+        Area::Expedientes,
     ];
     /// The definitions the area's items submit, in the order they run. The
     /// census runs through the existing census session, which has its own
@@ -51,9 +53,13 @@ impl Area {
         match self {
             Area::Census => &[],
             Area::Identity => &["live.verify.nif-iva", "live.verify.tgvi"],
-            Area::Notifications => &["live.notifications.capture"],
-            Area::Vat => &["live.iva-wallet.history-capture"],
+            Area::Notifications => &[
+                "live.notifications.capture",
+                "live.notifications.document.capture",
+            ],
+            Area::Vat => &["live.iva-wallet.history-capture", "live.iva-wallet.capture"],
             Area::Filed => &["live.filed-discover", "live.filed-capture.bulk"],
+            Area::Expedientes => &["live.expedientes.capture.bulk"],
         }
     }
 }
@@ -102,15 +108,22 @@ pub(super) const ADMITTED: &[(&str, Kind)] = &[
     ("live.borrador.100.import", Kind::Capture),
     ("live.borrador.100.query", Kind::Read),
     ("live.borrador.100.read", Kind::Read),
+    ("live.expedientes.capture.bulk", Kind::Capture),
+    ("live.expedientes.latest", Kind::Read),
+    ("live.expedientes.show", Kind::Read),
     ("live.filed-capture.bulk", Kind::Capture),
     ("live.filed-capture.single", Kind::Capture),
     ("live.filed-capture.source", Kind::Capture),
     ("live.filed-discover", Kind::Capture),
+    ("live.iva-wallet.capture", Kind::Capture),
     ("live.iva-wallet.history-capture", Kind::Capture),
     ("live.justificante.capture", Kind::Capture),
     ("live.justificante.list", Kind::Read),
     ("live.justificante.show", Kind::Read),
     ("live.notifications.capture", Kind::Capture),
+    ("live.notifications.document.capture", Kind::Capture),
+    ("live.notifications.document.history", Kind::Read),
+    ("live.notifications.document.view", Kind::Read),
     ("live.notifications.latest", Kind::Read),
     ("live.notifications.show", Kind::Read),
     ("live.sync.status", Kind::Read),

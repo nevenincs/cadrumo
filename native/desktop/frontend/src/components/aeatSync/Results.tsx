@@ -33,6 +33,14 @@ function news(t: Translate, result: AeatSyncResult): string[] {
   const lines: string[] = [];
   const { area, new_count: added, changed_count: changed } = result;
   const kind = area === "filed" || area === "notifications" ? area : "other";
+  const listed = result.register_count;
+  if (area === "expedientes" && listed !== null)
+    lines.push(
+      t(
+        `desktop.aeat_sync.results.register_count.${listed === 1 ? "one" : "other"}`,
+        { count: listed },
+      ),
+    );
   if (area !== "census" && added > 0)
     lines.push(counted(t, `desktop.aeat_sync.results.new.${kind}`, added));
   if (changed > 0)
@@ -57,6 +65,8 @@ function ending(t: Translate, result: AeatSyncResult): string {
       );
     case "unknown":
       return t("desktop.aeat_sync.results.unknown");
+    case "not_available":
+      return "";
     case "nothing_found":
       return result.area === "borrador"
         ? ""
@@ -71,6 +81,7 @@ function ending(t: Translate, result: AeatSyncResult): string {
 function partName(t: Translate, part: AeatSyncFailedPart): string | null {
   if (part.year !== null)
     return t("desktop.aeat_sync.results.part.year", { year: part.year });
+  if (part.kind !== null) return t(`desktop.aeat_sync.part.${part.kind}`);
   return null;
 }
 
@@ -354,6 +365,31 @@ export const Results = memo(function Results({
                             {t("desktop.aeat_sync.results.retry")}
                           </Button>
                         )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {result.not_available.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {result.not_available.map((part) => {
+                    const label = partName(t, part);
+                    return (
+                      <li
+                        key={part.part}
+                        data-state="not_available"
+                        className="text-sm text-muted-foreground"
+                      >
+                        {label
+                          ? t("desktop.aeat_sync.results.not_available_named", {
+                              name: label,
+                              reason: t(
+                                `desktop.aeat_sync.results.reason.${part.reason}`,
+                              ),
+                            })
+                          : t(
+                              `desktop.aeat_sync.results.reason.${part.reason}`,
+                            )}
                       </li>
                     );
                   })}

@@ -1,10 +1,15 @@
 """Registered local read of the per-area AEAT sync standing.
 
-`live.sync.status` answers, for census, filed declarations, notifications, the
-IVA wallet, Borrador 100 and identity checks, whether the profile never brought
-the area, holds a capture still inside its horizon, holds one that may be out of
-date, or could not be read. It reads stored captures only: it contacts no AEAT
-service and writes nothing, and it composes only the stores each area needs.
+`live.sync.status` answers, for census, filed declarations, expedientes,
+notifications, the IVA wallet, Borrador 100 and identity checks, whether the
+profile never brought the area, holds a capture still inside its horizon, holds
+one that may be out of date, or could not be read. It reads stored captures
+only: it contacts no AEAT service and writes nothing, and it composes only the
+stores each area needs.
+
+Beside the areas it serves the scope a run reads: the Modelo 303 declaration
+the IVA wallet read targets, which identity checks AEAT serves to the profile's
+sign-in method, and the read notifications whose documents are not yet held.
 
 The profile's own tax number is resolved here, in the worker, from the profile
 record. No frontend supplies it, and it never reaches the result.
@@ -17,6 +22,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
@@ -26,14 +32,18 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalError
 
+from ...core.auth_provider import AuthProviderKind
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.identity.bucket import BucketId
 from ...core.identity_check_verdict import IdentityCheckVerdict
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationEffect
-from ...core.time.clock import now
+from ...core.time.clock import MADRID_TZ, now
 from ...domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
+from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.deadlines.engine import DeadlineEngine, next_deadline
+from ...domain.deadlines.errors import DeadlineError
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..live.live_operation_execution import (
     publish_live_read_report,
@@ -41,6 +51,8 @@ from ..live.live_operation_execution import (
     require_live_executor_identity,
 )
 from ..live.live_operation_registration import build_live_operation_definition
+from ..live.verify import VerifySurface
+from ..live.verify_capture_operation import UNSERVED_VERIFY_SURFACES
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIES
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
@@ -50,9 +62,19 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..workbench_generation_calendar import project_calendar_aeat_filing_evidence
-from .workspace import AeatSyncRefusedSnapshotV1, AeatSyncStatusArea, AeatSyncStatusV1
+from .workspace import (
+    AeatSyncIdentityCheck,
+    AeatSyncIdentityCheckUnavailability,
+    AeatSyncIdentityCheckV1,
+    AeatSyncIvaWalletTargetV1,
+    AeatSyncNotificationDocumentV1,
+    AeatSyncRefusedSnapshotV1,
+    AeatSyncStatusArea,
+    AeatSyncStatusV1,
+)
 from .workspace_reader import (
     AeatSyncAreaAttempt,
+    AeatSyncExpedientesCapture,
     AeatSyncNotificationsCapture,
     AeatSyncStatusSources,
     read_aeat_sync_status,
@@ -63,9 +85,11 @@ if TYPE_CHECKING:
     from ...core.identifier_grammar import NamespacedId
     from ...core.time.utc import UtcInstant
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.deadlines.models import ModeloDeadline, TaxpayerProfile
     from ...domain.modelos.filing_record import ModeloRecord
     from ...domain.modelos.work_unit import WorkUnit
     from ..live.borrador_100 import Borrador100RefusedSnapshot, Borrador100Snapshot, Borrador100SnapshotReading
+    from ..live.expedientes import PersistedExpedientesSnapshot
     from ..live.notifications import PersistedNotificationsSnapshot
     from ..live.verify import VerifyObservation
     from ..overview.evidence import AeatCalendarEvidenceSources, CalendarEvidenceReadOutcome
@@ -119,6 +143,13 @@ class AeatSyncStatusPorts:
     iva_wallet_captured_at: Callable[[], UtcInstant | None]
     borrador_snapshots: Callable[[], Borrador100SnapshotReading | None]
     verify_observations: Callable[[str], tuple[VerifyObservation, ...]]
+    latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None]
+    held_notification_documents: Callable[[], frozenset[str]]
+    """The certificados whose documents the profile already holds."""
+    auth_provider: Callable[[], AuthProviderKind | None]
+    """The AEAT sign-in method the profile declares, or ``None`` when it declares none."""
+    taxpayer_profile: Callable[[date], TaxpayerProfile]
+    """The profile's facts in force on a civil date, as the deadline engine reads them."""
 
 
 AeatSyncStatusPortsFactory = Callable[[str, "PinnedAuthorityOperation"], AeatSyncStatusPorts]
@@ -139,6 +170,84 @@ def _notification_capture(snapshot: PersistedNotificationsSnapshot | None) -> Ae
         captured_at=snapshot.captured_at,
         unread_count=sum(1 for row in snapshot.rows if row.leida is False),
     )
+
+
+def _documents_to_bring(
+    snapshot: PersistedNotificationsSnapshot | None, held: frozenset[str]
+) -> tuple[AeatSyncNotificationDocumentV1, ...]:
+    """Name each notification the stored capture shows as read whose document is not held.
+
+    A row whose read state the capture did not establish, or that AEAT shows
+    unread, is never served: fetching its document could count as receiving it.
+    """
+    if snapshot is None:
+        return ()
+    wanted: dict[str, AeatSyncNotificationDocumentV1] = {}
+    for row in snapshot.rows:
+        if row.leida is True and row.certificado_id not in held:
+            wanted.setdefault(row.certificado_id, AeatSyncNotificationDocumentV1(certificado_id=row.certificado_id))
+    return tuple(wanted.values())
+
+
+def _expedientes_capture(snapshot: PersistedExpedientesSnapshot | None) -> AeatSyncExpedientesCapture | None:
+    """Project the newest stored expedientes capture into its status count."""
+    if snapshot is None:
+        return None
+    return AeatSyncExpedientesCapture(captured_at=snapshot.captured_at, declaration_count=len(snapshot.declarations))
+
+
+def identity_check_availability(provider: AuthProviderKind | None) -> tuple[AeatSyncIdentityCheckV1, ...]:
+    """Say, per identity check, whether AEAT serves it to the profile's sign-in method.
+
+    A check the capture refuses before any browser starts is served as
+    unavailable with the reason that holds for the declared method, so a
+    frontend skips it instead of running it to a refusal.
+    """
+    checks: list[AeatSyncIdentityCheckV1] = []
+    for check in AeatSyncIdentityCheck:
+        reason = None
+        if VerifySurface(check.value) in UNSERVED_VERIFY_SURFACES:
+            reason = (
+                AeatSyncIdentityCheckUnavailability.NOT_SUPPORTED
+                if provider is AuthProviderKind.CERTIFICATE
+                else AeatSyncIdentityCheckUnavailability.CERTIFICATE_SIGN_IN_REQUIRED
+            )
+        checks.append(AeatSyncIdentityCheckV1(check=check, unavailable=reason))
+    return tuple(checks)
+
+
+def next_iva_wallet_target(
+    profile: TaxpayerProfile, *, today: date, operation: PinnedAuthorityOperation
+) -> AeatSyncIvaWalletTargetV1 | None:
+    """Name the next Modelo 303 declaration the profile has to file, the one a wallet read serves.
+
+    AEAT's wallet answers for one target declaration, and the reconciliation
+    the capture stores is kept for exactly that declaration's calculation, so
+    a run reads it for the declaration being prepared now: the profile's
+    Modelo 303 obligation, under the registry's filing schedules and windows,
+    whose window has not closed by ``today`` (a Madrid civil date), as the
+    deadline engine's :func:`next_deadline` picks it. The last period of a
+    year is filed in the next calendar year, so the year before ``today``'s
+    is read too; only years the registry supports are read. ``None`` when the
+    profile has no such obligation, for instance while a fact that selects
+    quarterly or monthly filing is unanswered.
+    """
+    modelo = form_for_role("iva.periodic")
+    engine = DeadlineEngine(authority=operation)
+    years = sorted(year for year in operation.supported_filing_years().years if today.year - 1 <= year <= today.year)
+    found: list[ModeloDeadline] = []
+    for year in years:
+        schedule = engine.compute(profile, year, today=today)
+        own = schedule.model_copy(
+            update={"obligations": tuple(item for item in schedule.obligations if str(item.modelo) == modelo)}
+        )
+        upcoming = next_deadline(own, today)
+        if upcoming is not None:
+            found.append(upcoming)
+    if not found:
+        return None
+    chosen = min(found, key=lambda item: (item.adjusted_closes_on, item.period.filing_year, item.period.registry_token))
+    return AeatSyncIvaWalletTargetV1(filing_year=chosen.period.filing_year, period=chosen.period.registry_token)
 
 
 def _mark_tax_id_missing(unreadable: dict[AeatSyncStatusArea, NamespacedId], tax_id: str | None) -> None:
@@ -270,6 +379,10 @@ def load_aeat_sync_status(
     notifications = guarded((AeatSyncStatusArea.NOTIFICATIONS,), ports.latest_notifications, None)
     if notifications is not None:
         _require_bucket(bucket_id, notifications.bucket_id)
+    held_documents = guarded((AeatSyncStatusArea.NOTIFICATIONS,), ports.held_notification_documents, None)
+    expedientes = guarded((AeatSyncStatusArea.EXPEDIENTES,), ports.latest_expedientes, None)
+    if expedientes is not None:
+        _require_bucket(bucket_id, expedientes.bucket_id)
     borrador_reading = guarded((AeatSyncStatusArea.BORRADOR_100,), ports.borrador_snapshots, None)
     borrador, borrador_refused = _split_borrador_reading(borrador_reading)
     _require_borrador_bucket(bucket_id, borrador, borrador_refused)
@@ -292,10 +405,20 @@ def load_aeat_sync_status(
         borrador_refused=_refused_snapshot_rows(borrador_refused),
         borrador_outdated=_outdated_borrador_count(borrador_reading),
         identity_checked_at=_latest_identity_check(identity),
+        expedientes=_expedientes_capture(expedientes),
         unreadable=unreadable,
         declares_source_reads=_source_read_declarations(operation),
     )
     years: tuple[FilingYear, ...] = tuple(sorted(operation.supported_filing_years().years))
+    provider = guarded((AeatSyncStatusArea.IDENTITY_CHECKS,), ports.auth_provider, None)
+    today = observed_at.astimezone(MADRID_TZ).date()
+
+    def wallet_target() -> AeatSyncIvaWalletTargetV1 | None:
+        try:
+            return next_iva_wallet_target(ports.taxpayer_profile(today), today=today, operation=operation)
+        except DeadlineError:
+            return None
+
     return AeatSyncStatusResultV1(
         bucket_id=bucket_id,
         status=read_aeat_sync_status(
@@ -303,6 +426,11 @@ def load_aeat_sync_status(
             sources=sources,
             filed_declaration_years=years,
             iva_wallet_years=years,
+            iva_wallet_target=guarded((AeatSyncStatusArea.IVA_WALLET,), wallet_target, None),
+            identity_checks=identity_check_availability(provider),
+            # A store that cannot say which documents are held serves none, so
+            # a document already in custody is never fetched again blind.
+            notification_documents=() if held_documents is None else _documents_to_bring(notifications, held_documents),
         ),
     )
 
@@ -384,6 +512,8 @@ __all__ = [
     "AeatSyncStatusResultV1",
     "build_aeat_sync_status_definition",
     "build_aeat_sync_status_registration",
+    "identity_check_availability",
     "load_aeat_sync_status",
+    "next_iva_wallet_target",
     "resolve_aeat_sync_status_access",
 ]

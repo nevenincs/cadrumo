@@ -1,7 +1,7 @@
 """Per-area AEAT sync staleness, judged through the real status reader.
 
 The expected days are written here independently of the constants under test:
-notifications 7, IVA wallet 30, and census, filed declarations and identity checks 90.
+notifications 7, IVA wallet 30, and census, filed declarations, expedientes and identity checks 90.
 An area is possibly stale once its last successful capture is STRICTLY older than its
 horizon, so each boundary is exercised from both sides.
 """
@@ -44,6 +44,7 @@ from ..workspace import (
 )
 from ..workspace_reader import (
     AeatSyncAreaAttempt,
+    AeatSyncExpedientesCapture,
     AeatSyncNotificationsCapture,
     AeatSyncStatusSources,
     read_aeat_sync_status,
@@ -65,6 +66,7 @@ _HORIZON_DAYS = {
     AeatSyncStatusArea.CENSUS: 90,
     AeatSyncStatusArea.FILED_DECLARATIONS: 90,
     AeatSyncStatusArea.IDENTITY_CHECKS: 90,
+    AeatSyncStatusArea.EXPEDIENTES: 90,
 }
 
 
@@ -118,6 +120,10 @@ def _sources_captured_at(area: AeatSyncStatusArea, captured_at: datetime) -> Aea
             return AeatSyncStatusSources(iva_wallet_captured_at=captured_at)
         case AeatSyncStatusArea.IDENTITY_CHECKS:
             return AeatSyncStatusSources(identity_checked_at=captured_at)
+        case AeatSyncStatusArea.EXPEDIENTES:
+            return AeatSyncStatusSources(
+                expedientes=AeatSyncExpedientesCapture(captured_at=captured_at, declaration_count=0)
+            )
         case AeatSyncStatusArea.BORRADOR_100:
             return AeatSyncStatusSources(borrador_imported_at=captured_at)
 
@@ -200,6 +206,7 @@ def test_horizons_differ_by_area_for_one_capture_age() -> None:
         AeatSyncStatusArea.NOTIFICATIONS: AeatSyncAreaState.POSSIBLY_STALE,
         AeatSyncStatusArea.IVA_WALLET: AeatSyncAreaState.CURRENT,
         AeatSyncStatusArea.FILED_DECLARATIONS: AeatSyncAreaState.CURRENT,
+        AeatSyncStatusArea.EXPEDIENTES: AeatSyncAreaState.NEVER_BROUGHT,
         AeatSyncStatusArea.BORRADOR_100: AeatSyncAreaState.NEVER_BROUGHT,
     }
 
@@ -213,6 +220,7 @@ def test_a_fresh_profile_has_every_area_never_brought_in_run_order() -> None:
         AeatSyncStatusArea.NOTIFICATIONS,
         AeatSyncStatusArea.IVA_WALLET,
         AeatSyncStatusArea.FILED_DECLARATIONS,
+        AeatSyncStatusArea.EXPEDIENTES,
         AeatSyncStatusArea.BORRADOR_100,
     ]
     assert {item.state for item in status.areas} == {AeatSyncAreaState.NEVER_BROUGHT}

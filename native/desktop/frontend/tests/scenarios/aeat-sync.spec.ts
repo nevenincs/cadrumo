@@ -180,7 +180,7 @@ async function expectNoCalls(target: Page, prefix: string) {
   expect(seen).toEqual([]);
 }
 
-test("the page names its six areas and their states from what is served", async ({
+test("the page names its seven areas and their states from what is served", async ({
   page: target,
 }) => {
   const page = await open(target, "aeat-sync");
@@ -188,6 +188,7 @@ test("the page names its six areas and their states from what is served", async 
   const states: Record<string, string> = {
     census: "current",
     filed: "possibly_stale",
+    expedientes: "current",
     notifications: "possibly_stale",
     vat: "never_brought",
     borrador: "unavailable",
@@ -207,6 +208,39 @@ test("the page names its six areas and their states from what is served", async 
   await expect(area(page, "filed")).toContainText(
     label("desktop.aeat_sync.count.filed_differing", { count: 1 }),
   );
+  await expect(area(page, "expedientes")).toContainText(
+    label("desktop.aeat_sync.count.expediente_declarations", { count: 14 }),
+  );
+});
+
+test("a read not offered for the sign-in method is shown as not available, never as a failure", async ({
+  page: target,
+}) => {
+  const page = await open(target, "aeat-sync-documents");
+  await bring(page);
+  await expect(results(page)).toBeVisible();
+  const identity = results(page).locator('[data-state="not_available"]', {
+    hasText: label("desktop.aeat_sync.part.nif_iva"),
+  });
+  await expect(identity).toContainText(
+    label("desktop.aeat_sync.results.reason.sign_in_method"),
+  );
+  await expect(
+    results(page).locator('[data-state="not_available"]', {
+      hasText: label("desktop.aeat_sync.part.wallet"),
+    }),
+  ).toContainText(label("desktop.aeat_sync.results.reason.no_period"));
+  await expect(
+    results(page).getByRole("button", {
+      name: label("desktop.aeat_sync.results.retry_named", {
+        name: label("desktop.aeat_sync.part.nif_iva"),
+      }),
+    }),
+  ).toHaveCount(0);
+  await expect(results(page)).toContainText(
+    label("desktop.aeat_sync.results.register_count.other", { count: 14 }),
+  );
+  await expectNoCalls(target, "aeatSyncRun.retry");
 });
 
 test("a card carries its name, and only the actions that apply", async ({
@@ -241,7 +275,9 @@ test("one action brings everything and each area can be updated on its own", asy
   await bring(page);
   await expect
     .poll(() => calls(target, "aeatSync.start"))
-    .toEqual(["aeatSync.start census,filed,notifications,vat,identity"]);
+    .toEqual([
+      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
+    ]);
   await done(page).click();
   await button(area(page, "notifications"), "desktop.aeat_sync.update_area", {
     area: label("desktop.aeat_sync.area.notifications.name"),
@@ -257,7 +293,7 @@ test("one action brings everything and each area can be updated on its own", asy
   await expect
     .poll(() => calls(target, "aeatSync.start"))
     .toEqual([
-      "aeatSync.start census,filed,notifications,vat,identity",
+      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
       "aeatSync.start notifications",
     ]);
 });
@@ -385,7 +421,9 @@ test("a missing secure browser is installed in the page and the update then goes
   }
   await expect
     .poll(() => calls(target, "aeatSync.start"))
-    .toEqual(["aeatSync.start census,filed,notifications,vat,identity"]);
+    .toEqual([
+      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
+    ]);
   await expect(results(page)).toBeVisible();
 });
 
@@ -458,7 +496,9 @@ test("waiting for the phone shows the approval and carries the update on once ap
   await target.evaluate(() => window.__scenarioAeatPhone?.approve());
   await expect
     .poll(() => calls(target, "aeatSync.start"))
-    .toEqual(["aeatSync.start census,filed,notifications,vat,identity"]);
+    .toEqual([
+      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
+    ]);
   await expect(phone).toHaveCount(0);
   await expect(results(page)).toBeVisible();
 });

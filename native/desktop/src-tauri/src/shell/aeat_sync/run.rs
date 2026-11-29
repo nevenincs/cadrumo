@@ -21,8 +21,16 @@ pub(crate) enum Step {
     /// One identity check of the profile's own tax number.
     Verify(&'static str),
     Notifications,
+    /// The document of one read notification the backend served as not yet
+    /// held, by its AEAT reference; the window only sees the item's address.
+    Document(String),
     /// The VAT balance carried forward over every year the backend serves.
     Vat,
+    /// The compensations AEAT holds pending for the declaration period the
+    /// backend serves as the wallet's target.
+    Wallet,
+    /// The declaration register over every filing year the backend serves.
+    Expedientes,
     /// Which forms AEAT holds filed, by year.
     Discover,
     /// The filed declarations of one year, for the forms discovered in it.
@@ -39,6 +47,9 @@ pub(crate) struct Settled {
     pub(crate) counts: Counts,
     /// For a discovery: the forms found, by year.
     pub(crate) discovered: Option<BTreeMap<u16, BTreeSet<String>>>,
+    /// For the notifications list: the documents of read notifications the
+    /// backend serves as not yet held.
+    pub(crate) documents: Option<Vec<String>>,
     /// For the census: its comparison waits for the person.
     pub(crate) review_pending: bool,
     /// Its AEAT session ended: the run pauses at it, whatever its outcome.
@@ -61,8 +72,22 @@ pub(crate) enum ItemState {
     Brought,
     NothingFound,
     Failed,
+    NotAvailable,
     Unknown,
     NotStarted,
+}
+
+/// Which part of an area with several kinds of item an item reads, so the
+/// window can name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Part {
+    NifIva,
+    Tgvi,
+    List,
+    Document,
+    History,
+    Wallet,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -88,6 +113,7 @@ pub(crate) enum RunState {
 pub(crate) struct Item {
     pub(crate) id: u32,
     pub(crate) year: Option<u16>,
+    pub(crate) part: Option<Part>,
     pub(crate) step: Step,
     pub(crate) state: ItemState,
     pub(crate) reason: Option<Reason>,
@@ -110,6 +136,9 @@ impl Item {
             ItemState::Brought => Outcome::Brought,
             ItemState::NothingFound => Outcome::NothingFound,
             ItemState::Failed => Outcome::Failed(self.reason.unwrap_or(Reason::Other)),
+            ItemState::NotAvailable => {
+                Outcome::NotAvailable(self.reason.unwrap_or(Reason::Unavailable))
+            }
             ItemState::Unknown => Outcome::Unknown,
             ItemState::Waiting | ItemState::Running | ItemState::NotStarted => return None,
         })
@@ -144,11 +173,12 @@ impl AreaRun {
     }
 }
 
-/// The window's view of one item: its address, year, state and reason.
+/// The window's view of one item: its address, year or part, state and reason.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct ItemView {
     pub(crate) item: u32,
     pub(crate) year: Option<u16>,
+    pub(crate) part: Option<Part>,
     pub(crate) state: ItemState,
     pub(crate) reason: Option<Reason>,
 }
@@ -197,20 +227,27 @@ impl Run {
             next_id: 0,
         };
         for &area in &plan.areas {
-            let steps: Vec<(Step, bool)> = match area {
-                Area::Census => vec![(Step::Census, false)],
-                Area::Identity => area
-                    .definitions()
-                    .iter()
-                    .map(|id| (Step::Verify(id), false))
-                    .collect(),
-                Area::Notifications => vec![(Step::Notifications, false)],
-                Area::Vat => vec![(Step::Vat, false)],
-                Area::Filed => vec![(Step::Discover, true)],
+            let steps: Vec<(Step, Option<Part>, bool)> = match area {
+                Area::Census => vec![(Step::Census, None, false)],
+                Area::Identity => vec![
+                    (Step::Verify("live.verify.nif-iva"), Some(Part::NifIva), false),
+                    (Step::Verify("live.verify.tgvi"), Some(Part::Tgvi), false),
+                ],
+                Area::Notifications => vec![(Step::Notifications, Some(Part::List), false)],
+                Area::Vat => vec![
+                    (Step::Vat, Some(Part::History), false),
+                    (Step::Wallet, Some(Part::Wallet), false),
+                ],
+                Area::Filed => vec![(Step::Discover, None, true)],
+                Area::Expedientes => vec![(Step::Expedientes, None, false)],
             };
             let items = steps
                 .into_iter()
-                .map(|(step, hidden)| run.item(None, step, ItemState::Waiting, hidden))
+                .map(|(step, part, hidden)| {
+                    let mut item = run.item(None, step, ItemState::Waiting, hidden);
+                    item.part = part;
+                    item
+                })
                 .collect();
             run.areas.push(AreaRun { area, items });
         }
@@ -222,6 +259,7 @@ impl Run {
         Item {
             id,
             year,
+            part: None,
             step,
             state,
             reason: None,
@@ -249,6 +287,7 @@ impl Run {
                         .map(|item| ItemView {
                             item: item.id,
                             year: item.year,
+                            part: item.part,
                             state: item.state,
                             reason: item.reason,
                         })
@@ -319,9 +358,12 @@ impl Run {
 
     /// Records how item `id` settled. An ended AEAT session pauses the run at
     /// that item, whatever its outcome; a discovery is replaced by one item
-    /// per year it found.
+    /// per year it found, and a notifications list that settled is followed
+    /// by one item per document served to bring that the area does not
+    /// already hold an item for.
     pub(crate) fn settle(&mut self, id: u32, settled: Settled) {
         let mut fresh: Option<(usize, Parts)> = None;
+        let mut documents: Option<(usize, Vec<String>)> = None;
         let Some((index, item)) = self.areas.iter_mut().enumerate().find_map(|(index, area)| {
             area.items
                 .iter_mut()
@@ -337,9 +379,15 @@ impl Run {
             outcome,
             counts,
             discovered,
+            documents: served,
             review_pending,
             session_ended,
         } = settled;
+        if let (Step::Notifications, Outcome::Brought | Outcome::NothingFound, Some(served)) =
+            (&item.step, outcome, served)
+        {
+            documents = Some((index, served));
+        }
         // An ended session pauses the run whatever the item kept: an item that
         // kept nothing is read again on resume, and an unknown one never is.
         let pause = session_ended || outcome == Outcome::Failed(Reason::SessionEnded);
@@ -359,6 +407,7 @@ impl Run {
                     Outcome::Brought => (ItemState::Brought, None),
                     Outcome::NothingFound => (ItemState::NothingFound, None),
                     Outcome::Failed(reason) => (ItemState::Failed, Some(reason)),
+                    Outcome::NotAvailable(reason) => (ItemState::NotAvailable, Some(reason)),
                     Outcome::Unknown => (ItemState::Unknown, None),
                 };
                 item.state = state;
@@ -388,6 +437,22 @@ impl Run {
                 }
             }
             self.areas[index].items = items;
+        }
+        if let Some((index, served)) = documents {
+            let state = if self.state == RunState::Running {
+                ItemState::Waiting
+            } else {
+                ItemState::NotStarted
+            };
+            for certificado in served {
+                let step = Step::Document(certificado);
+                let held = self.areas[index].items.iter().any(|item| item.step == step);
+                if !held {
+                    let mut item = self.item(None, step, state, false);
+                    item.part = Some(Part::Document);
+                    self.areas[index].items.push(item);
+                }
+            }
         }
     }
 

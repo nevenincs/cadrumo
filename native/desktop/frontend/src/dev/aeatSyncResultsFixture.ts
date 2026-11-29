@@ -46,7 +46,9 @@ function summary(
     new_count: 0,
     changed_count: 0,
     failed: [],
+    not_available: [],
     review_pending: false,
+    register_count: area === "expedientes" ? 14 : null,
     ...patch,
   };
 }
@@ -213,13 +215,34 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
             new_count: 2,
             changed_count: 1,
             failed: [
-              { part: 2, year: DEMO_BORRADOR_YEARS[2]!, reason: "unavailable" },
+              {
+                part: 2,
+                year: DEMO_BORRADOR_YEARS[2]!,
+                kind: null,
+                reason: "unavailable",
+              },
             ],
           }),
           summary("notifications", { new_count: 2 }),
-          summary("vat", { outcome: "nothing_found" }),
+          summary("expedientes", {}),
+          summary("vat", {
+            outcome: "nothing_found",
+            not_available: [
+              { part: 7, year: null, kind: "wallet", reason: "no_period" },
+            ],
+          }),
           summary("borrador", { outcome: "nothing_found", at: null }),
-          summary("identity", { new_count: 1 }),
+          summary("identity", {
+            new_count: 1,
+            not_available: [
+              {
+                part: 4,
+                year: null,
+                kind: "nif_iva",
+                reason: "sign_in_method",
+              },
+            ],
+          }),
         ],
         filed,
         notifications,
@@ -261,7 +284,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
         areas: [
           summary("census", {
             outcome: "failed",
-            failed: [{ part: 0, year: null, reason: "no_access" }],
+            failed: [{ part: 0, year: null, kind: null, reason: "no_access" }],
           }),
           summary("filed", {
             outcome: "failed",
@@ -270,26 +293,46 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
               {
                 part: 1,
                 year: DEMO_BORRADOR_YEARS[0]!,
+                kind: null,
                 reason: "session_ended",
               },
-              { part: 2, year: DEMO_BORRADOR_YEARS[1]!, reason: "refused" },
-              { part: 3, year: DEMO_BORRADOR_YEARS[2]!, reason: "other" },
+              {
+                part: 2,
+                year: DEMO_BORRADOR_YEARS[1]!,
+                kind: null,
+                reason: "refused",
+              },
+              {
+                part: 3,
+                year: DEMO_BORRADOR_YEARS[2]!,
+                kind: null,
+                reason: "other",
+              },
             ],
           }),
           summary("notifications", {
             outcome: "failed",
-            failed: [{ part: 0, year: null, reason: "unavailable" }],
+            failed: [
+              { part: 0, year: null, kind: null, reason: "unavailable" },
+            ],
           }),
           summary("vat", {
             outcome: "failed",
             failed: [
-              { part: 0, year: DEMO_BORRADOR_YEARS[0]!, reason: "other" },
+              {
+                part: 0,
+                year: DEMO_BORRADOR_YEARS[0]!,
+                kind: null,
+                reason: "other",
+              },
             ],
           }),
           summary("borrador", { outcome: "nothing_found", at: null }),
           summary("identity", {
             outcome: "failed",
-            failed: [{ part: 0, year: null, reason: "session_ended" }],
+            failed: [
+              { part: 0, year: null, kind: null, reason: "session_ended" },
+            ],
           }),
         ],
         filed: filed.filter((row) => row.match === "matched"),

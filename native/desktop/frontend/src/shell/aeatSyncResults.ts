@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AeatSyncAreaId, AeatSyncOutcome } from "./aeatSync";
+import type { AeatSyncRunPart } from "./aeatSyncRun";
 
 // What the AEAT data window shows after data was read from AEAT: a summary
 // for each kind of data, the filed declarations set against the profile's own
@@ -9,7 +10,13 @@ import type { AeatSyncAreaId, AeatSyncOutcome } from "./aeatSync";
 
 /** Why a read did not complete, in the closed set the host classifies. */
 export type AeatSyncReason =
-  "session_ended" | "no_access" | "unavailable" | "refused" | "other";
+  | "session_ended"
+  | "no_access"
+  | "unavailable"
+  | "refused"
+  | "other"
+  | "sign_in_method"
+  | "no_period";
 
 /** One part of a read that failed: the year of filed declarations, where
  * the part is one year. */
@@ -17,6 +24,8 @@ export type AeatSyncFailedPart = {
   /** The retry's address for this part. */
   part: number;
   year: number | null;
+  /** The kind of part, where the area's parts are not years. */
+  kind: AeatSyncRunPart | null;
   reason: AeatSyncReason;
 };
 
@@ -31,8 +40,13 @@ export type AeatSyncResult = {
   /** Entries that differ from what the profile held. */
   changed_count: number;
   failed: AeatSyncFailedPart[];
+  /** Parts the backend served as not available, so none was asked of AEAT. */
+  not_available: AeatSyncFailedPart[];
   /** Census only: a comparison with the profile waits for the person. */
   review_pending: boolean;
+  /** Declaration register only: how many declarations its latest read
+   * lists; null elsewhere or before any read. */
+  register_count: number | null;
 };
 
 /** How a filed declaration at AEAT stands against the profile's own record. */

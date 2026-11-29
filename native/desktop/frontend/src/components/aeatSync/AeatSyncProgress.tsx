@@ -103,11 +103,12 @@ function ItemLine({ t, item }: { t: Translate; item: AeatSyncRunItem }) {
       <Standing icon={<Icon name={OUTCOME_ICONS[outcome]} />}>
         {t(`${KEY}outcome.${outcome}`)}
       </Standing>
-      {item.state === "failed" && item.reason && (
-        <p className="pl-6 text-sm text-muted-foreground">
-          {t(`${KEY}reason.${item.reason}`)}
-        </p>
-      )}
+      {(item.state === "failed" || item.state === "not_available") &&
+        item.reason && (
+          <p className="pl-6 text-sm text-muted-foreground">
+            {t(`${KEY}reason.${item.reason}`)}
+          </p>
+        )}
     </div>
   );
 }
@@ -193,8 +194,9 @@ function AreaRow({
               className="flex flex-col gap-2 px-3 py-2"
             >
               <div className="flex items-start gap-2">
-                <span className="w-12 shrink-0 text-sm font-medium tabular-nums text-foreground">
-                  {item.year}
+                <span className="min-w-12 shrink-0 text-sm font-medium tabular-nums text-foreground">
+                  {item.year ??
+                    (item.part && t(`desktop.aeat_sync.part.${item.part}`))}
                 </span>
                 <span className="min-w-0 flex-1">
                   <ItemLine t={t} item={item} />

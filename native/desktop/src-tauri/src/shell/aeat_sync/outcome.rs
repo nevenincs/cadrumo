@@ -30,6 +30,11 @@ pub(crate) enum Reason {
     Unavailable,
     Refused,
     Other,
+    /// The backend serves the read as not offered for the profile's sign-in
+    /// method.
+    SignInMethod,
+    /// The backend serves no declaration period for the read to target.
+    NoPeriod,
 }
 
 /// How an item settled.
@@ -38,6 +43,9 @@ pub(crate) enum Outcome {
     Brought,
     NothingFound,
     Failed(Reason),
+    /// The backend served the read as not available now, so nothing was
+    /// asked of AEAT. Never resumed or retried.
+    NotAvailable(Reason),
     /// Not observed: it may have been brought. Never retried by the host.
     #[default]
     Unknown,
@@ -206,6 +214,65 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
             Some(_) => (Outcome::Brought, Counts::default()),
             None => unknown,
         },
+        "live.iva-wallet.capture" | "live.notifications.document.history" => {
+            let key = if definition == "live.iva-wallet.capture" {
+                "row_count"
+            } else {
+                "count"
+            };
+            match count(&document[key]) {
+                Some(rows) => (found(rows > 0), Counts::default()),
+                None => unknown,
+            }
+        }
+        "live.expedientes.capture.bulk" => {
+            // A register read keeps a fresh snapshot of every declaration it
+            // lists: the result names how many are listed, not which are new.
+            let (Some(_), Some(declarations), Some(failed)) = (
+                count(&document["captured_snapshot_count"]),
+                count(&document["declaration_count"]),
+                count(&document["failed_count"]),
+            ) else {
+                return unknown;
+            };
+            let outcome = if failed > 0 {
+                Outcome::Failed(Reason::Other)
+            } else {
+                found(declarations > 0)
+            };
+            (outcome, Counts::default())
+        }
+        "live.expedientes.latest" => match &document["snapshot_id"] {
+            Value::Null if document["bucket_id"].is_string() => {
+                (Outcome::NothingFound, Counts::default())
+            }
+            Value::String(_) => (found(count(&document["declaration_count"]).unwrap_or(0) > 0), Counts::default()),
+            _ => unknown,
+        },
+        "live.expedientes.show" => match document["snapshot_id"].as_str() {
+            Some(_) => (Outcome::Brought, Counts::default()),
+            None => unknown,
+        },
+        "live.notifications.document.capture" => {
+            // A document already in custody is found, not new.
+            match (
+                document["attachment_id"].as_str(),
+                document["already_in_custody"].as_bool(),
+            ) {
+                (Some(_), Some(held)) => (
+                    Outcome::Brought,
+                    Counts {
+                        new: u64::from(!held),
+                        changed: 0,
+                    },
+                ),
+                _ => unknown,
+            }
+        }
+        "live.notifications.document.view" => match document["attachment_id"].as_str() {
+            Some(_) => (Outcome::Brought, Counts::default()),
+            None => unknown,
+        },
         "live.filed-discover" => match discovered(document) {
             Some(pairs) => (found(!pairs.is_empty()), Counts::default()),
             None => unknown,
@@ -236,19 +303,22 @@ impl Outcome {
             Self::Brought => "brought",
             Self::NothingFound => "nothing_found",
             Self::Failed(_) => "failed",
+            Self::NotAvailable(_) => "not_available",
             Self::Unknown => "unknown",
         }
     }
 }
 
 /// The worst of an area's outcomes: unknown outranks a failure, a failure
-/// anything brought, and something brought nothing found.
+/// anything brought, something brought nothing found, and nothing found a
+/// read that was not available to ask.
 pub(crate) fn worst(outcomes: impl IntoIterator<Item = Outcome>) -> Option<Outcome> {
     let rank = |outcome: &Outcome| match outcome {
-        Outcome::NothingFound => 0,
-        Outcome::Brought => 1,
-        Outcome::Failed(_) => 2,
-        Outcome::Unknown => 3,
+        Outcome::NotAvailable(_) => 0,
+        Outcome::NothingFound => 1,
+        Outcome::Brought => 2,
+        Outcome::Failed(_) => 3,
+        Outcome::Unknown => 4,
     };
     outcomes.into_iter().max_by_key(rank)
 }

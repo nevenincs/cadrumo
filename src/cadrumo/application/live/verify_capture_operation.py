@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -60,6 +60,13 @@ if TYPE_CHECKING:
 VERIFY_NIF_IVA_CAPTURE_DEFINITION_ID = "live.verify.nif-iva"
 VERIFY_TGVI_CAPTURE_DEFINITION_ID = "live.verify.tgvi"
 _PHASES = ("live-verify.preflight", "live-verify.acquire", "live-verify.persist", "live-verify.result")
+UNSERVED_VERIFY_SURFACES: Final = frozenset({VerifySurface.NIF_IVA})
+"""Checks refused before any browser starts.
+
+AEAT serves its intra-community operator lookup only to certificate logins, and
+Cadrumo has no certificate route for it. The AEAT sync status serves these as
+unavailable so no frontend runs them to a refusal.
+"""
 
 
 class VerifyLiveObservation(BaseModel):
@@ -181,7 +188,7 @@ class VerifyCaptureExecutor:
         payload = request.payload
         bucket_id = str(payload.profile_id)
         self._require_profile_binding(request, context, bucket_id)
-        if self._surface is VerifySurface.NIF_IVA:
+        if self._surface in UNSERVED_VERIFY_SURFACES:
             raise LiveNifIvaCertificateRequiredError()
 
         await context.events.phase(_PHASES[0])
@@ -301,6 +308,7 @@ def build_verify_capture_registration(definition: OperationDefinition) -> Operat
 
 
 __all__ = [
+    "UNSERVED_VERIFY_SURFACES",
     "VERIFY_NIF_IVA_CAPTURE_DEFINITION_ID",
     "VERIFY_TGVI_CAPTURE_DEFINITION_ID",
     "VerifyCapturePublicResultV1",

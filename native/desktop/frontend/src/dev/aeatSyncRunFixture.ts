@@ -2,6 +2,7 @@ import type {
   AeatSyncAreaOutcome,
   AeatSyncItemState,
   AeatSyncRunArea,
+  AeatSyncRunPart,
   AeatSyncRunPort,
   AeatSyncRunSnapshot,
   AeatSyncRunState,
@@ -39,15 +40,27 @@ export type AeatSyncRunMode =
   /** The AEAT session ended partway. */
   | "paused"
   /** Done, and everything was brought. */
-  | "done";
+  | "done"
+  /** Done: read notifications' documents brought, and the reads the
+   * backend served as not available skipped. */
+  | "documents_and_skipped";
 
 let next = 1;
 function part(
   state: AeatSyncItemState,
   year: number | null = null,
   reason: AeatSyncReason | null = null,
+  kind: AeatSyncRunPart | null = null,
 ) {
-  return { item: next++, year, state, reason };
+  return { item: next++, year, part: kind, state, reason };
+}
+
+function named(
+  kind: AeatSyncRunPart,
+  state: AeatSyncItemState,
+  reason: AeatSyncReason | null = null,
+) {
+  return part(state, null, reason, kind);
 }
 
 function area(
@@ -62,6 +75,7 @@ function area(
  * parts. The demo stands in for the host's own judgement. */
 function served(snapshot: AeatSyncRunSnapshot): AeatSyncRunSnapshot {
   const rank: AeatSyncAreaOutcome[] = [
+    "not_available",
     "nothing_found",
     "brought",
     "failed",
@@ -170,6 +184,26 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("notifications", "finished", [part("brought")]),
         area("vat", "finished", [part("brought")]),
         area("filed", "finished", years("brought", "brought", "brought")),
+        area("expedientes", "finished", [part("brought")]),
+      ]);
+    case "documents_and_skipped":
+      return settled("done", [
+        area("census", "finished", [part("brought")]),
+        area("identity", "finished", [
+          named("nif_iva", "not_available", "sign_in_method"),
+          named("tgvi", "brought"),
+        ]),
+        area("notifications", "finished", [
+          named("list", "brought"),
+          named("document", "brought"),
+          named("document", "brought"),
+        ]),
+        area("vat", "finished", [
+          named("history", "brought"),
+          named("wallet", "not_available", "no_period"),
+        ]),
+        area("filed", "finished", years("brought", "brought")),
+        area("expedientes", "finished", [part("brought")]),
       ]);
   }
 }

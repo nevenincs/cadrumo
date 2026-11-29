@@ -21,7 +21,7 @@ use super::user_profile::{Cue, ProfileHost, censo};
 use crate::agent::person::{HeldPerson, PersonEvent};
 use admitted::{Area, RowAction, admitted};
 use outcome::{Counts, Outcome, Reason};
-use run::{Run, Settled, Snapshot, Step};
+use run::{Part, Run, Settled, Snapshot, Step};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -342,11 +342,138 @@ impl RelayDriver {
 
     /// The years the backend serves for an area, from the status read.
     async fn served_years(&self, key: &str) -> Option<Vec<u16>> {
-        let status = read_status(&self.host, &self.person, &self.profile)
-            .await
-            .ok()?;
-        served_years(&status, key)
+        served_years(&self.status().await?, key)
     }
+
+    async fn status(&self) -> Option<Value> {
+        read_status(&self.host, &self.person, &self.profile)
+            .await
+            .ok()
+    }
+
+    /// An identity check the backend serves as not offered for the sign-in
+    /// method is not asked of AEAT.
+    async fn verify(&self, definition: &'static str) -> Settled {
+        let Some(status) = self.status().await else {
+            return Settled::of(Outcome::Failed(Reason::Unavailable));
+        };
+        match check_unavailable(&status, definition) {
+            Some(false) => {
+                self.capture(definition, json!({ "profile_id": self.profile }))
+                    .await
+                    .0
+            }
+            Some(true) => Settled::of(Outcome::NotAvailable(Reason::SignInMethod)),
+            None => Settled::of(Outcome::Failed(Reason::Unavailable)),
+        }
+    }
+
+    /// The notifications list, then the documents the backend serves as
+    /// still to bring for the read notifications it holds.
+    async fn notifications(&self) -> Settled {
+        let payload = json!({ "profile_id": self.profile });
+        let (mut settled, _) = self.capture("live.notifications.capture", payload).await;
+        if matches!(settled.outcome, Outcome::Brought | Outcome::NothingFound) {
+            settled.documents = self.status().await.as_ref().and_then(documents_to_bring);
+        }
+        settled
+    }
+
+    async fn document(&self, certificado: String) -> Settled {
+        let payload = json!({"profile_id": self.profile, "certificado_id": certificado});
+        self.capture("live.notifications.document.capture", payload)
+            .await
+            .0
+    }
+
+    /// The wallet for the declaration period the backend serves; with none
+    /// served there is nothing to ask AEAT for.
+    async fn wallet(&self) -> Settled {
+        let Some(status) = self.status().await else {
+            return Settled::of(Outcome::Failed(Reason::Unavailable));
+        };
+        match wallet_target(&status) {
+            Some(Some((year, period))) => {
+                let payload = json!({"profile_id": self.profile, "target_year": year,
+                    "target_period": period});
+                self.capture("live.iva-wallet.capture", payload).await.0
+            }
+            Some(None) => Settled::of(Outcome::NotAvailable(Reason::NoPeriod)),
+            None => Settled::of(Outcome::Failed(Reason::Unavailable)),
+        }
+    }
+
+    /// The declaration register over the filing years the backend serves,
+    /// for every form the registry knows.
+    async fn expedientes(&self) -> Settled {
+        let Some(years) = self.served_years("filed_declaration_years").await else {
+            return Settled::of(Outcome::Failed(Reason::Unavailable));
+        };
+        let (Some(from), Some(to)) = (years.iter().min(), years.iter().max()) else {
+            return Settled::of(Outcome::NothingFound);
+        };
+        let payload = json!({"profile_id": self.profile, "year_from": from, "year_to": to});
+        self.capture("live.expedientes.capture.bulk", payload)
+            .await
+            .0
+    }
+}
+
+/// The backend's name for the identity check an admitted definition asks.
+fn check_name(definition: &str) -> Option<&'static str> {
+    Some(match definition {
+        "live.verify.nif-iva" => "nif_iva",
+        "live.verify.tgvi" => "tgvi",
+        _ => return None,
+    })
+}
+
+/// Whether the status read serves the check `definition` asks as not
+/// available for the sign-in method; none where it does not read as one.
+fn check_unavailable(status: &Value, definition: &str) -> Option<bool> {
+    let name = check_name(definition)?;
+    let check = status["status"]["identity_checks"]
+        .as_array()?
+        .iter()
+        .find(|check| check["check"] == name)?;
+    match &check["unavailable"] {
+        Value::Null => Some(false),
+        Value::String(_) => Some(true),
+        _ => None,
+    }
+}
+
+/// The declaration the status read serves as the wallet's target: none
+/// inside where it serves none, and none at all where it does not read.
+fn wallet_target(status: &Value) -> Option<Option<(u16, String)>> {
+    let target = &status["status"]["iva_wallet_target"];
+    if target.is_null() {
+        return status["status"].is_object().then_some(None);
+    }
+    let year = u16::try_from(target["filing_year"].as_u64()?).ok()?;
+    let period = target["period"]
+        .as_str()
+        .filter(|p| (1..=4).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))?;
+    Some(Some((year, period.to_owned())))
+}
+
+/// The AEAT references of the read notifications whose document the status
+/// read serves as still to bring; none where it does not read as a bounded
+/// list of references.
+fn documents_to_bring(status: &Value) -> Option<Vec<String>> {
+    let served = status["status"]["notification_documents"].as_array()?;
+    if served.len() > NOTIFICATION_LIMIT {
+        return None;
+    }
+    served
+        .iter()
+        .map(|entry| {
+            entry["certificado_id"]
+                .as_str()
+                .filter(|id| (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric()))
+                .map(str::to_owned)
+        })
+        .collect()
 }
 
 /// The years `key` of a status read lists; none where it does not read as a
@@ -403,9 +530,12 @@ impl run::Driver for RelayDriver {
         let profile = json!({ "profile_id": self.profile });
         match step {
             Step::Census => self.census().await,
-            Step::Verify(definition) => self.capture(definition, profile).await.0,
-            Step::Notifications => self.capture("live.notifications.capture", profile).await.0,
+            Step::Verify(definition) => self.verify(definition).await,
+            Step::Notifications => self.notifications().await,
+            Step::Document(certificado) => self.document(certificado).await,
             Step::Vat => self.vat().await,
+            Step::Wallet => self.wallet().await,
+            Step::Expedientes => self.expedientes().await,
             Step::Discover => {
                 let (mut settled, document) = self.capture("live.filed-discover", profile).await;
                 settled.discovered = document.as_ref().and_then(outcome::discovered);
@@ -484,6 +614,7 @@ fn window_area(area: &str) -> Option<&'static str> {
         "notifications" => "notifications",
         "iva_wallet" => "vat",
         "filed_declarations" => "filed",
+        "expedientes" => "expedientes",
         "borrador_100" => "borrador",
         _ => return None,
     })
@@ -532,6 +663,12 @@ fn status_reply(profile: &str, result: &Value) -> Result<Status> {
                 counts.push(CountValue {
                     kind: "unread_notifications",
                     value: unread,
+                });
+            }
+            if let Some(declarations) = entry["expediente_declaration_count"].as_u64() {
+                counts.push(CountValue {
+                    kind: "expediente_declarations",
+                    value: declarations,
                 });
             }
             let refused = entry["refused_snapshots"].as_array().map_or(0, Vec::len);
@@ -871,6 +1008,8 @@ pub async fn aeat_sync_resume(host: State<'_, Arc<ProfileHost>>, profile: String
 struct FailedPart {
     part: u32,
     year: Option<u16>,
+    #[serde(rename = "kind")]
+    part_kind: Option<Part>,
     reason: Reason,
 }
 /// What the run brought for one area.
@@ -882,7 +1021,12 @@ struct AreaResult {
     new_count: u64,
     changed_count: u64,
     failed: Vec<FailedPart>,
+    /// Parts the backend served as not available to ask, so none was asked.
+    not_available: Vec<FailedPart>,
     review_pending: bool,
+    /// Declaration register only: how many declarations the latest register
+    /// read lists, as the status read served it.
+    register_count: Option<u64>,
 }
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Results {
@@ -1064,6 +1208,21 @@ fn filed_rows(result: &Value) -> Result<Vec<FiledRow>> {
     }
 }
 
+/// The settled parts whose outcome `pick` reads a reason from.
+fn parts(settled: &[(&run::Item, Outcome)], pick: impl Fn(Outcome) -> Option<Reason>) -> Vec<FailedPart> {
+    settled
+        .iter()
+        .filter_map(|(item, outcome)| {
+            pick(*outcome).map(|reason| FailedPart {
+                part: item.id,
+                year: item.year,
+                part_kind: item.part,
+                reason,
+            })
+        })
+        .collect()
+}
+
 /// The run's settled areas, each at the instant the status read last saw it
 /// brought, beside the served filed rows and Borrador years.
 fn results_reply(run: Option<&Run>, status: Status, filed: Vec<FiledRow>) -> Results {
@@ -1085,11 +1244,15 @@ fn results_reply(run: Option<&Run>, status: Status, filed: Vec<FiledRow>) -> Res
                 .filter_map(|item| item.outcome().map(|o| (item, o)))
                 .collect();
             let name = serde_json::to_value(area.area).ok()?;
-            let at = status
-                .areas
-                .iter()
-                .find(|entry| name == entry.area)
-                .and_then(|entry| entry.captured_at.clone());
+            let entry = status.areas.iter().find(|entry| name == entry.area);
+            let at = entry.and_then(|entry| entry.captured_at.clone());
+            let register_count = entry.and_then(|entry| {
+                entry
+                    .counts
+                    .iter()
+                    .find(|count| count.kind == "expediente_declarations")
+                    .map(|count| count.value)
+            });
             let total = settled
                 .iter()
                 .fold(Counts::default(), |sum, (item, _)| Counts {
@@ -1102,18 +1265,16 @@ fn results_reply(run: Option<&Run>, status: Status, filed: Vec<FiledRow>) -> Res
                 at,
                 new_count: total.new,
                 changed_count: total.changed,
-                failed: settled
-                    .iter()
-                    .filter_map(|(item, outcome)| match outcome {
-                        Outcome::Failed(reason) => Some(FailedPart {
-                            part: item.id,
-                            year: item.year,
-                            reason: *reason,
-                        }),
-                        _ => None,
-                    })
-                    .collect(),
+                failed: parts(&settled, |outcome| match outcome {
+                    Outcome::Failed(reason) => Some(reason),
+                    _ => None,
+                }),
+                not_available: parts(&settled, |outcome| match outcome {
+                    Outcome::NotAvailable(reason) => Some(reason),
+                    _ => None,
+                }),
                 review_pending: settled.iter().any(|(item, _)| item.review_pending),
+                register_count,
             })
         })
         .collect();
