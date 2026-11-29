@@ -61,12 +61,16 @@ class AuthReadResult(BaseModel):
     status: AuthStatusResult | None = None
     test: AuthTestResult | None = None
     sync_readiness: AuthSyncReadiness | None = None
+    aeat_session_valid: bool | None = None
+    """Whether the profile holds a live persisted AEAT session, read locally; only a setup read carries it."""
     diagnostics_list: AuthDiagnosticListReport | None = None
     diagnostics_view: AuthDiagnosticDetail | None = None
     diagnostic_found: bool | None = None
 
     @model_validator(mode="after")
     def _one_result(self) -> AuthReadResult:
+        if (self.aeat_session_valid is not None) != (self.kind == "setup"):
+            raise ValueError("the local AEAT session fact belongs only to a setup read")
         fields = {
             "status": self.status,
             "test": self.test,
@@ -189,6 +193,7 @@ class AuthReadProjection(BaseModel):
     status: AuthStatusSnapshot | None = None
     test: AuthTestSnapshot | None = None
     sync_readiness: AuthSyncReadiness | None = None
+    aeat_session_valid: bool | None = None
     setup: AuthSetupHandoff | None = None
     diagnostics_rows: tuple[AuthDiagnosticSummarySnapshot, ...] | None = None
     diagnostics_view: AuthDiagnosticDetailSnapshot | None = None
@@ -202,6 +207,7 @@ class AuthReadProjection(BaseModel):
             status=self.status.to_status() if self.status else None,
             test=self.test.to_test() if self.test else None,
             sync_readiness=self.sync_readiness,
+            aeat_session_valid=self.aeat_session_valid,
             diagnostics_list=(
                 AuthDiagnosticListReport(
                     row_count=len(self.diagnostics_rows),

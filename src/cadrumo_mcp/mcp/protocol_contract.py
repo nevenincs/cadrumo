@@ -118,6 +118,20 @@ PERSON_ACT_REMEDY: Final = (
 )
 """What a call refused as the person's own act tells the agent to do."""
 
+AEAT_ACCESS_SETUP_REMEDY: Final = (
+    "The profile's AEAT access is not complete. Ask the person to complete it in Cadrumo's access editor, at "
+    "the setup's url; the missing list names what it lacks. Entering a password, a numero de soporte or a "
+    "certificate passphrase is the person's act, and you never ask for one"
+)
+"""What a setup handoff whose next step is ``configure_access`` tells the agent to do."""
+
+AEAT_SIGN_IN_REMEDY: Final = (
+    "The profile's AEAT access is complete but it holds no valid AEAT session. You may start the AEAT sign-in "
+    "with the person's configured method by running next_call; a Cl@ve Movil sign-in waits for the person's "
+    "approval on their phone"
+)
+"""What a setup handoff whose next step is ``sign_in`` tells the agent to do."""
+
 PERSON_ACT_DENIAL_CODES: Final = frozenset(
     {AccessDenialCode.PERSON_ACT_REQUIRED.value, AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value}
 )
