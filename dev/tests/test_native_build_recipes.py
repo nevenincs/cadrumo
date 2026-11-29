@@ -179,7 +179,8 @@ def test_each_recipe_configures_the_host_preset_then_builds_its_target(recipe: s
     # Configure runs on every entry, so a binary directory first configured elsewhere is moved onto this
     # preset. Toolchain validation and authority currency checks happen inside CMake.
     assert len(lines) == 2, lines
-    assert lines[0] == f"cmake --preset {selected}"
+    # The plain configure also drops any stage refresh request a failed refresh configure left cached.
+    assert lines[0] == f"cmake --preset {selected} -UCADRUMO_STAGE_REFRESH"
     build = _BUILD_LINE.fullmatch(lines[1])
     assert build is not None, lines[1]
     assert build.group("target") == _CHAIN[recipe]
@@ -271,7 +272,7 @@ def test_the_standalone_builder_recipe_only_validates_the_existing_toolchain() -
     assert status == 0, output
     lines = _commands(output)
     assert lines == [
-        "cmake --preset windows-x64",
+        "cmake --preset windows-x64 -UCADRUMO_STAGE_REFRESH",
         "cmake --build --preset release --target setup-native-builder",
     ]
     assert not any("uv " in line or "UV_PROJECT_ENVIRONMENT" in line for line in lines)

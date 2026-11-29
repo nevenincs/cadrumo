@@ -57,6 +57,8 @@ Desktop targets can also be built directly once configured: `cmake --build --pre
 - The window projections are not seeded. The production bundle is still built from current sources and passes the product-boundary check; its type check covers the product sources alone (the modules the product pages load, without the `@fixtures` alias). `just check-frontend` remains the full check.
 - No installer, services kit, delivery check, ZIP or verification runs. In the refreshed tree those targets fail at once naming the remedy, and the stage's package manifest carries a `stage_refresh` statement that package and release verification refuse. A refresh cannot be configured with a frozen build stamp.
 - Receipts still decide what reruns: switching between a refresh and a full build reassembles the payload and rebuilds the frontend bundle once.
+- If CMake reconfigures itself during the refresh build because a CMake input changed, that build gets the complete graph again: slower, documentation included, and its stage is not marked.
+- In the refreshed tree the stage's CTest cases (`bundle.*`, `application.package`) require a setup test that fails, so `ctest` cannot pass them; other recipes' configures pass `-UCADRUMO_STAGE_REFRESH`.
 
 ## Frontend loop
 

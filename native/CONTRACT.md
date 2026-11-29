@@ -1461,7 +1461,11 @@ bundle after a type check of the product sources alone and does not depend on
 `verify-package`, `verify-release` and `release` build nothing and fail. The
 package manifest states `user_docs.reused: true` for that documentation and a
 `stage_refresh` statement of what was left out; release verification, the package
-archive and the distribution configure refuse a manifest that carries it.
+archive (before CPack writes it) and the distribution configure refuse a manifest
+that carries it. The CTest cases that assert the stage, `bundle.*` and
+`application.package`, require the fixture of a `stage-refresh.refused` setup test
+that fails. The request is read and cleared before any configure check can fail, and
+the plain configure of the native recipes passes `-UCADRUMO_STAGE_REFRESH`.
 
 ## Desktop shell
 

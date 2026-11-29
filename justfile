@@ -751,7 +751,7 @@ _native-selection CONFIGURATION:
 # CMake validates existing developer tools and owns authority publication.
 [private]
 _native-configure CONFIGURATION: (_native-selection CONFIGURATION)
-    cmake --preset {{native_preset}}
+    cmake --preset {{native_preset}} -UCADRUMO_STAGE_REFRESH
 
 # Each recipe below names one CMake target and lets CMake build what that
 # target depends on: `verify` and `zip` build the bundle first, and

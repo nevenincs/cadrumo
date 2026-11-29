@@ -392,7 +392,7 @@ cadrumo_build_step(step_comment verify-app-distro GROUP verification
   SUMMARY "run ordinary bundle and application package CTest tests")
 cadrumo_package_target(verify-app-distro
   COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${PROJECT_BINARY_DIR}" -C "$<CONFIG>"
-    --output-on-failure --no-tests=error -R "^(bundle[.]|application[.]package$)" -LE external_tool
+    --output-on-failure --no-tests=error -R "${CADRUMO_STAGE_TESTS}" -LE external_tool
   DEPENDS bundle COMMENT "${step_comment}" USES_TERMINAL VERBATIM)
 if(BUILD_TESTING AND WIN32)
   cadrumo_build_step(step_comment verify-native-live GROUP verification

@@ -10,15 +10,26 @@ include("${CMAKE_CURRENT_LIST_DIR}/BuildLog.cmake")
 # again. The package manifest of a refreshed stage says so, and every package,
 # installer and verification target refuses the tree while it is configured this way.
 
-# Read and clear the request, refusing it where a refreshed stage could become a release.
+# Read and clear the request. The root project calls this before its first check that can
+# fail, because CMake saves the cache of a failed configure: a request still cached there
+# would put the next plain configure in refresh mode.
 function(cadrumo_stage_refresh_request output)
   set(requested OFF)
   if(DEFINED CACHE{CADRUMO_STAGE_REFRESH})
     set(requested "$CACHE{CADRUMO_STAGE_REFRESH}")
     unset(CADRUMO_STAGE_REFRESH CACHE)
   endif()
-  if(NOT requested)
+  if(requested)
+    set(${output} ON PARENT_SCOPE)
+  else()
     set(${output} OFF PARENT_SCOPE)
+  endif()
+endfunction()
+
+# Refuse a taken request where a refreshed stage could become a release, once the build
+# stamp and payload selection are known.
+function(cadrumo_stage_refresh_validate)
+  if(NOT CADRUMO_STAGE_REFRESH_ACTIVE)
     return()
   endif()
   foreach(field NUMBER ID DATE)
@@ -31,7 +42,6 @@ function(cadrumo_stage_refresh_request output)
     message(FATAL_ERROR "A stage refresh needs the payload targets, which CADRUMO_CONFIGURE_PAYLOAD=OFF leaves out.")
   endif()
   cadrumo_build_fact("Stage refresh" "requested for this configure only; package, installer and verification targets refuse this tree")
-  set(${output} ON PARENT_SCOPE)
 endfunction()
 
 # The documentation the payload assembly depends on and the arguments it passes.
@@ -102,10 +112,51 @@ endfunction()
 
 # Refuse a payload whose package manifest states that a stage refresh assembled it.
 function(cadrumo_refuse_refreshed_payload manifest_path consumer)
+  cmake_parse_arguments(PARSE_ARGV 2 REFUSE "" "" "REMOVE")
   file(READ "${manifest_path}" manifest)
   string(JSON refresh ERROR_VARIABLE unrefreshed GET "${manifest}" stage_refresh)
   if(NOT unrefreshed)
+    # An output the consumer already wrote from the payload is removed rather than left behind.
+    if(REFUSE_REMOVE)
+      file(REMOVE ${REFUSE_REMOVE})
+    endif()
     message(FATAL_ERROR "${consumer} refuses ${manifest_path}: a development stage refresh assembled that payload. "
       "Configure the source build without CADRUMO_STAGE_REFRESH and build it again.")
   endif()
+endfunction()
+
+# The CTest cases that assert the staged package: the bundle checks and the application
+# package check, as verify-app-distro selects them.
+set(CADRUMO_STAGE_TESTS "^(bundle[.]|application[.]package$)")
+
+# In a refreshed tree, make every stage test require a fixture whose setup fails, so a
+# bare or filtered ctest run cannot report a refreshed stage as a passing delivery.
+function(cadrumo_stage_refresh_refuse_tests)
+  if(NOT CADRUMO_STAGE_REFRESH_ACTIVE)
+    return()
+  endif()
+  set(generated "${PROJECT_BINARY_DIR}/generated")
+  if(DEFINED CADRUMO_PATH_GENERATED)
+    set(generated "${CADRUMO_PATH_GENERATED}")
+  endif()
+  set(script "${generated}/stage-refresh-refusal.cmake")
+  file(WRITE "${script}" "message(FATAL_ERROR \"This build tree is configured for a development stage refresh, "
+    "whose stage no package test accepts. Configure it again without CADRUMO_STAGE_REFRESH, build the bundle, "
+    "then run the tests.\")\n")
+  add_test(NAME stage-refresh.refused COMMAND "${CMAKE_COMMAND}" -P "${script}")
+  set_tests_properties(stage-refresh.refused PROPERTIES FIXTURES_SETUP stage_refresh_refused)
+  cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _cadrumo_stage_refresh_require_refusal "${CMAKE_SOURCE_DIR}")
+endfunction()
+
+function(_cadrumo_stage_refresh_require_refusal directory)
+  get_property(tests DIRECTORY "${directory}" PROPERTY TESTS)
+  foreach(test IN LISTS tests)
+    if(test MATCHES "${CADRUMO_STAGE_TESTS}")
+      set_property(TEST "${test}" DIRECTORY "${directory}" APPEND PROPERTY FIXTURES_REQUIRED stage_refresh_refused)
+    endif()
+  endforeach()
+  get_property(children DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+  foreach(child IN LISTS children)
+    _cadrumo_stage_refresh_require_refusal("${child}")
+  endforeach()
 endfunction()

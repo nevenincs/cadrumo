@@ -42,13 +42,24 @@ def _cmake() -> str:
     return cmake
 
 
-def _project(tmp_path: Path, body: str) -> tuple[Path, Path]:
+#: A configure check that fails, as the root project's toolchain and stamp checks can.
+_EARLY_FAILURE = 'if(FAIL_EARLY)\n  message(FATAL_ERROR "an early configure check failed")\nendif()\n'
+
+
+def _project(tmp_path: Path, body: str, *, request_first: bool = True) -> tuple[Path, Path]:
+    """A project ordered as the root one: take the request, run checks that can fail, then validate it.
+
+    ``request_first=False`` takes the request after those checks instead, as the root project once did.
+    """
+    take = "cadrumo_stage_refresh_request(CADRUMO_STAGE_REFRESH_ACTIVE)\n"
     source = tmp_path / "source"
     source.mkdir()
     (source / "CMakeLists.txt").write_text(
         "cmake_minimum_required(VERSION 4.4)\nproject(StageRefresh LANGUAGES NONE)\n"
-        f'include("{_MODULE}")\ncadrumo_stage_refresh_request(CADRUMO_STAGE_REFRESH_ACTIVE)\n'
-        'file(WRITE "${CMAKE_BINARY_DIR}/active.txt" "${CADRUMO_STAGE_REFRESH_ACTIVE}")\n' + body + _FACTS,
+        f'include("{_MODULE}")\n'
+        + (take + _EARLY_FAILURE if request_first else _EARLY_FAILURE + take)
+        + 'file(WRITE "${CMAKE_BINARY_DIR}/active.txt" "${CADRUMO_STAGE_REFRESH_ACTIVE}")\n'
+        "cadrumo_stage_refresh_validate()\n" + body + _FACTS,
         encoding="utf-8",
     )
     return source, tmp_path / "build"
@@ -58,9 +69,9 @@ def _facts(build: Path) -> str:
     return (build / "facts.txt").read_text(encoding="utf-8")
 
 
-def _configure(source: Path, build: Path, *definitions: str) -> tuple[int, str]:
+def _configure(source: Path, build: Path, *definitions: str, extra: tuple[str, ...] = ()) -> tuple[int, str]:
     result = run_command(
-        [_cmake(), "-S", str(source), "-B", str(build), "-G", "Ninja", *(f"-D{item}" for item in definitions)],
+        [_cmake(), "-S", str(source), "-B", str(build), "-G", "Ninja", *(f"-D{item}" for item in definitions), *extra],
         cwd=REPO_ROOT,
     )
     return result.returncode, result.stdout + result.stderr
@@ -90,6 +101,50 @@ def test_the_request_holds_for_the_configure_that_passes_it_and_the_next_one_res
     assert status == 0, output
     assert (build / "active.txt").read_text() == "OFF"
     assert "Stage refresh" not in _facts(build)
+
+
+def test_a_refresh_configure_that_fails_early_leaves_no_request_for_the_next_plain_configure(
+    tmp_path: Path,
+) -> None:
+    source, build = _project(tmp_path, "")
+
+    status, output = _configure(source, build, "CADRUMO_STAGE_REFRESH=ON", "FAIL_EARLY=ON")
+
+    assert status != 0
+    assert "an early configure check failed" in output
+    # CMake saved the cache of the failed configure, without the request.
+    assert _cached(build, "FAIL_EARLY")
+    assert not _cached(build, "CADRUMO_STAGE_REFRESH")
+    status, output = _configure(source, build, "FAIL_EARLY=OFF")
+    assert status == 0, output
+    assert (build / "active.txt").read_text() == "OFF"
+
+
+def test_the_plain_recipe_configure_drops_a_request_a_failed_configure_left_cached(tmp_path: Path) -> None:
+    # Taken after the failing check, the request stays cached when configure fails: the state
+    # the plain recipe configure's -UCADRUMO_STAGE_REFRESH protects against as well.
+    source, build = _project(tmp_path, "", request_first=False)
+    assert _configure(source, build, "CADRUMO_STAGE_REFRESH=ON", "FAIL_EARLY=ON")[0] != 0
+    assert _cached(build, "CADRUMO_STAGE_REFRESH")
+
+    status, output = _configure(source, build, "FAIL_EARLY=OFF", extra=("-UCADRUMO_STAGE_REFRESH",))
+
+    assert status == 0, output
+    assert (build / "active.txt").read_text() == "OFF"
+
+
+def test_the_root_project_takes_the_request_before_any_check_that_can_fail() -> None:
+    source = (REPO_ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+    taken = source.index("cadrumo_stage_refresh_request(CADRUMO_STAGE_REFRESH_ACTIVE)")
+    before = [
+        line.strip() for line in source[:taken].splitlines() if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert before == [
+        "cmake_minimum_required(VERSION 4.4)",
+        "include(native/cmake/StageRefresh.cmake)",
+    ]
+    assert source.count("cadrumo_stage_refresh_request(") == 1
+    assert source.index("cadrumo_stage_refresh_validate()") > source.index("include(native/cmake/BuildNumber.cmake)")
 
 
 @pytest.mark.parametrize("field", ["NUMBER", "ID", "DATE"])
@@ -245,6 +300,120 @@ def test_a_package_consumer_refuses_a_manifest_that_states_a_stage_refresh(tmp_p
         assert "The fixture consumer refuses" in result.stdout + result.stderr
     else:
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+def _marked_stage(root: Path, *, refreshed: bool) -> Path:
+    app = root / "stage" / "Release" / "app"
+    (app / "data").mkdir(parents=True)
+    statement: dict[str, object] = {"user_docs": {"directory": "docs", "bundled": False}}
+    if refreshed:
+        statement["stage_refresh"] = {"installation_kit": "not built"}
+    (app / "data" / "package-manifest.json").write_text(json.dumps(statement), encoding="utf-8")
+    (app / "payload.txt").write_text("payload", encoding="utf-8")
+    return app
+
+
+@pytest.mark.parametrize("refreshed", [True, False])
+def test_the_package_archive_of_a_refreshed_stage_is_refused_before_cpack_writes_it(
+    tmp_path: Path, refreshed: bool
+) -> None:
+    app = _marked_stage(tmp_path, refreshed=refreshed)
+    packages = tmp_path / "packages"
+    source = tmp_path / "source"
+    source.mkdir()
+    # The real CPack project file, configured as Packaging.cmake configures it.
+    (source / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 4.4)\nproject(Archive LANGUAGES NONE)\n"
+        f'set(CADRUMO_ARTIFACT_STEM fixture)\nset(CADRUMO_PATH_PACKAGES "{packages.as_posix()}")\n'
+        f'set(CADRUMO_PATH_STAGE "{(tmp_path / "stage").as_posix()}")\n'
+        "set(CADRUMO_PACKAGE_MANIFEST data/package-manifest.json)\n"
+        f'set(PROJECT_SOURCE_DIR "{REPO_ROOT.as_posix()}")\n'
+        f'configure_file("{(REPO_ROOT / "native/cmake/CPackProject.cmake.in").as_posix()}" '
+        '"${CMAKE_BINARY_DIR}/CPackProject.cmake" @ONLY)\n'
+        f'install(DIRECTORY "{app.as_posix()}/" DESTINATION .)\n'
+        'set(CPACK_GENERATOR ZIP)\nset(CPACK_PROJECT_CONFIG_FILE "${CMAKE_BINARY_DIR}/CPackProject.cmake")\n'
+        "include(CPack)\n",
+        encoding="utf-8",
+    )
+    build = tmp_path / "build"
+    assert _configure(source, build)[0] == 0
+    cpack = shutil.which("cpack")
+    assert cpack is not None
+
+    result = run_command([cpack, "--config", str(build / "CPackConfig.cmake"), "-C", "Release"], cwd=build)
+
+    archives = sorted(path.name for path in packages.rglob("*.zip")) if packages.exists() else []
+    if refreshed:
+        assert result.returncode != 0
+        assert "The package archive refuses" in result.stdout + result.stderr
+        assert archives == []
+    else:
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert (packages / "Release" / "fixture-Release.zip").is_file()
+
+
+def test_a_consumer_that_already_wrote_its_output_removes_it_when_it_refuses(tmp_path: Path) -> None:
+    app = _marked_stage(tmp_path, refreshed=True)
+    archive = tmp_path / "fixture.zip"
+    archive.write_bytes(b"archive")
+    script = tmp_path / "consume.cmake"
+    script.write_text(
+        f'include("{_MODULE}")\ncadrumo_refuse_refreshed_payload('
+        f'"{(app / "data/package-manifest.json").as_posix()}" "The package archive" REMOVE "{archive.as_posix()}")\n',
+        encoding="utf-8",
+    )
+
+    result = run_command([_cmake(), "-P", str(script)], cwd=REPO_ROOT)
+
+    assert result.returncode != 0
+    assert not archive.exists()
+
+
+# Stage tests in the root and a subdirectory, and a test that asserts no stage.
+_STAGE_TESTS = """
+include(CTest)
+set(passing "${CMAKE_COMMAND}" -E true)
+add_test(NAME bundle.python COMMAND ${passing})
+add_test(NAME unrelated.rust COMMAND ${passing})
+file(WRITE "${CMAKE_SOURCE_DIR}/application/CMakeLists.txt"
+  "add_test(NAME application.package COMMAND \\"${CMAKE_COMMAND}\\" -E true)\\n")
+add_subdirectory(application)
+cadrumo_stage_refresh_refuse_tests()
+"""
+
+
+def _ctest(build: Path, *arguments: str) -> tuple[int, str]:
+    ctest = shutil.which("ctest")
+    assert ctest is not None
+    result = run_command([ctest, "--test-dir", str(build), "--output-on-failure", *arguments], cwd=REPO_ROOT)
+    return result.returncode, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("selection", [(), ("-R", "^bundle[.]"), ("-R", "^application[.]package$")])
+def test_ctest_cannot_pass_the_stage_tests_of_a_refreshed_tree(tmp_path: Path, selection: tuple[str, ...]) -> None:
+    source, build = _project(tmp_path, _STAGE_TESTS)
+    assert _configure(source, build, "CADRUMO_STAGE_REFRESH=ON")[0] == 0
+
+    status, output = _ctest(build, *selection)
+
+    assert status != 0
+    assert "stage-refresh.refused" in output
+    assert "configured for a development stage refresh" in output
+    # A stage test is never reported as passed.
+    assert not re.search(r"(bundle\.python|application\.package) \.+\s+Passed", output), output
+
+
+def test_ctest_runs_the_tests_that_assert_no_stage_and_every_test_without_a_refresh(tmp_path: Path) -> None:
+    source, build = _project(tmp_path, _STAGE_TESTS)
+    assert _configure(source, build, "CADRUMO_STAGE_REFRESH=ON")[0] == 0
+    status, output = _ctest(build, "-R", "^unrelated[.]")
+    assert status == 0, output
+
+    assert _configure(source, build)[0] == 0
+    status, output = _ctest(build)
+    assert status == 0, output
+    assert "stage-refresh.refused" not in output
+    assert "100% tests passed out of 3" in output
 
 
 def test_the_release_graph_refuses_a_refreshed_tree_before_building_its_bundle_or_archive(tmp_path: Path) -> None:

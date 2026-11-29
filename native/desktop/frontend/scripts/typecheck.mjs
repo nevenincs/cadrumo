@@ -23,7 +23,9 @@ import {
 const frontend = fileURLToPath(new URL("..", import.meta.url));
 /** The product build's pages, the input vite.config.ts builds for the product. */
 export const PRODUCT_PAGES = ["index.html", "startup.html"];
-const MODULE_SCRIPT = /<script\b[^>]*\btype="module"[^>]*\bsrc="\/([^"]+)"/g;
+const SCRIPT_TAG = /<script\b([^>]*)>/g;
+const MODULE_TYPE = /\btype\s*=\s*["']module["']/;
+const ROOT_SOURCE = /\bsrc\s*=\s*["']\/([^"']+)["']/;
 
 function inside(file, directory) {
   const member = relative(directory, file);
@@ -34,9 +36,13 @@ function inside(file, directory) {
 export function productEntries(root = frontend, pages = PRODUCT_PAGES) {
   return pages.flatMap((page) => {
     const html = readFileSync(resolve(root, page), "utf8");
-    const entries = [...html.matchAll(MODULE_SCRIPT)].map((match) =>
-      resolve(root, ...match[1].split("/")),
-    );
+    // Attribute order is free: a module script is any tag carrying both attributes.
+    const entries = [...html.matchAll(SCRIPT_TAG)]
+      .map((tag) => tag[1])
+      .filter((attributes) => MODULE_TYPE.test(attributes))
+      .map((attributes) => ROOT_SOURCE.exec(attributes)?.[1])
+      .filter(Boolean)
+      .map((source) => resolve(root, ...source.split("/")));
     if (!entries.length) throw new Error(`${page} loads no module script`);
     return entries;
   });
