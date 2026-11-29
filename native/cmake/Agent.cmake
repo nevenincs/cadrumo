@@ -1,4 +1,5 @@
 include_guard(GLOBAL)
+include("${CMAKE_CURRENT_LIST_DIR}/PackageInputs.cmake")
 # The folder is selected by this cache variable alone. The process environment is never read, so
 # no environment name carries the selection into the build or its child processes.
 set(CADRUMO_PACKAGE_AGENT_SOURCE_DIR "" CACHE PATH "Local cadrumo-agent project directory; set with -D or a CMake user preset")
@@ -11,14 +12,7 @@ if(NOT EXISTS "${CADRUMO_PACKAGE_AGENT_SOURCE_DIR}/pyproject.toml")
     "Set it to the cadrumo-agent project folder.")
 endif()
 get_filename_component(agent_source "${CADRUMO_PACKAGE_AGENT_SOURCE_DIR}" ABSOLUTE BASE_DIR "${PROJECT_SOURCE_DIR}")
-file(GLOB_RECURSE agent_source_inputs CONFIGURE_DEPENDS "${agent_source}/src/*")
-foreach(agent_file pyproject.toml uv.lock README.md LICENSE NOTICE .gitignore package.json package-lock.json .node-version
-    runtime/node.json openapi.json)
-  if(EXISTS "${agent_source}/${agent_file}")
-    list(APPEND agent_source_inputs "${agent_source}/${agent_file}")
-  endif()
-endforeach()
-list(FILTER agent_source_inputs EXCLUDE REGEX "/(tests|testing|service_tests|capability_tests|acceptance|\\.pytest[^/]*|\\.git|\\.venv|__pycache__|dist|build|\\.tmp[^/]*)/|/src/cadrumo_agent/conftest\\.py$|\\.pyc$")
+cadrumo_agent_source_inputs(agent_source_inputs "${agent_source}")
 set(agent_inputs ${agent_source_inputs}
   "${PROJECT_SOURCE_DIR}/dev/packaging/native/agent.py"
   "${PROJECT_SOURCE_DIR}/dev/packaging/native/agent_api_pin.py"
