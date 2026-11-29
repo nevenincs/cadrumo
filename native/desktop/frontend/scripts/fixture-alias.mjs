@@ -27,7 +27,8 @@ import { fileURLToPath } from "node:url";
 import { buildPath } from "../../scripts/build-paths.mjs";
 
 const frontend = fileURLToPath(new URL("..", import.meta.url));
-const ALIAS = "@fixtures/*";
+/** The path alias the window projections are imported through. */
+export const ALIAS = "@fixtures/*";
 /** The seeder's record of the window projections, in their directory. */
 export const WINDOW_INDEX = ".window-projections.json";
 const WINDOW_INDEX_FORMAT = "cadrumo-window-projections-v1";
@@ -145,6 +146,17 @@ export function parseProject({
   ts = compiler(),
 } = {}) {
   requireProjections(fixtures);
+  const parsed = parseConfiguration({ project, ts });
+  const target = resolve(fixtures, "*").replaceAll("\\", "/");
+  parsed.options.paths = { ...parsed.options.paths, [ALIAS]: [target] };
+  return parsed;
+}
+
+/** Parse a project as the compiler does, refusing a configuration error. */
+export function parseConfiguration({
+  project = resolve(frontend, "tsconfig.json"),
+  ts = compiler(),
+} = {}) {
   const parsed = ts.getParsedCommandLineOfConfigFile(
     project,
     {},
@@ -159,8 +171,6 @@ export function parseProject({
   );
   if (parsed.errors.length)
     throw new Error(formatDiagnostics(ts, parsed.errors));
-  const target = resolve(fixtures, "*").replaceAll("\\", "/");
-  parsed.options.paths = { ...parsed.options.paths, [ALIAS]: [target] };
   return parsed;
 }
 
