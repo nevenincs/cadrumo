@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Literal, Protocol, Self
 from uuid import UUID
@@ -14,7 +15,10 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
+from ...core.config import override_settings
+from ...core.errors.error_codes import get_registered_error_code_by_code
 from ...core.errors.not_found import CoreNotFoundError
+from ...core.external_constants import OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.time.clock import now
@@ -27,6 +31,7 @@ from ..operations.access_resolution import (
     require_period_independent_replay_or_authority,
 )
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
+from ..operations.error_detail import operation_catalogue_refusal_words
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_succeeded_receipt_references
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
@@ -64,6 +69,8 @@ class AuthDiagnosticReportRequest(BaseModel):
     profile_id: UUID
     diagnostic_id: str = Field(min_length=1, max_length=128)
     phone_state: AuthDiagnosticPhoneState
+    #: The language a refusal is said in; without it, the worker's own.
+    output_language: OutputLanguage | None = None
 
 
 class AuthDiagnosticReportProjection(BaseModel):
@@ -76,11 +83,21 @@ class AuthDiagnosticReportProjection(BaseModel):
     effect: OperationEffect
     report: AuthDiagnosticReportResult | None = None
     refusal_code: str | None = None
+    #: The refusal said for a person, and the language it is said in.
+    refusal_words: str | None = Field(default=None, max_length=1024)
+    refusal_words_language: OutputLanguage | None = None
 
     @model_validator(mode="after")
     def _one_outcome(self) -> Self:
+        if (self.refusal_words is None) != (self.refusal_words_language is None):
+            raise ValueError("diagnostic refusal words and their language are served together")
         if self.outcome == "completed":
-            if self.effect is not OperationEffect.UPDATED or self.report is None or self.refusal_code is not None:
+            if (
+                self.effect is not OperationEffect.UPDATED
+                or self.report is None
+                or self.refusal_code is not None
+                or self.refusal_words is not None
+            ):
                 raise ValueError("completed diagnostic report must prove an updated record")
         elif (
             self.effect is not OperationEffect.NONE
@@ -151,6 +168,16 @@ def _require_diagnostic_absence_receipt(receipt: OperationTerminalReceipt) -> No
         raise ValueError("diagnostic absence has incompatible terminal evidence")
 
 
+def _absence_words(payload: AuthDiagnosticReportRequest) -> tuple[str, OutputLanguage]:
+    """The absence refusal said in the request's language, or the worker's without one."""
+    language = payload.output_language
+    key = get_registered_error_code_by_code(AUTH_DIAGNOSTIC_NOT_FOUND_REFUSAL_CODE).message_key
+    with nullcontext() if language is None else override_settings(cadrumo_output_language=language.value):
+        return operation_catalogue_refusal_words(
+            AUTH_DIAGNOSTIC_NOT_FOUND_REFUSAL_CODE, key, {"diagnostic_id": payload.diagnostic_id}
+        )
+
+
 class AuthDiagnosticReportExecutor:
     """Prepare a canonical phone-state update and fence only its encrypted save."""
 
@@ -185,12 +212,15 @@ class AuthDiagnosticReportExecutor:
 
             ports, prepared = await asyncio.to_thread(prepare)
             if prepared is None:
+                words, language = _absence_words(payload)
                 projection = AuthDiagnosticReportProjection(
                     profile_id=payload.profile_id,
                     operation_id=AUTH_DIAGNOSTIC_REPORT_OPERATION_DEFINITION_ID,
                     outcome="prewrite_refusal",
                     effect=OperationEffect.NONE,
                     refusal_code=AUTH_DIAGNOSTIC_NOT_FOUND_REFUSAL_CODE,
+                    refusal_words=words,
+                    refusal_words_language=language,
                 )
                 reference = await context.operands.put(
                     AuthDiagnosticReportExecutionResult(projection=projection), written_at=now()

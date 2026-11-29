@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from ...core.external_constants import OutputLanguage
 from ...core.models import STRICT_FROZEN_CONFIG
 from .models import CertificateSourceName
 from .operator_results import (
@@ -77,11 +78,16 @@ class CertificateSourceRemoveRequest(BaseModel):
 
 
 class CertificateSourceCheckRequest(BaseModel):
-    """Check local health for every named source in the exact active profile."""
+    """Check local health for every named source in the exact active profile.
+
+    ``output_language`` names the language each entry's verdict is said in;
+    without it the worker's own output language says it.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
     profile_id: UUID
+    output_language: OutputLanguage | None = None
 
 
 type CertificateSourceOperationRequest = (

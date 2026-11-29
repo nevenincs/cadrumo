@@ -75,6 +75,17 @@ application:
         identity_unset: No DNI/NIE has been configured for Cl@ve Móvil. Configure
           one before continuing.
         operator_completion_required: Ready; you need to complete the Cl@ve step yourself.
+    diagnostics:
+      reason:
+        clave_entry_state_not_reached: The Cl@ve page never reached the step where
+          you enter your identifier.
+        fresh_login_exception: The sign-in stopped on an unexpected error (%{error}).
+        pending_request_refusal: AEAT refused a new Cl@ve request because an earlier
+          one was still pending.
+        post_auth_landing_timeout: AEAT did not show its signed-in page in time after
+          the Cl@ve step.
+        push_wait_state_not_reached: The Cl@ve page never reached the step where it
+          waits for your phone.
     errors:
       session_field_not_datetime: Persisted session field {field} must be a datetime
         or ISO-8601 string.

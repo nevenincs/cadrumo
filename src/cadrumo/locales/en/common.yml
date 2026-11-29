@@ -5232,12 +5232,101 @@ desktop:
       refresh: Refresh profile
     add: Add entry
     aeat:
+      access:
+        reading: Reading…
+        refused: Cadrumo refused this. Nothing was changed.
+        removes: 'This removes:'
+        title: Stored AEAT access
+        unknown: Cadrumo can't tell whether this went through. Refresh to see what
+          is stored before you try again.
+        unreadable: Couldn't read this. Try again.
+      apoderado:
+        change: Change
+        check: Check with the AEAT
+        clear: Remove representation
+        clear_lead: Cadrumo forgets the representation it stores. Nothing changes
+          at the AEAT.
+        clear_title: Remove the representation?
+        cleared: Representation removed.
+        cleared_none: There was no representation to remove.
+        configure: Set it up
+        configured: Representation saved.
+        lead: Who this profile represents at the AEAT as their apoderado, and for
+          what. It is stored on this computer only.
+        nif: NIF of the represented taxpayer
+        nif_help: Kept apart from the request and asked again for every change.
+        nif_hide: Hide NIF
+        nif_missing: Type the NIF of the taxpayer you represent.
+        nif_show: Show NIF
+        none: No representation set up. Set it up when you act for someone else at
+          the AEAT.
+        removes_represented: Who you represent
+        removes_scopes: What you represent them for
+        represented: Represented taxpayer
+        represented_hidden: Stored, not shown
+        save: Save
+        scope_missing: Choose at least one.
+        scopes: For
+        since: Set up on
+        title: Apoderado
       certificate: Certificate file
       certificate_choose: Choose file
       certificate_failed: The file dialog could not be opened.
       certificate_none: No file chosen
       certificate_replace: Choose another file
       certificate_saved: A file is saved
+      certificates:
+        add: Add a certificate
+        add_submit: Add
+        added: Added {name}.
+        check: Check certificates
+        checked: Checked. Every certificate is fine.
+        checked_warnings: Checked. Some certificates need your attention.
+        empty: No certificates yet. Add your certificate file (.p12 or .pfx) to sign
+          in to the AEAT with it.
+        file_missing: Choose the certificate file.
+        has_password: Password stored on this computer
+        in_use: In use
+        label: Label (optional)
+        lead: The certificate files this profile can sign in to the AEAT with, and
+          the one in use. Checking them reads the files only.
+        name: Name
+        name_help: A short name to tell it apart, for example personal.
+        name_missing: Give the certificate a name.
+        no_password: No password stored
+        password_empty: Type the password.
+        password_help: Stored apart from your profile and never shown again.
+        password_label: Password of {name}
+        password_remove: Remove password
+        password_remove_lead: Cadrumo deletes the password from this computer. Signing
+          in with this certificate then asks for it again.
+        password_remove_title: Remove the password of {name}?
+        password_removed: Removed the password of {name}.
+        password_removed_none: '{name} had no stored password.'
+        password_replace: Replace password
+        password_replaced: Replaced the password of {name}.
+        password_save: Save password
+        password_set: Set password
+        password_stored: Stored the password of {name}.
+        probe:
+          corrupt: Damaged file
+          expired: Expired
+          expiring: Expires soon
+          file_missing: File not found
+          no_path_set: No file set
+          ok: Valid
+          unreadable: Can't be read
+        remove: Remove
+        remove_lead: Cadrumo forgets this certificate. The file itself stays where
+          it is.
+        remove_title: Remove {name}?
+        removed: Removed {name}.
+        removed_none: '{name} was already removed.'
+        removes_password: The stored password of {name}
+        removes_source: '{name} from this profile'
+        selected: '{name} is now the certificate in use.'
+        title: Certificates
+        use: Use this one
       credential_failed: '{item} was not saved. Check the requirements below and try
         again.'
       credential_unavailable: '{item} was not saved: the service is not available.
@@ -5246,6 +5335,32 @@ desktop:
         requirements below before entering the value again.
       description: Choose how this profile signs in to AEAT and see what is still
         needed.
+      diagnostics:
+        ask: What did the Cl@ve app on your phone do?
+        captured: Sign-in on {date}
+        choose: Choose one.
+        empty: No records. Every sign-in so far has finished or none has been tried.
+        kept: Kept
+        kept_none: Only the step it stopped at
+        kept_page: The AEAT page, redacted
+        lead: When a Cl@ve sign-in to the AEAT doesn't finish, Cadrumo keeps a redacted
+          record of it on this computer. Add what your phone showed so the record
+          says so.
+        phone:
+          app_did_not_prompt: It didn't ask me anything
+          app_prompted_and_accepted: It asked me and I accepted
+          app_prompted_not_accepted: It asked me and I didn't accept
+          operator_did_not_check: I didn't look
+        phone_label: Your phone
+        phone_none: Not told yet
+        phone_reported: '{state} (you said)'
+        phone_seen: '{state} (seen on the AEAT page)'
+        reason: Where it stopped
+        record: Record
+        recorded: 'Recorded: {state}, on {date}.'
+        report: Tell what your phone showed
+        report_again: Change what your phone showed
+        title: Sign-in diagnostics
       document_hint: For an app request, enter the DNI validity date or the NIE support
         number, according to your identity document.
       failed: Could not save {item}. Check it and try again.
@@ -5257,6 +5372,44 @@ desktop:
         leave this empty to keep it.
       secret_help: Saved apart from your profile and never shown again. Leave empty
         to keep the one already saved.
+      session:
+        expired: Your AEAT sign-in with {method} has expired. The next AEAT update
+          asks you to sign in again.
+        lead: The sign-in to the AEAT this profile keeps on this computer. Nothing
+          here contacts the AEAT.
+        live: Signed in to the AEAT with {method}.
+        no_provider: No sign-in method is chosen yet. Choose one in AEAT access.
+        no_session: Not signed in to the AEAT. Cadrumo signs in with {method} when
+          an AEAT update needs it.
+        removes_certificates: 'If the certificate is reset: the certificates added
+          to this profile'
+        removes_clave_password: 'If Cl@ve permanente is reset: its stored password'
+        removes_locks: Any sign-in still marked as in progress
+        removes_method: The sign-in method you chose
+        removes_passwords: 'If the certificate is reset: their stored passwords, and
+          the certificate password saved in AEAT access'
+        removes_sessions: The stored AEAT sign-ins
+        reset: Reset AEAT access…
+        reset_certificates: 'Certificates removed: {count}'
+        reset_confirm: Reset
+        reset_done: AEAT access reset.
+        reset_lead: Cadrumo removes what this profile keeps on this computer to sign
+          in to the AEAT. Your profile and your data stay. Nothing changes at the
+          AEAT.
+        reset_locks: 'Sign-ins in progress cleared: {count}'
+        reset_method: Sign-in method cleared
+        reset_nothing: There was nothing to reset.
+        reset_passwords: 'Stored passwords removed: {count}'
+        reset_scope: Reset
+        reset_sessions: 'Stored sign-ins removed: {count}'
+        reset_title: Reset AEAT access?
+        scope_all: Every sign-in method
+        scope_method: Only {method}
+        sign_out: Sign out of {method}
+        sign_out_all: Sign out of every method
+        signed_out: 'Signed out. Stored sign-ins ended: {count}.'
+        signed_out_none: There was no stored AEAT sign-in to end.
+        title: AEAT session
     cancel: Cancel
     censo:
       absent: AEAT did not supply this value. No change.

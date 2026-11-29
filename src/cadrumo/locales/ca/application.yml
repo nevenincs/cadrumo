@@ -78,6 +78,18 @@ application:
         identity_unset: No s'ha configurat cap DNI/NIE per a Cl@ve Mòbil. Configura'n
           un abans de continuar.
         operator_completion_required: Preparat; has de completar tu el pas de Cl@ve.
+    diagnostics:
+      reason:
+        clave_entry_state_not_reached: La pàgina de Cl@ve no va arribar al pas en
+          què introdueixes el teu identificador.
+        fresh_login_exception: L'inici de sessió es va aturar per un error inesperat
+          (%{error}).
+        pending_request_refusal: L'AEAT va rebutjar una nova sol·licitud de Cl@ve
+          perquè n'hi havia una altra d'anterior pendent.
+        post_auth_landing_timeout: L'AEAT no va mostrar a temps la seva pàgina de
+          sessió iniciada després del pas de Cl@ve.
+        push_wait_state_not_reached: La pàgina de Cl@ve no va arribar al pas en què
+          espera el teu mòbil.
     errors:
       session_field_not_datetime: El camp {field} de la sessió persistent ha de ser
         una data-hora o cadena ISO-8601.

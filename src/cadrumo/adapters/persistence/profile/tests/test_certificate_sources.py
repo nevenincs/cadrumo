@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
 from cadrumo.adapters.persistence.profile.tests.operator_projection_test_support import (
     configure_operator_auth,
@@ -24,6 +25,7 @@ from cadrumo.application.auth.certificate_source_operations import (
     register_operator_certificate_source,
     remove_operator_certificate_source,
     select_operator_certificate_source,
+    set_operator_certificate_source_secret,
 )
 from cadrumo.application.auth.credentials import resolve_active_certificate_credentials
 from cadrumo.application.auth.operator_results import CertificateSourceNotFoundError
@@ -91,7 +93,10 @@ def test_register_two_sources_are_both_enumerable(tmp_path: Path) -> None:
             operation=_certificate_authority_operation_for_test,
         )
 
-        report = list_operator_certificate_sources()
+        report = list_operator_certificate_sources(
+            certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        )
 
         names = {source.name for source in report.sources}
         assert names == {"personal", "apoderado-acme"}, f"both sources must be enumerable — got {names!r}"
@@ -139,7 +144,10 @@ def test_select_one_source_activates_it_and_leaves_the_other_inactive(tmp_path: 
         assert result.active is True
         assert result.certificate_path == str(apoderado)
 
-        report = list_operator_certificate_sources()
+        report = list_operator_certificate_sources(
+            certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        )
         by_name = {source.name: source for source in report.sources}
         assert by_name["apoderado-acme"].active is True
         assert by_name["personal"].active is False, "the non-selected source must stay registered but inactive"
@@ -189,7 +197,10 @@ def test_selecting_a_second_source_switches_the_active_selection(tmp_path: Path)
             operation=_certificate_authority_operation_for_test,
         )
 
-        report = list_operator_certificate_sources()
+        report = list_operator_certificate_sources(
+            certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        )
         active_names = {source.name for source in report.sources if source.active}
         assert active_names == {"apoderado-acme"}, f"exactly one source must be active — got {active_names!r}"
 
@@ -244,7 +255,10 @@ def test_re_registering_an_existing_name_repoints_its_path(tmp_path: Path) -> No
             operation=_certificate_authority_operation_for_test,
         )
 
-        report = list_operator_certificate_sources()
+        report = list_operator_certificate_sources(
+            certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        )
         assert len(report.sources) == 1, "re-registering the same name must not duplicate the entry"
         assert report.sources[0].certificate_path == str(renewed)
 
@@ -275,7 +289,10 @@ def test_remove_source_clears_registration_and_active_selection(tmp_path: Path) 
         )
 
         assert result.removed is True
-        report = list_operator_certificate_sources()
+        report = list_operator_certificate_sources(
+            certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        )
         assert report.sources == ()
         assert report.active_source == ""
         reloaded = workflow_state_repository().load()
@@ -347,3 +364,50 @@ def test_certificate_source_registry_roundtrips_through_encrypted_workflow_state
         assert reloaded.auth.certificate_sources["apoderado-acme"].certificate_path == str(apoderado)
         assert reloaded.auth.active_certificate_source == "apoderado-acme"
         assert reloaded.auth.certificate_path is None
+
+
+def test_the_listing_says_which_sources_hold_a_password_in_the_store_the_password_change_writes(
+    tmp_path: Path,
+) -> None:
+    """A source lists ``has_secret`` exactly when a password is stored under its name.
+
+    The password is set through the real password verb into the same secure
+    store the listing reads; a source without one lists none, and a store that
+    cannot be read fails the listing rather than claiming no password.
+    """
+    secrets = InMemoryCertificateSecretBackendFactory()
+    with bundled_indexed_authority().operation() as operation:
+        _register_operator_profile()
+        for name in ("personal", "apoderado-acme"):
+            certificate = tmp_path / f"{name}.p12"
+            certificate.write_bytes(b"placeholder cert")
+            register_operator_certificate_source(
+                name=name,
+                certificate_path=certificate,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                operation=operation,
+            )
+        set_operator_certificate_source_secret(
+            name="personal",
+            secret=SecretStr("synthetic-passphrase"),
+            certificate_secret_backend_factory=secrets,
+            operation=operation,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        )
+
+        report = list_operator_certificate_sources(
+            certificate_secret_backend_factory=secrets,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        )
+
+        assert {source.name: source.has_secret for source in report.sources} == {
+            "apoderado-acme": False,
+            "personal": True,
+        }
+        assert "synthetic-passphrase" not in report.model_dump_json()
+        secrets.make_unreadable()
+        with pytest.raises(OSError, match="cannot be read"):
+            list_operator_certificate_sources(
+                certificate_secret_backend_factory=secrets,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            )

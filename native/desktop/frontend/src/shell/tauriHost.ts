@@ -86,7 +86,9 @@ export function tauriHost(): Host {
       | "sign_out_with_password"
       | "profile_create"
       | "profile_password_change"
-      | "profile_aeat_credential_save",
+      | "profile_aeat_credential_save"
+      | "profile_aeat_access_certificate_password_set"
+      | "profile_aeat_access_apoderado_configure",
     password: Uint8Array,
     profile?: string,
   ): Promise<Result> =>
@@ -158,6 +160,92 @@ export function tauriHost(): Host {
           } finally {
             body.fill(0);
           }
+        },
+        manage: {
+          session: (profile) =>
+            bound("profile_aeat_access_session", { profile }),
+          signOut: (profile, scope) =>
+            bound("profile_aeat_access_sign_out", { profile, scope }),
+          reset: (profile, scope, confirmed) =>
+            bound("profile_aeat_access_reset", { profile, scope, confirmed }),
+          certificates: (profile) =>
+            bound("profile_aeat_access_certificates", { profile }),
+          registerCertificate: (profile, registration) =>
+            bound("profile_aeat_access_certificate_register", {
+              profile,
+              registration,
+            }),
+          selectCertificate: (profile, name) =>
+            bound("profile_aeat_access_certificate_select", { profile, name }),
+          removeCertificate: (profile, name, confirmed) =>
+            bound("profile_aeat_access_certificate_remove", {
+              profile,
+              name,
+              confirmed,
+            }),
+          checkCertificates: (profile, language) =>
+            bound("profile_aeat_access_certificate_check", {
+              profile,
+              language,
+            }),
+          async setCertificatePassword(profile, name, password) {
+            const body = new TextEncoder().encode(
+              JSON.stringify({ profile_id: profile, name, password }),
+            );
+            try {
+              refuseIfEnded();
+              return await submit(
+                "profile_aeat_access_certificate_password_set",
+                body,
+              );
+            } finally {
+              body.fill(0);
+            }
+          },
+          removeCertificatePassword: (profile, name, confirmed) =>
+            bound("profile_aeat_access_certificate_password_remove", {
+              profile,
+              name,
+              confirmed,
+            }),
+          apoderado: (profile, language) =>
+            bound("profile_aeat_access_apoderado", { profile, language }),
+          async configureApoderado(profile, language, scopeTokens, nif) {
+            const body = new TextEncoder().encode(
+              JSON.stringify({
+                profile_id: profile,
+                language,
+                scope_tokens: scopeTokens,
+                represented_nif: nif,
+              }),
+            );
+            try {
+              refuseIfEnded();
+              return await submit(
+                "profile_aeat_access_apoderado_configure",
+                body,
+              );
+            } finally {
+              body.fill(0);
+            }
+          },
+          clearApoderado: (profile, language, confirmed) =>
+            bound("profile_aeat_access_apoderado_clear", {
+              profile,
+              language,
+              confirmed,
+            }),
+          checkApoderado: (profile, language) =>
+            bound("profile_aeat_access_apoderado_check", { profile, language }),
+          diagnostics: (profile, language) =>
+            bound("profile_aeat_access_diagnostics", { profile, language }),
+          reportDiagnostic: (profile, diagnostic, phoneState, language) =>
+            bound("profile_aeat_access_diagnostic_report", {
+              profile,
+              diagnostic,
+              phoneState,
+              language,
+            }),
         },
       },
     },

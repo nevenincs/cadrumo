@@ -44,6 +44,7 @@ from ...domain.calculations.registry.tax_id_runtime import validate_runtime_iden
 from ..flows.definition import FlowChoice, FlowDefinition, FlowPage, FlowSection
 from ..flows.engine import FlowState
 from ..flows.validators import ValidationVerdict, register_answer_validator
+from .apoderado_scopes import apoderado_scope_label_key
 
 # Duplicated deliberately from the wizard package's format-hints leaf, one of four
 # leaves the wizard package keeps consumed only inside it, enforced by
@@ -131,7 +132,7 @@ def build_apoderado_flow_definition(catalogue: ApoderamientosCatalogue) -> FlowD
     scope_choices = tuple(
         FlowChoice(
             value=scope.code,
-            label=locale_copy_ref(f"cli.config.auth.apoderado.scope.{scope.code.lower()}"),
+            label=locale_copy_ref(apoderado_scope_label_key(scope.code)),
         )
         for scope in catalogue.scopes
     )

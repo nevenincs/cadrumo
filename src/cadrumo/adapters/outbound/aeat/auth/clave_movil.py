@@ -47,6 +47,7 @@ from urllib.parse import quote, urlsplit
 
 from pydantic import ValidationError
 
+from .....application.auth.diagnostics import AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX, AuthDiagnosticReason
 from .....application.auth.protocols import (
     BrowserContextPort,
     BrowserPagePort,
@@ -953,7 +954,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             if page is not None and not self._exception_already_has_diagnostic(exc):
                 try:
                     diagnostic_id = await self._dump_diagnostic(
-                        page, reason=f"fresh-login-exception:{type(exc).__name__}"
+                        page, reason=f"{AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX}{type(exc).__name__}"
                     )
                     if diagnostic_id is not None and isinstance(exc, AuthError):
                         exc.context = {**(exc.context or {}), "diagnostic_id": diagnostic_id}
@@ -1042,7 +1043,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         try:
             await self._wait_for_post_auth_landing(page, target_path, timeout_ms)
         except (TimeoutError, PlaywrightTimeoutError) as exc:
-            diagnostic_id = await self._dump_diagnostic(page, reason="post-auth-landing-timeout")
+            diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.POST_AUTH_LANDING_TIMEOUT)
             await self._cancel_pending_auth_request(page)
             current_url = getattr(page, "url", "") or ""
             raise ClaveMovilApprovalNotReceivedError(

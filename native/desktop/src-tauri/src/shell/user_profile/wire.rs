@@ -391,40 +391,9 @@ pub(super) fn mutation_failure(projection: &serde_json::Value) -> &'static str {
     "refused"
 }
 
-/// The longest sentence a refusal is relayed with.
-const REFUSAL_WORDS_LIMIT: usize = 1024;
-
-/// The finished sentence a registered error detail carries for the refusal,
-/// where it carries one within the bound. The host words nothing itself.
-pub(super) fn refusal_words(detail: &serde_json::Value) -> Option<String> {
-    detail["refusal_words"]
-        .as_str()
-        .map(str::trim)
-        .filter(|words| !words.is_empty() && words.chars().count() <= REFUSAL_WORDS_LIMIT)
-        .map(str::to_owned)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn a_refusal_is_relayed_with_only_a_bounded_sentence_the_application_served() {
-        let served = json!({"detail_version":1,"kind":"registered_error","refusal_words":" Row 2 needs a date of birth. "});
-        assert_eq!(
-            refusal_words(&served).as_deref(),
-            Some("Row 2 needs a date of birth.")
-        );
-        for unserved in [
-            json!({"kind":"registered_error"}),
-            json!({"refusal_words":""}),
-            json!({"refusal_words":"   "}),
-            json!({"refusal_words":7}),
-            json!({"refusal_words":"a".repeat(REFUSAL_WORDS_LIMIT + 1)}),
-            json!(null),
-        ] {
-            assert_eq!(refusal_words(&unserved), None, "{unserved}");
-        }
-    }
     #[test]
     fn only_a_settled_no_effect_conflict_is_safe_to_correct() {
         let mut projection = json!({

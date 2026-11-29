@@ -631,6 +631,7 @@
         "cadrumo.application.auth.apoderado_flow",
         "cadrumo.application.auth.apoderado_operation",
         "cadrumo.application.auth.apoderado_repository",
+        "cadrumo.application.auth.apoderado_scopes",
         "cadrumo.application.auth.apoderado_service",
         "cadrumo.application.auth.apoderado_text",
         "cadrumo.application.auth.auth_read_contracts",

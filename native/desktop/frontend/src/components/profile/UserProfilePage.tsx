@@ -30,6 +30,7 @@ import {
   columns,
   counts,
   entries,
+  AEAT_PROVIDER,
   aeatMethod,
   fieldAt,
   marked,
@@ -50,6 +51,10 @@ import {
 } from "../../shell/userProfile";
 import type { MenuEntry, OpenMenu } from "../ContextMenu";
 import { AeatAccessEditor } from "./AeatAccessEditor";
+import {
+  AEAT_ACCESS_KEY,
+  AeatAccessSection,
+} from "./aeatAccess/AeatAccessSection";
 import { CensoReview } from "./CensoReview";
 import { Household, HOUSEHOLD_KEY } from "./Household";
 import {
@@ -72,6 +77,18 @@ type PageAction = Action & { pageKey?: ChordKeys };
 
 // Drawn again only when what it is given changes: the window redraws far more
 // often than the profile does.
+/** The served label of the sign-in method the profile chose; empty where it
+ * chose none. */
+function methodLabel(data: UserProfile): string {
+  const provider = data.sections
+    .flatMap((section) => section.fields)
+    .find((field) => field.path === AEAT_PROVIDER);
+  return (
+    provider?.choices.find((choice) => choice.value === provider.value)
+      ?.label ?? ""
+  );
+}
+
 export const UserProfilePage = memo(function UserProfilePage({
   host,
   reader,
@@ -673,6 +690,7 @@ export const UserProfilePage = memo(function UserProfilePage({
       ...(data?.sections.map((section) => section.key) ?? []),
       ...STATUS_GROUPS.map((state) => `status-${state}`),
       "all",
+      AEAT_ACCESS_KEY,
       HOUSEHOLD_KEY,
     ];
   }
@@ -1048,6 +1066,22 @@ export const UserProfilePage = memo(function UserProfilePage({
                 onRemoveEntry={removeEntry}
                 onMenu={detailMenu}
               />
+              {/* The AEAT access the profile keeps beyond its sign-in
+                  method: read and changed through its own operations, so a
+                  text search of details does not hide it either. */}
+              {host.userProfile && !needle && (
+                <AeatAccessSection
+                  profile={data.profile_id}
+                  language={language}
+                  methodLabel={methodLabel(data)}
+                  port={host.userProfile.aeat.manage}
+                  pickCertificate={host.userProfile.aeat.pickCertificate}
+                  collapsed={collapsed.has(AEAT_ACCESS_KEY)}
+                  onToggle={() => toggle(AEAT_ACCESS_KEY)}
+                  active={active}
+                  onActive={setActive}
+                />
+              )}
               {/* The household is not one of the profile's details: it is
                   the people the declaration lists, read and written as a
                   whole, so a text search of details does not hide it. */}

@@ -395,6 +395,19 @@ async fn next_cue(
     tokio::time::timeout(wait, cue).await.unwrap_or(Ok(false))
 }
 
+/// The longest sentence a refusal is relayed with.
+const REFUSAL_WORDS_LIMIT: usize = 1024;
+
+/// The finished sentence a registered error detail carries for the refusal,
+/// where it carries one within the bound. The host words nothing itself.
+pub(crate) fn refusal_words(detail: &Value) -> Option<String> {
+    detail["refusal_words"]
+        .as_str()
+        .map(str::trim)
+        .filter(|words| !words.is_empty() && words.chars().count() <= REFUSAL_WORDS_LIMIT)
+        .map(str::to_owned)
+}
+
 /// The settled operation's result document, or its declared refusal detail.
 pub(crate) async fn result(relayed: &Relayed<'_>) -> Result<Value> {
     let result = call(
@@ -414,6 +427,24 @@ pub(crate) async fn result(relayed: &Relayed<'_>) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_refusal_is_relayed_with_only_a_bounded_sentence_the_application_served() {
+        let served = json!({"detail_version":1,"kind":"registered_error","refusal_words":" Row 2 needs a date of birth. "});
+        assert_eq!(
+            refusal_words(&served).as_deref(),
+            Some("Row 2 needs a date of birth.")
+        );
+        for unserved in [
+            json!({"kind":"registered_error"}),
+            json!({"refusal_words":""}),
+            json!({"refusal_words":"   "}),
+            json!({"refusal_words":7}),
+            json!({"refusal_words":"a".repeat(REFUSAL_WORDS_LIMIT + 1)}),
+            json!(null),
+        ] {
+            assert_eq!(refusal_words(&unserved), None, "{unserved}");
+        }
+    }
 
     #[tokio::test(start_paused = true)]
     async fn a_follow_looks_again_when_no_cue_arrives_within_its_bound() {

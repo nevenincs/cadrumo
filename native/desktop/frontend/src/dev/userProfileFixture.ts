@@ -1,5 +1,6 @@
 import fixtures from "@fixtures/desktop-profile/userProfile.json" with { type: "json" };
 import type { CensoMode } from "./censoFixture";
+import { aeatAccessScenario } from "./aeatAccessFixture";
 import type { CensoReadiness } from "../shell/profileCenso";
 import type {
   ProfileChange,
@@ -385,6 +386,15 @@ export function userProfileFixture(
           throw { code: "refused" };
         credentials.add(credential.provider);
       },
+      manage: aeatAccessScenario({
+        profile: () => data.profile_id,
+        provider: () => fieldOf("auth.provider")?.value ?? "",
+        clearProvider() {
+          const field = fieldOf("auth.provider");
+          if (field) field.value = null;
+          changed();
+        },
+      }),
     },
     async readiness(profile) {
       if (profile !== data.profile_id) throw { code: "refused" };

@@ -79,6 +79,18 @@ application:
           antes de continuar.
         operator_completion_required: Preparado; tienes que completar tú el paso de
           Cl@ve.
+    diagnostics:
+      reason:
+        clave_entry_state_not_reached: La página de Cl@ve no llegó al paso en que
+          introduces tu identificador.
+        fresh_login_exception: El inicio de sesión se detuvo por un error inesperado
+          (%{error}).
+        pending_request_refusal: La AEAT rechazó una nueva solicitud de Cl@ve porque
+          había otra anterior pendiente.
+        post_auth_landing_timeout: La AEAT no mostró a tiempo su página de sesión
+          iniciada tras el paso de Cl@ve.
+        push_wait_state_not_reached: La página de Cl@ve no llegó al paso en que espera
+          a tu móvil.
     errors:
       session_field_not_datetime: El campo {field} de sesión persistida debe ser una
         fecha-hora o cadena ISO-8601.

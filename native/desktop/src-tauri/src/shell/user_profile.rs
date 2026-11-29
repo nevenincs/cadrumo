@@ -497,7 +497,7 @@ async fn settle(
                 failed.refusal_words = relay::result(&relayed)
                     .await
                     .ok()
-                    .and_then(|document| wire::refusal_words(&document["projection"]));
+                    .and_then(|document| relay::refusal_words(&document["projection"]));
             }
             return Err(failed);
         }

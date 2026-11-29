@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HouseholdPersonEdit } from "./profileHousehold";
+import type { AeatAccessManagementPort } from "./aeatAccess";
 
 export type ProfileField = {
   path: string;
@@ -138,6 +139,9 @@ export type AeatAccessPort = {
    * is read by `credentialFailure`; nothing is retried after one that
    * leaves the outcome unknown. */
   saveCredential(credential: AeatCredential): Promise<void>;
+  /** The session, certificates, representation and diagnostics the profile
+   * keeps to sign in to the AEAT, and the person's actions on them. */
+  readonly manage: AeatAccessManagementPort;
 };
 export type UserProfilePort = {
   read(language: string): Promise<UserProfile>;

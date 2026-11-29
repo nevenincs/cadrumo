@@ -5333,12 +5333,99 @@ desktop:
       refresh: Actualitza el perfil
     add: Afegeix un registre
     aeat:
+      access:
+        reading: Llegint…
+        refused: Cadrumo ho ha rebutjat. No s’ha canviat res.
+        removes: 'Això elimina:'
+        title: Accés a l’AEAT desat
+        unknown: Cadrumo no pot saber si s’ha fet. Actualitza per veure què hi ha
+          desat abans de tornar-ho a provar.
+        unreadable: No s’ha pogut llegir. Torna-ho a provar.
+      apoderado:
+        change: Canvia
+        check: Comprova amb l’AEAT
+        clear: Elimina la representació
+        clear_lead: Cadrumo oblida la representació que desa. No canvia res a l’AEAT.
+        clear_title: Vols eliminar la representació?
+        cleared: Representació eliminada.
+        cleared_none: No hi havia cap representació per eliminar.
+        configure: Configura-la
+        configured: Representació desada.
+        lead: A qui representa aquest perfil davant l’AEAT com a apoderat, i per a
+          què. Només es desa en aquest ordinador.
+        nif: NIF del contribuent representat
+        nif_help: Es desa a part de la sol·licitud i es torna a demanar a cada canvi.
+        nif_hide: Amaga el NIF
+        nif_missing: Escriu el NIF del contribuent que representes.
+        nif_show: Mostra el NIF
+        none: No hi ha cap representació configurada. Configura-la quan actuïs per
+          una altra persona davant l’AEAT.
+        removes_represented: A qui representes
+        removes_scopes: Per a què el representes
+        represented: Contribuent representat
+        represented_hidden: Desat, no es mostra
+        save: Desa
+        scope_missing: Tria’n almenys un.
+        scopes: Per a
+        since: Configurat el
+        title: Apoderat
       certificate: Fitxer del certificat
       certificate_choose: Tria un fitxer
       certificate_failed: No s’ha pogut obrir el selector de fitxers.
       certificate_none: Cap fitxer triat
       certificate_replace: Tria un altre fitxer
       certificate_saved: Hi ha un fitxer desat
+      certificates:
+        add: Afegeix un certificat
+        add_submit: Afegeix
+        added: '{name} afegit.'
+        check: Comprova els certificats
+        checked: Comprovat. Tots els certificats estan bé.
+        checked_warnings: Comprovat. Alguns certificats necessiten la teva atenció.
+        empty: Encara no hi ha certificats. Afegeix el teu fitxer de certificat (.p12
+          o .pfx) per accedir-hi a l’AEAT.
+        file_missing: Tria el fitxer del certificat.
+        has_password: Contrasenya desada en aquest ordinador
+        in_use: En ús
+        label: Etiqueta (opcional)
+        lead: Els fitxers de certificat amb què aquest perfil pot accedir a l’AEAT,
+          i el que està en ús. Comprovar-los només llegeix els fitxers.
+        name: Nom
+        name_help: Un nom curt per distingir-lo, per exemple personal.
+        name_missing: Posa un nom al certificat.
+        no_password: Sense contrasenya desada
+        password_empty: Escriu la contrasenya.
+        password_help: Es desa a part del teu perfil i no es torna a mostrar.
+        password_label: Contrasenya de {name}
+        password_remove: Elimina la contrasenya
+        password_remove_lead: Cadrumo esborra la contrasenya d’aquest ordinador. Accedir
+          amb aquest certificat te la tornarà a demanar.
+        password_remove_title: Vols eliminar la contrasenya de {name}?
+        password_removed: Contrasenya de {name} eliminada.
+        password_removed_none: '{name} no tenia cap contrasenya desada.'
+        password_replace: Substitueix la contrasenya
+        password_replaced: Contrasenya de {name} substituïda.
+        password_save: Desa la contrasenya
+        password_set: Desa la contrasenya
+        password_stored: Contrasenya de {name} desada.
+        probe:
+          corrupt: Fitxer malmès
+          expired: Caducat
+          expiring: Caduca aviat
+          file_missing: Fitxer no trobat
+          no_path_set: Sense fitxer
+          ok: Vàlid
+          unreadable: No es pot llegir
+        remove: Elimina
+        remove_lead: Cadrumo oblida aquest certificat. El fitxer es queda on és.
+        remove_title: Vols eliminar {name}?
+        removed: '{name} eliminat.'
+        removed_none: '{name} ja estava eliminat.'
+        removes_password: La contrasenya desada de {name}
+        removes_source: '{name} d’aquest perfil'
+        selected: '{name} és ara el certificat en ús.'
+        title: Certificats
+        use: Fes servir aquest
       credential_failed: '{item}: no s’ha desat. Revisa els requisits de sota i torna-ho
         a provar.'
       credential_unavailable: '{item}: no s’ha desat perquè el servei no està disponible.
@@ -5346,6 +5433,33 @@ desktop:
       credential_unknown: '{item}: no hem pogut confirmar si s’ha desat. Mira els
         requisits de sota abans de tornar a introduir el valor.'
       description: Tria com accedeix aquest perfil a l’AEAT i mira què falta encara.
+      diagnostics:
+        ask: Què va fer l’app Cl@ve al teu mòbil?
+        captured: Accés del {date}
+        choose: Tria’n una.
+        empty: No hi ha registres. Tots els accessos han acabat o no se n’ha intentat
+          cap.
+        kept: Desat
+        kept_none: Només el pas on es va aturar
+        kept_page: La pàgina de l’AEAT, sense dades sensibles
+        lead: Quan un accés amb Cl@ve a l’AEAT no acaba, Cadrumo desa un registre
+          sense dades sensibles en aquest ordinador. Afegeix el que va mostrar el
+          teu mòbil perquè el registre ho digui.
+        phone:
+          app_did_not_prompt: No em va demanar res
+          app_prompted_and_accepted: M’ho va demanar i ho vaig acceptar
+          app_prompted_not_accepted: M’ho va demanar i no ho vaig acceptar
+          operator_did_not_check: No ho vaig mirar
+        phone_label: El teu mòbil
+        phone_none: Encara no ho has dit
+        phone_reported: '{state} (ho vas dir tu)'
+        phone_seen: '{state} (vist a la pàgina de l’AEAT)'
+        reason: On es va aturar
+        record: Registra
+        recorded: 'Registrat: {state}, el {date}.'
+        report: Indica el que va mostrar el teu mòbil
+        report_again: Canvia el que va mostrar el teu mòbil
+        title: Diagnòstic de l’accés
       document_hint: Per sol·licitar l’accés a l’app, introdueix la data de validesa
         del DNI o el número de suport del NIE, segons el teu document.
       failed: 'No s’ha pogut desar: {item}. Revisa-ho i torna-ho a provar.'
@@ -5357,6 +5471,45 @@ desktop:
         substituir-lo o deixa-ho en blanc per conservar-lo.
       secret_help: Es desa a part del teu perfil i no es torna a mostrar. Deixa-la
         en blanc per conservar la que ja està desada.
+      session:
+        expired: El teu accés a l’AEAT amb {method} ha caducat. La pròxima actualització
+          des de l’AEAT et demanarà que hi tornis a accedir.
+        lead: L’accés a l’AEAT que aquest perfil desa en aquest ordinador. Res d’això
+          contacta amb l’AEAT.
+        live: Has accedit a l’AEAT amb {method}.
+        no_provider: Encara no has triat cap mètode d’accés. Tria’l a Accés a l’AEAT.
+        no_session: No has accedit a l’AEAT. Cadrumo hi accedeix amb {method} quan
+          una actualització des de l’AEAT ho necessita.
+        removes_certificates: 'Si es restableix el certificat: els certificats afegits
+          a aquest perfil'
+        removes_clave_password: 'Si es restableix Cl@ve permanente: la seva contrasenya
+          desada'
+        removes_locks: Qualsevol accés que encara consti com en curs
+        removes_method: El mètode d’accés que vas triar
+        removes_passwords: 'Si es restableix el certificat: les seves contrasenyes
+          desades i la contrasenya del certificat desada a l’accés a l’AEAT'
+        removes_sessions: Els accessos a l’AEAT desats
+        reset: Restableix l’accés a l’AEAT…
+        reset_certificates: 'Certificats eliminats: {count}'
+        reset_confirm: Restableix
+        reset_done: Accés a l’AEAT restablert.
+        reset_lead: Cadrumo elimina el que aquest perfil desa en aquest ordinador
+          per accedir a l’AEAT. El teu perfil i les teves dades es queden. No canvia
+          res a l’AEAT.
+        reset_locks: 'Accessos en curs esborrats: {count}'
+        reset_method: Mètode d’accés esborrat
+        reset_nothing: No hi havia res per restablir.
+        reset_passwords: 'Contrasenyes desades eliminades: {count}'
+        reset_scope: Restableix
+        reset_sessions: 'Accessos desats eliminats: {count}'
+        reset_title: Vols restablir l’accés a l’AEAT?
+        scope_all: Tots els mètodes d’accés
+        scope_method: Només {method}
+        sign_out: Tanca la sessió de {method}
+        sign_out_all: Tanca la sessió de tots els mètodes
+        signed_out: 'Sessió tancada. Accessos desats acabats: {count}.'
+        signed_out_none: No hi havia cap accés a l’AEAT desat per tancar.
+        title: Sessió a l’AEAT
     cancel: Cancel·la
     censo:
       absent: L’AEAT no ha proporcionat aquesta dada. Sense canvis.

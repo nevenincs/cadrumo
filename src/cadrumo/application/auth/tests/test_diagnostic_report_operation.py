@@ -15,18 +15,28 @@ from pydantic import BaseModel
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, OperationAccessRequest
 
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import tr
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationIdentity, OperationRequest
 from ...operations.owner import OperationExecutorContext
+from ...operations.refusal_evidence import OperationRefusalEvidence
 from ...operations.registry import OperationRegistry
+from ...tests.operation_host_fakes import (
+    IrreversibleSectionGrant,
+    RecordingEvents,
+    RecordingOperands,
+    executor_context,
+)
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from .. import diagnostic_report_operation as diagnostic_report_module
 from ..diagnostic_report_operation import (
     AUTH_DIAGNOSTIC_NOT_FOUND_REFUSAL_CODE,
     AUTH_DIAGNOSTIC_REPORT_OPERATION_DEFINITION_ID,
+    AuthDiagnosticReportExecutionResult,
     AuthDiagnosticReportExecutor,
     AuthDiagnosticReportPorts,
     AuthDiagnosticReportRequest,
@@ -258,3 +268,46 @@ def test_report_executor_refuses_identity_mismatch_before_profile_access_or_work
     assert active_profile_lookups == []
     assert events.phases == []
     assert factory.calls == []
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_a_missing_record_is_refused_with_its_sentence_in_the_request_language(
+    monkeypatch: pytest.MonkeyPatch, language: OutputLanguage
+) -> None:
+    """The absence refusal carries the registered sentence, said in the request's language."""
+    port = _DiagnosticPort()
+    operands = RecordingOperands("e" * 64)
+    monkeypatch.setattr(diagnostic_report_module, "require_active_bucket_id", lambda: str(_PROFILE))
+    request = OperationRequest[AuthDiagnosticReportRequest](
+        definition_id=AUTH_DIAGNOSTIC_REPORT_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=AuthDiagnosticReportRequest(
+            profile_id=_PROFILE,
+            diagnostic_id="missing",
+            phone_state=AuthDiagnosticPhoneState.APP_DID_NOT_PROMPT,
+            output_language=language,
+        ),
+    )
+    context = executor_context(
+        AUTH_DIAGNOSTIC_REPORT_OPERATION_DEFINITION_ID,
+        profile_id=str(_PROFILE),
+        operation=cast(PinnedAuthorityOperation, object()),
+        cancellation=IrreversibleSectionGrant(),
+        events=RecordingEvents(),
+        operands=operands,
+    )
+    outcome = asyncio.run(
+        AuthDiagnosticReportExecutor(
+            lambda *, bucket_id: AuthDiagnosticReportPorts(bucket_id=bucket_id, persistence=port)
+        ).execute(request, context)
+    )
+
+    assert isinstance(outcome, OperationRefusalEvidence)
+    assert outcome.refusal_code == AUTH_DIAGNOSTIC_NOT_FOUND_REFUSAL_CODE
+    stored = operands.stored[0]
+    assert isinstance(stored, AuthDiagnosticReportExecutionResult)
+    assert stored.projection.refusal_words_language is language
+    assert stored.projection.refusal_words == tr(
+        "cli.config.auth.diagnostics.not_found", locale=language.value, diagnostic_id="missing"
+    )
+    assert port.saved == []
