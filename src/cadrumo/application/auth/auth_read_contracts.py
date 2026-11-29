@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from ...core.external_constants import OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ..operations.models import CredentialFreeOperationRequest
 from ..operator_actions.projection import PreconditionVerdictSnapshot
@@ -38,11 +39,16 @@ class AuthReadRequest(CredentialFreeOperationRequest):
     kind: AuthReadKind
     provider: str | None = Field(default=None, max_length=64)
     diagnostic_id: str | None = Field(default=None, max_length=128)
+    #: The language a diagnostics listing says each row's reason in; without
+    #: it the rows carry their stored reason tokens only.
+    output_language: OutputLanguage | None = None
 
     @model_validator(mode="after")
     def _coordinates(self) -> AuthReadRequest:
         if (self.diagnostic_id is not None) != (self.kind == "diagnostics_view"):
             raise ValueError("diagnostic id belongs only to a detail read")
+        if self.output_language is not None and self.kind != "diagnostics_list":
+            raise ValueError("output language belongs only to a diagnostics listing")
         if self.provider is not None and self.kind not in {"status", "test", "sync_readiness"}:
             raise ValueError("provider belongs only to a readiness read")
         if self.provider is not None and not self.provider.strip():

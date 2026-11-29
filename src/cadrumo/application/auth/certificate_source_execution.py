@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.config import override_settings
 from ...core.operations import (
     OperationEffect,
 )
@@ -138,14 +140,21 @@ class CertificateSourceOperationExecutor:
     def _invoke_read(self, payload: BaseModel) -> BaseModel:
         if self._definition_id == CERTIFICATE_SOURCE_LIST_OPERATION_DEFINITION_ID:
             _require_payload(payload, CertificateSourceListRequest)
-            return list_operator_certificate_sources()
-        if self._definition_id == CERTIFICATE_SOURCE_CHECK_OPERATION_DEFINITION_ID:
-            _require_payload(payload, CertificateSourceCheckRequest)
-            return check_operator_certificate_sources(
+            return list_operator_certificate_sources(
                 certificate_secret_backend_factory=self._ports.certificate_secret_backend_factory,
-                operator_probe_ports=self._ports.operator_probe_ports,
                 operator_scope_ports=self._ports.operator_scope_ports,
             )
+        if self._definition_id == CERTIFICATE_SOURCE_CHECK_OPERATION_DEFINITION_ID:
+            check = _require_payload(payload, CertificateSourceCheckRequest)
+            language = check.output_language
+            # Each entry's verdict crosses the worker boundary already said in
+            # the language the request names; without one, in the worker's own.
+            with nullcontext() if language is None else override_settings(cadrumo_output_language=language.value):
+                return check_operator_certificate_sources(
+                    certificate_secret_backend_factory=self._ports.certificate_secret_backend_factory,
+                    operator_probe_ports=self._ports.operator_probe_ports,
+                    operator_scope_ports=self._ports.operator_scope_ports,
+                )
         raise ValueError("certificate source operation is not a read")
 
 

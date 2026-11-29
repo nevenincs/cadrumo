@@ -68,6 +68,8 @@ from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.tests.operator_probe_fakes import fake_operator_probe_ports
 from cadrumo.application.tests.operator_scope_fakes import build_inward_operator_scope_ports
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -387,7 +389,10 @@ def test_executor_calls_canonical_service_and_projects_correlated_result(
         }:
             assert kwargs["name"] == _NAME
         elif definition_id == CERTIFICATE_SOURCE_LIST_OPERATION_DEFINITION_ID:
-            assert kwargs == {}
+            assert kwargs == {
+                "certificate_secret_backend_factory": ports.certificate_secret_backend_factory,
+                "operator_scope_ports": ports.operator_scope_ports,
+            }
         calls.append(kwargs)
         return result
 
@@ -453,6 +458,36 @@ async def _run_executor(
     return await executor.execute(request, cast(OperationExecutorContext, context))
 
 
+@pytest.mark.parametrize("language", [None, *OutputLanguage])
+def test_the_check_says_its_verdicts_in_the_language_the_request_names(
+    monkeypatch: pytest.MonkeyPatch, language: OutputLanguage | None
+) -> None:
+    """The check runs inside the request's language, and without one in the worker's own."""
+    worker_language = output_language()
+    seen: list[str] = []
+
+    def check(**_ports: object) -> CertificateSourceCheckReport:
+        seen.append(output_language())
+        return CertificateSourceCheckReport()
+
+    monkeypatch.setattr(execution_module, "check_operator_certificate_sources", check)
+    _set_active_profile(monkeypatch, lambda: str(_PROFILE))
+    request = OperationRequest[BaseModel](
+        definition_id=CERTIFICATE_SOURCE_CHECK_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=CertificateSourceCheckRequest(profile_id=_PROFILE, output_language=language),
+    )
+    with private_authority_lease() as authority_operation:
+        context = _Context(CERTIFICATE_SOURCE_CHECK_OPERATION_DEFINITION_ID, authority_operation)
+        executor = CertificateSourceOperationExecutor(
+            ports=_ports(), definition_id=CERTIFICATE_SOURCE_CHECK_OPERATION_DEFINITION_ID
+        )
+        asyncio.run(_run_executor(executor, request, context))
+
+    assert seen == [worker_language if language is None else language.value]
+    assert output_language() == worker_language
+
+
 def test_remove_noop_is_projected_as_no_effect(monkeypatch: pytest.MonkeyPatch) -> None:
     ports = _ports()
     missing = CertificateSourceMutationResult(name="missing", removed=False)
@@ -492,7 +527,7 @@ def test_read_cancellation_waits_for_blocking_service_and_result_publication(
     release = Event()
     report = CertificateSourceListResult()
 
-    def blocked_read() -> CertificateSourceListResult:
+    def blocked_read(**_ports: object) -> CertificateSourceListResult:
         started.set()
         if not release.wait(timeout=10):
             raise TimeoutError("test did not release the blocked certificate-source read")

@@ -51,6 +51,7 @@ from .certificate_secret_backend import CertificateSecretBackendFactory
 from .diagnostics import (
     list_auth_diagnostics,
     load_auth_diagnostic,
+    worded_auth_diagnostics,
 )
 from .diagnostics_ports import AuthDiagnosticPersistencePort
 from .operator import inspect_operator_auth, test_operator_auth
@@ -141,10 +142,15 @@ class AuthReadExecutor:
                         ),
                     )
             elif payload.kind == "diagnostics_list":
+                listing = list_auth_diagnostics(persistence=ports.diagnostics_persistence)
                 result = AuthReadResult(
                     profile_id=payload.profile_id,
                     kind="diagnostics_list",
-                    diagnostics_list=list_auth_diagnostics(persistence=ports.diagnostics_persistence),
+                    diagnostics_list=(
+                        listing
+                        if payload.output_language is None
+                        else worded_auth_diagnostics(listing, payload.output_language)
+                    ),
                 )
             else:
                 if payload.diagnostic_id is None:

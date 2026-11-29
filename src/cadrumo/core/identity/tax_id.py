@@ -99,6 +99,23 @@ def same_tax_identifier(left: str | None, right: str | None) -> bool:
     return left_token == right_token
 
 
+TAX_ID_MASK = "····"
+"""Placeholder printed before the visible end of a masked tax identifier."""
+
+
+def mask_tax_id(value: str) -> str:
+    """Return the person-facing mask of a tax identifier: only its last four characters.
+
+    A screen never shows a full identifier; the last characters are what a person
+    needs to recognise one they entered. A value too short to hide anything is
+    masked entirely.
+    """
+    token = normalise_nif_iva(value)
+    if len(token) <= 4:
+        return TAX_ID_MASK
+    return f"{TAX_ID_MASK}{token[-4:]}"
+
+
 def validate_spanish_tax_id(value: str, tax_id_format: SpanishTaxIdFormat) -> str:
     """Validate a Spanish NIF, NIE, or CIF and return its canonical form.
 
@@ -166,7 +183,9 @@ must be a valid Spanish NIF / NIE / CIF.
 
 
 __all__ = [
+    "TAX_ID_MASK",
     "TaxIdIdentityToken",
+    "mask_tax_id",
     "same_tax_identifier",
     "tax_id_identity_token",
     "validate_spanish_tax_id",

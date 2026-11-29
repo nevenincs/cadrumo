@@ -308,7 +308,8 @@ class CertificateSourcePayload(BaseModel):
     Projects :class:`application.auth.models.CertificateSourceRecord` for the
     ``certificate register`` / ``certificate list`` verbs. Never carries
     certificate passwords or key material — only the filesystem
-    reference already stored in workflow state.
+    reference already stored in workflow state, and whether a password is
+    stored for the source.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -318,6 +319,9 @@ class CertificateSourcePayload(BaseModel):
     friendly_name: str = ""
     active: bool = False
     registered_at: str = ""
+    #: Whether the secure store holds a password under this source's name: the
+    #: store a password change writes and a reset removes. Its value never is.
+    has_secret: bool = False
 
 
 class CertificateSourceListResult(BaseModel):

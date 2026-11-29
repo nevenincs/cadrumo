@@ -5340,12 +5340,100 @@ desktop:
       refresh: Actualizar el perfil
     add: Añadir registro
     aeat:
+      access:
+        reading: Leyendo…
+        refused: Cadrumo lo ha rechazado. No se ha cambiado nada.
+        removes: 'Esto elimina:'
+        title: Acceso a la AEAT guardado
+        unknown: Cadrumo no puede saber si se ha hecho. Actualiza para ver lo que
+          hay guardado antes de volver a intentarlo.
+        unreadable: No se pudo leer. Vuelve a intentarlo.
+      apoderado:
+        change: Cambiar
+        check: Comprobar con la AEAT
+        clear: Eliminar la representación
+        clear_lead: Cadrumo olvida la representación que guarda. No cambia nada en
+          la AEAT.
+        clear_title: ¿Eliminar la representación?
+        cleared: Representación eliminada.
+        cleared_none: No había ninguna representación que eliminar.
+        configure: Configurar
+        configured: Representación guardada.
+        lead: A quién representa este perfil ante la AEAT como apoderado, y para qué.
+          Solo se guarda en este ordenador.
+        nif: NIF del contribuyente representado
+        nif_help: Se guarda aparte de la solicitud y se vuelve a pedir en cada cambio.
+        nif_hide: Ocultar NIF
+        nif_missing: Escribe el NIF del contribuyente al que representas.
+        nif_show: Mostrar NIF
+        none: No hay ninguna representación configurada. Configúrala cuando actúes
+          por otra persona ante la AEAT.
+        removes_represented: A quién representas
+        removes_scopes: Para qué le representas
+        represented: Contribuyente representado
+        represented_hidden: Guardado, no se muestra
+        save: Guardar
+        scope_missing: Elige al menos uno.
+        scopes: Para
+        since: Configurado el
+        title: Apoderado
       certificate: Archivo del certificado
       certificate_choose: Elegir archivo
       certificate_failed: No se pudo abrir el selector de archivos.
       certificate_none: Ningún archivo elegido
       certificate_replace: Elegir otro archivo
       certificate_saved: Hay un archivo guardado
+      certificates:
+        add: Añadir un certificado
+        add_submit: Añadir
+        added: '{name} añadido.'
+        check: Comprobar los certificados
+        checked: Comprobado. Todos los certificados están bien.
+        checked_warnings: Comprobado. Algunos certificados necesitan tu atención.
+        empty: Todavía no hay certificados. Añade tu archivo de certificado (.p12
+          o .pfx) para acceder con él a la AEAT.
+        file_missing: Elige el archivo del certificado.
+        has_password: Contraseña guardada en este ordenador
+        in_use: En uso
+        label: Etiqueta (opcional)
+        lead: Los archivos de certificado con los que este perfil puede acceder a
+          la AEAT, y el que está en uso. Comprobarlos solo lee los archivos.
+        name: Nombre
+        name_help: Un nombre corto para distinguirlo, por ejemplo personal.
+        name_missing: Ponle un nombre al certificado.
+        no_password: Sin contraseña guardada
+        password_empty: Escribe la contraseña.
+        password_help: Se guarda aparte de tu perfil y no vuelve a mostrarse.
+        password_label: Contraseña de {name}
+        password_remove: Eliminar contraseña
+        password_remove_lead: Cadrumo borra la contraseña de este ordenador. Acceder
+          con este certificado te la volverá a pedir.
+        password_remove_title: ¿Eliminar la contraseña de {name}?
+        password_removed: Contraseña de {name} eliminada.
+        password_removed_none: '{name} no tenía contraseña guardada.'
+        password_replace: Sustituir contraseña
+        password_replaced: Contraseña de {name} sustituida.
+        password_save: Guardar contraseña
+        password_set: Guardar contraseña
+        password_stored: Contraseña de {name} guardada.
+        probe:
+          corrupt: Archivo dañado
+          expired: Caducado
+          expiring: Caduca pronto
+          file_missing: Archivo no encontrado
+          no_path_set: Sin archivo
+          ok: Válido
+          unreadable: No se puede leer
+        remove: Eliminar
+        remove_lead: Cadrumo olvida este certificado. El archivo se queda donde está.
+        remove_title: ¿Eliminar {name}?
+        removed: '{name} eliminado.'
+        removed_none: '{name} ya estaba eliminado.'
+        removes_password: La contraseña guardada de {name}
+        removes_source: '{name} de este perfil'
+        selected: '{name} es ahora el certificado en uso.'
+        title: Certificados
+        use: Usar este
       credential_failed: '{item}: no se guardó. Revisa los requisitos de abajo y vuelve
         a intentarlo.'
       credential_unavailable: '{item}: no se guardó porque el servicio no está disponible.
@@ -5353,6 +5441,33 @@ desktop:
       credential_unknown: '{item}: no pudimos confirmar si se guardó. Mira los requisitos
         de abajo antes de volver a introducir el valor.'
       description: Elige cómo accede este perfil a la AEAT y mira qué falta todavía.
+      diagnostics:
+        ask: ¿Qué hizo la app Cl@ve en tu móvil?
+        captured: Acceso del {date}
+        choose: Elige una opción.
+        empty: No hay registros. Todos los accesos han terminado o no se ha intentado
+          ninguno.
+        kept: Guardado
+        kept_none: Solo el paso en que se paró
+        kept_page: La página de la AEAT, sin datos sensibles
+        lead: Cuando un acceso con Cl@ve a la AEAT no termina, Cadrumo guarda un registro
+          sin datos sensibles en este ordenador. Añade lo que mostró tu móvil para
+          que el registro lo diga.
+        phone:
+          app_did_not_prompt: No me pidió nada
+          app_prompted_and_accepted: Me lo pidió y lo acepté
+          app_prompted_not_accepted: Me lo pidió y no lo acepté
+          operator_did_not_check: No lo miré
+        phone_label: Tu móvil
+        phone_none: Todavía no lo has dicho
+        phone_reported: '{state} (lo dijiste tú)'
+        phone_seen: '{state} (visto en la página de la AEAT)'
+        reason: Dónde se paró
+        record: Registrar
+        recorded: 'Registrado: {state}, el {date}.'
+        report: Indicar lo que mostró tu móvil
+        report_again: Cambiar lo que mostró tu móvil
+        title: Diagnóstico del acceso
       document_hint: Para solicitar el acceso en la aplicación, introduce la fecha
         de validez del DNI o el número de soporte del NIE, según tu documento.
       failed: 'No se pudo guardar: {item}. Revisa el valor y vuelve a intentarlo.'
@@ -5364,6 +5479,46 @@ desktop:
         sustituirlo o déjalo en blanco para conservarlo.
       secret_help: Se guarda aparte de tu perfil y no vuelve a mostrarse. Déjala en
         blanco para conservar la que ya está guardada.
+      session:
+        expired: Tu acceso a la AEAT con {method} ha caducado. La próxima actualización
+          desde la AEAT te pedirá que vuelvas a acceder.
+        lead: El acceso a la AEAT que este perfil guarda en este ordenador. Nada de
+          esto contacta con la AEAT.
+        live: Has accedido a la AEAT con {method}.
+        no_provider: Todavía no has elegido un método de acceso. Elígelo en Acceso
+          a la AEAT.
+        no_session: No has accedido a la AEAT. Cadrumo accede con {method} cuando
+          una actualización desde la AEAT lo necesita.
+        removes_certificates: 'Si se restablece el certificado: los certificados añadidos
+          a este perfil'
+        removes_clave_password: 'Si se restablece Cl@ve permanente: su contraseña
+          guardada'
+        removes_locks: Cualquier acceso que siga marcado como en curso
+        removes_method: El método de acceso que elegiste
+        removes_passwords: 'Si se restablece el certificado: sus contraseñas guardadas
+          y la contraseña del certificado guardada en el acceso a la AEAT'
+        removes_sessions: Los accesos a la AEAT guardados
+        reset: Restablecer el acceso a la AEAT…
+        reset_certificates: 'Certificados eliminados: {count}'
+        reset_confirm: Restablecer
+        reset_done: Acceso a la AEAT restablecido.
+        reset_lead: Cadrumo elimina lo que este perfil guarda en este ordenador para
+          acceder a la AEAT. Tu perfil y tus datos se quedan. No cambia nada en la
+          AEAT.
+        reset_locks: 'Accesos en curso borrados: {count}'
+        reset_method: Método de acceso borrado
+        reset_nothing: No había nada que restablecer.
+        reset_passwords: 'Contraseñas guardadas eliminadas: {count}'
+        reset_scope: Restablecer
+        reset_sessions: 'Accesos guardados eliminados: {count}'
+        reset_title: ¿Restablecer el acceso a la AEAT?
+        scope_all: Todos los métodos de acceso
+        scope_method: Solo {method}
+        sign_out: Cerrar la sesión de {method}
+        sign_out_all: Cerrar la sesión de todos los métodos
+        signed_out: 'Sesión cerrada. Accesos guardados terminados: {count}.'
+        signed_out_none: No había ningún acceso a la AEAT guardado que cerrar.
+        title: Sesión en la AEAT
     cancel: Cancelar
     censo:
       absent: La AEAT no ha proporcionado este dato. Sin cambios.

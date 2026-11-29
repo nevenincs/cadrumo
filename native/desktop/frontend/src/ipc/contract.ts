@@ -7,6 +7,7 @@
 // serde output exactly.
 
 import type { Channel } from "@tauri-apps/api/core";
+import type { AeatAccessCommands } from "./aeatAccessCommands";
 import type { AgentAccessAnswer } from "../shell/agentAccess";
 import type { ServedCatalogAnswer } from "../shell/agentCatalogContract";
 import type {
@@ -331,7 +332,7 @@ export type StartupProgress = {
  * `HostFailure`. Commands that return nothing resolve with `null`.
  * `terminal_write` takes a raw body instead: see `TerminalWriteBody`.
  */
-export interface HostCommands {
+export interface HostCommands extends AeatAccessCommands {
   user_profile_read: {
     args: { language: string };
     result: import("../shell/userProfile").UserProfile;

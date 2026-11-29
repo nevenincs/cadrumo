@@ -78,6 +78,17 @@ application:
         identity_unset: Nincs konfigurálva DNI/NIE a Cl@ve Móvilhoz. A folytatás előtt
           konfigurálj egyet.
         operator_completion_required: Kész; a Cl@ve-lépést neked kell elvégezned.
+    diagnostics:
+      reason:
+        clave_entry_state_not_reached: A Cl@ve oldal nem jutott el addig a lépésig,
+          ahol megadod az azonosítódat.
+        fresh_login_exception: A bejelentkezés váratlan hibán megállt (%{error}).
+        pending_request_refusal: Az AEAT elutasított egy új Cl@ve-kérést, mert egy
+          korábbi még függőben volt.
+        post_auth_landing_timeout: Az AEAT a Cl@ve lépés után nem mutatta meg időben
+          a bejelentkezett oldalát.
+        push_wait_state_not_reached: A Cl@ve oldal nem jutott el addig a lépésig,
+          ahol a telefonodra vár.
     errors:
       session_field_not_datetime: A(z) {field} munkamenet-mező csak `datetime` vagy
         ISO-8601 karakterlánc lehet.

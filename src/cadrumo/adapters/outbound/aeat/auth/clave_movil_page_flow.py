@@ -26,6 +26,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, NoReturn, Protocol, cast
 from urllib.parse import urlsplit
 
+from .....application.auth.diagnostics import AuthDiagnosticReason
 from .....application.auth.protocols import BrowserPagePort
 from .....core.config_support import unwrap_optional_secret
 from .....core.errors.hierarchy import AeatLoginAssertionError
@@ -251,7 +252,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
                     await asyncio.sleep(0.2)
         except TimeoutError as exc:
             await self._cancel_pending_auth_request(page)
-            diagnostic_id = await self._dump_diagnostic(page, reason="clave-entry-state-not-reached")
+            diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.CLAVE_ENTRY_STATE_NOT_REACHED)
             raise ClaveMovilApprovalTimeoutError(
                 "AEAT Cl@ve Móvil did not reach a recognised waiting, representation or "
                 "authenticated state within the login budget.",
@@ -326,7 +327,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
             )
             return
 
-        diagnostic_id = await self._dump_diagnostic(page, reason="push-wait-state-not-reached")
+        diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.PUSH_WAIT_STATE_NOT_REACHED)
         raise ClaveMovilApprovalTimeoutError(
             "AEAT Cl@ve Móvil did not reach a browser-observed confirmation waiting state "
             "after submitting the login form.",
@@ -365,7 +366,7 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         normalized = " ".join(html.replace("\xa0", " ").split()).lower()
         pending_markers = self._clave_surface().pending_petition_text_markers
         if any(marker in normalized for marker in pending_markers):
-            diagnostic_id = await self._dump_diagnostic(page, reason="pending-request-refusal")
+            diagnostic_id = await self._dump_diagnostic(page, reason=AuthDiagnosticReason.PENDING_REQUEST_REFUSAL)
             raise ClaveMovilApprovalTimeoutError(
                 "AEAT refused to issue a new Cl@ve Móvil authentication request: a prior "
                 "authentication request is still pending server-side.",

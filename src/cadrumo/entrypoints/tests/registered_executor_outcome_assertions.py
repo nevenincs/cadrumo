@@ -13,6 +13,7 @@ from uuid import UUID
 import pytest
 
 from cadrumo.adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
+from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -461,7 +462,10 @@ def assert_auth_credential_save_outcome(ctx: ExecutorOutcome) -> None:
 
 
 def _assert_certificate_source_outcome(ctx: ExecutorOutcome, document: dict[str, Any]) -> None:
-    sources = list_operator_certificate_sources()
+    sources = list_operator_certificate_sources(
+        certificate_secret_backend_factory=build_certificate_secret_backend,
+        operator_scope_ports=build_operator_scope_ports(),
+    )
     if ctx.case.definition_id == "auth.certificate.source.remove":
         assert sources.sources == ()
         assert document["result"]["removed"] is True

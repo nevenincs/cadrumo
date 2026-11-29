@@ -24,8 +24,9 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, model_validator
 
 from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
-from ...core.external_constants import UTF_8_ENCODING, load_external_constants
+from ...core.external_constants import UTF_8_ENCODING, OutputLanguage, load_external_constants
 from ...core.hashing import canonical_json_bytes, prefixed_digest
+from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import (
     ActionArgumentSource,
@@ -65,6 +66,62 @@ class AuthDiagnosticPhoneStateSource(StrEnum):
 
 
 AUTH_DIAGNOSTIC_PHONE_STATES: tuple[str, ...] = tuple(state.value for state in AuthDiagnosticPhoneState)
+
+
+class AuthDiagnosticReason(StrEnum):
+    """Why the sign-in stopped where a diagnostic was kept: the token the record stores."""
+
+    CLAVE_ENTRY_STATE_NOT_REACHED = "clave-entry-state-not-reached"
+    PUSH_WAIT_STATE_NOT_REACHED = "push-wait-state-not-reached"
+    PENDING_REQUEST_REFUSAL = "pending-request-refusal"
+    POST_AUTH_LANDING_TIMEOUT = "post-auth-landing-timeout"
+
+
+#: A sign-in that stopped on an exception stores this prefix and the exception's class name.
+AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX = "fresh-login-exception:"
+
+_REASON_WORDS_KEYS: dict[AuthDiagnosticReason, str] = {
+    AuthDiagnosticReason.CLAVE_ENTRY_STATE_NOT_REACHED: (
+        "application.auth.diagnostics.reason.clave_entry_state_not_reached"
+    ),
+    AuthDiagnosticReason.PUSH_WAIT_STATE_NOT_REACHED: "application.auth.diagnostics.reason.push_wait_state_not_reached",
+    AuthDiagnosticReason.PENDING_REQUEST_REFUSAL: "application.auth.diagnostics.reason.pending_request_refusal",
+    AuthDiagnosticReason.POST_AUTH_LANDING_TIMEOUT: "application.auth.diagnostics.reason.post_auth_landing_timeout",
+}
+_EXCEPTION_REASON_WORDS_KEY = "application.auth.diagnostics.reason.fresh_login_exception"
+
+
+def auth_diagnostic_reason_words(reason: str, language: OutputLanguage) -> str | None:
+    """The sentence for a stored reason token in ``language``, or ``None`` for a token it has none for.
+
+    A record written before a token had words, or by a later build, keeps its
+    bare token: a frontend shows the token rather than words for another reason.
+    """
+    if reason.startswith(AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX):
+        error = reason.removeprefix(AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX).strip()
+        return tr(_EXCEPTION_REASON_WORDS_KEY, locale=language.value, error=error) if error else None
+    try:
+        known = AuthDiagnosticReason(reason)
+    except ValueError:
+        return None
+    return tr(_REASON_WORDS_KEYS[known], locale=language.value)
+
+
+def worded_auth_diagnostics(report: AuthDiagnosticListReport, language: OutputLanguage) -> AuthDiagnosticListReport:
+    """``report`` with each row's reason said in ``language`` where the token has words."""
+    return report.model_copy(
+        update={
+            "rows": tuple(
+                row.model_copy(
+                    update={
+                        "reason_words": (words := auth_diagnostic_reason_words(row.reason, language)),
+                        "reason_words_language": language if words is not None else None,
+                    }
+                )
+                for row in report.rows
+            )
+        }
+    )
 
 
 class AuthDiagnosticSummary(BaseModel):
@@ -107,6 +164,18 @@ class AuthDiagnosticSummary(BaseModel):
     phone_state_source: AuthDiagnosticPhoneStateSource | None = None
     phone_state_observed_at: datetime | None = None
     phone_state_reported_at: datetime | None = None
+    #: The stored ``reason`` said in ``reason_words_language``, where a read
+    #: asked for a language and the token has words; ``None`` otherwise.
+    reason_words: str | None = None
+    reason_words_language: OutputLanguage | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _reason_words_carry_their_language(self) -> AuthDiagnosticSummary:
+        """Serve the reason's words only together with the language they are in."""
+        if (self.reason_words is None) != (self.reason_words_language is None):
+            raise ValueError("reason words and their language are served together")
+        return self
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -561,17 +630,21 @@ def _diagnostic_route_label(value: str) -> str:
 
 
 __all__ = [
+    "AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX",
     "AUTH_DIAGNOSTIC_PHONE_STATES",
     "AuthDiagnosticDetail",
     "AuthDiagnosticListReport",
     "AuthDiagnosticPhoneState",
     "AuthDiagnosticPhoneStateSource",
+    "AuthDiagnosticReason",
     "AuthDiagnosticReportResult",
     "AuthDiagnosticSummary",
     "PreparedAuthDiagnosticPhoneStateReport",
+    "auth_diagnostic_reason_words",
     "auth_diagnostic_view_verdict",
     "list_auth_diagnostics",
     "load_auth_diagnostic",
     "persist_auth_diagnostic_phone_state",
     "prepare_auth_diagnostic_phone_state",
+    "worded_auth_diagnostics",
 ]

@@ -38,12 +38,13 @@ def apoderado_scopes_list(
 ) -> None:
     """List all available representative scopes in the vocabulary."""
     activate_subcommand_output_language(ctx, output_language)
+    from cadrumo.application.auth.apoderado_scopes import apoderado_scope_label_key
     from cadrumo.application.reference_catalogue import list_apoderado_scopes
 
     from .profile_support import authority_operation
 
     result = list_apoderado_scopes(operation=authority_operation(ctx))
-    lines = [f"{s.code}\t{tr(f'cli.config.auth.apoderado.scope.{s.code.lower()}')}" for s in result.scopes]
+    lines = [f"{s.code}\t{tr(apoderado_scope_label_key(s.code))}" for s in result.scopes]
     emit_envelope(ctx, command="config.auth.apoderado.scopes.list", result=result, lines=lines)
 
 

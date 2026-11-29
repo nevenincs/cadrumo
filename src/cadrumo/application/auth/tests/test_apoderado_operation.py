@@ -15,13 +15,25 @@ from pydantic import BaseModel, ValidationError
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, OperationAccessRequest
 
+from ....core.config import load_settings
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.auth.apoderamientos.catalogue import load_default_catalogue
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationIdentity, OperationRequest
 from ...operations.owner import OperationExecutorContext
+from ...operations.refusal_evidence import OperationRefusalEvidence
 from ...operations.registry import OperationRegistry
+from ...tests.operation_host_fakes import (
+    IrreversibleSectionGrant,
+    RecordingEvents,
+    RecordingOperands,
+    executor_context,
+    profile_operation_request,
+)
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from .. import apoderado_execution as apoderado_execution_module
 from ..apoderado_contracts import (
@@ -30,15 +42,20 @@ from ..apoderado_contracts import (
     APODERADO_CONFIGURE_OPERATION_DEFINITION_ID,
     APODERADO_REPRESENTED_NIF_SECRET_KIND,
     APODERADO_STATUS_OPERATION_DEFINITION_ID,
+    ApoderadoCheckRequest,
     ApoderadoClearRequest,
     ApoderadoConfigureRequest,
+    ApoderadoExecutionResult,
     ApoderadoOperationProjection,
     ApoderadoStatusRequest,
     ApoderadoStatusSnapshot,
+    represented_nif_display,
 )
 from ..apoderado_execution import ApoderadoOperationExecutor, ApoderadoOperationPorts
 from ..apoderado_operation import build_apoderado_operation_definitions, build_apoderado_operation_registrations
-from ..apoderado_service import ApoderadoStatus
+from ..apoderado_scopes import apoderado_scope_label_key
+from ..apoderado_service import ApoderadoService, ApoderadoStatus
+from .apoderado_fakes import InMemoryApoderadoConfigurationRepositoryFactory
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -267,3 +284,118 @@ def test_apoderado_executor_refuses_identity_mismatch_before_profile_access_or_w
     assert active_profile_lookups == []
     assert events.phases == []
     assert factory_calls == []
+
+
+def _run_real_apoderado(
+    monkeypatch: pytest.MonkeyPatch, definition_id: str, payload: BaseModel
+) -> tuple[RecordingOperands, str | OperationRefusalEvidence]:
+    """Run the real executor and service over an in-memory configuration store."""
+    repository = InMemoryApoderadoConfigurationRepositoryFactory()
+    operands = RecordingOperands("d" * 64)
+    monkeypatch.setattr(apoderado_execution_module, "require_active_bucket_id", lambda: str(_PROFILE))
+    with bundled_indexed_authority().operation() as operation:
+        repository.records[str(_PROFILE)] = ApoderadoService(
+            repository_factory=repository, operation=operation, settings=load_settings()
+        ).prepare_configuration(bucket_id=str(_PROFILE), represented_nif="12345678Z", scope_tokens=("ALL",))
+
+        def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ApoderadoOperationPorts:
+            return ApoderadoOperationPorts(
+                bucket_id=bucket_id, operation=operation, repository_factory=repository, settings=load_settings()
+            )
+
+        context = executor_context(
+            definition_id,
+            profile_id=str(_PROFILE),
+            operation=operation,
+            cancellation=IrreversibleSectionGrant(),
+            events=RecordingEvents(),
+            operands=operands,
+        )
+        outcome = asyncio.run(
+            ApoderadoOperationExecutor(factory).execute(
+                profile_operation_request(payload, definition_id, _PROFILE), context
+            )
+        )
+    return operands, outcome
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_the_status_serves_the_scope_words_and_only_a_redacted_represented_party(
+    monkeypatch: pytest.MonkeyPatch, language: OutputLanguage
+) -> None:
+    """Status says every catalogue scope in the request's language and redacts the represented NIF."""
+    operands, _ = _run_real_apoderado(
+        monkeypatch,
+        APODERADO_STATUS_OPERATION_DEFINITION_ID,
+        ApoderadoStatusRequest(profile_id=_PROFILE, output_language=language),
+    )
+
+    stored = operands.stored[0]
+    assert isinstance(stored, ApoderadoExecutionResult)
+    status = stored.projection.status
+    assert status is not None and status.configured is True
+    display = status.represented_nif_display
+    assert display == "····678Z"
+    catalogue = status.scope_catalogue
+    assert catalogue is not None and catalogue.language is language
+    with bundled_indexed_authority().operation() as operation:
+        codes = tuple(scope.code for scope in load_default_catalogue(operation=operation).scopes)
+    assert tuple(scope.code for scope in catalogue.scopes) == codes
+    expected = {code: tr(apoderado_scope_label_key(code), locale=language.value) for code in codes}
+    assert {scope.code: scope.label for scope in catalogue.scopes} == expected
+    assert all(label != apoderado_scope_label_key(code) for code, label in expected.items())
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_the_refused_live_check_serves_its_catalogue_sentence_in_the_request_language(
+    monkeypatch: pytest.MonkeyPatch, language: OutputLanguage
+) -> None:
+    """The refusal projection carries the registered code's own sentence, said in the request's language."""
+    operands, outcome = _run_real_apoderado(
+        monkeypatch,
+        APODERADO_CHECK_OPERATION_DEFINITION_ID,
+        ApoderadoCheckRequest(profile_id=_PROFILE, output_language=language),
+    )
+
+    assert isinstance(outcome, OperationRefusalEvidence)
+    assert outcome.refusal_code == "REFUSED_APODERADO_LIVE_CHECK_UNAVAILABLE"
+    stored = operands.stored[0]
+    assert isinstance(stored, ApoderadoExecutionResult)
+    projection = stored.projection
+    assert projection.refusal_words_language is language
+    assert projection.refusal_words == tr(
+        "errors.refused.refused_apoderado_live_check_unavailable", locale=language.value
+    )
+
+
+@pytest.mark.parametrize("represented_nif", [None, "12345678Z", "not-an-identity"])
+def test_the_represented_party_display_fails_closed(represented_nif: str | None) -> None:
+    """Only a value the tax-identity redaction rewrote is shown; anything it left as it was is withheld."""
+    shown = represented_nif_display(represented_nif)
+    if represented_nif == "12345678Z":
+        assert shown == "····678Z"
+    else:
+        assert shown is None
+
+
+def test_refusal_words_only_travel_with_their_language_and_only_on_a_refusal() -> None:
+    """A success cannot carry refusal words, and words never cross without their language."""
+    with pytest.raises(ValidationError):
+        ApoderadoOperationProjection(
+            profile_id=_PROFILE,
+            operation_id=APODERADO_CHECK_OPERATION_DEFINITION_ID,
+            outcome="prewrite_refusal",
+            effect=OperationEffect.NONE,
+            refusal_code="REFUSED_APODERADO_LIVE_CHECK_UNAVAILABLE",
+            refusal_words="words",
+        )
+    with pytest.raises(ValidationError):
+        ApoderadoOperationProjection(
+            profile_id=_PROFILE,
+            operation_id=APODERADO_CLEAR_OPERATION_DEFINITION_ID,
+            outcome="completed",
+            effect=OperationEffect.NONE,
+            cleared=False,
+            refusal_words="words",
+            refusal_words_language=OutputLanguage.EN,
+        )

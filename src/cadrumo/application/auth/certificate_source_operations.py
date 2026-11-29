@@ -241,31 +241,48 @@ def register_operator_certificate_source(
     return CertificateSourceMutationResult(name=name.strip(), certificate_path=str(certificate_path))
 
 
-def list_operator_certificate_sources() -> CertificateSourceListResult:
+def list_operator_certificate_sources(
+    *,
+    certificate_secret_backend_factory: CertificateSecretBackendFactory,
+    operator_scope_ports: OperatorScopePorts,
+    settings: Settings | None = None,
+) -> CertificateSourceListResult:
     """Return every registered certificate source for the active profile.
+
+    Whether a source holds a password is read from the same per-source secure
+    store the password mutations write, under the source's name. A store that
+    cannot be read fails the listing rather than reporting no password.
 
     Returns:
         A :class:`~application.auth.operator_results.CertificateSourceListResult`.
     """
     from ..workflow.persistence import workflow_state_repository
 
-    state = workflow_state_repository().load()
-    active_record = active_certificate_source(state)
-    active_name = active_record.name if active_record is not None else None
-    sources = list_certificate_sources(state)
-    return CertificateSourceListResult(
-        sources=tuple(
-            CertificateSourcePayload(
-                name=record.name,
-                certificate_path=record.certificate_path,
-                friendly_name=record.friendly_name or "",
-                active=record.name == active_name,
-                registered_at=record.registered_at.isoformat(),
-            )
-            for record in sources
-        ),
-        active_source=active_name or "",
-    )
+    resolved_settings = settings or load_settings()
+    with active_profile_storage_span(
+        resolved_settings,
+        operator_scope_ports=operator_scope_ports,
+    ) as active_bucket_id:
+        if active_bucket_id is None:
+            return CertificateSourceListResult()
+        state = workflow_state_repository().load()
+        active_record = active_certificate_source(state)
+        active_name = active_record.name if active_record is not None else None
+        backend = certificate_secret_backend_factory(bucket_id=active_bucket_id, settings=resolved_settings)
+        return CertificateSourceListResult(
+            sources=tuple(
+                CertificateSourcePayload(
+                    name=record.name,
+                    certificate_path=record.certificate_path,
+                    friendly_name=record.friendly_name or "",
+                    active=record.name == active_name,
+                    registered_at=record.registered_at.isoformat(),
+                    has_secret=backend.get(record.name) is not None,
+                )
+                for record in list_certificate_sources(state)
+            ),
+            active_source=active_name or "",
+        )
 
 
 def select_operator_certificate_source(

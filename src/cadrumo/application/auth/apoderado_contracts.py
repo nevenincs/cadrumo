@@ -8,13 +8,17 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from ...core.external_constants import OutputLanguage
+from ...core.identity.tax_id import mask_tax_id
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
     OperationEffect,
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from ...core.redaction.rules import redact_cli_string_uncached
 from ..operations.models import OperationTerminalReceipt, require_succeeded_receipt_references
+from .apoderado_scopes import ApoderadoScopeCatalogueSnapshot
 from .apoderado_service import (
     ApoderadoConfiguration,
     ApoderadoStatus,
@@ -55,6 +59,7 @@ class ApoderadoStatusRequest(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
+    output_language: OutputLanguage | None = None
 
 
 class ApoderadoConfigureRequest(BaseModel):
@@ -64,6 +69,7 @@ class ApoderadoConfigureRequest(BaseModel):
     profile_id: UUID
     scope_tokens: tuple[str, ...] = Field(min_length=1, max_length=64)
     notes: ApoderadoNotes = ""
+    output_language: OutputLanguage | None = None
 
 
 class ApoderadoClearRequest(BaseModel):
@@ -71,6 +77,7 @@ class ApoderadoClearRequest(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
+    output_language: OutputLanguage | None = None
 
 
 class ApoderadoCheckRequest(BaseModel):
@@ -78,11 +85,28 @@ class ApoderadoCheckRequest(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
+    output_language: OutputLanguage | None = None
 
 
 type ApoderadoOperationRequest = (
     ApoderadoStatusRequest | ApoderadoConfigureRequest | ApoderadoClearRequest | ApoderadoCheckRequest
 )
+"""Each request's ``output_language`` names the language its scope words and
+refusal are said in; without it, the worker's own output language says them."""
+
+
+def represented_nif_display(represented_nif: str | None) -> str | None:
+    """The masked form a frontend may show for a represented party's tax identifier.
+
+    Only a value the project's tax-identity redaction recognises is shown, and
+    then only as its last four characters, so the person can tell whom they
+    represent while no full identifier crosses to the window.
+    """
+    if represented_nif is None:
+        return None
+    if represented_nif in redact_cli_string_uncached(represented_nif, False):
+        return None
+    return mask_tax_id(represented_nif)
 
 
 class ApoderadoStatusSnapshot(BaseModel):
@@ -92,20 +116,28 @@ class ApoderadoStatusSnapshot(BaseModel):
     bucket_id: UUID
     configured: bool
     represented_nif: str | None = Field(default=None, max_length=16)
+    #: The redacted form of ``represented_nif`` a frontend shows instead of it.
+    represented_nif_display: str | None = Field(default=None, max_length=64)
     granted_scopes: tuple[str, ...] = ()
     catalogue_version: str | None = None
     configured_at: datetime | None = None
+    #: Every scope the pinned catalogue lets a person grant, with its words.
+    scope_catalogue: ApoderadoScopeCatalogueSnapshot | None = None
 
     @classmethod
-    def from_status(cls, status: ApoderadoStatus) -> ApoderadoStatusSnapshot:
+    def from_status(
+        cls, status: ApoderadoStatus, *, scope_catalogue: ApoderadoScopeCatalogueSnapshot | None = None
+    ) -> ApoderadoStatusSnapshot:
         """Copy canonical status without a coercive bucket ID validator."""
         return cls(
             bucket_id=UUID(status.bucket_id),
             configured=status.configured,
             represented_nif=status.represented_nif,
+            represented_nif_display=represented_nif_display(status.represented_nif),
             granted_scopes=status.granted_scopes,
             catalogue_version=status.catalogue_version,
             configured_at=status.configured_at,
+            scope_catalogue=scope_catalogue,
         )
 
 
@@ -115,6 +147,8 @@ class ApoderadoConfigurationSnapshot(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     bucket_id: UUID
     represented_nif: str = Field(min_length=1, max_length=16)
+    #: The redacted form of ``represented_nif`` a frontend shows instead of it.
+    represented_nif_display: str | None = Field(default=None, max_length=64)
     granted_scopes: tuple[str, ...]
     catalogue_version: str = Field(min_length=1)
     configured_at: datetime
@@ -126,6 +160,7 @@ class ApoderadoConfigurationSnapshot(BaseModel):
         return cls(
             bucket_id=UUID(configuration.bucket_id),
             represented_nif=configuration.represented_nif,
+            represented_nif_display=represented_nif_display(configuration.represented_nif),
             granted_scopes=configuration.granted_scopes,
             catalogue_version=configuration.catalogue_version,
             configured_at=configuration.configured_at,
@@ -145,9 +180,14 @@ class ApoderadoOperationProjection(BaseModel):
     configuration: ApoderadoConfigurationSnapshot | None = None
     cleared: bool | None = None
     refusal_code: str | None = None
+    #: The refusal said for a person, and the language it is said in.
+    refusal_words: str | None = Field(default=None, max_length=1024)
+    refusal_words_language: OutputLanguage | None = None
 
     @model_validator(mode="after")
     def _one_outcome(self) -> Self:
+        if (self.refusal_words is None) != (self.refusal_words_language is None):
+            raise ValueError("apoderado refusal words and their language are served together")
         if self.outcome == "prewrite_refusal":
             _validate_apoderado_refusal_projection(self)
         else:
@@ -167,7 +207,7 @@ def _validate_apoderado_refusal_projection(projection: ApoderadoOperationProject
 
 
 def _validate_apoderado_success_projection(projection: ApoderadoOperationProjection) -> None:
-    if projection.refusal_code is not None:
+    if projection.refusal_code is not None or projection.refusal_words is not None:
         raise ValueError("apoderado success cannot carry refusal evidence")
     validators = {
         APODERADO_STATUS_OPERATION_DEFINITION_ID: _valid_status_projection,

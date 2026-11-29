@@ -5314,12 +5314,101 @@ desktop:
       refresh: Profil frissítése
     add: Bejegyzés hozzáadása
     aeat:
+      access:
+        reading: Beolvasás…
+        refused: A Cadrumo ezt elutasította. Semmi sem változott.
+        removes: 'Ez törli:'
+        title: Tárolt AEAT-hozzáférés
+        unknown: A Cadrumo nem tudja, sikerült-e. Frissíts, és nézd meg, mi van tárolva,
+          mielőtt újra próbálod.
+        unreadable: Nem sikerült beolvasni. Próbáld újra.
+      apoderado:
+        change: Módosítás
+        check: Ellenőrzés az AEAT-nál
+        clear: Képviselet törlése
+        clear_lead: A Cadrumo elfelejti az általa tárolt képviseletet. Az AEAT-nál
+          semmi nem változik.
+        clear_title: Törlöd a képviseletet?
+        cleared: Képviselet törölve.
+        cleared_none: Nem volt törölhető képviselet.
+        configure: Beállítás
+        configured: Képviselet mentve.
+        lead: Kit képvisel ez a profil az AEAT előtt meghatalmazottként, és milyen
+          ügyekben. Csak ezen a számítógépen tároljuk.
+        nif: A képviselt adózó NIF-je
+        nif_help: A kéréstől külön kezeljük, és minden módosításnál újra kérjük.
+        nif_hide: NIF elrejtése
+        nif_missing: Írd be a képviselt adózó NIF-jét.
+        nif_show: NIF megjelenítése
+        none: Nincs beállított képviselet. Állítsd be, ha valaki más nevében jársz
+          el az AEAT-nál.
+        removes_represented: Kit képviselsz
+        removes_scopes: Milyen ügyekben képviseled
+        represented: Képviselt adózó
+        represented_hidden: Tárolva, nem látható
+        save: Mentés
+        scope_missing: Válassz legalább egyet.
+        scopes: Ügyek
+        since: Beállítva
+        title: Meghatalmazott (apoderado)
       certificate: Tanúsítványfájl
       certificate_choose: Fájl kiválasztása
       certificate_failed: A fájlválasztó nem nyitható meg.
       certificate_none: Nincs fájl kiválasztva
       certificate_replace: Másik fájl kiválasztása
       certificate_saved: Van mentett fájl
+      certificates:
+        add: Tanúsítvány hozzáadása
+        add_submit: Hozzáadás
+        added: '{name} hozzáadva.'
+        check: Tanúsítványok ellenőrzése
+        checked: Ellenőrizve. Minden tanúsítvány rendben van.
+        checked_warnings: Ellenőrizve. Néhány tanúsítvány figyelmet igényel.
+        empty: Még nincs tanúsítvány. Add hozzá a tanúsítványfájlodat (.p12 vagy .pfx),
+          hogy azzal jelentkezz be az AEAT-hoz.
+        file_missing: Válaszd ki a tanúsítványfájlt.
+        has_password: Jelszó tárolva ezen a számítógépen
+        in_use: Használatban
+        label: Címke (nem kötelező)
+        lead: A tanúsítványfájlok, amelyekkel ez a profil bejelentkezhet az AEAT-hoz,
+          és a használatban lévő. Az ellenőrzés csak a fájlokat olvassa be.
+        name: Név
+        name_help: Rövid név, amelyről felismered, például személyes.
+        name_missing: Adj nevet a tanúsítványnak.
+        no_password: Nincs tárolt jelszó
+        password_empty: Írd be a jelszót.
+        password_help: A profilodtól külön tároljuk, és többé nem jelenítjük meg.
+        password_label: '{name} jelszava'
+        password_remove: Jelszó törlése
+        password_remove_lead: A Cadrumo törli a jelszót erről a számítógépről. Ha
+          ezzel a tanúsítvánnyal jelentkezel be, újra kéri.
+        password_remove_title: Törlöd {name} jelszavát?
+        password_removed: '{name} jelszava törölve.'
+        password_removed_none: '{name} jelszava nem volt tárolva.'
+        password_replace: Jelszó cseréje
+        password_replaced: '{name} jelszava lecserélve.'
+        password_save: Jelszó mentése
+        password_set: Jelszó megadása
+        password_stored: '{name} jelszava tárolva.'
+        probe:
+          corrupt: Sérült fájl
+          expired: Lejárt
+          expiring: Hamarosan lejár
+          file_missing: A fájl nem található
+          no_path_set: Nincs megadott fájl
+          ok: Érvényes
+          unreadable: Nem olvasható
+        remove: Törlés
+        remove_lead: A Cadrumo elfelejti ezt a tanúsítványt. Maga a fájl a helyén
+          marad.
+        remove_title: 'Törlöd ezt: {name}?'
+        removed: '{name} törölve.'
+        removed_none: '{name} már törölve volt.'
+        removes_password: '{name} tárolt jelszava'
+        removes_source: '{name} ebből a profilból'
+        selected: 'Mostantól ez a használt tanúsítvány: {name}.'
+        title: Tanúsítványok
+        use: Ezt használom
       credential_failed: '{item}: nem lett mentve. Nézd át az alábbi feltételeket,
         és próbáld újra.'
       credential_unavailable: '{item}: nem lett mentve, mert a szolgáltatás nem érhető
@@ -5328,6 +5417,33 @@ desktop:
         Nézd meg az alábbi feltételeket, mielőtt újra megadod az értéket.'
       description: Válaszd ki, hogyan jelentkezik be ez a profil az AEAT rendszerébe,
         és nézd meg, mi hiányzik még.
+      diagnostics:
+        ask: Mit csinált a Cl@ve alkalmazás a telefonodon?
+        captured: 'Bejelentkezés: {date}'
+        choose: Válassz egyet.
+        empty: Nincs feljegyzés. Eddig minden bejelentkezés befejeződött, vagy még
+          nem volt próbálkozás.
+        kept: Tárolva
+        kept_none: Csak a lépés, ahol elakadt
+        kept_page: Az AEAT-oldal, érzékeny adatok nélkül
+        lead: Ha egy Cl@ve-bejelentkezés az AEAT-hoz nem fejeződik be, a Cadrumo érzékeny
+          adatok nélküli feljegyzést tárol róla ezen a számítógépen. Add hozzá, mit
+          mutatott a telefonod, hogy a feljegyzés ezt is tartalmazza.
+        phone:
+          app_did_not_prompt: Nem kért semmit
+          app_prompted_and_accepted: Kérte, és elfogadtam
+          app_prompted_not_accepted: Kérte, de nem fogadtam el
+          operator_did_not_check: Nem néztem meg
+        phone_label: A telefonod
+        phone_none: Még nem adtad meg
+        phone_reported: '{state} (te adtad meg)'
+        phone_seen: '{state} (az AEAT-oldalon látszott)'
+        reason: Hol akadt el
+        record: Rögzítés
+        recorded: 'Rögzítve: {state}, ekkor: {date}.'
+        report: Add meg, mit mutatott a telefonod
+        report_again: Módosítsd, mit mutatott a telefonod
+        title: Bejelentkezési diagnosztika
       document_hint: Alkalmazáskéréshez add meg a DNI érvényességi dátumát vagy a
         NIE támogatási számát az okmányod szerint.
       failed: 'Nem sikerült menteni: {item}. Ellenőrizd, és próbáld újra.'
@@ -5339,6 +5455,44 @@ desktop:
         vagy hagyd üresen, ha meg akarod tartani.
       secret_help: A profilodtól külön tároljuk, és többé nem jelenítjük meg. Hagyd
         üresen, ha a már mentett értéket meg akarod tartani.
+      session:
+        expired: 'Lejárt az AEAT-bejelentkezésed ezzel: {method}. A következő AEAT-frissítés
+          újra bejelentkezést kér.'
+        lead: Az AEAT-bejelentkezés, amelyet ez a profil ezen a számítógépen tárol.
+          Innen semmi nem lép kapcsolatba az AEAT-tal.
+        live: 'Be vagy jelentkezve az AEAT-hoz ezzel: {method}.'
+        no_provider: Még nem választottál bejelentkezési módot. Válassz egyet az AEAT-hozzáférésnél.
+        no_session: 'Nem vagy bejelentkezve az AEAT-hoz. A Cadrumo akkor jelentkezik
+          be ezzel: {method}, amikor egy AEAT-frissítéshez kell.'
+        removes_certificates: 'Ha a tanúsítványt is visszaállítod: a profilhoz hozzáadott
+          tanúsítványokat'
+        removes_clave_password: 'Ha a Cl@ve permanentét is visszaállítod: annak tárolt
+          jelszavát'
+        removes_locks: A még folyamatban lévőként jelölt bejelentkezéseket
+        removes_method: A választott bejelentkezési módot
+        removes_passwords: 'Ha a tanúsítványt is visszaállítod: azok tárolt jelszavát,
+          és az AEAT-hozzáférésben mentett tanúsítványjelszót'
+        removes_sessions: A tárolt AEAT-bejelentkezéseket
+        reset: AEAT-hozzáférés visszaállítása…
+        reset_certificates: 'Törölt tanúsítványok: {count}'
+        reset_confirm: Visszaállítás
+        reset_done: Az AEAT-hozzáférés visszaállítva.
+        reset_lead: A Cadrumo törli, amit ez a profil ezen a számítógépen az AEAT-bejelentkezéshez
+          tárol. A profilod és az adataid megmaradnak. Az AEAT-nál semmi nem változik.
+        reset_locks: 'Törölt folyamatban lévő bejelentkezések: {count}'
+        reset_method: Bejelentkezési mód törölve
+        reset_nothing: Nem volt mit visszaállítani.
+        reset_passwords: 'Törölt tárolt jelszavak: {count}'
+        reset_scope: Mit állítasz vissza
+        reset_sessions: 'Törölt tárolt bejelentkezések: {count}'
+        reset_title: Visszaállítod az AEAT-hozzáférést?
+        scope_all: Minden bejelentkezési módot
+        scope_method: 'Csak ezt: {method}'
+        sign_out: 'Kijelentkezés: {method}'
+        sign_out_all: Kijelentkezés minden módból
+        signed_out: 'Kijelentkeztél. Lezárt tárolt bejelentkezések: {count}.'
+        signed_out_none: Nem volt lezárható tárolt AEAT-bejelentkezés.
+        title: AEAT-munkamenet
     cancel: Mégse
     censo:
       absent: Az AEAT nem adott meg értéket. Nincs változás.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Protocol, cast
 from uuid import UUID
@@ -13,13 +14,15 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
-from ...core.config import Settings
+from ...core.config import Settings, override_settings
+from ...core.errors.error_codes import get_registered_error_code_by_code
 from ...core.operations import (
     OperationEffect,
 )
 from ...core.time.clock import now
 from ...domain.auth.apoderamientos.catalogue import UnknownScopeError
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..operations.error_detail import operation_catalogue_refusal_words, served_words_language
 from ..operations.models import OperationRequest
 from ..operations.owner import OperationExecutorContext
 from ..operations.profile_guard import require_profile_operation_identity
@@ -42,6 +45,7 @@ from .apoderado_contracts import (
     ApoderadoStatusSnapshot,
 )
 from .apoderado_repository import ApoderadoConfigurationRepositoryFactory
+from .apoderado_scopes import apoderado_scope_catalogue
 from .apoderado_service import (
     ApoderadoLiveCheckUnavailableError,
     ApoderadoRepresentedNifInvalidError,
@@ -117,12 +121,17 @@ async def _refuse_apoderado(
     operation_id: ApoderadoOperationId,
     code: str,
 ) -> OperationRefusalEvidence:
+    # The refusal is said where the code's catalogue sentence is, in the
+    # language the worker renders this request in.
+    words, language = operation_catalogue_refusal_words(code, get_registered_error_code_by_code(code).message_key)
     projection = ApoderadoOperationProjection(
         profile_id=profile_id,
         operation_id=operation_id,
         outcome="prewrite_refusal",
         effect=OperationEffect.NONE,
         refusal_code=code,
+        refusal_words=words,
+        refusal_words_language=language,
     )
     reference = await _publish_apoderado_projection(context, projection)
     return OperationRefusalEvidence(refusal_code=code, detail_ref=reference)
@@ -136,6 +145,7 @@ async def _run_apoderado_status(
     operation_id: ApoderadoOperationId,
 ) -> str:
     status = await asyncio.to_thread(service.status, bucket_id=str(profile_id))
+    scopes = apoderado_scope_catalogue(service.catalogue, served_words_language())
     return await _publish_apoderado_projection(
         context,
         ApoderadoOperationProjection(
@@ -143,7 +153,7 @@ async def _run_apoderado_status(
             operation_id=operation_id,
             outcome="completed",
             effect=OperationEffect.NONE,
-            status=ApoderadoStatusSnapshot.from_status(status),
+            status=ApoderadoStatusSnapshot.from_status(status, scope_catalogue=scopes),
         ),
     )
 
@@ -297,12 +307,14 @@ class ApoderadoOperationExecutor:
             service = await asyncio.to_thread(
                 _make_apoderado_service, self._factory, bucket_id=bucket_id, authority=authority
             )
-            return await _run_apoderado_operation(
-                service,
-                context,
-                profile_id=profile_id,
-                operation_id=operation_id,
-                payload=payload,
-            )
+            language = payload.output_language
+            with nullcontext() if language is None else override_settings(cadrumo_output_language=language.value):
+                return await _run_apoderado_operation(
+                    service,
+                    context,
+                    profile_id=profile_id,
+                    operation_id=operation_id,
+                    payload=payload,
+                )
 
         return await await_cancellation_complete(run(), task_name=operation_id)
