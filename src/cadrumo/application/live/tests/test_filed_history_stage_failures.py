@@ -17,13 +17,17 @@ from cadrumo.application.auth.session_types import AeatSession, CertificateSessi
 from cadrumo.application.live import notifications
 from cadrumo.application.live.filed_data_ports import FiledEffectGuard
 from cadrumo.application.live.filed_history_pull import (
+    IVA_WALLET_SKIPPED_NO_TARGET,
     capture_filed_history_iva_wallet,
     capture_filed_history_notifications,
 )
 from cadrumo.application.live.notification_ports import NotificationsPorts, NotificationsSnapshot
 from cadrumo.application.live.remote_state_models import IvaWalletCaptureReport
+from cadrumo.application.operations.events import OperationEventCode, OperationLogSeverity
+from cadrumo.application.operations.models import OperationDiagnosticReference
 from cadrumo.core.async_cleanup import AsyncResourceCleanupError, close_async_resources
 from cadrumo.core.config import Settings, override_settings
+from cadrumo.core.operations import OperationEffect
 from cadrumo.core.period import Period
 
 from .filed_observation_test_support import UnavailableIvaRemoteStatePort
@@ -32,6 +36,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _NOW = datetime(2026, 10, 2, tzinfo=UTC)
 _PROFILE_ID = "00000000-0000-4000-8000-000000000001"
+_TODAY = _NOW.date()
+_TARGET = Period.from_year_and_code(_NOW.year, "2T")
+"""A served wallet target that is not the calendar's first quarter, so a hard-coded period cannot pass."""
 type _Stage = Literal["iva", "notifications"]
 
 
@@ -94,7 +101,7 @@ class _IvaPort(UnavailableIvaRemoteStatePort):
     ) -> IvaWalletCaptureReport:
         del settings, taxpayer_nif, progress_context
         assert session.identity_nif == "12345678Z"
-        assert target_year == 2026 and target_period == Period.from_year_and_code(2026, "1T")
+        assert target_year == _TARGET.filing_year and target_period == _TARGET
         assert output_root is not None
         assert not self.guard.active
         self.captures += 1
@@ -121,6 +128,11 @@ class _Query:
         return NotificationsSnapshot(rows=(), captured_at=_NOW, source_url="https://test.invalid/notifications")
 
 
+def _served_target(day: date) -> Period:
+    assert day == _TODAY
+    return _TARGET
+
+
 async def _stage(
     stage: _Stage, failure: BaseException, *, local: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> tuple[str, _Guard]:
@@ -129,7 +141,8 @@ async def _stage(
         port = _IvaPort(failure, local=local, guard=guard)
         result = await capture_filed_history_iva_wallet(
             iva_remote_state_port=port,
-            resolved_today=date(2026, 10, 2),
+            iva_wallet_target=_served_target,
+            resolved_today=_TODAY,
             output_root=tmp_path,
             effect_guard=guard,
         )
@@ -217,7 +230,8 @@ async def test_iva_failure_after_successful_local_write_propagates_exact_error(t
     with pytest.raises(OSError) as caught:
         await capture_filed_history_iva_wallet(
             iva_remote_state_port=port,
-            resolved_today=date(2026, 10, 2),
+            iva_wallet_target=_served_target,
+            resolved_today=_TODAY,
             output_root=tmp_path,
             effect_guard=guard,
         )
@@ -251,3 +265,69 @@ async def test_failed_cleanup_propagates_with_actual_retry_owner(
     assert cleanup.resources == (resource,)
     await cleanup.retry_cleanup()
     assert resource.calls == 2 and resource.released
+
+
+class _Events:
+    def __init__(self) -> None:
+        self.logged: list[str] = []
+        self.phases: list[str] = []
+
+    async def phase(self, phase_code: OperationEventCode) -> None:
+        self.phases.append(phase_code)
+
+    async def progress(self, *, completed: int, total: int, unit_code: OperationEventCode | None = None) -> None:
+        del completed, total, unit_code
+
+    async def log(
+        self,
+        *,
+        code: OperationEventCode,
+        severity: OperationLogSeverity,
+        diagnostic_ref: OperationDiagnosticReference | None = None,
+    ) -> None:
+        del severity, diagnostic_ref
+        self.logged.append(code)
+
+    async def effect(self, effect: OperationEffect) -> None:
+        del effect
+
+
+@pytest.mark.asyncio
+async def test_iva_wallet_reads_the_served_target_declaration(tmp_path: Path) -> None:
+    """The port asserts it receives exactly the served year and period, not a calendar default."""
+    guard = _Guard()
+    port = _IvaPort(OSError("synthetic remote failure after the target was taken"), local=False, guard=guard)
+    stage = await capture_filed_history_iva_wallet(
+        iva_remote_state_port=port,
+        iva_wallet_target=_served_target,
+        resolved_today=_TODAY,
+        output_root=tmp_path,
+        effect_guard=guard,
+    )
+    assert port.captures == 1
+    assert stage.status == "failed"
+
+
+@pytest.mark.asyncio
+async def test_iva_wallet_is_skipped_without_asking_aeat_when_no_target_is_served(tmp_path: Path) -> None:
+    asked: list[date] = []
+
+    def unserved(day: date) -> None:
+        asked.append(day)
+
+    guard = _Guard()
+    events = _Events()
+    port = _IvaPort(OSError("AEAT must not be asked"), local=False, guard=guard)
+    stage = await capture_filed_history_iva_wallet(
+        iva_remote_state_port=port,
+        iva_wallet_target=unserved,
+        resolved_today=_TODAY,
+        output_root=tmp_path,
+        effect_guard=guard,
+        events=events,
+    )
+    assert asked == [_TODAY]
+    assert stage.status == IVA_WALLET_SKIPPED_NO_TARGET
+    assert stage.failure is None and stage.divergence is None and not stage.blocked
+    assert port.captures == 0 and guard.entries == 0
+    assert events.logged == []

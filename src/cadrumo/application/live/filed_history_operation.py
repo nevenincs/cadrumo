@@ -32,6 +32,7 @@ from ...core.operations import (
     profile_operation_subject,
 )
 from ...core.path_confinement import confined_directory_refusal, host_path_form_refusal
+from ...core.period import Period
 from ...core.register_scoping_signal import RegisterScopingSignal
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_path
@@ -74,9 +75,10 @@ from .filed_history_events import (
     FILED_HISTORY_PHASE_PROVENANCE,
     FILED_HISTORY_PHASE_REGISTER_ACCESS,
 )
-from .filed_history_pull import pull_filed_history
+from .filed_history_pull import FiledHistoryWalletTarget, pull_filed_history
 from .filed_observation_ports import FiledObservationPersistencePorts
 from .iva_remote_state_ports import IvaRemoteStatePort
+from .iva_wallet_target import resolve_iva_wallet_target
 from .live_operation_registration import build_live_operation_definition
 from .notification_ports import NotificationsPorts
 from .session import LiveSessionWriteReceipt, SessionWriteReporter
@@ -237,12 +239,15 @@ type FiledHistoryPull = Callable[
         OperatorScopePorts,
         FiledEffectGuard,
         SessionWriteReporter,
+        FiledHistoryWalletTarget,
     ],
     Awaitable[FiledHistoryOnboardingRun],
 ]
 
 
 type FiledHistoryProfileResolver = Callable[[PinnedAuthorityOperation], TaxpayerProfile | None]
+type FiledHistoryWalletTargetResolver = Callable[[PinnedAuthorityOperation, date], Period | None]
+"""Name, under the operation's pin, the Modelo 303 declaration the wallet stage reads on a civil date."""
 type FiledHistorySyncRunRepositoryFactory = Callable[[], SyncRunRecordRepositoryProtocol]
 
 
@@ -291,6 +296,7 @@ async def _pull_recorded_filed_history(
     operator_scope_ports: OperatorScopePorts,
     effect_guard: FiledEffectGuard,
     on_session_write: SessionWriteReporter,
+    iva_wallet_target: FiledHistoryWalletTarget,
 ) -> FiledHistoryOnboardingRun:
     """Delegate every domain stage and write to the existing composition."""
     return await pull_filed_history(
@@ -302,6 +308,7 @@ async def _pull_recorded_filed_history(
         notifications_ports=notifications_ports,
         ports=ports,
         output_root=payload.resolved_output_root(),
+        iva_wallet_target=iva_wallet_target,
         profile=profile,
         today=payload.today,
         limit=payload.limit,
@@ -483,6 +490,7 @@ class FiledHistoryOperationExecutor:
         pull: FiledHistoryPull = _pull_recorded_filed_history,
         profile_resolver: FiledHistoryProfileResolver = resolve_discovery_profile,
         provider_preflight: FiledHistoryProviderPreflight = _unconfigured_provider_preflight,
+        wallet_target_resolver: FiledHistoryWalletTargetResolver = resolve_iva_wallet_target,
     ) -> None:
         """Initialize this public contract."""
         self._sync_run_repository = sync_run_repository
@@ -491,6 +499,7 @@ class FiledHistoryOperationExecutor:
         self._pull = pull
         self._profile_resolver = profile_resolver
         self._provider_preflight = provider_preflight
+        self._wallet_target_resolver = wallet_target_resolver
 
     async def execute(
         self,
@@ -516,6 +525,11 @@ class FiledHistoryOperationExecutor:
         browser_resources = self._browser_resources_factory()
         context.cleanup.own(browser_resources, family=OperationOwnedResource.PROCESS)
         session_receipt = LiveSessionWriteReceipt(context.events.effect)
+        authority_operation = context.authority_operation
+
+        def wallet_target(day: date) -> Period | None:
+            return self._wallet_target_resolver(authority_operation, day)
+
         with (
             retain_failed_operation_resources(context.cleanup, family=OperationOwnedResource.PROCESS),
             browser_resources.activate(),
@@ -534,6 +548,7 @@ class FiledHistoryOperationExecutor:
                 composition.operator_scope_ports,
                 context.cancellation.irreversible_section,
                 session_receipt,
+                wallet_target,
             )
         await context.events.phase(FILED_HISTORY_PHASE_RESULT)
         await context.events.phase(FILED_HISTORY_PHASE_CLEANUP)
@@ -550,6 +565,7 @@ def build_filed_history_operation_definition(
     pull: FiledHistoryPull = _pull_recorded_filed_history,
     profile_resolver: FiledHistoryProfileResolver = resolve_discovery_profile,
     provider_preflight: FiledHistoryProviderPreflight = _unconfigured_provider_preflight,
+    wallet_target_resolver: FiledHistoryWalletTargetResolver = resolve_iva_wallet_target,
 ) -> OperationDefinition:
     """Bind entrypoint-owned persistence to the canonical operation contract."""
 
@@ -561,6 +577,7 @@ def build_filed_history_operation_definition(
             pull=pull,
             profile_resolver=profile_resolver,
             provider_preflight=provider_preflight,
+            wallet_target_resolver=wallet_target_resolver,
         )
 
     return build_live_operation_definition(
@@ -646,6 +663,7 @@ __all__ = [
     "FiledHistoryPublicResultV1",
     "FiledHistoryPull",
     "FiledHistorySyncRunRepositoryFactory",
+    "FiledHistoryWalletTargetResolver",
     "build_filed_history_operation_definition",
     "build_filed_history_operation_registration",
     "require_capture_output_root",

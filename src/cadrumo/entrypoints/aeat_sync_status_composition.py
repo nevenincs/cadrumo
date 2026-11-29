@@ -83,11 +83,9 @@ def compose_aeat_sync_status_ports(
         return profile_auth_provider(record_to_path_values(profile_record()))
 
     def taxpayer_profile(as_of: date):
-        from ..application.user_profile.projections import projection_for_taxpayer
+        from ..application.live.iva_wallet_target import wallet_taxpayer_profile
 
-        return projection_for_taxpayer(
-            profile_record(), schema=operation.profile_schema(), as_of=as_of, withhold_unanswered_iva_block=True
-        )
+        return wallet_taxpayer_profile(profile_record(), operation=operation, as_of=as_of)
 
     def latest_expedientes():
         from ..application.live.expedientes import ExpedientesService
