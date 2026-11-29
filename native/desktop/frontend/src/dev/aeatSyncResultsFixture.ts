@@ -5,6 +5,9 @@ import type {
   AeatSyncResultsPort,
   BorradorImportResult,
   FiledRow,
+  FiledRowAction,
+  FiledRowActionSettled,
+  FiledRowActionView,
   NotificationRow,
 } from "../shell/aeatSyncResults";
 
@@ -48,6 +51,28 @@ function summary(
   };
 }
 
+const idle = (action: FiledRowAction): FiledRowActionView => ({
+  action,
+  state: "idle",
+  reason: null,
+});
+
+/** What each demo read of a row comes to: read again brings, earlier
+ * sources find nothing, a receipt is refused once and then brought, and the
+ * receipt of the declaration that differs ends unknown. */
+function demoOutcome(
+  row: string,
+  action: FiledRowAction,
+  attempt: number,
+): FiledRowActionSettled {
+  if (action === "recapture") return { outcome: "brought", reason: null };
+  if (action === "sources") return { outcome: "nothing_found", reason: null };
+  if (row === "row-2" && attempt === 1)
+    return { outcome: "unknown", reason: null };
+  if (attempt === 1) return { outcome: "failed", reason: "refused" };
+  return { outcome: "brought", reason: null };
+}
+
 const filed: FiledRow[] = [
   {
     form: "303",
@@ -57,6 +82,8 @@ const filed: FiledRow[] = [
     record: { status: "marked_filed", on: ago(40) },
     aeat: { seen_on: ago(0) },
     receipt: "confirmed",
+    key: "row-0",
+    actions: [idle("recapture"), idle("sources")],
     differences: [],
   },
   {
@@ -67,6 +94,8 @@ const filed: FiledRow[] = [
     record: { status: "marked_filed", on: ago(130) },
     aeat: { seen_on: ago(0) },
     receipt: "not_confirmed",
+    key: "row-1",
+    actions: [idle("recapture"), idle("sources"), idle("receipt")],
     differences: [],
   },
   {
@@ -77,6 +106,8 @@ const filed: FiledRow[] = [
     record: { status: "marked_filed", on: ago(38) },
     aeat: { seen_on: ago(0) },
     receipt: "not_confirmed",
+    key: "row-2",
+    actions: [idle("recapture"), idle("sources"), idle("receipt")],
     differences: ["status"],
   },
   {
@@ -87,6 +118,8 @@ const filed: FiledRow[] = [
     record: null,
     aeat: { seen_on: ago(0) },
     receipt: "not_confirmed",
+    key: "row-3",
+    actions: [idle("recapture"), idle("receipt")],
     differences: [],
   },
   {
@@ -97,6 +130,8 @@ const filed: FiledRow[] = [
     record: null,
     aeat: { seen_on: ago(0) },
     receipt: "not_confirmed",
+    key: "row-4",
+    actions: [idle("recapture"), idle("receipt")],
     differences: [],
   },
   {
@@ -107,6 +142,8 @@ const filed: FiledRow[] = [
     record: { status: "marked_filed", on: ago(35) },
     aeat: null,
     receipt: "not_confirmed",
+    key: "row-5",
+    actions: [idle("recapture")],
     differences: [],
   },
   {
@@ -117,6 +154,8 @@ const filed: FiledRow[] = [
     record: { status: "draft", on: ago(5) },
     aeat: { seen_on: ago(0) },
     receipt: "not_confirmed",
+    key: "row-6",
+    actions: [idle("recapture"), idle("sources"), idle("receipt")],
     differences: [],
   },
 ];
@@ -287,6 +326,21 @@ export function aeatSyncResultsFixture(
 ): AeatSyncResultsPort {
   let reads = 0;
   let retries = 0;
+  // Where each row's demo reads stand, as the host would keep them.
+  const standing = new Map<string, FiledRowActionSettled>();
+  const attempts = new Map<string, number>();
+  const overlaid = (results: AeatSyncResults): AeatSyncResults => ({
+    ...results,
+    filed: results.filed.map((row) => ({
+      ...row,
+      actions: row.actions.map((view) => {
+        const settled = standing.get(`${row.key}:${view.action}`);
+        return settled
+          ? { ...view, state: settled.outcome, reason: settled.reason }
+          : view;
+      }),
+    })),
+  });
   return {
     results() {
       reads += 1;
@@ -296,10 +350,23 @@ export function aeatSyncResultsFixture(
       )
         return Promise.reject({ code: "unavailable" });
       try {
-        return Promise.resolve(served(mode));
+        return Promise.resolve(overlaid(served(mode)));
       } catch {
         return Promise.reject({ code: "unavailable" });
       }
+    },
+    rowAction(_profile, row, action, acknowledgedUnknown) {
+      say(
+        `aeatSyncResults.rowAction ${row} ${action} acknowledged=${acknowledgedUnknown}`,
+      );
+      const at = `${row}:${action}`;
+      if (standing.get(at)?.outcome === "unknown" && !acknowledgedUnknown)
+        return Promise.reject({ code: "unknown" });
+      const attempt = (attempts.get(at) ?? 0) + 1;
+      attempts.set(at, attempt);
+      const settled = demoOutcome(row, action, attempt);
+      standing.set(at, settled);
+      return new Promise((resolve) => setTimeout(() => resolve(settled), 600));
     },
     retry(_profile, area, part, acknowledgedUnknown) {
       retries += 1;

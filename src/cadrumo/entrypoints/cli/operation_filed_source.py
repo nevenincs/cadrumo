@@ -46,7 +46,7 @@ def _presentation_report(
     target_period = Period.from_year_and_code(projection.target_year, projection.target_period)
     requested_period = Period.from_year_and_code(request.year, request.period)
     if (
-        projection.output_root != str(request.output_root)
+        (request.output_root is not None and projection.output_root != str(request.output_root))
         or projection.target_modelo != request.modelo
         or projection.target_year != request.year
         or target_period != requested_period
@@ -69,7 +69,7 @@ def read_filed_source_capture_for_cli(
     modelo: str,
     year: int,
     period: Period,
-    output_root: Path,
+    output_root: Path | None,
 ) -> FiledSourceCaptureRead:
     """Submit one source capture and accept only its exact-profile settled result."""
     profile_id = UUID(require_active_bucket_id())

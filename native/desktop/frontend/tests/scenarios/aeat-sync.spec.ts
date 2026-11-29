@@ -711,6 +711,58 @@ test("filed declarations are grouped with their record, what AEAT showed and the
   );
 });
 
+test("a filed row offers the reads the host served and settles each in place", async ({
+  page: target,
+}) => {
+  const page = await open(target, "aeat-sync");
+  await bring(page);
+  const filed = results(page).locator('[data-area="filed"]');
+  const differing = filed.locator('[data-match="differing"]');
+  const name = label("desktop.aeat_sync.results.filed.title_period", {
+    form: "130",
+    period: "3T",
+    year: DEMO_BORRADOR_YEARS[0]!,
+  });
+  const action = (id: string) =>
+    button(differing, "desktop.aeat_sync.results.filed.action.label", {
+      action: label(`desktop.aeat_sync.results.filed.action.${id}`),
+      name,
+    });
+  for (const id of ["recapture", "sources", "receipt"])
+    await expect(action(id)).toBeVisible();
+  // A local-only declaration was never shown by AEAT, so it has no receipt.
+  await expect(
+    filed.locator('[data-match="local_only"] [data-action="receipt"]'),
+  ).toHaveCount(0);
+
+  await action("recapture").click();
+  await expect(differing.locator('[data-action="recapture"]')).toHaveAttribute(
+    "data-state",
+    "brought",
+  );
+  await expect(differing).toContainText(
+    label("desktop.aeat_sync.results.filed.action.brought"),
+  );
+
+  // A receipt whose outcome is unknown is read again only after the warning.
+  await action("receipt").click();
+  const receipt = differing.locator('[data-action="receipt"]');
+  await expect(receipt).toHaveAttribute("data-state", "unknown");
+  await action("receipt").click();
+  await expect(receipt).toContainText(
+    label("desktop.aeat_sync.progress.warn_unknown"),
+  );
+  await button(receipt, "desktop.aeat_sync.progress.warn_confirm").click();
+  await expect(receipt).toHaveAttribute("data-state", "brought");
+  await expect
+    .poll(() => calls(target, "aeatSyncResults.rowAction"))
+    .toEqual([
+      "aeatSyncResults.rowAction row-2 recapture acknowledged=false",
+      "aeatSyncResults.rowAction row-2 receipt acknowledged=false",
+      "aeatSyncResults.rowAction row-2 receipt acknowledged=true",
+    ]);
+});
+
 test("a notification shows its date and no sender", async ({
   page: target,
 }) => {

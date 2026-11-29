@@ -13,6 +13,7 @@ from ...core.filing_year import FilingYear
 from ...core.json_contract import Notice, NoticeSeverity
 from ...core.operations import OperationEffect
 from ...core.period import Period
+from ...core.storage_taxonomy import StorageCategory
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..modelo.filing_chain_reconciliation import FilingReconciliationResult
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -29,7 +30,7 @@ from .filed_history_operation import (
     FiledHistoryBrowserResourcesFactory,
     FiledHistoryCompositionFactory,
     FiledHistoryProviderPreflight,
-    require_capture_output_root,
+    resolve_capture_output_root,
 )
 from .live_operation_execution import (
     own_provider_browser,
@@ -50,7 +51,7 @@ class FiledSingleCaptureRequest(BaseModel):
 
     model_config = _PUBLIC_CONFIG
     profile_id: UUID
-    output_root: Path
+    output_root: Path | None = None
     modelo: str = Field(min_length=1, max_length=16)
     year: FilingYear
     period: str | None = Field(default=None, min_length=1, max_length=16)
@@ -244,11 +245,11 @@ class FiledSingleCaptureExecutor:
         require_exact_profile_worker(
             payload.profile_id, request.subject_ref, active_bucket_id=require_active_bucket_id()
         )
-        require_capture_output_root(payload.output_root)
+        output_root = resolve_capture_output_root(payload.output_root, StorageCategory.FILED_DECLARATIONS)
         await context.events.phase(_PHASES[0])
         self._provider_preflight(payload.profile_id, context.authority_operation)
         period = Period.from_year_and_code(payload.year, payload.period) if payload.period is not None else None
-        composition = self._composition_factory(payload.output_root, operation=context.authority_operation)
+        composition = self._composition_factory(output_root, operation=context.authority_operation)
         resources = await own_provider_browser(context, self._browser_resources_factory, acquire_phase=_PHASES[1])
         # Remote acquisition and any local writes can be interrupted at distinct
         # points. Until a report settles, the committed effect is unknown.
@@ -261,7 +262,7 @@ class FiledSingleCaptureExecutor:
                 filed_data_port=composition.filed_data_port,
                 modelo=payload.modelo,
                 year=payload.year,
-                output_root=payload.output_root,
+                output_root=output_root,
                 ports=composition.ports,
                 period=period,
                 expediente_id=payload.expediente_id,

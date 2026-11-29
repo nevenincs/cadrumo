@@ -332,7 +332,6 @@ def test_bulk_cli_uses_runtime_bridge_and_emits_capture_accounting_and_notices(
         return read
 
     monkeypatch.setattr(bridge, "read_filed_bulk_capture_for_cli", read_bulk)
-    monkeypatch.setattr(handler, "resolve_optional_root", lambda *_args, **_kwargs: _OUTPUT_ROOT)
     envelopes: list[dict[str, object]] = []
     monkeypatch.setattr(handler, "emit_envelope", lambda *_args, **kwargs: envelopes.append(kwargs))
 

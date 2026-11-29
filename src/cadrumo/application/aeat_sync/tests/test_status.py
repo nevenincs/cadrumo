@@ -37,6 +37,7 @@ from ..workspace import (
     AeatSyncFiledDifference,
     AeatSyncFiledLocalRecord,
     AeatSyncFiledMatch,
+    AeatSyncFiledRemoteRead,
     AeatSyncFiledRowV1,
     AeatSyncStatusArea,
     AeatSyncStatusV1,
@@ -482,6 +483,11 @@ def test_filed_rows_keep_the_local_record_aeat_observation_and_receipt_apart_per
         draft_at,
     )
     assert not any(row.receipt_confirmed for row in area.filed_rows)
+    # No dependency answer was given, so no source read is offered; a receipt only where the register showed it.
+    recapture, receipt = AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.RECEIPT
+    assert (local_only.remote_reads, local_only.read_period) == ((recapture,), "0A")
+    assert (differing.remote_reads, differing.read_period) == ((recapture, receipt), "1T")
+    assert (matching.remote_reads, new_at_aeat.remote_reads) == ((recapture, receipt), (recapture, receipt))
     assert area.filed_periods is not None
     assert (
         area.filed_periods.matched,
@@ -516,6 +522,7 @@ def test_a_verified_justificante_confirms_the_receipt_and_nothing_else() -> None
         captured_at,
         True,
     )
+    assert row.remote_reads == (AeatSyncFiledRemoteRead.RECAPTURE,), "a verified receipt is not offered again"
 
 
 def test_a_differing_row_never_carries_a_confirmed_receipt_even_when_its_evidence_says_verified() -> None:
@@ -602,4 +609,80 @@ def test_a_filed_row_refuses_a_match_group_its_facts_contradict(
             local_record_at=None if local_record is AeatSyncFiledLocalRecord.NONE else _NOW,
             aeat_shown_at=aeat_shown_at,
             differences=differences,
+        )
+
+
+def test_a_filed_row_offers_sources_exactly_where_the_dependency_answer_says_so() -> None:
+    captured_at = _NOW - timedelta(days=1)
+    joined = _filed_evidence(captured_at)
+    first, second = (Period.from_year_and_code(_FILED_YEAR, code) for code in ("1T", "2T"))
+    asked: list[tuple[str, int, str]] = []
+
+    def declares(modelo: str, filing_year: int, period: str) -> bool:
+        asked.append((modelo, filing_year, period))
+        return period == "2T"
+
+    shown = tuple(
+        OverviewCalendarFilingEvidence(
+            modelo="303",
+            filing_year=_FILED_YEAR,
+            period=period,
+            aeat_submission_state=OverviewAeatSubmissionState.SUBMITTED_OBSERVED,
+        )
+        for period in (first, second)
+    )
+    area = _area(
+        _status(AeatSyncStatusSources(filed_evidence=replace(joined, evidence=shown), declares_source_reads=declares)),
+        AeatSyncStatusArea.FILED_DECLARATIONS,
+    )
+
+    assert area.filed_rows is not None
+    reads = {row.period: row.remote_reads for row in area.filed_rows}
+    assert reads == {
+        "1T": (AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.RECEIPT),
+        "2T": (
+            AeatSyncFiledRemoteRead.RECAPTURE,
+            AeatSyncFiledRemoteRead.SOURCES,
+            AeatSyncFiledRemoteRead.RECEIPT,
+        ),
+    }
+    assert sorted(asked) == [("303", _FILED_YEAR, "1T"), ("303", _FILED_YEAR, "2T")]
+
+
+@pytest.mark.parametrize(
+    ("remote_reads", "read_period", "aeat_shown_at"),
+    (
+        ((AeatSyncFiledRemoteRead.RECEIPT, AeatSyncFiledRemoteRead.RECAPTURE), "1T", _NOW),
+        ((AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.RECAPTURE), "1T", _NOW),
+        ((AeatSyncFiledRemoteRead.RECAPTURE,), None, _NOW),
+        ((), "1T", _NOW),
+        ((AeatSyncFiledRemoteRead.RECAPTURE,), "2T", _NOW),
+        ((AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.RECEIPT), "1T", None),
+    ),
+    ids=(
+        "out of order",
+        "repeated",
+        "reads without their period",
+        "period without reads",
+        "another period",
+        "receipt never shown",
+    ),
+)
+def test_a_filed_row_refuses_remote_reads_its_facts_cannot_serve(
+    remote_reads: tuple[AeatSyncFiledRemoteRead, ...],
+    read_period: str | None,
+    aeat_shown_at: datetime | None,
+) -> None:
+    shown = aeat_shown_at is not None
+    with pytest.raises(ValidationError):
+        AeatSyncFiledRowV1(
+            modelo="303",
+            filing_year=_FILED_YEAR,
+            period="1T",
+            match=AeatSyncFiledMatch.AEAT_ONLY if shown else AeatSyncFiledMatch.LOCAL_ONLY,
+            local_record=AeatSyncFiledLocalRecord.NONE if shown else AeatSyncFiledLocalRecord.MARKED_FILED,
+            local_record_at=None if shown else _NOW,
+            aeat_shown_at=aeat_shown_at,
+            remote_reads=remote_reads,
+            read_period=read_period,
         )

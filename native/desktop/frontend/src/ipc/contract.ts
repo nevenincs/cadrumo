@@ -434,6 +434,22 @@ export interface HostCommands {
       "notifications"
     >;
   };
+  /** Reads AEAT for one filed declaration the host served, named by the
+   * row's key and one action the backend offered on it. A rejection carries
+   * `{ code }`: `busy` while an update goes on or the action runs, `invalid`
+   * for a row or action the host did not serve, `unknown` after an unknown
+   * outcome until `acknowledgedUnknown` is true. */
+  aeat_sync_row_action: {
+    args: {
+      profile: string;
+      row: string;
+      action: import("../shell/aeatSyncResults").FiledRowAction;
+      /** True once the person was told the read may already have been
+       * brought; only then is an action with an unknown outcome run again. */
+      acknowledgedUnknown?: boolean;
+    };
+    result: import("../shell/aeatSyncResults").FiledRowActionSettled;
+  };
   /** The notification rows with their read state, without identifiers. */
   aeat_sync_notifications: {
     args: { profile: string };

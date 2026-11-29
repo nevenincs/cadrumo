@@ -196,7 +196,7 @@ class _Capabilities:
         return cast(SyncRunRecordRepositoryProtocol, object())
 
 
-def _run_filed_single(capabilities: _Capabilities, output_root: Path) -> Awaitable[object]:
+def _run_filed_single(capabilities: _Capabilities, output_root: Path | None) -> Awaitable[object]:
     executor = FiledSingleCaptureExecutor(capabilities.compose, capabilities.browser, capabilities.preflight)
     payload = FiledSingleCaptureRequest(
         profile_id=_PROFILE_ID, output_root=output_root, modelo="303", year=2025, period="1T"
@@ -204,7 +204,7 @@ def _run_filed_single(capabilities: _Capabilities, output_root: Path) -> Awaitab
     return executor.execute(_request(FILED_SINGLE_CAPTURE_DEFINITION_ID, payload), _UNREACHED_CONTEXT)
 
 
-def _run_filed_bulk(capabilities: _Capabilities, output_root: Path) -> Awaitable[object]:
+def _run_filed_bulk(capabilities: _Capabilities, output_root: Path | None) -> Awaitable[object]:
     executor = FiledBulkCaptureExecutor(
         capabilities.compose, capabilities.browser, capabilities.preflight, capabilities.sync_runs
     )
@@ -212,7 +212,7 @@ def _run_filed_bulk(capabilities: _Capabilities, output_root: Path) -> Awaitable
     return executor.execute(_request(FILED_BULK_CAPTURE_DEFINITION_ID, payload), _UNREACHED_CONTEXT)
 
 
-def _run_filed_source(capabilities: _Capabilities, output_root: Path) -> Awaitable[object]:
+def _run_filed_source(capabilities: _Capabilities, output_root: Path | None) -> Awaitable[object]:
     executor = FiledSourceCaptureExecutor(capabilities.compose, capabilities.browser, capabilities.preflight)
     payload = FiledSourceCaptureRequest(
         profile_id=_PROFILE_ID, output_root=output_root, modelo="303", year=2025, period="1T"
@@ -344,6 +344,40 @@ async def test_an_output_root_really_inside_storage_or_named_outside_it_reaches_
 
     assert not (storage / "live").exists()
     assert not (tmp_path / "a directory the operator named").exists()
+
+
+_DEFAULTED_FILED_ROOT_OPERATIONS: dict[str, Callable[[_Capabilities, Path | None], Awaitable[object]]] = {
+    FILED_SINGLE_CAPTURE_DEFINITION_ID: _run_filed_single,
+    FILED_BULK_CAPTURE_DEFINITION_ID: _run_filed_bulk,
+    FILED_SOURCE_CAPTURE_DEFINITION_ID: _run_filed_source,
+}
+
+
+@pytest.mark.parametrize("definition_id", sorted(_DEFAULTED_FILED_ROOT_OPERATIONS))
+@pytest.mark.asyncio
+async def test_a_filed_capture_naming_no_root_takes_the_configured_directory_and_checks_it(
+    tmp_path: Path, definition_id: str
+) -> None:
+    run = _DEFAULTED_FILED_ROOT_OPERATIONS[definition_id]
+    storage = tmp_path / "storage"
+    storage.mkdir()
+
+    with override_settings(cadrumo_active_profile=str(_PROFILE_ID), cadrumo_storage_root=storage):
+        capabilities = _Capabilities()
+        # Reaching the context proves the configured default was resolved and admitted.
+        with pytest.raises(AttributeError):
+            await run(capabilities, None)
+        assert capabilities.trace == []
+
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _link_directory(storage / "filed-declarations", elsewhere)
+    with override_settings(cadrumo_active_profile=str(_PROFILE_ID), cadrumo_storage_root=storage):
+        capabilities = _Capabilities()
+        with pytest.raises(LiveApplicationInputError) as refusal:
+            await run(capabilities, None)
+        assert refusal.value.context == {"field": "output_root", "reason": "redirected_by_link"}
+        assert capabilities.trace == []
 
 
 def test_the_output_root_refusal_does_not_repeat_the_path(tmp_path: Path) -> None:

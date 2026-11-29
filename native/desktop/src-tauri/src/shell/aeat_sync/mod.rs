@@ -11,6 +11,7 @@
 mod admitted;
 mod borrador;
 pub(crate) mod outcome;
+mod rows;
 mod run;
 
 use super::picked_files::Purpose;
@@ -18,7 +19,7 @@ use super::relay::{self, Failure, Result, lock, protocol};
 use super::setup::{SetupHost, wire as setup_wire};
 use super::user_profile::{Cue, ProfileHost, censo};
 use crate::agent::person::{HeldPerson, PersonEvent};
-use admitted::{Area, admitted};
+use admitted::{Area, RowAction, admitted};
 use outcome::{Counts, Outcome, Reason};
 use run::{Run, Settled, Snapshot, Step};
 use serde::{Deserialize, Serialize};
@@ -118,6 +119,8 @@ pub(crate) struct SyncHost {
     changes: tokio::sync::watch::Sender<u64>,
     /// Stops the sign-in waiting on the person's phone.
     sign_in: Mutex<Option<Arc<tokio::sync::Notify>>>,
+    /// The filed rows the window was served, by the keys the host minted.
+    rows: Mutex<rows::Book>,
 }
 impl Default for SyncHost {
     fn default() -> Self {
@@ -126,6 +129,7 @@ impl Default for SyncHost {
             observer: Cue::default(),
             changes: tokio::sync::watch::Sender::new(0),
             sign_in: Mutex::new(None),
+            rows: Mutex::new(rows::Book::default()),
         }
     }
 }
@@ -142,6 +146,7 @@ impl SyncHost {
         if let Some(waiting) = lock(&self.sign_in).take() {
             waiting.notify_one();
         }
+        lock(&self.rows).clear();
     }
     /// The run of the session `identity` names. A run of another session is
     /// discarded: its person signed out or switched profile.
@@ -890,7 +895,9 @@ pub struct Results {
 }
 
 /// One filed declaration as the window lists it, without identifiers: the
-/// profile's own record, what AEAT showed and the receipt stay apart.
+/// profile's own record, what AEAT showed and the receipt stay apart. Its
+/// key is the host's own name for the row; the reads the backend offered on
+/// it are served with where each stands.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct FiledRow {
     form: String,
@@ -902,6 +909,14 @@ pub struct FiledRow {
     aeat: Option<FiledSeen>,
     receipt: &'static str,
     differences: Vec<&'static str>,
+    key: Option<String>,
+    actions: Vec<rows::ActionView>,
+    /// The period token the backend served for the row's reads; kept here.
+    #[serde(skip)]
+    read_period: Option<String>,
+    /// The reads the backend offered, until the book publishes them.
+    #[serde(skip)]
+    offered: Vec<RowAction>,
 }
 #[derive(Debug, PartialEq, Serialize)]
 struct FiledRecord {
@@ -973,6 +988,29 @@ fn filed_row(row: &Value) -> Result<FiledRow> {
             _ => Err(protocol()),
         })
         .collect::<Result<Vec<_>>>()?;
+    let offered = match &row["remote_reads"] {
+        Value::Null => Vec::new(),
+        Value::Array(reads) if reads.len() <= RowAction::ALL.len() => reads
+            .iter()
+            .map(|read| read.as_str().and_then(RowAction::served).ok_or_else(protocol))
+            .collect::<Result<Vec<_>>>()?,
+        _ => return Err(protocol()),
+    };
+    let read_period = match &row["read_period"] {
+        Value::Null => None,
+        Value::String(token)
+            if (1..=8).contains(&token.len()) && token.bytes().all(|b| b.is_ascii_alphanumeric()) =>
+        {
+            Some(token.clone())
+        }
+        _ => return Err(protocol()),
+    };
+    if offered.is_empty() != read_period.is_none()
+        || (1..offered.len()).any(|at| offered[at - 1] >= offered[at])
+        || (offered.contains(&RowAction::Receipt) && aeat.is_none())
+    {
+        return Err(protocol());
+    }
     Ok(FiledRow {
         form,
         year,
@@ -982,7 +1020,33 @@ fn filed_row(row: &Value) -> Result<FiledRow> {
         aeat,
         receipt,
         differences,
+        key: None,
+        actions: Vec::new(),
+        read_period,
+        offered,
     })
+}
+
+/// Files `rows` in the session's book under the keys the host minted, each
+/// with its offered reads and where they stand. A row the book cannot hold
+/// is served without a key or actions.
+fn published(book: &mut rows::Book, identity: &Value, rows: Vec<FiledRow>) -> Vec<FiledRow> {
+    book.bind(identity);
+    rows.into_iter()
+        .map(|mut row| {
+            let served = rows::Served {
+                form: row.form.clone(),
+                year: row.year,
+                period: row.read_period.clone(),
+                actions: std::mem::take(&mut row.offered),
+            };
+            if let Some((key, actions)) = book.publish(identity, served) {
+                row.key = Some(key);
+                row.actions = actions;
+            }
+            row
+        })
+        .collect()
 }
 
 /// The status read's filed rows; none while filed declarations were never
@@ -1071,14 +1135,115 @@ pub async fn aeat_sync_results(
     if !super::language::supported(&language) {
         return Err(invalid());
     }
-    let (person, _, run) = session(&host, &profile).await?;
+    let (person, identity, run) = session(&host, &profile).await?;
     let result = read_status(&host, &person, &profile).await?;
     let status = status_reply(&profile, &result)?;
-    let filed = filed_rows(&result)?;
+    let filed = published(
+        &mut lock(&host.aeat_sync().rows),
+        &identity,
+        filed_rows(&result)?,
+    );
     Ok(match run {
         Some(run) => results_reply(Some(&run::lock(&run)), status, filed),
         None => results_reply(None, status, filed),
     })
+}
+
+/// How one row action settled, as the window words it.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct RowSettled {
+    outcome: &'static str,
+    reason: Option<Reason>,
+}
+
+/// Settles a claimed row action as unknown unless it settled first: a reply
+/// the window stopped waiting for may still have been brought.
+struct RowClaim<'a> {
+    sync: &'a SyncHost,
+    identity: &'a Value,
+    key: &'a str,
+    action: RowAction,
+    settled: bool,
+}
+impl RowClaim<'_> {
+    fn settle(mut self, outcome: Outcome) {
+        self.settled = true;
+        lock(&self.sync.rows).settle(self.identity, self.key, self.action, outcome);
+        self.sync.changed();
+    }
+}
+impl Drop for RowClaim<'_> {
+    fn drop(&mut self) {
+        if !self.settled {
+            lock(&self.sync.rows).settle(self.identity, self.key, self.action, Outcome::Unknown);
+            self.sync.changed();
+        }
+    }
+}
+
+/// How a settled row action reads for the window.
+fn row_settled(outcome: Outcome) -> RowSettled {
+    RowSettled {
+        outcome: outcome.word(),
+        reason: match outcome {
+            Outcome::Failed(reason) => Some(reason),
+            _ => None,
+        },
+    }
+}
+
+/// Reads AEAT for one filed declaration the window was served, named by the
+/// key the host minted and one of the actions the backend offered on it.
+/// Refused while a run goes on; an action whose last outcome was unknown is
+/// read again only once the person was told it may already have been
+/// brought.
+#[tauri::command]
+pub async fn aeat_sync_row_action(
+    host: State<'_, Arc<ProfileHost>>,
+    profile: String,
+    row: String,
+    action: RowAction,
+    acknowledged_unknown: Option<bool>,
+) -> Result<RowSettled> {
+    let (person, identity, run) = session(&host, &profile).await?;
+    if run.is_some_and(|run| run::lock(&run).active()) {
+        return Err(bare("busy"));
+    }
+    let definition = action.definition();
+    if admitted(definition).is_none() {
+        return Err(invalid());
+    }
+    let sync = host.aeat_sync();
+    let served = lock(&sync.rows)
+        .claim(&identity, &row, action, acknowledged_unknown == Some(true))
+        .map_err(|refused| {
+            bare(match refused {
+                rows::Refusal::Invalid => "invalid",
+                rows::Refusal::Busy => "busy",
+                rows::Refusal::Unknown => "unknown",
+            })
+        })?;
+    let claim = RowClaim {
+        sync,
+        identity: &identity,
+        key: &row,
+        action,
+        settled: false,
+    };
+    sync.changed();
+    let Some(payload) = rows::payload(&profile, &served) else {
+        claim.settle(Outcome::Failed(Reason::Other));
+        return Err(invalid());
+    };
+    let driver = RelayDriver {
+        host: host.inner().clone(),
+        person,
+        profile: profile.clone(),
+        identity: identity.clone(),
+    };
+    let (settled, _) = driver.capture(definition, payload).await;
+    claim.settle(settled.outcome);
+    Ok(row_settled(settled.outcome))
 }
 
 /// One notification as the window lists it, without identifiers.
@@ -1296,6 +1461,7 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         aeat_sync_retry,
         aeat_sync_resume,
         aeat_sync_results,
+        aeat_sync_row_action,
         aeat_sync_notifications,
         aeat_sync_borrador_pick,
         aeat_sync_borrador_import,

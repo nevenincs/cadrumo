@@ -661,6 +661,24 @@ class AeatSyncFiledDifference(StrEnum):
     STATUS = "status"
 
 
+class AeatSyncFiledRemoteRead(StrEnum):
+    """One read of the AEAT a frontend may start for a single declaration.
+
+    Each names a registered live read of the AEAT for the row's modelo, year
+    and period; none submits anything. ``RECAPTURE`` reads the declaration
+    again from the AEAT register, ``SOURCES`` reads the earlier declarations
+    the pinned registry revision takes values from, and ``RECEIPT`` fetches
+    the justificante of a declaration the register showed.
+    """
+
+    RECAPTURE = "recapture"
+    SOURCES = "sources"
+    RECEIPT = "receipt"
+
+
+_REMOTE_READ_ORDER: Final = tuple(AeatSyncFiledRemoteRead)
+
+
 class AeatSyncFiledRowV1(BaseModel):
     """One declaration either side knows, with its three facts kept apart.
 
@@ -683,6 +701,14 @@ class AeatSyncFiledRowV1(BaseModel):
     """When the register capture that showed the declaration was made."""
     receipt_confirmed: bool = False
     differences: tuple[AeatSyncFiledDifference, ...] = ()
+    remote_reads: tuple[AeatSyncFiledRemoteRead, ...] = ()
+    """The per-declaration AEAT reads the backend offers for this row, in catalogue order."""
+    read_period: Annotated[str, StringConstraints(min_length=1, max_length=_PERIOD_TOKEN_MAX_LENGTH)] | None = None
+    """The registry period token those reads name, an annual declaration's own token included.
+
+    Served exactly when the row offers a read, so a frontend never derives a
+    period token itself.
+    """
 
     @field_validator("local_record_at", "aeat_shown_at")
     @classmethod
@@ -703,7 +729,20 @@ class AeatSyncFiledRowV1(BaseModel):
             raise ValueError("a confirmed receipt requires an AEAT observation")
         if self.receipt_confirmed and self.match is AeatSyncFiledMatch.DIFFERING:
             raise ValueError("a differing declaration cannot carry a confirmed receipt")
+        self._validate_remote_reads(shown=shown)
         return self
+
+    def _validate_remote_reads(self, *, shown: bool) -> None:
+        """Require offered reads in catalogue order, with the period they name."""
+        reads = self.remote_reads
+        if reads != tuple(read for read in _REMOTE_READ_ORDER if read in reads):
+            raise ValueError("remote reads must be unique and in catalogue order")
+        if (self.read_period is None) != (not reads):
+            raise ValueError("the read period is served exactly with the reads that name it")
+        if self.period is not None and self.read_period not in {None, self.period}:
+            raise ValueError("a periodic declaration's reads name its own period")
+        if AeatSyncFiledRemoteRead.RECEIPT in reads and not shown:
+            raise ValueError("a receipt is offered only for a declaration the AEAT register showed")
 
     def _validate_match_group(self, *, shown: bool) -> None:
         """Check the match claim against the independently held records."""

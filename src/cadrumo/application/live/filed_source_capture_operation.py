@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.filing_year import FilingYear
 from ...core.period import Period
+from ...core.storage_taxonomy import StorageCategory
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
@@ -25,7 +26,7 @@ from .filed_history_operation import (
     FiledHistoryBrowserResourcesFactory,
     FiledHistoryCompositionFactory,
     FiledHistoryProviderPreflight,
-    require_capture_output_root,
+    resolve_capture_output_root,
 )
 from .filed_single_capture_operation import (
     FiledCaptureEvidenceTallyV1,
@@ -51,7 +52,7 @@ class FiledSourceCaptureRequest(BaseModel):
 
     model_config = _PUBLIC_CONFIG
     profile_id: UUID
-    output_root: Path
+    output_root: Path | None = None
     modelo: str = Field(min_length=1, max_length=16)
     year: FilingYear
     period: str = Field(min_length=1, max_length=16)
@@ -101,11 +102,11 @@ class FiledSourceCaptureExecutor:
         require_exact_profile_worker(
             payload.profile_id, request.subject_ref, active_bucket_id=require_active_bucket_id()
         )
-        require_capture_output_root(payload.output_root)
+        output_root = resolve_capture_output_root(payload.output_root, StorageCategory.FILED_DECLARATIONS)
         await context.events.phase(_PHASES[0])
         self._provider_preflight(payload.profile_id, context.authority_operation)
         period = Period.from_year_and_code(payload.year, payload.period)
-        composition = self._composition_factory(payload.output_root, operation=context.authority_operation)
+        composition = self._composition_factory(output_root, operation=context.authority_operation)
         resources = await own_provider_browser(context, self._browser_resources_factory, acquire_phase=_PHASES[1])
         session_receipt = await track_capture_session(context, may_write=True)
         with (
@@ -117,7 +118,7 @@ class FiledSourceCaptureExecutor:
                 modelo=payload.modelo,
                 year=payload.year,
                 period=period,
-                output_root=payload.output_root,
+                output_root=output_root,
                 ports=composition.ports,
                 effect_guard=context.cancellation.irreversible_section,
                 on_session_write=session_receipt,

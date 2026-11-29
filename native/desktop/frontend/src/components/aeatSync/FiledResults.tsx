@@ -1,8 +1,26 @@
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { formatInstantDay } from "../../shared/dateFormats";
-import type { FiledMatch, FiledRow } from "../../shell/aeatSyncResults";
+import {
+  rowActionFailure,
+  type FiledMatch,
+  type FiledRow,
+  type FiledRowAction,
+  type FiledRowActionView,
+} from "../../shell/aeatSyncResults";
 import { useStrings, type Translate } from "../../shell/strings";
+import { OUTCOME_ICONS } from "./outcomeIcons";
+import { UnknownWarning } from "./UnknownWarning";
+
+/** Starts one read of AEAT for a row, named by the key the host served. It
+ * rejects with the host's `{ code }` when the read could not start. */
+export type FiledRowActionHandler = (
+  row: string,
+  action: FiledRowAction,
+  acknowledgedUnknown: boolean,
+) => Promise<void>;
 
 const GROUPS: readonly FiledMatch[] = [
   "aeat_only",
@@ -24,9 +42,148 @@ function title(t: Translate, row: FiledRow): string {
       });
 }
 
+/** Where one served action stands, in a sentence; nothing while idle. */
+function standing(t: Translate, view: FiledRowActionView): string | null {
+  switch (view.state) {
+    case "idle":
+      return null;
+    case "running":
+      return t("desktop.aeat_sync.results.filed.action.running");
+    case "failed":
+      return view.reason
+        ? `${t("desktop.aeat_sync.results.filed.action.failed")} ${t(`desktop.aeat_sync.results.reason.${view.reason}`)}`
+        : t("desktop.aeat_sync.results.filed.action.failed");
+    default:
+      return t(`desktop.aeat_sync.results.filed.action.${view.state}`);
+  }
+}
+
+/**
+ * The reads of AEAT the backend offered for one declaration, each with where
+ * it stands. Only what the host served is shown and only the row's key is
+ * sent back. An action whose last outcome is unknown asks first, since it may
+ * already have been brought.
+ */
+function RowActions({
+  rowKey,
+  actions,
+  name,
+  blocked,
+  onAction,
+}: {
+  rowKey: string;
+  actions: readonly FiledRowActionView[];
+  name: string;
+  blocked: boolean;
+  onAction: FiledRowActionHandler;
+}) {
+  const t = useStrings();
+  const [starting, setStarting] = useState<FiledRowAction | null>(null);
+  const [confirming, setConfirming] = useState<FiledRowAction | null>(null);
+  const [trouble, setTrouble] = useState<"busy" | "failed" | "unknown" | null>(
+    null,
+  );
+  const start = async (action: FiledRowAction, acknowledged: boolean) => {
+    setConfirming(null);
+    setTrouble(null);
+    setStarting(action);
+    try {
+      await onAction(rowKey, action, acknowledged);
+    } catch (error) {
+      const code = rowActionFailure(error);
+      setTrouble(code === "busy" || code === "unknown" ? code : "failed");
+    } finally {
+      setStarting(null);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <ul className="flex flex-wrap gap-x-4 gap-y-2">
+        {actions.map((view) => {
+          const running = starting === view.action || view.state === "running";
+          const shown: FiledRowActionView = running
+            ? { ...view, state: "running", reason: null }
+            : view;
+          const sentence = standing(t, shown);
+          const label = t(
+            `desktop.aeat_sync.results.filed.action.${view.action}`,
+          );
+          return (
+            <li
+              key={view.action}
+              data-action={view.action}
+              data-state={shown.state}
+              className="flex flex-wrap items-center gap-2"
+            >
+              {confirming === view.action ? (
+                <UnknownWarning
+                  busy={blocked || starting !== null}
+                  onProceed={() => void start(view.action, true)}
+                  onCancel={() => setConfirming(null)}
+                />
+              ) : (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  pending={running}
+                  disabled={blocked || starting !== null}
+                  aria-label={t(
+                    "desktop.aeat_sync.results.filed.action.label",
+                    { action: label, name },
+                  )}
+                  onClick={() =>
+                    view.state === "unknown"
+                      ? setConfirming(view.action)
+                      : void start(view.action, false)
+                  }
+                >
+                  {label}
+                </Button>
+              )}
+              {sentence && (
+                <span
+                  role={shown.state === "running" ? "status" : undefined}
+                  className="flex items-center gap-1 text-sm text-muted-foreground"
+                >
+                  {shown.state !== "running" && shown.state !== "idle" && (
+                    <Icon name={OUTCOME_ICONS[shown.state]} size="xs" />
+                  )}
+                  {sentence}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {trouble && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(
+            trouble === "busy"
+              ? "desktop.aeat_sync.results.filed.action.busy"
+              : trouble === "unknown"
+                ? "desktop.aeat_sync.results.filed.action.unknown"
+                : "desktop.aeat_sync.results.retry_failed",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** One declaration with its three separate facts: the profile's own record,
- * what AEAT shows, and whether AEAT's receipt was confirmed. */
-function Row({ row, language }: { row: FiledRow; language: string }) {
+ * what AEAT shows, and whether AEAT's receipt was confirmed; and the reads of
+ * AEAT the backend offered for it. */
+function Row({
+  row,
+  language,
+  blocked,
+  onAction,
+}: {
+  row: FiledRow;
+  language: string;
+  blocked: boolean;
+  onAction?: FiledRowActionHandler;
+}) {
   const t = useStrings();
   const day = (value: string) => formatInstantDay(language, value);
   const record = row.record
@@ -82,6 +239,15 @@ function Row({ row, language }: { row: FiledRow; language: string }) {
           </dd>
         </div>
       </dl>
+      {onAction && row.key !== null && row.actions.length > 0 && (
+        <RowActions
+          rowKey={row.key}
+          actions={row.actions}
+          name={title(t, row)}
+          blocked={blocked}
+          onAction={onAction}
+        />
+      )}
     </li>
   );
 }
@@ -91,15 +257,27 @@ function Row({ row, language }: { row: FiledRow; language: string }) {
  * records: the ones only AEAT shows, the ones that differ, the ones only the
  * profile has, and the ones that match. The three facts of a declaration are
  * kept apart, so a matching record is never read as a confirmed receipt.
+ * Each row offers the reads of AEAT the backend served for it; nothing here
+ * sends anything to AEAT.
  */
 export function FiledResults({
   rows,
   language,
+  onAction,
+  blocked = false,
 }: {
   rows: readonly FiledRow[];
   language: string;
+  /** Starts a read the backend offered on a row; without it no action shows. */
+  onAction?: FiledRowActionHandler;
+  /** True while an update goes on: no row action starts then. */
+  blocked?: boolean;
 }) {
   const t = useStrings();
+  // One read of AEAT at a time: an action running anywhere holds the rest.
+  const running = rows.some((row) =>
+    row.actions.some((view) => view.state === "running"),
+  );
   if (rows.length === 0)
     return (
       <p className="text-sm text-muted-foreground">
@@ -121,6 +299,8 @@ export function FiledResults({
                 key={`${row.form}:${row.year}:${row.period ?? ""}`}
                 row={row}
                 language={language}
+                blocked={blocked || running}
+                onAction={onAction}
               />
             ))}
           </ul>

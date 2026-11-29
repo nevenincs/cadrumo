@@ -20,7 +20,7 @@ which is what makes the destination worth reaching in a fresh session.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
@@ -50,6 +50,7 @@ from .workspace import (
     AeatSyncFiledLocalRecord,
     AeatSyncFiledMatch,
     AeatSyncFiledPeriodCountsV1,
+    AeatSyncFiledRemoteRead,
     AeatSyncFiledRowV1,
     AeatSyncJustificanteState,
     AeatSyncLocalFilingState,
@@ -823,6 +824,12 @@ class AeatSyncStatusSources:
     borrador_outdated: int = 0
     identity_checked_at: UtcInstant | None = None
     unreadable: Mapping[AeatSyncStatusArea, NamespacedId] = field(default_factory=lambda: MappingProxyType({}))
+    declares_source_reads: Callable[[str, int, str], bool] | None = None
+    """Whether the pinned registry revision of one declaration takes values from earlier filings.
+
+    Called with the modelo, filing year and registry period token. ``None``
+    means the dependencies were not read, so no source read is offered.
+    """
 
 
 def _area_status(
@@ -968,6 +975,28 @@ def _filed_match(
     return AeatSyncFiledMatch.LOCAL_ONLY
 
 
+def _remote_reads(
+    key: _NaturalKey,
+    *,
+    shown: bool,
+    receipt_confirmed: bool,
+    declares_source_reads: Callable[[str, int, str], bool] | None,
+) -> tuple[AeatSyncFiledRemoteRead, ...]:
+    """Offer the per-declaration AEAT reads that can serve this declaration.
+
+    The register can always be read again for the declaration. Its earlier
+    sources are offered only where the pinned registry revision declares
+    previous-filing dependencies. A receipt is offered only for a declaration
+    the register showed whose justificante is not yet verified.
+    """
+    reads = [AeatSyncFiledRemoteRead.RECAPTURE]
+    if declares_source_reads is not None and declares_source_reads(*key):
+        reads.append(AeatSyncFiledRemoteRead.SOURCES)
+    if shown and not receipt_confirmed:
+        reads.append(AeatSyncFiledRemoteRead.RECEIPT)
+    return tuple(reads)
+
+
 def _filed_rows(
     sources: AeatSyncStatusSources,
     *,
@@ -997,6 +1026,10 @@ def _filed_rows(
             local_record, local_at = AeatSyncFiledLocalRecord.DRAFT, draft_at
         else:
             local_record, local_at = AeatSyncFiledLocalRecord.NONE, None
+        # A register that conflicts or raises a concern cannot stand behind a receipt.
+        receipt_confirmed = (
+            match is not AeatSyncFiledMatch.DIFFERING and evidence is not None and evidence.justificante_verified
+        )
         rows.append(
             AeatSyncFiledRowV1(
                 modelo=str(ModeloCode(key[0])),
@@ -1006,11 +1039,15 @@ def _filed_rows(
                 local_record=local_record,
                 local_record_at=local_at,
                 aeat_shown_at=None if evidence is None else aeat_shown_at,
-                # A register that conflicts or raises a concern cannot stand behind a receipt.
-                receipt_confirmed=match is not AeatSyncFiledMatch.DIFFERING
-                and evidence is not None
-                and evidence.justificante_verified,
+                receipt_confirmed=receipt_confirmed,
                 differences=(AeatSyncFiledDifference.STATUS,) if match is AeatSyncFiledMatch.DIFFERING else (),
+                remote_reads=_remote_reads(
+                    key,
+                    shown=evidence is not None,
+                    receipt_confirmed=receipt_confirmed,
+                    declares_source_reads=sources.declares_source_reads,
+                ),
+                read_period=key[2],
             )
         )
     return tuple(rows)

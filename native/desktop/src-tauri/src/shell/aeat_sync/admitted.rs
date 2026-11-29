@@ -58,6 +58,41 @@ impl Area {
     }
 }
 
+/// A read of AEAT the person starts for one filed declaration the status read
+/// served, named as the backend offers it on the row.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RowAction {
+    /// The declaration read again from the AEAT register.
+    Recapture,
+    /// The earlier declarations its registry revision takes values from.
+    Sources,
+    /// The declaration's justificante.
+    Receipt,
+}
+impl RowAction {
+    pub(crate) const ALL: [RowAction; 3] = [RowAction::Recapture, RowAction::Sources, RowAction::Receipt];
+    /// The backend's word for the action on a served row.
+    pub(super) fn served(word: &str) -> Option<RowAction> {
+        Some(match word {
+            "recapture" => RowAction::Recapture,
+            "sources" => RowAction::Sources,
+            "receipt" => RowAction::Receipt,
+            _ => return None,
+        })
+    }
+    /// The definition the action submits.
+    pub(super) fn definition(self) -> &'static str {
+        match self {
+            RowAction::Recapture => "live.filed-capture.single",
+            RowAction::Sources => "live.filed-capture.source",
+            RowAction::Receipt => "live.justificante.capture",
+        }
+    }
+}
+
 /// Every definition the commands may submit, with what it may do. Sorted, so
 /// a duplicate or a missing entry is visible.
 pub(super) const ADMITTED: &[(&str, Kind)] = &[
@@ -68,8 +103,13 @@ pub(super) const ADMITTED: &[(&str, Kind)] = &[
     ("live.borrador.100.query", Kind::Read),
     ("live.borrador.100.read", Kind::Read),
     ("live.filed-capture.bulk", Kind::Capture),
+    ("live.filed-capture.single", Kind::Capture),
+    ("live.filed-capture.source", Kind::Capture),
     ("live.filed-discover", Kind::Capture),
     ("live.iva-wallet.history-capture", Kind::Capture),
+    ("live.justificante.capture", Kind::Capture),
+    ("live.justificante.list", Kind::Read),
+    ("live.justificante.show", Kind::Read),
     ("live.notifications.capture", Kind::Capture),
     ("live.notifications.latest", Kind::Read),
     ("live.notifications.show", Kind::Read),

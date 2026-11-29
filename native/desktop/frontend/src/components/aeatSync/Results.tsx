@@ -13,6 +13,7 @@ import {
   type AeatSyncFailedPart,
   type AeatSyncResult,
   type AeatSyncResultsPort,
+  type FiledRowAction,
 } from "../../shell/aeatSyncResults";
 import { formatInstantDay } from "../../shared/dateFormats";
 import { useStrings, type Translate } from "../../shell/strings";
@@ -162,6 +163,18 @@ export const Results = memo(function Results({
       }
     },
     [port, profile, refresh, retryBlocked],
+  );
+  // A row's read settles in the host, which serves where it stands on the
+  // next read of the results.
+  const rowAction = useCallback(
+    async (row: string, action: FiledRowAction, acknowledged: boolean) => {
+      try {
+        await port.rowAction(profile, row, action, acknowledged);
+      } finally {
+        refresh();
+      }
+    },
+    [port, profile, refresh],
   );
 
   if (results.failed && !results.data)
@@ -378,7 +391,12 @@ export const Results = memo(function Results({
               )}
               {result.area === "filed" &&
                 (confirmed || data.filed.length > 0) && (
-                  <FiledResults rows={data.filed} language={language} />
+                  <FiledResults
+                    rows={data.filed}
+                    language={language}
+                    blocked={retryBlocked}
+                    onAction={rowAction}
+                  />
                 )}
               {result.area === "notifications" &&
                 (confirmed || data.notifications.length > 0) && (

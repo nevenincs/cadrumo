@@ -168,6 +168,44 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
                 },
             )
         }
+        "live.filed-capture.single" | "live.filed-capture.source" => {
+            let (Some(captured), Some(reached), Some(calculated), Some(stamped), Some(conflicts)) = (
+                count(&document["captured_count"]),
+                count(&document["reached_count"]),
+                count(&document["calculation_observation_count"]),
+                count(&document["filing_evidence_stamped_count"]),
+                count(&document["filing_evidence_conflict_count"]),
+            ) else {
+                return unknown;
+            };
+            // A declaration reached that the profile already held is found, not new.
+            (
+                found(captured + reached + calculated + stamped > 0),
+                Counts {
+                    new: captured,
+                    changed: conflicts,
+                },
+            )
+        }
+        "live.justificante.capture" => {
+            // A capture that settled keeps the receipt it fetched; one AEAT does
+            // not show is refused before it settles.
+            match (
+                document["snapshot_id"].as_str(),
+                document["filing_evidence_stamped"].as_bool(),
+            ) {
+                (Some(_), Some(_)) => (Outcome::Brought, Counts::default()),
+                _ => unknown,
+            }
+        }
+        "live.justificante.list" => match count(&document["count"]) {
+            Some(rows) => (found(rows > 0), Counts::default()),
+            None => unknown,
+        },
+        "live.justificante.show" => match document["snapshot_id"].as_str() {
+            Some(_) => (Outcome::Brought, Counts::default()),
+            None => unknown,
+        },
         "live.filed-discover" => match discovered(document) {
             Some(pairs) => (found(!pairs.is_empty()), Counts::default()),
             None => unknown,

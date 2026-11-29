@@ -32,6 +32,8 @@ from ...core.identity_check_verdict import IdentityCheckVerdict
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
+from ...domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
+from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..live.live_operation_execution import (
     publish_live_read_report,
@@ -202,6 +204,32 @@ def _outdated_borrador_count(reading: Borrador100SnapshotReading | None) -> int:
     return 0 if reading is None else reading.outdated_stored_snapshots
 
 
+def _source_read_declarations(operation: PinnedAuthorityOperation) -> Callable[[str, int, str], bool]:
+    """Answer, once per declaration, whether its pinned revision reads earlier filings.
+
+    The same filing-grade snapshot the source capture selects is asked here, so
+    the read is offered exactly where that capture has dependencies to read. A
+    declaration the registry selects no filing-grade revision for is offered
+    none: its source capture would be refused the same way.
+    """
+    answers: dict[tuple[str, int, str], bool] = {}
+
+    def declares(modelo: str, filing_year: int, period: str) -> bool:
+        key = (modelo, filing_year, period)
+        if key not in answers:
+            try:
+                revision = operation.snapshot(modelo, filing_year=filing_year, period=period).revision
+            except (RegistrySnapshotError, RegistryValidationError):
+                answers[key] = False
+            else:
+                answers[key] = bool(
+                    previous_filing_observation_requirements(revision, filing_year=filing_year, period=period)
+                )
+        return answers[key]
+
+    return declares
+
+
 def load_aeat_sync_status(
     ports: AeatSyncStatusPorts,
     *,
@@ -265,6 +293,7 @@ def load_aeat_sync_status(
         borrador_outdated=_outdated_borrador_count(borrador_reading),
         identity_checked_at=_latest_identity_check(identity),
         unreadable=unreadable,
+        declares_source_reads=_source_read_declarations(operation),
     )
     years: tuple[FilingYear, ...] = tuple(sorted(operation.supported_filing_years().years))
     return AeatSyncStatusResultV1(

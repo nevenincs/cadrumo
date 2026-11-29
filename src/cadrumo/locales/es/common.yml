@@ -1211,6 +1211,17 @@ desktop:
           other: '{count} entradas cambiaron'
       failed: No se pudo actualizar.
       filed:
+        action:
+          brought: Traído de la AEAT.
+          busy: Espera a que termine la actualización.
+          failed: No se ha podido traer.
+          label: '{action}: {name}'
+          nothing_found: No se ha encontrado nada en la AEAT.
+          recapture: Volver a leer de la AEAT
+          receipt: Traer justificante
+          running: Leyendo de la AEAT…
+          sources: Traer declaraciones anteriores
+          unknown: No se sabe si se ha traído. Compruébalo antes.
         aeat:
           none: No encontrada
           shown: Encontrada {date}

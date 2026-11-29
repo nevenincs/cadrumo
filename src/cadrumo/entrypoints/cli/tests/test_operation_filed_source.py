@@ -127,6 +127,23 @@ def test_source_capture_submits_exact_profile_and_restores_complete_report(monke
     assert options["result_type"] is FiledSourceCapturePublicResultV1
 
 
+def test_source_capture_without_a_named_root_leaves_the_default_to_the_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    submissions = _bind(monkeypatch, _projection(), effect=OperationEffect.UPDATED)
+
+    read = bridge.read_filed_source_capture_for_cli(
+        cast(typer.Context, cast(object, None)),
+        modelo="303",
+        year=2025,
+        period=Period.from_year_and_code(2025, "1T"),
+        output_root=None,
+    )
+
+    assert submissions[0][1].output_root is None
+    assert read.report.output_root == str(_OUTPUT_ROOT)
+
+
 @pytest.mark.parametrize("mismatch", ["target", "effect", "terminal", "profile"])
 def test_source_capture_mismatch_refuses_with_correlated_receipt(
     monkeypatch: pytest.MonkeyPatch, mismatch: str
@@ -159,7 +176,6 @@ def test_source_capture_cli_emits_existing_metrics_reconciliations_and_notices(
     _bind(monkeypatch, _projection(), effect=OperationEffect.UPDATED)
     read = _read()
     monkeypatch.setattr(bridge, "read_filed_source_capture_for_cli", lambda *_args, **_kwargs: read)
-    monkeypatch.setattr(handler, "resolve_optional_root", lambda *_args, **_kwargs: _OUTPUT_ROOT)
     envelopes: list[dict[str, object]] = []
     monkeypatch.setattr(handler, "emit_envelope", lambda *_args, **kwargs: envelopes.append(kwargs))
 

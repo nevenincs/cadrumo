@@ -21,6 +21,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.modelos.filing_record import ModeloRecord
 from ....domain.modelos.work_unit import WorkUnit
 from ...live.borrador_100 import Borrador100Snapshot, Borrador100SnapshotReading, Borrador100SnapshotService
 from ...live.notification_ports import NotificationType, RemoteNotification
@@ -28,6 +29,8 @@ from ...live.notifications import PersistedNotificationsSnapshot
 from ...live.verify import VerifyObservation, VerifySurface
 from ...operations.access_facts import operation_access_facts
 from ...overview.evidence import AeatCalendarEvidenceSources, CalendarEvidenceReadOutcome
+from ...overview.home import HomeAvailability, HomeZoneState
+from ...overview.tests.calendar_test_support import BUCKET_ID, modelo_record
 from ...persistence_errors import PersistenceDegradationError
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ...workbench_generation_calendar import unbound_calendar_aeat_evidence
@@ -38,7 +41,7 @@ from ..status_operation import (
     build_aeat_sync_status_registration,
     load_aeat_sync_status,
 )
-from ..workspace import AeatSyncAreaState, AeatSyncStatusArea
+from ..workspace import AeatSyncAreaState, AeatSyncFiledRemoteRead, AeatSyncStatusArea
 from ..workspace_reader import AeatSyncAreaAttempt
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
@@ -156,11 +159,12 @@ def _ports(
     iva_wallet_captured_at: Callable[[], datetime | None] = _no_wallet_capture,
     borrador_snapshots: Callable[[], Borrador100SnapshotReading | None] = lambda: None,
     verify_observations: Callable[[str], tuple[VerifyObservation, ...]] = lambda _nif: (),
+    filings: Callable[[], tuple[ModeloRecord, ...]] = lambda: (),
 ) -> AeatSyncStatusPorts:
     """Real stored values behind each port; a store a scenario does not seed answers empty."""
     return AeatSyncStatusPorts(
         profile_tax_id=profile_tax_id,
-        filings=lambda: (),
+        filings=filings,
         drafts=drafts,
         census_observation=lambda: None,
         calendar_aeat_reader=calendar_aeat_reader,
@@ -422,3 +426,35 @@ def test_the_registered_contract_is_a_local_read_with_no_effect_and_no_network()
     assert contract.result_schema.schema_id == "live.sync.status.result"
     facts = operation_access_facts(LIVE_SYNC_STATUS_DEFINITION_ID)
     assert (facts.changes_records, facts.reaches_network) == (False, False)
+
+
+def test_a_filed_row_offers_its_sources_only_where_the_pinned_revision_reads_earlier_filings(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    # Modelo 130 carries earlier quarters' payments forward; Modelo 111 takes nothing
+    # from an earlier filing. The real pinned authority answers both.
+    filed_year = modelo_record().filing_year
+    carried = modelo_record(modelo="130", period=Period.from_year_and_code(filed_year, "2T"))
+    standalone = modelo_record(modelo="111", period=Period.from_year_and_code(filed_year, "1T"))
+
+    def register_read_without_rows() -> CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources]:
+        return CalendarEvidenceReadOutcome(
+            state=HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=_NOW - timedelta(days=1)),
+            value=AeatCalendarEvidenceSources(),
+        )
+
+    result = load_aeat_sync_status(
+        _ports(filings=lambda: (carried, standalone), calendar_aeat_reader=register_read_without_rows),
+        bucket_id=BUCKET_ID,
+        observed_at=_NOW,
+        operation=authority_operation,
+    )
+
+    rows = _area(result, AeatSyncStatusArea.FILED_DECLARATIONS).filed_rows
+    assert rows is not None
+    reads = {(row.modelo, row.read_period): row.remote_reads for row in rows}
+    # Neither row was shown by the register, so neither offers a receipt.
+    assert reads == {
+        ("111", "1T"): (AeatSyncFiledRemoteRead.RECAPTURE,),
+        ("130", "2T"): (AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.SOURCES),
+    }
