@@ -22,6 +22,7 @@ You MUST respect these rules at all times:
 @.claude/rules/14-tax-calculation-domain.md
 @.claude/rules/15-business-and-taxpayer-domain.md
 @.claude/rules/16-bundled-knowledge-and-localization.md
+@.claude/rules/branch-model.md
 @.claude/rules/firmware-reference-parity.builtin.md
 @.claude/rules/generated-reference-is-cli-owned.builtin.md
 @.claude/rules/vaultspec-archive-discipline.builtin.md

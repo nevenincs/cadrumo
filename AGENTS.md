@@ -22,6 +22,7 @@ You MUST respect these rules at all times:
 @.codex/rules/14-tax-calculation-domain.md
 @.codex/rules/15-business-and-taxpayer-domain.md
 @.codex/rules/16-bundled-knowledge-and-localization.md
+@.codex/rules/branch-model.md
 @.codex/rules/firmware-reference-parity.builtin.md
 @.codex/rules/generated-reference-is-cli-owned.builtin.md
 @.codex/rules/vaultspec-archive-discipline.builtin.md
