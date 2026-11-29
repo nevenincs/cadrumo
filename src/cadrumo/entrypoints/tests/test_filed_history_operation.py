@@ -54,7 +54,6 @@ from ...application.live.filed_history_discovery import (
 )
 from ...application.live.filed_history_events import (
     FILED_HISTORY_DECLARATION_PROGRESS_UNIT,
-    FILED_HISTORY_IVA_WALLET_REFUSAL_CODE,
     FILED_HISTORY_NOTIFICATIONS_REFUSAL_CODE,
     FILED_HISTORY_PAIR_PROGRESS_UNIT,
     FILED_HISTORY_PAIR_REFUSAL_CODE,
@@ -77,9 +76,15 @@ from ...application.live.filed_history_operation import (
     build_filed_history_operation_registration,
     settled_filed_history_effect,
 )
-from ...application.live.filed_history_pull import FiledHistoryDiscoveryPort, pull_filed_history
+from ...application.live.filed_history_pull import (
+    IVA_WALLET_SKIPPED_NO_TARGET,
+    FiledHistoryDiscoveryPort,
+    FiledHistoryWalletTarget,
+    pull_filed_history,
+)
 from ...application.live.filed_observation_ports import FiledObservationPersistencePorts
 from ...application.live.iva_remote_state_ports import IvaRemoteStatePort
+from ...application.live.iva_wallet_target import next_iva_wallet_target
 from ...application.live.notification_ports import NotificationsPorts
 from ...application.live.session import SessionWriteReporter
 from ...application.live.tests.filed_observation_test_support import in_memory_filed_observation_test_bundle
@@ -222,6 +227,7 @@ def _local_pull(
         operator_scope_ports: OperatorScopePorts,
         effect_guard: FiledEffectGuard,
         on_session_write: SessionWriteReporter,
+        iva_wallet_target: FiledHistoryWalletTarget,
     ) -> FiledHistoryOnboardingRun:
         return await pull_filed_history(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -232,6 +238,7 @@ def _local_pull(
             ports=ports,
             filed_data_port=filed_data_port,
             output_root=payload.resolved_output_root(),
+            iva_wallet_target=iva_wallet_target,
             profile=profile,
             today=payload.today,
             limit=payload.limit,
@@ -272,6 +279,7 @@ def _routed_pull(discover: FiledHistoryDiscoveryPort):
         operator_scope_ports: OperatorScopePorts,
         effect_guard: FiledEffectGuard,
         on_session_write: SessionWriteReporter,
+        iva_wallet_target: FiledHistoryWalletTarget,
     ) -> FiledHistoryOnboardingRun:
         del filed_data_port
         async with open_routed_declarations_register((document,), ver_click_timeout_ms=1500) as (register, routed):
@@ -284,6 +292,7 @@ def _routed_pull(discover: FiledHistoryDiscoveryPort):
                 ports=ports,
                 filed_data_port=RoutedFiledDataCapturePort(register),
                 output_root=payload.resolved_output_root(),
+                iva_wallet_target=iva_wallet_target,
                 profile=profile,
                 today=payload.today,
                 limit=payload.limit,
@@ -333,7 +342,21 @@ def _composition_pair(modelo: str = "100") -> FiledHistoryDiscoveryPair:
     )
 
 
-def _run_composition(*pairs: FiledHistoryDiscoveryPair, tmp_path: Path, dry_run: bool = False):
+def _unserved_wallet_target(day: date) -> None:
+    """Serve no wallet target; these compositions carry no profile, so the wallet stage never asks."""
+    del day
+
+
+_COMPOSITION_TODAY = date(2026, 3, 15)
+
+
+def _run_composition(
+    *pairs: FiledHistoryDiscoveryPair,
+    tmp_path: Path,
+    dry_run: bool = False,
+    profile: TaxpayerProfile | None = None,
+    iva_wallet_target: FiledHistoryWalletTarget = _unserved_wallet_target,
+):
     composition = _test_filed_history_composition(tmp_path)
     return asyncio.run(
         pull_filed_history(
@@ -345,7 +368,9 @@ def _run_composition(*pairs: FiledHistoryDiscoveryPair, tmp_path: Path, dry_run:
             ports=composition.ports,
             filed_data_port=composition.filed_data_port,
             output_root=tmp_path,
-            today=date(2026, 3, 15),
+            iva_wallet_target=iva_wallet_target,
+            profile=profile,
+            today=_COMPOSITION_TODAY,
             dry_run=dry_run,
             discover=_composition_discovery(*pairs),
         ),
@@ -359,6 +384,23 @@ def test_canonical_composition_preserves_every_discovered_pair_and_refusal(tmp_p
     assert all(pair.refused for pair in run.pairs)
     assert all(pair.failure_type == "LiveApplicationInputError" for pair in run.pairs)
     assert run.evidence_notices == ()
+
+
+def test_canonical_composition_skips_the_wallet_read_when_no_target_is_served(tmp_path: Path) -> None:
+    """A profile with no open Modelo 303 declaration gets no wallet read, and the run says so without failing."""
+    asked: list[date] = []
+
+    def unserved(day: date) -> None:
+        asked.append(day)
+
+    with bundled_indexed_authority().operation():
+        taxpayer = TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
+    run = _run_composition(_composition_pair("303"), tmp_path=tmp_path, profile=taxpayer, iva_wallet_target=unserved)
+
+    assert asked == [_COMPOSITION_TODAY]
+    assert run.iva_wallet_status == IVA_WALLET_SKIPPED_NO_TARGET
+    assert run.iva_wallet_divergence is None and run.iva_wallet_blocked is False
+    assert not any(failure.startswith("iva_wallet") for failure in run.stage_failures)
 
 
 def test_canonical_composition_preserves_the_discovery_scoping_signal(tmp_path: Path) -> None:
@@ -378,6 +420,7 @@ def test_canonical_composition_preserves_the_discovery_scoping_signal(tmp_path: 
             ports=composition.ports,
             filed_data_port=composition.filed_data_port,
             output_root=tmp_path,
+            iva_wallet_target=_unserved_wallet_target,
             discover=discovery,
         )
     )
@@ -412,6 +455,7 @@ def test_canonical_composition_empty_discovery_short_circuits_truthfully(tmp_pat
             ports=composition.ports,
             filed_data_port=composition.filed_data_port,
             output_root=tmp_path,
+            iva_wallet_target=_unserved_wallet_target,
             discover=discovery,
         )
     )
@@ -487,6 +531,15 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
             release=release_discovery,
         )
         taxpayer = TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
+        wallet_days: list[date] = []
+
+        def wallet_target(operation: PinnedAuthorityOperation, day: date) -> Period | None:
+            # The production rule under the operation's own pin. This profile
+            # declares no fact that makes it file Modelo 303, so no target is
+            # served and the wallet stage asks AEAT nothing.
+            wallet_days.append(day)
+            return next_iva_wallet_target(taxpayer, today=day, operation=operation)
+
         pull = _local_pull(discovery)
         definition = build_filed_history_operation_definition(
             sync_run_repository_factory=SyncRunRecordRepository,
@@ -495,6 +548,7 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
             pull=pull,
             profile_resolver=lambda _operation: taxpayer,
             provider_preflight=lambda _profile_id, _operation: None,
+            wallet_target_resolver=wallet_target,
         )
         _, _, operands, supervisor, _ = build_supervised_operation(
             tmp_path=tmp_path,
@@ -578,7 +632,6 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
     ]
     assert [event.code for event in events if event.kind is OperationEventKind.LOG] == [
         FILED_HISTORY_PAIR_REFUSAL_CODE,
-        FILED_HISTORY_IVA_WALLET_REFUSAL_CODE,
         FILED_HISTORY_NOTIFICATIONS_REFUSAL_CODE,
     ]
     assert [event.effect for event in events if event.kind is OperationEventKind.EFFECT] == [
@@ -586,6 +639,8 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
         OperationEffect.NONE,
     ]
     assert discovery.profile is taxpayer
+    assert wallet_days == [request.payload.today]
+    assert result.iva_wallet_status == IVA_WALLET_SKIPPED_NO_TARGET
 
 
 @pytest.mark.parametrize("names_root", [True, False], ids=["named_root", "configured_default_root"])
@@ -1120,6 +1175,7 @@ def test_supervisor_retains_filed_provider_cleanup_before_terminal_settlement(
             operator_scope_ports: OperatorScopePorts,
             effect_guard: FiledEffectGuard,
             on_session_write: SessionWriteReporter,
+            iva_wallet_target: FiledHistoryWalletTarget,
         ) -> FiledHistoryOnboardingRun:
             try:
                 if attached_primary:

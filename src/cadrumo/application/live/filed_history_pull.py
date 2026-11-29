@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -19,7 +19,6 @@ from cadrumo_client.contracts.contracts import RefusalError
 from ...core.async_cleanup import has_async_cleanup_failure
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.errors.hierarchy import InternalInvariantError
-from ...core.period import Period
 from ..auth.operator_scope_ports import OperatorScopePorts
 from ..storage.sync_runs.records import (
     SyncRunRecordRepositoryProtocol,
@@ -63,7 +62,15 @@ from .session import SessionWriteReporter
 if TYPE_CHECKING:
     from datetime import date
 
+    from ...core.period import Period
     from ...domain.deadlines.models import TaxpayerProfile
+
+
+type FiledHistoryWalletTarget = Callable[[date], Period | None]
+"""Name the Modelo 303 declaration the wallet stage reads on a civil date, or ``None`` when none is served."""
+
+IVA_WALLET_SKIPPED_NO_TARGET = "skipped_no_target"
+"""Wallet stage status when the backend serves no target declaration, so AEAT is not asked."""
 
 
 class FiledHistoryDiscoveryPort(Protocol):
@@ -172,21 +179,31 @@ class _FiledHistoryIvaWalletStage:
 async def capture_filed_history_iva_wallet(
     *,
     iva_remote_state_port: IvaRemoteStatePort,
+    iva_wallet_target: FiledHistoryWalletTarget,
     resolved_today: date,
     output_root: Path,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
     events: FiledHistoryEventSink | None = None,
 ) -> _FiledHistoryIvaWalletStage:
-    """Capture the independent IVA wallet stage, retaining its typed partial-failure boundary."""
+    """Capture the independent IVA wallet stage, retaining its typed partial-failure boundary.
+
+    The wallet is read for the declaration ``iva_wallet_target`` names on
+    ``resolved_today``. When it names none, AEAT is not asked and the stage
+    reports :data:`IVA_WALLET_SKIPPED_NO_TARGET`. A target that cannot be
+    resolved fails this stage alone, like a failed read.
+    """
     tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
     try:
         from .iva_remote_state import capture_iva_compensation_wallet
 
+        target = iva_wallet_target(resolved_today)
+        if target is None:
+            return _FiledHistoryIvaWalletStage(status=IVA_WALLET_SKIPPED_NO_TARGET, divergence=None, blocked=False)
         wallet = await capture_iva_compensation_wallet(
             ports=iva_remote_state_port,
-            target_year=resolved_today.year,
-            target_period=Period.from_year_and_code(resolved_today.year, "1T"),
+            target_year=target.filing_year,
+            target_period=target,
             output_root=output_root,
             effect_guard=tracker.enter if tracker is not None else None,
             on_session_write=on_session_write,
@@ -270,6 +287,7 @@ async def pull_filed_history(
     notifications_ports: NotificationsPorts,
     ports: FiledObservationPersistencePorts,
     output_root: Path,
+    iva_wallet_target: FiledHistoryWalletTarget,
     profile: TaxpayerProfile | None = None,
     today: date | None = None,
     limit: int | None = None,
@@ -302,6 +320,9 @@ async def pull_filed_history(
         iva_remote_state_port: Composed IVA wallet acquisition and persistence port.
         notifications_ports: Composed notifications query and snapshot persistence bundle.
         output_root: Root the capture writes its encrypted stores under.
+        iva_wallet_target: Names the Modelo 303 declaration the wallet stage
+            reads on the resolved date; when it names none the stage is
+            skipped and reported as :data:`IVA_WALLET_SKIPPED_NO_TARGET`.
         ports: Composed filed-observation persistence and transformation ports.
         profile: The taxpayer's declared :class:`TaxpayerProfile`, supplying the load-bearing
             discovery signal. ``None`` yields a run with no taxpayer-specific
@@ -370,6 +391,7 @@ async def pull_filed_history(
             await emit_filed_history_phase(events, FILED_HISTORY_PHASE_IVA_WALLET)
             iva_wallet = await capture_filed_history_iva_wallet(
                 iva_remote_state_port=iva_remote_state_port,
+                iva_wallet_target=iva_wallet_target,
                 resolved_today=resolved_today,
                 output_root=output_root,
                 effect_guard=effect_guard,
@@ -430,4 +452,4 @@ def _onboarding_stage_failures(
     return stage_failures
 
 
-__all__ = ["pull_filed_history"]
+__all__ = ["IVA_WALLET_SKIPPED_NO_TARGET", "FiledHistoryWalletTarget", "pull_filed_history"]

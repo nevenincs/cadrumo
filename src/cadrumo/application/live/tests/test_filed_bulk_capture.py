@@ -6,9 +6,9 @@ import asyncio
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Never, cast
 
 import pytest
 
@@ -1043,6 +1043,10 @@ def test_exact_pair_capture_refuses_duplicate_or_empty_pairs(tmp_path: Path) -> 
 _UNREACHED_PORT: object = object()
 
 
+def _unreached_wallet_target(day: date) -> Never:
+    raise AssertionError(f"a dry run never resolves a wallet target ({day})")
+
+
 def test_pull_filed_history_walks_only_what_discovery_nominated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1070,6 +1074,7 @@ def test_pull_filed_history_walks_only_what_discovery_nominated(
             notifications_ports=cast(NotificationsPorts, _UNREACHED_PORT),
             ports=in_memory_filed_observation_test_bundle().ports,
             output_root=tmp_path,
+            iva_wallet_target=_unreached_wallet_target,
             dry_run=True,
             discover=discover,
         )

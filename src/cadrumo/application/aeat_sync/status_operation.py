@@ -41,10 +41,9 @@ from ...core.operations import OperationEffect
 from ...core.time.clock import MADRID_TZ, now
 from ...domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
-from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.deadlines.engine import DeadlineEngine, next_deadline
 from ...domain.deadlines.errors import DeadlineError
 from ..ledger.read_access import resolve_ledger_request_read_access
+from ..live.iva_wallet_target import next_iva_wallet_target
 from ..live.live_operation_execution import (
     publish_live_read_report,
     require_exact_profile_worker,
@@ -85,7 +84,7 @@ if TYPE_CHECKING:
     from ...core.identifier_grammar import NamespacedId
     from ...core.time.utc import UtcInstant
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-    from ...domain.deadlines.models import ModeloDeadline, TaxpayerProfile
+    from ...domain.deadlines.models import TaxpayerProfile
     from ...domain.modelos.filing_record import ModeloRecord
     from ...domain.modelos.work_unit import WorkUnit
     from ..live.borrador_100 import Borrador100RefusedSnapshot, Borrador100Snapshot, Borrador100SnapshotReading
@@ -214,40 +213,6 @@ def identity_check_availability(provider: AuthProviderKind | None) -> tuple[Aeat
             )
         checks.append(AeatSyncIdentityCheckV1(check=check, unavailable=reason))
     return tuple(checks)
-
-
-def next_iva_wallet_target(
-    profile: TaxpayerProfile, *, today: date, operation: PinnedAuthorityOperation
-) -> AeatSyncIvaWalletTargetV1 | None:
-    """Name the next Modelo 303 declaration the profile has to file, the one a wallet read serves.
-
-    AEAT's wallet answers for one target declaration, and the reconciliation
-    the capture stores is kept for exactly that declaration's calculation, so
-    a run reads it for the declaration being prepared now: the profile's
-    Modelo 303 obligation, under the registry's filing schedules and windows,
-    whose window has not closed by ``today`` (a Madrid civil date), as the
-    deadline engine's :func:`next_deadline` picks it. The last period of a
-    year is filed in the next calendar year, so the year before ``today``'s
-    is read too; only years the registry supports are read. ``None`` when the
-    profile has no such obligation, for instance while a fact that selects
-    quarterly or monthly filing is unanswered.
-    """
-    modelo = form_for_role("iva.periodic")
-    engine = DeadlineEngine(authority=operation)
-    years = sorted(year for year in operation.supported_filing_years().years if today.year - 1 <= year <= today.year)
-    found: list[ModeloDeadline] = []
-    for year in years:
-        schedule = engine.compute(profile, year, today=today)
-        own = schedule.model_copy(
-            update={"obligations": tuple(item for item in schedule.obligations if str(item.modelo) == modelo)}
-        )
-        upcoming = next_deadline(own, today)
-        if upcoming is not None:
-            found.append(upcoming)
-    if not found:
-        return None
-    chosen = min(found, key=lambda item: (item.adjusted_closes_on, item.period.filing_year, item.period.registry_token))
-    return AeatSyncIvaWalletTargetV1(filing_year=chosen.period.filing_year, period=chosen.period.registry_token)
 
 
 def _mark_tax_id_missing(unreadable: dict[AeatSyncStatusArea, NamespacedId], tax_id: str | None) -> None:
@@ -415,9 +380,12 @@ def load_aeat_sync_status(
 
     def wallet_target() -> AeatSyncIvaWalletTargetV1 | None:
         try:
-            return next_iva_wallet_target(ports.taxpayer_profile(today), today=today, operation=operation)
+            target = next_iva_wallet_target(ports.taxpayer_profile(today), today=today, operation=operation)
         except DeadlineError:
             return None
+        if target is None:
+            return None
+        return AeatSyncIvaWalletTargetV1(filing_year=target.filing_year, period=target.registry_token)
 
     return AeatSyncStatusResultV1(
         bucket_id=bucket_id,
@@ -514,6 +482,5 @@ __all__ = [
     "build_aeat_sync_status_registration",
     "identity_check_availability",
     "load_aeat_sync_status",
-    "next_iva_wallet_target",
     "resolve_aeat_sync_status_access",
 ]

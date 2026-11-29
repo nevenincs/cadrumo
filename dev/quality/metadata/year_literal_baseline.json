@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11845,
+  "count": 11841,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -5123,10 +5123,6 @@
     "src/cadrumo/application/live/tests/test_filed_history_onboarding.py: year bound: ejercicio=2025",
     "src/cadrumo/application/live/tests/test_filed_history_onboarding.py: year bound: ejercicio=2025",
     "src/cadrumo/application/live/tests/test_filed_history_onboarding.py: year bound: ejercicio=2025",
-    "src/cadrumo/application/live/tests/test_filed_history_stage_failures.py: year argument: Period.from_year_and_code(2026, '1T')",
-    "src/cadrumo/application/live/tests/test_filed_history_stage_failures.py: year compared: target_year == 2026",
-    "src/cadrumo/application/live/tests/test_filed_history_stage_failures.py: year date: date(2026, 10, 2)",
-    "src/cadrumo/application/live/tests/test_filed_history_stage_failures.py: year date: date(2026, 10, 2)",
     "src/cadrumo/application/live/tests/test_filed_history_stage_failures.py: year date: datetime(2026, 10, 2, tzinfo=UTC)",
     "src/cadrumo/application/live/tests/test_iva_remote_state_guarded_capture.py: year bound: _YEAR=2025",
     "src/cadrumo/application/live/tests/test_iva_remote_state_guarded_capture.py: year date: datetime(2026, 9, 29, 10, tzinfo=UTC)",
