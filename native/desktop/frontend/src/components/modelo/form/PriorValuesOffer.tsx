@@ -67,7 +67,7 @@ export function PriorValuesOffer({
     <section
       aria-labelledby={titleId}
       data-prior-values=""
-      className="flex flex-none flex-col gap-2 border-b border-border px-6 py-3"
+      className="flex flex-none flex-col gap-2 border-b border-border py-3 last:border-b-0"
     >
       <div className="flex items-center gap-2">
         <Icon name="bookmark" size="xs" className="text-muted-foreground" />
@@ -328,11 +328,18 @@ function PriorEntry({
           )}
         </form>
       ) : (
-        !field && (
-          <p className="text-sm text-muted-foreground">
-            {t("desktop.modelo.statements.not_placed")}
-          </p>
-        )
+        // Admitted, but the box takes no figure typed here: the box's own
+        // served reason, or that the form does not draw it.
+        <p
+          data-prior-no-entry=""
+          className="flex items-start gap-1 text-sm text-muted-foreground"
+        >
+          <Icon name="info" size="xs" className="mt-0.5 shrink-0" />
+          {field
+            ? (field.editability_words ??
+              t("desktop.modelo.prior_values.no_entry"))
+            : t("desktop.modelo.statements.not_placed")}
+        </p>
       )}
     </li>
   );

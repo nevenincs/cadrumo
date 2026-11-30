@@ -47,7 +47,7 @@ export function StatementsOffer({ session }: { session: FormSession }) {
     <section
       aria-labelledby={titleId}
       data-statements=""
-      className="flex flex-none flex-col gap-2 border-b border-border px-6 py-3"
+      className="flex flex-none flex-col gap-2 border-b border-border py-3 last:border-b-0"
     >
       <div className="flex items-center gap-2">
         <Icon name="bookmark" size="xs" className="text-muted-foreground" />

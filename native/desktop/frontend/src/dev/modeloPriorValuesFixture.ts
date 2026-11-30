@@ -35,6 +35,7 @@ export const PRIOR_WORDS = {
   withdrawEffect: "Synthetic: each box holds no stated figure again.",
   refusal: "Synthetic: the earlier return is held, so the box follows it.",
   door: "Synthetic: open the declarations",
+  noEntry: "Synthetic: this box takes no figure typed here.",
 } as const;
 
 /** The first two boxes the form draws at a binding the baseline makes
@@ -78,9 +79,10 @@ function admitStatement(
       entry.allowed_intents = [...entry.allowed_intents, "attest_prior_value"];
 }
 
-/** How the stories' carries stand: offered for a statement, stated, or the
- * second refused because its earlier return is held. */
-export type PriorShape = "offered" | "stated" | "refused";
+/** How the stories' carries stand: offered for a statement, stated, the
+ * second refused because its earlier return is held, or the first admitted
+ * on a box that takes no typed figure, with the box's served reason. */
+export type PriorShape = "offered" | "stated" | "refused" | "no_entry";
 
 /** `envelope` serving its first two writable carries as one family of
  * earlier returns, as `shape` says. */
@@ -105,6 +107,10 @@ export function withPriorValues(
       const bindingId = ids[at] ?? "";
       const admitted = !(shape === "refused" && at === 1);
       if (admitted) admitStatement(envelope, bindingId);
+      if (shape === "no_entry" && at === 0) {
+        field.takes_typed_value = false;
+        field.editability_words = PRIOR_WORDS.noEntry;
+      }
       if (shape === "stated") {
         field.stated_prior_value = {
           source_words: PRIOR_WORDS.source,

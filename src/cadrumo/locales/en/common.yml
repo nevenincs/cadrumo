@@ -4974,6 +4974,8 @@ desktop:
   modelo:
     band:
       label: Notes above the form
+      lead: 'What you state for the whole declaration, outside its boxes: that nothing
+        is pending, and amounts from earlier returns not held here.'
       resize: Resize the notes above the form
     box_notes:
       label: What the calculation noted about this box
@@ -5087,6 +5089,7 @@ desktop:
       intro: Where no earlier return a box carries from is held here, you can state
         its figure yourself. Figures stated for the same earlier returns are withdrawn
         together.
+      no_entry: This box does not take a typed amount right now.
       title: Figures of earlier returns
     rename:
       name: Name

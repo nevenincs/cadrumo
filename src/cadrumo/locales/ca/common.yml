@@ -5066,6 +5066,9 @@ desktop:
   modelo:
     band:
       label: Notes sobre el formulari
+      lead: 'El que indiques per a la declaració sencera, fora de les caselles: que
+        no hi ha imports pendents i els imports de declaracions anteriors que aquí
+        no consten.'
       resize: Canvia la mida de les notes sobre el formulari
     box_notes:
       label: El que el càlcul ha anotat sobre aquesta casella
@@ -5184,6 +5187,7 @@ desktop:
       intro: Si aquí no consta la declaració anterior de la qual una casella arrossega
         un import, pots indicar tu mateix aquest import. Els imports indicats per
         a les mateixes declaracions anteriors es retiren junts.
+      no_entry: Aquesta casella ara no admet un import escrit.
       title: Imports de declaracions anteriors
     rename:
       name: Nom

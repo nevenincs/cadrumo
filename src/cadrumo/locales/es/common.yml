@@ -5073,6 +5073,9 @@ desktop:
   modelo:
     band:
       label: Notas sobre el formulario
+      lead: 'Lo que indicas para la declaración entera, fuera de sus casillas: que
+        no hay importes pendientes y los importes de declaraciones anteriores que
+        aquí no constan.'
       resize: Cambiar el tamaño de las notas sobre el formulario
     box_notes:
       label: Lo que el cálculo ha anotado sobre esta casilla
@@ -5192,6 +5195,7 @@ desktop:
       intro: Si aquí no consta la declaración anterior de la que una casilla arrastra
         un importe, puedes indicar tú ese importe. Los importes indicados para las
         mismas declaraciones anteriores se retiran juntos.
+      no_entry: Esta casilla no admite ahora un importe escrito.
       title: Importes de declaraciones anteriores
     rename:
       name: Nombre

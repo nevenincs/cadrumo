@@ -300,3 +300,44 @@ export const Refused: Story = {
     ]);
   },
 };
+
+export const NoEntry: Story = {
+  name: "100 · a carry whose box takes no typed figure says why",
+  render: (_, { globals }) => (
+    <Renta locale={globals.locale} shape="no_entry" />
+  ),
+  play: async ({ canvasElement, globals }) => {
+    const t = translator(String(globals.locale ?? "en"));
+    const section = await offer(canvasElement);
+    const entries = section.querySelectorAll<HTMLElement>("[data-prior-entry]");
+    await expect(entries).toHaveLength(2);
+    const quiet = within(entries[0] as HTMLElement);
+    // The admitted carry whose box takes no typed figure offers no field
+    // and shows the box's served reason instead of nothing.
+    await expect(quiet.queryByRole("textbox")).toBeNull();
+    await expect(quiet.getByText(PRIOR_WORDS.noEntry)).toBeVisible();
+    // The other carry still offers its entry.
+    await expect(
+      within(entries[1] as HTMLElement).getByRole("textbox", {
+        name: PRIOR_WORDS.action,
+      }),
+    ).toBeVisible();
+    // The band above the pages is titled and says what it holds, in the
+    // same centred column as the form's pages.
+    const band = canvasElement.querySelector<HTMLElement>("[data-form-band]");
+    await expect(band).not.toBeNull();
+    const shown = within(band as HTMLElement);
+    await expect(shown.getByText(t("desktop.modelo.band.label"))).toBeVisible();
+    await expect(shown.getByText(t("desktop.modelo.band.lead"))).toBeVisible();
+    const column = (band as HTMLElement).firstElementChild as HTMLElement;
+    const page = canvasElement.querySelector<HTMLElement>(
+      "[data-modelo-form] > div",
+    );
+    await expect(page).not.toBeNull();
+    // A scrollbar on the pages may narrow their column by its own width.
+    const left = (element: HTMLElement) => element.getBoundingClientRect().left;
+    await expect(
+      Math.abs(left(column) - left(page as HTMLElement)),
+    ).toBeLessThanOrEqual(12);
+  },
+};

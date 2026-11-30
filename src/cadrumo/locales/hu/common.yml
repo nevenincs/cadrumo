@@ -5043,6 +5043,8 @@ desktop:
   modelo:
     band:
       label: Megjegyzések a nyomtatvány felett
+      lead: 'Amit a teljes bevallásra, a mezőin kívül adsz meg: hogy nincs függő összeg,
+        és a korábbi bevallások itt nem szereplő összegei.'
       resize: A nyomtatvány feletti megjegyzések átméretezése
     box_notes:
       label: Amit a számítás erről a rovatról feljegyzett
@@ -5159,6 +5161,7 @@ desktop:
       intro: Ha itt nincs meg az a korábbi bevallás, amelyből egy mező összeget hoz
         át, az összeget magad is megadhatod. Az ugyanazokhoz a korábbi bevallásokhoz
         megadott összegeket csak együtt vonhatod vissza.
+      no_entry: Ez a mező most nem fogad el beírt összeget.
       title: Korábbi bevallások összegei
     rename:
       name: Név
