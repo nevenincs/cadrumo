@@ -182,4 +182,8 @@ def test_each_unanswered_warning_names_the_profile_field_that_answers_it(
     paths = {warning.profile_field_path for warning in calendar.warnings if warning.code in PAYER_FACT_WARNING_CODES}
     assert paths == set(PAYER_FACT_PATHS)
     declared = set(authority_operation.profile_schema().field_paths)
-    assert all(warning.profile_field_path in declared for warning in calendar.warnings if warning.profile_field_path)
+    assert all(
+        warning.profile_field_path in declared
+        for warning in calendar.warnings
+        if warning.profile_field_path is not None
+    )

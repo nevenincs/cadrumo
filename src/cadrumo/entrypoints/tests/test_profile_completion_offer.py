@@ -8,7 +8,7 @@ would refuse it.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
@@ -47,7 +47,7 @@ _NIF_NUMBER = 12345678
 @contextmanager
 def _registered(
     tmp_path: Path, facts: Mapping[str, UserProfileFactValue]
-) -> Iterator[tuple[UUID, PinnedAuthorityOperation]]:
+) -> Generator[tuple[UUID, PinnedAuthorityOperation]]:
     """A profile registered through the production door with ``facts``, its setup left undeclared."""
     secret = f"completion-offer-{tmp_path.name}"
     with (
