@@ -35,7 +35,6 @@ from ...domain.calculations.registry.applicability import (
 from ...domain.calculations.registry.applicability_models import ModeloApplicabilityRule
 from ...domain.calculations.registry.applicability_payer_facts import payer_fact_profile_keys
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.irpf_regimes import irpf_estimation_regime_objetiva_token
 from ...domain.calculations.registry.iva_regime_vocabulary import iva_regime_simplificado_token
 from ...domain.deadlines.models import IVARegime, UndeterminedObligation
 from ..operator_actions.models import DeclaredNextAction
@@ -132,14 +131,9 @@ them; a calendar names them whenever the block leaves them unanswered.
 """
 
 
-def _estimation_regime_profile_key(operation: PinnedAuthorityOperation) -> Mapping[str, tuple[str, str]]:
-    """Return the objective-estimation profile mapping from the pinned authority."""
-    return {
-        irpf_estimation_regime_objetiva_token(authority=operation): (
-            "irpf.estimation_regime",
-            "cli.overview.warning.estimacion_objetiva_unset",
-        ),
-    }
+#: The profile path stating the IRPF estimation regime; every rule that names regimes is
+#: undecided while it is unanswered, Modelo 130 as much as Modelo 131.
+_ESTIMATION_REGIME_PROFILE_KEY = "irpf.estimation_regime"
 
 
 _CORPORATE_CENSO_ENROLMENT_PROFILE_KEYS: MappingProxyType[str, frozenset[str]] = MappingProxyType(
@@ -298,7 +292,6 @@ def derive_gating_fields(
     for rule in iter_modelo_applicability_rules(operation=operation):
         _record_applicability_gating_fields(
             rule=rule,
-            operation=operation,
             key_to_modelos=key_to_modelos,
             key_to_meta=key_to_meta,
         )
@@ -322,7 +315,6 @@ def derive_gating_fields(
 def _record_applicability_gating_fields(
     *,
     rule: ModeloApplicabilityRule,
-    operation: PinnedAuthorityOperation,
     key_to_modelos: dict[str, set[str]],
     key_to_meta: dict[str, tuple[str, str]],
 ) -> None:
@@ -334,17 +326,13 @@ def _record_applicability_gating_fields(
                 key_to_modelos=key_to_modelos,
                 key_to_meta=key_to_meta,
             )
-    if len(rule.required_estimation_regimes) == 1:
-        regime = next(iter(rule.required_estimation_regimes))
-        estimation_profile_key = _estimation_regime_profile_key(operation).get(regime)
-        if estimation_profile_key is not None:
-            profile_key, _locale_key = estimation_profile_key
-            _record_gating_field(
-                profile_key=profile_key,
-                modelo=rule.modelo,
-                key_to_modelos=key_to_modelos,
-                key_to_meta=key_to_meta,
-            )
+    if rule.required_estimation_regimes:
+        _record_gating_field(
+            profile_key=_ESTIMATION_REGIME_PROFILE_KEY,
+            modelo=rule.modelo,
+            key_to_modelos=key_to_modelos,
+            key_to_meta=key_to_meta,
+        )
     if rule.applicable_fiscal_residencies:
         _record_gating_field(
             profile_key=_FISCAL_RESIDENCY_PROFILE_KEY,
@@ -487,17 +475,14 @@ def calendar_applicability_profile_keys_for_modelo(
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
     keys: set[str] = set()
-    estimation_profile_keys = _estimation_regime_profile_key(operation)
     for rule in iter_modelo_applicability_rules(operation=operation):
         if rule.modelo != modelo:
             continue
         keys.add("taxpayer_type.entity_type")
         if rule.required_income_categories:
             keys.add("taxpayer_type.irpf_income_categories")
-        if len(rule.required_estimation_regimes) == 1:
-            (regime,) = rule.required_estimation_regimes
-            if regime in estimation_profile_keys:
-                keys.add(estimation_profile_keys[regime][0])
+        if rule.required_estimation_regimes:
+            keys.add(_ESTIMATION_REGIME_PROFILE_KEY)
         for payer_fact in rule.gating_payer_facts:
             keys.update(payer_fact_profile_keys(payer_fact))
         break

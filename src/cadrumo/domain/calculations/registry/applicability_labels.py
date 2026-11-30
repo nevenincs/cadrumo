@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ....core.i18n.render import tr
+from ...user_profile.labels import profile_field_label_key
 from .applicability_payer_facts import PayerFact, PayerFactProjection, PayerFactValue
 
 PAYER_FACT_INCOMPLETE_LABEL_LOCALE_KEYS: dict[PayerFact, str] = {
@@ -30,3 +31,8 @@ def payer_fact_incomplete_label(fact: PayerFactValue) -> str:
     if isinstance(fact, PayerFactProjection):
         return fact.label
     return tr(PAYER_FACT_INCOMPLETE_LABEL_LOCALE_KEYS[fact])
+
+
+def estimation_regime_incomplete_label() -> str:
+    """Return the profile's own label for the IRPF estimation regime, as the profile editor names it."""
+    return tr(profile_field_label_key("irpf", "estimation_regime"))

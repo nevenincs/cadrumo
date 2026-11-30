@@ -500,7 +500,7 @@ def _autonomo_simplificada() -> TaxpayerProfile:
 def test_pago_fraccionado_regime_matrix_routes_modelos_130_and_131() -> None:
     """M130/M131 stay mutually exclusive by estimation regime and taxpayer route."""
 
-    default_directa_profile = TaxpayerProfile(
+    undeclared_regime_profile = TaxpayerProfile(
         tax_id="A00015024",
         entity_type=EntityType.from_registry("natural_person"),
         irpf_income_categories=frozenset({IrpfIncomeCategory.from_registry("actividad_economica")}),
@@ -516,7 +516,7 @@ def test_pago_fraccionado_regime_matrix_routes_modelos_130_and_131() -> None:
         irpf_estimation_regime=IrpfEstimationRegime.from_registry("objetiva"),
         fiscal_residency=FiscalResidency.from_registry("resident_irpf"),
     )
-    assert default_directa_profile.irpf_estimation_regime is None
+    assert undeclared_regime_profile.irpf_estimation_regime is None
     assert modulos_general_profile.irpf_estimation_regime == IrpfEstimationRegime.from_registry("objetiva")
 
     cases = (
@@ -526,8 +526,8 @@ def test_pago_fraccionado_regime_matrix_routes_modelos_130_and_131() -> None:
         ("directa-normal-m131", calendar_autonomo(), "131", ApplicabilityVerdict.NOT_APPLICABLE, False),
         ("directa-simplificada-m130", _autonomo_simplificada(), "130", ApplicabilityVerdict.APPLICABLE, True),
         ("directa-simplificada-m131", _autonomo_simplificada(), "131", ApplicabilityVerdict.NOT_APPLICABLE, False),
-        ("default-directa-m130", default_directa_profile, "130", ApplicabilityVerdict.APPLICABLE, True),
-        ("default-directa-m131", default_directa_profile, "131", ApplicabilityVerdict.NOT_APPLICABLE, False),
+        ("undeclared-regime-m130", undeclared_regime_profile, "130", ApplicabilityVerdict.INCOMPLETE, False),
+        ("undeclared-regime-m131", undeclared_regime_profile, "131", ApplicabilityVerdict.INCOMPLETE, False),
         ("modulos-general-m130", modulos_general_profile, "130", ApplicabilityVerdict.NOT_APPLICABLE, False),
         ("modulos-general-m131", modulos_general_profile, "131", ApplicabilityVerdict.APPLICABLE, True),
         ("landlord-m131", _landlord(), "131", ApplicabilityVerdict.NOT_APPLICABLE, False),

@@ -12,6 +12,7 @@ from cadrumo.domain.calculations.registry.applicability import (
     derive_modelo_applicability,
     iter_modelo_applicability_rules,
 )
+from cadrumo.domain.calculations.registry.applicability_labels import estimation_regime_incomplete_label
 from cadrumo.domain.calculations.registry.applicability_modelo202 import (
     Modelo202Modality,
     Modelo202ModalityVerdict,
@@ -368,18 +369,18 @@ def test_attribution_entity_without_required_fact_is_incomplete_for_fact_gated_m
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_actividad_economica_without_declared_regime_defaults_to_directa_m130() -> None:
-    """An actividad-económica autónomo with no declared estimation regime owes M130.
+@pytest.mark.parametrize("filing_year", filing_year_envelope().years)
+@pytest.mark.parametrize("modelo", ["130", "131"])
+def test_actividad_economica_without_declared_regime_leaves_the_pago_fraccionado_incomplete(
+    filing_year: int, modelo: str
+) -> None:
+    """An undeclared estimation regime decides neither Modelo 130 nor Modelo 131.
 
-    Operator repro: a profile created with
-    ``--irpf-income-categories actividad_economica`` but no
-    ``--irpf-estimation-regime`` leaves ``irpf_estimation_regime`` ``None``.
-    Estimación directa is the default IRPF method (LIRPF art. 16; RIRPF
-    art. 32 makes módulos opt-in), so the undeclared regime resolves to
-    directa: Modelo 130 is APPLICABLE and Modelo 131 is NOT_APPLICABLE.
-    The two stay mutually exclusive — the profile is never told it owes
-    both, and the actividad-económica filer is never silently dropped
-    from the M130 family.
+    Estimación objetiva applies to the activities its order lists unless the
+    taxpayer renounces it or is excluded (LIRPF art. 31), so no method is the
+    default for every activity: the method is a fact only the taxpayer can
+    state. Each modelo stays INCOMPLETE and names that answer, in every
+    supported year, rather than assuming estimación directa.
     """
 
     autonomo_no_regime = TaxpayerProfile(
@@ -390,16 +391,40 @@ def test_actividad_economica_without_declared_regime_defaults_to_directa_m130() 
         fiscal_residency=_RESIDENT_IRPF,
         art109_activity_income_withholding_ge_70pct=False,
     )
-    # The undeclared regime defaults to directa (the LIRPF default method).
     assert autonomo_no_regime.irpf_estimation_regime is None
-    assert (
-        derive_modelo_applicability(autonomo_no_regime, "130", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
-    assert (
-        derive_modelo_applicability(autonomo_no_regime, "131", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.NOT_APPLICABLE
-    )
+    applicability = derive_modelo_applicability(autonomo_no_regime, modelo, reference_date=date(filing_year, 12, 31))
+    assert applicability.verdict is ApplicabilityVerdict.INCOMPLETE
+    assert estimation_regime_incomplete_label() in applicability.reason
+
+
+@pytest.mark.usefixtures("governed_fact_scope")
+@pytest.mark.parametrize("filing_year", filing_year_envelope().years)
+def test_a_declared_regime_still_splits_130_from_131_in_every_supported_year(filing_year: int) -> None:
+    """A stated method keeps the two pagos fraccionados mutually exclusive (Orden EHA/672/2007 arts. 1 and 3)."""
+
+    reference_date = date(filing_year, 12, 31)
+    for regime, applicable, excluded in (
+        (irpf_estimation_regime_directa_normal_token(), "130", "131"),
+        (irpf_estimation_regime_directa_simplificada_token(), "130", "131"),
+        (irpf_estimation_regime_objetiva_token(), "131", "130"),
+    ):
+        profile = TaxpayerProfile(
+            tax_id="A00015024",
+            entity_type=_NATURAL_PERSON,
+            irpf_income_categories=frozenset({_ACTIVIDAD_ECONOMICA}),
+            irpf_estimation_regime=regime,
+            iva_regime=_IVA_GENERAL,
+            fiscal_residency=_RESIDENT_IRPF,
+            art109_activity_income_withholding_ge_70pct=False,
+        )
+        assert (
+            derive_modelo_applicability(profile, applicable, reference_date=reference_date).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        ), regime
+        assert (
+            derive_modelo_applicability(profile, excluded, reference_date=reference_date).verdict
+            is ApplicabilityVerdict.NOT_APPLICABLE
+        ), regime
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
