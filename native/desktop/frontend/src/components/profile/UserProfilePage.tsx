@@ -47,6 +47,7 @@ import {
   PASSWORD_CHANGE_ACTION_ID,
   profileText,
   useUserProfile,
+  type ProfileEdit,
   type ProfileField,
   type ProfileSection,
   type UserProfile,
@@ -91,6 +92,9 @@ function methodLabel(data: UserProfile): string {
       ?.label ?? ""
   );
 }
+
+/** The failures a save answers with, as against the page's own reads. */
+const SAVE_OUTCOMES = { refused: 1, conflict: 1, saved_unread: 1 } as const;
 
 export const UserProfilePage = memo(function UserProfilePage({
   host,
@@ -166,6 +170,14 @@ export const UserProfilePage = memo(function UserProfilePage({
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
   // The profile the AEAT access editor opened on.
   const [aeat, setAeat] = useState<UserProfile | null>(null);
+  // The edit whose save was sent last: a save's refusal belongs to it, and
+  // another field's editor opened afterwards does not show it as its own.
+  const [savedFrom, setSavedFrom] = useState<object | null>(null);
+  const saveFrom =
+    (owner: object) => (base: UserProfile, edit: ProfileEdit) => {
+      setSavedFrom(owner);
+      return profile.save(base, edit);
+    };
   const [password, setPassword] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -428,7 +440,7 @@ export const UserProfilePage = memo(function UserProfilePage({
         "erase",
         () => {
           if (data)
-            void profile.save(data, {
+            void saveFrom(row)(data, {
               kind: "field",
               path: field.path,
               value: "",
@@ -543,7 +555,7 @@ export const UserProfilePage = memo(function UserProfilePage({
   // declare it complete.
   const completeSetup = () => {
     if (!data) return;
-    void profile.save(data, { kind: "complete" }).then((completed) => {
+    void saveFrom(data)(data, { kind: "complete" }).then((completed) => {
       setConfirmingComplete(false);
       if (completed) onNotice(t("desktop.profile.setup_completed_notice"));
     });
@@ -1001,6 +1013,11 @@ export const UserProfilePage = memo(function UserProfilePage({
     : profile.error === "refused" && profile.refusal_words
       ? profile.refusal_words
       : t(errorKeys[profile.error]);
+  // What an editor says: the outcome of its own save, or a failure that is
+  // the page's (an unread or signed-out profile), never another edit's.
+  const answered = profile.error !== null && profile.error in SAVE_OUTCOMES;
+  const errorOf = (owner: object) =>
+    answered && savedFrom !== owner ? null : error;
 
   return (
     <section
@@ -1167,8 +1184,8 @@ export const UserProfilePage = memo(function UserProfilePage({
             draft.base.record_revision !== data.record_revision ||
             draft.base.content_digest !== data.content_digest
           }
-          error={error}
-          onSave={(edit) => profile.save(draft.base, edit)}
+          error={errorOf(draft)}
+          onSave={(edit) => saveFrom(draft)(draft.base, edit)}
           onClose={() => setDraft(null)}
         />
       )}
@@ -1180,10 +1197,10 @@ export const UserProfilePage = memo(function UserProfilePage({
           censo={host.censo}
           busy={profile.saving}
           blocked={profile.error === "unknown"}
-          error={error}
+          error={errorOf(aeat)}
           latest={profile.latest}
           onRefresh={profile.refresh}
-          onSave={profile.save}
+          onSave={saveFrom(aeat)}
           onSettled={sync.retry}
           onSaved={() => {
             setAeat(null);
