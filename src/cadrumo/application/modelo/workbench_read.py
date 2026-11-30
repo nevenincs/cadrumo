@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
@@ -29,9 +29,12 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.casilla_id import CasillaId
 from ...core.external_constants import OutputLanguage
+from ...core.i18n.render import tr
 from ...core.identity.documents import SpanishTaxIdFormat
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.period import Period
+from ...core.time.clock import now
 from ...domain.calculations.registry.bindings_previous_filing import PreviousFilingProvider
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.tax_id_format import runtime_tax_id_format
@@ -51,13 +54,17 @@ from .edit_models import ModeloEditAdmissionResultV1, ModeloEditRefusedV1
 from .edit_refusal_projection import ModeloEditCalculationPrerequisiteV1
 from .edit_review_wording import edit_refusal_words
 from .export_ports import M303ArrivalPorts
-from .m303_exonerado_390_applicability_attestation import modelo_390_question_asked
+from .m303_exonerado_390_applicability_attestation import (
+    modelo_390_attestation_observable_at,
+    modelo_390_question_asked,
+)
 from .profile_readiness_gate import modelo_work_profile_preflight_report
 from .reconciliation_sources import (
     ReconciliationSourceNeed,
     ReconciliationSourceRequirementV1,
     reconciliation_source_requirements,
 )
+from .value_presentation import format_casilla_value
 from .verification_report_facts import granting_verification_report
 from .work_form_export_offer import ModeloFormExportOffer, ModeloFormReceipt, form_export_offer, form_receipt
 from .work_form_facts import ModeloFormFacts
@@ -78,6 +85,7 @@ from .work_form_service import (
     modelo_form_snapshot,
 )
 from .work_form_typing_effect import ModeloFormTypingEffect, form_typing_effects
+from .work_form_wording import period_words
 
 if TYPE_CHECKING:
     from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
@@ -123,6 +131,20 @@ class ModeloFormLedgerHold(BaseModel):
 
     words: str = Field(min_length=1)
     transaction_id: str | None
+
+
+class ModeloFormModelo390Hold(BaseModel):
+    """Why the Modelo 390 exemption cannot be confirmed now, in the form's language.
+
+    ``reason`` is the closed cause: ``period_open`` while the period has not
+    yet ended, since the confirmation can only be observed once it has. The
+    words name the first day it can be given.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    reason: Literal["period_open"]
+    words: str = Field(min_length=1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +229,8 @@ class ModeloWorkbenchFormReadV1:
     #: The declarations an annual summary sums whose filed figures are not there yet, each worded in the
     #: form's language with its step; the same answer its calculation's refusal names them from.
     source_requirements: tuple[ReconciliationSourceRequirementV1, ...] = ()
+    #: Why the Modelo 390 exemption the period asks cannot be confirmed now; ``None`` when it can, or is not asked.
+    modelo_390_hold: ModeloFormModelo390Hold | None = None
 
     @property
     def typing_effects(self) -> tuple[ModeloFormTypingEffect, ...]:
@@ -489,6 +513,7 @@ def read_modelo_workbench_form(
         language=language,
     )
     is_m303 = str(unit.modelo) == form_for_role("iva.periodic")
+    asks_modelo_390 = is_m303 and modelo_390_question_asked(unit.period, operation=operation)
     profile = _loaded_profile(ports)
     return ModeloWorkbenchFormReadV1(
         load=loaded,
@@ -496,7 +521,7 @@ def read_modelo_workbench_form(
         calculation_revision_id=form.calculation_revision_id,
         verification_report_id=facts.verification_report_id,
         asks_m303_evidence=is_m303 and _lacks_filing_instance_evidence(facts.head),
-        asks_modelo_390=is_m303 and modelo_390_question_asked(unit.period, operation=operation),
+        asks_modelo_390=asks_modelo_390,
         registry_revision_id=form.registry_revision_id,
         tax_id_format=runtime_tax_id_format(authority=operation),
         export_offer=facts.export_offer,
@@ -506,6 +531,23 @@ def read_modelo_workbench_form(
             unit, form.registry_revision_id, profile, ports=ports, operation=operation, language=language
         ),
         source_requirements=_source_requirements(unit, facts.snapshot, ports=ports, language=language),
+        modelo_390_hold=modelo_390_confirmation_hold(unit.period, language=language) if asks_modelo_390 else None,
+    )
+
+
+def modelo_390_confirmation_hold(period: Period, *, language: OutputLanguage) -> ModeloFormModelo390Hold | None:
+    """Why confirming ``period``'s Modelo 390 exemption now would be refused, by the admission's own timing rule."""
+    current = now()
+    if modelo_390_attestation_observable_at(observed_at=current, captured_at=current, period=period):
+        return None
+    return ModeloFormModelo390Hold(
+        reason="period_open",
+        words=tr(
+            "application.modelo.projection_words.modelo_390_hold.period_open",
+            locale=language.value,
+            period=period_words(period, language),
+            date=format_casilla_value(period.end_date, data_type="date", language=language),
+        ),
     )
 
 
@@ -772,11 +814,13 @@ def modelo_edit_prerequisite_source_boxes(
 
 
 __all__ = [
+    "ModeloFormModelo390Hold",
     "ModeloWorkbenchFilingStateReadV1",
     "ModeloWorkbenchFormReadV1",
     "ModeloWorkbenchReadPorts",
     "ModeloWorkbenchReadPortsFactory",
     "admit_workbench_form_edit",
+    "modelo_390_confirmation_hold",
     "modelo_edit_prerequisite_source_boxes",
     "read_modelo_casilla_help",
     "read_modelo_workbench_filing_state",

@@ -4314,6 +4314,10 @@ application:
         period_open: El període d'aquesta declaració (%{period}) encara no ha acabat.
           Podràs confirmar l'apartat del model 390 i calcular la declaració a partir
           del %{date}.
+      modelo_390_hold:
+        period_open: El període d'aquesta declaració (%{period}) encara no ha acabat.
+          Podràs confirmar l'apartat del model 390 i calcular la declaració a partir
+          del %{date}.
       next_step:
         calculate_work: Calcula el %{modelo}, %{period}
         create_work: Crea el %{modelo}, %{period}

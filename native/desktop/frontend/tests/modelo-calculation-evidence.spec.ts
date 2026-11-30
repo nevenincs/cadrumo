@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   calculateWithEvidence,
   calculationEvidenceMemory,
+  calculationStart,
   type EvidenceWriter,
   type CalculationEvidenceAnswer,
 } from "../src/components/modelo/workspace/calculationEvidence";
@@ -190,6 +191,27 @@ test("last-period attestation is read before its returned custody pair is used",
       m303_exonerado_390_sha256: h.receipt.sha256,
     },
   });
+});
+test("the dialog is offered only while the served form admits the Modelo 390 confirmation", () => {
+  const form = envelope(true);
+  expect(calculationStart({ ...form, modelo_390_hold: null })).toEqual({
+    kind: "ask",
+  });
+  const words = "Served reason the confirmation waits for the period to end.";
+  expect(
+    calculationStart({
+      ...form,
+      modelo_390_hold: { reason: "period_open", words },
+    }),
+  ).toEqual({ kind: "held", words });
+  // A head that already carries the filing answers replays them; nothing is asked.
+  expect(
+    calculationStart({
+      ...form,
+      asks_m303_evidence: false,
+      modelo_390_hold: { reason: "period_open", words },
+    }),
+  ).toEqual({ kind: "calculate" });
 });
 test("attestation refusal stops calculation and permits a deliberate new attempt", async () => {
   const h = harness(true);

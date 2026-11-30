@@ -4105,6 +4105,9 @@ application:
       modelo_390_hold:
         period_open: This declaration's period (%{period}) has not ended yet. You
           can confirm the Modelo 390 section and calculate the declaration from %{date}.
+      modelo_390_hold:
+        period_open: This declaration's period (%{period}) has not ended yet. You
+          can confirm the Modelo 390 section and calculate the declaration from %{date}.
       next_step:
         calculate_work: Calculate %{modelo}, %{period}
         create_work: Create %{modelo}, %{period}

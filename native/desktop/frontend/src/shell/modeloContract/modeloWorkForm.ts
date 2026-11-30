@@ -54,6 +54,7 @@ import type {
   SourceSurface,
 } from "./modeloWork";
 import type {
+  PublicScalarValueV1,
   PublicSpanishTaxIdFormat,
   ReconciliationSourceRequirementV1,
   RefundEligibilityBasis,
@@ -484,6 +485,19 @@ export type ModeloFormMissingElsewhere = {
 };
 
 /**
+ * Why the Modelo 390 exemption cannot be confirmed now, in the form's
+ * language.
+ *
+ * `reason` is the closed cause: `period_open` while the period has not yet
+ * ended, since the confirmation can only be observed once it has. The words
+ * name the first day it can be given.
+ */
+export type ModeloFormModelo390Hold = {
+  reason: "period_open";
+  words: string;
+};
+
+/**
  * Where one field's value stands; exactly one per field.
  */
 export type ModeloFormOrigin =
@@ -753,6 +767,7 @@ export type ModeloWorkbenchFormProjectionV1 = {
   source_requirements: ReconciliationSourceRequirementV1[];
   receipt: ModeloFormReceipt | null;
   ledger_hold: ModeloFormLedgerHold | null;
+  modelo_390_hold: ModeloFormModelo390Hold | null;
 };
 
 /**
@@ -1285,12 +1300,4 @@ export type PublicRefundEligibility = {
   outcome: RefundEligibilityOutcome;
   basis: RefundEligibilityBasis;
   legal_refs: string[];
-};
-
-/**
- * Preserve scalar kind and decimal precision across the public schema.
- */
-export type PublicScalarValueV1 = {
-  kind: "string" | "integer" | "boolean" | "decimal" | "date" | "null";
-  text: string;
 };

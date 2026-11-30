@@ -78,6 +78,7 @@ import { CalculationEvidenceDialog } from "./CalculationEvidenceDialog";
 import {
   calculateWithEvidence,
   calculationEvidenceMemory,
+  calculationStart,
   type CalculationEvidenceAnswer,
 } from "./calculationEvidence";
 import type { CorrectionAnswer, CorrectionResult } from "./CorrectionDialog";
@@ -650,7 +651,12 @@ function Ready({
       });
       return;
     }
-    if (shown.asks_m303_evidence) setEvidence(shown);
+    // While the served form says the Modelo 390 confirmation cannot be
+    // given yet, the dialog asking it is not offered; its reason is shown.
+    const start = calculationStart(shown);
+    if (start.kind === "held")
+      setNotice({ tone: "warning", words: start.words });
+    else if (start.kind === "ask") setEvidence(shown);
     else void calculate(shown);
   };
   const onRun = (action: ModeloFormNextAction) => {

@@ -4268,6 +4268,10 @@ application:
         period_open: A bevallás időszaka (%{period}) még nem zárult le. A Modelo 390-re
           vonatkozó szakaszt %{date} naptól erősítheted meg, és akkortól számíthatod
           ki a bevallást.
+      modelo_390_hold:
+        period_open: A bevallás időszaka (%{period}) még nem zárult le. A Modelo 390-re
+          vonatkozó szakaszt %{date} naptól erősítheted meg, és akkortól számíthatod
+          ki a bevallást.
       next_step:
         calculate_work: 'Számítsd ki: %{modelo}, %{period}'
         create_work: 'Hozd létre: %{modelo}, %{period}'

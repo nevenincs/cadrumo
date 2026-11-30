@@ -40,6 +40,20 @@ export type EvidenceWriter = <Result>(
   current: () => boolean,
 ) => Promise<OperationRun<Result> | null>;
 
+/** How Calculate begins on the served form: it asks the filing answers, says
+ * the served reason the Modelo 390 confirmation cannot be given yet, or sends
+ * the calculation. Whether that confirmation can be given now is the
+ * backend's judgement; the window only renders it. */
+export type CalculationStart =
+  { kind: "ask" } | { kind: "held"; words: string } | { kind: "calculate" };
+export function calculationStart(
+  envelope: ModeloWorkbenchFormProjectionV1,
+): CalculationStart {
+  if (!envelope.asks_m303_evidence) return { kind: "calculate" };
+  const hold = envelope.modelo_390_hold;
+  return hold ? { kind: "held", words: hold.words } : { kind: "ask" };
+}
+
 /** The admitted form alone decides whether to ask. Each write uses the same
  * declaration hold; a successful attestation is read before calculation. */
 export async function calculateWithEvidence({

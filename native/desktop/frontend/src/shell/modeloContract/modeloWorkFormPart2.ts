@@ -14,6 +14,14 @@ import type { SourceSurface } from "./modeloWork";
 import type { OperationNextStepV1 } from "./modeloWorkForm";
 
 /**
+ * Preserve scalar kind and decimal precision across the public schema.
+ */
+export type PublicScalarValueV1 = {
+  kind: "string" | "integer" | "boolean" | "decimal" | "date" | "null";
+  text: string;
+};
+
+/**
  * Typed local-human workbench view of the governed SpanishTaxIdFormat.
  */
 export type PublicSpanishTaxIdFormat = {
