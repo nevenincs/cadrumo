@@ -64,6 +64,7 @@ def _status() -> AeatSyncStatusV1:
         ),
         filed_declaration_years=(_YEAR,),
         iva_wallet_years=(_YEAR,),
+        borrador_import_years=(_YEAR,),
         iva_wallet_target=AeatSyncIvaWalletTargetV1(filing_year=_YEAR, period="1T"),
         notification_documents=(AeatSyncNotificationDocumentV1(certificado_id=_CERT),),
         selection_scope=AeatSyncSelectionScopeV1(areas=(), filed_declaration_modelos=()),

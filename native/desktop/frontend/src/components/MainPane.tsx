@@ -539,6 +539,7 @@ export function MainPane({
             prepare={host.aeatSyncPrepare}
             onOpenAccess={() => openView("profile/aeat-access")}
             onOpenAeat={() => openView("browser")}
+            onOpenExternal={openLink}
             onReviewCensus={askCenso}
           />
         ) : (

@@ -1128,6 +1128,38 @@ desktop:
       phone_body: Aprova l'accés a l'app Cl@ve.
       phone_title: Aprova al mòbil
       try_again: Torna-ho a provar
+    borrador_guide:
+      import:
+        action: Importa l'esborrany desat
+        importing: S'està important {name}…
+        no_year: Encara no s'ofereix cap exercici per importar.
+        pick_failed: No s'ha pogut obrir el diàleg de fitxers. No s'ha importat res.
+        step: Importa l'esborrany que has desat.
+      lead: Cadrumo no contacta amb l'AEAT per a això. Descarregues tu l'esborrany
+        a la pàgina de la Renda de l'AEAT i després importes aquí el PDF que has desat.
+      open:
+        action: Obre la pàgina de la Renda
+        no_page: L'adreça de la pàgina de la Renda no està disponible, així que no
+          es pot obrir des d'aquí.
+        opened: La pàgina de la Renda s'ha obert al teu navegador. Torna aquí quan
+          hagis desat el PDF.
+        step: Obre la pàgina de la Renda de l'AEAT al teu navegador, identifica't
+          allà i desa el teu esborrany com a PDF.
+      snapshot:
+        printed:
+          one: '{count} casella impresa desada per comparar'
+          other: '{count} caselles impreses desades per comparar'
+        state:
+          active: En ús
+          discarded: Descartat
+          superseded: Substituït per un de més recent
+        stored_on: Desat el {date}
+        title: Esborrany de {year}
+        values:
+          one: '{count} valor desat per a la teva declaració'
+          other: '{count} valors desats per a la teva declaració'
+      steps: Passos per importar el teu esborrany de la Renda
+      title: Aconsegueix el teu esborrany de la Renda
     bring_all: Actualitza des de l'AEAT
     choose:
       areas: Què vols actualitzar

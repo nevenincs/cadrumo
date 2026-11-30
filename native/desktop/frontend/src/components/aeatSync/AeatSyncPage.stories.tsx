@@ -29,6 +29,7 @@ function Page({ mode, language }: { mode: AeatSyncMode; language: string }) {
         pane={{ controls: [], onToggleMaximize: () => {} }}
         onOpenAccess={noop}
         onOpenAeat={noop}
+        onOpenExternal={noop}
         onReviewCensus={noop}
       />
     </div>

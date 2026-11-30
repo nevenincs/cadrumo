@@ -544,6 +544,13 @@ _SANCTIONED_LANGUAGE_OVERRIDE_SITES: frozenset[tuple[str, str]] = frozenset(
         # apply, inside one synchronous with-block before the result leaves the worker.
         ("application/ledger/batch_update_operation.py", "preview"),
         ("application/ledger/batch_update_operation.py", "apply"),
+        # AEAT access results the desktop shows are said in the request's language:
+        # the certificate check and the diagnostic absence refusal inside one
+        # synchronous with-block, the apoderado operation inside the with-block of its
+        # own task, whose context the override cannot outlive.
+        ("application/auth/certificate_source_execution.py", "_invoke_read"),
+        ("application/auth/diagnostic_report_operation.py", "_absence_words"),
+        ("application/auth/apoderado_execution.py", "run"),
         # The terminal interface's installation area returns the override as a context
         # manager its callers enter only around synchronous rendering, never across a wait,
         # so the first-profile page can word an area before any profile holds a language.

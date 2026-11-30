@@ -993,6 +993,7 @@ function Ready({
             session={session}
             language={language}
             locale={locale}
+            onOpenLink={openLink}
             onGo={(address) => {
               setView("form");
               session.selectAddress(address);

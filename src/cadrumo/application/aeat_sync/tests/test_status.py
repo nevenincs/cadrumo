@@ -135,6 +135,7 @@ def _status(sources: AeatSyncStatusSources) -> AeatSyncStatusV1:
         sources=sources,
         filed_declaration_years=_YEARS,
         iva_wallet_years=_YEARS,
+        borrador_import_years=_YEARS,
         selection_scope=AeatSyncSelectionScopeV1(areas=(), filed_declaration_modelos=()),
     )
 

@@ -5,10 +5,8 @@ import {
   aeatSyncResultsFixture,
   type AeatSyncResultsMode,
 } from "@/dev/aeatSyncResultsFixture";
-import type {
-  AeatSyncResultsPort,
-  BorradorImportResult,
-} from "../../shell/aeatSyncResults";
+import type { BorradorGuideMode } from "@/dev/borradorGuideFixture";
+import type { AeatSyncResultsPort } from "../../shell/aeatSyncResults";
 import { Results } from "./Results";
 
 // The results of reading from AEAT: one summary for each kind of data, with
@@ -19,7 +17,7 @@ import { Results } from "./Results";
 type Args = {
   mode: AeatSyncResultsMode | "loading";
   picked?: "file" | "cancelled";
-  imported?: BorradorImportResult["outcome"];
+  imported?: BorradorGuideMode;
   /** Boxes the import read but did not keep. */
   unowned?: number;
 };
@@ -40,7 +38,7 @@ function Page({
           ...aeatSyncResultsFixture("mixed", noop),
           results: () => new Promise(noop),
         }
-      : aeatSyncResultsFixture(mode, noop, picked, imported, unowned);
+      : aeatSyncResultsFixture(mode, noop, picked, imported, unowned, language);
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col p-4">
       <Results
@@ -48,6 +46,7 @@ function Page({
         profile="synthetic"
         language={language}
         onOpenAeat={noop}
+        onOpenExternal={noop}
         onReviewCensus={noop}
       />
     </div>
@@ -81,8 +80,8 @@ export const Unavailable: Story = { args: { mode: "unavailable" } };
 export const Loading: Story = { args: { mode: "loading" } };
 
 const importPdf: NonNullable<Story["play"]> = async ({ canvasElement }) => {
-  const button = Array.from(canvasElement.querySelectorAll("button")).find(
-    (candidate) => candidate.textContent?.includes("Import PDF"),
+  const button = canvasElement.querySelector<HTMLElement>(
+    '[data-guide-action="import"]',
   );
   if (button) await userEvent.click(button);
 };
@@ -97,9 +96,9 @@ export const BorradorNothingFound: Story = {
   args: { mode: "mixed", picked: "file", imported: "nothing_found" },
   play: importPdf,
 };
-/** The import failed. */
-export const BorradorFailed: Story = {
-  args: { mode: "mixed", picked: "file", imported: "failed" },
+/** The application refused the import, with its own sentence. */
+export const BorradorRefused: Story = {
+  args: { mode: "mixed", picked: "file", imported: "refused" },
   play: importPdf,
 };
 

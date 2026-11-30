@@ -80,7 +80,7 @@ class AuthDiagnosticReason(StrEnum):
 #: A sign-in that stopped on an exception stores this prefix and the exception's class name.
 AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX = "fresh-login-exception:"
 
-_REASON_WORDS_KEYS: dict[AuthDiagnosticReason, str] = {
+_REASON_WORDS_LOCALE_KEYS: dict[AuthDiagnosticReason, str] = {
     AuthDiagnosticReason.CLAVE_ENTRY_STATE_NOT_REACHED: (
         "application.auth.diagnostics.reason.clave_entry_state_not_reached"
     ),
@@ -88,7 +88,7 @@ _REASON_WORDS_KEYS: dict[AuthDiagnosticReason, str] = {
     AuthDiagnosticReason.PENDING_REQUEST_REFUSAL: "application.auth.diagnostics.reason.pending_request_refusal",
     AuthDiagnosticReason.POST_AUTH_LANDING_TIMEOUT: "application.auth.diagnostics.reason.post_auth_landing_timeout",
 }
-_EXCEPTION_REASON_WORDS_KEY = "application.auth.diagnostics.reason.fresh_login_exception"
+_EXCEPTION_REASON_WORDS_LOCALE_KEY = "application.auth.diagnostics.reason.fresh_login_exception"
 
 
 def auth_diagnostic_reason_words(reason: str, language: OutputLanguage) -> str | None:
@@ -99,12 +99,12 @@ def auth_diagnostic_reason_words(reason: str, language: OutputLanguage) -> str |
     """
     if reason.startswith(AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX):
         error = reason.removeprefix(AUTH_DIAGNOSTIC_EXCEPTION_REASON_PREFIX).strip()
-        return tr(_EXCEPTION_REASON_WORDS_KEY, locale=language.value, error=error) if error else None
+        return tr(_EXCEPTION_REASON_WORDS_LOCALE_KEY, locale=language.value, error=error) if error else None
     try:
         known = AuthDiagnosticReason(reason)
     except ValueError:
         return None
-    return tr(_REASON_WORDS_KEYS[known], locale=language.value)
+    return tr(_REASON_WORDS_LOCALE_KEYS[known], locale=language.value)
 
 
 def worded_auth_diagnostics(report: AuthDiagnosticListReport, language: OutputLanguage) -> AuthDiagnosticListReport:

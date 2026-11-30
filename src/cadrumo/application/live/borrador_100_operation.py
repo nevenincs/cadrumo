@@ -426,6 +426,7 @@ def build_borrador_100_operation_definitions(
         executor_type=Borrador100ImportExecutor,
         build=lambda: Borrador100ImportExecutor(factory),
         capabilities=_capabilities(importing=True),
+        public_error_detail=True,
     )
     return (*reads, importing)
 

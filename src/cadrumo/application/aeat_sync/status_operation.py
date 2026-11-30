@@ -45,6 +45,7 @@ from ...domain.calculations.registry.bindings_previous_filing import previous_fi
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ...domain.deadlines.errors import DeadlineError
 from ..ledger.read_access import resolve_ledger_request_read_access
+from ..live.borrador_100_import import borrador_import_years
 from ..live.filed_capture_queries import filed_capture_modelos
 from ..live.iva_wallet_target import next_iva_wallet_target
 from ..live.live_operation_execution import (
@@ -401,6 +402,7 @@ def load_aeat_sync_status(
             sources=sources,
             filed_declaration_years=years,
             iva_wallet_years=years,
+            borrador_import_years=borrador_import_years(operation),
             iva_wallet_target=guarded((AeatSyncStatusArea.IVA_WALLET,), wallet_target, None),
             identity_checks=identity_check_availability(provider),
             # A store that cannot say which documents are held serves none, so

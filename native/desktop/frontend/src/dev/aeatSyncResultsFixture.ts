@@ -1,9 +1,16 @@
-import { DEMO_BORRADOR_YEARS } from "./aeatSyncFixture";
+import { DEMO_FILED_YEARS } from "./aeatSyncFixture";
+import {
+  borradorGuideFixture,
+  type BorradorGuideMode,
+} from "./borradorGuideFixture";
+import {
+  SERVED_BORRADOR_IMPORT_YEARS,
+  SERVED_RENTA_PAGE,
+} from "./servedBorradorGuide";
 import type {
   AeatSyncResult,
   AeatSyncResults,
   AeatSyncResultsPort,
-  BorradorImportResult,
   FiledRow,
   FiledRowAction,
   FiledRowActionSettled,
@@ -78,7 +85,7 @@ function demoOutcome(
 const filed: FiledRow[] = [
   {
     form: "303",
-    year: DEMO_BORRADOR_YEARS[0]!,
+    year: DEMO_FILED_YEARS[0]!,
     period: "3T",
     match: "matched",
     record: { status: "marked_filed", on: ago(40) },
@@ -90,7 +97,7 @@ const filed: FiledRow[] = [
   },
   {
     form: "303",
-    year: DEMO_BORRADOR_YEARS[0]!,
+    year: DEMO_FILED_YEARS[0]!,
     period: "2T",
     match: "matched",
     record: { status: "marked_filed", on: ago(130) },
@@ -102,7 +109,7 @@ const filed: FiledRow[] = [
   },
   {
     form: "130",
-    year: DEMO_BORRADOR_YEARS[0]!,
+    year: DEMO_FILED_YEARS[0]!,
     period: "3T",
     match: "differing",
     record: { status: "marked_filed", on: ago(38) },
@@ -114,7 +121,7 @@ const filed: FiledRow[] = [
   },
   {
     form: "390",
-    year: DEMO_BORRADOR_YEARS[1]!,
+    year: DEMO_FILED_YEARS[1]!,
     period: null,
     match: "aeat_only",
     record: null,
@@ -126,7 +133,7 @@ const filed: FiledRow[] = [
   },
   {
     form: "111",
-    year: DEMO_BORRADOR_YEARS[1]!,
+    year: DEMO_FILED_YEARS[1]!,
     period: "4T",
     match: "aeat_only",
     record: null,
@@ -138,7 +145,7 @@ const filed: FiledRow[] = [
   },
   {
     form: "115",
-    year: DEMO_BORRADOR_YEARS[0]!,
+    year: DEMO_FILED_YEARS[0]!,
     period: "3T",
     match: "local_only",
     record: { status: "marked_filed", on: ago(35) },
@@ -150,7 +157,7 @@ const filed: FiledRow[] = [
   },
   {
     form: "130",
-    year: DEMO_BORRADOR_YEARS[0]!,
+    year: DEMO_FILED_YEARS[0]!,
     period: "4T",
     match: "aeat_only",
     record: { status: "draft", on: ago(5) },
@@ -190,7 +197,10 @@ const notifications: NotificationRow[] = [
 ];
 
 function served(mode: AeatSyncResultsMode): AeatSyncResults {
-  const years = { borrador_years: [...DEMO_BORRADOR_YEARS] };
+  const years = {
+    borrador_years: [...SERVED_BORRADOR_IMPORT_YEARS],
+    borrador_page: SERVED_RENTA_PAGE,
+  };
   switch (mode) {
     case "failed_empty":
     case "unknown_empty": {
@@ -217,7 +227,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
             failed: [
               {
                 part: 2,
-                year: DEMO_BORRADOR_YEARS[2]!,
+                year: DEMO_FILED_YEARS[2]!,
                 kind: null,
                 reason: "unavailable",
               },
@@ -292,19 +302,19 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
             failed: [
               {
                 part: 1,
-                year: DEMO_BORRADOR_YEARS[0]!,
+                year: DEMO_FILED_YEARS[0]!,
                 kind: null,
                 reason: "session_ended",
               },
               {
                 part: 2,
-                year: DEMO_BORRADOR_YEARS[1]!,
+                year: DEMO_FILED_YEARS[1]!,
                 kind: null,
                 reason: "refused",
               },
               {
                 part: 3,
-                year: DEMO_BORRADOR_YEARS[2]!,
+                year: DEMO_FILED_YEARS[2]!,
                 kind: null,
                 reason: "other",
               },
@@ -321,7 +331,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
             failed: [
               {
                 part: 0,
-                year: DEMO_BORRADOR_YEARS[0]!,
+                year: DEMO_FILED_YEARS[0]!,
                 kind: null,
                 reason: "other",
               },
@@ -364,9 +374,17 @@ export function aeatSyncResultsFixture(
   mode: AeatSyncResultsMode,
   say: (line: string) => void,
   picked: "file" | "cancelled" = "file",
-  importResult: BorradorImportResult["outcome"] = "captured",
+  importResult: BorradorGuideMode = "captured",
   unowned = 0,
+  language = "en",
 ): AeatSyncResultsPort {
+  const guide = borradorGuideFixture({
+    mode: importResult,
+    language,
+    say: () => undefined,
+    cancelled: picked === "cancelled",
+    unowned,
+  });
   let reads = 0;
   let retries = 0;
   // Where each row's demo reads stand, as the host would keep them.
@@ -421,21 +439,10 @@ export function aeatSyncResultsFixture(
         return Promise.reject({ code: "unknown" });
       return Promise.resolve();
     },
-    pickBorrador() {
-      return Promise.resolve(
-        picked === "file"
-          ? {
-              token: "synthetic",
-              name: `borrador-${DEMO_BORRADOR_YEARS[0]}.pdf`,
-            }
-          : null,
-      );
-    },
-    importBorrador(_profile, _file, year) {
-      say(`aeatSyncResults.importBorrador ${year ?? ""}`.trim());
-      return importResult === "failed"
-        ? Promise.reject({ code: "unavailable" })
-        : Promise.resolve({ outcome: importResult, unowned });
+    pickBorrador: () => guide.pickBorrador(),
+    importBorrador(profile, file, year) {
+      say(`aeatSyncResults.importBorrador ${year}`);
+      return guide.importBorrador(profile, file, year);
     },
   };
 }

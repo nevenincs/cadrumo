@@ -18,7 +18,10 @@ from pydantic import BaseModel, ValidationError
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, DisclosureCategory
 
+from ....core.config import override_settings
 from ....core.errors.hierarchy import InternalInvariantError
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import tr
 from ....core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -29,6 +32,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations import profile_guard
 from ...operations.access_resolution import OperationAccessContext
+from ...operations.error_detail import build_operation_error_detail
 from ...operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
 from ...operations.public_period import PublicPeriod
 from ...operations.public_scalar import PublicDecimal
@@ -342,6 +346,42 @@ async def test_import_refuses_unconfirmed_document_owner_before_any_write(
         await module.Borrador100ImportExecutor(subject.compose).execute(request, subject.context(request.definition_id))
     assert "cli.app.live.borrador." + key in str(refused.value)
     assert subject.repository.writes == subject.fence.entries == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", list(OutputLanguage))
+@pytest.mark.parametrize(
+    "pdf_tax_id,profile_tax_id,key",
+    [
+        (OTHER_TAX_ID, PROFILE_TAX_ID, "import_tax_id_mismatch"),
+        (None, PROFILE_TAX_ID, "import_tax_id_unreadable"),
+        (PROFILE_TAX_ID, None, "import_profile_tax_id_unusable"),
+    ],
+)
+async def test_an_import_refusal_records_the_applications_sentence_for_the_window(
+    subject: Subject,
+    tmp_path: Path,
+    language: OutputLanguage,
+    pdf_tax_id: str | None,
+    profile_tax_id: str | None,
+    key: str,
+) -> None:
+    """The supervisor stores a refusal's public detail only for a definition that opts in; this one does."""
+    subject.parser.change = {"tax_id": pdf_tax_id}
+    subject.profile_tax_id = profile_tax_id
+    path = tmp_path / "synthetic.pdf"
+    path.write_bytes(b"source")
+    request = _import_request(path)
+    with pytest.raises(LiveApplicationInputError) as refused:
+        await module.Borrador100ImportExecutor(subject.compose).execute(request, subject.context(request.definition_id))
+
+    assert _registry(subject.operation).lookup(request.definition_id).public_error_detail
+    with override_settings(cadrumo_output_language=language.value):
+        detail = build_operation_error_detail(refused.value)
+    assert detail is not None
+    assert detail.message_key == "cli.app.live.borrador." + key
+    assert detail.refusal_words_language is language
+    assert detail.refusal_words == tr("cli.app.live.borrador." + key, locale=language.value)
 
 
 @pytest.mark.asyncio

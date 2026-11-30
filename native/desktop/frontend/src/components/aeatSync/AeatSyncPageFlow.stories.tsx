@@ -93,6 +93,7 @@ function Screen({
           pane={{ controls: [], onToggleMaximize: () => {} }}
           onOpenAccess={noop}
           onOpenAeat={noop}
+          onOpenExternal={noop}
           onReviewCensus={noop}
         />
       </div>

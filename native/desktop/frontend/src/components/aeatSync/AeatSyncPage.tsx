@@ -44,7 +44,7 @@ import { formatInstantDay } from "../../shared/dateFormats";
 import { useStrings, type Translate } from "../../shell/strings";
 import { AeatSyncFlow } from "./AeatSyncFlow";
 import { AeatSyncRunView } from "./AeatSyncProgress";
-import { BorradorImport } from "./BorradorImport";
+import { BorradorGuide } from "./BorradorGuide";
 import { Results } from "./Results";
 import { UpdateChoice, type AeatSyncChoice } from "./UpdateChoice";
 
@@ -147,6 +147,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
   prepare,
   onOpenAccess,
   onOpenAeat,
+  onOpenExternal,
   onReviewCensus,
 }: {
   port: AeatSyncPort;
@@ -167,6 +168,8 @@ export const AeatSyncPage = memo(function AeatSyncPage({
   onOpenAccess(): void;
   /** Opens the in-app AEAT browser. */
   onOpenAeat(): void;
+  /** Opens an address the host served in the person's own browser. */
+  onOpenExternal(url: string): void;
   /** Goes to the one review of the census against the profile. */
   onReviewCensus(): void;
 }) {
@@ -377,6 +380,7 @@ export const AeatSyncPage = memo(function AeatSyncPage({
                 profile={profile}
                 language={language}
                 onOpenAeat={onOpenAeat}
+                onOpenExternal={onOpenExternal}
                 onReviewCensus={onReviewCensus}
               />
             )}
@@ -521,10 +525,13 @@ export const AeatSyncPage = memo(function AeatSyncPage({
                     )}
                     {importing &&
                       (results && profile !== undefined ? (
-                        <BorradorImport
+                        <BorradorGuide
                           port={results}
                           profile={profile}
+                          page={status.data?.borrador_page ?? null}
                           years={status.data?.borrador_years ?? []}
+                          locale={language}
+                          onOpenPage={onOpenExternal}
                           onImported={refresh}
                         />
                       ) : (

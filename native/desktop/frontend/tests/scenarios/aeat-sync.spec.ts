@@ -1,8 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
-  DEMO_BORRADOR_YEARS,
+  DEMO_FILED_YEARS,
   demoAeatSyncScope,
 } from "../../src/dev/aeatSyncFixture";
+import {
+  SERVED_BORRADOR_IMPORT_YEARS,
+  SERVED_RENTA_PAGE,
+} from "../../src/dev/servedBorradorGuide";
 import { AEAT_SYNC_AREAS } from "../../src/shell/aeatSync";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
@@ -266,7 +270,7 @@ test("a card carries its name, and only the actions that apply", async ({
   ).toHaveCount(0);
   await expect(
     borrador.getByRole("button", {
-      name: label("desktop.aeat_sync.results.borrador.import"),
+      name: label("desktop.aeat_sync.borrador_guide.import.action"),
     }),
   ).toBeEnabled();
 });
@@ -764,7 +768,7 @@ test("a filed row offers the reads the host served and settles each in place", a
   const name = label("desktop.aeat_sync.results.filed.title_period", {
     form: "130",
     period: "3T",
-    year: DEMO_BORRADOR_YEARS[0]!,
+    year: DEMO_FILED_YEARS[0]!,
   });
   const action = (id: string) =>
     button(differing, "desktop.aeat_sync.results.filed.action.label", {
@@ -895,7 +899,7 @@ for (const language of ["en", "es", "ca", "hu"])
 for (const attempt of [
   { area: "notifications", part: "0", year: null },
   { area: "filed", part: "all", year: null },
-  { area: "filed", part: "1", year: DEMO_BORRADOR_YEARS[0]! },
+  { area: "filed", part: "1", year: DEMO_FILED_YEARS[0]! },
 ])
   test(`an unknown ${attempt.area}/${attempt.part} retry requires acknowledgement even when saved results cannot reload`, async ({
     page: target,
@@ -944,7 +948,7 @@ test("retrying another year does not clear the original year's acknowledgement r
     button(filed, "desktop.aeat_sync.results.retry_named", {
       name: label("desktop.aeat_sync.results.part.year", { year: value }),
     });
-  const [latest, earlier] = DEMO_BORRADOR_YEARS;
+  const [latest, earlier] = DEMO_FILED_YEARS;
   await year(latest!).click();
   await expect(results(page)).toContainText(
     label("desktop.aeat_sync.results.refresh_failed"),
@@ -980,7 +984,7 @@ test("acknowledging one year does not clear an uncertain whole-area retry", asyn
   );
   await button(filed, "desktop.aeat_sync.results.retry_named", {
     name: label("desktop.aeat_sync.results.part.year", {
-      year: DEMO_BORRADOR_YEARS[0]!,
+      year: DEMO_FILED_YEARS[0]!,
     }),
   }).click();
   await button(filed, "desktop.aeat_sync.progress.warn_confirm").click();
@@ -989,7 +993,7 @@ test("acknowledging one year does not clear an uncertain whole-area retry", asyn
   );
   await button(filed, "desktop.aeat_sync.results.retry_named", {
     name: label("desktop.aeat_sync.results.part.year", {
-      year: DEMO_BORRADOR_YEARS[1]!,
+      year: DEMO_FILED_YEARS[1]!,
     }),
   }).click();
   await expect(filed).toContainText(
@@ -1009,7 +1013,7 @@ test("a pending result retry disables other retries without issuing another requ
   const saved = results(page);
   await button(area(saved, "filed"), "desktop.aeat_sync.results.retry_named", {
     name: label("desktop.aeat_sync.results.part.year", {
-      year: DEMO_BORRADOR_YEARS[0]!,
+      year: DEMO_FILED_YEARS[0]!,
     }),
   }).click();
   const retryButtons = saved.getByRole("button", {
@@ -1036,16 +1040,55 @@ test("the Borrador import is for the year the person chooses", async ({
   const year = borrador.getByRole("combobox", {
     name: label("desktop.aeat_sync.results.borrador.year"),
   });
-  const [latest, chosen] = DEMO_BORRADOR_YEARS;
+  const [latest, chosen] = SERVED_BORRADOR_IMPORT_YEARS;
   await expect(year.locator("option")).toHaveText(
-    DEMO_BORRADOR_YEARS.map(String),
+    SERVED_BORRADOR_IMPORT_YEARS.map(String),
   );
   await expect(year).toHaveValue(String(latest));
   await year.selectOption(String(chosen));
-  await button(borrador, "desktop.aeat_sync.results.borrador.import").click();
+  await button(
+    borrador,
+    "desktop.aeat_sync.borrador_guide.import.action",
+  ).click();
   await expect
     .poll(() => calls(target, "aeatSyncResults.importBorrador"))
     .toEqual([`aeatSyncResults.importBorrador ${chosen}`]);
+});
+
+// The guide never reaches AEAT itself: it hands the Renta page the host serves
+// to the person's own browser, then imports the draft they saved there and
+// shows the stored draft the import served.
+test("the guide opens the served Renta page in the person's browser and shows the imported draft", async ({
+  page: target,
+}) => {
+  const page = await open(target, "aeat-sync");
+  await bring(page);
+  const borrador = results(page).locator('[data-area="borrador"]');
+  await button(
+    borrador,
+    "desktop.aeat_sync.borrador_guide.open.action",
+  ).click();
+  await expect
+    .poll(() => calls(target, "openExternal "))
+    .toEqual([`openExternal ${SERVED_RENTA_PAGE}`]);
+  await expect(borrador.getByRole("status")).toHaveText(
+    label("desktop.aeat_sync.borrador_guide.open.opened"),
+  );
+  const [latest] = SERVED_BORRADOR_IMPORT_YEARS;
+  await button(
+    borrador,
+    "desktop.aeat_sync.borrador_guide.import.action",
+  ).click();
+  const snapshot = borrador.locator("[data-borrador-snapshot]");
+  await expect(snapshot).toHaveAttribute("data-state", "active");
+  await expect(snapshot).toContainText(
+    label("desktop.aeat_sync.borrador_guide.snapshot.title", {
+      year: latest!,
+    }),
+  );
+  expect(await calls(target, "aeatSyncResults.importBorrador")).toEqual([
+    `aeatSyncResults.importBorrador ${latest}`,
+  ]);
 });
 
 // Each area is served as up to date or possibly out of date by the backend,

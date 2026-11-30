@@ -11,6 +11,7 @@ import type {
   Borrador100QueryProjection,
   Borrador100ReadProjection,
 } from "./borradorContract";
+import type { BorradorGuidePort } from "./borradorGuide";
 
 /** The host's own read command arguments: it builds the product's request from
  * them. */
@@ -24,9 +25,14 @@ export type BorradorSelector =
   /** The active draft of one filing year. */
   | { kind: "latest"; filing_year: number };
 
-/** Reads of the profile's borrador drafts. A rejection carries `{ code }`:
+/** Reads of the profile's borrador drafts, and the guided import of one the
+ * person saved from the official Renta page. A rejection carries `{ code }`:
  * one of `invalid`, `not_signed_in`, `refused` or `unavailable`. */
-export type BorradorPort = {
+export type BorradorPort = BorradorGuidePort & {
+  /** The official Renta page the person gets the draft from themselves, as
+   * the AEAT sync status serves it; null where it serves none. It reaches no
+   * network. */
+  page(language: string): Promise<string | null>;
   /** The full human read, with each capture's provenance. */
   read(
     profile: string,

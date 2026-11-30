@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Borrador100ComparisonProjection } from "../../src/shell/borradorContract";
 import type { LedgerErrorDetail } from "../../src/shell/ledger";
 
+import { SERVED_RENTA_PAGE } from "../../src/dev/servedBorradorGuide";
 import { label } from "../support/strings";
 import { MODELO_FIXTURES } from "../support/windowFixtures";
 import type { ModeloTaxationComparisonProjection } from "../../src/shell/modeloContract/modeloWorkCompareTaxation";
@@ -20,6 +21,16 @@ type Language = (typeof LANGUAGES)[number];
 const workspace = (target: Page) => target.locator(".declarations-workspace");
 
 const digits = (text: string | null) => (text ?? "").replace(/\D/g, "");
+
+/** The host calls the scenario recorded that start with `prefix`. */
+const calls = (target: Page, prefix: string) =>
+  target.evaluate(
+    (start: string) =>
+      (window.__scenarioHostCalls ?? []).filter((call: string) =>
+        call.startsWith(start),
+      ),
+    prefix,
+  );
 
 /** Opens the filer's Modelo 100 the way the list offers it, then its
  * comparison view. */
@@ -383,5 +394,41 @@ for (const language of LANGUAGES) {
     await element.locator("[data-comparison-ask]").click();
     await expect(element).toHaveAttribute("data-phase", "failed");
     await expect(element.locator("[data-borrador-result]")).toHaveCount(0);
+  });
+}
+
+// Beside the draft comparison the guide leads to the official Renta page in
+// the person's own browser and imports the draft saved there, for the
+// declaration's own year only; an import asks for the comparison again.
+for (const language of LANGUAGES) {
+  test(`the guide opens the served Renta page and imports a draft for the declaration's year (${language})`, async ({
+    page,
+  }) => {
+    const panel = await openCompare(
+      page,
+      "renta-married",
+      language,
+      "no-capture",
+    );
+    const guide = panel.locator("[data-borrador-guide]");
+    await expect(guide).toBeVisible();
+    await guide.locator('[data-guide-action="open"]').click();
+    await expect
+      .poll(() => calls(page, "openExternal "))
+      .toEqual([`openExternal ${SERVED_RENTA_PAGE}`]);
+    const year = guide.getByRole("combobox", {
+      name: label("desktop.aeat_sync.results.borrador.year", {}, language),
+    });
+    await expect(year.locator("option")).toHaveCount(1);
+    const chosen = await year.inputValue();
+    const asked = (await calls(page, "borrador compare ")).length;
+    await guide.locator('[data-guide-action="import"]').click();
+    await expect(guide.locator("[data-borrador-snapshot]")).toBeVisible();
+    expect(await calls(page, "borradorGuide.import ")).toEqual([
+      `borradorGuide.import ${chosen}`,
+    ]);
+    await expect
+      .poll(async () => (await calls(page, "borrador compare ")).length)
+      .toBeGreaterThan(asked);
   });
 }

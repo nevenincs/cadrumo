@@ -268,6 +268,13 @@ export function tauriHost(): Host {
         bound("aeat_sync_borrador_query", { profile, selector }),
       compare: (profile, year, language) =>
         bound("aeat_sync_borrador_compare", { profile, year, language }),
+      pickBorrador: () => bound("aeat_sync_borrador_pick", {}),
+      importBorrador: (profile, file, year) =>
+        bound("aeat_sync_borrador_import", { profile, file, year }),
+      page: (language) =>
+        bound("aeat_sync_status", { language }).then(
+          (status) => status.borrador_page,
+        ),
     },
     aeatSync: {
       status: (language) => bound("aeat_sync_status", { language }),

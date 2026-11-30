@@ -276,6 +276,12 @@ FAMILIES: Final[tuple[FixtureFamily, ...]] = (
         "ledgerWithholdingRefusalWords.json",
         "The withholding refusal sentences the backend serves, in every language.",
     ),
+    _desktop_fixture(
+        "desktop-borrador-guide",
+        "desktop_borrador_guide_fixture",
+        "borradorGuide.json",
+        "The Renta page address, draft import years and a refused import's sentence the backend serves.",
+    ),
     _script(
         "ledger-staged-check",
         "ledger_staged_check.py",

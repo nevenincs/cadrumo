@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AeatSyncAreaId, AeatSyncOutcome } from "./aeatSync";
 import type { AeatSyncRunPart } from "./aeatSyncRun";
+import type { BorradorGuidePort } from "./borradorGuide";
 
 // What the AEAT data window shows after data was read from AEAT: a summary
 // for each kind of data, the filed declarations set against the profile's own
@@ -131,26 +132,9 @@ export type AeatSyncResults = {
   /** The filing years a Borrador import offers, latest first, as the host
    * chose them. */
   borrador_years: number[];
-};
-
-/** A Borrador file chosen in the native dialog: a token the host resolves and
- * the file's name; the path never reaches the window. */
-export type BorradorFile = { token: string; name: string };
-
-/** The outcomes the backend serves for a Borrador that was read: whether it
- * was stored as the active one, or resolved to one already stored. */
-export type BorradorServedOutcome =
-  | "captured"
-  | "captured_superseded"
-  | "already_active"
-  | "resolved_superseded"
-  | "resolved_discarded";
-
-/** What importing a Borrador file came to, with how many boxes were read but
- * not kept. An import the host could not settle is a rejection instead. */
-export type BorradorImportResult = {
-  outcome: BorradorServedOutcome | "nothing_found" | "failed";
-  unowned: number;
+  /** The official Renta page the person gets the draft from themselves, as
+   * the host serves it; null where it serves none. */
+  borrador_page: string | null;
 };
 
 export type AeatSyncResultsPort = {
@@ -178,16 +162,7 @@ export type AeatSyncResultsPort = {
     action: FiledRowAction,
     acknowledgedUnknown: boolean,
   ): Promise<FiledRowActionSettled>;
-  /** Null when the person closes the dialog without choosing. */
-  pickBorrador(): Promise<BorradorFile | null>;
-  /** Reads the chosen Borrador PDF into the profile, for the filing `year`
-   * the person chose. */
-  importBorrador(
-    profile: string,
-    file: string,
-    year?: number,
-  ): Promise<BorradorImportResult>;
-};
+} & BorradorGuidePort;
 
 type State = {
   data: AeatSyncResults | null;
