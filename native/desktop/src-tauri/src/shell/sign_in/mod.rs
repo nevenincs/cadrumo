@@ -126,7 +126,14 @@ struct Call {
     runtime: bool,
     slow: bool,
     command: &'static str,
+    /// Whether the window binds a later call to the profile identity this
+    /// answer carries. The command line otherwise answers a placeholder for
+    /// it, as it does for anything a person might paste elsewhere.
+    identifiers: bool,
 }
+
+/// The command line's opt-in that answers profile identities as they are.
+const REVEAL_IDENTIFIERS: &str = "CADRUMO_CLI_REVEAL_IDENTIFIERS";
 #[cfg(test)]
 const LOGIN: Call = Call {
     words: &["login"],
@@ -135,6 +142,7 @@ const LOGIN: Call = Call {
     reads: false,
     runtime: false,
     slow: false,
+    identifiers: false,
 };
 const LOGOUT: Call = Call {
     words: &["logout"],
@@ -143,6 +151,7 @@ const LOGOUT: Call = Call {
     reads: false,
     runtime: false,
     slow: false,
+    identifiers: false,
 };
 const LIST: Call = Call {
     words: &["profile", "list"],
@@ -151,6 +160,7 @@ const LIST: Call = Call {
     reads: true,
     runtime: false,
     slow: false,
+    identifiers: false,
 };
 const CREATE: Call = Call {
     words: &["profile", "create", "--quiet"],
@@ -159,6 +169,7 @@ const CREATE: Call = Call {
     reads: false,
     runtime: false,
     slow: true,
+    identifiers: false,
 };
 
 fn failure(code: ErrorCode) -> ApplicationError {
@@ -885,12 +896,13 @@ impl SignIn {
         } else {
             &self.child
         };
-        let mut command = image.as_ref().map_err(Clone::clone)?.command();
-        command.args(arguments(call, None, secret.is_some()));
-        command.args(options);
-        if let Some(label) = label {
-            command.args(["--", label]);
-        }
+        let command = helper_command(
+            image.as_ref().map_err(Clone::clone)?,
+            call,
+            label,
+            secret.is_some(),
+            options,
+        );
         let identity = HelperIdentity {
             command: call.command,
             executable: if call.runtime {
@@ -908,6 +920,27 @@ impl SignIn {
             self.children.run(identity, command, secret)
         }
     }
+}
+
+/// The process one call runs: its image, its arguments and the options it
+/// adds, then the label after the option terminator.
+fn helper_command(
+    image: &ChildConfiguration,
+    call: &Call,
+    label: Option<&str>,
+    secret: bool,
+    options: &[String],
+) -> std::process::Command {
+    let mut command = image.command();
+    command.args(arguments(call, None, secret));
+    command.args(options);
+    if let Some(label) = label {
+        command.args(["--", label]);
+    }
+    if call.identifiers {
+        command.env(REVEAL_IDENTIFIERS, "1");
+    }
+    command
 }
 
 /// The arguments of one call. A label is the person's own text: it follows

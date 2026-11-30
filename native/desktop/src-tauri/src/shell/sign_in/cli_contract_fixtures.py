@@ -8,14 +8,16 @@ import argparse
 import json
 import sys
 from datetime import UTC, datetime, timedelta
+from io import StringIO
 from pathlib import Path
 
+from cadrumo.application.bucket_deletion_contracts import BucketDeletionFingerprint
 from cadrumo.application.user_profile.registration import ProfileRegistrationError
 from cadrumo.application.wizard.results import ConfigProfileCreateResult, ProfileWizardStatus
 from cadrumo.core.config import override_settings
 from cadrumo.core.errors.error_codes import render_error_json
 from cadrumo.core.external_constants import OutputLanguage
-from cadrumo.core.json_contract import EnvelopeStatus, Notice, NoticeSeverity, SchemaEnvelope
+from cadrumo.core.json_contract import EnvelopeStatus, Notice, NoticeSeverity, SchemaEnvelope, emit_json_success
 from cadrumo.entrypoints.cli.config.profile_list_payloads import ConfigListResult, ProfilePointerPayload
 from cadrumo_client.commands.custody_payloads import (
     ConfigLoginResult,
@@ -23,7 +25,7 @@ from cadrumo_client.commands.custody_payloads import (
     ConfigSignInStatusResult,
 )
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
-from cadrumo_client.commands.payloads import ConfigPassphraseChangeResult
+from cadrumo_client.commands.payloads import ConfigPassphraseChangeResult, ConfigProfileDeleteResult
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -200,6 +202,25 @@ def documents() -> dict[str, object]:
         "passphrase.change",
         ProfileMutationRunError(operation_id="c" * 64, code="connection_closed"),
     )
+    # The JSON emitter itself, which masks profile identities unless the
+    # caller opts in: the desktop binds its confirmation to the identity.
+    fingerprint = BucketDeletionFingerprint(digest="d" * 64, file_count=3, total_bytes=4096)
+    for name, reveal in (("profile-delete-preflight", True), ("profile-delete-preflight-masked", False)):
+        emitted = StringIO()
+        with override_settings(cadrumo_cli_reveal_identifiers=reveal):
+            emit_json_success(
+                "config.profile.delete",
+                ConfigProfileDeleteResult(
+                    profile_id=profile,
+                    display_name="Test profile",
+                    deleted=False,
+                    fingerprint=fingerprint,
+                    retained_record_count=0,
+                ),
+                active_profile=None,
+                stream=emitted,
+            )
+        cases[name] = json.loads(emitted.getvalue())
     return cases
 
 
