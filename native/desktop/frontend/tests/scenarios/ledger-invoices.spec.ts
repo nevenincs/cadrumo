@@ -2,12 +2,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { formatDay } from "../../src/shared/dateFormats";
+import { SERVED } from "../support/servedVocabulary";
 import { label } from "../support/strings";
 import { windowFixture } from "../support/windowFixtures";
 
 // The Invoices section over the scenario's ledger: the whole catalogue,
 // filtered and sorted in the page, and the invoice editor. A new invoice
-// starts with nothing assumed, names its four requirements, shows the ledger's
+// starts with nothing assumed but the ledger's own currency, names the
+// requirements the ledger serves, shows the ledger's
 // answer to the draft on the page, and suggests the next number of its series; a
 // stored one shows its identity as fixed and corrects only what the ledger
 // accepts. Writes are reviewed first, an unseen outcome is said to be
@@ -208,7 +210,7 @@ test("the catalogue filters by kind, class, payment, links and words, and sorts"
   await expect(totalHeader).toHaveAttribute("aria-sort", "descending");
 });
 
-test("a new invoice assumes no kind, country or currency", async ({
+test("a new invoice assumes no kind or country, and takes the ledger's own currency", async ({
   page: target,
 }) => {
   await openInvoices(target);
@@ -220,11 +222,19 @@ test("a new invoice assumes no kind, country or currency", async ({
   // The editor opens on its first field.
   await expect(kinds.first()).toBeFocused();
   await expect(field(target, "counterparty_country")).toHaveValue("");
-  await expect(field(target, "currency")).toHaveValue("");
+  // The field shows the code with its name; the code is the ledger's own.
+  await expect(field(target, "currency")).toHaveValue(
+    new RegExp(`^${SERVED.defaultCurrency!}\\b`),
+  );
   await expect(lineCell(target, 0, 4)).toHaveValue("");
+  // The checklist is the ledger's requirement set: what it names as met is
+  // what the ledger no longer finds missing, the currency it was given.
   await expect(
-    editor(target).locator("[data-invariant][data-met]"),
-  ).toHaveCount(0);
+    editor(target).locator("[data-invariant=currency][data-met]"),
+  ).toHaveCount(1);
+  await expect(
+    editor(target).locator("[data-invariant]:not([data-met])"),
+  ).not.toHaveCount(0);
 });
 
 test("an issued invoice with two lines at 21% and a 15% retención is added", async ({
@@ -236,8 +246,11 @@ test("an issued invoice with two lines at 21% and a 15% retención is added", as
   await addNew(target);
   await fillIssued(target);
   await expect(
-    editor(target).locator("[data-invariant][data-met]"),
-  ).toHaveCount(4);
+    editor(target).locator("[data-invariant=totals][data-met]"),
+  ).toHaveCount(1);
+  await expect(
+    editor(target).locator("[data-invariant]:not([data-met])"),
+  ).toHaveCount(0);
   await expect(editor(target).locator(".ledger-invoice-total")).toContainText(
     "1,331.00",
   );
@@ -276,7 +289,6 @@ test("each requirement and rule is refused on its own field", async ({
   for (const key of [
     "counterparty_name",
     "counterparty_country",
-    "currency",
     "invoice_number",
   ])
     await expect(field(target, key)).toHaveAttribute("aria-invalid", "true");
@@ -306,7 +318,7 @@ test("each requirement and rule is refused on its own field", async ({
     ),
   ).toBeVisible();
   await expect(
-    editor(target).locator("[data-invariant=country][data-met]"),
+    editor(target).locator("[data-invariant=counterparty_country][data-met]"),
   ).toHaveCount(0);
   await field(target, "counterparty_country").fill("ES");
 
@@ -382,8 +394,11 @@ test("the currency is picked from the served codes and the add stores exactly th
   await field(target, "currency").pressSequentially("eu");
   await target.getByRole("option").filter({ hasText: /^EUR/ }).first().click();
   await expect(
-    editor(target).locator("[data-invariant][data-met]"),
-  ).toHaveCount(4);
+    editor(target).locator("[data-invariant=totals][data-met]"),
+  ).toHaveCount(1);
+  await expect(
+    editor(target).locator("[data-invariant]:not([data-met])"),
+  ).toHaveCount(0);
   await button(target, "desktop.ledger.invoices.review").click();
   await button(target, "desktop.ledger.invoices.add").click();
   await expect(editor(target)).toBeHidden();

@@ -218,14 +218,13 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
     const results = RECORDINGS.map(({ result }) => result);
     const table =
       results.find((result) => result.on_date === onDate) ?? results[0]!;
-    const absent = [
-      "kind",
-      "invoice_number",
-      "counterparty_name",
-      "counterparty_country",
-      "issued_at",
-      "currency",
-    ].filter((field) => !bare(request[field]));
+    // What a new draft is judged against, as the recordings serve it.
+    const required = (RECORDINGS.find(
+      ({ result }) => result.verdict_scope === "whole_draft",
+    )?.result.required_fields ?? []) as string[];
+    const absent = required
+      .filter((field) => field !== "lines")
+      .filter((field) => !bare(request[field]));
     if (lines.length === 0) absent.push("lines");
     for (const line of lines)
       for (const field of ["description", "quantity", "unit_price", "iva_rate"])
@@ -261,6 +260,7 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
       },
       retention: { rate: null, amount: null, implied: null },
       findings: [],
+      required_fields: required,
       missing_fields: absent.length > 0 ? absent : ["unrecorded"],
       verdict: "incomplete",
       refusal_code: null,

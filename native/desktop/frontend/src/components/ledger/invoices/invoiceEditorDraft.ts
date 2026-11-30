@@ -7,10 +7,13 @@ export const nextLineKey = () => {
   return `line-${lineKeys}`;
 };
 
-/** Initializes a new draft, adopting a late served default without marking it dirty. */
-export function useInvoiceEditorDraft(defaultClass: string | null) {
+/** Initializes a new draft, adopting late served defaults without marking it dirty. */
+export function useInvoiceEditorDraft(
+  defaultClass: string | null,
+  defaultCurrency: string | null = null,
+) {
   const [draft, setDraft] = useState<InvoiceDraft>(() =>
-    emptyDraft(nextLineKey(), defaultClass),
+    emptyDraft(nextLineKey(), defaultClass, defaultCurrency),
   );
   const initialDraft = useRef(JSON.stringify(draft));
   // The vocabulary can arrive after the draft opened: the served default
@@ -28,6 +31,19 @@ export function useInvoiceEditorDraft(defaultClass: string | null) {
       invoiceClass: served,
     });
   }, [draft.invoiceClass, defaultClass]);
+  // The ledger's own currency, once served, fills a currency nobody typed in.
+  const currencyOffered = useRef(defaultCurrency !== null);
+  useEffect(() => {
+    if (currencyOffered.current || defaultCurrency === null) return;
+    currencyOffered.current = true;
+    const served = defaultCurrency;
+    setDraft((held) =>
+      held.currency === "" ? { ...held, currency: served } : held,
+    );
+    const asOpened: InvoiceDraft = JSON.parse(initialDraft.current);
+    if (asOpened.currency === "")
+      initialDraft.current = JSON.stringify({ ...asOpened, currency: served });
+  }, [defaultCurrency]);
 
   return {
     draft,

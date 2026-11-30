@@ -3992,9 +3992,6 @@ desktop:
         los totales y las líneas son fijos.
       invalid: 'No se ha añadido: el libro no la acepta por no ser válida.'
       invariant:
-        counterparty: Nombre de la contraparte
-        country: País de dos letras
-        line: Al menos una línea
         totals: Los totales cuadran
       iva: IVA
       keep_editing: Seguir editando
@@ -4092,6 +4089,15 @@ desktop:
       remove_note: Sale del catálogo. Los movimientos no cambian.
       remove_question: ¿Eliminar esta factura?
       removed: Factura {number} eliminada
+      requirement:
+        counterparty_country: País de dos letras
+        counterparty_name: Nombre de la contraparte
+        currency: Moneda
+        invoice_class: Clase de factura
+        invoice_number: Número de factura
+        issued_at: Fecha de emisión
+        kind: Emitida o recibida
+        lines: Al menos una línea completa
       retention: Retención, fuera del total
       retention_implied: El tipo da {amount}.
       review: Revisar

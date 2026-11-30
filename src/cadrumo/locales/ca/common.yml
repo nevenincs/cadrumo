@@ -3987,9 +3987,6 @@ desktop:
         totals i les línies són fixos.
       invalid: 'No s''ha afegit: el llibre no l''accepta perquè no és vàlida.'
       invariant:
-        counterparty: Nom de la contrapart
-        country: País de dues lletres
-        line: Almenys una línia
         totals: Els totals quadren
       iva: IVA
       keep_editing: Continua editant
@@ -4087,6 +4084,15 @@ desktop:
       remove_note: Surt del catàleg. Els moviments no canvien.
       remove_question: Vols eliminar aquesta factura?
       removed: Factura {number} eliminada
+      requirement:
+        counterparty_country: País de dues lletres
+        counterparty_name: Nom de la contrapart
+        currency: Moneda
+        invoice_class: Classe de factura
+        invoice_number: Número de factura
+        issued_at: Data d'emissió
+        kind: Emesa o rebuda
+        lines: Almenys una línia completa
       retention: Retenció, fora del total
       retention_implied: El tipus dona {amount}.
       review: Revisa

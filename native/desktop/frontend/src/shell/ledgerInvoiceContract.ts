@@ -346,7 +346,9 @@ export type InvoiceFiguresPreviewRequest = {
  * `refusal_code` keeps its meaning for every draft: a figure's code, or
  * `invalid_invoice` for a rule outside the figures. `rule_findings` names
  * those rules and their fields, on an incomplete draft as far as they can be
- * asked.
+ * asked. `required_fields` is every draft-level requirement the draft is
+ * judged against, in form order, and `missing_fields` those it does not meet
+ * yet.
  */
 export type InvoiceFiguresPreviewResult = {
   profile_id: string;
@@ -358,6 +360,7 @@ export type InvoiceFiguresPreviewResult = {
   totals: InvoiceFiguresPreviewTotals;
   retention: InvoiceFiguresPreviewRetention;
   findings: InvoiceFiguresPreviewFinding[];
+  required_fields: string[];
   missing_fields: string[];
   verdict: InvoiceFiguresPreviewVerdict;
   refusal_code: FigureFindingCode | "invalid_invoice" | null;

@@ -225,6 +225,8 @@ class InvoiceFiguresPreviewResult(BaseModel):
     ``refusal_code`` keeps its meaning for every draft: a figure's code, or
     ``invalid_invoice`` for a rule outside the figures. ``rule_findings`` names
     those rules and their fields, on an incomplete draft as far as they can be asked.
+    ``required_fields`` is every draft-level requirement the draft is judged
+    against, in form order, and ``missing_fields`` those it does not meet yet.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -238,6 +240,7 @@ class InvoiceFiguresPreviewResult(BaseModel):
     totals: InvoiceFiguresPreviewTotals
     retention: InvoiceFiguresPreviewRetention
     findings: tuple[InvoiceFiguresPreviewFinding, ...]
+    required_fields: tuple[str, ...]
     missing_fields: tuple[str, ...]
     verdict: InvoiceFiguresPreviewVerdict
     refusal_code: FigureFindingCode | Literal["invalid_invoice"] | None = None

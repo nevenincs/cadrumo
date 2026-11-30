@@ -3968,9 +3968,6 @@ desktop:
         az összegek és a tételsorok rögzítettek.
       invalid: 'Nem lett hozzáadva: a napló nem fogadta el érvényesnek.'
       invariant:
-        counterparty: Partner neve
-        country: Kétbetűs ország
-        line: Legalább egy tételsor
         totals: Az összegek egyeznek
       iva: IVA
       keep_editing: Szerkesztés folytatása
@@ -4067,6 +4064,15 @@ desktop:
       remove_note: Kikerül a katalógusból. A tételek nem változnak.
       remove_question: Törlöd ezt a számlát?
       removed: '{number} számla törölve'
+      requirement:
+        counterparty_country: Kétbetűs ország
+        counterparty_name: Partner neve
+        currency: Pénznem
+        invoice_class: Számla típusa
+        invoice_number: Számlaszám
+        issued_at: Kiállítás dátuma
+        kind: Kiállított vagy befogadott
+        lines: Legalább egy teljes tételsor
       retention: Retención, a végösszegen kívül
       retention_implied: A kulcs szerint {amount}.
       review: Áttekintés

@@ -195,30 +195,43 @@ def _line_figures(
     )
 
 
-def _correction_missing_fields(request: InvoiceFiguresPreviewRequest) -> tuple[str, ...]:
-    """A correction restates the facts its rules read; the stored record holds the rest."""
-    required: Mapping[str, object] = {
-        "kind": request.kind,
-        "issued_at": request.issued_at,
-        "invoice_class": request.invoice_class,
-    }
-    return tuple(name for name, value in required.items() if value is None)
+_LINES_REQUIREMENT = "lines"
+"""A new draft needs at least one line, each with its own required facts."""
 
 
-def _missing_fields(request: InvoiceFiguresPreviewRequest) -> tuple[str, ...]:
+def _required_facts(request: InvoiceFiguresPreviewRequest) -> Mapping[str, object]:
+    """The draft-level facts the draft must state, by field, with what it states.
+
+    A correction restates the facts its rules read; the stored record holds the rest.
+    """
     if request.stored is not None:
-        return _correction_missing_fields(request)
-    required: Mapping[str, object] = {
+        return {
+            "kind": request.kind,
+            "issued_at": request.issued_at,
+            "invoice_class": request.invoice_class,
+        }
+    return {
         "kind": request.kind,
-        "invoice_number": request.invoice_number,
         "counterparty_name": request.counterparty_name,
         "counterparty_country": request.counterparty_country,
+        "invoice_number": request.invoice_number,
         "issued_at": request.issued_at,
         "currency": request.currency,
     }
-    missing = [name for name, value in required.items() if value is None]
+
+
+def _required_fields(request: InvoiceFiguresPreviewRequest) -> tuple[str, ...]:
+    """Every requirement the draft is judged against, in form order: the one list a checklist shows."""
+    names = tuple(_required_facts(request))
+    return names if request.stored is not None else (*names, _LINES_REQUIREMENT)
+
+
+def _missing_fields(request: InvoiceFiguresPreviewRequest) -> tuple[str, ...]:
+    missing = [name for name, value in _required_facts(request).items() if value is None]
+    if request.stored is not None:
+        return tuple(missing)
     if not request.lines:
-        missing.append("lines")
+        missing.append(_LINES_REQUIREMENT)
     for line in request.lines:
         line_required: Mapping[str, object] = {
             "description": line.description,
@@ -482,6 +495,7 @@ def _preview_invoice_figures(
         totals=project_totals(invoice),
         retention=project_retention(invoice),
         findings=project_findings(request, lines, date_findings, invoice),
+        required_fields=_required_fields(request),
         missing_fields=missing,
         verdict=verdict_label(missing, verdict.invoice_id),
         refusal_code=verdict.refusal_code,

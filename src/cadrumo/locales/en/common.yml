@@ -3911,9 +3911,6 @@ desktop:
         are fixed.
       invalid: 'Not added: the ledger didn''t accept it as valid.'
       invariant:
-        counterparty: Counterparty name
-        country: Two-letter country
-        line: At least one line
         totals: Totals agree
       iva: IVA
       keep_editing: Keep editing
@@ -4010,6 +4007,15 @@ desktop:
       remove_note: It leaves the catalogue. Movements are not affected.
       remove_question: Remove this invoice?
       removed: Invoice {number} removed
+      requirement:
+        counterparty_country: Two-letter country
+        counterparty_name: Counterparty name
+        currency: Currency
+        invoice_class: Invoice class
+        invoice_number: Invoice number
+        issued_at: Issue date
+        kind: Issued or received
+        lines: At least one complete line
       retention: Withholding tax, outside the total
       retention_implied: The rate gives {amount}.
       review: Review

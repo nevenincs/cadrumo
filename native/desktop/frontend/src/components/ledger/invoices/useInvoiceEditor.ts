@@ -40,7 +40,10 @@ export function useInvoiceEditor({
       : null;
   // The stored invoice as it was opened: a write closes the editor.
   const [stored] = useState<CatalogueInvoiceSnapshot | null>(opened);
-  const draftState = useInvoiceEditorDraft(vocabulary.defaultClass);
+  const draftState = useInvoiceEditorDraft(
+    vocabulary.defaultClass,
+    vocabulary.defaultCurrency,
+  );
   const { draft, setDraft } = draftState;
   const [correction, setCorrection] = useState<CorrectionDraft | null>(() =>
     opened ? correctionOf(opened) : null,
