@@ -3971,6 +3971,8 @@ desktop:
         retention_rate: Tipo de retención
         series: Serie
         situacion: Situación del inmueble
+      figures_note: El libro calcula el subtotal y el IVA; rellénalos solo para indicar
+        lo que imprime el documento.
       figures_retry: Vuelve a intentarlo
       figures_unavailable: Cifras no disponibles. El libro no ha respondido y tu borrador
         se conserva.
@@ -4026,9 +4028,6 @@ desktop:
         unit_price: Precio unitario
       lines: Líneas
       lines_fixed: Fijas
-      lines_note: Punto para los decimales, hasta seis, sin separador de miles. El
-        libro calcula el subtotal y el IVA; rellénalos solo para indicar lo que imprime
-        el documento.
       linked: Movimientos vinculados
       linked_count: 'Movimientos vinculados: {count}'
       links_removable: Para quitar un vínculo, abre la sección Factura del movimiento;
@@ -5074,6 +5073,9 @@ desktop:
   modelo:
     band:
       label: Notas sobre el formulario
+      lead: 'Lo que indicas para la declaración entera, fuera de sus casillas: que
+        no hay importes pendientes y los importes de declaraciones anteriores que
+        aquí no constan.'
       resize: Cambiar el tamaño de las notas sobre el formulario
     box_notes:
       label: Lo que el cálculo ha anotado sobre esta casilla
@@ -5193,6 +5195,7 @@ desktop:
       intro: Si aquí no consta la declaración anterior de la que una casilla arrastra
         un importe, puedes indicar tú ese importe. Los importes indicados para las
         mismas declaraciones anteriores se retiran juntos.
+      no_entry: Esta casilla no admite ahora un importe escrito.
       title: Importes de declaraciones anteriores
     rename:
       name: Nombre

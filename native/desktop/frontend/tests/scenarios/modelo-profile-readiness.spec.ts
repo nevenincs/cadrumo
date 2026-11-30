@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import type { LedgerErrorDetail } from "../../src/shell/ledger";
 import { servedNextStep, servedRefusalWords } from "../../src/shell/ledger";
 import { label } from "../support/strings";
-import { profileSectionTitle } from "../support/profileFixture";
+import {
+  profileFieldLabel,
+  profileSectionTitle,
+} from "../support/profileFixture";
 import { MODELO_FIXTURES } from "../support/windowFixtures";
 
 // Creating a declaration for a profile the application will not file for. The
@@ -72,6 +75,49 @@ test("a creation refused for a profile fact opens where that fact is filled in",
   await expect(
     target.getByRole("dialog", {
       name: profileSectionTitle(section),
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("a declarations read refused for an unreadable profile value shows that field", async ({
+  page: target,
+}) => {
+  const detail = recorded("profile-unreadable");
+  const step = servedNextStep(detail);
+  expect(step?.kind).toBe("open_profile_field");
+  if (step?.kind !== "open_profile_field") return;
+
+  await open(target, "profile-unreadable");
+  await target.locator("[data-rail=declarations]").click();
+  const failed = declarations(target).locator(".declarations-failed");
+  // The application's sentence naming the field stands in for the generic
+  // read failure, and its door opens the field it names.
+  await expect(failed.getByRole("alert")).toHaveText(
+    servedRefusalWords(detail)!,
+  );
+  await expect(failed).not.toContainText(
+    label("desktop.declarations.read_failed"),
+  );
+  await expect(
+    failed.getByRole("button", {
+      name: label("desktop.declarations.retry"),
+      exact: true,
+    }),
+  ).toBeVisible();
+  await failed.getByRole("button", { name: step.words, exact: true }).click();
+
+  // The profile shows that detail, focused on its own row, where its edit
+  // is one action away.
+  await expect(profile(target)).toBeVisible();
+  const detailRow = profile(target).locator(`[data-nav="${step.path}"]`);
+  await expect(detailRow).toBeFocused();
+  await expect(detailRow).toBeInViewport();
+  await expect(
+    detailRow.getByRole("button", {
+      name: label("desktop.profile.edit_field", {
+        field: profileFieldLabel(step.path),
+      }),
       exact: true,
     }),
   ).toBeVisible();

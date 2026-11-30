@@ -9,6 +9,8 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.period import Period
+from ....domain.calculations.registry.applicability_labels import estimation_regime_incomplete_label
+from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.contribuyente.entity_type import EntityType
@@ -99,75 +101,44 @@ def _autonomo_without_declared_regime() -> TaxpayerProfile:
     )
 
 
-def test_calendar_autonomo_without_declared_regime_shows_range_intersecting_m130_quarters(
+def test_calendar_autonomo_without_declared_regime_holds_m130_and_m131_back_as_incomplete(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """Operator repro fix: an actividad-económica profile with no declared
-    estimation regime owes the four Modelo 130 quarterly pago-fraccionado
-    deadlines.
+    """An actividad-económica profile with no declared estimation regime owes neither pago fraccionado yet.
 
-    The profile was created with ``--irpf-income-categories
-    actividad_economica`` but no ``--irpf-estimation-regime`` (the regime
-    question is optional in the setup wizard), leaving
-    ``irpf_estimation_regime`` ``None``. Before the fix the applicability
-    rule resolved Modelo 130 to ``INCOMPLETE`` for an undeclared regime
-    and the calendar dropped every M130 row — the one deadline family this
-    autónomo owes was absent. Estimación directa is the LIRPF default
-    method (art. 16; RIRPF art. 32 makes módulos opt-in), so the four
-    quarterly windows must now appear with the registry-grounded close
-    dates.
+    Estimación objetiva applies to the activities its order lists unless the
+    taxpayer renounces it (LIRPF art. 31), so no method is the default and
+    the unstated regime decides neither Modelo 130 nor Modelo 131. Their
+    windows are held back as ``INCOMPLETE``, each naming the estimation
+    regime, rather than listed as owed or dropped in silence.
     """
 
     profile = _autonomo_without_declared_regime()
     assert profile.irpf_estimation_regime is None
-    # The range includes the closing 2025 4T filing window in January
-    # 2026 and all four filing-year 2026 quarterly windows.
     rng = OverviewCalendarRange(from_date=date(2026, 1, 1), to_date=date(2027, 2, 28))
-    cal = build_overview_calendar(profile, rng, operation=authority_operation, today=date(2026, 4, 1))
+    cal = build_overview_calendar(
+        profile, rng, operation=authority_operation, today=date(2026, 4, 1), show_suppressed=True
+    )
 
     assert cal.taxpayer_model_declared is True
-    m130_entries = sorted(
-        (entry for entry in cal.entries if entry.modelo == "130"),
-        key=lambda entry: entry.closes_on,
-    )
-    # Every M130 filing window intersecting the calendar range is present.
-    assert len(m130_entries) == 5, [(e.period.filing_year, e.period.registry_token, e.closes_on) for e in m130_entries]
-    # The close dates are the registry deadline windows — never hand-invented.
-    # (M130 deadline_windows: 2025 4T closes in January 2026; filing-year
-    # 2026 contributes its 1T/2T/3T/4T windows.)
-    assert [(entry.period.filing_year, entry.period.registry_token) for entry in m130_entries] == [
-        (2025, "4T"),
-        (2026, "1T"),
-        (2026, "2T"),
-        (2026, "3T"),
-        (2026, "4T"),
-    ]
-    assert [entry.closes_on for entry in m130_entries] == [
-        date(2026, 1, 30),
-        date(2026, 4, 20),
-        date(2026, 7, 20),
-        date(2026, 10, 20),
-        date(2027, 2, 1),
-    ]
-    # The business-day-adjusted close is never earlier than the legal close.
-    for entry in m130_entries:
-        assert entry.adjusted_closes_on >= entry.closes_on
-    # Modelo 131 (estimación objetiva) must NOT appear — directa and
-    # objetiva are mutually exclusive on the regime, and the undeclared
-    # regime resolves to directa.
-    assert "131" not in {entry.modelo for entry in cal.entries}
+    assert not {"130", "131"} & {entry.modelo for entry in cal.entries}
+    held_back = [entry for entry in cal.suppressed_entries if entry.modelo == "130"]
+    assert held_back, "Modelo 130 vanished instead of being held back"
+    regime = estimation_regime_incomplete_label()
+    for entry in held_back:
+        assert entry.verdict is ApplicabilityVerdict.INCOMPLETE
+        assert regime in entry.reason
 
 
 def test_calendar_pure_landlord_without_regime_owes_no_m130(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """The directa default must not over-include a non-owing profile.
+    """A profile with no economic activity owes no Modelo 130, whatever its regime answer.
 
     A pure landlord (rendimientos del capital inmobiliario only, no
     actividad económica) and likewise a salaried-only / pensioner profile
-    declare no economic activity, so the regime-default fallback never
-    fires for Modelo 130: it stays excluded from the calendar. The fix
-    adds M130 only for profiles that genuinely owe it.
+    declare no economic activity, so the income-category gate excludes
+    Modelo 130 before the estimation regime is read.
     """
 
     rng = OverviewCalendarRange(from_date=date(2026, 1, 1), to_date=date(2027, 2, 28))

@@ -12,6 +12,9 @@ export type ProfileField = {
   /** The country codes offered; any code of the shape stays allowed. */
   country_options?: string[];
   choices: { value: string; label: string }[];
+  /** Whether the field holds several of its choices, stored as their values
+   * joined by commas. */
+  multiple?: boolean;
   help: string[] | null;
   about: string;
   row_index: string | null;
@@ -166,6 +169,15 @@ function failure(error: unknown): ProfileFailure {
     ? code
     : "unavailable";
 }
+/** The sentence the application served for a refused save, as served. */
+function refusalWords(error: unknown): string | null {
+  const words = (error as { refusal_words?: unknown } | null)?.refusal_words;
+  return typeof words === "string" &&
+    words.trim() !== "" &&
+    [...words].length <= 2048
+    ? words
+    : null;
+}
 /** Codes after which a credential save is known not to have happened. */
 const SETTLED_CREDENTIAL_FAILURES = [
   "invalid",
@@ -192,6 +204,9 @@ type State = {
   loading: boolean;
   saving: boolean;
   error: ProfileFailure | null;
+  /** Why the application refused the last save, in its words, while
+   * `error` is `refused`. */
+  refusal_words: string | null;
   saved: boolean;
 };
 const EMPTY: State = {
@@ -199,6 +214,7 @@ const EMPTY: State = {
   loading: true,
   saving: false,
   error: null,
+  refusal_words: null,
   saved: false,
 };
 
@@ -365,7 +381,12 @@ export function useUserProfile(
           return false;
         }
         saving = true;
-        update({ saving: true, error: null, saved: false });
+        update({
+          saving: true,
+          error: null,
+          refusal_words: null,
+          saved: false,
+        });
         let committed = false;
         try {
           // Reserve the save before waiting, so observation pushes cannot
@@ -394,7 +415,11 @@ export function useUserProfile(
         } catch (error) {
           const code = failure(error);
           committed = code === "saved_unread";
-          update({ error: code, saved: committed });
+          update({
+            error: code,
+            refusal_words: code === "refused" ? refusalWords(error) : null,
+            saved: committed,
+          });
         } finally {
           try {
             if (committed || again || state.error === "conflict") {
@@ -469,6 +494,13 @@ export function useUserProfile(
 
 export const profileText = (value: string) =>
   value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+const choiceLabel = (field: ProfileField, value: string | null) =>
+  field.choices.find((choice) => choice.value === value)?.label ?? value;
+/** What the field states, in the words of its choices where it has them. */
 export const fieldValue = (field: ProfileField) =>
-  field.choices.find((choice) => choice.value === field.value)?.label ??
-  field.value;
+  field.multiple && field.value
+    ? field.value
+        .split(",")
+        .map((token) => choiceLabel(field, token.trim()))
+        .join(", ")
+    : choiceLabel(field, field.value);

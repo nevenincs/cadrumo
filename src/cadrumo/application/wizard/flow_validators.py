@@ -24,6 +24,7 @@ from pydantic import ValidationError
 
 from ...core.flows import REPEATING_INSTANCE_SEPARATOR
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
+from ...domain.user_profile.errors import ProfileFactUnreadableError
 from ..flows.definition import FlowDefinition, iter_flow_pages
 from ..flows.validators import ValidationVerdict, register_cross_field_validator
 from ..user_profile.projections import projection_for_taxpayer
@@ -121,6 +122,12 @@ def _verdicts_for_answers(
         projection_for_taxpayer(mapping)
     except ValidationError as error:
         return _verdicts_from_validation_error(error)
+    except ProfileFactUnreadableError as error:
+        # A refused field arrives already named, never with the validator's prose.
+        return tuple(
+            ValidationVerdict.failed(_FALLBACK_MESSAGE_KEY, check=_GENERIC_CHECK, fields=[refusal.answer_field])
+            for refusal in error.refusals
+        )
     return (ValidationVerdict.passed(),)
 
 

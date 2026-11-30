@@ -36,6 +36,7 @@ from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.form_codes import resolve_form_codes
 from ...domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ...domain.modelos.errors import ModeloError
+from ...domain.user_profile.errors import ProfileFactUnreadableError
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -162,7 +163,7 @@ def modelo_work_create_applicability_refusal(
 
     try:
         profile = projection_for_taxpayer(record or {}, schema=operation.profile_schema())
-    except ValidationError:
+    except (ProfileFactUnreadableError, ValidationError):
         return None
     applicability = derive_modelo_applicability(
         profile,

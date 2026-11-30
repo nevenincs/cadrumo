@@ -2034,6 +2034,11 @@ application:
           lehet. Az?
         what_to_do: Ha igen, vedd fel az eszközt, mert értékcsökkenésen keresztül
           vonható le, majd számolj újra. Ha fogyóeszköz, hagyd a tételt változatlanul.
+      ledger_rows_outside_period:
+        what: A nyilvántartásod néhány tételének dátuma kívül esik a bevallás időszakán,
+          ezért nem számítanak bele.
+        what_to_do: Ha a dátumok helyesek, nincs teendőd. Ha valamelyik hibás, javítsd
+          ki a nyilvántartásodban, majd számolj újra.
       m193_settled_row_amounts_unresolved_authority:
         what: Egy későbbi évben teljesített kifizetés tételének egyes összegeit nem
           erősíti meg hivatalos forrás.
@@ -2373,6 +2378,8 @@ application:
         olyan tételt jelöl meg, amely nem egyezik velük.
       inventory_purchase_ledger_row_unstated: A(z) {year}. évi készlet {count} vásárlása
         nem mondja meg, melyik tétel rögzíti őket.
+      ledger_rows_outside_period: 'Az időszakon kívüli dátumú tételek: {count}, {start}
+        és {end} között. Nem számítanak bele ebbe a bevallásba.'
       m347_provincia_unrecorded: 'Tartománykód nélküli partnerek: {parties}.'
       m347_provincia_unstated: Hiányzik {party} adóügyi lakcímének tartománya.
       m349_operation_unclassified: A(z) {invoice} számla ({party}) nem tünteti fel,
@@ -4264,6 +4271,10 @@ application:
         movement: 'A(z) %{period} kiszámítása előtt nézd át a(z) %{movement_date}
           tételt („%{movement_description}”, %{movement_amount}): %{need}.'
         period: 'A(z) %{period} kiszámítása előtt: %{need}.'
+      modelo_390_hold:
+        period_open: A bevallás időszaka (%{period}) még nem zárult le. A Modelo 390-re
+          vonatkozó szakaszt %{date} naptól erősítheted meg, és akkortól számíthatod
+          ki a bevallást.
       next_step:
         calculate_work: 'Számítsd ki: %{modelo}, %{period}'
         create_work: 'Hozd létre: %{modelo}, %{period}'
@@ -5065,6 +5076,13 @@ application:
         tartalmaz, de %{count} lett megadva.
       descendant_value_invalid: A(z) %{row}. leszármazott olyan értéket ad meg, amelyet
         a bevallás nem fogad el; ellenőrizd a dátumait, összegeit és az igen-nem válaszait.
+      field_value_invalid: A(z) %{field} mező nem fogadja el ezt az értéket. Semmi
+        sem lett mentve.
+      field_value_outside_choices: 'A(z) %{field} mező csak ezeket az értékeket fogadja
+        el: %{choices}. Semmi sem lett mentve.'
+      field_value_tax_id_invalid: 'A(z) %{field} mező nem tartalmaz érvényes NIF-et,
+        NIE-t vagy CIF-et: ellenőrizd a formátumát és az ellenőrző betűjét. Semmi
+        sem lett mentve.'
       iae_row_invalid: 'A(z) „%{leaf}” adat érvénytelen, vagy ellentmond a sor más
         adatainak; semmi nem került mentésre. Javítsd, és ismételd meg: «%{door}».'
       iae_row_reference_missing: 'A(z) „%{leaf}” a(z) „%{section}” %{row}. sorára
@@ -5196,6 +5214,8 @@ application:
           label: Az anya társadalombiztosítási járulékai a gyermek születése után
             (euró)
       incomplete: '{stated} megadva, {recorded} rögzítve'
+    next_step:
+      correct_profile_field: 'Javítsd: %{field}'
     notices:
       censo_divergences_open: '{count} profil- vagy tanúsítványadat továbbra is eltér
         a Certificado de Situación Censal tanúsítványtól és megoldatlan: {axes}.'

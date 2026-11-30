@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -94,47 +95,69 @@ class M303Exonerado390ApplicabilityAttestationAdmission(BaseModel):
         return _filing_evidence_reference(self.attachment_id, self.sha256)
 
 
-def admit_m303_exonerado_390_applicability_attestation(
+@dataclass(frozen=True, slots=True)
+class PreparedM303Exonerado390ApplicabilityAttestation:
+    """An attestation every admission check has passed, not yet written to custody."""
+
+    bucket_id: str
+    request: M303Exonerado390ApplicabilityAttestationRequest
+    attestation: M303Exonerado390ApplicabilityAttestation
+    captured_at: datetime
+
+
+def prepare_m303_exonerado_390_applicability_attestation(
     *,
     bucket_id: str,
     request: M303Exonerado390ApplicabilityAttestationRequest,
-    actor: str,
     operation: PinnedAuthorityOperation,
-    store: AttachmentStoreProtocol,
     profile: ModeloWorkProfile | None = None,
     clock: Callable[[], datetime] = now,
-) -> M303Exonerado390ApplicabilityAttestationAdmission:
-    """Admit one canonical ordinary-M303 assertion into encrypted attachment custody."""
+) -> PreparedM303Exonerado390ApplicabilityAttestation:
+    """Run every admission check of one ordinary-M303 assertion without touching custody.
+
+    Every refusal of the request is raised here, so a caller can settle it as
+    having written nothing before it enters the custody write.
+    """
     _require_ordinary_not_applicable_request(request, operation=operation)
     profile = _current_profile(bucket_id=bucket_id, operation=operation, profile=profile)
     captured_at = validate_utc_aware(clock())
-    if not _observation_timing_holds(
-        observed_at=request.observed_at,
-        captured_at=captured_at,
-        period=request.period,
-        current_at=captured_at,
+    if not modelo_390_attestation_observable_at(
+        observed_at=request.observed_at, captured_at=captured_at, period=request.period
     ):
         raise period_attestation_unadmissible(PeriodAttestationRefusal.OBSERVATION_TIMING, request.period)
-    attestation = M303Exonerado390ApplicabilityAttestation(
-        schema_version=1,
-        role="m303_exonerado_390_applicability",
-        asserted_value=request.asserted_value,
-        filing_year=request.filing_year,
-        period=request.period,
-        observed_at=request.observed_at,
-        profile_witness=M303Exonerado390ApplicabilityProfileWitness.from_profile_record(profile.record),
+    return PreparedM303Exonerado390ApplicabilityAttestation(
+        bucket_id=bucket_id,
+        request=request,
+        attestation=M303Exonerado390ApplicabilityAttestation(
+            schema_version=1,
+            role="m303_exonerado_390_applicability",
+            asserted_value=request.asserted_value,
+            filing_year=request.filing_year,
+            period=request.period,
+            observed_at=request.observed_at,
+            profile_witness=M303Exonerado390ApplicabilityProfileWitness.from_profile_record(profile.record),
+        ),
+        captured_at=captured_at,
     )
-    payload = attestation.canonical_json_bytes()
+
+
+def record_m303_exonerado_390_applicability_attestation(
+    prepared: PreparedM303Exonerado390ApplicabilityAttestation,
+    *,
+    actor: str,
+    store: AttachmentStoreProtocol,
+) -> M303Exonerado390ApplicabilityAttestationAdmission:
+    """Write one prepared assertion into encrypted attachment custody."""
     attachment = add_attachment(
         store,
-        content=AttachmentBytesContent(data=payload),
+        content=AttachmentBytesContent(data=prepared.attestation.canonical_json_bytes()),
         request=AttachmentIngestionRequest(
             kind=AttachmentKind.M303_EXONERADO_390_APPLICABILITY_ATTESTATION,
             source=AttachmentSource.INLINE,
-            source_reference=_attestation_source_reference(request),
+            source_reference=_attestation_source_reference(prepared.request),
             mime_type=_ATTESTATION_MIME_TYPE,
-            captured_at=captured_at,
-            bucket_id=bucket_id,
+            captured_at=prepared.captured_at,
+            bucket_id=prepared.bucket_id,
             captured_by=actor,
             source_command=_ATTESTATION_SOURCE_COMMAND,
         ),
@@ -260,14 +283,21 @@ def _require_ordinary_coordinate(*, filing_year: int, period: Period, operation:
         raise period_attestation_unadmissible(PeriodAttestationRefusal.COORDINATE_UNSUPPORTED, period)
 
 
-def _observation_timing_holds(
+def modelo_390_attestation_observable_at(
     *,
     observed_at: datetime,
     captured_at: datetime,
     period: Period,
-    current_at: datetime,
+    current_at: datetime | None = None,
 ) -> bool:
-    return not (observed_at > current_at or observed_at > captured_at or observed_at.date() < period.end_date)
+    """Return whether an observation at ``observed_at`` may attest ``period``'s Modelo 390 answer.
+
+    The observation may not be future-dated, after its capture, or before the
+    covered period closes. A read asking whether the answer can be given now
+    passes the same instant as all three.
+    """
+    current = captured_at if current_at is None else current_at
+    return not (observed_at > current or observed_at > captured_at or observed_at.date() < period.end_date)
 
 
 def _require_observation_timing(
@@ -277,7 +307,7 @@ def _require_observation_timing(
     period: Period,
     current_at: datetime,
 ) -> None:
-    if not _observation_timing_holds(
+    if not modelo_390_attestation_observable_at(
         observed_at=observed_at, captured_at=captured_at, period=period, current_at=current_at
     ):
         raise period_attestation_unadmissible(PeriodAttestationRefusal.STORED_OBSERVATION_TIMING, period)
@@ -356,9 +386,12 @@ def _require_no_conflicting_attestation(
 __all__ = [
     "M303Exonerado390ApplicabilityAttestationAdmission",
     "M303Exonerado390ApplicabilityAttestationRequest",
-    "admit_m303_exonerado_390_applicability_attestation",
+    "PreparedM303Exonerado390ApplicabilityAttestation",
     "m303_exonerado_390_filing_evidence_reference",
+    "modelo_390_attestation_observable_at",
     "modelo_390_question_asked",
+    "prepare_m303_exonerado_390_applicability_attestation",
+    "record_m303_exonerado_390_applicability_attestation",
     "require_modelo_390_question_in_period",
     "resolve_m303_exonerado_390_not_applicable_attestation",
 ]

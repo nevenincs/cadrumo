@@ -438,6 +438,26 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.fact_reading.ProfileFieldValueRefusedError",
+        ErrorCode(
+            code="REFUSED_PROFILE_FIELD_VALUE",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_field_value",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.user_profile.fact_reading.ProfileFactUnreadableFieldError",
+        ErrorCode(
+            code="REFUSED_PROFILE_FACT_UNREADABLE_FIELD",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_fact_unreadable",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.censo_errors.CensoSyncError",
         ErrorCode(
             code="FAIL_CENSO_SYNC",

@@ -42,7 +42,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from ...core.casilla_id import CasillaId
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -51,7 +51,12 @@ from ...domain.calculations.registry.iva_compensation_annual_partition_bindings 
     M303_COMPENSATION_PENDING_PRIOR_CASILLA,
 )
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
-from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
+from ...domain.iva_compensation.reconciliation import (
+    DEFAULT_MAX_WALLET_AGE_DAYS,
+    IvaCompensationOverride,
+    IvaCompensationReconciliationDecision,
+    is_wallet_stale,
+)
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
@@ -69,16 +74,104 @@ from .iva_wallet_decision_authority import (
     non_blocking_concrete_zero_authority_decision,
     persisted_decision_for_calculation,
     reconcile_local_iva_compensation,
+    record_taxpayer_override_decision,
     registry_snapshot_for_work_unit,
     require_first_period_zero_decision_grounded,
     save_iva_compensation_decision,
 )
 from .iva_wallet_prior_period import PriorModeloCalculations
 from .iva_wallet_refusal import blocked_iva_wallet_refusal, iva_wallet_door, raise_iva_wallet_precondition
-from .iva_wallet_values import revision_iva_compensation_amount
+from .iva_wallet_values import revision_iva_compensation_amount, taxpayer_nif_from_path_values
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
+
+#: Names a ``taxpayer_override`` decision the filer's statement of the carry on one declaration recorded; the
+#: declaration's work unit id follows it. A decision so named stands only while that statement does.
+STATED_CARRY_LOCATOR_PREFIX: Final[str] = "modelo-work-stated-carry:"
+
+#: The decision's recorded explanation: locale-neutral, since it is stored, and free of the filer's figures.
+_STATED_CARRY_EXPLANATION: Final[str] = (
+    "Stated by the filer on the declaration for an earlier Modelo 303 period the application does not hold."
+)
+
+
+def _stated_carry_locator(work_unit: WorkUnit) -> str:
+    return f"{STATED_CARRY_LOCATOR_PREFIX}{work_unit.work_unit_id}"
+
+
+def decision_rests_on_stated_carry(decision: IvaCompensationReconciliationDecision) -> bool:
+    """Whether ``decision`` is the override a filer's statement of the carry on a declaration recorded."""
+    if decision.selected_authority != "taxpayer_override":
+        return False
+    return any(
+        source.source_kind == "taxpayer_override" and source.source_locator.startswith(STATED_CARRY_LOCATOR_PREFIX)
+        for source in decision.authority_sources
+    )
+
+
+def _fresh_wallet_decides(decision: IvaCompensationReconciliationDecision | None, evaluated_at: datetime) -> bool:
+    return (
+        decision is not None
+        and not decision.blocked
+        and decision.selected_authority == "aeat_wallet"
+        and decision.wallet_captured_at is not None
+        and not is_wallet_stale(decision.wallet_captured_at, evaluated_at, DEFAULT_MAX_WALLET_AGE_DAYS)
+    )
+
+
+def record_stated_prior_compensation(
+    work_unit: WorkUnit,
+    *,
+    snapshot: RegistrySnapshot,
+    operation: PinnedAuthorityOperation,
+    amount: Decimal,
+    repository: IvaWalletDecisionRepositoryProtocol,
+    observation_repository: CalculationObservationRepositoryProtocol,
+    history_repository: IvaCompensationHistoryRepositoryProtocol,
+    profile_values: Mapping[str, str] | None,
+    evaluated_at: datetime,
+) -> IvaCompensationReconciliationDecision | None:
+    """Record the carry the filer stated on a Modelo 303 for an earlier period the application does not hold.
+
+    The statement is the taxpayer's explicit word on the period's prior
+    compensation, so it becomes the period's ``taxpayer_override`` decision
+    through the one override recorder, exactly as the wallet's own override
+    entry does; the calculation, verification and export gates then replay it
+    like any other authority. A fresh AEAT wallet decides the period instead and
+    nothing is recorded, so a statement never overrules it. A decision already
+    recording the same statement is reused. Returns the decision, or ``None``
+    when none is recorded.
+
+    ``snapshot`` is the :class:`RegistrySnapshot` of the carrying period.
+    """
+    if work_unit.modelo != form_for_role("iva.periodic"):
+        return None
+    taxpayer_nif = taxpayer_nif_from_path_values(profile_values)
+    if taxpayer_nif is None:
+        return None
+    existing = repository.load_decision(taxpayer_nif, work_unit.period)
+    if _fresh_wallet_decides(existing, evaluated_at):
+        return None
+    if existing is not None and decision_rests_on_stated_carry(existing) and existing.selected_amount == amount:
+        return existing
+    override = IvaCompensationOverride(
+        amount=amount,
+        operator_explanation=_STATED_CARRY_EXPLANATION,
+        evidence_locator=_stated_carry_locator(work_unit),
+        recorded_at=evaluated_at,
+    )
+    with iva_wallet_door(work_unit.work_unit_id):
+        return record_taxpayer_override_decision(
+            snapshot,
+            taxpayer_nif=taxpayer_nif,
+            override=override,
+            observation_repository=observation_repository,
+            decision_repository=repository,
+            history_repository=history_repository,
+            operation=operation,
+        )
 
 
 def _resolve_caller_supplied_prior_compensation(
@@ -223,7 +316,9 @@ def resolve_iva_compensation_decision_for_calculation(
         persist_blocked=False,
         prior_calculations=prior_calculations,
     )
-    if persisted is not None:
+    # A carry the filer stated on the declaration stands only while the
+    # declaration states it: once withdrawn, the period's authority is derived again.
+    if persisted is not None and not (supplied_decision is None and decision_rests_on_stated_carry(persisted)):
         return persisted
     supplied_amounts = _supplied_prior_compensation_amounts(
         binding_values=binding_values,

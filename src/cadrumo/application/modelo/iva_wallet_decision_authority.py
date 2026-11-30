@@ -27,6 +27,7 @@ from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.iva_compensation.reconciliation import (
     IvaCompensationDecisionReason,
+    IvaCompensationOverride,
     IvaCompensationReconciliationDecision,
     IvaCompensationWalletObservationProtocol,
 )
@@ -531,3 +532,45 @@ def reconcile_local_iva_compensation(
     if persist and not decision.blocked:
         save_iva_compensation_decision(decision, repository=repository)
     return decision
+
+
+def record_taxpayer_override_decision(
+    snapshot: RegistrySnapshot,
+    *,
+    taxpayer_nif: str,
+    override: IvaCompensationOverride,
+    observation_repository: CalculationObservationRepositoryProtocol,
+    decision_repository: IvaWalletDecisionRepositoryProtocol,
+    history_repository: IvaCompensationHistoryRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+) -> IvaCompensationReconciliationDecision:
+    """Reconcile and persist the period's carry on the taxpayer's own statement of it.
+
+    This is the one recorder of a ``taxpayer_override`` decision: the wallet's
+    override entry and a carry the filer states on the declaration both reach
+    the decision repository through it, so the calculation, verification and
+    export gates replay one authority record per period. ``snapshot`` is the
+    :class:`RegistrySnapshot` of the carrying period.
+    """
+    from ..calculations.binding_prefill import extract_modelo_303_local_iva_compensation_recurrence
+    from ..calculations.iva_wallet_reconciliation import reconcile_modelo_303_iva_compensation
+
+    local_recurrence, prefill_report = extract_modelo_303_local_iva_compensation_recurrence(
+        snapshot,
+        repository=observation_repository,
+        iva_history_repository=history_repository,
+        operation=operation,
+    )
+    report = reconcile_modelo_303_iva_compensation(
+        snapshot,
+        taxpayer_nif=taxpayer_nif,
+        wallet=None,
+        repository=observation_repository,
+        decision_repository=decision_repository,
+        override=override,
+        local_recurrence=local_recurrence,
+        prefill_report=prefill_report,
+        persist=True,
+        operation=operation,
+    )
+    return report.decision

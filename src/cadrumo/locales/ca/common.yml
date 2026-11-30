@@ -3966,6 +3966,8 @@ desktop:
         retention_rate: Tipus de retenció
         series: Sèrie
         situacion: Situació de l'immoble
+      figures_note: El llibre calcula el subtotal i l'IVA; omple'ls només per indicar
+        el que imprimeix el document.
       figures_retry: Torna-ho a provar
       figures_unavailable: Xifres no disponibles. El llibre no ha respost i el teu
         esborrany es conserva.
@@ -4021,9 +4023,6 @@ desktop:
         unit_price: Preu unitari
       lines: Línies
       lines_fixed: Fixes
-      lines_note: Punt per als decimals, fins a sis, sense separador de milers. El
-        llibre calcula el subtotal i l'IVA; omple'ls només per indicar el que imprimeix
-        el document.
       linked: Moviments vinculats
       linked_count: 'Moviments vinculats: {count}'
       links_removable: Per treure un vincle, obre la secció Factura del moviment;
@@ -5067,6 +5066,9 @@ desktop:
   modelo:
     band:
       label: Notes sobre el formulari
+      lead: 'El que indiques per a la declaració sencera, fora de les caselles: que
+        no hi ha imports pendents i els imports de declaracions anteriors que aquí
+        no consten.'
       resize: Canvia la mida de les notes sobre el formulari
     box_notes:
       label: El que el càlcul ha anotat sobre aquesta casella
@@ -5185,6 +5187,7 @@ desktop:
       intro: Si aquí no consta la declaració anterior de la qual una casella arrossega
         un import, pots indicar tu mateix aquest import. Els imports indicats per
         a les mateixes declaracions anteriors es retiren junts.
+      no_entry: Aquesta casella ara no admet un import escrit.
       title: Imports de declaracions anteriors
     rename:
       name: Nom

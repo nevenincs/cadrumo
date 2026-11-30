@@ -148,6 +148,61 @@ def validate_profile_patch(
     )
 
 
+_TAX_ID_REFUSALS: frozenset[str] = frozenset({"invalid_tax_id"})
+_CHOICE_REFUSALS: frozenset[str] = frozenset({"select_unknown", "checkbox_unknown"})
+
+
+def validate_profile_field_answer(flow: WizardFlow, *, path: str, value: str) -> str:
+    """Judge one profile field's value by the question that asks it, and return its canonical form.
+
+    A field the setup flow asks is judged by that question's own validator,
+    whichever surface supplies it: a NIF by its check character, a closed set
+    by its declared answers. A field no question asks, a dated election and a
+    blank value (a clear) pass unchanged to the write door's schema judgement.
+
+    Raises:
+        ProfileFieldValueRefusedError: The question refuses the value; the
+            refusal names the field and why, never the value.
+    """
+    from ...core.i18n.render import tr
+    from ...domain.user_profile.labels import profile_field_label_key
+    from ..user_profile.fact_reading import ProfileFieldValueRefusalKind, ProfileFieldValueRefusedError
+    from .errors import WizardValidationError
+    from .widgets import validate_widget_answer
+
+    if not value.strip():
+        return value
+    question = next(
+        (
+            question
+            for section in flow.sections
+            for question in section.questions
+            if question.profile_key == path and question.id not in ELECTION_QUESTION_IDS
+        ),
+        None,
+    )
+    if question is None:
+        return value
+    try:
+        return validate_widget_answer(question, value)
+    except WizardValidationError as error:
+        reason = str(error.args[0]).removeprefix("wizard.errors.") if error.args else ""
+        kind = (
+            ProfileFieldValueRefusalKind.TAX_ID
+            if reason in _TAX_ID_REFUSALS
+            else ProfileFieldValueRefusalKind.CHOICE
+            if reason in _CHOICE_REFUSALS
+            else ProfileFieldValueRefusalKind.VALUE
+        )
+        section_key, _, field_key = path.partition(".")
+        raise ProfileFieldValueRefusedError(
+            path=path,
+            field_label=tr(profile_field_label_key(section_key, field_key)),
+            kind=kind,
+            choices=", ".join(tr(str(choice.label)) for choice in question.choices),
+        ) from None
+
+
 def apply_profile_patch(
     *,
     flow: WizardFlow,
@@ -200,5 +255,6 @@ __all__ = [
     "missing_filing_baseline_flag_groups_for_flow",
     "refuse_foral_ccaa",
     "require_filing_baseline",
+    "validate_profile_field_answer",
     "validate_profile_patch",
 ]

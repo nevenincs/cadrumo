@@ -477,7 +477,7 @@ export function NewInvoice({
           }
         />
         <p className="text-xs text-muted-foreground">
-          {t("desktop.ledger.invoices.lines_note")}
+          {t("desktop.ledger.invoices.figures_note")}
         </p>
       </EditorSection>
 

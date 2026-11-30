@@ -35,6 +35,9 @@ pub struct Field {
     #[serde(default)]
     country_options: Vec<String>,
     choices: Vec<Choice>,
+    /// Whether the field holds several of its choices, joined by commas.
+    #[serde(default)]
+    multiple: bool,
     help: Option<Vec<String>>,
     about: String,
     #[serde(default)]
@@ -440,6 +443,7 @@ mod tests {
             "field_type": "code",
             "country_options": ["ES", "PT"],
             "choices": [],
+            "multiple": true,
             "help": null,
             "about": "",
             "ejercicio_answer": {
@@ -454,10 +458,12 @@ mod tests {
         let mut bare = served;
         bare.as_object_mut().unwrap().remove("country_options");
         bare.as_object_mut().unwrap().remove("ejercicio_answer");
+        bare.as_object_mut().unwrap().remove("multiple");
         let field: Field = serde_json::from_value(bare).unwrap();
         let held = serde_json::to_value(&field).unwrap();
         assert_eq!(held["country_options"], json!([]));
         assert_eq!(held["ejercicio_answer"], Value::Null);
+        assert_eq!(held["multiple"], false);
     }
     #[test]
     fn only_complete_pinned_streams_are_released() {

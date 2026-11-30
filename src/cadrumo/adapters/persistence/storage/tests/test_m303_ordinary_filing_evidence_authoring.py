@@ -24,7 +24,8 @@ from cadrumo.application.modelo.action_errors import (
 )
 from cadrumo.application.modelo.m303_exonerado_390_applicability_attestation import (
     M303Exonerado390ApplicabilityAttestationRequest,
-    admit_m303_exonerado_390_applicability_attestation,
+    prepare_m303_exonerado_390_applicability_attestation,
+    record_m303_exonerado_390_applicability_attestation,
 )
 from cadrumo.application.modelo.m303_ordinary_filing_evidence_authoring import (
     OrdinaryM303FilingEvidenceRequest,
@@ -75,18 +76,20 @@ def _attestation_reference(
 ) -> FilingEvidenceReference:
     """Admit the operator's not-applicable answer on the day the period closes."""
     observed_at = datetime.combine(period.end_date, time(12), tzinfo=UTC)
-    return admit_m303_exonerado_390_applicability_attestation(
-        bucket_id=_BUCKET_ID,
-        request=M303Exonerado390ApplicabilityAttestationRequest(
-            filing_year=period.filing_year,
-            period=period,
-            asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
-            observed_at=observed_at,
+    return record_m303_exonerado_390_applicability_attestation(
+        prepare_m303_exonerado_390_applicability_attestation(
+            bucket_id=_BUCKET_ID,
+            request=M303Exonerado390ApplicabilityAttestationRequest(
+                filing_year=period.filing_year,
+                period=period,
+                asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
+                observed_at=observed_at,
+            ),
+            operation=operation,
+            clock=lambda: observed_at + timedelta(days=1),
         ),
         actor="operator:test",
-        operation=operation,
         store=store,
-        clock=lambda: observed_at + timedelta(days=1),
     ).filing_evidence_reference()
 
 

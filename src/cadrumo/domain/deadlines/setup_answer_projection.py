@@ -12,6 +12,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from pydantic import ValidationError
+
+from ...core.i18n.render import tr
+from ...core.identity.documents import IdentityError
+from ...core.type_guards import is_object_mapping
+from ..user_profile.errors import ProfileFactReadingKind, ProfileFactReadingRefusal, ProfileFactUnreadableError
+from ..user_profile.labels import profile_field_label_key
 from ..user_profile.setup_answers import SetupAnswers
 
 
@@ -62,11 +69,60 @@ def project_setup_answers(values: Mapping[str, str]) -> SetupAnswers:
         if raw is None:
             continue
         typed[field] = (raw == "true" if raw else "") if spec.answer_type is bool else raw
-    return SetupAnswers.model_validate(typed)
+    try:
+        return SetupAnswers.model_validate(typed)
+    except ValidationError as error:
+        raise unreadable_profile_facts(error) from None
+
+
+def _reading_kind(entry: Mapping[str, object]) -> ProfileFactReadingKind:
+    """Classify one refused answer by the registered failure its validator raised."""
+    context = entry.get("ctx")
+    cause = context.get("error") if is_object_mapping(context) else None
+    registered = cause.__cause__ if isinstance(cause, BaseException) else None
+    return ProfileFactReadingKind.TAX_ID if isinstance(registered, IdentityError) else ProfileFactReadingKind.VALUE
+
+
+def profile_fact_reading_refusals(error: ValidationError) -> tuple[ProfileFactReadingRefusal, ...]:
+    """Name each fact a typed reading refused by its schema path, never by its value.
+
+    A refused answer field is joined to the profile path the registry declares
+    for it, so a model whose fields share the setup answers' names (the
+    taxpayer profile among them) names the same facts. A refusal that names no
+    declared field, such as a cross-field rule, contributes nothing.
+    """
+    fields = setup_answer_fields()
+    refusals: dict[str, ProfileFactReadingRefusal] = {}
+    for entry in error.errors():
+        location = entry.get("loc", ())
+        spec = fields.get(str(location[0])) if location else None
+        if spec is None or spec.path in refusals:
+            continue
+        refusals[spec.path] = ProfileFactReadingRefusal(
+            path=spec.path,
+            answer_field=str(location[0]),
+            kind=_reading_kind(entry),
+        )
+    return tuple(refusals.values())
+
+
+def unreadable_profile_facts(error: ValidationError) -> ProfileFactUnreadableError | ValidationError:
+    """The typed refusal naming the facts ``error`` refused, or ``error`` itself when it names none.
+
+    The original error is not chained: its message quotes the refused value,
+    which can be a private tax identifier.
+    """
+    refusals = profile_fact_reading_refusals(error)
+    if not refusals:
+        return error
+    section_key, _, field_key = refusals[0].path.partition(".")
+    return ProfileFactUnreadableError(refusals, field_label=tr(profile_field_label_key(section_key, field_key)))
 
 
 __all__ = [
     "SetupFieldSpec",
+    "profile_fact_reading_refusals",
     "project_setup_answers",
     "setup_answer_fields",
+    "unreadable_profile_facts",
 ]

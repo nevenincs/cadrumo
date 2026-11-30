@@ -1552,6 +1552,11 @@ errors:
       this request does not carry, so it was refused. Confirm it in person.
     profile_capsule_archive: The profile archive could not be written or read
     profile_capsule_source: The given source is not a readable profile capsule
+    profile_fact_unreadable_tax_id: 'Your details cannot be read because the NIF stored
+      in the field %{field} is not valid: its format or check letter does not match.
+      Correct it in your profile.'
+    profile_fact_unreadable_value: Your details cannot be read because the field %{field}
+      holds a value it does not accept. Correct it in your profile.
     profile_import_collision: The imported profile identifier collides with an existing
       one.
     profile_locked: This operation requires an unlocked profile. Run `aeat config
@@ -1999,6 +2004,10 @@ errors:
       reset and re-enrollment are the only path.
     refused_profile_displaced_session_retirement: The previously selected profile's
       stored session could not be revoked, so the new profile was not created.
+    refused_profile_fact_unreadable: A detail stored in your profile cannot be read.
+      Correct it in your profile.
+    refused_profile_field_value: The value is not valid for this profile detail. Nothing
+      was saved.
     refused_profile_foral_regime: The foral regime selected is not modelled by this
       profile. Select a supported regime.
     refused_profile_foreign_asset_register_validation: A Modelo 720 foreign-asset

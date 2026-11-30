@@ -2067,6 +2067,11 @@ application:
           d'un any. Ho és?
         what_to_do: Si ho és, dona d'alta el bé, perquè es dedueix mitjançant dotacions,
           i torna a calcular. Si és un consumible, deixa el moviment com està.
+      ledger_rows_outside_period:
+        what: Alguns moviments dels teus registres tenen una data fora del període
+          d'aquesta declaració, així que no hi compten.
+        what_to_do: Si les dates són correctes, no has de fer res. Si alguna no ho
+          és, corregeix-la als teus registres i torna a calcular.
       m193_settled_row_amounts_unresolved_authority:
         what: Alguns imports d'un registre d'un pagament fet en un any posterior no
           tenen una font oficial que els confirmi.
@@ -2406,6 +2411,8 @@ application:
         indiquen un moviment que no hi coincideix.'
       inventory_purchase_ledger_row_unstated: '{count} compres de l''inventari de
         {year} no indiquen quin moviment les registra.'
+      ledger_rows_outside_period: 'Moviments amb data fora d''aquest període: {count},
+        del {start} al {end}. No compten en aquesta declaració.'
       m347_provincia_unrecorded: 'Declarats sense codi de província: {parties}.'
       m347_provincia_unstated: Falta la província del domicili fiscal de {party}.
       m349_operation_unclassified: La factura {invoice} amb {party} no indica quina
@@ -4310,6 +4317,10 @@ application:
         movement: 'Abans de calcular %{period}, revisa el moviment del %{movement_date},
           «%{movement_description}», %{movement_amount}: %{need}.'
         period: 'Abans de calcular %{period}: %{need}.'
+      modelo_390_hold:
+        period_open: El període d'aquesta declaració (%{period}) encara no ha acabat.
+          Podràs confirmar l'apartat del model 390 i calcular la declaració a partir
+          del %{date}.
       next_step:
         calculate_work: Calcula el %{modelo}, %{period}
         create_work: Crea el %{modelo}, %{period}
@@ -5120,6 +5131,11 @@ application:
         i se n'han indicat %{count}.
       descendant_value_invalid: El descendent %{row} indica un valor que la declaració
         no admet; revisa'n les dates, els imports i les respostes de sí o no.
+      field_value_invalid: El camp %{field} no admet aquest valor. No s'ha desat res.
+      field_value_outside_choices: 'El camp %{field} només admet aquests valors: %{choices}.
+        No s''ha desat res.'
+      field_value_tax_id_invalid: 'El camp %{field} no té un NIF, NIE o CIF vàlid:
+        revisa el format i la lletra de control. No s''ha desat res.'
       iae_row_invalid: La dada «%{leaf}» no és vàlida o contradiu altres dades de
         la fila; no s'ha desat res. Corregeix-la i repeteix «%{door}».
       iae_row_reference_missing: «%{leaf}» anomena la fila %{row} de «%{section}»,
@@ -5252,6 +5268,8 @@ application:
           label: Cotitzacions a la Seguretat Social de la mare posteriors al naixement
             d'aquest fill (euros)
       incomplete: '{stated} indicades, {recorded} registrades'
+    next_step:
+      correct_profile_field: Corregeix %{field}
     notices:
       censo_divergences_open: '{count} dada/es del perfil o del certificat encara
         difereixen del Certificat de Situació Censal i resten sense resoldre: {axes}.'

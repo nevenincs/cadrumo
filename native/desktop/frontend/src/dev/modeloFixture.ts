@@ -218,6 +218,9 @@ export const MODELO_SHAPES = [
   /** The same refusal, which the host reports by rejecting the submission
    * with the settled operation's identity rather than settling it. */
   "profile-setup-rejected",
+  /** The declarations read refused for a stored profile value the
+   * application cannot read, which names that field as the way on. */
+  "profile-unreadable",
   "unknown",
   "unavailable",
   "slow",
@@ -284,11 +287,16 @@ class Refusal extends Error {
   readonly code: LedgerFailureCode;
   readonly operation_id: string | null;
   readonly reason?: string;
+  readonly refusal_words?: string;
+  readonly next_step?: LedgerFailure["next_step"];
   constructor(readonly failure: LedgerFailure) {
     super(failure.code);
     this.code = failure.code;
     this.operation_id = failure.operation_id;
     if (failure.reason !== undefined) this.reason = failure.reason;
+    if (failure.refusal_words !== undefined)
+      this.refusal_words = failure.refusal_words;
+    if (failure.next_step !== undefined) this.next_step = failure.next_step;
   }
 }
 const reject = (
@@ -892,6 +900,21 @@ export function modeloFixture(options: Options): ModeloPort {
       if (typeof window !== "undefined") window.__fixtureModelo = port;
       say(`modelo declarations ${language}`);
       await answer();
+      if (shape === "profile-unreadable") {
+        // The host passes the refusal's served sentence and step on as the
+        // application recorded them.
+        const detail = await envelope<LedgerErrorDetail>(
+          `refusal-profile-unreadable-${language}`,
+        );
+        if (!detail) return reject("unavailable");
+        return reject("refused", {
+          ...(detail.error_code ? { reason: detail.error_code } : {}),
+          ...(detail.refusal_words
+            ? { refusal_words: detail.refusal_words }
+            : {}),
+          ...(detail.next_step ? { next_step: detail.next_step } : {}),
+        });
+      }
       const list = await envelope<ModeloDeclarationsListProjectionV1>(
         `declarations${
           shape === "related-filings"

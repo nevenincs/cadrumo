@@ -657,7 +657,7 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.invoices.line.unit_price",
         "desktop.ledger.invoices.lines",
         "desktop.ledger.invoices.lines_fixed",
-        "desktop.ledger.invoices.lines_note",
+        "desktop.ledger.invoices.figures_note",
         "desktop.ledger.invoices.linked",
         "desktop.ledger.invoices.linked_count",
         "desktop.ledger.invoices.links_removable",

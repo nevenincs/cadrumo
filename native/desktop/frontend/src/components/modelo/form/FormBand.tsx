@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ResizablePane } from "@/components/ui/resizable-pane";
 import { usePanePreference } from "../../../shell/panePreference";
 import { useStrings } from "../../../shell/strings";
@@ -70,11 +76,14 @@ function useMeasured() {
  * person sizes it with its line, then
  * at their height, never more than it says and never over the form's least
  * room. It gives way first on a short window and scrolls on its own. The
- * height is the viewer's, kept like the other panes' sizes.
+ * height is the viewer's, kept like the other panes' sizes. It is titled
+ * and says what it holds in one line, and its notes sit in the same centred
+ * column as the form's pages.
  */
 export function FormBand({ children }: { children: ReactNode }) {
   const t = useStrings();
   const kept = usePanePreference(FORM_BAND_PANE);
+  const titleId = useId();
   const [content, measured] = useMeasured();
   const rem = remPx();
   const said = measured?.content ?? 0;
@@ -88,7 +97,7 @@ export function FormBand({ children }: { children: ReactNode }) {
   return (
     <ResizablePane
       edge="top"
-      aria-label={t("desktop.modelo.band.label")}
+      aria-labelledby={titleId}
       handleLabel={t("desktop.modelo.band.resize")}
       size={kept.preference.bottom}
       onSize={(size) => kept.setSize("bottom", size)}
@@ -101,8 +110,18 @@ export function FormBand({ children }: { children: ReactNode }) {
       className="overflow-y-auto"
       data-form-gives-way=""
     >
-      <div ref={content} className="flex flex-none flex-col">
-        {children}
+      <div ref={content} data-form-band="" className="flex-none px-6 pt-3">
+        <div className="mx-auto flex max-w-4xl flex-col">
+          <div className="flex flex-col gap-0.5 border-b border-border pb-2">
+            <p id={titleId} className="text-sm font-semibold">
+              {t("desktop.modelo.band.label")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {t("desktop.modelo.band.lead")}
+            </p>
+          </div>
+          {children}
+        </div>
       </div>
     </ResizablePane>
   );

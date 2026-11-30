@@ -440,23 +440,25 @@ export function FormView({
         {/* What is said about the whole form can run longer than the
             window; the person sizes it with its line, it scrolls on its own
             and gives way first, so the boxes keep their room. */}
-        <FormBand>
-          <StatementsOffer
-            key={`${envelope.work_unit_id}:${session.statements
-              .map(
-                (statement) =>
-                  `${statement.family}:${statement.row_identity ?? ""}`,
-              )
-              .join()}`}
-            session={session}
-          />
-          <PriorValuesOffer
-            key={`${envelope.work_unit_id}:prior`}
-            session={session}
-            onRefusalAction={onRefusalAction}
-            opensRefusalPlace={opensRefusalPlace}
-          />
-        </FormBand>
+        {(session.statements.length > 0 || session.priorValues.length > 0) && (
+          <FormBand>
+            <StatementsOffer
+              key={`${envelope.work_unit_id}:${session.statements
+                .map(
+                  (statement) =>
+                    `${statement.family}:${statement.row_identity ?? ""}`,
+                )
+                .join()}`}
+              session={session}
+            />
+            <PriorValuesOffer
+              key={`${envelope.work_unit_id}:prior`}
+              session={session}
+              onRefusalAction={onRefusalAction}
+              opensRefusalPlace={opensRefusalPlace}
+            />
+          </FormBand>
+        )}
         {pages.length > 1 && page && (
           <Tabs
             value={page.id}

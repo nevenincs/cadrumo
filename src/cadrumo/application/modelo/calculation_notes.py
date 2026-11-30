@@ -219,6 +219,8 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "dt12_regime_window_closed": _I,
         "dt12_regime_window_unverified": _I,
         "dt12_parcial_rescate_guidance": _I,
+        # Rows of another period, left out of this one: nothing here is missing.
+        "ledger_rows_outside_period": _I,
     }
 )
 """The one place on the filer's scale of every reason a calculation diagnostic can carry."""
@@ -264,6 +266,7 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
         "unusable_sales_invoice_evidence",
         "aggregation_activity_undeclared",
         "ledger_amortization_row_unregistered",
+        "ledger_rows_outside_period",
     }
 )
 """Reasons whose cause is an entry in the filer's records, where the note sits and is put right."""

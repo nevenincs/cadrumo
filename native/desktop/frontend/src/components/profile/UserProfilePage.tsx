@@ -976,7 +976,12 @@ export const UserProfilePage = memo(function UserProfilePage({
     unknown: "desktop.profile.unknown",
     saved_unread: "desktop.profile.saved_unread",
   } as const;
-  const error = profile.error ? t(errorKeys[profile.error]) : null;
+  // A refused save shows why in the application's words where it gave them.
+  const error = !profile.error
+    ? null
+    : profile.error === "refused" && profile.refusal_words
+      ? profile.refusal_words
+      : t(errorKeys[profile.error]);
 
   return (
     <section

@@ -484,6 +484,18 @@ function Chooser({
               );
             })}
           </div>
+          {picked !== null && picked.profile_requirements.length > 0 && (
+            // The unanswered profile facts the read model says decide whether
+            // this period is filed at all, in its own words.
+            <div className="new-declaration-requirements text-sm text-muted-foreground">
+              <p>{picked.profile_requirements_words}</p>
+              <ul className="list-disc pl-5">
+                {picked.profile_requirements.map((label) => (
+                  <li key={label}>{label}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {attempt.kind === "refused" || attempt.kind === "failed" ? (
             <Alert tone="danger" role="alert" icon={<Icon name="refused" />}>
               {attempt.kind === "refused"

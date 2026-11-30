@@ -7,6 +7,11 @@ CalculationSourceDiagnosticReason = Literal[
     "duplicate_bound_casilla_owner",
     "duplicate_relation_owner",
     "source_issue",
+    # Ledger rows whose filing date falls outside the requested period, left out
+    # by period before classification. They belong to another period's
+    # declaration, so nothing this one needs is missing; distinct from
+    # "source_issue", which says an input the figure depends on is absent.
+    "ledger_rows_outside_period",
     "iva_selected_scope_evidence_failure",
     "iva_compensation_annual_source_evidence_failure",
     "unresolved_binding",

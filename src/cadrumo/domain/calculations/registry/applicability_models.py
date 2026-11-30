@@ -27,7 +27,7 @@ from ...deadlines.models import (
     IVARegime,
     TaxpayerProfile,
 )
-from .applicability_labels import payer_fact_incomplete_label
+from .applicability_labels import estimation_regime_incomplete_label, payer_fact_incomplete_label
 from .applicability_payer_facts import (
     PayerFactDeclaration,
     PayerFactProjection,
@@ -38,7 +38,6 @@ from .applicability_payer_facts import (
 from .errors import RegistryFailureClassification, RegistryFailureCondition, RegistryValidationError
 from .facts.string_mapping import MappingValueWhitespace, StringMappingFact, StringMappingPolicy
 from .ids import LegalRefId, ModeloId
-from .irpf_regimes import irpf_estimation_regime_directa_normal_token
 from .schema_base import DateAxis
 
 type _OperatorReason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -328,11 +327,11 @@ class ModeloApplicabilityRule(BaseModel):
             modelo applies to. Empty means the modelo does not gate on
             the estimation regime. Non-empty means a natural person
             whose ``irpf_estimation_regime`` is outside the set gets
-            ``NOT_APPLICABLE``. An undeclared regime resolves to the
-            direct-estimation default: estimación directa is the default
-            IRPF method (LIRPF art. 16; RIRPF art. 32 makes módulos
-            opt-in), so an actividad-económica autónomo who has not
-            explicitly elected módulos owes Modelo 130. This is the axis
+            ``NOT_APPLICABLE``. An undeclared regime is ``INCOMPLETE``:
+            no method is the default for every activity, since estimación
+            objetiva applies to the activities its order lists unless the
+            taxpayer renounces it or is excluded (LIRPF art. 31), so the
+            method is a fact only the taxpayer can state. This is the axis
             that splits Modelo 130 (estimación directa) from Modelo 131
             (estimación objetiva): the two are mutually exclusive on the
             regime.
@@ -515,8 +514,9 @@ class ModeloApplicabilityRule(BaseModel):
             if profile.irpf_income_categories.isdisjoint(self.required_income_categories):
                 return self._not_applicable()
         if self.required_estimation_regimes:
-            regime = profile.irpf_estimation_regime or irpf_estimation_regime_directa_normal_token()
-            if regime not in self.required_estimation_regimes:
+            if profile.irpf_estimation_regime is None:
+                return _unanswered_estimation_regime_applicability(self.modelo, legal_refs=self.legal_refs)
+            if profile.irpf_estimation_regime not in self.required_estimation_regimes:
                 return self._not_applicable()
         return None
 
@@ -928,6 +928,28 @@ def _undetermined_applicability(
         modelo=modelo,
         verdict=ApplicabilityVerdict.INCOMPLETE,
         reason=reason,
+        legal_refs=legal_refs,
+    )
+
+
+def _unanswered_estimation_regime_applicability(
+    modelo: str,
+    *,
+    legal_refs: tuple[LegalRefId, ...],
+) -> ModeloApplicability:
+    """Return the ``INCOMPLETE`` applicability of a modelo the unstated estimation regime leaves open.
+
+    The taxpayer model may be fully declared otherwise; the reason names the
+    one answer the modelo still waits on, never the taxpayer type.
+    """
+    required = tr(
+        "filing.applicability.incomplete_undetermined_fact_required",
+        fact=estimation_regime_incomplete_label(),
+    )
+    return ModeloApplicability(
+        modelo=modelo,
+        verdict=ApplicabilityVerdict.INCOMPLETE,
+        reason=f"{tr(_INCOMPLETE_UNDETERMINED_REASON_LOCALE_KEY)} {required}",
         legal_refs=legal_refs,
     )
 

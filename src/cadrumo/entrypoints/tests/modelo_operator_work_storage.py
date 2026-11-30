@@ -400,13 +400,16 @@ def seeded_operator_work(
     period_code: str = "1T",
     extra_facts: tuple[UserProfileFact, ...] = (),
     estimation_regime: str | None = "directa_normal",
+    seed_iva_opening_balance: bool = True,
 ) -> Generator[SeededOperatorWork]:
     """Yield one seeded, not yet calculated work unit over isolated encrypted storage.
 
     ``extra_facts`` are profile facts the declaration needs beyond the
     modelo-ready baseline, such as an attestation the check reads.
     ``estimation_regime`` is the activity's IRPF estimation regime; ``None``
-    leaves it unrecorded, as a profile that never answered it.
+    leaves it unrecorded, as a profile that never answered it. A Modelo 303
+    unit has the preceding quarter's nil opening balance declared unless
+    ``seed_iva_opening_balance`` is false, as for a filer who never declared it.
     """
     with (
         isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
@@ -447,7 +450,7 @@ def seeded_operator_work(
             clock=SEEDED_AT,
             operation=operation,
         )
-        if modelo == "303":
+        if modelo == "303" and seed_iva_opening_balance:
             _seed_nil_preceding_iva_compensation(unit, operation=operation)
         yield SeededOperatorWork(
             work_unit=unit,

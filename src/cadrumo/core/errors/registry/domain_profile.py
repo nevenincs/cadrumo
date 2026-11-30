@@ -348,6 +348,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.domain.user_profile.errors.ProfileFactUnreadableError",
+        ErrorCode(
+            code="REFUSED_PROFILE_FACT_UNREADABLE",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_fact_unreadable",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.domain.user_profile.errors.ProfilePreflightMissingError",
         ErrorCode(
             code="REFUSED_PROFILE_PREFLIGHT_MISSING",

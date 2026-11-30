@@ -3948,6 +3948,8 @@ desktop:
         retention_rate: Retención mértéke
         series: Sorozat
         situacion: Ingatlan helyzete
+      figures_note: A részösszeget és az IVA-t a főkönyv számolja; csak akkor töltsd
+        ki, ha a bizonylaton nyomtatott értéket adod meg.
       figures_retry: Próbáld újra
       figures_unavailable: A számok nem érhetők el. A főkönyv nem válaszolt, a piszkozatod
         megmaradt.
@@ -4002,9 +4004,6 @@ desktop:
         unit_price: Egységár
       lines: Tételsorok
       lines_fixed: Rögzített
-      lines_note: Tizedespont, legfeljebb hat tizedes, ezres elválasztó nélkül. A
-        részösszeget és az IVA-t a főkönyv számolja; csak akkor töltsd ki, ha a bizonylaton
-        nyomtatott értéket adod meg.
       linked: Kapcsolt tételek
       linked_count: 'Kapcsolt tételek: {count}'
       links_removable: Kapcsolat eltávolításához nyisd meg a tétel Számla részét;
@@ -5044,6 +5043,8 @@ desktop:
   modelo:
     band:
       label: Megjegyzések a nyomtatvány felett
+      lead: 'Amit a teljes bevallásra, a mezőin kívül adsz meg: hogy nincs függő összeg,
+        és a korábbi bevallások itt nem szereplő összegei.'
       resize: A nyomtatvány feletti megjegyzések átméretezése
     box_notes:
       label: Amit a számítás erről a rovatról feljegyzett
@@ -5160,6 +5161,7 @@ desktop:
       intro: Ha itt nincs meg az a korábbi bevallás, amelyből egy mező összeget hoz
         át, az összeget magad is megadhatod. Az ugyanazokhoz a korábbi bevallásokhoz
         megadott összegeket csak együtt vonhatod vissza.
+      no_entry: Ez a mező most nem fogad el beírt összeget.
       title: Korábbi bevallások összegei
     rename:
       name: Név

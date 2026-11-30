@@ -440,14 +440,14 @@ pub(super) fn reduced(document: &Value, keys: &[&str], folders: &[String]) -> Va
     document
 }
 
-/// Only native-observed terminal failure carries this evidence, and a refusal
-/// that settled with a partial effect: execution stopped for good after it
-/// had kept part of what it was asked for. Missing, malformed or other
-/// terminal conditions cannot enable calculation review.
+/// Only a native-observed terminal stop carries this evidence: a failure, or
+/// a refusal that settled with an effect it may have left. Execution stopped
+/// for good either way, so the operation no longer runs and holds nothing
+/// beyond its own declaration; what it may have written stays unresolved.
+/// Missing, malformed or other terminal conditions cannot enable review.
 fn terminal_failure(p: &Value, tracked: &Tracked) -> Option<TerminalFailure> {
-    let kept_in_part = p["terminal_condition"] == "refused" && p["effect"] == "partial";
     if p["lifecycle"] != "terminal"
-        || !(p["terminal_condition"] == "failed" || kept_in_part)
+        || !(p["terminal_condition"] == "failed" || p["terminal_condition"] == "refused")
         || p["operation_id"] != tracked.operation
         || p["definition_id"] != tracked.definition.id
     {
@@ -955,7 +955,6 @@ mod tests {
         assert!(terminal.refusal_words.is_none());
         for (key, value) in [
             ("lifecycle", json!("running")),
-            ("terminal_condition", json!("refused")),
             ("terminal_condition", json!("succeeded")),
             ("operation_id", json!("b".repeat(64))),
             ("definition_id", json!("other.definition")),
@@ -971,6 +970,15 @@ mod tests {
             changed["effect"] = json!(effect);
             assert!(terminal_failure(&changed, &tracked).is_some());
         }
+        // A refusal that settled with an unresolved effect also stopped for good.
+        let mut refused = failed.clone();
+        refused["terminal_condition"] = json!("refused");
+        assert_eq!(
+            terminal_failure(&refused, &tracked).unwrap().effect,
+            TerminalFailureEffect::Unknown
+        );
+        refused["effect"] = json!("none");
+        assert!(terminal_failure(&refused, &tracked).is_none());
     }
 
     #[test]
@@ -1416,12 +1424,11 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn a_refusal_that_kept_part_of_the_work_is_partial_and_any_other_refused_effect_stays_unknown()
-         {
+        async fn a_refusal_with_an_effect_is_a_terminal_stop_whose_effect_stays_as_settled() {
             for (effect, kept) in [
                 ("partial", Some(TerminalFailureEffect::Partial)),
-                ("unknown", None),
-                ("updated", None),
+                ("unknown", Some(TerminalFailureEffect::Unknown)),
+                ("updated", Some(TerminalFailureEffect::Updated)),
             ] {
                 let held = holder(|_| {
                     vec![

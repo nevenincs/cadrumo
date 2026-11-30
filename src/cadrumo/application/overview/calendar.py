@@ -106,6 +106,7 @@ from .next_actions import declare_next_action
 from .suppressed_verdict_words import EXCLUDING_VERDICTS
 
 if TYPE_CHECKING:
+    from ...core.period import Period
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.deadlines.filing_window_projection import FilingWindowResolution
     from .applicability_evidence import FilingYearApplicabilityEvidence
@@ -145,19 +146,44 @@ def _window_intersects_range(
     return deadline.closes_on >= calendar_range.from_date
 
 
+def _started_period_reaches_range(
+    period: Period,
+    calendar_range: OverviewCalendarRange,
+    *,
+    started_by: date | None,
+) -> bool:
+    """Return whether ``period`` had begun by ``started_by`` and its own span reaches into the range.
+
+    A period in progress is owed once it ends, whenever its filing window
+    opens, so a calendar that keeps started periods lists it beside the
+    windows already open. ``None`` keeps none: the range then reads filing
+    windows alone. A period with no calendar span (an instalment or an
+    event) is placed by its window only.
+    """
+    if started_by is None or not period.has_date_span():
+        return False
+    start = period.start_date
+    return start <= started_by and start <= calendar_range.to_date and period.end_date >= calendar_range.from_date
+
+
 def entry_intersects_range(
     obligation: ModeloDeadline,
     calendar_range: OverviewCalendarRange,
     *,
     operation: PinnedAuthorityOperation,
+    started_by: date | None = None,
 ) -> bool:
     """Return whether ``obligation``'s filing window, to its effective close date, intersects the range.
 
     A window whose close is unknown keeps its nominal close as its effective
-    one, the only close known for it.
+    one, the only close known for it. With ``started_by``, an obligation whose
+    period had begun by that day and reaches into the range is kept as well,
+    though its window opens after the range.
     """
     del operation
-    return obligation.opens_on <= calendar_range.to_date and obligation.adjusted_closes_on >= calendar_range.from_date
+    if obligation.opens_on <= calendar_range.to_date and obligation.adjusted_closes_on >= calendar_range.from_date:
+        return True
+    return _started_period_reaches_range(obligation.period, calendar_range, started_by=started_by)
 
 
 def _calendar_entry_key(entry: OverviewCalendarEntry) -> tuple[str, int, str]:
@@ -209,7 +235,10 @@ def _work_unit_intersects_range(
     calendar_range: OverviewCalendarRange,
     *,
     operation: PinnedAuthorityOperation,
+    started_by: date | None,
 ) -> bool:
+    if _started_period_reaches_range(unit.period, calendar_range, started_by=started_by):
+        return True
     resolution = registry_window_for_work_unit(unit, operation=operation)
     opens_on, closes_on = _work_unit_window_span(unit, resolution)
     return _window_intersects_range(
@@ -376,18 +405,22 @@ def local_work_unit_entries(
     engine: ScheduleProducer | None = None,
     filing_evidence: tuple[OverviewCalendarFilingEvidence, ...] = (),
     live_censo_verified_profile_keys: tuple[str, ...] | None = None,
+    started_by: date | None = None,
 ) -> tuple[OverviewCalendarEntry, ...]:
     """Date each local declaration from its own registry window, with no obligation schedule.
 
     Used where the taxpayer model is undeclared or its projection was refused:
     the generic schedule is unknown, yet a declaration the profile holds still
     has a registry window and a deadline. One entry names each natural address.
+    ``started_by`` keeps a declaration whose period had begun by that day, as
+    :func:`entry_intersects_range` does.
     """
     due_soon_days = (engine if engine is not None else DeadlineEngine(authority=operation)).due_soon_days
     return _merge_work_units_into_entries(
         (),
         work_units=_first_unit_per_address(work_units),
         calendar_range=calendar_range,
+        started_by=started_by,
         today=today,
         due_soon_days=due_soon_days,
         filing_evidence=filing_evidence,
@@ -403,13 +436,14 @@ def _unit_earns_own_row(
     withheld_addresses: frozenset[tuple[str, int, str]],
     calendar_range: OverviewCalendarRange,
     operation: PinnedAuthorityOperation,
+    started_by: date | None,
 ) -> bool:
     """Whether ``unit``, which no registry row annotates, is shown as a calendar row of its own."""
     # A declaration the operator opened is not evidence that the obligation is owed: where the
     # obligation's own facts withheld its row, only a local filing earns the unit a row of its own.
     if key in withheld_addresses and not _work_unit_has_filing_pointers(unit):
         return False
-    return _work_unit_intersects_range(unit, calendar_range, operation=operation)
+    return _work_unit_intersects_range(unit, calendar_range, operation=operation, started_by=started_by)
 
 
 def _merge_work_units_into_entries(
@@ -418,6 +452,7 @@ def _merge_work_units_into_entries(
     work_units: tuple[WorkUnit, ...],
     withheld_addresses: frozenset[tuple[str, int, str]] = frozenset(),
     calendar_range: OverviewCalendarRange,
+    started_by: date | None,
     today: date,
     due_soon_days: int,
     filing_evidence: tuple[OverviewCalendarFilingEvidence, ...],
@@ -438,7 +473,12 @@ def _merge_work_units_into_entries(
             annotated_registry_keys.add(key)
             continue
         if not _unit_earns_own_row(
-            unit, key, withheld_addresses=withheld_addresses, calendar_range=calendar_range, operation=operation
+            unit,
+            key,
+            withheld_addresses=withheld_addresses,
+            calendar_range=calendar_range,
+            operation=operation,
+            started_by=started_by,
         ):
             continue
         merged.append(
@@ -718,6 +758,7 @@ def _calendar_obligation_projection(
     operation: PinnedAuthorityOperation,
     censo_enrolment_states: dict[str, OverviewCensoEnrolmentState],
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
+    started_by: date | None = None,
 ) -> tuple[
     OverviewCalendarEntry | None,
     SuppressedCalendarEntry | None,
@@ -738,6 +779,7 @@ def _calendar_obligation_projection(
         obligation,
         calendar_range,
         operation=operation,
+        started_by=started_by,
     )
     applicability = _obligation_applicability(obligation, profile, applicability_evidence, operation)
     disagreeing_modelo = (
@@ -781,6 +823,7 @@ def _entries_and_suppressed_from_schedules(
     due_soon_days: int,
     operation: PinnedAuthorityOperation,
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
+    started_by: date | None = None,
 ) -> tuple[
     list[OverviewCalendarEntry],
     list[SuppressedCalendarEntry],
@@ -833,6 +876,7 @@ def _entries_and_suppressed_from_schedules(
                 operation=operation,
                 censo_enrolment_states=censo_enrolment_states,
                 applicability_evidence=applicability_evidence,
+                started_by=started_by,
             )
         )
         if entry is not None:
@@ -891,13 +935,15 @@ def _undetermined_in_range(
     calendar_range: OverviewCalendarRange,
     *,
     operation: PinnedAuthorityOperation,
+    started_by: date | None,
 ) -> tuple[UndeterminedObligation, ...]:
-    """Return the undecided windows of ``schedules`` that reach into ``calendar_range``."""
+    """Return the undecided windows of ``schedules`` that reach into ``calendar_range``, or whose period has."""
     return tuple(
         item
         for schedule in schedules
         for item in schedule.undetermined
-        if _window_intersects_range(
+        if _started_period_reaches_range(item.period, calendar_range, started_by=started_by)
+        or _window_intersects_range(
             item.opens_on,
             item.closes_on,
             modelo=str(item.modelo),
@@ -955,6 +1001,7 @@ def _undeclared_taxpayer_calendar(
     filing_evidence: tuple[OverviewCalendarFilingEvidence, ...],
     work_units: tuple[WorkUnit, ...],
     live_censo_verified_profile_keys: tuple[str, ...] | None,
+    started_by: date | None,
 ) -> OverviewCalendar:
     """Build the incomplete calendar of a profile whose taxpayer model is undeclared.
 
@@ -980,6 +1027,7 @@ def _undeclared_taxpayer_calendar(
         engine=engine,
         filing_evidence=filing_evidence,
         live_censo_verified_profile_keys=live_censo_verified_profile_keys,
+        started_by=started_by,
     )
     return OverviewCalendar(
         range=calendar_range,
@@ -1015,6 +1063,7 @@ def build_overview_calendar(
     work_units: tuple[WorkUnit, ...] = (),
     live_censo_verified_profile_keys: tuple[str, ...] | None = None,
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
+    include_started_periods: bool = False,
 ) -> OverviewCalendar:
     """Build a calendar over the inclusive range from already-loaded evidence.
 
@@ -1028,8 +1077,14 @@ def build_overview_calendar(
     An undeclared taxpayer model yields an incomplete calendar with obligation
     coverage rather than guessed obligations.
 
+    The range places each obligation by its filing window. With
+    ``include_started_periods`` it also keeps an obligation whose period had
+    begun by ``today`` and reaches into the range, so the period in progress
+    is listed with its deadline though its window opens after the range.
+
     ``profile`` is a :class:`TaxpayerProfile`.
     """
+    started_by = today if include_started_periods else None
     if not taxpayer_model_is_declared(profile):
         return _undeclared_taxpayer_calendar(
             profile,
@@ -1041,6 +1096,7 @@ def build_overview_calendar(
             filing_evidence=filing_evidence,
             work_units=work_units,
             live_censo_verified_profile_keys=live_censo_verified_profile_keys,
+            started_by=started_by,
         )
 
     deadline_engine, schedules, unresolved_years = _schedules_for_calendar_range(
@@ -1069,6 +1125,7 @@ def build_overview_calendar(
         due_soon_days=due_soon_days,
         operation=operation,
         applicability_evidence=applicability_evidence,
+        started_by=started_by,
     )
     entries.sort(
         key=lambda entry: (
@@ -1084,6 +1141,7 @@ def build_overview_calendar(
         work_units=work_units,
         withheld_addresses=withheld_addresses,
         calendar_range=calendar_range,
+        started_by=started_by,
         today=today,
         due_soon_days=due_soon_days,
         filing_evidence=filing_evidence,
@@ -1095,7 +1153,8 @@ def build_overview_calendar(
     undetermined_verdicts = _undetermined_verdicts(all_undetermined, profile, operation=operation)
     owed_undetermined = _owed_undetermined(all_undetermined, undetermined_verdicts)
     undetermined = _owed_undetermined(
-        _undetermined_in_range(schedules, calendar_range, operation=operation), undetermined_verdicts
+        _undetermined_in_range(schedules, calendar_range, operation=operation, started_by=started_by),
+        undetermined_verdicts,
     )
     if show_suppressed:
         suppressed.extend(_undetermined_calendar_entry(item) for item in undetermined)

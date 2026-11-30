@@ -408,6 +408,19 @@ fn reference_admitted(reference: &str) -> bool {
         && !reference.chars().any(char::is_control)
 }
 
+/// A named read the runtime refused: its closed code, and the sentence and
+/// step the application served for it, as served. A read that cannot be
+/// taken because of a stored profile value names that field this way.
+fn refused_read(reason: Option<String>, detail: Option<Value>) -> Failure {
+    let mut refused = failure("refused");
+    refused.reason = reason;
+    if let Some(detail) = detail {
+        refused.refusal_words = relay::refusal_words(&detail);
+        refused.next_step = Some(detail["next_step"].clone()).filter(Value::is_object);
+    }
+    refused
+}
+
 /// Checks that a named read answered for this profile, declaration and
 /// language, then passes it on unchanged.
 fn read_answer(
@@ -609,11 +622,7 @@ impl ModeloHost {
                     );
                     read_answer(result, &profile, work_unit, list.then_some(language))
                 }
-                Outcome::Refused { reason, .. } => {
-                    let mut refused = failure("refused");
-                    refused.reason = reason;
-                    Err(refused)
-                }
+                Outcome::Refused { reason, detail, .. } => Err(refused_read(reason, detail)),
                 Outcome::Review { .. } | Outcome::Running { .. } => Err(protocol()),
             }
         })

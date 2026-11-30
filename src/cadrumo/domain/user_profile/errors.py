@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import Final
 
 from pydantic import ValidationError
@@ -69,6 +71,72 @@ class ProfileAlreadyExistsError(UserProfileError):
 
 class ProfileSchemaValidationError(UserProfileError):
     """Raised when a lifecycle command's facts violate the schema contract."""
+
+
+class ProfileFactReadingKind(StrEnum):
+    """Why the typed reading of a profile refused one stored fact.
+
+    A closed set, so a surface words the refusal from the kind and never from
+    the validator's prose, which can quote the refused value.
+    """
+
+    #: The fact is typed as a Spanish NIF, NIE or CIF and fails its shape or check character.
+    TAX_ID = "tax_id"
+    #: The fact holds a value outside what its typed answer admits, such as a closed vocabulary.
+    VALUE = "value"
+
+
+@dataclass(frozen=True, slots=True)
+class ProfileFactReadingRefusal:
+    """One stored fact the typed reading of a profile refused, by the schema path it lives at."""
+
+    path: str
+    """The profile fact's schema path, e.g. ``identity.tax_id``."""
+    answer_field: str
+    """The typed answer field that refused it, e.g. ``tax_id``."""
+    kind: ProfileFactReadingKind
+
+
+#: Registered sentence per reading kind; each names the field by its label and never quotes the value.
+PROFILE_FACT_UNREADABLE_LOCALE_KEYS: Final[Mapping[ProfileFactReadingKind, str]] = {
+    ProfileFactReadingKind.TAX_ID: "errors.refused.profile_fact_unreadable_tax_id",
+    ProfileFactReadingKind.VALUE: "errors.refused.profile_fact_unreadable_value",
+}
+
+
+class ProfileFactUnreadableError(UserProfileError):
+    """Raised when a stored profile fact cannot be read as the typed value it declares.
+
+    The facts name the field and why, never the stored value: a refused tax
+    identifier is private, and a validator's message would quote it.
+
+    Attributes:
+        refusals: Every refused fact, the first being the one the sentence names.
+    """
+
+    def __init__(self, refusals: tuple[ProfileFactReadingRefusal, ...], *, field_label: str) -> None:
+        """Name the first refused fact by its operator label and its schema path."""
+        if not refusals:
+            raise ValueError("an unreadable profile names at least one fact")
+        first = refusals[0]
+        super().__init__(
+            f"profile fact {first.path} cannot be read as {first.kind.value}",
+            context={"field": field_label, "path": first.path, "reading": first.kind.value},
+            translated_message=PROFILE_FACT_UNREADABLE_LOCALE_KEYS[first.kind],
+        )
+        # Held privately: public attributes join the served error context.
+        self._refusals = refusals
+        self._field_label = field_label
+
+    @property
+    def refusals(self) -> tuple[ProfileFactReadingRefusal, ...]:
+        """Every refused fact, the first being the one the sentence names."""
+        return self._refusals
+
+    @property
+    def field_label(self) -> str:
+        """The operator label of the first refused fact's field."""
+        return self._field_label
 
 
 class ProfilePreflightMissingError(UserProfileError):

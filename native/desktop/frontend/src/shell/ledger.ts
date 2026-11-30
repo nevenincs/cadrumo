@@ -408,6 +408,10 @@ export type LedgerFailure = {
   /** The runtime's closed refusal code, where it gave one. */
   reason?: string;
   terminal_failure?: TerminalOperationFailure;
+  /** The sentence the application served for a refusal, shown as served. */
+  refusal_words?: string;
+  /** The step the application served for putting a refusal right. */
+  next_step?: OperationNextStepV1;
 };
 
 /** The typed failure of a rejected ledger call. A rejection that is not the
@@ -418,6 +422,7 @@ export function ledgerFailure(error: unknown): LedgerFailure {
     operation_id?: unknown;
     reason?: unknown;
     terminal_failure?: unknown;
+    refusal_words?: unknown;
   } | null;
   const code = (LEDGER_FAILURE_CODES as readonly unknown[]).includes(
     found?.code,
@@ -450,11 +455,22 @@ export function ledgerFailure(error: unknown): LedgerFailure {
           refusal_words: terminal.refusal_words,
         } satisfies TerminalOperationFailure)
       : undefined;
+  const words = found?.refusal_words;
+  const refusalWords =
+    code === "refused" &&
+    typeof words === "string" &&
+    words.trim() !== "" &&
+    [...words].length <= 2048
+      ? words
+      : undefined;
+  const nextStep = code === "refused" ? servedNextStep(found) : null;
   return {
     code,
     operation_id: operationId,
     ...(typeof found?.reason === "string" ? { reason: found.reason } : {}),
     ...(terminalFailure ? { terminal_failure: terminalFailure } : {}),
+    ...(refusalWords ? { refusal_words: refusalWords } : {}),
+    ...(nextStep ? { next_step: nextStep } : {}),
   };
 }
 
