@@ -1,6 +1,6 @@
 """Operation timing read back from the application's diagnostic log, kept as a sidecar of the table.
 
-The application writes one line per committed operation transition, ``operation timing stage=<stage>
+The application writes one DEBUG line per committed operation transition, ``operation timing stage=<stage>
 epoch_ms=<int> operation=<id> definition=<id>``, with stages ``admitted``, ``running`` and ``settled``. The lines are
 best effort: the log is asynchronous and rotating, so a stage can be missing, and ``running`` means the initial
 RUNNING commit, not worker readiness. This module reads only those lines and keeps only the operation id, the

@@ -17,9 +17,10 @@ def log_operation_timing(identity: OperationIdentity, stage: Literal["admitted",
     The epoch milliseconds are sampled here, independently of the application
     clock or a receipt prepared before cleanup. ``running`` means the initial
     RUNNING commit, not worker readiness or executor completion. Delivery uses
-    the shared bounded diagnostic queue; it is never a commit fence.
+    the shared bounded diagnostic queue; it is never a commit fence. The line is
+    DEBUG: one per transition of every operation would bury real events at INFO.
     """
-    _log.info(
+    _log.debug(
         "operation timing stage=%s epoch_ms=%d operation=%s definition=%s",
         stage,
         time_ns() // 1_000_000,

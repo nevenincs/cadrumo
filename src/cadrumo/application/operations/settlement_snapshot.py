@@ -38,12 +38,14 @@ def settlement_successor(
 def settlement_log_level(condition: OperationTerminalCondition, effect: OperationEffect) -> int:
     """Return the level for a settled operation from its typed condition and effect.
 
-    A success, or a refusal that changed nothing, is an outcome the operator
-    asked for or was told about. Every other settlement, including a refusal
-    whose effect is applied, partial or unknown, needs a log reader's attention.
+    A success is a per-operation observation, DEBUG like the phase timings, so
+    routine reads do not bury real events. A refusal that changed nothing is an
+    outcome the operator was told about. Every other settlement, including a
+    refusal whose effect is applied, partial or unknown, needs a log reader's
+    attention.
     """
     if condition is OperationTerminalCondition.SUCCEEDED:
-        return logging.INFO
+        return logging.DEBUG
     if condition is OperationTerminalCondition.REFUSED and effect is OperationEffect.NONE:
         return logging.INFO
     return logging.WARNING

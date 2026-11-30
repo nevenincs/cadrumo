@@ -45,6 +45,8 @@ _BUILD_SNIPPET = (
     "from dev.packaging.release_cohort_support import client_venv_template\nprint(client_venv_template())\n"
 )
 _KEPT_PREFIXES = ("CADRUMO_", "AEAT_")
+_TIMING_LOG_LEVELS = {"CADRUMO_LOG_FILE_LEVEL": "DEBUG", "CADRUMO_LOG_ROOT_LEVEL": "DEBUG"}
+"""The log levels under which the served runtime and its workers write the timing lines a case collects."""
 _INTERPRETER_NAMES = frozenset({"PYTHONPATH", "PYTHONHOME", "PYTHONUSERBASE", "VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"})
 _TAIL_LINES = 12
 SIGN_OUT_COMMAND = ("config", "logout")
@@ -307,6 +309,8 @@ def served_root(
     mark_development_root(storage_root)
     cli = venv_executable(template, "aeat")
     environment = build_installed_cli_environment(storage_root=storage_root, authority_root=authority)
+    # The operation timing lines the case collects are DEBUG; the runtime relays these levels to its workers.
+    environment.update(_TIMING_LOG_LEVELS)
     with installed_cli_runtime(cli, environment, log):
         installed = InstalledCli(cli, storage_root=storage_root, authority_root=authority, passphrase=passphrase)
         with signing_out(CliRunner(installed)) as runner:

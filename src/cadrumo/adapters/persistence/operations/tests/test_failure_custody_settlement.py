@@ -417,7 +417,7 @@ def test_a_served_refusal_is_logged_by_its_settled_condition_and_effect(
     # The payload-free phase timings name the operation too; they are observations, never a settlement site.
     timings = [record for record in named if record.name == _TIMING_LOGGER]
     assert timings
-    assert {record.levelno for record in timings} == {logging.INFO}
+    assert {record.levelno for record in timings} == {logging.DEBUG}
     records = [record for record in named if record.name != _TIMING_LOGGER]
     levels = {record.name: record.levelno for record in records}
     assert levels == {_EXECUTION_LOGGER: execution_level, _SETTLEMENT_LOGGER: settlement_level}
