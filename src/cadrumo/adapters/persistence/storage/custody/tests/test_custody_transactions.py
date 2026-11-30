@@ -46,6 +46,7 @@ from cadrumo.application.user_profile.custody_repository import profile_custody_
 from cadrumo.application.user_profile.custody_service import ProfileCustodyTransactionService
 from cadrumo.application.user_profile.custody_transactions import (
     CustodyReceiptOwner,
+    ProfileCustodyDuplicateLabelError,
     ProfileCustodyTransactionConflictError,
     ProfileCustodyTransactionCorruptError,
     ProfileCustodyTransactionJournal,
@@ -792,6 +793,47 @@ def test_create_orchestration_journals_stages_verifies_and_publishes_pointer_las
     assert journal.label == "Custody operator"
     assert load_committed_profile_custody_label_record(_PROFILE_ID, root=tmp_path).label == "Custody operator"
     assert not hasattr(service, "prepare_create")
+
+
+def test_create_scans_committed_labels_once_under_its_root_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Publication inside the same root-lock span does not repeat the label scan."""
+    _committed_capsule(tmp_path, profile_id=_OTHER_PROFILE_ID)
+    service = ProfileCustodyTransactionService(root=tmp_path)
+    adapters = service._adapters
+    real_listing = adapters.list_committed_profile_ids
+    scans: list[None] = []
+
+    def counted_listing(*, root: Path) -> Any:
+        scans.append(None)
+        return real_listing(root=root)
+
+    monkeypatch.setattr(adapters, "list_committed_profile_ids", counted_listing)
+    envelope, sentinel, data_files = _create_capsule_input()
+    with pytest.raises(ProfileCustodyDuplicateLabelError):
+        service.create_capsule(
+            profile_id=_PROFILE_ID,
+            password_envelope=envelope,
+            sentinel=sentinel,
+            data_files=data_files,
+            label="CRASH LABEL",
+            now=_INSTANT,
+        )
+    assert len(scans) == 1
+    scans.clear()
+
+    receipt = service.create_capsule(
+        profile_id=_PROFILE_ID,
+        password_envelope=envelope,
+        sentinel=sentinel,
+        data_files=data_files,
+        label="Fresh label",
+        now=_INSTANT,
+    )
+
+    assert receipt.pointer_published is True
+    assert len(scans) == 1
 
 
 def test_create_orchestration_refuses_custody_material_for_another_profile(tmp_path: Path) -> None:

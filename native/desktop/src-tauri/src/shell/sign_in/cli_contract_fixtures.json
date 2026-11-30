@@ -298,6 +298,48 @@
     "schema_version": "2",
     "status": "error"
   },
+  "profile-delete-preflight": {
+    "active_profile": null,
+    "command": "config.profile.delete",
+    "notices": [],
+    "result": {
+      "completed_at": null,
+      "deleted": false,
+      "display_name": "Test profile",
+      "earliest_safe_erase_date": null,
+      "fingerprint": {
+        "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "file_count": 3,
+        "schema_version": 1,
+        "total_bytes": 4096
+      },
+      "profile_id": "11111111-1111-4111-8111-111111111111",
+      "retained_record_count": 0
+    },
+    "schema_version": "2",
+    "status": "success"
+  },
+  "profile-delete-preflight-masked": {
+    "active_profile": null,
+    "command": "config.profile.delete",
+    "notices": [],
+    "result": {
+      "completed_at": null,
+      "deleted": false,
+      "display_name": "Test profile",
+      "earliest_safe_erase_date": null,
+      "fingerprint": {
+        "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "file_count": 3,
+        "schema_version": 1,
+        "total_bytes": 4096
+      },
+      "profile_id": "<profile-id>",
+      "retained_record_count": 0
+    },
+    "schema_version": "2",
+    "status": "success"
+  },
   "profile-list": {
     "active_profile": "Test profile",
     "command": "config.profile.list",

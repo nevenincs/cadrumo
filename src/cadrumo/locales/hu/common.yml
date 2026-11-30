@@ -1011,6 +1011,7 @@ desktop:
       title: Profil létrehozása
       unknown: Lehet, hogy a profil létrejött. Ellenőrizd a profillistát, mielőtt
         újra próbálkozol.
+      wait: A jelszavad most védi a profilod kulcsát. Ez akár fél percig is eltarthat.
     first_run_lead: A kezdéshez hozz létre egy profilt.
     manage:
       acknowledge: Tudomásul veszem, hogy a profil helyi adatai végleg elvesznek.

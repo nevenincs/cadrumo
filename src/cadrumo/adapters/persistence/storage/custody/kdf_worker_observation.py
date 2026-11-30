@@ -49,6 +49,7 @@ class KdfWorkerObservation:
     _failure_stage: KdfWorkerStage | Literal["caller"] | None
     _failure_type: str | None
     _result_refused: bool
+    _exit_unawaited: bool
     _diagnostic_emitted: bool
     _operation: KdfOperation | None
 
@@ -157,8 +158,10 @@ class KdfWorkerObservation:
         # rejection of that grid point, not a failed password operation. The
         # budget can also end between a frame that arrived at the bound and
         # the child's own exit. A child still running when cleanup starts is
-        # killed, and a Windows job kill also reports 0, so only a child that
-        # had already exited by itself counts; a stalled one stays a failure.
+        # killed, and a Windows job kill also reports 0, so a child counts only
+        # when it had already exited by itself or when the budget had ended
+        # before its exit could be awaited at all; one that was given time to
+        # exit and did not is a stall and stays a failure.
         if self._sample_rejected(cleanup_status, cleanup_error, exited_before_cleanup):
             outcome = "sample_rejected"
         return outcome
@@ -170,7 +173,7 @@ class KdfWorkerObservation:
         exited_before_cleanup: bool,
     ) -> bool:
         stage_budget_elapsed = self._failure_stage in {"request_write", "result_wait"} or (
-            self._failure_stage == "clean_exit" and exited_before_cleanup
+            self._failure_stage == "clean_exit" and (exited_before_cleanup or self._exit_unawaited)
         )
         return (
             self._operation is KdfOperation.CALIBRATE

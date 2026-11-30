@@ -23,6 +23,7 @@ const CHANGE: Call = Call {
     // The current password is proven and the new one derived: both run the
     // product's key derivation.
     slow: true,
+    identifiers: false,
 };
 
 /// Three passwords, each JSON-escaped, within the product's own bounds.

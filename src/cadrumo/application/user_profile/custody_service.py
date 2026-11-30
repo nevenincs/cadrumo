@@ -241,7 +241,9 @@ class ProfileCustodyTransactionService:
                 updated_at=instant,
             )
             self._repository.save_journal(verified)
-            pointed = self._publish_verified_create(verified, instant)
+            # The label scan above ran under this same root-lock span, so no
+            # capsule can have been committed since; publication need not repeat it.
+            pointed = self._publish_verified_create(verified, instant, label_checked_under_lock=True)
             return self._finish_create_recovery(pointed, instant)
 
     def _refuse_duplicate_label_under_root_lock(
@@ -408,18 +410,24 @@ class ProfileCustodyTransactionService:
         self,
         journal: ProfileCustodyTransactionJournal,
         instant: datetime,
+        *,
+        label_checked_under_lock: bool = False,
     ) -> ProfileCustodyTransactionJournal:
         """Publish a verified stage and compare-and-swap the active pointer.
 
         A final capsule may already exist after a crash, but it must carry this
         transaction's commit and exact inventory.  The pointer is never replaced
         when another operation has changed it since the journal was prepared.
+        ``label_checked_under_lock`` is passed only by a caller that scanned the
+        committed labels earlier in the same uninterrupted root-lock span;
+        recovery always scans again here.
 
         Selecting another capsule does not revoke its runtime-owned sign-in.
         Local key handover is settled by the session publication owner.
         """
         proposed_custody_digest_value = _staged(journal.proposed_custody_digest, field="proposed_custody_digest")
-        self._refuse_duplicate_label_publication_under_root_lock(journal)
+        if not label_checked_under_lock:
+            self._refuse_duplicate_label_publication_under_root_lock(journal)
         stage = self._create_stage_path(journal)
         final = self._adapters.committed_capsule_path(journal.profile_id, root=self._root)
         if os.path.lexists(stage) and final is None:
