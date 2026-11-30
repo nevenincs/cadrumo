@@ -138,6 +138,7 @@ def test_a_satisfied_block_leaves_nothing_outstanding() -> None:
     values = {
         "taxpayer_type.entity_type": "natural_person",
         "taxpayer_type.irpf_income_categories": "actividad_economica",
+        "irpf.estimation_regime": "directa_normal",
         "identity.tax_id": "12345678Z",
         "iva.regime": "GENERAL",
         "iva.m303_regime_composition": "general",

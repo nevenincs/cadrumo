@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ...core.i18n.translatable import Translatable as tr
+from ...domain.calculations.registry.irpf_income_categories import irpf_income_category_actividad_economica_token
 from ...domain.deadlines.profiles import FILING_CADENCE_LARGE_COMPANY_PATH, filing_cadence_profile_required_paths
 from .imputation_election import (
     ACCOUNTING_PROFILE_PATH,
@@ -211,7 +212,17 @@ def _obligations_withholding_questions(
             prompt=tr("wizard.setup.obligations.irpf-estimation-regime.prompt"),
             help=tr("wizard.setup.obligations.irpf-estimation-regime.help"),
             choices=wizard_irpf_estimation_regime_choices,
-            required=False,
+            # Owed by a natural person with economic activity (LIRPF art.
+            # 16.2), the only taxpayer the income categories are asked of.
+            required=True,
+            visible_when=WizardVisibility(
+                any_of=(
+                    WizardCondition(
+                        question_id="irpf-income-categories",
+                        contains=irpf_income_category_actividad_economica_token().value,
+                    ),
+                ),
+            ),
             answer_type=str,
         ),
     )
