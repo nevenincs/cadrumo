@@ -298,8 +298,8 @@ desktop:
     service_absent: L'agent no està instal·lat. Reinstal·la Cadrumo per afegir-lo.
     service_credential_missing: Configura un proveïdor als ajustos per començar.
     service_failed: L'agent ha deixat de funcionar.
-    service_hosted_root_in_git_project: L'agent no es pot iniciar perquè la teva
-      carpeta de dades és dins d'un projecte git. Mou-la fora del projecte.
+    service_hosted_root_in_git_project: L'agent no es pot iniciar perquè la teva carpeta
+      de dades és dins d'un projecte git. Mou-la fora del projecte.
     service_incompatible: Aquesta versió de l'agent no funciona amb aquesta versió
       de Cadrumo. Reinstal·la Cadrumo.
     service_runtime_unavailable: Cadrumo encara no està a punt. Reinicia'l i torna-ho

@@ -292,8 +292,8 @@ desktop:
     service_absent: The agent isn't installed. Reinstall Cadrumo to add it.
     service_credential_missing: Set up a provider in settings to start.
     service_failed: The agent stopped working.
-    service_hosted_root_in_git_project: The agent can't start because your data
-      folder is inside a git project. Move the data folder out of it.
+    service_hosted_root_in_git_project: The agent can't start because your data folder
+      is inside a git project. Move the data folder out of it.
     service_incompatible: This version of the agent doesn't work with this version
       of Cadrumo. Reinstall Cadrumo.
     service_runtime_unavailable: Cadrumo isn't ready yet. Restart it and try again.
