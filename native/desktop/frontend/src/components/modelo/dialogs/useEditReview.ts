@@ -14,7 +14,14 @@ import type {
   ModeloFormRebaseEntryV1,
 } from "../../../shell/modeloContract/modeloEdit";
 import type { ModeloEditApplyBaselineV1 } from "../../../shell/modeloContract/modeloEditWork";
+import type { ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 } from "../../../shell/modeloContract/modelo";
 import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContract/modeloWorkForm";
+import {
+  calculationEvidenceMemory,
+  editAsksFilingAnswers,
+  filingAnswers,
+  type CalculationEvidenceAnswer,
+} from "../workspace/calculationEvidence";
 import {
   editKey,
   editSubmission,
@@ -387,83 +394,128 @@ export function useEditReview({
     onPrerequisiteHeld?.(standing);
   }, [standing, onPrerequisiteHeld]);
 
-  const apply = useCallback(async () => {
-    if (!baseline || holds.blocking(target) || phase.kind !== "checked") return;
-    ++checks.current;
-    setPhase({ kind: "applying" });
-    const send = (on: ModeloEditApplyBaselineV1) =>
-      runWrite(
-        () =>
-          port.edit(
-            "modelo.edit.apply",
-            modeloEditBody(
-              editSubmission(
-                on,
-                session.staged.values(),
-                language,
-                false,
-                session.rowStatements.values(),
+  const apply = useCallback(
+    async (answer?: CalculationEvidenceAnswer) => {
+      if (!baseline || holds.blocking(target) || phase.kind !== "checked")
+        return;
+      ++checks.current;
+      setPhase({ kind: "applying" });
+      // An edit that is the declaration's first calculation carries the
+      // filing answers its Calculate would have asked.
+      let answers: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | undefined;
+      if (editAsksFilingAnswers(envelope)) {
+        const answered = answer
+          ? await filingAnswers({
+              envelope,
+              answer,
+              memory: calculationEvidenceMemory(
+                holds,
+                envelope.profile_id,
+                envelope.work_unit_id,
+              ),
+              port,
+              write: runWrite,
+              reread: onReread,
+              current: () => alive.current,
+            })
+          : null;
+        if (!alive.current) return;
+        if (answered?.kind !== "answers") {
+          setPhase(
+            answered?.kind === "unknown"
+              ? { kind: "unknown", operationId: answered.operationId }
+              : {
+                  kind: "not_applied",
+                  code:
+                    answered?.kind === "not_sent" ? answered.code : "refused",
+                  words: answered?.kind === "refused" ? answered.words : null,
+                  refusal:
+                    answered?.kind === "refused"
+                      ? servedRefusal(answered.words, answered.detail)
+                      : null,
+                },
+          );
+          return;
+        }
+        answers = answered.answers;
+      }
+      const send = (on: ModeloEditApplyBaselineV1) =>
+        runWrite(
+          () =>
+            port.edit(
+              "modelo.edit.apply",
+              modeloEditBody(
+                editSubmission(
+                  on,
+                  session.staged.values(),
+                  language,
+                  false,
+                  session.rowStatements.values(),
+                  answers,
+                ),
               ),
             ),
-          ),
-        () => alive.current,
-      );
-    let on = baseline;
-    let run = await send(on);
-    if (run?.kind === "refused" && run.reason === BASELINE_STALE) {
-      const renewal = await renewBaseline(port, on, language);
-      if (!alive.current) return;
-      if (renewal.kind === "moved") {
-        // The declaration moved since the check: the edits are checked
-        // again on it, and nothing is applied.
-        moved.current = false;
-        void check();
-        return;
+          () => alive.current,
+        );
+      let on = baseline;
+      let run = await send(on);
+      if (run?.kind === "refused" && run.reason === BASELINE_STALE) {
+        const renewal = await renewBaseline(port, on, language);
+        if (!alive.current) return;
+        if (renewal.kind === "moved") {
+          // The declaration moved since the check: the edits are checked
+          // again on it, and nothing is applied.
+          moved.current = false;
+          void check();
+          return;
+        }
+        if (renewal.kind === "renewed") {
+          on = renewal.baseline;
+          run = await send(on);
+        }
       }
-      if (renewal.kind === "renewed") {
-        on = renewal.baseline;
-        run = await send(on);
+      if (!run || !alive.current) return;
+      if (run.kind === "settled" || run.kind === "saved_unread") {
+        session.discardAll();
+        if (alive.current) setPhase({ kind: "applied" });
+        await onReread();
+      } else if (run.kind === "refused") {
+        if (alive.current)
+          setPhase({
+            kind: "not_applied",
+            code: "refused",
+            words: run.words,
+            refusal: servedRefusal(run.words, run.detail),
+          });
+        await readPrerequisite(on, run.operationId);
+      } else if (run.kind === "not_sent") {
+        if (alive.current)
+          setPhase({
+            kind: "not_applied",
+            code: run.code,
+            words: null,
+            refusal: null,
+          });
+      } else {
+        if (alive.current)
+          setPhase({ kind: "unknown", operationId: run.operationId });
       }
-    }
-    if (!run || !alive.current) return;
-    if (run.kind === "settled" || run.kind === "saved_unread") {
-      session.discardAll();
-      if (alive.current) setPhase({ kind: "applied" });
-      await onReread();
-    } else if (run.kind === "refused") {
-      if (alive.current)
-        setPhase({
-          kind: "not_applied",
-          code: "refused",
-          words: run.words,
-          refusal: servedRefusal(run.words, run.detail),
-        });
-      await readPrerequisite(on, run.operationId);
-    } else if (run.kind === "not_sent") {
-      if (alive.current)
-        setPhase({
-          kind: "not_applied",
-          code: run.code,
-          words: null,
-          refusal: null,
-        });
-    } else {
-      if (alive.current)
-        setPhase({ kind: "unknown", operationId: run.operationId });
-    }
-  }, [
-    baseline,
-    holds,
-    target,
-    runWrite,
-    phase.kind,
-    port,
-    session,
-    onReread,
-    language,
-    readPrerequisite,
-    check,
-  ]);
+    },
+    [
+      baseline,
+      holds,
+      target,
+      runWrite,
+      phase.kind,
+      port,
+      session,
+      onReread,
+      language,
+      readPrerequisite,
+      check,
+      envelope,
+    ],
+  );
 
   return {
     phase:

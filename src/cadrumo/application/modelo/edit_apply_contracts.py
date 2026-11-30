@@ -34,6 +34,7 @@ from .edit_models import (
 )
 from .edit_services import DETAIL_ROW_NATURAL_KEY_SEPARATOR
 from .edit_value_grammar import MONEY_OPERAND_MAXIMUM, ModeloEditValueGrammarV1
+from .m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 
 
 def _amount_within_declared_operand_bounds(
@@ -156,6 +157,8 @@ class ModeloEditApplySubmissionV1(BaseModel):
     lexemes: Annotated[tuple[ModeloEditParseRequestV1, ...], Field(max_length=512)] = ()
     #: Changes the frontend holds, for a preflight to judge again; never applied.
     held: Annotated[tuple[ModeloEditHeldChangeV1, ...], Field(max_length=512)] = ()
+    #: The filer's Modelo 303 filing answers, for an apply that is the declaration's first calculation.
+    ordinary_m303_filing_evidence: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | None = None
 
     @model_validator(mode="after")
     def _require_scalar_amounts_within_declared_operand_bounds(self) -> ModeloEditApplySubmissionV1:
@@ -191,6 +194,7 @@ class ModeloEditApplySubmissionV1(BaseModel):
             detail_row_intents=tuple(intent.to_intent() for intent in self.detail_row_intents),
             lexemes=self.lexemes,
             held=self.held,
+            ordinary_m303_filing_evidence=self.ordinary_m303_filing_evidence,
         )
 
     @classmethod
@@ -234,6 +238,7 @@ class ModeloEditApplySubmissionV1(BaseModel):
             row_intents=tuple(ModeloEditApplyRowIntentV1.from_intent(intent) for intent in submission.row_intents),
             lexemes=submission.lexemes,
             held=submission.held,
+            ordinary_m303_filing_evidence=submission.ordinary_m303_filing_evidence,
         )
 
 

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ledgerFailure, type LedgerFailureCode } from "../../../shell/ledger";
 import { modeloEditBody, type ModeloPort } from "../../../shell/modelo";
-import type { OutputLanguage } from "../../../shell/modeloContract/modelo";
+import type {
+  ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
+  OutputLanguage,
+} from "../../../shell/modeloContract/modelo";
 import type {
   ModeloEditNormalisation,
   ModeloEditOperatorInputV2,
@@ -546,6 +549,7 @@ export function editSubmission(
   language: OutputLanguage,
   heldChanges = false,
   rows: Iterable<RowStatementEdit> = [],
+  filingAnswers?: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
 ): ModeloEditOperatorInputV2 {
   const all = [...edits];
   const scalar: NonNullable<
@@ -591,6 +595,9 @@ export function editSubmission(
               return change ? [change] : [];
             }),
           }
+        : {}),
+      ...(filingAnswers
+        ? { ordinary_m303_filing_evidence: filingAnswers }
         : {}),
     },
   };

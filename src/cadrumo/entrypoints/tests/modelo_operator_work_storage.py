@@ -55,6 +55,7 @@ from cadrumo.application.modelo.edit_operator_input import ModeloEditOperatorInp
 from cadrumo.application.modelo.edit_receipt_ports import ModeloEditReceiptRepositoryFactory
 from cadrumo.application.modelo.edit_transient_operand import modelo_edit_financial_operand
 from cadrumo.application.modelo.iva_wallet_seed import seed_iva_compensation_period_for_bucket
+from cadrumo.application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from cadrumo.application.modelo.operation_shared import (
     MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID,
     MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID,
@@ -254,6 +255,7 @@ class SeededOperatorWork:
         scalar: tuple[ModeloScalarEditIntentV1, ...] = (),
         binding: tuple[ModeloBindingEditIntentV1, ...] = (),
         baseline: ModeloEditBaselineV1 | None = None,
+        filing_answers: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | None = None,
     ) -> AppliedEdit:
         """Run one submission through the production edit executor, as the operation would."""
         admitted = baseline if baseline is not None else self.baseline()
@@ -262,6 +264,7 @@ class SeededOperatorWork:
             mutation_family=ModeloEditMutationFamily.CALCULATE,
             scalar_intents=scalar,
             binding_intents=binding,
+            ordinary_m303_filing_evidence=filing_answers,
         )
         request = OperationRequest(
             definition_id=MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID,
@@ -293,6 +296,7 @@ class SeededOperatorWork:
         executor = ModeloEditApplyExecutor(
             calculation_action_ports_factory=lambda **_: self.ports,
             receipt_repository_factory=self.receipt_repository_factory,
+            attachment_store_factory=build_attachment_store,
         )
         events = _RecordedEvents()
         operands = _RecordedOperands()

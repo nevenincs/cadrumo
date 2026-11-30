@@ -18,8 +18,8 @@ from cadrumo.application.modelo.m303_attestation_operation import (
     ModeloWorkM303AttestationPublicResultV2,
     ModeloWorkM303AttestationRequest,
 )
+from cadrumo.application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from cadrumo.application.modelo.work_calculation_contracts import (
-    ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
     ModeloWorkCalculateRequest,
 )
 from cadrumo.application.modelo.work_create_operation import (

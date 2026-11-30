@@ -32,6 +32,7 @@ from cadrumo.application.modelo.calculation_request_fields import (
     ModeloCalculationOverride,
 )
 from cadrumo.application.modelo.m303_attestation_operation import ModeloWorkM303AttestationPublicResultV2
+from cadrumo.application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from cadrumo.application.modelo.recipient_encryption import RecipientEncryptedPackage
 from cadrumo.application.modelo.review_package_exchange_operation import (
     ModeloReviewPackageEncryptFeedbackRequest,
@@ -39,7 +40,6 @@ from cadrumo.application.modelo.review_package_exchange_operation import (
 from cadrumo.application.modelo.review_package_feedback import decrypt_feedback_package_from_originator_envelope
 from cadrumo.application.modelo.work_calculation_contracts import (
     ModeloWorkCalculateCallerContext,
-    ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
     ModeloWorkCalculateRequest,
 )
 from cadrumo.application.modelo.work_change_contracts import ModeloWorkRenameRequest

@@ -7,8 +7,8 @@ import pytest
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.parameters import OptionSpec
 
+from ....application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ....application.modelo.m303_filing_evidence import m303_filing_evidence_modelo
-from ....application.modelo.work_calculation_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ..argument_only_refusals import refuse_filing_evidence_options_for_other_modelo
 from ..modelo_work_command_specs import MODELO_WORK_COMMAND_SPECS
 

@@ -5,6 +5,7 @@ import {
   type ModeloPort,
   type ModeloResult,
 } from "../../../shell/modelo";
+import type { ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 } from "../../../shell/modeloContract/modelo";
 import type { ModeloWorkM303AttestationPublicResultV2 } from "../../../shell/modeloContract/modeloWork";
 import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContract/modeloWorkForm";
 import type { ModeloWriteHolds } from "../../../shell/modeloWriteHolds";
@@ -54,9 +55,28 @@ export function calculationStart(
   return hold ? { kind: "held", words: hold.words } : { kind: "ask" };
 }
 
-/** The admitted form alone decides whether to ask. Each write uses the same
- * declaration hold; a successful attestation is read before calculation. */
-export async function calculateWithEvidence({
+/** Whether an applied edit carries the filing answers: the served form asks
+ * them while the declaration holds no calculation that recorded them, and an
+ * edit applied then is the calculation that records them. */
+export function editAsksFilingAnswers(
+  envelope: ModeloWorkbenchFormProjectionV1,
+): boolean {
+  return envelope.asks_m303_evidence;
+}
+
+type FilingAnswersRun =
+  | {
+      kind: "answers";
+      answers: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2;
+    }
+  | { kind: "evidence_unavailable" }
+  | Exclude<OperationRun<Receipt>, { kind: "settled" }>
+  | null;
+
+/** The filing answers as the calculation receives them. Where the Modelo 390
+ * confirmation is asked it is first written, under the same declaration
+ * hold, and its receipt read before the answers are sent. */
+export async function filingAnswers({
   envelope,
   answer,
   memory,
@@ -66,24 +86,13 @@ export async function calculateWithEvidence({
   current,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
-  answer: CalculationEvidenceAnswer | null;
+  answer: CalculationEvidenceAnswer;
   memory: Memory;
   port: ModeloPort;
   write: EvidenceWriter;
   reread(): Promise<boolean>;
   current(): boolean;
-}): Promise<EvidenceRun> {
-  if (!current()) return null;
-  if (!envelope.asks_m303_evidence)
-    return write(
-      () =>
-        port.submit(
-          "modelo.work.calculate",
-          calculateWorkRequest(envelope.work_unit_id),
-        ),
-      current,
-    );
-  if (!answer) return null;
+}): Promise<FilingAnswersRun> {
   let receipt = memory.receipt;
   if (envelope.asks_modelo_390) {
     if (memory.blocked) return { kind: "evidence_unavailable" };
@@ -123,20 +132,66 @@ export async function calculateWithEvidence({
       return { kind: "evidence_unavailable" };
   }
   if (!current()) return null;
+  return {
+    kind: "answers",
+    answers: {
+      joint_return_elected: answer.jointReturn,
+      ...(envelope.asks_modelo_390 && receipt
+        ? {
+            m303_exonerado_390_attachment_id: receipt.attachment_id,
+            m303_exonerado_390_sha256: receipt.sha256,
+          }
+        : {}),
+    },
+  };
+}
+
+/** The admitted form alone decides whether to ask. Each write uses the same
+ * declaration hold; a successful attestation is read before calculation. */
+export async function calculateWithEvidence({
+  envelope,
+  answer,
+  memory,
+  port,
+  write,
+  reread,
+  current,
+}: {
+  envelope: ModeloWorkbenchFormProjectionV1;
+  answer: CalculationEvidenceAnswer | null;
+  memory: Memory;
+  port: ModeloPort;
+  write: EvidenceWriter;
+  reread(): Promise<boolean>;
+  current(): boolean;
+}): Promise<EvidenceRun> {
+  if (!current()) return null;
+  if (!envelope.asks_m303_evidence)
+    return write(
+      () =>
+        port.submit(
+          "modelo.work.calculate",
+          calculateWorkRequest(envelope.work_unit_id),
+        ),
+      current,
+    );
+  if (!answer) return null;
+  const answered = await filingAnswers({
+    envelope,
+    answer,
+    memory,
+    port,
+    write,
+    reread,
+    current,
+  });
+  if (!answered || answered.kind !== "answers") return answered;
   return write(
     () =>
       port.submit("modelo.work.calculate", {
         work_unit_id: envelope.work_unit_id,
         actor: MODELO_ACTOR,
-        ordinary_m303_filing_evidence: {
-          joint_return_elected: answer.jointReturn,
-          ...(envelope.asks_modelo_390 && receipt
-            ? {
-                m303_exonerado_390_attachment_id: receipt.attachment_id,
-                m303_exonerado_390_sha256: receipt.sha256,
-              }
-            : {}),
-        },
+        ordinary_m303_filing_evidence: answered.answers,
       }),
     current,
   );

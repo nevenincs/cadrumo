@@ -260,6 +260,7 @@ async def test_observer_failure_keeps_the_exact_registered_refusal_and_none_effe
     executor = operation_definitions.ModeloEditApplyExecutor(
         calculation_action_ports_factory=cast(Any, lambda **kwargs: None),
         receipt_repository_factory=cast(Any, lambda **kwargs: None),
+        attachment_store_factory=cast(Any, lambda bucket_id: None),
         prerequisite_observer=unavailable,
     )
     context = cast(

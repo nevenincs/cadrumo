@@ -10,6 +10,7 @@ import typer
 from cadrumo_client.commands.output import activate_subcommand_output_language
 from cadrumo_client.commands.profile_binding import bound_profile_client
 
+from ...application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ...application.modelo.quickfile import QuickfileStage, QuickfileStageStatus
 from ...application.modelo.quickfile_operation_contracts import (
     QuickfileCalculationInputs,
@@ -17,7 +18,6 @@ from ...application.modelo.quickfile_operation_contracts import (
     QuickfileStageSnapshot,
 )
 from ...application.modelo.quickfile_operation_projections import QuickfileProjection
-from ...application.modelo.work_calculation_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ...application.operations.public_period import PublicPeriod
 from ...core.errors.error_codes import get_registered_error_code_by_code
 from ...core.external_constants import OutputLanguage

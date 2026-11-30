@@ -50,6 +50,7 @@ from .edit_contract import (
 )
 from .edit_downstream_models import ModeloEditDownstreamRefusalV1
 from .edit_value_grammar import ModeloEditValueGrammarV1
+from .m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 
 _MAX_FINDINGS = 500
 _MAX_INTENTS = 500
@@ -1021,6 +1022,12 @@ class ModeloEditSubmissionV1(EditModel):
     reads, through the address's own grammar; ``held`` are the changes the
     frontend holds, which only a preflight judges again against the box as it
     stands. An apply refuses a submission carrying either.
+
+    ``ordinary_m303_filing_evidence`` is the filer's Modelo 303 filing
+    answers, which only an apply reads: an edit applied to a declaration not
+    yet calculated is its first calculation, and has no head whose answers it
+    could replay. Supplied, they are authored as the calculation's evidence
+    exactly as a Calculate authors them; absent, the head's are replayed.
     """
 
     edit_contract_version: Literal[1] = 1
@@ -1032,6 +1039,7 @@ class ModeloEditSubmissionV1(EditModel):
     detail_row_intents: Annotated[tuple[ModeloDetailRowEditIntentV1, ...], Field(max_length=_MAX_INTENTS)] = ()
     lexemes: Annotated[tuple[ModeloEditParseRequestV1, ...], Field(max_length=_MAX_INTENTS)] = ()
     held: Annotated[tuple[ModeloEditHeldChangeV1, ...], Field(max_length=_MAX_INTENTS)] = ()
+    ordinary_m303_filing_evidence: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | None = None
 
     @model_validator(mode="after")
     def _require_consistent_submission(self) -> ModeloEditSubmissionV1:

@@ -26,8 +26,8 @@ from ..operations.public_period import PublicPeriod
 from ..operator_actions.projection import PreconditionVerdictSnapshot
 from .calculation_request_fields import ModeloCalculationInputFieldsV1, ModeloCalculationOverride
 from .edit_apply_row_contracts import ModeloDetailRowWireV1
+from .m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from .quickfile import QuickfileStage, QuickfileStageStatus
-from .work_calculation_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 
 type QuickfileText = Annotated[str, Field(max_length=PROJECTION_DOCUMENT_MAX_BYTES)]
 type QuickfileReference = Annotated[str, Field(min_length=1, max_length=128)]

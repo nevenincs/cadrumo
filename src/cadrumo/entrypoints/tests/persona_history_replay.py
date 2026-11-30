@@ -31,13 +31,13 @@ from ...application.modelo.m303_attestation_operation import (
     ModeloWorkM303AttestationPublicResultV2,
     ModeloWorkM303AttestationRequest,
 )
+from ...application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ...application.modelo.operation_shared import (
     MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID,
     MODELO_WORK_FILE_OPERATION_DEFINITION_ID,
     MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
 )
 from ...application.modelo.work_calculation_contracts import (
-    ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
     ModeloWorkCalculatePublicResultV3,
     ModeloWorkCalculateRequest,
 )

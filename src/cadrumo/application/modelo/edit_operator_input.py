@@ -79,6 +79,12 @@ def prepare_modelo_edit_operand(
                 OperationFinancialOperandRefusalCode.ENTRY_AS_TYPED,
                 precondition_verdict=operator_choice_verdict("financial_operand_entry_as_typed"),
             )
+        if definition_id == "modelo.edit.preflight" and operand.ordinary_m303_filing_evidence is not None:
+            # Filing answers are authored only by the calculation an apply runs; a check writes nothing.
+            raise OperationFinancialOperandRefusedError(
+                OperationFinancialOperandRefusalCode.WRONG_MODEL,
+                precondition_verdict=caller_defect_verdict("financial_operand_filing_answers"),
+            )
         baseline = operand.baseline
         if baseline.bucket_id != str(profile_id) or baseline.work_unit_id != subject_ref:
             raise OperationFinancialOperandRefusedError(

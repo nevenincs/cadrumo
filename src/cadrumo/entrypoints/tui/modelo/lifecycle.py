@@ -48,6 +48,7 @@ from ....application.modelo.export_projection import ModeloExportPublicResultV3
 from ....application.modelo.m303_exonerado_390_applicability_attestation import (
     M303Exonerado390ApplicabilityAttestationAdmission,
 )
+from ....application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ....application.modelo.operation_shared import (
     MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID,
     MODELO_EXPORT_OPERATION_DEFINITION_ID,
@@ -63,7 +64,6 @@ from ....application.modelo.work_amend_contracts import (
 )
 from ....application.modelo.work_amend_correction import ModeloAmendmentCorrectionContextV1
 from ....application.modelo.work_calculation_contracts import (
-    ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
     ModeloWorkCalculateRequest,
 )
 from ....application.modelo.work_export_contracts import ModeloExportRequest

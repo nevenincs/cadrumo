@@ -1081,6 +1081,7 @@ def build_modelo_lifecycle_operation_definitions(
         build_modelo_edit_apply_definition(
             calculation_action_ports_factory=calculation_action_ports_factory,
             receipt_repository_factory=receipt_repository_factory,
+            attachment_store_factory=attachment_store_factory,
             prerequisite_observer=edit_prerequisite_observer,
         ),
         build_modelo_export_definition(

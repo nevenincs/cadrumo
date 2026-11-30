@@ -45,7 +45,11 @@ from .m303_exonerado_390_attestation_refusal import (
     period_attestation_unadmissible,
     request_attestation_unadmissible,
 )
-from .m303_filing_evidence import m303_filing_evidence_failure, validate_m303_filing_instance_evidence_for_revision
+from .m303_filing_evidence import (
+    m303_filing_evidence_failure,
+    m303_filing_evidence_modelo,
+    validate_m303_filing_instance_evidence_for_revision,
+)
 from .m303_ordinary_evidence_coordinate import ordinary_m303_evidence_coordinate_supported
 from .m303_regimen_simplificado_scope import (
     m303_profile_readiness_failure,
@@ -60,6 +64,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.schema import ModeloRevision
     from ...domain.deadlines.models import TaxpayerProfile
+    from .m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 
 
 class OrdinaryM303FilingEvidenceRequest(BaseModel):
@@ -220,6 +225,51 @@ def author_ordinary_m303_evidence_for_work(
     )
 
 
+def resolve_ordinary_m303_filing_instance_evidence(
+    *,
+    supplied: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | None,
+    work_unit: WorkUnit,
+    operation: PinnedAuthorityOperation,
+    attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
+    replayed: FilingInstanceEvidence | None = None,
+) -> FilingInstanceEvidence | None:
+    """Author the one supported M303 envelope, or replay the head's, for any calculation writer.
+
+    Newly supplied answers are authored and win: the operator answered the
+    questions again. Absent a new answer, the head's recorded evidence is
+    replayed, because those are the operator's standing filing facts for this
+    declaration. Only when neither exists is the joint-return answer asked.
+    Every other modelo takes no filing answers.
+    """
+    if work_unit.modelo != m303_filing_evidence_modelo():
+        if supplied is None:
+            return None
+        raise M303FilingEvidenceError(
+            precondition_failure=m303_filing_evidence_failure(
+                "unsupported_modelo", {"modelo": str(work_unit.modelo), "evidence_present": True}
+            )
+        )
+    if supplied is None and replayed is not None:
+        return replayed
+    if supplied is None:
+        raise M303FilingEvidenceError(
+            precondition_failure=m303_filing_evidence_failure(
+                "joint_return_unanswered",
+                {"modelo": str(work_unit.modelo), "evidence_present": False},
+                action_argument_values={"work_unit_id": work_unit.work_unit_id},
+                missing_action_arguments=("joint_return_elected",),
+            )
+        )
+    return author_ordinary_m303_evidence_for_work(
+        work_unit=work_unit,
+        joint_return_elected=supplied.joint_return_elected,
+        exonerado_390_attachment_id=supplied.m303_exonerado_390_attachment_id,
+        exonerado_390_sha256=supplied.m303_exonerado_390_sha256,
+        operation=operation,
+        open_attachment_store=lambda: attachment_store_factory(work_unit.bucket_id),
+    )
+
+
 def _require_period_in_the_profile_filing_schedule(
     *, revision: ModeloRevision, taxpayer: TaxpayerProfile, period: Period
 ) -> None:
@@ -342,4 +392,5 @@ __all__ = [
     "OrdinaryM303FilingEvidenceRequest",
     "author_ordinary_m303_evidence_for_work",
     "author_ordinary_m303_filing_instance_evidence",
+    "resolve_ordinary_m303_filing_instance_evidence",
 ]

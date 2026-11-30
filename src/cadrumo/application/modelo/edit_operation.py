@@ -7,6 +7,7 @@ Core types: :class:`~cadrumo.domain.modelos.filing_record.ModeloRecord`,
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ...core.async_cleanup import await_cancellation_complete
@@ -60,6 +61,7 @@ from .edit_refusal_projection import ModeloEditCalculationPrerequisiteV1, Modelo
 from .edit_transient_operand import modelo_edit_financial_operand
 
 if TYPE_CHECKING:
+    from ...domain.attachments.protocols import AttachmentStoreProtocol
     from ..operations.models import OperationRequest
     from ..operations.owner import OperationExecutorContext
 
@@ -86,10 +88,12 @@ class ModeloEditApplyExecutor:
         *,
         calculation_action_ports_factory: CalculationActionPortsFactory,
         receipt_repository_factory: ModeloEditReceiptRepositoryFactory,
+        attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
         prerequisite_observer: ModeloEditPrerequisiteObserver | None = None,
     ) -> None:
         """Bind the calculation authorities supplied by the composition root."""
         self._calculation_action_ports_factory = calculation_action_ports_factory
+        self._attachment_store_factory = attachment_store_factory
         self._receipt_repository_factory = receipt_repository_factory
         self._prerequisite_observer = prerequisite_observer
 
@@ -120,6 +124,7 @@ class ModeloEditApplyExecutor:
                     ModeloEditApplyRequestV1(operation_id=context.identity.operation_id, submission=submission),
                     ports=self._calculation_action_ports_factory(bucket_id=baseline.bucket_id, operation=operation),
                     receipt_repository=self._receipt_repository_factory(bucket_id=baseline.bucket_id),
+                    attachment_store_factory=self._attachment_store_factory,
                     now=now(),
                     result_destination=f"modelo/{baseline.modelo}/{baseline.filing_year}/{baseline.period}/edit-result",
                 )
@@ -190,6 +195,7 @@ def build_modelo_edit_apply_definition(
     *,
     calculation_action_ports_factory: CalculationActionPortsFactory,
     receipt_repository_factory: ModeloEditReceiptRepositoryFactory,
+    attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
     prerequisite_observer: ModeloEditPrerequisiteObserver | None = None,
 ) -> OperationDefinition:
     """Bind the Edit Contract's guarded apply path to its registered operation contract."""
@@ -198,6 +204,7 @@ def build_modelo_edit_apply_definition(
         return ModeloEditApplyExecutor(
             calculation_action_ports_factory=calculation_action_ports_factory,
             receipt_repository_factory=receipt_repository_factory,
+            attachment_store_factory=attachment_store_factory,
             prerequisite_observer=prerequisite_observer,
         )
 

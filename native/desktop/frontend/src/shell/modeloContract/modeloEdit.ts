@@ -14,6 +14,7 @@ import type {
   CalculationRevisionState,
   CasillaId,
   ModeloDetailRowWireV1,
+  ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
   OutputLanguage,
   PreconditionVerdictSnapshot,
   WorkUnitId,
@@ -205,6 +206,7 @@ export type ModeloEditApplySubmissionV1 = {
   detail_row_intents?: ModeloEditApplyDetailRowIntentV1[];
   lexemes?: ModeloEditParseRequestV1[];
   held?: ModeloEditHeldChangeV1[];
+  ordinary_m303_filing_evidence?: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | null;
 };
 
 /**
