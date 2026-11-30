@@ -93,6 +93,10 @@ fn statuses_serialize_as_the_column_reads_them() {
         serde_json::json!({"state": "refused", "code": "agent_service_absent"})
     );
     assert_eq!(
+        Refusal::from_launcher("agent_hosted_root_in_git_project"),
+        Refusal::HostedRootInGitProject
+    );
+    assert_eq!(
         Refusal::from_launcher("agent_signed_out"),
         Refusal::SignedOut
     );

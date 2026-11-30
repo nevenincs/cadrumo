@@ -69,6 +69,7 @@ export type AgentServiceRefusal =
   | "agent_runtime_unavailable"
   | "agent_provider_credential_missing"
   | "agent_timeout"
+  | "agent_hosted_root_in_git_project"
   /** The agent's root is not marked as the development lane's. */
   | "agent_service_failed";
 

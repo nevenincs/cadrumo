@@ -35,6 +35,8 @@ export function refusalWords(
       return t("desktop.agent.service_credential_missing");
     case "agent_service_failed":
       return t("desktop.agent.service_failed");
+    case "agent_hosted_root_in_git_project":
+      return t("desktop.agent.service_hosted_root_in_git_project");
     case "agent_timeout":
       return t("desktop.agent.service_timeout");
     case "agent_service_busy":
