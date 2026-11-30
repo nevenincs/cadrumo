@@ -12,6 +12,7 @@ import type { ModeloPort } from "../../../shell/modelo";
 import { modeloWritesFor } from "../../../shell/modeloWriteHolds";
 import type { OutputLanguage } from "../../../shell/modeloContract/modelo";
 import { DeclarationsPage, type DeclarationsMemory } from "./DeclarationsPage";
+import type { DeclarationReturn } from "./NewDeclarationDialog";
 
 /**
  * The first pane while it shows declarations: the list, or the one
@@ -63,7 +64,7 @@ export function DeclarationsPane({
   onCensus?: () => void;
   /** Takes the profile step a refusal here served to the profile page, where
    * the window has one. */
-  onProfileStep?: (step: LedgerProfileStep) => void;
+  onProfileStep?: (step: LedgerProfileStep, back?: DeclarationReturn) => void;
   /** Back to the list; the shell asks first where edits are staged. */
   onBack(): void;
   onOpenSurface(surface: OpenableSurface): void;

@@ -5506,6 +5506,13 @@ desktop:
     close_dialog: Close
     compact: Compact view
     complete: Finish profile setup
+    complete_confirm:
+      after: You can still change your details afterwards, but every change you save
+        will have to keep the required details filled in.
+      confirm: Declare complete
+      meaning: By doing this you declare that your profile details are complete and
+        correct, and that you want your returns prepared from them.
+      title: Declare your profile setup complete
     conflict: Your profile changed elsewhere. Close this editor, review the updated
       details, and open the field again. Your draft has not been saved.
     dismiss: Dismiss
@@ -5610,6 +5617,9 @@ desktop:
     required: Required
     required_done: All required details filled
     required_missing: 'Required missing: {count}'
+    return:
+      lead: You came to your profile from a return you were creating.
+      to_declaration: Back to creating {modelo}, {period}
     save: Save changes
     saved_notice: Saved
     saved_unread: Your changes were saved, but the updated profile could not be loaded.

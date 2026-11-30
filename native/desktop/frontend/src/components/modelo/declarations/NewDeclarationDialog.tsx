@@ -40,6 +40,10 @@ export type NewDeclarationStart = {
   period: PublicPeriod | null;
 };
 
+/** The declaration a profile step was asked from while it was being made:
+ * the words that offer it back, and where the dialog reopens. */
+export type DeclarationReturn = { words: string; start: NewDeclarationStart };
+
 type Attempt =
   | { kind: "idle" }
   /** `words` is why, as the backend served it; null when it served none.
@@ -84,18 +88,22 @@ export function NewDeclarationDialog({
   holds: ModeloWriteHolds;
   onReload: () => void;
   refreshing: boolean;
-  /** Takes the profile step a refusal served to the profile page; absent
-   * where the window has no profile page to take it to. */
-  onProfileStep?: (step: LedgerProfileStep) => void;
+  /** Takes the profile step a refusal served to the profile page, with the
+   * declaration being made, so the person can come back to it; absent where
+   * the window has no profile page to take it to. */
+  onProfileStep?: (step: LedgerProfileStep, back: DeclarationReturn) => void;
 }) {
   // A door closes the dialog first and hands its step on once the dialog has
   // left the window: an open dialog holds the window, so a page asked for
   // while it is still up is refused.
-  const [handedOn, setHandedOn] = useState<LedgerProfileStep | null>(null);
+  const [handedOn, setHandedOn] = useState<{
+    step: LedgerProfileStep;
+    back: DeclarationReturn;
+  } | null>(null);
   useEffect(() => {
     if (open || handedOn === null) return;
     setHandedOn(null);
-    onProfileStep?.(handedOn);
+    onProfileStep?.(handedOn.step, handedOn.back);
   }, [open, handedOn, onProfileStep]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -113,8 +121,8 @@ export function NewDeclarationDialog({
           onClose={() => onOpenChange(false)}
           onProfileStep={
             onProfileStep &&
-            ((step) => {
-              setHandedOn(step);
+            ((step, back) => {
+              setHandedOn({ step, back });
               onOpenChange(false);
             })
           }
@@ -147,7 +155,7 @@ function Chooser({
   holds: ModeloWriteHolds;
   onReload: () => void;
   refreshing: boolean;
-  onProfileStep?: (step: LedgerProfileStep) => void;
+  onProfileStep?: (step: LedgerProfileStep, back: DeclarationReturn) => void;
 }) {
   const t = useStrings();
   const [modelo, setModelo] = useState<string | null>(start?.modelo ?? null);
@@ -511,7 +519,20 @@ function Chooser({
                   className="new-declaration-refusal-step mt-1 block px-0"
                   onClick={() => {
                     const step = attempt.step;
-                    if (step !== null) onProfileStep?.(step);
+                    if (step === null || picked === null) return;
+                    onProfileStep?.(step, {
+                      words: t("desktop.profile.return.to_declaration", {
+                        modelo: picked.modelo_title,
+                        period: picked.period_words,
+                      }),
+                      start: {
+                        modelo: picked.modelo,
+                        period: {
+                          filing_year: picked.filing_year,
+                          code: picked.period_code,
+                        },
+                      },
+                    });
                   }}
                 >
                   {attempt.step.words}

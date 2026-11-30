@@ -626,6 +626,7 @@ export function App({ host }: { host: Host }) {
       censoHandled={pageAsks.censoHandled}
       profileStep={pageAsks.profileStep}
       profileStepHandled={pageAsks.profileStepHandled}
+      profileReturn={pageAsks.profileReturn}
       home={reads.home}
       reference={reads.reference}
       operations={reads.operations}

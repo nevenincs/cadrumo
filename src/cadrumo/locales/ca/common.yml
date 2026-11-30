@@ -5608,6 +5608,13 @@ desktop:
     close_dialog: Tanca
     compact: Vista compacta
     complete: Finalitza la configuració del perfil
+    complete_confirm:
+      after: Després podràs continuar canviant les teves dades, però cada canvi que
+        desis haurà de deixar emplenades les dades obligatòries.
+      confirm: Declarar completa
+      meaning: Amb això declares que les dades del teu perfil són completes i correctes,
+        i que vols preparar les teves declaracions a partir d'elles.
+      title: Declarar completa la configuració del perfil
     conflict: El teu perfil ha canviat en una altra pantalla. Tanca aquest editor,
       revisa les dades actualitzades i torna a obrir el camp. No s’ha desat l’esborrany.
     dismiss: Descarta l’avís
@@ -5714,6 +5721,9 @@ desktop:
     required: Obligatori
     required_done: Totes les dades obligatòries estan emplenades
     required_missing: 'Obligatòries sense emplenar: {count}'
+    return:
+      lead: Has vingut al teu perfil des d'una declaració que estaves creant.
+      to_declaration: Tornar a crear {modelo}, {period}
     save: Desa els canvis
     saved_notice: Desat
     saved_unread: S’han desat els canvis, però no s’ha pogut carregar el perfil actualitzat.
