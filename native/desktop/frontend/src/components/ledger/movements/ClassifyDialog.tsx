@@ -49,6 +49,7 @@ export function ClassifyDialog({
   partial,
   error,
   initialShare = "",
+  initialCategory = null,
   range,
   ratioOf,
   onOpenRatios,
@@ -74,6 +75,8 @@ export function ClassifyDialog({
   error: string | null;
   /** A share typed beside the control that asked. */
   initialShare?: string;
+  /** The spending category the movements already hold, offered as chosen. */
+  initialCategory?: string | null;
   /** A cell range over other rows than the selection, which the person can
    * make the selection instead. */
   range?: { count: number; onSelect: () => void };
@@ -90,7 +93,7 @@ export function ClassifyDialog({
   const t = useStrings();
   const shareId = useId();
   const form = useRef<HTMLFormElement>(null);
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(initialCategory);
   const [share, setShare] = useState(typedPoints(initialShare));
   // Drawn again once the backend has served what each classification takes.
   useLedgerClassifications();
