@@ -251,6 +251,7 @@ def apply_cotejo[StateT](
         next_facts,
         require_complete=record.setup_state is not ProfileSetupState.INCOMPLETE,
         schema=profile_context.schema,
+        current_facts=record.facts,
     )
     replacement = repository.apply_fact_changes(
         profile_id,
