@@ -114,7 +114,7 @@ from .renta_imputation import (
     received_invoice_reference,
 )
 from .renta_income_diagnostics import received_rectificativa_netting_diagnostics, received_rectificativa_reading
-from .renta_income_evidence import taxable_base_comparison
+from .renta_income_evidence import settlement_comparison, taxable_base_comparison
 from .renta_ledger import aggregate_renta_ledger_expenses_from_repositories
 from .renta_ledger_models import (
     RentaLedgerAggregationIssue,
@@ -597,10 +597,27 @@ def _received_invoice_rows(transactions: TransactionCatalogue) -> dict[str, list
     return rows_by_invoice
 
 
+def _sole_payment_takes_invoice_base(invoice: Invoice, rows: Sequence[Transaction]) -> bool:
+    """Whether one payment that states no base settles the invoice it alone links, and so carries its base.
+
+    The expense aggregation reads such a payment at the invoice's base imponible, so the
+    whole base is classified by that one row.
+    """
+    if len(rows) != 1 or rows[0].taxable_base is not None:
+        return False
+    (row,) = rows
+    if tuple(invoice.linked_transaction_ids) != (row.transaction_id,) or invoice.base_total_eur is None:
+        return False
+    comparison = settlement_comparison(invoice, rows)
+    return comparison is not None and comparison.settled
+
+
 def accrual_coverage_gap(invoice: Invoice, rows: Sequence[Transaction]) -> str | None:
     """Say what of an accruing received invoice its ledger rows leave unclassified, or ``None``."""
     if not rows:
         return f"accrual_unclassified: received invoice {invoice.invoice_number} has no ledger row"
+    if _sole_payment_takes_invoice_base(invoice, rows):
+        return None
     comparison = taxable_base_comparison(invoice, rows)
     if comparison is None:
         return (

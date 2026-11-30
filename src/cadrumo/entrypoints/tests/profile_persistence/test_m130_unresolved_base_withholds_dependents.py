@@ -5,9 +5,11 @@ invoice of base 2.000,00 and one received invoice of base 100,00, both with 21 %
 last year's net activity income above the casilla 13 ceiling, so casilla 13 is zero.
 
 * Both invoices placed: casilla 01 is 2.000,00 and the expenses before the provision are
-  100,00. RIRPF art. 30.2.ª puts 5 % of the net income "excluido este concepto" into box
-  02: 5 % of 1.900,00 is 95,00, far below the 2.000 euro cap. Box 02 is 195,00, box 03
-  1.805,00, box 04 20 % of it, 361,00, and with nothing before it box 19 is 361,00.
+  100,00, whether the payment states that base itself or only links the received
+  invoice that states it (RD 1619/2012 art. 6). RIRPF art. 30.2.ª puts 5 % of the net
+  income "excluido este concepto" into box 02: 5 % of 1.900,00 is 95,00, far below the
+  2.000 euro cap. Box 02 is 195,00, box 03 1.805,00, box 04 20 % of it, 361,00, and
+  with nothing before it box 19 is 361,00.
 * The received invoice has no ledger row, so its expense cannot be placed: the expenses
   before the provision are unknown, and every box worked out from them (02 and the
   provision, 03, 04, 07, 12, 14, 15, 17, 19) has no figure. Box 01 still reads 2.000,00.
@@ -145,7 +147,7 @@ class _Quarter:
         }
 
 
-def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool) -> _Quarter:
+def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_states_base: bool = True) -> _Quarter:
     facts = _facts(criterion or "devengo", "directa_simplificada")
     if criterion is None:
         facts = tuple(fact for fact in facts if fact.path != _CRITERION)
@@ -169,9 +171,9 @@ def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool) -> _
                 amount=received.grand_total,
                 booked_date=date(_YEAR, 8, 2),
                 value_date=date(_YEAR, 8, 2),
-                taxable_base=received.base_total,
-                iva_rate=Decimal("0.21"),
-                iva_amount=received.iva_total,
+                taxable_base=received.base_total if row_states_base else None,
+                iva_rate=Decimal("0.21") if row_states_base else None,
+                iva_amount=received.iva_total if row_states_base else None,
             ).model_copy(update={"invoice_id": received.invoice_id})
             received = received.model_copy(
                 update={"linked_transaction_ids": (row.transaction_id,), "payment_status": PaymentStatus.PAID}
@@ -207,9 +209,10 @@ def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool) -> _
             )
 
 
-@pytest.fixture
-def placed(tmp_path: Path) -> Iterator[_Quarter]:
-    yield _calculate(tmp_path, criterion="devengo", expense_row=True)
+@pytest.fixture(params=[True, False], ids=["movement-states-base", "base-from-linked-invoice"])
+def placed(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[_Quarter]:
+    """The received invoice's payment either states its base, or only links the invoice that states it."""
+    yield _calculate(tmp_path, criterion="devengo", expense_row=True, row_states_base=request.param)
 
 
 def test_a_quarter_with_every_row_placed_carries_the_simplified_provision(placed: _Quarter) -> None:
