@@ -170,6 +170,8 @@ pub async fn resolve(
         projection.log_backups,
     ) {
         diagnostics.failure(error);
+    } else {
+        crate::startup_logging::arm_crash_record(&projection.logs, &diagnostics);
     }
     let child = ChildConfiguration::new(
         executable,

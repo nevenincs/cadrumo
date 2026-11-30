@@ -238,6 +238,12 @@ fn main() {
     #[cfg(windows)]
     cadrumo_platform::desktop::attach_parent_console();
     let diagnostics = Arc::new(Diagnostics::default());
+    // The regular log is queued, so an abort can lose its last records. Once startup
+    // logging arms the crash file in the log directory, each panic is also written there
+    // directly, and on Windows so is an unhandled exception that never reaches the hook.
+    panic::record_synchronously(cadrumo_platform::crash_record::write);
+    #[cfg(windows)]
+    cadrumo_platform::crash_record::install_exception_filter();
     // Every panic, on any thread and including one that cannot unwind, is recorded
     // before unwinding; the record never carries the payload the default hook prints.
     panic::install(diagnostics.clone());

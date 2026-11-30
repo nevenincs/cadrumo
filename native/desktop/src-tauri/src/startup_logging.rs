@@ -69,12 +69,21 @@ fn configure_for(executable: &Path, parent: &Parent, diagnostics: &Diagnostics) 
         let directory = location(executable, parent, &contract)?;
         let (max_bytes, backups) = contract.log_bounds();
         diagnostics.configure(&directory, max_bytes, backups)?;
+        arm_crash_record(&directory, diagnostics);
         Ok(())
     })();
     if let Err(error) = &outcome {
         diagnostics.failure(error.clone());
     }
     outcome
+}
+
+/// Opens the crash record file beside the regular log, so a panic or an unhandled
+/// exception is written there directly. A refusal is recorded and startup continues.
+pub(crate) fn arm_crash_record(directory: &Path, diagnostics: &Diagnostics) {
+    if let Err(error) = cadrumo_platform::crash_record::arm(directory) {
+        diagnostics.failure(unavailable().caused_by(error));
+    }
 }
 
 fn unavailable() -> ApplicationError {
