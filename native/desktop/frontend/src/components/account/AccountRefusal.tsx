@@ -104,6 +104,12 @@ const REFUSALS: Record<string, { key: string; tone: Tone; icon: IconName }> = {
     tone: "neutral",
     icon: "info",
   },
+  // The profile was removed outside the window, such as from the command line.
+  PROFILE_REMOVED: {
+    key: "desktop.signin.profile_removed",
+    tone: "neutral",
+    icon: "info",
+  },
   CUSTODY_CHANGED: {
     key: "desktop.signin.refused.custody_changed",
     tone: "neutral",

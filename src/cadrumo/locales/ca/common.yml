@@ -5992,6 +5992,7 @@ desktop:
     lead: Escriu la contrasenya del teu perfil per obrir el teu espai de treball.
     password: Contrasenya
     profile: Perfil
+    profile_removed: El perfil amb què havies iniciat la sessió ja no existeix.
     profiles_unread: No s'han pogut llegir els perfils d'aquest equip.
     reconnect_lead: La teva sessió s’ha interromput i no s’ha pogut restaurar automàticament.
       Escriu la contrasenya del teu perfil per continuar on eres.

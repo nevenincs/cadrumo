@@ -669,6 +669,15 @@ mod tests {
                 },
                 Level::Warning,
             ),
+            // A profile removed outside the window while it held it is an external
+            // change the window says in words, not a fault.
+            (
+                ServiceFact::PersonRestore {
+                    cause: cadrumo_application::diagnostics::service::PersonRestoreCause::HeldSessionEnded,
+                    outcome: cadrumo_application::diagnostics::service::PersonRestoreOutcome::ProfileRemoved,
+                },
+                Level::Info,
+            ),
         ] {
             diagnostics.service(None, fact);
             assert_eq!(

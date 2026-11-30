@@ -1550,6 +1550,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.signin.refused.installation_failed",
         "desktop.signin.refused.installation_unsettled",
         "desktop.signin.starting_services",
+        "desktop.signin.profile_removed",
         "desktop.signin.recovering_services",
         "desktop.signin.services_recovered",
         "desktop.signin.submit",

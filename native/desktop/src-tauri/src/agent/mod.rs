@@ -509,7 +509,8 @@ fn command_refusal(
     error: cadrumo_application::error::application::ApplicationError,
 ) -> Refused {
     use cadrumo_application::error::application::ErrorCode;
-    if signed_out {
+    // A profile removed outside the window signed the person out; nothing failed.
+    if signed_out || supervisor::profile_removed(&error) {
         return Refused::new("agent_signed_out".to_owned());
     }
     let awaiting_admission = matches!(state, supervisor::protocol::State::Starting)
@@ -713,9 +714,12 @@ fn person_refusal(
     }
     match error.reason.as_deref() {
         Some("agent_service_unavailable") => "agent_service_busy",
-        Some("person_not_signed_in" | "person_request_refused" | "person_session_retired") => {
-            "agent_signed_out"
-        }
+        Some(
+            "person_not_signed_in"
+            | "person_request_refused"
+            | "person_session_retired"
+            | "person_profile_removed",
+        ) => "agent_signed_out",
         _ => "agent_service_failed",
     }
 }
@@ -1873,11 +1877,30 @@ mod tests {
             ("person_reply_timeout", "agent_service_failed"),
             ("person_not_signed_in", "agent_signed_out"),
             ("person_session_retired", "agent_signed_out"),
+            ("person_profile_removed", "agent_signed_out"),
         ] {
             let error = ApplicationError::new(ErrorCode::SessionUnavailable, Operation::Cli)
                 .with_reason(reason);
             assert_eq!(person_refusal(&error), expected, "{reason}");
         }
+    }
+
+    #[test]
+    fn a_profile_removed_outside_the_window_signs_the_agent_out_without_a_failure() {
+        let diagnostics = Diagnostics::default();
+        let error = ApplicationError::new(ErrorCode::SessionUnavailable, Operation::Cli)
+            .with_reason("person_profile_removed");
+        let refused = command_refusal(
+            &diagnostics,
+            &supervisor::protocol::State::Ready {
+                agent_version: "1".into(),
+            },
+            false,
+            person_refusal(&error),
+            error,
+        );
+        assert_eq!(refused.code, "agent_signed_out");
+        assert!(diagnostics.snapshot(u64::MAX).events.is_empty());
     }
 
     #[test]

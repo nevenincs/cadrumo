@@ -881,6 +881,9 @@ async fn supervise(shared: Arc<Shared>, observe: Observe, changed: Changed, laun
                                     let _ = tauri::async_runtime::spawn_blocking(move || running.supervised.stop(grace)).await;
                                     early.retain(|(epoch, _)| *epoch != generation);
                                 }
+                                Err(error) if valid && profile_removed(&error) => {
+                                    publish(&shared, State::Refused { code: Refusal::SignedOut });
+                                }
                                 Err(error) if valid => {
                                     shared.diagnostics.host_failure(HostStage::Agent, error);
                                     publish(&shared, State::Refused { code: Refusal::ServiceFailed });
@@ -976,6 +979,14 @@ async fn supervise(shared: Arc<Shared>, observe: Observe, changed: Changed, laun
                             })
                             .await;
                             early.retain(|(epoch, _)| *epoch != generation);
+                        }
+                        Err(error) if valid && profile_removed(&error) => {
+                            publish(
+                                &shared,
+                                State::Refused {
+                                    code: Refusal::SignedOut,
+                                },
+                            );
                         }
                         Err(error) if valid => {
                             shared.diagnostics.host_failure(HostStage::Agent, error);
@@ -1215,6 +1226,12 @@ async fn supervise(shared: Arc<Shared>, observe: Observe, changed: Changed, laun
                 tauri::async_runtime::spawn_blocking(move || running.supervised.stop(grace)).await;
         }
     }
+}
+
+/// A start that could not have its person session because the profile was
+/// removed outside the window: the person is signed out, and nothing failed.
+pub(super) fn profile_removed(error: &ApplicationError) -> bool {
+    error.reason.as_deref() == Some("person_profile_removed")
 }
 
 async fn retire_failed_person(

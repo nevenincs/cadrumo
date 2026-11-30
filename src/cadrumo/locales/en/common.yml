@@ -5877,6 +5877,7 @@ desktop:
     lead: Enter your profile password to open your workspace.
     password: Password
     profile: Profile
+    profile_removed: The profile you were signed in to no longer exists.
     profiles_unread: The profiles on this computer could not be read.
     reconnect_lead: Your session was interrupted and could not be restored automatically.
       Enter your profile password to carry on where you were.

@@ -219,6 +219,7 @@ mod tests {
             active_profile: Some("A".into()),
             runtime_available: true,
             reconnecting: None,
+            ended: None,
             refusal: None,
         };
         observer.publish(Ok(status.clone()));
