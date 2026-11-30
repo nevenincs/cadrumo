@@ -67,7 +67,8 @@ from .....core.operations import OperationEffect
 from .....domain.buckets.event import BucketEventObjectType, BucketEventType
 from .....domain.buckets.event_repository import build_bucket_event
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from .....domain.transactions.enums import BusinessClassification, TransactionLifecycleState
+from .....domain.transactions.classification_effects import takes_expense_category
+from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ...account import AccountSessionExpiredError
 from ...operations.outcome import OperationOutcomeUnknownError
 from ..controller import LedgerWorkspaceController
@@ -158,6 +159,10 @@ def synthetic_entry(
     return LedgerTransactionReviewProjection(
         transaction=transaction,
         review_status=status,
+        takes_expense_category=takes_expense_category(
+            TransactionDirection(transaction.direction),
+            has_purchase_evidence=transaction.purchase_invoice_evidence_id is not None,
+        ),
         group_label=None,
         own_account_id=None,
         classification_reason_source=reason_source,

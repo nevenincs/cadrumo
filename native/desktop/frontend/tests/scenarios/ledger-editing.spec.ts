@@ -500,31 +500,29 @@ test("classifying is one command: hidden selections are held, Business asks a ca
   ).toContainText("40%");
 });
 
-test("the review flags an expense category on income, which no expense reads", async ({
+test("income offers no spending category, and says so in its cell", async ({
   page: target,
 }) => {
   await openLedger(target);
-  // A stored Business income, given a spending category in its cell.
+  // A stored Business income: the ledger says it reads no spending
+  // category, so its cell offers none.
   await find(target, "TRANSFERENCIA TALLERES ONDARA");
   const income = rowOf(target, "TRANSFERENCIA TALLERES ONDARA");
   await expect(income).toBeVisible();
-  await chooseIn(
-    target,
-    cellOf(income, "category"),
-    label("desktop.ledger.category.vehiculo_combustible"),
+  await expect(cellOf(income, "category")).toHaveAttribute(
+    "aria-readonly",
+    "true",
   );
-  // The same category on an expense is no mismatch.
+  await cellOf(income, "category").click();
+  await target.keyboard.press("Enter");
+  await expect(target.locator(".ledger-cell-choice")).toHaveCount(0);
+  // An expense still takes one.
   await find(target, "COMISION MANTENIMIENTO CUENTA");
-  await expect(rowOf(target, "COMISION MANTENIMIENTO CUENTA")).toBeVisible();
-  await chooseIn(
-    target,
-    cellOf(rowOf(target, "COMISION MANTENIMIENTO CUENTA"), "category"),
-    label("desktop.ledger.category.vehiculo_combustible"),
-  );
-  await openReview(target);
-  const chip = review(target).locator("[data-mismatch=income_category]");
-  await expect(chip).toHaveText(
-    label("desktop.ledger.apply.mismatch.income_category", { count: 1 }),
+  const expense = rowOf(target, "COMISION MANTENIMIENTO CUENTA");
+  await expect(expense).toBeVisible();
+  await expect(cellOf(expense, "category")).not.toHaveAttribute(
+    "aria-readonly",
+    "true",
   );
 });
 

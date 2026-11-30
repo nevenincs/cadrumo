@@ -372,12 +372,22 @@ export function useMovementEditing(input: MovementEditingInput) {
   );
 
   const editing: ColumnEditing = useMemo(() => {
+    // A new movement reads a spending category as the ledger last answered
+    // for it; until it has answered, the cell takes one.
+    const lockFor = (column: ColumnId, subject: EditSubject) =>
+      lockReason(column, subject) ??
+      (column === "category" &&
+      subject.kind === "draft" &&
+      checked.current?.drafts.get(subject.draft.key)?.takes_expense_category ===
+        false
+        ? ({ kind: "income" } as const)
+        : null);
     const lockOf = (
       column: ColumnId,
       row: LedgerTransactionReviewProjection,
     ) => {
       const subject = subjectOf(row.transaction.transaction_id);
-      return subject ? lockReason(column, subject) : null;
+      return subject ? lockFor(column, subject) : null;
     };
     return {
       editor: (column) => {
@@ -388,7 +398,7 @@ export function useMovementEditing(input: MovementEditingInput) {
           context: EditorContext,
         ) => {
           const subject = subjectOf(row.transaction.transaction_id);
-          if (!subject || lockReason(column, subject)) return null;
+          if (!subject || lockFor(column, subject)) return null;
           const { value } = effectiveValue(subject, column);
           const field =
             subject.kind === "draft"

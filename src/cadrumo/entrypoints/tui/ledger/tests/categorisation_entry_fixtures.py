@@ -38,7 +38,8 @@ from .....application.operations.public_period import PublicPeriod
 from .....application.review.filter import LedgerReviewStatus
 from .....core.identity.transaction_ids import TransactionId
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from .....domain.transactions.enums import BusinessClassification
+from .....domain.transactions.classification_effects import takes_expense_category
+from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .categorisation_fixtures import CATEGORISATION_PROFILE_ID, synthetic_id
 
 _YEAR = filing_year_envelope().horizon
@@ -158,6 +159,10 @@ class MemoryLedger:
                 LedgerTransactionReviewProjection(
                     transaction=row,
                     review_status=self._status(row),
+                    takes_expense_category=takes_expense_category(
+                        TransactionDirection(row.direction),
+                        has_purchase_evidence=row.purchase_invoice_evidence_id is not None,
+                    ),
                     group_label=None,
                     own_account_id=None,
                     classification_reason_source="none",

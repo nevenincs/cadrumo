@@ -426,6 +426,7 @@ def test_a_listed_row_names_the_own_account_it_is_bound_to_and_never_its_number(
         LedgerTransactionReviewProjection(
             transaction=bound.transaction,
             review_status=bound.review_status,
+            takes_expense_category=bound.takes_expense_category,
             group_label=None,
             own_account_id="ES9121000418450200051332",
             classification_reason_source=bound.classification_reason_source,

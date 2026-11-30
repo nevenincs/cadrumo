@@ -399,6 +399,7 @@ DESKTOP_LEDGER_WORKFLOW_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.edit.held.needs_classification",
         "desktop.ledger.edit.lock.after_add",
         "desktop.ledger.edit.lock.derived",
+        "desktop.ledger.edit.lock.income",
         "desktop.ledger.edit.lock.not_active",
         "desktop.ledger.edit.lock.sealed",
         "desktop.ledger.edit.lock.transfer",

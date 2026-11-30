@@ -11,6 +11,7 @@ import type {
   LedgerPort,
 } from "../../src/shell/ledger";
 import type { LedgerTransactionReviewProjection } from "../../src/shell/ledgerReadContract";
+import { takesExpenseCategory } from "../../src/dev/ledgerQueryFixture";
 
 /** A synthetic movement: an active, unclassified outgoing payment unless
  * `facts` says otherwise. Every value is invented. */
@@ -88,6 +89,7 @@ export function movement(
     withholding: [],
     gasto_capital_inmobiliario_words: null,
     gasto_capital_inmobiliario_words_language: null,
+    takes_expense_category: takesExpenseCategory(transaction),
   };
 }
 

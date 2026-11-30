@@ -206,12 +206,17 @@ class LedgerTransactionReviewProjection(BaseModel):
 
     A row routed by a rental expense concept carries the concept's served words
     and their language; both are absent for every other row.
+
+    ``takes_expense_category`` says whether the row reads a spending category:
+    money out, or money in that refunds a documented purchase. Income alone is
+    classified by its direction and offers no spending category.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     transaction: LedgerTransactionProjection
     review_status: LedgerReviewStatus
+    takes_expense_category: bool
     group_label: str | None
     own_account_id: OwnAccountId | None
     classification_reason_source: LedgerReasonSource

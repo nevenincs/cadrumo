@@ -2929,6 +2929,7 @@ desktop:
       lock:
         after_add: A tétel mentése után adható meg
         derived: A Cadrumo számolja
+        income: A bevételnek nincs költségkategóriája
         not_active: 'Nem aktív: {state}. Csak aktív tétel módosítható.'
         sealed: 'Zárolva: egy véglegesített bevallás használja'
         transfer: Átvezetésnek nincs adóadata

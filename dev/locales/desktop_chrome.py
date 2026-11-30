@@ -696,7 +696,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "stage_action",
             "drop_action",
         ),
-        "desktop.ledger.edit.lock.": ("sealed", "transfer", "after_add", "derived"),
+        "desktop.ledger.edit.lock.": ("sealed", "transfer", "income", "after_add", "derived"),
         "desktop.ledger.edit.held.": ("cannot_clear", "needs_classification"),
         "desktop.ledger.field.": (
             "booked_date",
@@ -897,6 +897,7 @@ DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | DESKTOP_LEDGER_CATALOGUE_KEYS
     | DESKTOP_INTERFACE_KEYS
     | DESKTOP_HOME_KEYS
+    | DESKTOP_MODELO_LIFECYCLE_KEYS
     | DESKTOP_OPERATIONS_KEYS
     | DESKTOP_REFERENCE_KEYS
     | DESKTOP_WITHHOLDING_KEYS
@@ -906,7 +907,6 @@ DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | INVENTORY_EFFECT_KEYS
     | ENTRY_OPTION_KEYS
     | ENTRY_TOKEN_WORD_KEYS
-    | DESKTOP_MODELO_LIFECYCLE_KEYS
     | MODELO_CHOICE_KEYS
     | AGENT_TOOL_KEYS
     | FINDING_KEYS

@@ -277,10 +277,15 @@ export type LedgerStatusRequest = {
  *
  * A row routed by a rental expense concept carries the concept's served words
  * and their language; both are absent for every other row.
+ *
+ * `takes_expense_category` says whether the row reads a spending category:
+ * money out, or money in that refunds a documented purchase. Income alone is
+ * classified by its direction and offers no spending category.
  */
 export type LedgerTransactionReviewProjection = {
   transaction: LedgerTransactionProjection;
   review_status: LedgerReviewStatus;
+  takes_expense_category: boolean;
   group_label: string | null;
   own_account_id: string | null;
   classification_reason_source: LedgerReasonSource;

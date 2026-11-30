@@ -2947,6 +2947,7 @@ desktop:
       lock:
         after_add: S'indica quan el moviment estigui desat
         derived: El calcula Cadrumo
+        income: Un ingrés no porta categoria de despesa
         not_active: 'No actiu: {state}. Només canvien els moviments actius.'
         sealed: 'Bloquejat: l''usa una declaració finalitzada'
         transfer: Els traspassos no porten dades fiscals

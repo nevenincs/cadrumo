@@ -7,7 +7,10 @@ import { SCENARIO_LEDGER_PAYMENTS } from "./assetsRegister";
 import { isClassification, isDirection } from "../shell/ledgerContract";
 import type { JsonObject, JsonValue } from "../shell/ledger";
 import type { OutputLanguage } from "../shell/ledgerClassificationContract";
-import type { PublicPeriod } from "../shell/ledgerInvoiceContract";
+import type {
+  LedgerTransactionProjection,
+  PublicPeriod,
+} from "../shell/ledgerInvoiceContract";
 import servedWords from "@fixtures/ledger-served-words/ledgerServedWords.json" with { type: "json" };
 import {
   type FixtureLedger,
@@ -81,6 +84,18 @@ function reasonOf(
 }
 const COMMAND_REASON_PREFIX = "aeat app ledger";
 
+/** What the ledger serves as `takes_expense_category`, for these synthetic
+ * rows: an expense, or an income that refunds one, carrying a purchase
+ * invoice, takes a spending category. */
+export const takesExpenseCategory = (
+  t: Pick<
+    LedgerTransactionProjection,
+    "direction" | "purchase_invoice_evidence_id"
+  >,
+): boolean =>
+  t.direction === "OUTGOING" ||
+  (t.direction === "INCOMING" && t.purchase_invoice_evidence_id !== null);
+
 /** The language a list is asked in, which the product refuses to guess at. */
 function outputLanguage(asked: JsonValue | undefined): OutputLanguage {
   if (asked === undefined) return "es";
@@ -101,6 +116,7 @@ export const row = (
   withholding: movement.withholding.map((entry) => ({ ...entry })),
   gasto_capital_inmobiliario_words: null,
   gasto_capital_inmobiliario_words_language: null,
+  takes_expense_category: takesExpenseCategory(movement.transaction),
 });
 
 /** The days of a period, from the recording of what the backend serves; null
@@ -418,12 +434,7 @@ export function issues(ledger: FixtureLedger, period: JsonValue | undefined) {
       t.business_classification === "BUSINESS" ||
       t.business_classification === "MIXED"
     ) {
-      // The product's rule: an expense, or an income that refunds one,
-      // carrying a purchase invoice, takes a spending category.
-      const takesCategory =
-        t.direction === "OUTGOING" ||
-        (t.direction === "INCOMING" && t.purchase_invoice_evidence_id !== null);
-      if (takesCategory && !t.category_id)
+      if (takesExpenseCategory(t) && !t.category_id)
         found.push({
           transaction_id: id,
           reason: "missing_category",
