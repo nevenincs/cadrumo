@@ -331,7 +331,7 @@ def _refused_declarations_calendar(
     calendar = OverviewCalendar(
         range=query_range,
         entries=local_work_unit_entries(
-            tuple(work_units.values()), calendar_range=query_range, today=as_of, operation=operation
+            tuple(work_units.values()), calendar_range=query_range, today=as_of, operation=operation, started_by=as_of
         ),
         generated_at=observed_at,
         evaluated_on=as_of,
@@ -357,6 +357,10 @@ def calendar_query_range(as_of: date) -> OverviewCalendarRange:
     current-year-only projection made those quarterly natural addresses
     unreachable from the TUI even though the pinned authority still supports
     them.
+
+    The calendars built over this range keep started periods (see
+    ``include_started_periods``), so a period in progress whose window opens
+    next year, such as the last quarter, is listed with its deadline.
     """
     return OverviewCalendarRange(
         from_date=date(as_of.year - 1, 1, 1),
@@ -446,6 +450,7 @@ def _build_workbench_calendar_inputs(
                 work_units=tuple(work_units.values()),
                 operation=operation,
                 applicability_evidence=applicability_evidence,
+                include_started_periods=True,
             )
             measured["item_count"] = len(schedule_calendar.entries)
         with _calendar_phase("calendar_with_filing_evidence") as measured:
@@ -461,6 +466,7 @@ def _build_workbench_calendar_inputs(
                 work_units=tuple(work_units.values()),
                 operation=operation,
                 applicability_evidence=applicability_evidence,
+                include_started_periods=True,
             )
             measured["item_count"] = len(calendar.entries)
         with _calendar_phase("agenda"):
