@@ -42,6 +42,7 @@ from cadrumo_client.commands.output import activate_subcommand_output_language
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ....core.json_contract import Notice, NoticeSeverity
+from ....core.output_rendering import reveal_cli_identifiers_opt_in
 from ..common import emit_envelope
 
 if TYPE_CHECKING:
@@ -135,9 +136,12 @@ def result_and_lines(
         ),
         context={"profile_id": assessment.bucket_id},
     )
+    # Text output hides the profile id unless identifiers are revealed, and a
+    # placeholder line gives a person nothing to use; JSON keeps its field.
+    revealed = (f"profile_id\t{assessment.bucket_id}",) if reveal_cli_identifiers_opt_in() else ()
     lines = (
         f"profile\t{label}",
-        f"profile_id\t{assessment.bucket_id}",
+        *revealed,
         f"deleted\t{str(deleted).lower()}",
         f"content_digest\t{fingerprint.digest if fingerprint is not None else ''}",
         f"file_count\t{fingerprint.file_count if fingerprint is not None else 0}",
