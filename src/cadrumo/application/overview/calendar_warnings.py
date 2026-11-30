@@ -499,6 +499,13 @@ def calendar_applicability_profile_keys_for_modelo(
     return tuple(sorted(keys))
 
 
+def _profile_field_path(key: str, schema: ProfileSchemaDefinition) -> str | None:
+    """The dotted path of the profile field a gating key names, whether it arrives as a path or a selector."""
+    if key in schema.field_paths:
+        return key
+    return schema.path_for_model_selector(key)
+
+
 def calendar_censo_reconciliation_warnings(
     *,
     entries: tuple[OverviewCalendarEntry, ...],
@@ -544,7 +551,11 @@ def calendar_applicability_disagreement_warnings(affected_modelos: Iterable[str]
     )
 
 
-def calendar_modelo_202_election_warnings(affected_modelos: Iterable[str]) -> tuple[CalendarWarning, ...]:
+def calendar_modelo_202_election_warnings(
+    affected_modelos: Iterable[str],
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[CalendarWarning, ...]:
     """Name the unstated art. 40.3 election that leaves Modelo 202 instalments undecided.
 
     The election is a profile fact the instalment verdict reads rather than a
@@ -560,6 +571,7 @@ def calendar_modelo_202_election_warnings(affected_modelos: Iterable[str]) -> tu
             message=_MODELO_202_ELECTION_WARNING_LOCALE_KEY,
             fix_action=declare_next_action(_PROFILE_EDIT_ACTION_ID),
             affected_modelos=modelos,
+            profile_field_path=_profile_field_path(MODELO_202_ELECTION_PROFILE_KEY, operation.profile_schema()),
         ),
     )
 
@@ -586,12 +598,14 @@ def calendar_iva_block_unanswered_warnings(
             deciding.setdefault(path, set()).add(str(item.modelo))
     periodic = str(form_for_role(_PERIODIC_IVA_ROLE, authority=operation))
     skipped = set(already_warned)
+    schema = operation.profile_schema()
     return tuple(
         CalendarWarning(
             code=path,
             message=IVA_BLOCK_QUESTION_LOCALE_KEYS.get(path) or PROFILE_FIELD_WARNING_LOCALE_KEYS[path],
             fix_action=declare_next_action(_PROFILE_EDIT_ACTION_ID),
             affected_modelos=tuple(sorted(deciding.get(path) or {periodic})),
+            profile_field_path=_profile_field_path(path, schema),
         )
         for path in dict.fromkeys((*unanswered_paths, *deciding))
         if path not in skipped
@@ -857,6 +871,7 @@ def build_completeness_and_warnings(
                 message=message_key,
                 fix_action=declare_next_action(action_id),
                 affected_modelos=affected_modelos,
+                profile_field_path=_profile_field_path(key, schema),
             ),
         )
         defaulted_modelos.update(affected_modelos)

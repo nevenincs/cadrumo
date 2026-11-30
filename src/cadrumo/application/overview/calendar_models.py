@@ -704,6 +704,9 @@ class CalendarWarning(BaseModel):
             field inside a result payload is the shape the envelope contract
             reserves for the notice channel.
         affected_modelos: Obligation rows this gap can distort.
+        profile_field_path: The dotted profile path of the one field whose
+            answer settles this warning, so a surface opens that field rather
+            than the profile as a whole; ``None`` when no single field does.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -712,6 +715,7 @@ class CalendarWarning(BaseModel):
     message: str = Field(min_length=1, max_length=128)
     fix_action: DeclaredNextAction = Field(exclude=True)
     affected_modelos: tuple[str, ...] = Field(default=())
+    profile_field_path: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class CalendarCompleteness(BaseModel):

@@ -7,11 +7,16 @@ import { NAVIGATION } from "../../shell/navigation/projection";
 import { useStrings } from "../../shell/strings";
 import type { UserProfile } from "../../shell/userProfile";
 
+/** One sentence a served surface says about the profile, with the profile
+ * field whose answer settles it where one does. */
+export type ProfileEvidence = { text: string; path: string | null };
+
 /** The profile's own completion state and independently reported calendar
  * evidence, kept compact until the person asks to read the details.
- * `evidence` is the calendar's own sentences about what it had to assume;
- * `missingPaths` the profile facts a served surface still waits for, named
- * with the profile's own missing details in one list. */
+ * `evidence` is the calendar's own sentences about what it had to assume,
+ * each opening its field where the calendar names one; `missingPaths` the
+ * profile facts a served surface still waits for, named with the profile's
+ * own missing details in one list. */
 export function ProfileCompletionNotice({
   profile,
   evidence = [],
@@ -21,7 +26,7 @@ export function ProfileCompletionNotice({
   className,
 }: {
   profile: UserProfile | null;
-  evidence?: readonly string[];
+  evidence?: readonly ProfileEvidence[];
   missingPaths?: readonly string[];
   onNavigate?: (url: string) => void;
   /** Doors this surface can open, keyed by the catalogue action a served
@@ -46,11 +51,25 @@ export function ProfileCompletionNotice({
         .filter((field) => missing.has(field.path))
         .map((field) => ({ path: field.path, label: field.label })),
     ) ?? [];
+  // A sentence links its field only where the profile shows that field.
+  const shown = new Set(
+    profile?.sections.flatMap((section) =>
+      section.fields.map((field) => field.path),
+    ) ?? [],
+  );
   const messages = [
-    ...new Set([
-      ...(profile?.notices.map((notice) => notice.message) ?? []),
-      ...evidence,
-    ]),
+    ...new Map(
+      [
+        ...(profile?.notices.map((notice) => ({
+          text: notice.message,
+          path: null,
+        })) ?? []),
+        ...evidence.map(({ text, path }) => ({
+          text,
+          path: path !== null && shown.has(path) ? path : null,
+        })),
+      ].map((message) => [message.text, message] as const),
+    ).values(),
   ];
   const offered = [
     ...new Set(
@@ -141,8 +160,19 @@ export function ProfileCompletionNotice({
           )}
           {messages.length > 0 && (
             <ul className="grid gap-0.5">
-              {messages.map((message) => (
-                <li key={message}>{message}</li>
+              {messages.map(({ text, path }) => (
+                <li key={text}>
+                  {path !== null && onNavigate ? (
+                    <FieldLink
+                      path={path}
+                      label={text}
+                      onNavigate={onNavigate}
+                      sentence
+                    />
+                  ) : (
+                    text
+                  )}
+                </li>
               ))}
             </ul>
           )}
@@ -152,15 +182,18 @@ export function ProfileCompletionNotice({
   );
 }
 
-/** A missing detail named as a link that opens the profile at that field. */
+/** A missing detail named as a link that opens the profile at that field.
+ * A `sentence` already says what it is about, so it is its own name. */
 function FieldLink({
   path,
   label,
   onNavigate,
+  sentence = false,
 }: {
   path: string;
   label: string;
   onNavigate: (url: string) => void;
+  sentence?: boolean;
 }) {
   const t = useStrings();
   const href = formatViewLink(NAVIGATION, "profile", { field: path });
@@ -168,7 +201,11 @@ function FieldLink({
     <a
       href={href}
       data-profile-field={path}
-      aria-label={t("desktop.profile.notice.open_field", { field: label })}
+      aria-label={
+        sentence
+          ? undefined
+          : t("desktop.profile.notice.open_field", { field: label })
+      }
       className="underline underline-offset-2 hover:text-foreground focus-visible:outline-(length:--focus-ring) focus-visible:outline-offset-(length:--focus-ring) focus-visible:outline-solid"
       onClick={(event) => {
         event.preventDefault();

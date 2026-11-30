@@ -1201,7 +1201,7 @@ def build_overview_calendar(
             + evidence_conflict_warnings
             + regime_incompatibility_warnings
             + calendar_applicability_disagreement_warnings(disagreeing_modelos)
-            + calendar_modelo_202_election_warnings(election_unstated_modelos)
+            + calendar_modelo_202_election_warnings(election_unstated_modelos, operation=operation)
             + calendar_deadline_windows_unavailable_warnings(unresolved_years)
         ),
         completeness=completeness,

@@ -290,6 +290,8 @@ export function calendarWarning(
   code: string,
   text: string | null,
   affected: string[] = [],
+  /** The profile field whose answer settles the warning, where one does. */
+  path: string | null = null,
 ): FilingCalendarServed["warnings"][number] {
   return {
     code,
@@ -300,6 +302,7 @@ export function calendarWarning(
     },
     affected_modelos: affected,
     text,
+    profile_field_path: path,
   };
 }
 

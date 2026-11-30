@@ -169,3 +169,17 @@ def test_the_unanswered_warning_names_the_modelos_the_fact_gates(
         for modelo in warning.affected_modelos
     )
     assert frozenset(PAYER_FACT_GATED_MODELOS) <= named
+
+
+@pytest.mark.parametrize("shape", _PROJECTION_SHAPES)
+def test_each_unanswered_warning_names_the_profile_field_that_answers_it(
+    shape: str,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """A surface opens the field the warning is about, whichever key shape coded it."""
+    _raw, calendar = _raw_values(None, shape, operation=authority_operation)
+
+    paths = {warning.profile_field_path for warning in calendar.warnings if warning.code in PAYER_FACT_WARNING_CODES}
+    assert paths == set(PAYER_FACT_PATHS)
+    declared = set(authority_operation.profile_schema().field_paths)
+    assert all(warning.profile_field_path in declared for warning in calendar.warnings if warning.profile_field_path)
