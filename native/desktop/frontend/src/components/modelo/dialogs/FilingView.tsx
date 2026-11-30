@@ -587,7 +587,7 @@ export function FilingView({
       state: file ? (file.current ? "done" : "stale") : "open",
     },
     {
-      word: t("workspace.declarations.list.group.recorded"),
+      word: t("workspace.declarations.calendar.user.filed"),
       when: recorded?.recorded_at
         ? formatTime(language, recorded.recorded_at)
         : notYet,

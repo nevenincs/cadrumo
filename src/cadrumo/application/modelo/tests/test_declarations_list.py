@@ -341,6 +341,17 @@ def test_rows_are_said_in_the_language_asked_for() -> None:
     assert english.next_step is spanish.next_step is DeclarationListNextStep.CONTINUE
 
 
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_a_recorded_row_says_its_own_state_and_not_the_plural_heading_of_its_group(language: OutputLanguage) -> None:
+    (row,) = worded_declaration_list(_workspace(_local(DeclarationSummaryState.RECORDED)), None, language)
+
+    assert row.group is DeclarationListGroup.RECORDED
+    assert row.state_words == tr("workspace.declarations.calendar.user.filed", locale=language.value)
+    if language is OutputLanguage.ES:
+        assert row.state_words == "Registrada como presentada"
+        assert row.state_words != group_words(DeclarationListGroup.RECORDED, language)
+
+
 def _zone_stale(workspace: DeclarationsWorkspaceProjectionV1) -> DeclarationsWorkspaceProjectionV1:
     zones = tuple(
         zone.model_copy(
