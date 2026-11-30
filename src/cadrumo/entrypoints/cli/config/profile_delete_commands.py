@@ -168,15 +168,18 @@ def config_profile_delete(
     assessment, label = preflight.assessment, preflight.label
     if assessment is None or label is None:
         raise CliRefusedBoundaryError("custody_changed")
-    # The confirmation binds the name and content seen in its review.
-    # Never silently re-resolve a reused label into a different capsule.
-    if (expected_profile_id is None) != (expected_digest is None):
+    # The confirmation binds the name and content seen in its review, so a
+    # reused label never silently re-resolves into a different capsule. The
+    # digest is the binding a person can copy: CLI output hides the profile id
+    # unless identifiers are revealed, so the id is an optional extra binding
+    # for callers that read it, and never stands without the digest.
+    if expected_profile_id is not None and expected_digest is None:
         raise CliRefusedBoundaryError("custody_changed")
-    if expected_profile_id is not None and (
-        assessment.bucket_id != expected_profile_id
-        or assessment.fingerprint is None
-        or assessment.fingerprint.digest != expected_digest
+    if expected_digest is not None and (
+        assessment.fingerprint is None or assessment.fingerprint.digest != expected_digest
     ):
+        raise CliRefusedBoundaryError("custody_changed")
+    if expected_profile_id is not None and assessment.bucket_id != expected_profile_id:
         raise CliRefusedBoundaryError("custody_changed")
     completed_at = _destroy(ctx, assessment) if yes else None
     result, lines, notices = result_and_lines(
