@@ -1,4 +1,7 @@
-import type { AgentServiceStatus } from "../../shell/agentSession";
+import type {
+  AgentServiceRefusal,
+  AgentServiceStatus,
+} from "../../shell/agentSession";
 import type { ContextFit } from "../../errors";
 import type { Translate } from "../../shell/strings";
 
@@ -10,6 +13,27 @@ export function serviceWords(
   if (status.state === "ready") return null;
   if (status.state === "starting") return t("desktop.agent.service_starting");
   if (status.state === "stopped") return t("desktop.agent.service_stopped");
+  return refusalWords(t, status.code);
+}
+
+/** Refusals whose remedy lies outside the window, such as the data folder
+ * sitting inside a git project: the status line says them as they arrive,
+ * since nothing the agent column offers moves them on. */
+const STATUS_LINE_REFUSALS: ReadonlySet<AgentServiceRefusal> = new Set([
+  "agent_hosted_root_in_git_project",
+]);
+
+/** The words the status line says for the service's newest status, or null
+ * when it says nothing: only a refusal of the kind above, once as it arrives. */
+export function statusLineWords(
+  t: Translate,
+  previous: AgentServiceStatus | null,
+  status: AgentServiceStatus | null,
+): string | null {
+  if (status?.state !== "refused" || !STATUS_LINE_REFUSALS.has(status.code))
+    return null;
+  if (previous?.state === "refused" && previous.code === status.code)
+    return null;
   return refusalWords(t, status.code);
 }
 
@@ -35,6 +59,8 @@ export function refusalWords(
       return t("desktop.agent.service_credential_missing");
     case "agent_service_failed":
       return t("desktop.agent.service_failed");
+    case "agent_hosted_root_in_git_project":
+      return t("desktop.agent.service_hosted_root_in_git_project");
     case "agent_timeout":
       return t("desktop.agent.service_timeout");
     case "agent_service_busy":

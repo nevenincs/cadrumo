@@ -51,6 +51,11 @@ pub fn level(event: &Event) -> Level {
             ServiceFact::AgentRefused {
                 reason: AgentRefusal::ProviderCredentialMissing,
             } => Level::Info,
+            // A data folder inside a git project is the person's setup, which the window
+            // names with the folder to move; nothing here failed.
+            ServiceFact::AgentRefused {
+                reason: AgentRefusal::HostedRootInGitProject,
+            } => Level::Warning,
             ServiceFact::AgentRefused { .. } | ServiceFact::AgentProtocolRefused {} => Level::Error,
             // A person's sign-out stopping the service is expected, not a fault.
             ServiceFact::AgentStopping {
@@ -625,6 +630,12 @@ mod tests {
                     reason: AgentRefusal::ServiceFailed,
                 },
                 Level::Error,
+            ),
+            (
+                ServiceFact::AgentRefused {
+                    reason: AgentRefusal::HostedRootInGitProject,
+                },
+                Level::Warning,
             ),
             (ServiceFact::AgentProtocolRefused {}, Level::Error),
             // A person's sign-out stopping the service is said at INFO with its cause.

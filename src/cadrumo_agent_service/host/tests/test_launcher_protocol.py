@@ -63,6 +63,7 @@ def test_the_launcher_protocol_stays_the_desktops_closed_set() -> None:
         "agent_provider_credential_missing",
         "agent_service_failed",
         "agent_timeout",
+        "agent_hosted_root_in_git_project",
     }
 
 
@@ -70,6 +71,11 @@ def test_the_launcher_protocol_stays_the_desktops_closed_set() -> None:
 def test_an_agent_that_does_not_speak_the_offered_contract_is_incompatible(code: str) -> None:
     error = AgentHostError(AgentHostRefusal.AGENT_REFUSED, agent_code=code)
     assert launcher_refusal_for(error) is AgentLauncherRefusal.SERVICE_INCOMPATIBLE
+
+
+def test_an_agent_root_inside_a_git_project_is_named_not_a_generic_failure() -> None:
+    error = AgentHostError(AgentHostRefusal.AGENT_REFUSED, agent_code="hosted_root_in_git_project")
+    assert launcher_refusal_for(error) is AgentLauncherRefusal.HOSTED_ROOT_IN_GIT_PROJECT
 
 
 @pytest.mark.parametrize(

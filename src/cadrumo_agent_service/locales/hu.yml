@@ -296,6 +296,8 @@ desktop:
     service_absent: Az ügynök nincs telepítve. Telepítsd újra a Cadrumót a hozzáadásához.
     service_credential_missing: A kezdéshez állíts be egy szolgáltatót a beállításokban.
     service_failed: Az ügynök leállt.
+    service_hosted_root_in_git_project: Az ügynök nem tud elindulni, mert az adatmappád
+      egy git-projekten belül van. Helyezd át a projekten kívülre.
     service_incompatible: Az ügynök ezen verziója nem működik a Cadrumo ezen verziójával.
       Telepítsd újra a Cadrumót.
     service_runtime_unavailable: A Cadrumo még nem áll készen. Indítsd újra, és próbáld

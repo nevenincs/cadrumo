@@ -733,6 +733,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.agent.service_credential_missing",
         "desktop.agent.service_timeout",
         "desktop.agent.service_failed",
+        "desktop.agent.service_hosted_root_in_git_project",
         "desktop.agent.service_incompatible",
         "desktop.agent.service_runtime_unavailable",
         "desktop.agent.service_signed_out",

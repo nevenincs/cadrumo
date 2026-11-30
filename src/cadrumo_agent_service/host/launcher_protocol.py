@@ -28,12 +28,16 @@ class AgentLauncherRefusal(StrEnum):
     SERVICE_INCOMPATIBLE = "agent_service_incompatible"
     PROVIDER_CREDENTIAL_MISSING = "agent_provider_credential_missing"
     SERVICE_FAILED = "agent_service_failed"
+    HOSTED_ROOT_IN_GIT_PROJECT = "agent_hosted_root_in_git_project"
     TIMEOUT = "agent_timeout"
 
 
 # Hosting-protocol refusal codes that mean this agent build does not speak the
 # contract the service offered; every other agent refusal is a failure to serve.
 _INCOMPATIBLE_AGENT_CODES: Final = frozenset({"frame_malformed", "frame_too_large", "provider_unsupported"})
+
+# The agent refuses to host its workspace inside a Git project; the code is the agent's own.
+_HOSTED_ROOT_IN_GIT_PROJECT_CODE: Final = "hosted_root_in_git_project"
 
 # Runtime transport refusals that mean no runtime is there to serve the service yet;
 # every other runtime refusal, including an untrusted endpoint or peer, is a failure.
@@ -50,6 +54,8 @@ def launcher_refusal_for(error: AgentHostError) -> AgentLauncherRefusal:
         return AgentLauncherRefusal.SIGNED_OUT
     if error.reason in {AgentHostRefusal.CREDENTIALS_UNAVAILABLE, AgentHostRefusal.CREDENTIALS_INVALID}:
         return AgentLauncherRefusal.PROVIDER_CREDENTIAL_MISSING
+    if error.reason is AgentHostRefusal.AGENT_REFUSED and error.agent_code == _HOSTED_ROOT_IN_GIT_PROJECT_CODE:
+        return AgentLauncherRefusal.HOSTED_ROOT_IN_GIT_PROJECT
     if error.reason is AgentHostRefusal.AGENT_REFUSED and error.agent_code in _INCOMPATIBLE_AGENT_CODES:
         return AgentLauncherRefusal.SERVICE_INCOMPATIBLE
     if error.reason in {AgentHostRefusal.AGENT_INCOMPATIBLE, AgentHostRefusal.STORES_NEWER}:
