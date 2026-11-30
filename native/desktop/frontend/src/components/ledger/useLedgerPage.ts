@@ -226,9 +226,15 @@ export function useLedgerPage({
     setPanelMode,
     inspectorPanel,
     openInspector,
+    openMatchQueue: openQueue,
     closeInspector,
     onInspectorKey,
   } = useLedgerInspector({ view, onViewChange });
+  /** Leads to the movements' To match queue, where invoices are linked. */
+  const openMatchQueue = () => {
+    setSection("movements");
+    openQueue();
+  };
   // What an import brought in, as the person asked to see it.
   const [shownImport, setShownImport] = useState<ImportedBatches | null>(null);
   // Read with the page, so the period list never grows under the pointer.
@@ -606,6 +612,7 @@ export function useLedgerPage({
     setPanelMode,
     inspectorPanel,
     openInspector,
+    openMatchQueue,
     closeInspector,
     onInspectorKey,
     shownImport,

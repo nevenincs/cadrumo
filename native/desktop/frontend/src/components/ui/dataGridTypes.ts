@@ -173,8 +173,9 @@ export type DataGridProps<R> = {
     next: ReadonlySet<string>,
     cause: SelectionCause,
   ) => void;
-  /** Enter on a cell without an editor, or a double click. */
-  onActivate?: (key: string) => void;
+  /** Enter on a cell without an editor, or a double click, with the
+   * column of the cell. */
+  onActivate?: (key: string, column: string) => void;
   /** An editor's value; null asks for the cell to be cleared. */
   onCommit?: (key: string, column: string, value: unknown) => void;
   onMenu?: (key: string, column: string | null, at: GridMenuAnchor) => void;

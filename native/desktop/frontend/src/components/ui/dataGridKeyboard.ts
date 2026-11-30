@@ -363,7 +363,7 @@ export function gridKeyboard<R>({
         return true;
       }
       if (startEdit(row.key, column)) return true;
-      if (!readOnlyReason(row, column)) onActivate?.(row.key);
+      if (!readOnlyReason(row, column)) onActivate?.(row.key, column);
       return true;
     }
     if (key === "F2") {

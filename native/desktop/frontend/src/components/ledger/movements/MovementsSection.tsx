@@ -646,6 +646,14 @@ export function MovementsSection({
     sortable: (column: ColumnId) =>
       complete || COLUMN_SPECS[column].server !== undefined,
     accounts,
+    onOpenInvoice: (id: string) => openInvoice(id),
+  };
+  // A movement's invoice cell leads to its Invoice section in the
+  // inspector, where the link is made, shown or said to be impossible.
+  const openInvoice = (id: string) => {
+    if (!byId.has(id)) return;
+    setSelection(new Set([id]));
+    onOpenInspector?.("invoice");
   };
 
   // ---- Staged editing and the classify command -------------------------------
@@ -1195,6 +1203,9 @@ export function MovementsSection({
         className="ledger-grid rounded-md"
         label={t("desktop.ledger.grid", { period: shownPeriod })}
         rows={drawnGridRows}
+        onActivate={(key, column) => {
+          if (column === "invoice") openInvoice(key);
+        }}
         onCommit={edit.onCommit}
         onPaste={edit.onPaste}
         onCopy={edit.onCopy}

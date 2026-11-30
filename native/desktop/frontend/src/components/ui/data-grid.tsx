@@ -556,7 +556,7 @@ function DataGrid<R>({
   const doubleCell = (row: GridRow<R>, column: string) => {
     if (row.kind === "section") return onToggleSection?.(row.key);
     if (!startEdit(row.key, column) && !readOnlyReason(row, column))
-      onActivate?.(row.key);
+      onActivate?.(row.key, column);
   };
 
   return (

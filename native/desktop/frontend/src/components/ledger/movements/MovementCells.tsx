@@ -336,27 +336,49 @@ export const RetencionCell = memo(function RetencionCell({
 /**
  * A movement's invoice, as one glyph beside its amount: linked, or still
  * waiting for one. Its words are the tooltip and what a screen reader hears.
- * A movement that needs no invoice draws nothing.
+ * A press opens the movement's Invoice section, where the link is made or
+ * shown. A movement that needs no invoice draws nothing.
  */
 export const MatchCell = memo(function MatchCell({
   linked,
   waiting,
+  onOpen,
 }: {
   linked: boolean;
   waiting: boolean;
+  /** Opens the movement's Invoice section. */
+  onOpen?: () => void;
 }) {
   const t = useStrings();
   if (!linked && !waiting) return null;
   const words = linked
     ? t("desktop.ledger.invoice.linked")
     : t("desktop.ledger.filters.to_match");
+  const glyph = (
+    <>
+      <Icon name={linked ? "link" : "unlinked"} size="xs" />
+      <span className="sr-only">{words}</span>
+    </>
+  );
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="ledger-match inline-flex items-center justify-center text-muted-foreground">
-          <Icon name={linked ? "link" : "unlinked"} size="xs" />
-          <span className="sr-only">{words}</span>
-        </span>
+        {onOpen ? (
+          // The cell is the grid's focus stop: the press is the pointer's
+          // way in, Enter on the cell the keyboard's.
+          <button
+            type="button"
+            tabIndex={-1}
+            className="ledger-match inline-flex cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
+            onClick={onOpen}
+          >
+            {glyph}
+          </button>
+        ) : (
+          <span className="ledger-match inline-flex items-center justify-center text-muted-foreground">
+            {glyph}
+          </span>
+        )}
       </TooltipTrigger>
       <TooltipContent>{words}</TooltipContent>
     </Tooltip>
