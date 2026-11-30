@@ -3948,6 +3948,8 @@ desktop:
         retention_rate: Retención mértéke
         series: Sorozat
         situacion: Ingatlan helyzete
+      figures_note: A részösszeget és az IVA-t a főkönyv számolja; csak akkor töltsd
+        ki, ha a bizonylaton nyomtatott értéket adod meg.
       figures_retry: Próbáld újra
       figures_unavailable: A számok nem érhetők el. A főkönyv nem válaszolt, a piszkozatod
         megmaradt.
@@ -4002,9 +4004,6 @@ desktop:
         unit_price: Egységár
       lines: Tételsorok
       lines_fixed: Rögzített
-      lines_note: Tizedespont, legfeljebb hat tizedes, ezres elválasztó nélkül. A
-        részösszeget és az IVA-t a főkönyv számolja; csak akkor töltsd ki, ha a bizonylaton
-        nyomtatott értéket adod meg.
       linked: Kapcsolt tételek
       linked_count: 'Kapcsolt tételek: {count}'
       links_removable: Kapcsolat eltávolításához nyisd meg a tétel Számla részét;

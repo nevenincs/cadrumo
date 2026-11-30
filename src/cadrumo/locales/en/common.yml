@@ -3890,6 +3890,8 @@ desktop:
         retention_rate: Withholding tax rate
         series: Series
         situacion: Property situation
+      figures_note: The ledger works out subtotal and IVA; fill them in only to state
+        what the document prints.
       figures_retry: Try again
       figures_unavailable: Figures not available. The ledger did not answer, and your
         draft is kept.
@@ -3945,9 +3947,6 @@ desktop:
         unit_price: Unit price
       lines: Lines
       lines_fixed: Fixed
-      lines_note: A dot for decimals, up to six places, no thousands separator. The
-        ledger works out subtotal and IVA; fill them in only to state what the document
-        prints.
       linked: Linked movements
       linked_count: 'Linked movements: {count}'
       links_removable: To remove a link, open the movement's Invoice section; the

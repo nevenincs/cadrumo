@@ -3971,6 +3971,8 @@ desktop:
         retention_rate: Tipo de retención
         series: Serie
         situacion: Situación del inmueble
+      figures_note: El libro calcula el subtotal y el IVA; rellénalos solo para indicar
+        lo que imprime el documento.
       figures_retry: Vuelve a intentarlo
       figures_unavailable: Cifras no disponibles. El libro no ha respondido y tu borrador
         se conserva.
@@ -4026,9 +4028,6 @@ desktop:
         unit_price: Precio unitario
       lines: Líneas
       lines_fixed: Fijas
-      lines_note: Punto para los decimales, hasta seis, sin separador de miles. El
-        libro calcula el subtotal y el IVA; rellénalos solo para indicar lo que imprime
-        el documento.
       linked: Movimientos vinculados
       linked_count: 'Movimientos vinculados: {count}'
       links_removable: Para quitar un vínculo, abre la sección Factura del movimiento;

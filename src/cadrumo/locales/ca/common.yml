@@ -3966,6 +3966,8 @@ desktop:
         retention_rate: Tipus de retenció
         series: Sèrie
         situacion: Situació de l'immoble
+      figures_note: El llibre calcula el subtotal i l'IVA; omple'ls només per indicar
+        el que imprimeix el document.
       figures_retry: Torna-ho a provar
       figures_unavailable: Xifres no disponibles. El llibre no ha respost i el teu
         esborrany es conserva.
@@ -4021,9 +4023,6 @@ desktop:
         unit_price: Preu unitari
       lines: Línies
       lines_fixed: Fixes
-      lines_note: Punt per als decimals, fins a sis, sense separador de milers. El
-        llibre calcula el subtotal i l'IVA; omple'ls només per indicar el que imprimeix
-        el document.
       linked: Moviments vinculats
       linked_count: 'Moviments vinculats: {count}'
       links_removable: Per treure un vincle, obre la secció Factura del moviment;
