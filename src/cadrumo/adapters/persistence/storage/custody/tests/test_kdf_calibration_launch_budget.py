@@ -130,3 +130,34 @@ def test_a_child_that_fails_to_launch_is_retried_and_never_scored_over_the_band(
     assert _point(calibration) == _STRONGEST_ELIGIBLE
     assert len(attested) >= 2
     assert _fallbacks(caplog) == []
+
+
+def test_every_sample_overrunning_its_bound_adopts_the_named_fallback_and_logs_no_error(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    # No real derivation of the grid finishes inside this bound, so every probe times out in its child.
+    monkeypatch.setattr(kdf_supervision, "PROFILE_CUSTODY_KDF_SAMPLE_DEADLINE_SECONDS", 0.02)
+
+    calibration = calibrate_profile_kdf(salt=_SALT, settings=settings)
+
+    fallback = fixed_profile_kdf_fallback(salt=_SALT)
+    assert calibration.source == "fallback"
+    assert calibration.parameters == fallback
+    warnings = [
+        record
+        for record in delivered_records(caplog, kdf_supervision.__name__)
+        if record.msg == "profile_kdf_calibration_fallback"
+    ]
+    assert [record.levelno for record in warnings] == [logging.WARNING]
+    named = warnings[0].__dict__
+    assert (named["adopted_memory_mib"], named["adopted_iterations"], named["adopted_parallelism"]) == (
+        fallback.memory_mib,
+        fallback.iterations,
+        fallback.parallelism,
+    )
+    lifecycles = [record for record in delivered_records(caplog) if record.msg == "kdf_worker_lifecycle"]
+    rejected = [record for record in lifecycles if record.__dict__.get("outcome") == "sample_rejected"]
+    assert rejected, "the overrunning samples were observed"
+    assert all(record.levelno == logging.DEBUG for record in rejected)
+    assert [record.__dict__.get("outcome") for record in lifecycles if record.levelno >= logging.ERROR] == []

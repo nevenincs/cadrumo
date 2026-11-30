@@ -5,7 +5,9 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
 import subprocess
+import sys
 import time
 from itertools import count
 from pathlib import Path
@@ -27,6 +29,7 @@ from ..records import ProfileCustodyKdfParameters, ProfileCustodyWrappedDek
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 _PRIVATE = "synthetic-private-kdf-canary"
+_REAL_CLEAN_EXIT = SupervisedKdfWorker.require_clean_worker_exit
 _PHASE_NAMES = ("start", "ready_wait", "ready_attestation", "request_write", "result_wait", "clean_exit", "cleanup")
 
 
@@ -207,6 +210,36 @@ def test_calibration_sample_overrunning_its_budget_before_its_result_is_a_debug_
     record, context = _summary(caplog)
     assert context["outcome"] == "sample_rejected" and context["stage"] == stage
     assert record.levelno == logging.DEBUG
+
+
+@pytest.mark.parametrize(
+    ("budget_left_seconds", "outcome", "level"),
+    [(-1.0, "sample_rejected", logging.DEBUG), (0.3, "failed", logging.ERROR)],
+)
+def test_calibration_response_at_its_budget_is_a_rejection_but_a_child_that_will_not_exit_is_an_error(
+    budget_left_seconds: float,
+    outcome: str,
+    level: int,
+    simulated_worker: SupervisedKdfWorker,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A real child still running after its response: no time left to exit is not a stall, time given is."""
+    caplog.set_level(logging.DEBUG, logger=kdf_worker_supervision.__name__)
+    monkeypatch.setattr(SupervisedKdfWorker, "require_clean_worker_exit", _REAL_CLEAN_EXIT)
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    result_read, result_write = os.pipe()
+    os.close(result_write)
+    with pytest.raises(TimeoutError), simulated_worker as worker:
+        worker._process = child
+        worker._result_fd = result_read
+        worker._deadline = time.monotonic() + budget_left_seconds
+        worker.calibrate(_kdf())
+    assert child.poll() is not None
+    record, context = _summary(caplog)
+    assert context["stage"] == "clean_exit" and context["error_type"] == "TimeoutError"
+    assert context["cleanup_status"] == "completed"
+    assert context["outcome"] == outcome and record.levelno == level
 
 
 def test_password_operation_timeout_after_its_response_stays_an_error(

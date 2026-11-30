@@ -19,7 +19,7 @@ from uuid import UUID
 
 from .....application.user_profile.proof_cancellation import ProfileProofCancellation, ProfileProofCancelledError
 from .....core.config import load_settings
-from .....core.diagnostic_log import diagnostic_event
+from .....core.diagnostic_log import DiagnosticValue, diagnostic_event
 from .....core.errors.hierarchy import CadrumoError
 from .....core.external_constants import UTF_8_ENCODING
 from .....core.logging import get_logger
@@ -434,7 +434,7 @@ def _measured_calibration(
         if fallback is None:
             _log_calibration_fallback(clock.stop or "no_in_band_point", started=started, outcome="abandoned")
             return None
-        _log_calibration_fallback(clock.stop or "no_in_band_point", started=started)
+        _log_calibration_fallback(clock.stop or "no_in_band_point", started=started, adopted=fallback)
         return _fallback_profile_kdf_calibration(fallback)
     return ProfileCustodyKdfCalibration(
         version=PROFILE_CUSTODY_KDF_CALIBRATION_VERSION,
@@ -468,13 +468,31 @@ def _calibration_probe(
 
 
 def _log_calibration_fallback(
-    reason: str, *, started: float, outcome: Literal["fallback", "abandoned"] = "fallback"
+    reason: str,
+    *,
+    started: float,
+    outcome: Literal["fallback", "abandoned"] = "fallback",
+    adopted: ProfileCustodyKdfParameters | None = None,
 ) -> None:
-    """Name why calibration confirmed no measured point: WARNING at enrolment, INFO for background work."""
+    """Name why calibration confirmed no measured point, and the point adopted instead.
+
+    WARNING at enrolment, INFO for background work.
+    """
+    fields: dict[str, DiagnosticValue] = {
+        "reason": reason,
+        "elapsed_seconds": round(time.monotonic() - started, 3),
+        "outcome": outcome,
+    }
+    if adopted is not None:
+        fields.update(
+            adopted_memory_mib=adopted.memory_mib,
+            adopted_iterations=adopted.iterations,
+            adopted_parallelism=adopted.parallelism,
+        )
     diagnostic_event(
         _log,
         "profile_kdf_calibration_fallback",
-        fields={"reason": reason, "elapsed_seconds": round(time.monotonic() - started, 3), "outcome": outcome},
+        fields=fields,
         level=logging.WARNING if outcome == "fallback" else logging.INFO,
     )
 

@@ -91,6 +91,7 @@ class SupervisedKdfWorker(KdfWorkerCleanup):
         self._failure_type: str | None = None
         self._launch_attempted = False
         self._result_refused = False
+        self._exit_unawaited = False
         self._diagnostic_emitted = False
         self._operation: KdfOperation | None = None
 
@@ -104,6 +105,7 @@ class SupervisedKdfWorker(KdfWorkerCleanup):
         self._failure_type = None
         self._launch_attempted = False
         self._result_refused = False
+        self._exit_unawaited = False
         self._diagnostic_emitted = False
         try:
             if self._cancellation is not None:
@@ -407,6 +409,9 @@ class SupervisedKdfWorker(KdfWorkerCleanup):
             raise supervision_refusal()
         remaining = self._deadline - time.monotonic()
         if remaining <= 0:
+            # The response used the whole budget: the child was given no time
+            # to exit, which is not evidence that it stalled.
+            self._exit_unawaited = True
             raise TimeoutError("profile KDF worker deadline elapsed")
         if self._cancellation is not None:
             exit_code = wait_for_kdf_process_exit(process, deadline=self._deadline, cancellation=self._cancellation)
