@@ -1586,12 +1586,11 @@ errors:
       Személyesen hagyd jóvá.
     profile_capsule_archive: A profil archívumát nem sikerült írni vagy olvasni
     profile_capsule_source: A megadott forrás nem olvasható profilkapszula
-    profile_fact_unreadable_tax_id: 'A Cadrumo nem tudja beolvasni az adataidat, mert
-      a(z) %{field} mezőben tárolt NIF érvénytelen: a formátuma vagy az ellenőrző
-      betűje nem egyezik. Javítsd ki a profilodban.'
-    profile_fact_unreadable_value: A Cadrumo nem tudja beolvasni az adataidat, mert
-      a(z) %{field} mező olyan értéket tartalmaz, amelyet nem fogad el. Javítsd ki
-      a profilodban.
+    profile_fact_unreadable_tax_id: 'Az adataid nem olvashatók be, mert a(z) %{field}
+      mezőben tárolt NIF érvénytelen: a formátuma vagy az ellenőrző betűje nem egyezik.
+      Javítsd ki a profilodban.'
+    profile_fact_unreadable_value: Az adataid nem olvashatók be, mert a(z) %{field}
+      mező olyan értéket tartalmaz, amelyet nem fogad el. Javítsd ki a profilodban.
     profile_import_collision: Az importált profil azonosítója ütközik egy meglévővel.
     profile_locked: Ehhez a művelethez feloldott profil szükséges. Futtasd az `aeat
       config login NÉV` parancsot, és próbáld újra.

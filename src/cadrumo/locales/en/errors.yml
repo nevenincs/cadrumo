@@ -1552,11 +1552,11 @@ errors:
       this request does not carry, so it was refused. Confirm it in person.
     profile_capsule_archive: The profile archive could not be written or read
     profile_capsule_source: The given source is not a readable profile capsule
-    profile_fact_unreadable_tax_id: 'Cadrumo cannot read your details because the
-      NIF stored in the field %{field} is not valid: its format or check letter does
-      not match. Correct it in your profile.'
-    profile_fact_unreadable_value: Cadrumo cannot read your details because the field
-      %{field} holds a value it does not accept. Correct it in your profile.
+    profile_fact_unreadable_tax_id: 'Your details cannot be read because the NIF stored
+      in the field %{field} is not valid: its format or check letter does not match.
+      Correct it in your profile.'
+    profile_fact_unreadable_value: Your details cannot be read because the field %{field}
+      holds a value it does not accept. Correct it in your profile.
     profile_import_collision: The imported profile identifier collides with an existing
       one.
     profile_locked: This operation requires an unlocked profile. Run `aeat config

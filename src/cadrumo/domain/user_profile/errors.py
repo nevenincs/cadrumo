@@ -98,7 +98,7 @@ class ProfileFactReadingRefusal:
 
 
 #: Registered sentence per reading kind; each names the field by its label and never quotes the value.
-PROFILE_FACT_UNREADABLE_MESSAGE_KEYS: Final[Mapping[ProfileFactReadingKind, str]] = {
+PROFILE_FACT_UNREADABLE_LOCALE_KEYS: Final[Mapping[ProfileFactReadingKind, str]] = {
     ProfileFactReadingKind.TAX_ID: "errors.refused.profile_fact_unreadable_tax_id",
     ProfileFactReadingKind.VALUE: "errors.refused.profile_fact_unreadable_value",
 }
@@ -122,7 +122,7 @@ class ProfileFactUnreadableError(UserProfileError):
         super().__init__(
             f"profile fact {first.path} cannot be read as {first.kind.value}",
             context={"field": field_label, "path": first.path, "reading": first.kind.value},
-            translated_message=PROFILE_FACT_UNREADABLE_MESSAGE_KEYS[first.kind],
+            translated_message=PROFILE_FACT_UNREADABLE_LOCALE_KEYS[first.kind],
         )
         # Held privately: public attributes join the served error context.
         self._refusals = refusals

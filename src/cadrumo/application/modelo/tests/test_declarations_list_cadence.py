@@ -146,8 +146,11 @@ def test_a_modelo_whose_schedule_no_profile_fact_splits_is_offered_unchanged(
         if target.modelo == "130"
     }
     assert unfiltered
+    # The RIRPF art. 109 coverage fact is stated so that Modelo 130 is decided: an undecided modelo names
+    # the facts its applicability waits on, which is not a schedule split.
+    decided = {"irpf__art109_activity_income_withholding_ge_70pct": False}
     for answers in ({"censo__large_company": False}, {"iva__redeme_enrolled": True}, {}):
-        listed = _list(authority_operation, **answers)
+        listed = _list(authority_operation, **decided, **answers)
         offered = {(target.filing_year, target.period_code) for target in _targets(listed, "130")}
         assert offered == unfiltered
         assert all(not target.profile_requirements for target in _targets(listed, "130"))

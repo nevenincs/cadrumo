@@ -5,14 +5,19 @@ schedule the taxpayer's own facts select, such as a monthly or a quarterly
 family. The choices keep only the periods of the family the profile selects;
 while a fact deciding the family is unanswered, every period it decides stays
 offered and names that fact, so the choice is neither guessed nor hidden.
+A modelo the profile leaves undecided (an ``INCOMPLETE`` applicability) is
+offered the same way, naming the unanswered facts its applicability reads.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING
 
 from ...core.period import Period
+from ...domain.calculations.registry.applicability import derive_modelo_applicability
+from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ...domain.calculations.registry.errors import NoRevisionForPeriodError
 from ...domain.calculations.registry.schedules import (
     applicable_filing_schedules,
@@ -21,7 +26,8 @@ from ...domain.calculations.registry.schedules import (
 from ...domain.calculations.registry.temporal import select_revision_metadata
 from ...domain.deadlines.errors import ProfileError
 from ...domain.user_profile.errors import UserProfileValidationError
-from ..user_profile.projections import projection_for_taxpayer
+from ..overview.calendar_warnings import calendar_applicability_profile_keys_for_modelo
+from ..user_profile.projections import fact_value, projection_for_taxpayer
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -37,8 +43,9 @@ class DeclarationTarget:
     """An admitted natural filing coordinate; the picker never accepts arbitrary years.
 
     ``profile_requirements`` holds the dotted profile paths of the unanswered
-    facts that decide whether this period's filing schedule applies; empty when
-    the profile already decides it or the revision declares no schedule.
+    facts that decide whether this period's filing schedule applies, or whether
+    the modelo applies at all that year; empty when the profile already decides
+    both or the revision declares no schedule.
     """
 
     modelo: str
@@ -73,11 +80,55 @@ def declaration_targets(
             {str(window.period.code) for revision in directory.revisions for window in revision.deadline_windows}
         )
         for year in support.years:
+            undecided = (
+                ()
+                if profile is None or taxpayer is None
+                else _unanswered_applicability_facts(
+                    modelo, year, profile=profile, taxpayer=taxpayer, schema=schema, operation=operation
+                )
+            )
             for code in codes:
                 target = _target_for(modelo, directory, year, code, support=support, taxpayer=taxpayer, schema=schema)
                 if target is not None:
-                    targets.append(target)
+                    targets.append(_with_requirements(target, undecided))
     return tuple(targets)
+
+
+def _with_requirements(target: DeclarationTarget, paths: tuple[str, ...]) -> DeclarationTarget:
+    if not paths:
+        return target
+    merged = tuple(dict.fromkeys((*target.profile_requirements, *paths)))
+    return DeclarationTarget(target.modelo, target.period, merged)
+
+
+def _unanswered_applicability_facts(
+    modelo: str,
+    year: int,
+    *,
+    profile: UserProfileRecord,
+    taxpayer: TaxpayerProfile,
+    schema: ProfileSchemaDefinition,
+    operation: PinnedAuthorityOperation,
+) -> tuple[str, ...]:
+    """Name the unanswered profile facts a modelo's applicability reads, while they leave it undecided.
+
+    Only an ``INCOMPLETE`` verdict for the year names anything: an answered
+    verdict needs no answer, and a modelo with no rule reads no fact. The
+    facts are those the calendar names for the modelo's unanswered-fact
+    warnings, each by its dotted profile path, and only while the profile
+    holds no answer for it.
+    """
+    verdict = derive_modelo_applicability(
+        taxpayer, modelo, reference_date=date(year, 12, 31), operation=operation
+    ).verdict
+    if verdict is not ApplicabilityVerdict.INCOMPLETE:
+        return ()
+    paths: list[str] = []
+    for key in calendar_applicability_profile_keys_for_modelo(modelo, operation=operation):
+        path = schema.path_for_model_selector(key) or key
+        if "." in path and fact_value(profile, path) is None:
+            paths.append(path)
+    return tuple(dict.fromkeys(paths))
 
 
 def _target_for(

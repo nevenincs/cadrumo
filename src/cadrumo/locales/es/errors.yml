@@ -1683,11 +1683,11 @@ errors:
     profile_capsule_archive: No se ha podido escribir o leer el archivo de copia del
       perfil
     profile_capsule_source: El origen indicado no es una cápsula de perfil legible
-    profile_fact_unreadable_tax_id: 'Cadrumo no puede leer tus datos porque el NIF
-      guardado en el campo %{field} no es válido: su formato o su letra de control
-      no corresponden. Corrígelo en tu perfil.'
-    profile_fact_unreadable_value: Cadrumo no puede leer tus datos porque el campo
-      %{field} guarda un valor que no admite. Corrígelo en tu perfil.
+    profile_fact_unreadable_tax_id: 'No se pueden leer tus datos porque el NIF guardado
+      en el campo %{field} no es válido: su formato o su letra de control no corresponden.
+      Corrígelo en tu perfil.'
+    profile_fact_unreadable_value: No se pueden leer tus datos porque el campo %{field}
+      guarda un valor que no admite. Corrígelo en tu perfil.
     profile_import_collision: El identificador del perfil importado coincide con uno
       que ya existe.
     profile_locked: Esta operación requiere un perfil desbloqueado. Ejecuta `aeat
