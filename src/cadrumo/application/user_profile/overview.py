@@ -196,7 +196,8 @@ _PICK_ONE_WIDGETS: Final[frozenset[WizardWidget]] = frozenset({WizardWidget.SELE
 """Wizard widgets whose choices are alternatives for one answer.
 
 A checkbox's choices are members of a comma-joined list, which is not an answer
-a field typed as a single string can be picked from.
+a field typed as a single string can be picked from; those are served apart,
+as :func:`profile_wizard_multiple_choice_sets`.
 """
 
 
@@ -226,6 +227,33 @@ def profile_wizard_choice_sets(flow: WizardFlow | None) -> Mapping[str, tuple[Pr
         for section in flow.sections
         for question in section.questions
         if question.profile_key is not None and question.choices and question.widget in _PICK_ONE_WIDGETS
+    }
+
+
+def profile_wizard_multiple_choice_sets(flow: WizardFlow | None) -> Mapping[str, tuple[ProfileFieldChoice, ...]]:
+    """Return, per profile path, the choices a setup wizard checkbox question asks it with.
+
+    The field stores the chosen tokens joined by commas, the form the
+    wizard's own validator canonicalises. Serving the closed set with its
+    words lets a surface offer each answer by name and store tokens, instead
+    of a text box that invites typing the words themselves.
+
+    Args:
+        flow: The setup flow built for the caller's pinned authority. Without
+            it no path has wizard choices.
+
+    Returns:
+        One entry per path a checkbox question writes and offers choices for.
+    """
+    if flow is None:
+        return _NO_WIZARD_CHOICES
+    return {
+        question.profile_key: tuple(
+            ProfileFieldChoice(value=choice.value, label=tr(choice.label)) for choice in question.choices
+        )
+        for section in flow.sections
+        for question in section.questions
+        if question.profile_key is not None and question.choices and question.widget is WizardWidget.CHECKBOX
     }
 
 
@@ -318,6 +346,9 @@ class ProfileFieldView(BaseModel):
     choices: tuple[ProfileFieldChoice, ...] = Field(default=())
     """The closed answer set, or empty for a field that is typed into.
 
+    With :attr:`multiple` set, the field holds any number of these answers,
+    stored as their values joined by commas.
+
     The manager receives the declaration rather than guessing from the
     current value, so an unanswered enum is still presented as a choice.
     Built by :func:`profile_field_choices`, which is also what the add-row
@@ -334,6 +365,8 @@ class ProfileFieldView(BaseModel):
     :attr:`about` explains that field instead."""
     about: str = Field(default="")
     """The schema's own description of the field, the explanation of last resort."""
+    multiple: bool = Field(default=False)
+    """Whether the field holds several of :attr:`choices` at once, as comma-joined values."""
     ejercicio_answer: ProfileFieldEjercicioAnswer | None = Field(default=None)
     """How a field stated per ejercicio is answered, or ``None`` for a field holding one value."""
     references_section: str | None = Field(default=None)
@@ -414,6 +447,16 @@ def relocalize_profile_field(view: ProfileFieldView) -> ProfileFieldView:
     return view.model_copy(
         update={"label": label, "choices": choices, "parts": served.parts, "parts_spec": served.spec}
     )
+
+
+def _multiple_choice_update(
+    view: ProfileFieldView, multiple_choices: Mapping[str, tuple[ProfileFieldChoice, ...]]
+) -> dict[str, object]:
+    """The checkbox answers for a field the schema leaves as typed text, or nothing to change."""
+    choices = multiple_choices.get(view.path)
+    if choices is None or view.choices:
+        return {}
+    return {"choices": choices, "multiple": True}
 
 
 class ProfileSectionView(BaseModel):
@@ -1025,6 +1068,7 @@ def build_profile_overview(
     values = record_to_path_values(record)
     field_help = _NO_FIELD_HELP if flow is None else profile_field_help(flow)
     wizard_choices = {**profile_wizard_choice_sets(flow), **registry_choices}
+    multiple_choices = profile_wizard_multiple_choice_sets(flow)
     ejercicio_answers = _NO_EJERCICIO_ANSWERS if flow is None else profile_field_ejercicio_answers(flow, record.facts)
 
     missing_required, conditionally_required = _required_field_paths(record, resolved_schema, values)
@@ -1047,7 +1091,12 @@ def build_profile_overview(
             wizard_choices,
         )
         fields = tuple(
-            view.model_copy(update={"ejercicio_answer": ejercicio_answers.get(view.path)})
+            view.model_copy(
+                update={
+                    "ejercicio_answer": ejercicio_answers.get(view.path),
+                    **_multiple_choice_update(view, multiple_choices),
+                }
+            )
             for view in views
             if applies(view)
         )
@@ -1099,5 +1148,6 @@ __all__ = [
     "mask_profile_field",
     "profile_field_choices",
     "profile_wizard_choice_sets",
+    "profile_wizard_multiple_choice_sets",
     "resolve_profile_field_label_for_path",
 ]

@@ -782,7 +782,10 @@ fn a_refused_read_keeps_the_served_sentence_and_step() {
         refused.reason.as_deref(),
         Some("REFUSED_PROFILE_FACT_UNREADABLE_FIELD")
     );
-    assert_eq!(refused.refusal_words.as_deref(), Some("El NIF no es válido."));
+    assert_eq!(
+        refused.refusal_words.as_deref(),
+        Some("El NIF no es válido.")
+    );
     assert_eq!(refused.next_step, Some(step));
 
     let bare = refused_read(None, Some(json!({"refusal_words":"","next_step":null})));

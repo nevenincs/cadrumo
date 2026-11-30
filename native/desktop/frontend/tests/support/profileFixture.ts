@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { windowFixture } from "./windowFixtures";
-import type { UserProfile } from "../../src/shell/userProfile";
+import type { ProfileField, UserProfile } from "../../src/shell/userProfile";
 
 /** The profile the scenario host serves, as dev.desktop_profile_fixture
  * projected the catalogue persona into the generated fixture. */
@@ -57,6 +57,15 @@ export const PROFILE_REQUIRED_MISSING_AFTER_CENSO =
 export const PROFILE_SECTION_TITLES = profile.sections.map(
   (section) => section.title,
 );
+
+/** The field the served profile holds at `path`, as served. */
+export function profileServedField(path: string): ProfileField {
+  const field = profile.sections
+    .flatMap((section) => section.fields)
+    .find((entry) => entry.path === path);
+  if (!field) throw new Error(`the served profile holds no field ${path}`);
+  return field;
+}
 
 /** The label the served profile gives the field at `path`, or an empty string. */
 export function profileFieldLabel(path: string): string {

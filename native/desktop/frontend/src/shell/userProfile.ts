@@ -12,6 +12,9 @@ export type ProfileField = {
   /** The country codes offered; any code of the shape stays allowed. */
   country_options?: string[];
   choices: { value: string; label: string }[];
+  /** Whether the field holds several of its choices, stored as their values
+   * joined by commas. */
+  multiple?: boolean;
   help: string[] | null;
   about: string;
   row_index: string | null;
@@ -491,6 +494,13 @@ export function useUserProfile(
 
 export const profileText = (value: string) =>
   value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+const choiceLabel = (field: ProfileField, value: string | null) =>
+  field.choices.find((choice) => choice.value === value)?.label ?? value;
+/** What the field states, in the words of its choices where it has them. */
 export const fieldValue = (field: ProfileField) =>
-  field.choices.find((choice) => choice.value === field.value)?.label ??
-  field.value;
+  field.multiple && field.value
+    ? field.value
+        .split(",")
+        .map((token) => choiceLabel(field, token.trim()))
+        .join(", ")
+    : choiceLabel(field, field.value);

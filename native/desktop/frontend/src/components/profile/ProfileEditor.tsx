@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
@@ -207,7 +208,50 @@ export function ProfileEditor({
                     {field.label}
                     {field.required && <span aria-hidden="true"> *</span>}
                   </FieldLabel>
-                  {field.choices.length ? (
+                  {field.choices.length && field.multiple ? (
+                    <ul
+                      id={`${id}-${index}`}
+                      role="group"
+                      aria-label={field.label}
+                      aria-required={field.required}
+                      aria-describedby={
+                        field.help?.length ? `${id}-${index}-help` : undefined
+                      }
+                      className="grid gap-2"
+                    >
+                      {field.choices.map((choice) => {
+                        // The field stores the chosen values joined by
+                        // commas; the person picks them by their words.
+                        const chosen = (values[field.path] ?? "")
+                          .split(",")
+                          .map((token) => token.trim());
+                        return (
+                          <li key={choice.value}>
+                            <label className="flex items-center gap-2 text-sm text-foreground">
+                              <Checkbox
+                                checked={chosen.includes(choice.value)}
+                                disabled={busy}
+                                onChange={(event) =>
+                                  setValues({
+                                    ...values,
+                                    [field.path]: field.choices
+                                      .filter((item) =>
+                                        item.value === choice.value
+                                          ? event.target.checked
+                                          : chosen.includes(item.value),
+                                      )
+                                      .map((item) => item.value)
+                                      .join(","),
+                                  })
+                                }
+                              />
+                              {choice.label}
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : field.choices.length ? (
                     <NativeSelect
                       id={`${id}-${index}`}
                       aria-required={field.required}
