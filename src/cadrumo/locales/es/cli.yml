@@ -3142,8 +3142,9 @@ cli:
         name_help: Nombre del perfil que quieres eliminar
         notices:
           deleted: Perfil eliminado junto con su estado local.
-          preflight: 'Comprobación previa: no se ha eliminado nada. Vuelve a ejecutarlo
-            con --yes para eliminar.'
+          preflight: 'Comprobación previa: no se ha eliminado nada. Para eliminar
+            exactamente lo que muestra, vuelve a ejecutarlo con --yes --expected-digest
+            seguido del resumen de contenido indicado arriba.'
         yes_help: Confirma explícitamente la eliminación
       descendiente:
         add_flag_help: NACIMIENTO=AAAA-MM-DD[,RELACION=descendiente|adoptado|acogimiento_preadoptivo_o_permanente|acogimiento_temporal|tutela|guarda_y_custodia_judicial][,INSCRIPCION=AAAA-MM-DD][,ACOGIMIENTO=AAAA-MM-DD][,DISCAPACIDAD=0|33|65][,CONVIVENCIA=true|false][,DEPENDENCIA=true|false][,CUSTODIA=true|false][,RENTAS=N][,DECLARACION_PROPIA=true|false][,PRORRATA=true|false][,MESES_TRABAJO=MM|MM-MM[;MM...]][,ALTA_POSTERIOR_MES=1..12][,SEGUNDO_CICLO_INFANTIL_INICIO_MES=1..12][,GASTOS_GUARDERIA=N][,GASTOS_GUARDERIA_MENSUAL=MM:N;MM-MM:N][,COTIZACIONES_SS_MADRE=N][,NIF=XXXXXXXXX][,APELLIDOS_NOMBRE=<apellidos

@@ -21,7 +21,7 @@
             "context": {
               "profile_id": "<profile-id>"
             },
-            "message": "Preflight only: nothing was deleted. Re-run with --yes to delete.",
+            "message": "Preflight only: nothing was deleted. To delete exactly what it shows, re-run with --yes --expected-digest followed by the content digest above.",
             "severity": "info"
           }
         ],
@@ -31,7 +31,7 @@
           "display_name": "docs-sequence-sandbox",
           "earliest_safe_erase_date": null,
           "fingerprint": {
-            "digest": "af3de3eca964e01ef9127682e796b0bf3cd20cf26d8eb159d1e581ca8315cc08",
+            "digest": "fc30011d393e7c3a594ad32073f88f98f1e41a7f4bfeaa59daee62f513f47440",
             "file_count": 4,
             "schema_version": 1,
             "total_bytes": 1850
@@ -80,7 +80,7 @@
           "display_name": "docs-sequence-sandbox",
           "earliest_safe_erase_date": null,
           "fingerprint": {
-            "digest": "af3de3eca964e01ef9127682e796b0bf3cd20cf26d8eb159d1e581ca8315cc08",
+            "digest": "fc30011d393e7c3a594ad32073f88f98f1e41a7f4bfeaa59daee62f513f47440",
             "file_count": 4,
             "schema_version": 1,
             "total_bytes": 1850

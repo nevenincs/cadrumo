@@ -174,14 +174,24 @@ class HeldLaneLog:
         """Start with no lane logged."""
         self._held: dict[tuple[str, str], tuple[object, ...]] = {}
 
-    def observe(self, document: dict[str, Any]) -> None:
-        """Log the lanes of a served ``document`` whose cause changed since the last one."""
+    def observe(self, document: dict[str, Any], *, facts_read: bool = True) -> None:
+        """Log the lanes of a served ``document`` whose cause changed since the last one.
+
+        A read made without the manager's local-engine facts relays those lanes
+        unknown, which is the absence of a reading rather than a change in the
+        lane, so it leaves them unlogged and keeps the last cause for the next
+        read that carries facts.
+        """
         lanes: object = document.get("providers")
         if not isinstance(lanes, list):
             return
         for lane in cast(list[object], lanes):
-            if isinstance(lane, dict):
-                self._observe_lane(cast(dict[str, object], lane))
+            if not isinstance(lane, dict):
+                continue
+            record = cast(dict[str, object], lane)
+            if not facts_read and record.get("provider_id") in _ENGINE_LANES:
+                continue
+            self._observe_lane(record)
 
     def _observe_lane(self, lane: dict[str, object]) -> None:
         key = (str(lane.get("provider_id")), str(lane.get("transport")))

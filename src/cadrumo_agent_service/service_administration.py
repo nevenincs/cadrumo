@@ -324,7 +324,7 @@ class AgentServiceAdministration(ABC):
         self._local_ai.keep(local_ai)
         answer = relay_local_ai(self._cached_catalog(), local_ai)
         if isinstance(answer, dict):
-            self._held_lanes.observe(answer)
+            self._held_lanes.observe(answer, facts_read=local_ai is not None)
         return answer
 
     def _cached_catalog(self) -> Any:

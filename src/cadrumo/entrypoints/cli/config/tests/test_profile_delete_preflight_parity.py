@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from uuid import uuid4
 
+import click
 import pytest
 from click.testing import Result
 
@@ -19,6 +21,8 @@ from cadrumo.application.bucket_maintenance.deletion_preflight import (
     ProfileDeletionRefusal,
     assess_named_profile_deletion,
 )
+from cadrumo.core.config import override_settings
+from cadrumo.core.redaction.rules import CLI_PROFILE_ID_PLACEHOLDER
 from cadrumo.entrypoints.cli.config.profile_delete_commands import result_and_lines
 from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import CliWorldProvider
 from cadrumo.tests.command_line_rendering import (
@@ -107,3 +111,66 @@ def test_reviewed_delete_is_bound_to_identity_and_content(run_cadrumo_cli: Calla
         refused = command_error(*args, invoke_cli=run_cadrumo_cli)
         assert refused["code"] == "REFUSED_CLI_BOUNDARY"
         assert _preflight("reviewed").profile_id == observed.profile_id
+
+
+def _review_text(run_cadrumo_cli: Callable[..., Result], name: str) -> str:
+    with override_settings(cadrumo_cli_reveal_identifiers=False):
+        review = run_cadrumo_cli(["--format", "text", "config", "profile", "delete", name])
+    assert review.exit_code == 0, click.unstyle(review.output)
+    return click.unstyle(review.stdout)
+
+
+def test_the_review_prints_the_confirmation_it_needs_while_identifiers_stay_hidden(
+    run_cadrumo_cli: Callable[..., Result],
+) -> None:
+    register_cli_profile(label="reviewed", facts={**_FACTS, "identity.tax_id": "00001005Q"}, log_in=False)
+    register_cli_profile(label="survivor", facts={**_FACTS, "identity.tax_id": "00001000B"}, log_in=False)
+    observed = _preflight("reviewed")
+    assert observed.assessment is not None and observed.assessment.fingerprint is not None
+
+    printed = _review_text(run_cadrumo_cli, "reviewed")
+    assert f"profile_id\t{CLI_PROFILE_ID_PLACEHOLDER}" in printed
+    assert str(observed.profile_id) not in printed
+    assert "--yes --expected-digest" in printed
+    confirmation = re.search(r"^content_digest\t([0-9a-f]{64})$", printed, re.MULTILINE)
+    assert confirmation is not None, printed
+    assert confirmation.group(1) == observed.assessment.fingerprint.digest
+
+    with override_settings(cadrumo_cli_reveal_identifiers=False):
+        result = command_result(
+            "config",
+            "profile",
+            "delete",
+            "reviewed",
+            "--yes",
+            "--expected-digest",
+            confirmation.group(1),
+            invoke_cli=run_cadrumo_cli,
+        )
+    assert result["deleted"] is True and result["completed_at"]
+    assert _preflight("reviewed").refusal is ProfileDeletionRefusal.UNKNOWN_PROFILE
+    assert _preflight("survivor").refusal is None
+
+
+def test_a_digest_from_another_review_refuses_and_keeps_the_profile(
+    run_cadrumo_cli: Callable[..., Result],
+) -> None:
+    register_cli_profile(label="doomed", facts={**_FACTS, "identity.tax_id": "00001005Q"}, log_in=False)
+    register_cli_profile(label="survivor", facts={**_FACTS, "identity.tax_id": "00001000B"}, log_in=False)
+    other = re.search(r"^content_digest\t([0-9a-f]{64})$", _review_text(run_cadrumo_cli, "survivor"), re.MULTILINE)
+    assert other is not None
+    kept = _preflight("doomed").profile_id
+
+    refused = command_error(
+        "config",
+        "profile",
+        "delete",
+        "doomed",
+        "--yes",
+        "--expected-digest",
+        other.group(1),
+        invoke_cli=run_cadrumo_cli,
+    )
+
+    assert refused["code"] == "REFUSED_CLI_BOUNDARY"
+    assert _preflight("doomed").profile_id == kept
