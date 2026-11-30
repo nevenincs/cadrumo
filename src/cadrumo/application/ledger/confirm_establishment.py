@@ -97,7 +97,8 @@ from .classifier_inputs import collect_classifier_inputs
 from .confirmation_gate import ConfirmationBlocker, blocker_id
 from .counterparty_establishment_ports import CounterpartyEstablishmentRepositoryProtocol
 from .establishment_ladder import CounterpartyEstablishment, resolve_draft_counterparty_establishment
-from .filer_establishment import FILER_POSTCODE_FACT_PATH, resolve_filer_territorial_scope
+from .evidence_errors import PurchaseInvoiceEvidenceInputError
+from .filer_establishment import FILER_POSTCODE_FACT_PATH, filer_territory_required, resolve_filer_territorial_scope
 from .invoice_draft_records import FindingWords
 
 if TYPE_CHECKING:
@@ -175,6 +176,7 @@ def confirm_establishment_filer_scope(
     *,
     effective_date: date | None,
     operation: PinnedAuthorityOperation,
+    category_stated: bool,
 ) -> tuple[IvaTerritorialScope | None, ConfirmationBlocker | None]:
     """Resolve the filer's own territory, or surface why it could not be.
 
@@ -183,8 +185,28 @@ def confirm_establishment_filer_scope(
     the shared boundary retains the failed condition, evidence, and closed
     outcome rather than recasting a profile precondition as document-review text.
 
+    The refusal applies only where the territory is needed, which
+    :func:`~application.ledger.filer_establishment.filer_territory_required`
+    decides for this path and the hand-entry path alike: a confirm whose person
+    stated the IVA category derives none, so a profile that cannot place the
+    filer leaves the territory unresolved instead of refusing. A readable
+    postcode is still resolved, so the derivation can corroborate or contradict
+    the stated category.
+
     ``profile_record`` is a :class:`UserProfileRecord`.
     """
+    if not filer_territory_required(category_stated=category_stated):
+        if profile_record is None or effective_date is None:
+            return None, None
+        try:
+            return (
+                resolve_filer_territorial_scope(
+                    profile_record=profile_record, effective_date=effective_date, operation=operation
+                ),
+                None,
+            )
+        except PurchaseInvoiceEvidenceInputError:
+            return None, None
     if profile_record is None:
         return None, _review_item(
             field=FILER_POSTCODE_FACT_PATH,
@@ -364,6 +386,7 @@ def resolve_confirmed_establishment(
     invoice_date: date | None = None,
     rate_tier: IvaRateKind | None = None,
     supply_nature: SupplyNature | None = None,
+    operator_category: IvaCategory | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
 ) -> ConfirmedEstablishment:
     """Resolve both parties' territories for one confirm, and classify the operation.
@@ -402,6 +425,9 @@ def resolve_confirmed_establishment(
             classifier's inputs stay facts about who established them; a
             document citing art. 69 and an operator saying "services" are
             different kinds of claim and must not arrive looking alike.
+        operator_category: The IVA category the person stated at confirm, when
+            they stated one. It replaces the derived category on the record, so
+            the filer's territory is not demanded for a derivation nobody uses.
         repository: Injected counterparty-fact store.
 
     Returns:
@@ -428,7 +454,10 @@ def resolve_confirmed_establishment(
     state = workflow_state_repository().load()
     transaction_date = invoice_date if invoice_date is not None else parse_iso8601_date(draft.invoice_date)
     filer_scope, filer_item = confirm_establishment_filer_scope(
-        state.active_profile_record(), effective_date=transaction_date, operation=operation
+        state.active_profile_record(),
+        effective_date=transaction_date,
+        operation=operation,
+        category_stated=operator_category is not None,
     )
     try:
         profile = load_active_taxpayer_profile(state, schema=operation.profile_schema())

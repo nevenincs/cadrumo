@@ -165,7 +165,7 @@ def _review(runtime: OperationRuntime, stored: _Stored) -> LedgerEvidenceReviewV
     return settled.published
 
 
-def _confirm(runtime: OperationRuntime, stored: _Stored):
+def _confirm(runtime: OperationRuntime, stored: _Stored, *, iva_category: str | None = None):
     return runtime.settle(
         LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID,
         LedgerEvidenceConfirmRequest(
@@ -174,6 +174,7 @@ def _confirm(runtime: OperationRuntime, stored: _Stored):
             expected_source_sha256=stored.source_sha256,
             expected_draft_review_sha256=invoice_draft_review_sha256(stored.draft),
             kind=InvoiceKind.RECEIVED,
+            iva_category=iva_category,
         ),
         LedgerEvidenceConfirmProjection,
     )
@@ -201,6 +202,25 @@ def test_a_profile_without_a_postcode_refuses_the_confirm_naming_the_field_that_
     verdict = detail.precondition_verdict()
     assert verdict is not None
     assert verdict.failed_condition_id == LedgerPreconditionCondition.FILER_POSTCODE_VALID.value
+
+
+def test_a_confirm_that_states_its_category_needs_no_postcode_as_a_hand_entered_invoice_needs_none(
+    runtime: OperationRuntime, runtime_without_postcode: OperationRuntime, operation: PinnedAuthorityOperation
+) -> None:
+    # The category the derivation gives this document where the profile places the filer.
+    derived = _confirm(runtime, _store_draft(runtime, operation, _FACTURAE))
+    assert derived.condition is OperationTerminalCondition.SUCCEEDED
+    assert isinstance(derived.published, LedgerEvidenceConfirmProjection)
+    category = derived.published.confirmation.invoice.iva_category
+    assert category is not None
+
+    settled = _confirm(
+        runtime_without_postcode, _store_draft(runtime_without_postcode, operation, _FACTURAE), iva_category=category
+    )
+
+    assert settled.condition is OperationTerminalCondition.SUCCEEDED
+    assert isinstance(settled.published, LedgerEvidenceConfirmProjection)
+    assert settled.published.confirmation.invoice.iva_category == category
 
 
 def test_the_queue_says_before_any_review_that_a_profile_without_a_postcode_cannot_confirm(
