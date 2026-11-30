@@ -46,6 +46,7 @@ from ...domain.modelos.calculation_revision import SEALED_REVISION_STATES
 from ...domain.modelos.errors import ModeloError
 from ..calculations.iva_compensation_history import correct_iva_compensation_period, seed_iva_compensation_period
 from ..operator_actions.models import PreconditionVerdict
+from .iva_wallet_decision_authority import record_taxpayer_override_decision
 from .iva_wallet_seed_ports import ModeloIvaWalletSeedPorts
 from .iva_wallet_values import taxpayer_nif_for_bucket
 from .lifecycle_view_refusal_doors import iva_wallet_seed_verdict, unit_status_verdict
@@ -514,8 +515,6 @@ def record_iva_compensation_override_for_bucket(
             precondition_verdict=unit_status_verdict("iva_wallet_override_sealed", work_unit_id),
         )
 
-    from ..calculations.iva_wallet_reconciliation import reconcile_modelo_303_iva_compensation
-
     observation_ports = ports.calculation_observation_ports
     existing = observation_ports.iva_wallet_decision_repository.load_decision(taxpayer_nif, period)
     from ...core.time.clock import now
@@ -535,24 +534,13 @@ def record_iva_compensation_override_for_bucket(
         evidence_locator=evidence_locator,
         recorded_at=now(),
     )
-    from ..calculations.binding_prefill import extract_modelo_303_local_iva_compensation_recurrence
-
-    local_recurrence, prefill_report = extract_modelo_303_local_iva_compensation_recurrence(
-        snapshot,
-        repository=observation_ports.observation_repository,
-        iva_history_repository=ports.iva_compensation_history_repository,
-        operation=operation,
-    )
-    report = reconcile_modelo_303_iva_compensation(
+    decision = record_taxpayer_override_decision(
         snapshot,
         taxpayer_nif=taxpayer_nif,
-        wallet=None,
-        repository=observation_ports.observation_repository,
-        decision_repository=observation_ports.iva_wallet_decision_repository,
         override=override,
-        local_recurrence=local_recurrence,
-        prefill_report=prefill_report,
-        persist=True,
+        observation_repository=observation_ports.observation_repository,
+        decision_repository=observation_ports.iva_wallet_decision_repository,
+        history_repository=ports.iva_compensation_history_repository,
         operation=operation,
     )
 
@@ -566,7 +554,7 @@ def record_iva_compensation_override_for_bucket(
         repository=ports.bucket_event_repository,
     )
 
-    return report.decision
+    return decision
 
 
 def _emit_iva_wallet_override_event(

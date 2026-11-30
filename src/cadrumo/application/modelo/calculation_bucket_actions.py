@@ -23,10 +23,12 @@ from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
 )
+from ...domain.calculations.registry.iva_wallet_carry_targets import iva_wallet_owned_binding_ids_for_revision
 from ...domain.calculations.registry.relations import relation_prefill_bindings_for_period
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_input_kind import InputKind
 from ...domain.identifiers import canonical_decimal_string
+from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.calculation_revision_m303_handoff import (
     FilingInstanceEvidence,
@@ -73,6 +75,7 @@ from .calculation_publication import CalculationRevisionPublication
 from .calculation_resolution import calculation_source_provenance_refs
 from .calculation_source_policy import BUCKET_AGGREGATION_LOCK_SOURCES, CALLER_OVERRIDABLE_CARRY_SOURCES
 from .calculation_source_staging import settled_binding_ids
+from .iva_wallet_gate import record_stated_prior_compensation
 from .m349_ledger_guard import (
     raise_if_m349_intracom_ledger_rows_need_operator_rows,
 )
@@ -852,6 +855,41 @@ def calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         )
 
 
+def _stated_prior_compensation_decision(
+    preparation: BucketAggregationPreparation,
+    *,
+    ports: CalculationActionPorts,
+    value_attestations: Mapping[BindingId, ValueAttestation],
+    clock: datetime | None,
+) -> IvaCompensationReconciliationDecision | None:
+    """The wallet decision a figure the filer stated for the IVA carry records, or ``None`` without one.
+
+    The wallet owns the carry, so a stated figure for it reaches the
+    calculation as the period's recorded override, never as a bare caller value.
+    """
+    work_unit = preparation.work_unit
+    owned = iva_wallet_owned_binding_ids_for_revision(
+        modelo_id=str(work_unit.modelo), revision_id=preparation.snapshot.revision.id
+    )
+    stated = [binding_id for binding_id in owned if binding_id in value_attestations]
+    if not stated:
+        return None
+    amount = preparation.binding_values.get(stated[0])
+    if amount is None:
+        return None
+    return record_stated_prior_compensation(
+        work_unit,
+        snapshot=preparation.snapshot,
+        operation=ports.operation,
+        amount=Decimal(amount),
+        repository=ports.iva_compensation_decision_repository,
+        observation_repository=ports.observation_repository,
+        history_repository=ports.iva_compensation_history_repository,
+        profile_values=record_to_path_values(preparation.profile.record),
+        evaluated_at=clock or now(),
+    )
+
+
 def _calculate_recorded_bucket_aggregation(
     work_unit_id: str,
     *,
@@ -900,6 +938,10 @@ def _calculate_recorded_bucket_aggregation(
         row_attestations=row_attestations,
     )
     preparation = run.preparation
+    if iva_compensation_decision is None:
+        iva_compensation_decision = _stated_prior_compensation_decision(
+            preparation, ports=ports, value_attestations=value_attestations or {}, clock=clock
+        )
     printed = snapshot_printed_boxes(ports.operation, preparation.snapshot)
     memoized_transaction_repository = run.transaction_repository
     channels = run.channels
