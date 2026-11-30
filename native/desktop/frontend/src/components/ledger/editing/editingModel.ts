@@ -119,6 +119,9 @@ export const textLimitOf = (
 ): number | null =>
   textLimit(TEXT_LIMITS[field as StageFieldName] ?? "entry_text");
 
+/** A new movement to focus once it is drawn, at the cell to fill first. */
+export type DraftFocus = { key: string; column: ColumnId };
+
 /** The choice that binds a movement to no own account: a clear of it. */
 export const NO_ACCOUNT = "none:account";
 

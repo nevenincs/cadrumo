@@ -64,7 +64,8 @@ export function useLedgerEditing({
   /** A movement took a new id in an apply. */
   onRekey: (from: string, to: string) => void;
   onShowRows: (ids: string[], fields?: readonly string[]) => void;
-  onGoToDraft: (key: string) => void;
+  /** Leads to a new movement, at the first of `fields` it lacks. */
+  onGoToDraft: (key: string, fields?: readonly string[]) => void;
   locale: string;
   /** The page's one write pause. */
   pause: WritePause;
@@ -257,9 +258,9 @@ export function useLedgerEditing({
             apply.close();
             onShowRows(ids, fields);
           }}
-          onGoToDraft={(key) => {
+          onGoToDraft={(key, fields) => {
             apply.close();
-            onGoToDraft(key);
+            onGoToDraft(key, fields);
           }}
           onCloseAutoFocus={returnReviewFocus}
         />

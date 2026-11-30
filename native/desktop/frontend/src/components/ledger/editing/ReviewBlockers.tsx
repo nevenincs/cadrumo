@@ -60,7 +60,7 @@ function BlockerFixes({
   rows: ReadonlyMap<string, LedgerTransactionReviewProjection>;
   onStage: (event: StageEvent) => void;
   onShowRows: (ids: string[], fields?: readonly string[]) => void;
-  onGoToDraft: (key: string) => void;
+  onGoToDraft: (key: string, fields?: readonly string[]) => void;
   /** Reads again the sealed state the review could not read. */
   onRereadSealed: () => void;
   /** That read is under way. */
@@ -146,7 +146,11 @@ function BlockerFixes({
         {draft
           ? button(
               t("desktop.ledger.apply.fix.go_to_draft"),
-              () => onGoToDraft(draft.id),
+              () =>
+                onGoToDraft(
+                  draft.id,
+                  "fields" in draft.blocker ? draft.blocker.fields : [],
+                ),
               "go-to-draft",
             )
           : null}
@@ -422,7 +426,13 @@ function BlockerFixes({
           {held[0] &&
             button(
               t("desktop.ledger.apply.fix.go_to_draft"),
-              () => onGoToDraft(held[0]!.id),
+              () =>
+                onGoToDraft(
+                  held[0]!.id,
+                  held[0]!.blocker.kind === "draft_incomplete"
+                    ? held[0]!.blocker.fields
+                    : [],
+                ),
               "go-to-draft",
             )}
         </>
@@ -485,7 +495,7 @@ export function NeedsYouFirst({
   rows: ReadonlyMap<string, LedgerTransactionReviewProjection>;
   onStage: (event: StageEvent) => void;
   onShowRows: (ids: string[], fields?: readonly string[]) => void;
-  onGoToDraft: (key: string) => void;
+  onGoToDraft: (key: string, fields?: readonly string[]) => void;
   onRereadSealed: () => void;
   /** While the locks not read are read again, how far it has got. */
   locks: LockProgress | null;

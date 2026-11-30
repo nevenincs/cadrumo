@@ -778,6 +778,27 @@ for (const [direction, takesCategory] of [
     );
   });
 
+test("the review's door to an incomplete new movement opens on the first fact it lacks", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await target.locator(".ledger-add").click();
+  const draft = dataRows(target).first();
+  await expect(cellOf(draft, "date")).toBeFocused();
+  await target.keyboard.type("2026-10-21");
+  await target.keyboard.press("Enter");
+  await typeInto(target, cellOf(draft, "description"), "TAXI AEROPUERTO");
+  await typeInto(target, cellOf(draft, "amount"), "12.40");
+  // No direction: the ledger names it, and the door leads to its cell, not
+  // to the date the movement started on.
+  await openReview(target);
+  const blocker = review(target).locator("[data-blocker=draft_incomplete]");
+  await expect(blocker).toBeVisible();
+  await blocker.locator(".ledger-fix-go-to-draft").click();
+  await expect(review(target)).toHaveCount(0);
+  await expect(cellOf(dataRows(target).first(), "direction")).toBeFocused();
+});
+
 test("a new movement starts empty, is staged like an edit, and its add is the same add after an unknown outcome", async ({
   page: target,
 }) => {

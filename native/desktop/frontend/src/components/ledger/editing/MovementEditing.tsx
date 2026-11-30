@@ -82,6 +82,7 @@ import {
   rowCells,
   type CellValue,
   type DraftEdit,
+  type DraftFocus,
   type EditRefusal,
   type EditSubject,
   type PastePlan,
@@ -175,7 +176,7 @@ export type MovementEditingInput = {
   say: (text: string) => void;
   openReview: () => void;
   /** A new movement to focus once it is drawn. */
-  focusDraft: string | null;
+  focusDraft: DraftFocus | null;
   onDraftFocused: () => void;
 };
 
@@ -931,10 +932,10 @@ export function useMovementEditing(input: MovementEditingInput) {
   );
   const { focusDraft, onDraftFocused } = input;
   useEffect(() => {
-    if (!focusDraft || !drafts.has(focusDraft)) return;
-    if (!drawnRows.includes(focusDraft)) return;
+    if (!focusDraft || !drafts.has(focusDraft.key)) return;
+    if (!drawnRows.includes(focusDraft.key)) return;
     onDraftFocused();
-    grid.current?.focusCell(focusDraft, "date");
+    grid.current?.focusCell(focusDraft.key, focusDraft.column);
   }, [focusDraft, drafts, drawnRows, grid, onDraftFocused]);
 
   // The grid opened these dialogs: closing one hands the focus back to its
