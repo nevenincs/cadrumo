@@ -232,6 +232,12 @@ pub fn run(
                 Some(directory) => loading.data_directory(directory),
                 None => loading,
             };
+            // The workspace window joins this browser, so both are given the same arguments.
+            #[cfg(windows)]
+            let loading = match shell::webview_environment::browser_arguments() {
+                Some(arguments) => loading.additional_browser_args(&arguments),
+                None => loading,
+            };
             let loading = loading
                 .center()
                 .incognito(true)
@@ -672,15 +678,11 @@ pub(crate) async fn assemble<R: Runtime>(
     let workspace = tauri::WebviewWindowBuilder::from_config(&app, config).and_then(|builder| {
         #[cfg(windows)]
         let builder = {
-            let arguments = shell::webview_environment::workspace_browser_arguments();
-            let builder = match &arguments {
-                Some(arguments) => builder.additional_browser_args(arguments),
+            let builder = match shell::webview_environment::browser_arguments() {
+                Some(arguments) => builder.additional_browser_args(&arguments),
                 None => builder,
             };
-            match shell::webview_environment::workspace_data_directory(
-                data_directory,
-                arguments.as_deref(),
-            ) {
+            match shell::webview_environment::workspace_data_directory(data_directory) {
                 Some(directory) => builder.data_directory(directory),
                 None => builder,
             }
