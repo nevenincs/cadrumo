@@ -16,6 +16,7 @@ import type { useOperations } from "../shell/operations";
 import type { useReference } from "../shell/reference";
 import type { Host } from "../shell/host";
 import type { LedgerProfileStep } from "../shell/ledger";
+import type { ProfileReturn } from "../shell/useProfilePageAsks";
 import type {
   Layout,
   LedgerView,
@@ -133,6 +134,7 @@ export function MainPane({
   censoHandled,
   profileStep,
   profileStepHandled,
+  profileReturn,
   home,
   reference,
   operations,
@@ -187,7 +189,7 @@ export function MainPane({
   showDeclarationView: (view: WorkspaceView) => void;
   guarded: (proceed: () => void) => void;
   askCenso: () => void;
-  askProfileStep: (step: LedgerProfileStep) => void;
+  askProfileStep: (step: LedgerProfileStep, back?: ProfileReturn) => void;
   askSignIn: () => void;
   runAction: (id: string) => void;
   openView: Navigator["openView"];
@@ -235,6 +237,7 @@ export function MainPane({
   censoHandled: () => void;
   profileStep: LedgerProfileStep | null;
   profileStepHandled: () => void;
+  profileReturn: ProfileReturn | null;
   home: ReturnType<typeof useHome>;
   reference: ReturnType<typeof useReference>;
   operations: ReturnType<typeof useOperations>;
@@ -278,8 +281,24 @@ export function MainPane({
           }
           // The door a readiness refusal here names; only the window that has
           // a profile page can offer it.
+          // A step asked while making a declaration keeps the way back to
+          // it: the list comes back with that declaration's choice reopened.
           onProfileStep={
-            signedIn && host.userProfile ? askProfileStep : undefined
+            signedIn && host.userProfile
+              ? (step, reopen) =>
+                  askProfileStep(
+                    step,
+                    reopen && {
+                      words: reopen.words,
+                      run: () =>
+                        guarded(() => {
+                          openDeclaration.memory.current.reopen = reopen.start;
+                          openWorkUnit(null);
+                          setPage("declarations");
+                        }),
+                    },
+                  )
+              : undefined
           }
           // The movement a calculation refusal names; only a window with a
           // Libro can open it.
@@ -505,6 +524,7 @@ export function MainPane({
             onCensoHandled={censoHandled}
             profileStep={profileStep}
             onProfileStepHandled={profileStepHandled}
+            profileReturn={profileReturn}
           />
         ) : (
           <SignedOut

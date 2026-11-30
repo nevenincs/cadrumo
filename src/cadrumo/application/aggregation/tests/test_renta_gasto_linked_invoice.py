@@ -30,7 +30,11 @@ from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.user_profile.values import UserProfileFact
-from ..renta_gasto_ledger import aggregate_renta_gasto_ledger
+from ..renta_gasto_ledger import (
+    RentaGastoLedgerAggregation,
+    RentaGastoLedgerAggregationIssueReason,
+    aggregate_renta_gasto_ledger,
+)
 from ..renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
@@ -112,7 +116,12 @@ def _invoice(row: Transaction) -> Invoice:
 
 
 def _first_quarter_expense(row: Transaction, invoices: InvoiceCatalogue) -> Decimal:
-    result = aggregate_renta_gasto_ledger(
+    result = _first_quarter(row, invoices)
+    return sum((observation.deductible_amount for observation in result.observations), Decimal("0.00"))
+
+
+def _first_quarter(row: Transaction, invoices: InvoiceCatalogue) -> RentaGastoLedgerAggregation:
+    return aggregate_renta_gasto_ledger(
         TransactionCatalogue.from_transactions((row,)),
         bucket_id=BUCKET,
         period=renta_income_aggregation_period(YEAR, "1T"),
@@ -122,7 +131,6 @@ def _first_quarter_expense(row: Transaction, invoices: InvoiceCatalogue) -> Deci
         invoices=invoices,
         criteria=criteria(),
     )
-    return sum((observation.deductible_amount for observation in result.observations), Decimal("0.00"))
 
 
 def test_a_row_linked_by_invoice_id_accrues_on_its_invoice_date_in_the_modelo_130_expense_box() -> None:
@@ -176,3 +184,29 @@ def test_the_cumulative_window_keeps_a_row_whose_linked_invoice_accrues_in_it() 
 
     assert kept(linked) == 1
     assert kept(bare) == 0
+
+
+def test_a_linked_row_with_no_base_of_its_own_takes_the_base_its_invoice_states() -> None:
+    """The supplier's invoice states the base imponible, so the movement that pays it needs none typed."""
+    bare = _row().model_copy(update={"taxable_base": None})
+    invoice = _invoice(bare)
+    linked = bare.model_copy(update={"invoice_id": invoice.invoice_id})
+
+    assert _first_quarter_expense(linked, build_invoice_catalogue((invoice,))) == _AMOUNT
+
+
+def test_a_linked_row_its_invoice_does_not_settle_still_needs_its_base() -> None:
+    """A movement for another amount than the invoice it links to cannot borrow that invoice's base."""
+    bare = ledger_expense_transaction(
+        "asesoria-febrero-parcial",
+        amount=_AMOUNT / 2,
+        category=_CATEGORY,
+        booked_date=date(YEAR, 4, 10),
+        value_date=date(YEAR, 4, 10),
+    )
+    invoice = _invoice(bare)
+    linked = bare.model_copy(update={"invoice_id": invoice.invoice_id})
+
+    result = _first_quarter(linked, build_invoice_catalogue((invoice,)))
+    assert result.observations == ()
+    assert [issue.reason for issue in result.issues] == [RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE]

@@ -599,7 +599,6 @@ class LedgerRentaIncomeAggregationSourceResolver:
         # its figure out. An excluded row and a row that suffered nothing both
         # contribute nothing, so the difference has to travel beside the value.
         derivation = ledger_renta_withholding_derivation_partition(context.revision, aggregation.observations)
-        bound_inputs = _m130_retenciones_backend_inputs(context, binding_values)
         source_transaction_ids = sorted_ids(aggregation.observations, lambda observation: observation.transaction_id)
         diagnostics = (
             self._ledger_screening_diagnostics(context, aggregation, criteria, applicability)
@@ -630,6 +629,14 @@ class LedgerRentaIncomeAggregationSourceResolver:
         )
         value_outcomes = _resolved_income_value_outcomes(
             context, aggregation, binding_values, invoices=self._ports.invoice_reader.load(), criteria=criteria
+        )
+        diagnostics = _named_routed_withholding_box(context, diagnostics)
+        # A binding reported unresolved hands nothing on, the casilla 06 handoff included:
+        # the calculation withholds its value, so the box it is routed to must not hold it.
+        withheld = {item.binding_id for item in diagnostics if item.reason == "unresolved_binding"}
+        bound_inputs = _m130_retenciones_backend_inputs(
+            context,
+            {binding_id: value for binding_id, value in binding_values.items() if binding_id not in withheld},
         )
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
@@ -687,19 +694,44 @@ class LedgerRentaIncomeAggregationSourceResolver:
         binding_values: Mapping[BindingId, Decimal],
         unresolved_rows: tuple[RentaIncomeLedgerAggregationIssue, ...],
     ) -> tuple[CalculationSourceDiagnostic, ...]:
-        """Report what blocks the imputation election, except for the objective-estimation modelo."""
+        """Report what blocks the imputation election, except for the objective-estimation modelo.
+
+        A row placement question withholds only the boxes that row can reach. The
+        agrarian quarter box admits only rows tagged with an agrarian activity and the
+        cumulative box never does, so each is asked about its own rows: a filer with no
+        agrarian row has nothing to place there, whatever the criterion.
+        """
         if context.modelo == form_for_role("renta.objective_instalment"):
             return ()
-        return imputation_blocking_diagnostics(
+        agrarian_target = _agrarian_quarter_target_casilla(context)
+        agrarian_bindings = frozenset(
+            binding.id
+            for binding in context.revision.bindings
+            if isinstance(binding.provider, LedgerRentaIncomeProvider)
+            and agrarian_target is not None
+            and binding.provider.target_casilla_id == agrarian_target
+        )
+        agrarian_row_ids = self._agrarian_row_ids(context) if agrarian_bindings else frozenset[str]()
+        agrarian_unresolved = tuple(issue for issue in unresolved_rows if issue.transaction_id in agrarian_row_ids)
+        main_unresolved = tuple(issue for issue in unresolved_rows if issue.transaction_id not in agrarian_row_ids)
+        main_observations = tuple(
+            observation
+            for observation in aggregation.observations
+            if observation.transaction_id not in agrarian_row_ids
+        )
+        agrarian_observations = tuple(
+            observation for observation in aggregation.observations if observation.transaction_id in agrarian_row_ids
+        )
+        main = imputation_blocking_diagnostics(
             source_kind="ledger_renta_income_aggregation",
             resolver_id=self.resolver_id,
             revision=context.revision,
-            binding_ids=binding_values,
+            binding_ids=tuple(binding_id for binding_id in binding_values if binding_id not in agrarian_bindings),
             criteria=criteria,
             year=context.filing_year,
             activity_present=bool(
-                aggregation.observations
-                or unresolved_rows
+                main_observations
+                or main_unresolved
                 or accruing_invoices(
                     self._ports.invoice_reader.load().values(),
                     kind=InvoiceKind.ISSUED,
@@ -710,7 +742,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 )
             ),
             unresolved_details=(
-                *(issue.detail for issue in unresolved_rows),
+                *(issue.detail for issue in main_unresolved),
                 *(
                     f"{ImputationUnresolved.EUR_VALUE_UNKNOWN.value}: issued invoice {number} accrues with no "
                     "EUR value; stamp its rate"
@@ -718,6 +750,25 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 ),
                 *aggregation.rectificativa_refused,
             ),
+        )
+        agrarian = imputation_blocking_diagnostics(
+            source_kind="ledger_renta_income_aggregation",
+            resolver_id=self.resolver_id,
+            revision=context.revision,
+            binding_ids=tuple(binding_id for binding_id in binding_values if binding_id in agrarian_bindings),
+            criteria=criteria,
+            year=context.filing_year,
+            activity_present=bool(agrarian_observations or agrarian_unresolved),
+            unresolved_details=tuple(issue.detail for issue in agrarian_unresolved),
+        )
+        return main + agrarian
+
+    def _agrarian_row_ids(self, context: CalculationSourceContext) -> frozenset[str]:
+        """Return the ledger rows tagged with an activity the agrarian quarter box admits."""
+        with source_context_operation(context) as operation:
+            codes = agrarian_instalment_activity_codes(effective_date=context.period.end_date, authority=operation)
+        return frozenset(
+            row.transaction_id for row in self._ports.transaction_reader.load().values() if row.tipo_actividad in codes
         )
 
     def _advisory_diagnostics(
@@ -1047,6 +1098,27 @@ def _ungrounded_income_diagnostics(
             resolver_id=resolver_id,
             message=preamble + fitted_diagnostic_id_list(sampled, budget=DIAGNOSTIC_MESSAGE_MAX_LENGTH - len(preamble)),
         ),
+    )
+
+
+def _named_routed_withholding_box(
+    context: CalculationSourceContext, diagnostics: tuple[CalculationSourceDiagnostic, ...]
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name casilla 06 on a withheld retención binding that the calculation hands to that box.
+
+    No casilla binds the routed binding, so its diagnostic would otherwise name no box and
+    the box it feeds would carry no warning while its figure is withheld.
+    """
+    route = resolve_m130_retenciones_route(effective_date=context.period.end_date, authority=context.operation)
+    if context.modelo != route.modelo_id:
+        return diagnostics
+    return tuple(
+        diagnostic.model_copy(update={"casilla_id": route.output_casilla})
+        if diagnostic.reason == "unresolved_binding"
+        and diagnostic.binding_id == route.binding_id
+        and diagnostic.casilla_id is None
+        else diagnostic
+        for diagnostic in diagnostics
     )
 
 

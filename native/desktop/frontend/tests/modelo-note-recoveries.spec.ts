@@ -61,6 +61,9 @@ const note = (
   fact: null,
   element_names: [],
   message,
+  binding_source: null,
+  invoice_id: null,
+  transaction_id: null,
   ...(recovery === undefined ? {} : { recovery }),
 });
 

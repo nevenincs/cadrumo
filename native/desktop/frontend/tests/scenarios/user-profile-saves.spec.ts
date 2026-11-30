@@ -130,6 +130,31 @@ test("a refused save keeps the draft without claiming success", async ({
   );
 });
 
+test("a refusal stays with the edit that raised it and is not shown in the next field's editor", async ({
+  page,
+}) => {
+  const profile = await open(page);
+  await editButton(profile, "Given name").click();
+  const refused = page.getByRole("dialog", { name: "Given name", exact: true });
+  await refused.getByLabel("Given name", { exact: true }).fill("Refused");
+  await page.evaluate(() => window.__scenarioProfile!.refuse());
+  await save(refused).click();
+  await expect(refused.getByRole("alert")).toContainText(
+    label("desktop.profile.refused"),
+  );
+  await page.keyboard.press("Escape");
+  await expect(refused).toBeHidden();
+  // Another field's editor opens clean: the refusal was the other edit's.
+  await editButton(profile, "Income and expense timing").click();
+  const next = page.getByRole("dialog", {
+    name: "Income and expense timing",
+    exact: true,
+  });
+  await expect(next).toBeVisible();
+  await expect(next).not.toContainText(label("desktop.profile.refused"));
+  await expect(next.getByRole("alert")).toHaveCount(0);
+});
+
 test("uncertain saves require an explicit refresh before retrying", async ({
   page,
 }) => {

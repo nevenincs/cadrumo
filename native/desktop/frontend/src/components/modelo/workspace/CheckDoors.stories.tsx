@@ -34,6 +34,7 @@ const line = (
   answer_lead_words_language: null,
   invoice_id: null,
   door: null,
+  movement: null,
 });
 
 const BOTH = "Synthetic finding with two doors.";

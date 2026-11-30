@@ -4,10 +4,14 @@ import {
   calculateWithEvidence,
   calculationEvidenceMemory,
   calculationStart,
+  editAsksFilingAnswers,
+  filingAnswers,
   type EvidenceWriter,
   type CalculationEvidenceAnswer,
 } from "../src/components/modelo/workspace/calculationEvidence";
 import { runOperation } from "../src/components/modelo/dialogs/operationRun";
+import { editSubmission } from "../src/components/modelo/form/session";
+import type { ModeloEditApplyBaselineV1 } from "../src/shell/modeloContract/modeloEditWork";
 import {
   createModeloWriteHolds,
   declarationWriteKey,
@@ -120,6 +124,16 @@ function harness(last = false) {
     calculation: (send: typeof calculation) => {
       calculation = send;
     },
+    answers: () =>
+      filingAnswers({
+        envelope: form,
+        answer,
+        memory,
+        port,
+        write,
+        reread,
+        current: () => current,
+      }),
     run: (value: CalculationEvidenceAnswer | null = answer) =>
       calculateWithEvidence({
         envelope: form,
@@ -151,6 +165,45 @@ test("an explicit No is sent as false while preserving replay of existing operat
       },
     },
   ]);
+});
+test("an edit applied while the form asks the filing answers carries them as Calculate sends them", async () => {
+  const h = harness();
+  expect(editAsksFilingAnswers(h.form)).toBe(true);
+  const answered = await h.answers();
+  expect(answered).toEqual({
+    kind: "answers",
+    answers: { joint_return_elected: false },
+  });
+  // Authoring the answers writes nothing; the apply carries them.
+  expect(h.calls).toEqual([]);
+  const baseline = {
+    mutation_family: "calculate",
+  } as ModeloEditApplyBaselineV1;
+  const carried = editSubmission(baseline, [], "en", false, [], {
+    joint_return_elected: false,
+  });
+  expect(carried.submission.ordinary_m303_filing_evidence).toEqual({
+    joint_return_elected: false,
+  });
+  const replaying = editSubmission(baseline, [], "en");
+  expect(replaying.submission).not.toHaveProperty(
+    "ordinary_m303_filing_evidence",
+  );
+  h.form.asks_m303_evidence = false;
+  expect(editAsksFilingAnswers(h.form)).toBe(false);
+});
+test("an edit's last-period answers are the attestation read before they are sent", async () => {
+  const h = harness(true);
+  const answered = await h.answers();
+  expect(h.events).toEqual(["modelo.work.m303_attestation", "read"]);
+  expect(answered).toEqual({
+    kind: "answers",
+    answers: {
+      joint_return_elected: false,
+      m303_exonerado_390_attachment_id: h.receipt.attachment_id,
+      m303_exonerado_390_sha256: h.receipt.sha256,
+    },
+  });
 });
 test("a persisted head replays without asking or supplying new evidence", async () => {
   const h = harness(true);

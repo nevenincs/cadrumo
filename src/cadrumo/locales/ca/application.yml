@@ -5280,6 +5280,9 @@ application:
         aquest ordinador no va poder confirmar a temps una configuració més forta
         quan es va crear el perfil. Canvia la contrasenya per reforçar-la; pots tornar
         a introduir la mateixa.
+      setup_ready_to_declare: Has emplenat totes les dades obligatòries. Falta que
+        declaris completa la configuració del perfil per poder treballar amb les teves
+        declaracions.
     record_groups:
       door:
         prevision_social_contribution:

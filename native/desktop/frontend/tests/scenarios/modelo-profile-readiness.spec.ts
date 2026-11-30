@@ -80,6 +80,48 @@ test("a creation refused for a profile fact opens where that fact is filled in",
   ).toBeVisible();
 });
 
+test("the profile offers the way back to the declaration being made", async ({
+  page: target,
+}) => {
+  const step = servedNextStep(recorded("profile-field"));
+  expect(step?.kind).toBe("open_profile_field");
+  if (step?.kind !== "open_profile_field") return;
+
+  const alert = await refuseCreation(target, "profile-field");
+  const period = await dialog(target)
+    .locator(".new-declaration-period[aria-checked=true]")
+    .locator("span")
+    .first()
+    .innerText();
+  await alert.getByRole("button", { name: step.words, exact: true }).click();
+  await expect(profile(target)).toBeVisible();
+  await target.keyboard.press("Escape");
+
+  // The band names the declaration and takes the person back to its choice,
+  // the same modelo and period, without rebuilding it by hand.
+  const back = profile(target)
+    .locator(".profile-return")
+    .getByRole("button", { name: period });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(declarations(target)).toBeVisible();
+  await expect(dialog(target)).toBeVisible();
+  await expect(
+    dialog(target).locator(".new-declaration-period[aria-checked=true]"),
+  ).toContainText(period);
+  await expect(dialog(target).locator(".new-declaration-submit")).toBeEnabled();
+});
+
+test("a profile opened on its own offers no way back to a declaration", async ({
+  page: target,
+}) => {
+  // ANTI-VACUITY: the band is the step's return, not drawn on every visit.
+  await open(target, "profile-field");
+  await target.locator("[data-rail=profile]").click();
+  await expect(profile(target)).toBeVisible();
+  await expect(profile(target).locator(".profile-return")).toHaveCount(0);
+});
+
 test("a declarations read refused for an unreadable profile value shows that field", async ({
   page: target,
 }) => {

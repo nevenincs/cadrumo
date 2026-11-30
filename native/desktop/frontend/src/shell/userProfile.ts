@@ -61,6 +61,9 @@ export type ProfileNotice = {
 };
 /** The catalogue action that opens the password-change door. */
 export const PASSWORD_CHANGE_ACTION_ID = "operator.profile.passphrase.change";
+/** The catalogue action that declares the profile's setup complete: its door
+ * is the profile page's own confirmation. */
+export const COMPLETE_SETUP_ACTION_ID = "operator.profile.complete_setup";
 /** The catalogue action that edits a profile fact: its door is the profile. */
 export const PROFILE_EDIT_ACTION_ID = "operator.profile.edit";
 export type ProfileEdit =

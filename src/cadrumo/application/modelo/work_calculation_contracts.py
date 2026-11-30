@@ -8,12 +8,12 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 from ...core.external_constants import OutputLanguage
-from ...core.hex import Hex64Str
-from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from .calculation_advisory_projection import ModeloCalculationAdvisories
 from .calculation_projection import ModeloCalculationSnapshot
 from .calculation_request_fields import ModeloCalculationInputFieldsV1
 from .edit_apply_row_contracts import ModeloDetailRowWireV1
+from .m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from .metadata_projection import ModeloWorkMetadataSnapshot
 from .projection_operation import (
     ProjectUnresolvedBindingProjection,
@@ -21,21 +21,6 @@ from .projection_operation import (
     require_unresolved_boxes_carry_no_value,
 )
 from .work_change_contracts import ModeloWorkUnitSubjectId
-
-
-class ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(BaseModel):
-    """Operator-authored ordinary-M303 facts admitted only through secure request custody.
-
-    The joint-return election is asked in every period. The Modelo 390
-    attestation pair is supplied only for the last settlement period of the
-    year and refused for any other; the executor applies that rule.
-    """
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    joint_return_elected: bool
-    m303_exonerado_390_attachment_id: Hex64Str | None = None
-    m303_exonerado_390_sha256: Hex64Str | None = None
 
 
 class ModeloWorkCalculateCallerContext(StrEnum):

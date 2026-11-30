@@ -37,6 +37,7 @@ from ....application.modelo.iva_wallet_gate import (
     require_persisted_iva_compensation_decision_matches_revision,
 )
 from ....application.modelo.iva_wallet_values import revision_iva_compensation_amount
+from ....application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ....application.operations.error_detail import build_operation_error_detail
 from ....application.user_profile.projections import profile_path_values_for_bucket
 from ....core.errors.error_codes import get_registered_error_code
@@ -200,3 +201,52 @@ def test_a_withdrawn_statement_no_longer_decides_the_carry_and_nothing_changes(t
     assert verdict is not None
     assert verdict.action is not None
     assert verdict.action.action_id == "operator.modelo.iva_wallet.seed"
+
+
+def _first_quarter_after(tmp_path: Path):
+    """A second-quarter return whose first quarter is not in the application and has no opening balance."""
+    return seeded_operator_work(
+        tmp_path,
+        modelo="303",
+        filing_year=_horizon(),
+        period_code="2T",
+        extra_facts=_FACTS,
+        seed_iva_opening_balance=False,
+    )
+
+
+def test_a_first_calculation_stated_through_the_edit_with_its_filing_answers_calculates(tmp_path: Path) -> None:
+    with profile_adapter_composition(), _first_quarter_after(tmp_path) as work:
+        assert work.head() is None
+        applied = work.apply(
+            binding=(_intent(ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE, "0"),),
+            filing_answers=ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=False),
+        )
+        assert applied.refusal is None, applied.refusal
+        head = work.require_head()
+        decision = _decision(work)
+        replayed = _replayed(work)
+
+    assert head.filing_instance_evidence is not None
+    assert head.filing_instance_evidence.m303.period == work.work_unit.period
+    assert revision_iva_compensation_amount(head) == Decimal("0")
+    assert decision is not None
+    assert decision.selected_authority == "taxpayer_override"
+    assert decision_rests_on_stated_carry(decision)
+    assert replayed == decision
+
+
+def test_a_first_calculation_through_the_edit_without_filing_answers_asks_them(tmp_path: Path) -> None:
+    with profile_adapter_composition(), _first_quarter_after(tmp_path) as work:
+        applied = work.apply(binding=(_intent(ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE, "0"),))
+        head = work.head()
+        decision = _decision(work)
+
+    assert applied.refusal is not None
+    assert get_registered_error_code(applied.refusal).code == "REFUSED_MODELO_M303_FILING_EVIDENCE"
+    assert head is None
+    assert decision is None or decision.blocked
+    detail = build_operation_error_detail(applied.refusal)
+    assert detail is not None
+    assert detail.refusal_words is not None
+    assert detail.refusal_words.strip() != ""

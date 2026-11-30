@@ -677,7 +677,7 @@ def reasons(resolution: CalculationSourceResolution) -> list[str]:
     return [item.reason for item in resolution.diagnostics]
 
 
-PRIOR_YEAR_ROW_NOTE = "source_issue"
+PRIOR_YEAR_ROW_NOTE = "ledger_rows_outside_period"
 
 
 def prior_year_purchase() -> Transaction:

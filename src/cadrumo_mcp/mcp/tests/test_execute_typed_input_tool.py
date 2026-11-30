@@ -71,7 +71,9 @@ def _registry() -> OperationRegistry:
         if item.definition_id == PROFILE_BUNDLE_EXPORT_OPERATION_DEFINITION_ID
     )
     edit = build_modelo_edit_apply_definition(
-        calculation_action_ports_factory=_unused_ports, receipt_repository_factory=_unused_ports
+        calculation_action_ports_factory=_unused_ports,
+        receipt_repository_factory=_unused_ports,
+        attachment_store_factory=_unused_ports,
     )
     return OperationRegistry(
         definitions=(auth, edit, export),

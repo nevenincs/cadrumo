@@ -58,7 +58,11 @@ from ..operations.next_step import (
 from ..operator_actions.models import PreconditionVerdict
 from ..operator_actions.preconditions import profile_required_facts_missing_verdict, profile_setup_incomplete_verdict
 from ..user_profile.commands import ProfilePreflightReport, ProfilePreflightRequirement, ProfileValidationIssue
-from ..user_profile.completeness import modelo_iva_block_missing_paths, profile_completeness_gaps
+from ..user_profile.completeness import (
+    ESTIMATION_REGIME_PATH,
+    modelo_iva_block_missing_paths,
+    profile_completeness_gaps,
+)
 from ..user_profile.preflight import (
     ProfilePreflightService,
     build_profile_preflight_requirement,
@@ -140,22 +144,31 @@ def _modelo_work_baseline_paths(record: UserProfileRecord, *, modelo: str | None
     work, but it is not a universal filing precondition. A resident
     pensioner/landlord can legitimately have Modelo 100 as their only
     applicable return and must not invent an activity merely to create it.
+
+    A natural person declaring economic activity also owes the method that
+    determines the activity's net income (LIRPF art. 16.2: estimación directa,
+    normal or simplificada, or estimación objetiva). No method is a default:
+    estimación objetiva applies to the activities its order lists unless
+    renounced (art. 31.1.1.ª), and the method decides Modelo 130 against 131
+    and the Modelo 100 activity income.
     """
     values = record_to_path_values(record)
     income_categories = frozenset(
         token.strip() for token in values.get("taxpayer_type.irpf_income_categories", "").split(",") if token.strip()
     )
     declares_economic_activity = irpf_income_category_actividad_economica_token().value in income_categories
+    natural_person = values.get("taxpayer_type.entity_type") == entity_type_natural_person_token().value
+    method = (ESTIMATION_REGIME_PATH,) if natural_person and declares_economic_activity else ()
     if modelo is None:
         if (
             values.get("taxpayer_type.entity_type") != entity_type_natural_person_token().value
             or not income_categories
             or declares_economic_activity
         ):
-            return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH)
+            return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH, *method)
         return _FILING_BASELINE_PROFILE_PATHS
     if modelo.strip() != form_for_role("renta.annual") or not income_categories or declares_economic_activity:
-        return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH)
+        return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH, *method)
     return _FILING_BASELINE_PROFILE_PATHS
 
 

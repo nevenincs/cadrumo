@@ -337,6 +337,9 @@ class OverviewCalendarWarningSnapshot(BaseModel):
     # ``message`` is a locale key. A client that cannot render product keys
     # reads this sentence, rendered in the read's output language.
     text: str | None = None
+    # The profile field whose answer settles the warning, which a surface
+    # links the sentence to; ``None`` when no single field does.
+    profile_field_path: str | None = None
 
     @classmethod
     def from_warning(cls, value: CalendarWarning) -> Self:
@@ -347,6 +350,7 @@ class OverviewCalendarWarningSnapshot(BaseModel):
             fix_action=PipelineNextActionSnapshot.from_action(value.fix_action),
             affected_modelos=value.affected_modelos,
             text=tr(value.message),
+            profile_field_path=value.profile_field_path,
         )
 
     def to_warning(self) -> CalendarWarning:
@@ -356,6 +360,7 @@ class OverviewCalendarWarningSnapshot(BaseModel):
             message=self.message,
             fix_action=self.fix_action.to_action(),
             affected_modelos=self.affected_modelos,
+            profile_field_path=self.profile_field_path,
         )
 
 

@@ -667,6 +667,76 @@ mod relayed {
     }
 
     #[tokio::test]
+    async fn a_refused_apply_relays_its_served_words_and_way_out_unchanged() {
+        let unit = hex('a');
+        let detail = json!({"detail_version":1,"kind":"registered_error",
+            "error_code":"REFUSED_MODELO_IVA_WALLET_RECONCILIATION_BLOCKED",
+            "message_key":null,"context":[],"context_entries_omitted":0,
+            "precondition_verdict_json":"{\"failed_condition_id\":\"synthetic.condition\"}",
+            "refusal_words":"Synthetic refusal sentence.","refusal_words_language":"en",
+            "next_step":{"kind":"open_iva_wallet","work_unit_id":unit,"words":"Synthetic way out."}});
+        let script = detail.clone();
+        let held = holder(move |_| {
+            vec![
+                step(
+                    "operation_financial_submit",
+                    json!([["definition_id", "modelo.edit.apply"]]),
+                    json!({"kind":"operation_submitted","operation_id":OPERATION}),
+                    false,
+                ),
+                step(
+                    "operation_observe",
+                    json!([]),
+                    observed(
+                        "modelo.edit.apply",
+                        &hex('a'),
+                        "terminal",
+                        json!({"terminal_condition":"refused","effect":"none",
+                            "refusal_ref":"REFUSED_MODELO_IVA_WALLET_RECONCILIATION_BLOCKED"}),
+                    ),
+                    false,
+                ),
+                step(
+                    "operation_result",
+                    json!([]),
+                    resulted("modelo.edit.apply", script.clone()),
+                    false,
+                ),
+            ]
+        });
+        let body = InvokeBody::Raw(edit_input(PROFILE, &unit).into_bytes());
+        let (input, work_unit) = financial_body(&body, PROFILE).unwrap();
+        let definition = definition("modelo.edit.apply");
+        let request = financial_submission(definition.id, &work_unit, input).unwrap();
+        let operations = Operations::default();
+        let mut events = held.events.subscribe();
+        let outcome = submit_on(
+            &operations,
+            &held.person,
+            held.identity.clone(),
+            &mut events,
+            definition,
+            work_unit,
+            request,
+        )
+        .await
+        .unwrap();
+        let Outcome::Refused {
+            reason,
+            detail: relayed,
+            ..
+        } = outcome
+        else {
+            panic!("the apply settled refused");
+        };
+        assert_eq!(
+            reason.as_deref(),
+            Some("REFUSED_MODELO_IVA_WALLET_RECONCILIATION_BLOCKED")
+        );
+        assert_eq!(relayed, Some(detail));
+    }
+
+    #[tokio::test]
     async fn a_refused_submission_keeps_its_code_and_tracks_nothing() {
         let held = holder(|_| {
             vec![step(

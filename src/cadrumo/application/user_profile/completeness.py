@@ -48,6 +48,7 @@ CLAVE_MOVIL_ROUTE_PATH = "auth.clave_movil_route"
 DECLARATION_TYPE_PATH = "renta_filing.declaration_type"
 SITUACION_FAMILIAR_PATH = "renta_family.situacion_familiar"
 SPOUSE_TAX_ID_PATH = "renta_spouse.tax_id"
+ESTIMATION_REGIME_PATH = "irpf.estimation_regime"
 
 ATRIBUCION_SOCIOS_SECTION = "attribution_entity_socios"
 PARTICIPE_CLAVE_FIELD = "participe_clave"
@@ -135,6 +136,13 @@ def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[s
     if _joint_return_of_married_unit(values):
         required.append(SPOUSE_TAX_ID_PATH)
 
+    if _natural_person_with_economic_activity(values):
+        # LIRPF art. 16.2 determines activity income only through a stated
+        # method, estimación directa (normal or simplificada) or estimación
+        # objetiva, and art. 31.1.1.ª makes the objective method apply unless
+        # renounced, so none of them is a default to assume.
+        required.append(ESTIMATION_REGIME_PATH)
+
     residency = _token(values.get(FISCAL_RESIDENCY_PATH))
     # An undeclared token is refused by value validation; it cannot say whether
     # a country of residence is owed, so it adds no conditional requirement.
@@ -154,6 +162,18 @@ def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[s
     if irnr_representante_fiscal_required_on_every_date(country) is True:
         required.extend((REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH))
     return tuple(required)
+
+
+def _natural_person_with_economic_activity(values: Mapping[str, object]) -> bool:
+    """Whether a natural person declares economic-activity income among their IRPF categories."""
+    if _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)) != entity_type_natural_person_token().value:
+        return False
+    categories = {
+        token.strip()
+        for token in _token(values.get(TaxpayerModelFact.IRPF_INCOME_CATEGORIES.value)).split(",")
+        if token.strip()
+    }
+    return irpf_income_category_actividad_economica_token().value in categories
 
 
 def _joint_return_of_married_unit(values: Mapping[str, object]) -> bool:
@@ -442,6 +462,7 @@ __all__ = [
     "AUTH_PROVIDER_PATH",
     "CLAVE_MOVIL_ROUTE_PATH",
     "COUNTRY_OF_FISCAL_RESIDENCE_PATH",
+    "ESTIMATION_REGIME_PATH",
     "FISCAL_RESIDENCY_PATH",
     "IVA_REGIME_PATH",
     "REPRESENTANTE_FISCAL_NIF_PATH",

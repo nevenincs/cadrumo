@@ -34,9 +34,9 @@ from cadrumo.application.modelo.m303_exonerado_390_applicability_attestation imp
     prepare_m303_exonerado_390_applicability_attestation,
     record_m303_exonerado_390_applicability_attestation,
 )
+from cadrumo.application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from cadrumo.application.modelo.operation_shared import MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID
 from cadrumo.application.modelo.work_calculation_contracts import (
-    ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
     ModeloWorkCalculateRequest,
 )
 from cadrumo.application.operations.models import OperationRequest

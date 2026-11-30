@@ -392,19 +392,37 @@ def _same_ejercicio_periods_read(
     )
 
 
+def _stated_figure_door(missing: ModeloWorkMissingInputError, work_unit: WorkUnit) -> AlternativeActionArguments:
+    """The filer's statement of the earlier return's figure for ``missing``'s carry; the value is theirs to give."""
+    return AlternativeActionArguments(
+        action_id=ATTEST_PRIOR_VALUE_ACTION_ID,
+        action_argument_values={
+            "work_unit_id": work_unit.work_unit_id,
+            "modelo": str(work_unit.modelo),
+            "year": work_unit.filing_year,
+            "period": work_unit.period.registry_token,
+            "binding_id": missing.binding_id,
+        },
+        missing_action_arguments=("value",),
+    )
+
+
 def prior_period_unfiled(
     missing: ModeloWorkMissingInputError,
     *,
     work_unit: WorkUnit,
     snapshot: RegistrySnapshot,
     source_needs: SourcePeriodNeeds,
+    stated_figure: bool = False,
 ) -> ModeloPriorPeriodUnfiledError | None:
     """The refusal for ``missing`` when its carry waits on an earlier period of this ejercicio that is not filed.
 
     ``source_needs`` says where each period the carry reads stands, as the
     fold reads it, leaving out periods that owe no return. ``None`` when the
     carry reads another modelo or ejercicio, or no period it reads needs work,
-    so the engine refusal stands unchanged.
+    so the engine refusal stands unchanged. Where the filer may state the
+    earlier return's figure on this declaration (``stated_figure``), that
+    statement is offered after the earlier period's own work.
 
     ``snapshot`` is the :class:`RegistrySnapshot` it uses.
     """
@@ -414,7 +432,7 @@ def prior_period_unfiled(
         return None
     first = needs[0]
     scenario, action_argument_values = first.door()
-    scenario_id = f"{_PRIOR_FILING_SCENARIO_PREFIX}.{scenario}"
+    scenario_id = f"{_PRIOR_FILING_SCENARIO_PREFIX}.{scenario}{'_attestable' if stated_figure else ''}"
     failure = build_modelo_precondition_failure_for_scenario(
         subject_leaf_key=_PRIOR_CARRY_SUBJECT_LEAF_KEY,
         scenario_id=scenario_id,
@@ -428,6 +446,7 @@ def prior_period_unfiled(
         },
         provenance=ActionEvidenceProvenance.PERSISTED_STATE,
         action_argument_values=action_argument_values,
+        alternative_actions=(_stated_figure_door(missing, work_unit),) if stated_figure else (),
     )
     return ModeloPriorPeriodUnfiledError(
         missing,
@@ -581,23 +600,7 @@ def input_required(
         ),
         # The value is the operator's to state; the door never supplies one.
         missing_action_arguments=("value",) if overridable else (),
-        alternative_actions=(
-            (
-                AlternativeActionArguments(
-                    action_id=ATTEST_PRIOR_VALUE_ACTION_ID,
-                    action_argument_values={
-                        "work_unit_id": work_unit.work_unit_id,
-                        "modelo": str(work_unit.modelo),
-                        "year": work_unit.filing_year,
-                        "period": work_unit.period.registry_token,
-                        "binding_id": missing.binding_id,
-                    },
-                    missing_action_arguments=("value",),
-                ),
-            )
-            if stated_figure_door
-            else ()
-        ),
+        alternative_actions=(_stated_figure_door(missing, work_unit),) if stated_figure_door else (),
     )
     return ModeloWorkMissingInputError(
         missing,

@@ -54,6 +54,12 @@ import { runOperation, type OperationRun } from "../dialogs/operationRun";
 import { useRereadFiling } from "./useRereadFiling";
 import { runNotice } from "./runNotice";
 import {
+  opensFromReview,
+  opensIvaWallet,
+  StatementDoor,
+  useStandingNotice,
+} from "./RefusalStanding";
+import {
   createModeloWriteHolds,
   declarationWriteKey,
   walletWriteKey,
@@ -229,7 +235,7 @@ function Ready({
   const busy = operation.hold?.phase === "running";
   // The window's own read of its own settled write has not answered yet.
   const reading = useModeloReading(operation.holds, operation.target);
-  const [said, setNotice] = useState<HistoryNotice>(null);
+  const [said, setNotice] = useStandingNotice(envelope, latestEnvelope);
   // A check this window ran has finished: what it concluded is the read
   // model's, taken from the declaration read after it.
   const [checkFinished, setCheckFinished] = useState(false);
@@ -796,6 +802,12 @@ function Ready({
                 {ivaWalletDoor.words}
               </Button>
             )}
+            {notice.statement && (
+              <StatementDoor
+                statement={notice.statement}
+                onOpenForm={() => setView("form")}
+              />
+            )}
           </Alert>
         </div>
       )}
@@ -949,6 +961,7 @@ function Ready({
             }
             onAnswer={onAnswer}
             onOpenInvoice={onOpenInvoice ?? null}
+            onOpenMovement={onOpenMovement ?? null}
             onAmend={
               !held &&
               envelope.form.form.issues.some(
@@ -1099,15 +1112,16 @@ function Ready({
               language={language}
               onReread={reread}
               onPrerequisiteHeld={setPrerequisiteHeld}
-              opensRefusalPlace={opensFromReview}
+              opensRefusalPlace={opensFromReview(hasIvaWallet(envelope))}
               onRefusalAction={(intent) => {
                 setReviewing(false);
-                // A correction opens on the history; a statement on the
-                // form, which the closed review leaves in view.
+                // A correction opens on the history; the IVA balance on its
+                // Saldo de IVA view; a statement on the form, which the
+                // closed review leaves in view.
                 if (intent.place.definition === "modelo.work.amend") {
                   setView("history");
                   setCorrecting(true);
-                }
+                } else if (opensIvaWallet(intent.place)) setView("credits");
               }}
             />
             {leaving && (
@@ -1213,18 +1227,6 @@ function Ready({
 /** The served operator action a check finding names as its door when the
  * finding is resolved by amending the recorded filing. */
 const AMEND_DOOR = "operator.modelo.work.amend";
-
-/** The places a refused apply's served way out can open from the review:
- * the form, where a carry's statements are made, and the correction of the
- * recorded filing. */
-const FROM_REVIEW: ReadonlySet<string> = new Set([
-  "modelo.edit.apply",
-  "modelo.edit.preflight",
-  "modelo.work.form",
-  "modelo.work.amend",
-]);
-const opensFromReview = (place: WindowPlace) =>
-  place.page === "declarations" && FROM_REVIEW.has(place.definition);
 
 /** The place a refused statement's served way out can open from the form:
  * the list of declarations, where an earlier return is opened. */

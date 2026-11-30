@@ -606,19 +606,24 @@ def classify_gasto_transaction(
         refund = _refund_figures(transaction, invoices=invoices, bucket_id=bucket_id, netting=criteria is not None)
         if refund is None or isinstance(refund, RentaGastoLedgerAggregationIssue):
             return refund
+    linked_base = (
+        None if refund is not None else _linked_invoice_base(transaction, invoices=invoices, bucket_id=bucket_id)
+    )
+    if isinstance(linked_base, RentaGastoLedgerAggregationIssue):
+        return linked_base
     gate_issue = _gasto_gate_issue(
         transaction,
         transaction_id=transaction_id,
         cumulative_start=cumulative_start,
         cumulative_end=cumulative_end,
         filing_date=filing_date,
-        base_known=refund is not None,
+        base_known=refund is not None or linked_base is not None,
     )
     if gate_issue is not None:
         return gate_issue
 
     evaluated = _evaluated_gasto_deduction(
-        transaction, refund=refund, proportion=proportion, rules=rules, invoices=invoices
+        transaction, refund=refund, proportion=proportion, rules=rules, invoices=invoices, linked_base=linked_base
     )
     if isinstance(evaluated, RentaGastoLedgerAggregationIssue):
         return evaluated
@@ -661,11 +666,18 @@ def _evaluated_gasto_deduction(
     proportion: Decimal,
     rules: RentaCategoryDeductionRules,
     invoices: InvoiceCatalogue | None,
+    linked_base: Decimal | None = None,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
-    """Run the row through its category rule on the figures its invoice refund, or the row itself, states."""
+    """Run the row through its category rule on the figures its refund, the invoice it pays, or the row states."""
+    if refund is not None:
+        eur_base = refund.taxable_base
+    elif linked_base is not None:
+        eur_base = linked_base
+    else:
+        eur_base = _eur_taxable_base_after_gate(transaction)
     return _category_rule_deductible_amount(
         transaction,
-        eur_base=_eur_taxable_base_after_gate(transaction) if refund is None else refund.taxable_base,
+        eur_base=eur_base,
         eur_iva_amount=effective_eur_iva_amount(transaction) if refund is None else refund.iva_amount,
         proportion=proportion,
         rules=rules,
@@ -711,6 +723,29 @@ def _refund_figures(
         msg = f"transaction {transaction.transaction_id} cleared the refund evidence check without invoice figures"
         raise ValueError(msg)
     return _RefundFigures(invoice_id, payload.invoice_issue_date, payload.taxable_base, payload.iva_amount)
+
+
+def _linked_invoice_base(
+    transaction: Transaction, *, invoices: InvoiceCatalogue | None, bucket_id: str
+) -> Decimal | RentaGastoLedgerAggregationIssue | None:
+    """Return the EUR base imponible of the received invoice a row with no base of its own pays.
+
+    The supplier's invoice states the base imponible (RD 1619/2012 art. 6), so a payment linked
+    to it needs no base typed on the movement. The invoice is read through the evidence check
+    the annual pipeline applies: same profile, received, reciprocally linked to this row alone,
+    and settled by it. ``None`` leaves a row that states its own base, or links no invoice, to
+    its own figures; an invoice that fails the check holds the row back with the reason.
+    """
+    if transaction.taxable_base is not None or invoices is None or received_invoice_reference(transaction) is None:
+        return None
+    payload = purchase_invoice_evidence_payload(invoices=invoices, bucket_id=bucket_id, transaction=transaction)
+    if isinstance(payload, RentaLedgerAggregationIssue):
+        return RentaGastoLedgerAggregationIssue(
+            transaction_id=transaction.transaction_id,
+            reason=RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE,
+            detail=f"the movement states no base imponible and its linked invoice cannot supply one: {payload.detail}",
+        )
+    return payload.taxable_base
 
 
 def _unplaced_gasto_issue(

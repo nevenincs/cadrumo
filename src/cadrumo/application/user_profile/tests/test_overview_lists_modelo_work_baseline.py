@@ -19,7 +19,9 @@ from ....domain.calculations.registry.irpf_income_categories import irpf_income_
 from ....domain.contribuyente.entity_type import entity_type_natural_person_token
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...modelo.profile_readiness_gate import modelo_work_profile_baseline_missing_paths
+from ..completeness import conditional_profile_missing_required
 from ..overview import build_profile_overview
+from ..projections import record_to_path_values
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -104,3 +106,26 @@ def test_the_one_source_list_holds_no_per_modelo_header_attestation() -> None:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
         assert _COLEGIO_CONCERTADO not in modelo_work_profile_baseline_missing_paths(record)
     assert _COLEGIO_CONCERTADO not in overview.missing_required
+
+
+_ESTIMATION_REGIME = "irpf.estimation_regime"
+
+
+def test_an_active_natural_person_is_asked_for_the_estimation_method() -> None:
+    """DISCRIMINATING: the method that determines activity income (LIRPF art. 16.2) is owed and listed."""
+    record, overview = _overview(_economic_activity())
+
+    with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
+        assert _ESTIMATION_REGIME in modelo_work_profile_baseline_missing_paths(record)
+        assert _ESTIMATION_REGIME in conditional_profile_missing_required(record_to_path_values(record))
+    assert _ESTIMATION_REGIME in overview.missing_required
+
+
+def test_a_salaried_profile_is_not_asked_for_an_estimation_method() -> None:
+    """ANTI-VACUITY: a profile declaring no economic activity owes no method."""
+    record, overview = _overview("trabajo")
+
+    with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
+        assert _ESTIMATION_REGIME not in modelo_work_profile_baseline_missing_paths(record)
+        assert _ESTIMATION_REGIME not in conditional_profile_missing_required(record_to_path_values(record))
+    assert _ESTIMATION_REGIME not in overview.missing_required

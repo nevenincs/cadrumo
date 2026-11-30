@@ -248,6 +248,58 @@ export function PasswordChange({
   );
 }
 
+/** Declaring the profile's setup complete is the person's own act: it is
+ * asked here, with what it means, and never sent on a click that only meant
+ * to open the profile. */
+export function CompleteSetupConfirm({
+  open,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  busy: boolean;
+  onCancel(): void;
+  onConfirm(): void;
+}) {
+  const t = useStrings();
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!value) onCancel();
+      }}
+    >
+      <DialogContent closeLabel={t("desktop.profile.cancel")}>
+        <DialogHeader>
+          <DialogTitle>
+            {t("desktop.profile.complete_confirm.title")}
+          </DialogTitle>
+          <DialogDescription>
+            {t("desktop.profile.complete_confirm.meaning")}
+          </DialogDescription>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          {t("desktop.profile.complete_confirm.after")}
+        </p>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
+            {t("desktop.profile.cancel")}
+          </Button>
+          <Button
+            className="profile-complete-confirm"
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {busy && <Spinner />}
+            {t("desktop.profile.complete_confirm.confirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Asked before a Censo pull that would start from outside the band: the
  * pull signs in to the AEAT, so it reaches the AEAT only once the person
  * says so here. */

@@ -5590,6 +5590,13 @@ desktop:
     close_dialog: Bezárás
     compact: Tömör nézet
     complete: Profil beállításának befejezése
+    complete_confirm:
+      after: Utána is módosíthatod az adataidat, de minden mentett módosításnak kitöltve
+        kell hagynia a kötelező adatokat.
+      confirm: Késznek nyilvánítás
+      meaning: Ezzel kijelented, hogy a profilod adatai teljesek és helyesek, és hogy
+        a bevallásaidat ezekből szeretnéd elkészíteni.
+      title: A profil beállításának késznek nyilvánítása
     conflict: A profilod máshol megváltozott. Zárd be a szerkesztőt, nézd át a friss
       adatokat, majd nyisd meg újra a mezőt. A piszkozatodat nem mentettük.
     dismiss: Elrejtés
@@ -5694,6 +5701,9 @@ desktop:
     required: Kötelező
     required_done: Minden kötelező adat ki van töltve
     required_missing: 'Hiányzó kötelező adatok: {count}'
+    return:
+      lead: Egy éppen készülő bevallásból jöttél a profilodba.
+      to_declaration: 'Vissza ehhez: {modelo}, {period}'
     save: Módosítások mentése
     saved_notice: Mentve
     saved_unread: A módosításokat mentettük, de a friss profilt nem sikerült betölteni.

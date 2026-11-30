@@ -54,11 +54,10 @@ import type {
   SourceSurface,
 } from "./modeloWork";
 import type {
+  PublicRefundEligibility,
   PublicScalarValueV1,
   PublicSpanishTaxIdFormat,
   ReconciliationSourceRequirementV1,
-  RefundEligibilityBasis,
-  RefundEligibilityOutcome,
   SourceFamily,
   SourcePolicyV1,
   TemporalProjectionDirection,
@@ -234,6 +233,10 @@ export type ModeloFormBlocker = {
  * a refusal verdict carries it: the action and its ordered alternatives, each
  * with its served words in the form's language and the registered operations
  * it submits. It is left out of the serialized note when the note opens none.
+ * `binding_source` is the source that raised the note, which owns where it is
+ * put right when it names no box. `invoice_id` and `transaction_id` are the
+ * one invoice or ledger movement the note is about, when its source names one,
+ * for the filer to open.
  */
 export type ModeloFormCalculationNote = {
   reason: string;
@@ -247,6 +250,9 @@ export type ModeloFormCalculationNote = {
   element_names: [string, string][];
   message: string | null;
   recovery?: PreconditionVerdictSnapshot | null;
+  binding_source: BindingSourceKind | null;
+  invoice_id: InvoiceId | null;
+  transaction_id: TransactionId | null;
 };
 
 /**
@@ -455,6 +461,7 @@ export type ModeloFormIssueLine = {
   answer_lead_words_language: OutputLanguage | null;
   invoice_id: InvoiceId | null;
   door: ModeloFormIssueDoorV1 | null;
+  movement: OperationOpenMovementStepV1 | null;
 };
 
 /**
@@ -1286,18 +1293,4 @@ export type PublicModeloWorkFormLoadV1 = {
   verified: boolean;
   filed: boolean;
   journey: ModeloFormJourney;
-};
-
-/**
- * Typed local-human view of RefundEligibility: whether the IVA refund may be
- * asked for, and why.
- *
- * `legal_refs` are the registry's declared references for the provisions the
- * outcome rests on. A frontend renders the header's words; this carries the
- * machine-readable outcome beside them so none of it is re-derived there.
- */
-export type PublicRefundEligibility = {
-  outcome: RefundEligibilityOutcome;
-  basis: RefundEligibilityBasis;
-  legal_refs: string[];
 };

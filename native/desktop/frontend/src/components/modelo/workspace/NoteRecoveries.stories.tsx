@@ -49,6 +49,9 @@ const note = (
   element_names: [],
   message: SENTENCE,
   recovery,
+  binding_source: null,
+  invoice_id: null,
+  transaction_id: null,
 });
 
 const INVOICE_DOOR = note(

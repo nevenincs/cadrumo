@@ -10,6 +10,10 @@ import type { Layout } from "./layout";
 import { mountedNow } from "./navigation/windowViews";
 import type { useNavigator } from "./navigation/useNavigator";
 
+/** The way back to where a profile step was asked from: its served words,
+ * and what returns there. */
+export type ProfileReturn = { words: string; run: () => void };
+
 /** What the profile page is asked to open once it has the profile, from any
  * page: the census pull, the AEAT access editor, and the step a refusal
  * elsewhere served for putting an unready profile right. Leaving the page
@@ -61,11 +65,27 @@ export function useProfilePageAsks({
     null,
   );
   const profileStepHandled = useCallback(() => setProfileStep(null), []);
+  // Where the step was asked from, kept while the person stays on the
+  // profile so they can go back once it is put right.
+  const [profileReturn, setProfileReturn] = useState<ProfileReturn | null>(
+    null,
+  );
   const askProfileStep = useCallback(
-    (step: LedgerProfileStep) => {
+    (step: LedgerProfileStep, back?: ProfileReturn) => {
       const shown = layoutNow.current;
       const proceed = () => {
         setProfileStep(step);
+        setProfileReturn(
+          back
+            ? {
+                words: back.words,
+                run: () => {
+                  setProfileReturn(null);
+                  back.run();
+                },
+              }
+            : null,
+        );
         setLayout((current) => ({
           ...current,
           page: "profile",
@@ -89,6 +109,7 @@ export function useProfilePageAsks({
       setAeatAsked(false);
       setCensoAsked(false);
       setProfileStep(null);
+      setProfileReturn(null);
     }
   }, [page]);
   return {
@@ -101,5 +122,6 @@ export function useProfilePageAsks({
     profileStep,
     profileStepHandled,
     askProfileStep,
+    profileReturn,
   };
 }

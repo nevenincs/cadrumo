@@ -615,6 +615,7 @@ def reject_invalid_profile_facts(
     require_complete: bool,
     schema: ProfileSchemaDefinition,
     changed_paths: frozenset[str] | None = None,
+    current_facts: Iterable[UserProfileFact] | None = None,
 ) -> None:
     """Refuse a fact set on blocking schema issues, or return silently.
 
@@ -638,6 +639,12 @@ def reject_invalid_profile_facts(
     value are judged in both modes; only the missing-required-field issues are
     deferred, to the moment the profile is completed.
 
+    ``current_facts`` are the stored facts a change is applied to. A required
+    detail they already miss is a completeness gap the readiness surfaces
+    name, not a reason to refuse an unrelated save: a requirement added after
+    a profile was completed must not lock every later edit of it. Only a gap
+    the change itself opens refuses the write.
+
     Raises:
         ProfileSchemaValidationError: When any blocking issue remains, naming
             the refused paths and why.
@@ -645,6 +652,13 @@ def reject_invalid_profile_facts(
     service = ProfileValidationService(schema=schema)
     report = service.validate_facts(profile_id, facts)
     blocking = _editable_issues(_blocking_profile_issues(report, require_complete=require_complete), changed_paths)
+    if current_facts is not None and blocking:
+        standing = {
+            (issue.code, issue.path)
+            for issue in service.validate_facts(profile_id, tuple(current_facts)).issues
+            if issue.code in COMPLETENESS_ISSUE_CODES
+        }
+        blocking = tuple(issue for issue in blocking if (issue.code, issue.path) not in standing)
     if not blocking:
         return
     detail = _blocking_profile_detail(blocking)

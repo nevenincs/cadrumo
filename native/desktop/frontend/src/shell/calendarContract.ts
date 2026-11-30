@@ -497,6 +497,7 @@ export type OverviewCalendarWarningSnapshot = {
   fix_action: PipelineNextActionSnapshot;
   affected_modelos: string[];
   text: string | null;
+  profile_field_path: string | null;
 };
 
 /**

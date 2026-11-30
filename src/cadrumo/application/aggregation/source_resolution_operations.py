@@ -50,6 +50,7 @@ from ...domain.modelos.source_disagreement import (
 )
 from .bound_input_provenance import bound_input_source_nodes
 from .errors import AggregationValidationError
+from .shared_issue_reasons import OUTSIDE_PERIOD
 from .source_diagnostic_reason import CalculationSourceDiagnosticReason
 from .source_mesh import (
     BorradorSourceProvenance,
@@ -145,18 +146,32 @@ def source_issue_diagnostics[T: _SourceIssue](
     held_back_reasons: frozenset[object] = frozenset(),
     source_ref: Callable[[T], str | None] = _no_source_text,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Project typed aggregation issues, optionally excluding known non-advisories."""
+    """Project typed aggregation issues, optionally excluding known non-advisories.
+
+    A row dated outside the period is left out of it rather than missing, so it
+    keeps that meaning; it and a held-back row name the row they are about.
+    """
     return tuple(
         CalculationSourceDiagnostic(
-            reason="source_domain_not_ready" if issue.reason in held_back_reasons else "source_issue",
+            reason=_issue_diagnostic_reason(issue.reason, held_back_reasons),
             source_kind=source_kind,
             resolver_id=resolver_id,
             message=issue.detail,
-            source_ref=source_ref(issue) if issue.reason in held_back_reasons else None,
+            source_ref=(
+                source_ref(issue) if issue.reason in held_back_reasons or issue.reason == OUTSIDE_PERIOD else None
+            ),
         )
         for issue in issues
         if issue.reason not in suppressed_reasons
     )
+
+
+def _issue_diagnostic_reason(reason: object, held_back_reasons: frozenset[object]) -> CalculationSourceDiagnosticReason:
+    if reason in held_back_reasons:
+        return "source_domain_not_ready"
+    if reason == OUTSIDE_PERIOD:
+        return "ledger_rows_outside_period"
+    return "source_issue"
 
 
 def source_provenance_for[T](

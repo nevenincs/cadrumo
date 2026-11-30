@@ -37,6 +37,8 @@ import {
 } from "../form/session";
 import { stagedText } from "../form/stagedWords";
 import { useEditReview, type ReviewPhase } from "./useEditReview";
+import { FilingAnswerFields } from "../workspace/CalculationEvidenceDialog";
+import { editAsksFilingAnswers } from "../workspace/calculationEvidence";
 import { ScopedWriteHoldNotice } from "../WriteScope";
 
 // The review of every staged edit before anything is applied: each change
@@ -361,6 +363,17 @@ export function ReviewDialog({
   const t = useStrings();
   const ackId = useId();
   const [acknowledged, setAcknowledged] = useState(false);
+  const [joint, setJoint] = useState<boolean | null>(null);
+  const [observedAt, setObservedAt] = useState<string | null>(null);
+  // The edits are this declaration's first calculation: they carry the
+  // filing answers Calculate would ask, or the served reason they cannot.
+  const asksAnswers = editAsksFilingAnswers(envelope);
+  const answersHold = asksAnswers ? envelope.modelo_390_hold : null;
+  const answered =
+    !asksAnswers ||
+    (answersHold === null &&
+      joint !== null &&
+      (!envelope.asks_modelo_390 || observedAt !== null));
   const {
     phase,
     apply,
@@ -415,6 +428,7 @@ export function ReviewDialog({
     !session.rebasePending &&
     staged > 0 &&
     !blocked &&
+    answered &&
     (acknowledged || !mustAcknowledge);
   const close = (next: boolean) => {
     if (busy && !next) return;
@@ -555,6 +569,31 @@ export function ReviewDialog({
             </span>
           </Alert>
         )}
+        {asksAnswers && phase.kind !== "applied" && (
+          <section
+            aria-label={t("workspace.modelo.calculate.evidence.title")}
+            data-review-filing-answers=""
+            className="flex flex-col gap-2"
+          >
+            <p className="text-sm text-muted-foreground">
+              {t("workspace.modelo.calculate.evidence.description")}
+            </p>
+            {answersHold ? (
+              <Alert tone="warning" icon={<Icon name="alert" />}>
+                {answersHold.words}
+              </Alert>
+            ) : (
+              <FilingAnswerFields
+                asksModelo390={envelope.asks_modelo_390}
+                disabled={busy || writeHeld}
+                joint={joint}
+                observedAt={observedAt}
+                onJoint={setJoint}
+                onObservedAt={setObservedAt}
+              />
+            )}
+          </section>
+        )}
         <PhaseNotice
           phase={phase}
           onRefusalAction={onRefusalAction}
@@ -615,7 +654,11 @@ export function ReviewDialog({
                     // Applying is the filer's word that the marked boxes
                     // were looked at again.
                     session.acknowledge();
-                    void apply();
+                    void apply(
+                      asksAnswers && joint !== null
+                        ? { jointReturn: joint, observedAt }
+                        : undefined,
+                    );
                   }}
                 >
                   {t("workspace.modelo.review.apply")}

@@ -35,15 +35,11 @@ from ..operations.registry import (
 )
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .action_errors import (
-    M303FilingEvidenceError,
-)
 from .calculation_action_ports import CalculationActionPortsFactory
 from .calculation_advisory_projection import ModeloCalculationAdvisories
 from .calculation_bucket_actions import refuse_blocked_ledger_preflight, refuse_empty_retenciones_window
 from .calculation_projection import ModeloCalculationSnapshot
-from .m303_filing_evidence import m303_filing_evidence_failure, m303_filing_evidence_modelo
-from .m303_ordinary_filing_evidence_authoring import author_ordinary_m303_evidence_for_work
+from .m303_ordinary_filing_evidence_authoring import resolve_ordinary_m303_filing_instance_evidence
 from .metadata_projection import ModeloWorkMetadataSnapshot
 from .projection_operation import ProjectUnresolvedBindingProjection, ProjectUnresolvedCasillaProjection
 from .work_calculation_contracts import (
@@ -56,7 +52,6 @@ from .work_calculation_contracts import (
 
 if TYPE_CHECKING:
     from ...domain.attachments.protocols import AttachmentStoreProtocol
-    from ...domain.modelos.calculation_revision_m303_handoff import FilingInstanceEvidence
     from ...domain.modelos.work_unit import WorkUnit
     from ..operations.models import OperationRequest
     from ..operations.owner import OperationExecutorContext
@@ -171,8 +166,8 @@ async def prepare_modelo_work_calculation(
         return PreparedModeloWorkCalculation(
             work_unit=work_unit, ports=ports, inputs=replayed, head_caller_context=head_caller_context
         )
-    filing_instance_evidence = _ordinary_m303_filing_instance_evidence(
-        payload=payload,
+    filing_instance_evidence = resolve_ordinary_m303_filing_instance_evidence(
+        supplied=payload.ordinary_m303_filing_evidence,
         work_unit=work_unit,
         operation=operation,
         attachment_store_factory=attachment_store_factory,
@@ -225,8 +220,8 @@ def _replayed_head_inputs(
     from .calculate_input import WorkCalculateInputBundle
     from .caller_context import caller_context_calculation_inputs
 
-    filing_instance_evidence = _ordinary_m303_filing_instance_evidence(
-        payload=payload,
+    filing_instance_evidence = resolve_ordinary_m303_filing_instance_evidence(
+        supplied=payload.ordinary_m303_filing_evidence,
         work_unit=work_unit,
         operation=operation,
         attachment_store_factory=attachment_store_factory,
@@ -346,51 +341,6 @@ def calculate_prepared_modelo_work(
         inputs=prepared.inputs,
         ports=prepared.ports,
         profile=profile,
-    )
-
-
-def _ordinary_m303_filing_instance_evidence(
-    *,
-    payload: ModeloWorkCalculateRequest,
-    work_unit: WorkUnit,
-    operation: PinnedAuthorityOperation,
-    attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
-    replayed: FilingInstanceEvidence | None = None,
-) -> FilingInstanceEvidence | None:
-    """Author the one supported M303 envelope, or replay the head's, before calculation.
-
-    Newly supplied facts are authored and win: the operator answered the
-    questions again. Absent a new answer, the head's recorded evidence is
-    replayed, because those are the operator's standing filing facts for this
-    declaration. Only when neither exists is the evidence missing.
-    """
-    supplied = payload.ordinary_m303_filing_evidence
-    if work_unit.modelo != m303_filing_evidence_modelo():
-        if supplied is None:
-            return None
-        raise M303FilingEvidenceError(
-            precondition_failure=m303_filing_evidence_failure(
-                "unsupported_modelo", {"modelo": str(work_unit.modelo), "evidence_present": True}
-            )
-        )
-    if supplied is None and replayed is not None:
-        return replayed
-    if supplied is None:
-        raise M303FilingEvidenceError(
-            precondition_failure=m303_filing_evidence_failure(
-                "joint_return_unanswered",
-                {"modelo": str(work_unit.modelo), "evidence_present": False},
-                action_argument_values={"work_unit_id": work_unit.work_unit_id},
-                missing_action_arguments=("joint_return_elected",),
-            )
-        )
-    return author_ordinary_m303_evidence_for_work(
-        work_unit=work_unit,
-        joint_return_elected=supplied.joint_return_elected,
-        exonerado_390_attachment_id=supplied.m303_exonerado_390_attachment_id,
-        exonerado_390_sha256=supplied.m303_exonerado_390_sha256,
-        operation=operation,
-        open_attachment_store=lambda: attachment_store_factory(work_unit.bucket_id),
     )
 
 

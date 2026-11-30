@@ -148,10 +148,12 @@ from .edit_services import (
 )
 from .edit_value_grammar import ModeloEditValueChannel, ModeloEditValueGrammarV1
 from .household_row_fact_input import ModeloHouseholdRowFactInputRequiredError
+from .m303_ordinary_filing_evidence_authoring import resolve_ordinary_m303_filing_instance_evidence
 from .refusal_door_verdicts import caller_defect_verdict
 from .work_missing_input import ModeloPriorCarryAbsenceUnstatedError, ModeloPriorPeriodUnfiledError
 
 if TYPE_CHECKING:
+    from ...domain.attachments.protocols import AttachmentStoreProtocol
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
@@ -913,10 +915,16 @@ def _execute_modelo_edit(
     prepared: _PreparedEdit,
     ports: CalculationActionPorts,
     receipt_repository: ModeloEditReceiptRepositoryPort,
+    attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
     now: datetime,
     result_destination: str,
 ) -> ModeloEditExecutionResultV1:
-    """Run the canonical calculation writer on the edited caller context and retain its receipt."""
+    """Run the canonical calculation writer on the edited caller context and retain its receipt.
+
+    The filing answers the submission carries are authored as a Calculate
+    authors them; absent, the head's are replayed, and an edit that is a
+    Modelo 303's first calculation is refused asking them.
+    """
     submission = request.submission
     captured_receipt: list[ModeloEditMutationResultReceiptV1] = []
 
@@ -935,12 +943,23 @@ def _execute_modelo_edit(
         )
 
     try:
+        filing_instance_evidence = (
+            prepared.context.filing_instance_evidence
+            if prepared.work_unit is None
+            else resolve_ordinary_m303_filing_instance_evidence(
+                supplied=submission.ordinary_m303_filing_evidence,
+                work_unit=prepared.work_unit,
+                operation=ports.operation,
+                attachment_store_factory=attachment_store_factory,
+                replayed=prepared.context.filing_instance_evidence,
+            )
+        )
         replay = caller_context_calculation_inputs(
             CalculationCallerContext(
                 operator_layer=prepared.layer,
                 cleared_casilla_ids=prepared.cleared_casilla_ids,
                 detail_rows=prepared.detail_rows,
-                filing_instance_evidence=prepared.context.filing_instance_evidence,
+                filing_instance_evidence=filing_instance_evidence,
                 m210_official_tipo_renta_code=prepared.context.m210_official_tipo_renta_code,
                 m210_gross_income_source_mode=prepared.context.m210_gross_income_source_mode,
                 borrador_snapshot_id=prepared.context.borrador_snapshot_id,
@@ -1082,6 +1101,7 @@ def apply_modelo_edit(
     *,
     ports: CalculationActionPorts,
     receipt_repository: ModeloEditReceiptRepositoryPort,
+    attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
     now: datetime,
     result_destination: str,
 ) -> ModeloEditExecutionResultV1:
@@ -1124,6 +1144,7 @@ def apply_modelo_edit(
         prepared=prepared,
         ports=ports,
         receipt_repository=receipt_repository,
+        attachment_store_factory=attachment_store_factory,
         now=now,
         result_destination=result_destination,
     )

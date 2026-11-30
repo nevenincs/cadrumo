@@ -586,6 +586,43 @@ def add_terminal_origin_diagnostics(
     return source_resolution.model_copy(update={"diagnostics": source_resolution.diagnostics + diagnostics})
 
 
+def withhold_unresolved_binding_values(source_resolution: CalculationSourceResolution) -> CalculationSourceResolution:
+    """Take the value off every binding a resolver reported unresolved, so nothing is worked out from it.
+
+    An ``unresolved_binding`` diagnostic says the binding's figure cannot be
+    known, yet a resolver can still hand over the sum of what it could place:
+    a zero, or a partial total. Read as a value, that figure would feed every
+    formula above the box while the box alone carried the warning. Moving the
+    binding to ``unresolved_binding_ids`` leaves the box absent, so each result
+    that depends on it stays unworked too. A value the operator states for the
+    binding still takes precedence later, as for any other unresolved binding.
+    """
+    withheld = {
+        diagnostic.binding_id
+        for diagnostic in source_resolution.diagnostics
+        if diagnostic.reason == "unresolved_binding"
+        and diagnostic.binding_id is not None
+        and diagnostic.binding_id in source_resolution.binding_values
+    }
+    if not withheld:
+        return source_resolution
+    return source_resolution.model_copy(
+        update={
+            "binding_values": {
+                binding_id: value
+                for binding_id, value in source_resolution.binding_values.items()
+                if binding_id not in withheld
+            },
+            "value_outcomes": {
+                binding_id: outcome
+                for binding_id, outcome in source_resolution.value_outcomes.items()
+                if binding_id not in withheld
+            },
+            "unresolved_binding_ids": tuple(sorted({*source_resolution.unresolved_binding_ids, *withheld})),
+        }
+    )
+
+
 def _present_source_gap_diagnostics(
     missing: tuple[tuple[BindingId, CasillaId, BindingSourceKind], ...],
     source_resolution: CalculationSourceResolution,

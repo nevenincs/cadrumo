@@ -57,8 +57,11 @@ test("an unanswered IVA question leaves its 303 window undecided, with its reaso
   await notice
     .getByRole("button", { name: label("desktop.profile.notice.show_details") })
     .click();
+  // Each sentence opens the field that answers it.
   for (const words of UNANSWERED_IVA_WARNINGS)
-    await expect(notice.getByText(words, { exact: true })).toBeVisible();
+    await expect(
+      notice.getByRole("link", { name: words, exact: true }),
+    ).toBeVisible();
   await expect(
     notice.getByRole("link", {
       name: label("desktop.profile.notice.open_profile"),
@@ -69,6 +72,32 @@ test("an unanswered IVA question leaves its 303 window undecided, with its reaso
     .getByRole("link", { name: label("desktop.profile.notice.open_profile") })
     .click();
   await expect(page.locator(".user-profile-page")).toBeVisible();
+});
+
+test("an unanswered question in the calendar opens its own field in the profile", async ({
+  page,
+}) => {
+  const calendar = await openCalendar(page, "&calendar=unanswered_iva");
+  const notice = calendar.getByRole("status").filter({
+    has: page.getByRole("link", {
+      name: label("desktop.profile.notice.open_profile"),
+    }),
+  });
+  await notice
+    .getByRole("button", { name: label("desktop.profile.notice.show_details") })
+    .click();
+  const words = UNANSWERED_IVA_WARNINGS[1]!;
+  const link = notice.getByRole("link", { name: words, exact: true });
+  await expect(link).toHaveAttribute(
+    "data-profile-field",
+    "iva.cash_accounting_regime_enrolled",
+  );
+  await link.click();
+  const profile = page.locator(".user-profile-page");
+  await expect(profile).toBeVisible();
+  await expect(
+    profile.locator('[data-nav="iva.cash_accounting_regime_enrolled"]'),
+  ).toBeInViewport();
 });
 
 test("a held row the product decided keeps its verdict words alone", async ({

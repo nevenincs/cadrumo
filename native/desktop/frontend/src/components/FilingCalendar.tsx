@@ -713,16 +713,23 @@ export function FilingCalendarView({
     );
     const sentences = (served: typeof warnings) =>
       served.flatMap((warning) => (warning.text ? [warning.text] : []));
+    // A warning about one profile answer opens that answer's field.
+    const evidenceOf = (served: typeof warnings) =>
+      served.flatMap((warning) =>
+        warning.text
+          ? [{ text: warning.text, path: warning.profile_field_path }]
+          : [],
+      );
     // Without the taxpayer's model the product places no obligation, and its
     // reason says so first, in its own words, rather than an empty calendar.
     const undeclared =
       !state.calendar.taxpayer_model_declared &&
       state.calendar.incomplete_reason
-        ? [state.calendar.incomplete_reason]
+        ? [{ text: state.calendar.incomplete_reason, path: null }]
         : [];
     const profileEvidence = [
       ...undeclared,
-      ...sentences(
+      ...evidenceOf(
         warnings.filter(
           (warning) => !warning.code.startsWith(UNKNOWN_WINDOWS_CODE),
         ),

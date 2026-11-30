@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -12,6 +12,70 @@ import {
 import { ScopedWriteHoldNotice } from "../WriteScope";
 import { useStrings } from "../../../shell/strings";
 import type { CalculationEvidenceAnswer } from "./calculationEvidence";
+
+/** The filing answers a Modelo 303's first calculation asks: the joint
+ * return, and the Modelo 390 confirmation where the served form asks it. */
+export function FilingAnswerFields({
+  asksModelo390,
+  disabled,
+  joint,
+  observedAt,
+  onJoint,
+  onObservedAt,
+}: {
+  asksModelo390: boolean;
+  disabled: boolean;
+  joint: boolean | null;
+  observedAt: string | null;
+  onJoint(joint: boolean): void;
+  onObservedAt(observedAt: string | null): void;
+}) {
+  const t = useStrings();
+  const name = useId();
+  return (
+    <fieldset disabled={disabled} className="flex flex-col gap-3">
+      <legend className="mb-3 text-sm font-medium">
+        {t("workspace.modelo.calculate.evidence.joint_return")}
+      </legend>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name={name}
+          checked={joint === true}
+          onChange={() => onJoint(true)}
+        />
+        {t("workspace.modelo.calculate.evidence.yes")}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name={name}
+          checked={joint === false}
+          onChange={() => onJoint(false)}
+        />
+        {t("workspace.modelo.calculate.evidence.no")}
+      </label>
+      {asksModelo390 && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t("workspace.modelo.calculate.evidence.modelo_390_hint")}
+          </p>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox
+              checked={observedAt !== null}
+              onChange={(event) =>
+                onObservedAt(
+                  event.target.checked ? new Date().toISOString() : null,
+                )
+              }
+            />
+            {t("workspace.modelo.calculate.evidence.modelo_390_confirm")}
+          </label>
+        </>
+      )}
+    </fieldset>
+  );
+}
 
 export function CalculationEvidenceDialog({
   asksModelo390,
@@ -47,47 +111,14 @@ export function CalculationEvidenceDialog({
             {t("workspace.modelo.calculate.evidence.description")}
           </DialogDescription>
         </DialogHeader>
-        <fieldset disabled={busy || held} className="flex flex-col gap-3">
-          <legend className="mb-3 text-sm font-medium">
-            {t("workspace.modelo.calculate.evidence.joint_return")}
-          </legend>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="joint-return"
-              checked={joint === true}
-              onChange={() => setJoint(true)}
-            />
-            {t("workspace.modelo.calculate.evidence.yes")}
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="joint-return"
-              checked={joint === false}
-              onChange={() => setJoint(false)}
-            />
-            {t("workspace.modelo.calculate.evidence.no")}
-          </label>
-          {asksModelo390 && (
-            <>
-              <p className="text-sm text-muted-foreground">
-                {t("workspace.modelo.calculate.evidence.modelo_390_hint")}
-              </p>
-              <label className="flex items-start gap-2 text-sm">
-                <Checkbox
-                  checked={observedAt !== null}
-                  onChange={(event) =>
-                    setObservedAt(
-                      event.target.checked ? new Date().toISOString() : null,
-                    )
-                  }
-                />
-                {t("workspace.modelo.calculate.evidence.modelo_390_confirm")}
-              </label>
-            </>
-          )}
-        </fieldset>
+        <FilingAnswerFields
+          asksModelo390={asksModelo390}
+          disabled={busy || held}
+          joint={joint}
+          observedAt={observedAt}
+          onJoint={setJoint}
+          onObservedAt={setObservedAt}
+        />
         <ScopedWriteHoldNotice />
         <DialogFooter>
           <Button variant="ghost" disabled={busy} onClick={onCancel}>

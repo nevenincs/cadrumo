@@ -111,6 +111,7 @@ async def _stored_error_detail(
     operands: OperationSecureReferenceStore | None,
     error: Exception,
     *,
+    effect: OperationEffect,
     written_at: datetime,
 ) -> ContentDigest | None:
     """Store the stopped executor's public detail as an encrypted operand, when its definition opts in.
@@ -118,12 +119,18 @@ async def _stored_error_detail(
     Settlement never depends on it: a definition that does not opt in, a host
     without an operand store, an error with no public facts, or a detail that
     cannot be built or stored leaves the receipt with the registered code it
-    has always carried.
+    has always carried. A definition that takes a typed financial operand
+    keeps a detail only for a registered refusal that settles with no effect:
+    its executor builds those refusals without the operator's values, and any
+    other stop keeps the registered code alone.
     """
     if operands is None:
         return None
     try:
-        if not registry.lookup(definition_id).public_error_detail:
+        definition = registry.lookup(definition_id)
+        if not definition.public_error_detail:
+            return None
+        if definition.transient_financial_operand is not None and not _value_free_refusal(error, effect):
             return None
         detail = build_operation_error_detail(error)
         if detail is None:
@@ -131,6 +138,13 @@ async def _stored_error_detail(
         return await operands.put(detail, written_at=written_at)
     except Exception:
         return None
+
+
+def _value_free_refusal(error: Exception, effect: OperationEffect) -> bool:
+    """Whether ``error`` is a registered refusal that settles with nothing written."""
+    if effect is not OperationEffect.NONE or not isinstance(error, CadrumoError):
+        return False
+    return get_registered_error_code(error).category is ErrorCategory.REFUSED
 
 
 def raising_frame(error: BaseException) -> str:
@@ -440,6 +454,7 @@ class SupervisorExecutionMixin(SupervisorHost):
             snapshot.identity.definition_id,
             self._operands_for(snapshot.identity.operation_id),
             error,
+            effect=snapshot.effect,
             written_at=settled_at,
         )
         if registered is not None and registered.category is ErrorCategory.REFUSED:

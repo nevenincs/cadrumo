@@ -5617,6 +5617,13 @@ desktop:
     close_dialog: Cerrar
     compact: Vista compacta
     complete: Finalizar la configuración del perfil
+    complete_confirm:
+      after: Después podrás seguir cambiando tus datos, pero cada cambio que guardes
+        tendrá que dejar rellenos los datos obligatorios.
+      confirm: Declarar completa
+      meaning: Con esto declaras que los datos de tu perfil están completos y son
+        correctos, y que quieres preparar tus declaraciones a partir de ellos.
+      title: Declarar completa la configuración del perfil
     conflict: Tu perfil ha cambiado en otra pantalla. Cierra este editor, revisa los
       datos actualizados y vuelve a abrir el campo. Tu borrador no se ha guardado.
     dismiss: Descartar el aviso
@@ -5722,6 +5729,9 @@ desktop:
     required: Obligatorio
     required_done: Todos los datos obligatorios están rellenados
     required_missing: 'Obligatorios sin rellenar: {count}'
+    return:
+      lead: Has venido a tu perfil desde una declaración que estabas creando.
+      to_declaration: Volver a crear {modelo}, {period}
     save: Guardar cambios
     saved_notice: Guardado
     saved_unread: Tus cambios se han guardado, pero no se ha podido cargar el perfil

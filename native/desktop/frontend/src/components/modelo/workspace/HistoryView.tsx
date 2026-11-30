@@ -51,6 +51,10 @@ export type HistoryNotice = {
   /** The work unit whose IVA balance a refusal names, and the words that
    * offer opening it. */
   ivaWallet?: { workUnitId: string; words: string };
+  /** A further way out the refusal serves on this declaration's form, such
+   * as stating an earlier return's figure, with the words that offer it and
+   * the input it names. */
+  statement?: { words: string; bindingId: string | null };
 } | null;
 
 const KIND_ICON: Record<string, IconName> = {

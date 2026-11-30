@@ -20,6 +20,7 @@ import type { Action, Chord } from "../../shell/actions";
 import type { Host } from "../../shell/host";
 import type { ProfileView } from "../../shell/layout";
 import type { LedgerProfileStep } from "../../shell/ledger";
+import type { ProfileReturn } from "../../shell/useProfilePageAsks";
 import { facts } from "../../shell/compose";
 import {
   useNavigationGuard,
@@ -41,10 +42,12 @@ import {
 } from "../../shell/profileRows";
 import { useStrings } from "../../shell/strings";
 import {
+  COMPLETE_SETUP_ACTION_ID,
   fieldValue,
   PASSWORD_CHANGE_ACTION_ID,
   profileText,
   useUserProfile,
+  type ProfileEdit,
   type ProfileField,
   type ProfileSection,
   type UserProfile,
@@ -59,6 +62,7 @@ import { CensoReview } from "./CensoReview";
 import { Household, HOUSEHOLD_KEY } from "./Household";
 import {
   CensoConfirm,
+  CompleteSetupConfirm,
   PasswordChange,
   ProfileShortcuts,
 } from "./ProfileDialogs";
@@ -89,6 +93,9 @@ function methodLabel(data: UserProfile): string {
   );
 }
 
+/** The failures a save answers with, as against the page's own reads. */
+const SAVE_OUTCOMES = { refused: 1, conflict: 1, saved_unread: 1 } as const;
+
 export const UserProfilePage = memo(function UserProfilePage({
   host,
   reader,
@@ -107,6 +114,7 @@ export const UserProfilePage = memo(function UserProfilePage({
   onCensoHandled,
   profileStep,
   onProfileStepHandled,
+  profileReturn = null,
   contribute,
   openMenu,
   accountActions,
@@ -138,6 +146,9 @@ export const UserProfilePage = memo(function UserProfilePage({
    * profile, then says it did. Null when none is asked for. */
   profileStep: LedgerProfileStep | null;
   onProfileStepHandled(): void;
+  /** Where the person came from to put the profile right, offered back once
+   * they are here; null when they came on their own. */
+  profileReturn?: ProfileReturn | null;
   /** Hands the window's palette what the page offers, read when it opens. */
   contribute(actions: (() => Action[]) | null): void;
   openMenu: OpenMenu;
@@ -159,12 +170,22 @@ export const UserProfilePage = memo(function UserProfilePage({
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
   // The profile the AEAT access editor opened on.
   const [aeat, setAeat] = useState<UserProfile | null>(null);
+  // The edit whose save was sent last: a save's refusal belongs to it, and
+  // another field's editor opened afterwards does not show it as its own.
+  const [savedFrom, setSavedFrom] = useState<object | null>(null);
+  const saveFrom =
+    (owner: object) => (base: UserProfile, edit: ProfileEdit) => {
+      setSavedFrom(owner);
+      return profile.save(base, edit);
+    };
   const [password, setPassword] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   // A pull asked for from outside the band waits here for the person's
   // word, since starting it signs in to the AEAT.
   const [confirmingCenso, setConfirmingCenso] = useState(false);
+  // Declaring the setup complete waits here for the person's word.
+  const [confirmingComplete, setConfirmingComplete] = useState(false);
   const [fromAeat, setFromAeat] = useState<ReadonlySet<string>>(new Set());
   const pageId = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -419,7 +440,7 @@ export const UserProfilePage = memo(function UserProfilePage({
         "erase",
         () => {
           if (data)
-            void profile.save(data, {
+            void saveFrom(row)(data, {
               kind: "field",
               path: field.path,
               value: "",
@@ -517,20 +538,30 @@ export const UserProfilePage = memo(function UserProfilePage({
     syncReady,
   ]);
   // Declaring the setup complete: the one door that ends it, offered as a
-  // page action and run by the step a refusal elsewhere served.
+  // page action, on the banner and by the step a refusal elsewhere served.
+  // It is ready exactly when the product serves it as the next act, so the
+  // page never offers a completion the product would refuse.
   const completeReady =
     writable &&
     !!data &&
     data.setup_state !== "complete" &&
-    missing.size === 0 &&
-    data.valid;
+    data.notices.some(
+      (notice) => notice.action?.action_id === COMPLETE_SETUP_ACTION_ID,
+    );
   // A completed setup is said so: the page's own state changes quietly, and
   // the action leaves with it. A save not sent leaves its reason on the page.
+  // Every door to it, the page action, the banner and a step served
+  // elsewhere, asks first: a click that only opened the profile must not
+  // declare it complete.
   const completeSetup = () => {
     if (!data) return;
-    void profile.save(data, { kind: "complete" }).then((completed) => {
+    void saveFrom(data)(data, { kind: "complete" }).then((completed) => {
+      setConfirmingComplete(false);
       if (completed) onNotice(t("desktop.profile.setup_completed_notice"));
     });
+  };
+  const askComplete = () => {
+    if (completeReady) setConfirmingComplete(true);
   };
   // How a step is answered, kept on a ref so the ask is answered once per ask
   // rather than on every redraw the page's own handlers are rebuilt in.
@@ -550,7 +581,7 @@ export const UserProfilePage = memo(function UserProfilePage({
         if (owner?.repeatable && entries(owner).length === 0 && writable)
           editEntry(owner, null);
         else showDetail(step.path);
-      } else if (completeReady) completeSetup();
+      } else if (completeReady) askComplete();
       else {
         const first = data?.missing_required[0];
         if (first !== undefined) showDetail(first);
@@ -631,7 +662,7 @@ export const UserProfilePage = memo(function UserProfilePage({
             "complete",
             t("desktop.profile.complete"),
             "selectAll",
-            completeSetup,
+            askComplete,
             { enabled: () => completeReady },
           ),
         ]),
@@ -982,6 +1013,11 @@ export const UserProfilePage = memo(function UserProfilePage({
     : profile.error === "refused" && profile.refusal_words
       ? profile.refusal_words
       : t(errorKeys[profile.error]);
+  // What an editor says: the outcome of its own save, or a failure that is
+  // the page's (an unread or signed-out profile), never another edit's.
+  const answered = profile.error !== null && profile.error in SAVE_OUTCOMES;
+  const errorOf = (owner: object) =>
+    answered && savedFrom !== owner ? null : error;
 
   return (
     <section
@@ -1037,19 +1073,43 @@ export const UserProfilePage = memo(function UserProfilePage({
           >
             {toolbar}
             <div className="grid gap-3 p-4">
+              {profileReturn && (
+                // The person came here from a declaration they were making:
+                // once the profile is put right, the way back reopens it.
+                <Alert icon={<Icon name="back" />} className="profile-return">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>{t("desktop.profile.return.lead")}</span>
+                    <Button
+                      variant="link"
+                      className="min-h-control-xs"
+                      onClick={profileReturn.run}
+                    >
+                      {profileReturn.words}
+                    </Button>
+                  </div>
+                </Alert>
+              )}
               <ProfileCompletionNotice
                 key={data.profile_id}
                 profile={profile.loading || profile.error ? null : data}
-                actions={
-                  changePassword
+                actions={{
+                  ...(changePassword
                     ? {
                         [PASSWORD_CHANGE_ACTION_ID]: {
                           label: t("desktop.profile.password.title"),
                           run: () => setPassword(true),
                         },
                       }
-                    : {}
-                }
+                    : {}),
+                  ...(completeReady
+                    ? {
+                        [COMPLETE_SETUP_ACTION_ID]: {
+                          label: t("desktop.profile.complete"),
+                          run: askComplete,
+                        },
+                      }
+                    : {}),
+                }}
               />
               <ProfileDetails
                 data={data}
@@ -1124,8 +1184,8 @@ export const UserProfilePage = memo(function UserProfilePage({
             draft.base.record_revision !== data.record_revision ||
             draft.base.content_digest !== data.content_digest
           }
-          error={error}
-          onSave={(edit) => profile.save(draft.base, edit)}
+          error={errorOf(draft)}
+          onSave={(edit) => saveFrom(draft)(draft.base, edit)}
           onClose={() => setDraft(null)}
         />
       )}
@@ -1137,10 +1197,10 @@ export const UserProfilePage = memo(function UserProfilePage({
           censo={host.censo}
           busy={profile.saving}
           blocked={profile.error === "unknown"}
-          error={error}
+          error={errorOf(aeat)}
           latest={profile.latest}
           onRefresh={profile.refresh}
-          onSave={profile.save}
+          onSave={saveFrom(aeat)}
           onSettled={sync.retry}
           onSaved={() => {
             setAeat(null);
@@ -1150,6 +1210,12 @@ export const UserProfilePage = memo(function UserProfilePage({
         />
       )}
       <ProfileShortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
+      <CompleteSetupConfirm
+        open={confirmingComplete && completeReady}
+        busy={profile.saving}
+        onCancel={() => setConfirmingComplete(false)}
+        onConfirm={completeSetup}
+      />
       <CensoConfirm
         open={confirmingCenso}
         onCancel={() => setConfirmingCenso(false)}

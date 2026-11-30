@@ -586,6 +586,18 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
         )
         for scenario, action_id in _SOURCE_STANDING_DOORS
     ),
+    # Where the filer may state the earlier return's figure on this
+    # declaration instead, that statement is offered after the period's work.
+    *(
+        _profile(
+            "modelo.work.calculate",
+            "modelo.work.calculate.prior_filing.sources_filed",
+            f"modelo.work.calculate.prior_filing.{scenario}_attestable",
+            action_id=action_id,
+            alternative_action_ids=(ATTEST_PRIOR_VALUE_ACTION_ID,),
+        )
+        for scenario, action_id in _SOURCE_STANDING_DOORS
+    ),
     _profile(
         "modelo.work.calculate",
         "modelo.work.calculate.m303_filing_evidence.valid",

@@ -27,6 +27,7 @@ function Line({
   onRecalculate,
   onAnswer,
   onOpenInvoice,
+  onOpenMovement,
 }: {
   line: ModeloFormIssueLine;
   onGo(line: ModeloFormIssueLine): void;
@@ -35,9 +36,13 @@ function Line({
   onRecalculate: (() => void) | null;
   onAnswer: ((line: ModeloFormIssueLine) => void) | null;
   onOpenInvoice: ((invoiceId: string) => void) | null;
+  onOpenMovement: ((transactionId: string) => void) | null;
 }) {
   const t = useStrings();
   const invoice = onOpenInvoice ? (line.invoice_id ?? null) : null;
+  // The movement a line is about, with the words the read model serves for
+  // opening it.
+  const movement = onOpenMovement ? (line.movement ?? null) : null;
   const surface =
     line.surface && line.surface !== "none" && canOpenSurface(line.surface)
       ? line.surface
@@ -70,6 +75,7 @@ function Line({
   const actions = (surface ||
     compared ||
     invoice ||
+    movement ||
     (line.recalculates && onRecalculate) ||
     offered) && (
     <div className="flex flex-wrap gap-3 px-4 pb-3">
@@ -81,6 +87,17 @@ function Line({
           onClick={() => onOpenInvoice(invoice)}
         >
           {t("workspace.modelo.open_invoice")}
+          <Icon name="forward" size="xs" />
+        </Button>
+      )}
+      {movement && onOpenMovement && (
+        <Button
+          size="sm"
+          variant="link"
+          data-line-door="open_movement"
+          onClick={() => onOpenMovement(movement.transaction_id)}
+        >
+          {movement.words}
           <Icon name="forward" size="xs" />
         </Button>
       )}
@@ -167,6 +184,7 @@ export function CheckView({
   onRecalculate,
   onAnswer = null,
   onOpenInvoice = null,
+  onOpenMovement = null,
   onAmend = null,
   answers,
   recoveries,
@@ -187,6 +205,9 @@ export function CheckView({
   /** Opens the invoice a line asks a document for, or null while this window
    * has no Libro de facturas. */
   onOpenInvoice?: ((invoiceId: string) => void) | null;
+  /** Opens the ledger movement a line is about, or null while this window
+   * has no Libro. */
+  onOpenMovement?: ((transactionId: string) => void) | null;
   /** Opens the correction of the recorded filing, when a finding of the
    * check is served with the amendment as its door; null when none is, or
    * while it cannot be opened from here. */
@@ -246,6 +267,7 @@ export function CheckView({
                   onRecalculate={onRecalculate}
                   onAnswer={onAnswer}
                   onOpenInvoice={onOpenInvoice}
+                  onOpenMovement={onOpenMovement}
                 />
               ))}
             </ul>

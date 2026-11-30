@@ -120,7 +120,7 @@ export const UNANSWERED_IVA_CALENDAR: FilingCalendarServed = servedCalendar({
   // Beside it, a window the product did decide to hold off.
   suppressed_entries: [UNDECIDED_303, held("115", "not_applicable")],
   warnings: UNANSWERED_IVA_QUESTIONS.map(([path, text]) =>
-    calendarWarning(path, text, ["303"]),
+    calendarWarning(path, text, ["303"], path),
   ),
   coverage: {
     ...FIXTURE_CALENDAR.coverage,

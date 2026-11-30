@@ -44,6 +44,7 @@ import { useStrings, type Translate } from "../../../shell/strings";
 import { aeatWords, rowMark } from "./declarationsWords";
 import {
   NewDeclarationDialog,
+  type DeclarationReturn,
   type NewDeclarationStart,
 } from "./NewDeclarationDialog";
 import { DEADLINE_TONE } from "../workspace/Marks";
@@ -63,6 +64,9 @@ export type DeclarationsMemory = ListMemory &
     /** The row a declaration was opened from, which takes the keyboard when
      * the list comes back. */
     returnTo?: string;
+    /** The declaration being made when a profile step took the person away,
+     * reopened when they come back for it. */
+    reopen?: NewDeclarationStart;
   };
 
 /** A piece of the page's state that outlives the page in its memory. */
@@ -356,9 +360,10 @@ export function DeclarationsPage({
   /** Asks for the window's one census flow; absent where the window has
    * none to offer. */
   onCensus?: () => void;
-  /** Takes the profile step a refusal served here to the profile page;
-   * absent where the window has no profile page to take it to. */
-  onProfileStep?: (step: LedgerProfileStep) => void;
+  /** Takes the profile step a refusal served here to the profile page, with
+   * the declaration being made when one was; absent where the window has no
+   * profile page to take it to. */
+  onProfileStep?: (step: LedgerProfileStep, back?: DeclarationReturn) => void;
 }) {
   const t = useStrings();
   const { read, reread } = useDeclarationsList(
@@ -404,6 +409,14 @@ export function DeclarationsPage({
   const [creating, setCreating] = useState<NewDeclarationStart | null | false>(
     false,
   );
+  // Back from the profile for the declaration that was being made: its
+  // choice opens again where it was left.
+  useEffect(() => {
+    const reopen = ownedMemory.reopen;
+    if (reopen === undefined) return;
+    delete ownedMemory.reopen;
+    setCreating(reopen);
+  }, [ownedMemory]);
   const list = read.list;
   const rows = useMemo(() => list?.rows ?? [], [list]);
   const cols = useMemo(() => columns(t), [t]);

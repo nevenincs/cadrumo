@@ -58,6 +58,7 @@ from cadrumo.domain.iva_compensation.reconciliation import (
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import calculation_ports_for_test
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
@@ -152,6 +153,39 @@ def _movement(invoice: Invoice) -> Transaction:
     )
 
 
+def _unlinked_expense() -> Transaction:
+    """A business expense movement with no invoice linked and no base imponible stated."""
+    return Transaction.model_validate(
+        {
+            "raw": RawTransaction(
+                provider_transaction_id="banco-sin-factura-0301",
+                booked_date=date(_year(), 9, 10),
+                value_date=date(_year(), 9, 10),
+                amount=Decimal("121.00"),
+                currency="EUR",
+                counterparty="Papeleria Ejemplo SL",
+                description="PAGO Papeleria Ejemplo SL",
+                provenance=RawProvenance(
+                    source_path=Path(__file__),
+                    source_sha256="d" * 64,
+                    source_row_index=2,
+                    source_format=SourceFormat.MANUAL,
+                    ingested_at=_t0(),
+                    provider_name="banco-sintetico",
+                ),
+                raw_fields={"source_kind": "ledger_transaction"},
+            ),
+            "direction": TransactionDirection.OUTGOING,
+            "group_label": None,
+            "source_jurisdiction": "ES",
+            "business_classification": BusinessClassification.BUSINESS,
+            "category_id": SpendingCategory.from_registry("software_suscripcion"),
+            "classified_at": _t0(),
+            "classified_by": "manual",
+        },
+    )
+
+
 def _opening_balance(period: Period, year: int) -> IvaCompensationReconciliationDecision:
     """The earlier quarters' IVA balance carried into this one, as the operator registered it."""
     amount = Decimal("40.00")
@@ -198,10 +232,12 @@ def _calculated_lines(
     *,
     modelo: str,
     rows: tuple[_Row, ...],
+    unlinked: tuple[Transaction, ...] = (),
 ) -> _Calculated:
-    """Seed ``rows`` as linked invoices and movements, calculate the quarter and read its check lines in Spanish."""
+    """Seed ``rows`` as linked invoices and movements and ``unlinked`` as movements alone, calculate the quarter
+    and read its check lines in Spanish."""
     year = _year()
-    seed_ready_profile(bucket_id=_BUCKET, at=_t0())
+    seed_ready_profile(bucket_id=_BUCKET, at=_t0(), facts=cash_criterion_facts(year) if modelo == "130" else ())
     work_units = WorkUnitCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
     events = BucketEventHistoryRepository(objects=secure_objects)
@@ -222,7 +258,14 @@ def _calculated_lines(
         invoices, transactions = linked.invoices, linked.transactions
         movement_by_invoice[invoice.invoice_number] = movement.transaction_id
     invoices_repo.save(invoices)
-    transactions_repo.save(transactions)
+    transactions_repo.save(
+        TransactionCatalogue.model_validate(
+            {
+                **{t.transaction_id: t for t in transactions.values()},
+                **{t.transaction_id: t for t in unlinked},
+            }
+        )
+    )
     period = Period.from_year_and_code(year, _QUARTER)
     decision = _opening_balance(period, year) if modelo == "303" else None
     if decision is not None:
@@ -294,4 +337,28 @@ def test_a_row_of_an_earlier_quarter_is_left_out_by_name_and_nothing_reads_as_mi
     assert outside.surface is SourceSurface.LEDGER
     assert outside.where == tr("workspace.modelo.issues.where.records", locale=OutputLanguage.ES.value)
     assert not [line for line in notes if line.level is ModeloFormAttention.MISSING and line.box is None]
+    assert not [line for line in notes if line.where == _whole_declaration()]
+
+
+def test_a_note_about_one_movement_leads_to_that_movement(
+    secure_objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A Modelo 130 expense movement with no base and no invoice is named by a note that opens it in the Libro."""
+    expense = _unlinked_expense()
+    calculated = _calculated_lines(
+        secure_objects, operation, modelo="130", rows=(_SALE, _PURCHASE), unlinked=(expense,)
+    )
+    notes = [line for line in calculated.lines if line.from_calculation]
+
+    paying = expense.transaction_id
+    (about_movement,) = [line for line in notes if line.movement is not None]
+    assert about_movement.movement is not None
+    assert about_movement.movement.transaction_id == paying
+    assert about_movement.movement.words == tr(
+        "application.modelo.projection_words.next_step.open_movement", locale=OutputLanguage.ES.value
+    )
+    assert about_movement.surface is SourceSurface.LEDGER
+    assert about_movement.where == tr("workspace.modelo.issues.where.records", locale=OutputLanguage.ES.value)
     assert not [line for line in notes if line.where == _whole_declaration()]
