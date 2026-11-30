@@ -47,16 +47,14 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The form's counts, each under its own name, in the order a filer reads
- * them. */
+ * them. What needs the filer and what could not be calculated are the
+ * tallies the boxes and the outline mark, so the three agree. */
 const SUMMARY: [string, (c: ModeloFormCounts) => number][] = [
   ["workspace.modelo.summary.imported", (c) => c.imported],
   ["workspace.modelo.summary.calculated", (c) => c.calculated],
   ["workspace.modelo.summary.entered", (c) => c.entered + c.overridden],
-  [
-    "workspace.modelo.summary.needs_you",
-    (c) => c.needs_input + c.default_to_confirm,
-  ],
-  ["workspace.modelo.summary.blocked", (c) => c.blocked],
+  ["workspace.modelo.summary.needs_you", (c) => c.needs_you],
+  ["workspace.modelo.summary.blocked", (c) => c.could_not_calculate],
 ];
 
 /** The authority grade and optional warning as served for this form's year. */
