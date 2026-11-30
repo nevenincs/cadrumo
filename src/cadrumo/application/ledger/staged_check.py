@@ -45,6 +45,7 @@ from ...domain.transactions.gross_validation import (
 from ...domain.transactions.models import Transaction
 from .actions_common import display_decimal
 from .classify_requests import CLASSIFY_FIELD_NAMES, CLASSIFY_UNCLEARABLE_FIELD_NAMES
+from .ledger_add_contracts import is_filled_text
 from .models import BULK_CLASSIFY_ALLOWED_COLUMNS
 from .staged_check_contracts import (
     LedgerStagedBlocker,
@@ -216,7 +217,8 @@ def _update_route_taken(*, bulk: bool, classify: bool, update: bool, clear: bool
 
 
 def _filled(value: str | None) -> bool:
-    return value is not None and value != ""
+    # The add contract's own test, so a fact this check calls filled is one the add takes.
+    return is_filled_text(value)
 
 
 def _decimal_text(value: Decimal | None) -> str | None:

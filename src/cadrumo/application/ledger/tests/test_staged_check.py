@@ -241,6 +241,27 @@ def test_draft_category_projection_uses_direction_and_preserves_blockers(
     assert [(blocker.kind, blocker.fields) for blocker in answer.blockers] == [("draft_incomplete", missing)]
 
 
+@pytest.mark.parametrize("description", ["", "   ", "\t\n"])
+def test_a_description_of_only_whitespace_is_missing_as_the_add_would_refuse_it(description: str) -> None:
+    fields = {
+        "booked_date": "2026-03-02",
+        "amount": "10",
+        "currency": "EUR",
+        "direction": "OUTGOING",
+        "description": description,
+    }
+    draft = LedgerStagedDraft(
+        key="draft",
+        fields=tuple(
+            LedgerStagedDraftField.model_validate({"field": key, "value": value}) for key, value in fields.items()
+        ),
+    )
+
+    answer = check_draft(draft)
+
+    assert [(blocker.kind, blocker.fields) for blocker in answer.blockers] == [("draft_incomplete", ("description",))]
+
+
 def test_mixed_needs_its_share_and_only_mixed_takes_one() -> None:
     plain = _stored(classification=BusinessClassification.BUSINESS)
     needs = check_stored_row(_row(("business_classification", "MIXED")), plain)
