@@ -1974,6 +1974,11 @@ application:
         what_to_do: If it is, register the asset, because its cost is deducted through
           depreciation, then calculate again. If it is a consumable, leave the entry
           as it is.
+      ledger_rows_outside_period:
+        what: Some movements in your records are dated outside this declaration's
+          period, so they do not count in it.
+        what_to_do: If their dates are right, there is nothing to do. If one is wrong,
+          correct it in your records and calculate again.
       m193_settled_row_amounts_unresolved_authority:
         what: Some amounts in a record of a payment made in a later year have no official
           source that confirms them.
@@ -2296,6 +2301,8 @@ application:
         name a ledger entry that does not match them.'
       inventory_purchase_ledger_row_unstated: '{count} purchases of the {year} inventory
         do not say which ledger entry books them.'
+      ledger_rows_outside_period: 'Movements dated outside this period: {count}, from
+        {start} to {end}. They do not count in this declaration.'
       m347_provincia_unrecorded: 'Declared parties without a province code: {parties}.'
       m347_provincia_unstated: The province of {party}'s tax domicile is missing.
       m349_operation_unclassified: Invoice {invoice} with {party} does not say which
@@ -4102,9 +4109,6 @@ application:
         movement: 'Before %{period} can be calculated, review the movement of %{movement_date},
           “%{movement_description}”, %{movement_amount}: %{need}.'
         period: 'Before %{period} can be calculated: %{need}.'
-      modelo_390_hold:
-        period_open: This declaration's period (%{period}) has not ended yet. You
-          can confirm the Modelo 390 section and calculate the declaration from %{date}.
       modelo_390_hold:
         period_open: This declaration's period (%{period}) has not ended yet. You
           can confirm the Modelo 390 section and calculate the declaration from %{date}.

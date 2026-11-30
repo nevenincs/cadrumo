@@ -16,6 +16,7 @@ from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.ids import RevisionId
 from ....domain.calculations.row_casilla import DirectRowMaterializationProvenance
 from ....domain.calculations.row_source_identity import RowSourceIdentity
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....tests.aeat_literal_fixtures import IVA_WALLET_SOURCE_URL_FIXTURE
 from ....tests.log_records import delivered_records
 from ...persistence_errors import PersistenceDegradationError
@@ -560,7 +561,11 @@ def test_out_of_window_summary_source_diagnostic_carries_count_and_date_span() -
         max_filing_date=date(2030, 12, 31),
     )
 
-    assert diagnostic.reason == "source_issue"
+    # Rows of another period are left out, not missing: the reason says so and the fact names count and span.
+    assert diagnostic.reason == "ledger_rows_outside_period"
+    assert diagnostic.fact is not None
+    assert diagnostic.fact.sentence is CalculationNoteSentence.LEDGER_ROWS_OUTSIDE_PERIOD
+    assert dict(diagnostic.fact.values) == {"count": "27516", "start": "2021-01-01", "end": "2030-12-31"}
     assert diagnostic.out_of_window_count == 27_516
     assert diagnostic.out_of_window_min_filing_date == date(2021, 1, 1)
     assert diagnostic.out_of_window_max_filing_date == date(2030, 12, 31)

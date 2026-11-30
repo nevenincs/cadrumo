@@ -63,7 +63,7 @@ from ...domain.modelos.calculation_revision import (
 )
 from ...domain.modelos.calculation_revision_m303_handoff import M303RegimenSimplificadoAnnualSummaryHandoff
 from ...domain.modelos.calculation_revision_operator_layer import RowCarryAttestation
-from ...domain.modelos.calculation_revision_sources import CalculationNoteFact
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.modelos.profile_read_fingerprint import ProfileReadFingerprint
 from ...domain.modelos.row_models import ModeloDetailRow
 from ...domain.modelos.source_disagreement import SourceDisagreementFact
@@ -424,15 +424,26 @@ def out_of_window_summary_source_diagnostic(
     min_filing_date: date,
     max_filing_date: date,
 ) -> CalculationSourceDiagnostic:
-    """Build one structured source diagnostic for summarized ``OUTSIDE_PERIOD`` rows."""
+    """Build one structured source diagnostic for summarized ``OUTSIDE_PERIOD`` rows.
+
+    The rows belong to another period, so nothing this declaration needs is
+    missing: the note says how many rows were left out and the dates they carry,
+    for a filer whose row was dated wrongly to find it in their records.
+    """
     return CalculationSourceDiagnostic(
-        reason="source_issue",
+        reason="ledger_rows_outside_period",
         source_kind=source_kind,
         resolver_id=resolver_id,
         message=out_of_window_summary_message(
             count=count,
             min_filing_date=min_filing_date,
             max_filing_date=max_filing_date,
+        ),
+        fact=CalculationNoteFact.of(
+            CalculationNoteSentence.LEDGER_ROWS_OUTSIDE_PERIOD,
+            count=count,
+            start=min_filing_date.isoformat(),
+            end=max_filing_date.isoformat(),
         ),
         out_of_window_count=count,
         out_of_window_min_filing_date=min_filing_date,

@@ -572,7 +572,7 @@ def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagn
 
     assert len(resolution.diagnostics) == 1
     diagnostic = resolution.diagnostics[0]
-    assert diagnostic.reason == "source_issue"
+    assert diagnostic.reason == "ledger_rows_outside_period"
     assert diagnostic.source_kind == "ledger_iva_aggregation"
     assert diagnostic.resolver_id == "ledger_iva_aggregation"
     assert diagnostic.out_of_window_count == 1

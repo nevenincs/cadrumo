@@ -56,6 +56,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "duplicate_bound_casilla_owner"
     | "duplicate_relation_owner"
     | "source_issue"
+    | "ledger_rows_outside_period"
     | "iva_selected_scope_evidence_failure"
     | "iva_compensation_annual_source_evidence_failure"
     | "unresolved_binding"
