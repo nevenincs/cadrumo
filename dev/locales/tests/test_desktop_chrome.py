@@ -9,6 +9,7 @@ the four canonical catalogues. Each test below fails when one of them drifts.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -342,3 +343,56 @@ def test_the_build_entry_point_stops_on_an_uncarried_shell_key(tmp_path: Path) -
 
     assert stopped.value.code == 1
     assert not output.exists()
+
+
+# Any literal key handed to ``t(`` whose first part is a catalogue root. The drift check above
+# reads a fixed list of key roots, so a key under a root it does not list is never compared; this
+# reads every call, so a word the shell asks for and the window is never served fails here.
+_TRANSLATED_LITERAL = re.compile(r"""\bt\(\s*["']([a-z_]+(?:\.[A-Za-z0-9_]+)+)["']""")
+
+
+def _unserved_literal_calls(source: Path, served: frozenset[str]) -> dict[str, list[str]]:
+    """Return each literal ``t("...")`` key the shell names that the window is not served."""
+    unserved: dict[str, list[str]] = {}
+    for pattern in ("*.ts", "*.tsx"):
+        for path in sorted(source.rglob(pattern)):
+            relative = path.relative_to(source)
+            if "generated" in relative.parts:
+                continue
+            for key in _TRANSLATED_LITERAL.findall(path.read_text(encoding="utf-8")):
+                if key not in served:
+                    unserved.setdefault(key, []).append(relative.as_posix())
+    return dict(sorted(unserved.items()))
+
+
+def _served_keys() -> frozenset[str]:
+    """Return every key the generated window catalogue carries, families expanded."""
+    expanded = frozenset(
+        f"{prefix}{member}" for prefix, members in DESKTOP_CHROME_FAMILIES.items() for member in members
+    )
+    return (
+        DESKTOP_CHROME_KEYS
+        | expanded
+        | desktop_chrome.DESKTOP_NAVIGATION_LABEL_KEYS
+        | desktop_chrome.DESKTOP_NAVIGATION_KEYWORD_KEYS
+    )
+
+
+def test_every_literal_key_the_shell_translates_is_served_to_the_window() -> None:
+    assert _unserved_literal_calls(_FRONTEND_SOURCE, _served_keys()) == {}, (
+        "the shell asks for words the generated window catalogue does not carry, so the window "
+        "would show the key itself; declare each key under dev/locales/desktop_*_keys.py"
+    )
+
+
+def test_the_literal_key_scan_catches_a_key_under_an_unlisted_root(tmp_path: Path) -> None:
+    source = tmp_path / "src"
+    (source / "generated").mkdir(parents=True)
+    (source / "generated" / "ignored.ts").write_text('t("other.root.generated");\n', encoding="utf-8")
+    (source / "Dialog.tsx").write_text(
+        't("desktop.served.word"); t(\n  "application.modelo.lifecycle.file_confirm_title"\n);\n', encoding="utf-8"
+    )
+
+    assert _unserved_literal_calls(source, frozenset({"desktop.served.word"})) == {
+        "application.modelo.lifecycle.file_confirm_title": ["Dialog.tsx"]
+    }
