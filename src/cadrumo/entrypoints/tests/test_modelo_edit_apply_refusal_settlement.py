@@ -3,8 +3,9 @@
 Each scenario seeds a real calculated revision, drives the registered
 ``modelo.edit.apply`` operation through the composed services, and checks the
 public projection an operator sees: a REFUSED terminal under the refusal
-family's registered code, no effect, a localized explanation, and catalogues
-left exactly as they were.
+family's registered code, no effect, the error detail a frontend reads with
+the sentence served for it and none of the values the filer typed, and
+catalogues left exactly as they were.
 """
 
 from __future__ import annotations
@@ -32,6 +33,11 @@ from ...application.modelo.edit_models import (
 )
 from ...application.modelo.edit_operator_input import ModeloEditOperatorInputV2
 from ...application.modelo.edit_services import writable_scalar_entry
+from ...application.operations.error_detail import OperationErrorDetailV1, operation_error_detail_schema
+from ...application.operations.frontend_requests import (
+    OperationResultProjectionRequestV1,
+    OperationResultProjectionSuccessV1,
+)
 from ...core.casilla_id import validated_casilla_id
 from ...core.errors.error_codes import get_registered_error_code_by_code
 from ...core.external_constants import OutputLanguage
@@ -126,12 +132,14 @@ def test_a_refused_edit_settles_refused_with_its_family_code_and_writes_nothing(
     """The operator sees a localized refusal naming the family, and no catalogue changed."""
     with conformance_operation_runtime(tmp_path / "runtime", cleanup=OperationRuntimeCloseWitness()) as (
         driver,
-        _registry,
+        registry,
         profile_id,
     ):
         work_unit_id, wire = seeded_modelo_edit_submission(profile_id, operation=operation)
         assert isinstance(wire, ModeloEditApplySubmissionV1)
-        refused = ModeloEditApplySubmissionV1.from_submission(variant(wire.to_submission()))
+        submission = variant(wire.to_submission())
+        typed = {str(intent.value) for intent in submission.scalar_intents if intent.value is not None}
+        refused = ModeloEditApplySubmissionV1.from_submission(submission)
         payload = ModeloEditOperatorInputV2(submission=refused, output_language=OutputLanguage.EN)
         catalogues_before = _catalogue_digests()
 
@@ -139,6 +147,18 @@ def test_a_refused_edit_settles_refused_with_its_family_code_and_writes_nothing(
             driver.run(definition_id=_EDIT_APPLY, subject_ref=work_unit_id, payload=payload)
         )
         catalogues_after = _catalogue_digests()
+        contract = registry.lookup_public_contract(_EDIT_APPLY)
+        resolved = asyncio.run(
+            driver.services.result.resolve(
+                OperationResultProjectionRequestV1(
+                    operation_id=observed.projection.operation_id,
+                    terminal_revision=observed.projection.revision,
+                    definition_contract_digest=contract.definition_contract_digest,
+                    result_schema=operation_error_detail_schema(),
+                ),
+                OperationErrorDetailV1,
+            )
+        )
 
     projection = observed.projection
     assert projection.lifecycle is OperationLifecycle.TERMINAL
@@ -148,6 +168,17 @@ def test_a_refused_edit_settles_refused_with_its_family_code_and_writes_nothing(
     assert projection.result_ref is None
     assert projection.diagnostic_ref is None
     assert catalogues_after == catalogues_before
+
+    # The window shows the sentence the refusal was served with; the detail
+    # holding it carries none of the amounts the filer typed.
+    assert isinstance(resolved, OperationResultProjectionSuccessV1), resolved
+    detail = resolved.projection
+    assert isinstance(detail, OperationErrorDetailV1)
+    assert detail.error_code == expected_code
+    assert detail.refusal_words is not None and detail.refusal_words.strip()
+    assert typed == {"100.00"}
+    served = detail.model_dump_json()
+    assert all(value not in served and value.replace(".", ",") not in served for value in typed)
 
     registered = get_registered_error_code_by_code(expected_code)
     # A settled refusal persists only its code, so a surface can explain it

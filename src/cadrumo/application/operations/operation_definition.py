@@ -75,7 +75,10 @@ class OperationDefinition(BaseModel):
     #: Whether a refused or failed executor's bounded public error detail is
     #: recorded for its frontend. Opt-in: an operation whose refusals may
     #: quote what the operator typed -- a mistyped secret, say -- keeps the
-    #: registered code alone, as every operation did before.
+    #: registered code alone, as every operation did before. A definition
+    #: taking a typed financial operand keeps a detail only for a registered
+    #: refusal settled with no effect, which its executor words without the
+    #: operator's values.
     public_error_detail: bool = False
 
     @field_validator("phase_codes")
@@ -159,9 +162,8 @@ class OperationDefinition(BaseModel):
             or self.capabilities.request_storage is not OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL
             or OperationEffect.NONE not in self.capabilities.permitted_effects
             or OperationEffect.UNKNOWN not in self.capabilities.permitted_effects
-            or self.public_error_detail
         ):
-            raise ValueError("typed financial custody requires amount-free recorded requests and bounded refusals")
+            raise ValueError("typed financial custody requires amount-free recorded requests")
 
 
 # The enum lives in the registry's central contract module. Resolving it here

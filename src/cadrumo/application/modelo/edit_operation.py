@@ -228,7 +228,8 @@ def build_modelo_edit_apply_definition(
         ),
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
         transient_financial_operand=modelo_edit_financial_operand(receipt_repository_factory),
-        public_error_detail=False,
+        # Every refusal is built value-free by modelo_edit_refusal_error.
+        public_error_detail=True,
     )
 
 
