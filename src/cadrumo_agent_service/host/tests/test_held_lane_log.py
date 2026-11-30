@@ -152,7 +152,10 @@ def test_a_sleeping_server_s_lane_refused_for_another_cause_is_logged_held_at_in
     service = _serving(tmp_path, monkeypatch, "binary_out_of_proof_range")
     with caplog.at_level(logging.INFO):
         service.admin("catalog", local_ai=_DORMANT)
-        # A read without the manager's facts relays the lane unknown, and keeps the facts last sent.
+        # A read without the manager's facts relays the lane unknown (no reading, not a change), keeps the
+        # facts last sent, and logs nothing, so alternating reads do not repeat the record.
+        service.admin("catalog")
+        service.admin("catalog", local_ai=_DORMANT)
         service.admin("catalog")
 
     records = [
@@ -164,8 +167,6 @@ def test_a_sleeping_server_s_lane_refused_for_another_cause_is_logged_held_at_in
         "agent picker lane held provider=llamacpp transport=api configured=available transport_health=available "
         "authentication=not_applicable catalog=available admission=not_admitted catalog_state=None "
         "reasons=binary_version_unavailable; binary_out_of_proof_range",
-        "agent picker lane held provider=llamacpp transport=api configured=available transport_health=unknown "
-        "authentication=not_applicable catalog=available admission=not_admitted catalog_state=None reasons=",
     ]
     assert {record.levelno for record in records} == {logging.INFO}
     assert service._local_ai.facts() == _DORMANT
