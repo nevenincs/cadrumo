@@ -36,6 +36,7 @@ from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.transactions.tipo_actividad_partitions import agrarian_instalment_activity_codes
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact
 from ...actividad_asset.history import ActivityAssetHistory
 from ...actividad_asset.tests.register_support import MemoryRepository
@@ -399,6 +400,32 @@ def test_a_year_with_no_activity_needs_no_criterion(operation: PinnedAuthorityOp
     resolution = resolve(operation, (), year=LATER)
     assert resolution.binding_values[INCOME_0171] == ZERO
     assert not unresolved_bindings(resolution)
+
+
+M130_AGRARIAN_BINDINGS = frozenset({"modelo-130-volumen-ingresos-agrario", "modelo-130-retenciones-agrarias"})
+
+
+def test_an_unset_criterion_leaves_the_agrarian_quarter_alone_with_no_agrarian_row(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Box 08 admits only rows of an agrarian activity, so a professional's receipt has nothing to place there."""
+    row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 7, 20))
+    resolution = resolve(operation, (), rows=(row,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
+    flagged = unresolved_bindings(resolution)
+    assert INCOME_M130_01 in flagged
+    assert not M130_AGRARIAN_BINDINGS.intersection(flagged)
+
+
+def test_an_unset_criterion_withholds_the_agrarian_quarter_of_an_agrarian_row(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A receipt tagged with an activity of RIRPF art. 110.1.c reaches box 08, so it needs placing there."""
+    period_end = Period.from_year_and_code(LATER, "3T").end_date
+    agrarian = min(agrarian_instalment_activity_codes(effective_date=period_end, authority=operation))
+    row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 7, 20))
+    tagged = row.model_copy(update={"tipo_actividad": TipoActividad(agrarian)})
+    resolution = resolve(operation, (), rows=(tagged,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
+    assert M130_AGRARIAN_BINDINGS.issubset(unresolved_bindings(resolution))
 
 
 def test_a_ledger_row_with_no_invoice_under_accrual_stays_unresolved(operation: PinnedAuthorityOperation) -> None:

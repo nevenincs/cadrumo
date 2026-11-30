@@ -11,6 +11,10 @@ last year's net activity income above the casilla 13 ceiling, so casilla 13 is z
 * The received invoice has no ledger row, so its expense cannot be placed: the expenses
   before the provision are unknown, and every box worked out from them (02 and the
   provision, 03, 04, 07, 12, 14, 15, 17, 19) has no figure. Box 01 still reads 2.000,00.
+* No imputation criterion is declared: the income cannot be placed in the year, so box
+  01 and the retenciones handed to box 06 are withheld and named. The agrarian boxes 08
+  and 10 admit only rows tagged with an agrarian activity, and there are none, so they
+  are a plain zero with no warning.
 """
 
 from __future__ import annotations
@@ -62,7 +66,10 @@ _PRIOR_CARRIES = {
     "modelo-130-resultados-negativos-anteriores": Decimal("0"),
     "modelo-130-pagos-fraccionados-anteriores": Decimal("0"),
 }
+_INCOME_BINDING = "modelo-130-actividad-economica-ingresos-cumulative"
 _EXPENSE_BINDING = "modelo-130-actividad-economica-gastos-cumulative"
+_WITHHOLDING_BINDING = "modelo-130-actividad-economica-retenciones-cumulative"
+_AGRARIAN_BINDINGS = frozenset({"modelo-130-volumen-ingresos-agrario", "modelo-130-retenciones-agrarias"})
 _EXPENSE_DEPENDENTS = (
     "02",
     "provisiones-gastos-dificil-justificacion",
@@ -227,3 +234,16 @@ def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(tmp_path: 
     unworked = {item.casilla_id for item in quarter.result.unresolved_casillas}
     assert unworked.issuperset(_EXPENSE_DEPENDENTS)
 
+
+def test_an_undeclared_criterion_withholds_income_but_not_the_agrarian_boxes(tmp_path: Path) -> None:
+    quarter = _calculate(tmp_path, criterion=None, expense_row=True)
+
+    flagged = quarter.flagged_bindings()
+    assert flagged[_INCOME_BINDING] == "01"
+    assert flagged[_WITHHOLDING_BINDING] == "06"
+    assert not _AGRARIAN_BINDINGS.intersection(flagged)
+    assert quarter.box("01") is None
+    assert quarter.box("08") == Decimal("0")
+    assert quarter.box("10") == Decimal("0")
+    for casilla_id in ("03", "04", "19"):
+        assert quarter.box(casilla_id) is None, casilla_id
