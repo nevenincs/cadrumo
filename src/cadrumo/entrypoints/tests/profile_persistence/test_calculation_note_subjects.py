@@ -295,3 +295,24 @@ def test_a_row_of_an_earlier_quarter_is_left_out_by_name_and_nothing_reads_as_mi
     assert outside.where == tr("workspace.modelo.issues.where.records", locale=OutputLanguage.ES.value)
     assert not [line for line in notes if line.level is ModeloFormAttention.MISSING and line.box is None]
     assert not [line for line in notes if line.where == _whole_declaration()]
+
+
+def test_a_note_about_one_movement_leads_to_that_movement(
+    secure_objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A Modelo 130 note the expense source raises about the paying movement opens that movement in the Libro."""
+    calculated = _calculated_lines(secure_objects, operation, modelo="130", rows=(_SALE, _PURCHASE))
+    notes = [line for line in calculated.lines if line.from_calculation]
+
+    paying = calculated.movement_by_invoice[_PURCHASE[1]]
+    (about_movement,) = [line for line in notes if line.movement is not None]
+    assert about_movement.movement is not None
+    assert about_movement.movement.transaction_id == paying
+    assert about_movement.movement.words == tr(
+        "application.modelo.projection_words.next_step.open_movement", locale=OutputLanguage.ES.value
+    )
+    assert about_movement.surface is SourceSurface.LEDGER
+    assert about_movement.where == tr("workspace.modelo.issues.where.records", locale=OutputLanguage.ES.value)
+    assert not [line for line in notes if line.where == _whole_declaration()]

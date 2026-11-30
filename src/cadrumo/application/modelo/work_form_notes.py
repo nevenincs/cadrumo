@@ -7,12 +7,17 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .work_form_context import WorkFormContext
 
+import re
 from collections.abc import Iterable, Mapping
-from typing import Final
+from typing import Final, NamedTuple
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome
 from ...core.casilla_id import CasillaId
 from ...core.external_constants import OutputLanguage
+from ...core.identity.hex_ids import InvoiceId
+from ...core.identity.transaction_ids import TransactionId
+from ...domain.calculations.registry.binding_targets import sole_bound_casilla
+from ...domain.calculations.registry.ids import BindingId
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, element_names_of
 from ...domain.modelos.verification_report import ModeloVerificationFinding, ModeloVerificationFindingSeverity
@@ -75,18 +80,40 @@ _FINDINGS_OF_THE_SAME_CAUSE: Final[Mapping[str, frozenset[str]]] = {
 _ATTENTION_ORDER: Final[tuple[ModeloFormAttention, ...]] = tuple(ModeloFormAttention)
 
 
-type NoteSource = tuple[
-    str,
-    str | None,
-    BindingSourceKind | None,
-    CalculationNoteFact | None,
-    BindingValueOutcome | None,
-    tuple[str, OutputLanguage] | None,
-    str | None,
-]
-"""One latest-calculation reason, the box it names, the binding source that raised it, its own facts,
-the outcome its resolver stated for a capped value, the message its resolver worded for the filer
-with the language it is worded in, and the finding key of the source disagreement it states."""
+class NoteSource(NamedTuple):
+    """One latest-calculation reason with everything it says about its subject.
+
+    ``casilla_id`` is the box it names; ``binding_source`` the source that raised
+    it; ``fact`` its own facts; ``outcome`` what its resolver stated for a capped
+    value; ``worded`` the message its resolver worded for the filer with the
+    language it is in; ``finding_key`` the source disagreement it states.
+    ``binding_id`` is the binding it is about when it names no box, and
+    ``source_ref`` the record it is about, such as one invoice or movement.
+    """
+
+    reason: str
+    casilla_id: CasillaId | None
+    binding_source: BindingSourceKind | None = None
+    fact: CalculationNoteFact | None = None
+    outcome: BindingValueOutcome | None = None
+    worded: tuple[str, OutputLanguage] | None = None
+    finding_key: str | None = None
+    binding_id: BindingId | None = None
+    source_ref: str | None = None
+
+
+_RECORD_REF: Final[re.Pattern[str]] = re.compile(r"(invoice|transaction|ledger_transaction):([0-9a-f]{64})")
+"""A source reference naming one invoice or one ledger movement by its identity."""
+
+
+def note_record(source_ref: str | None) -> tuple[InvoiceId | None, TransactionId | None]:
+    """The invoice or the movement a note's source reference names, when it names exactly one."""
+    match = None if source_ref is None else _RECORD_REF.fullmatch(source_ref)
+    if match is None:
+        return None, None
+    kind = str(match.group(1))
+    identity = str(match.group(2))
+    return (identity, None) if kind == "invoice" else (None, identity)
 
 
 def _derived_leading_sources(
@@ -94,12 +121,10 @@ def _derived_leading_sources(
 ) -> tuple[NoteSource, ...]:
     """The reasons derived from the revision's standing, not from a note: they lead every other source."""
     outdated: tuple[NoteSource, ...] = (
-        ((CALCULATION_SCREEN_OUTDATED_REASON, None, None, None, None, None, None),)
-        if screen_outdated and revision is not None
-        else ()
+        (NoteSource(CALCULATION_SCREEN_OUTDATED_REASON, None),) if screen_outdated and revision is not None else ()
     )
     capped: tuple[NoteSource, ...] = (
-        ((FILED_BEFORE_GRADE_CAP_REASON, filed_before_grade_cap, None, None, None, None, None),)
+        (NoteSource(FILED_BEFORE_GRADE_CAP_REASON, filed_before_grade_cap),)
         if filed_before_grade_cap is not None and revision is not None
         else ()
     )
@@ -113,7 +138,7 @@ def _diagnostic_source(diagnostic: CalculationSourceDiagnostic) -> NoteSource:
         if diagnostic.message_language is None or not diagnostic.message
         else (diagnostic.message, diagnostic.message_language)
     )
-    return (
+    return NoteSource(
         diagnostic.reason,
         diagnostic.casilla_id,
         durable_binding_source(diagnostic),
@@ -121,6 +146,8 @@ def _diagnostic_source(diagnostic: CalculationSourceDiagnostic) -> NoteSource:
         diagnostic.value_outcome,
         worded,
         None if diagnostic.disagreement is None else diagnostic.disagreement.finding_key,
+        binding_id=diagnostic.binding_id,
+        source_ref=diagnostic.source_ref,
     )
 
 
@@ -148,7 +175,7 @@ def collect_note_sources(
     # A persisted note keeps the outcome its resolver stated, so a proven zero still reads as one. Its stored
     # message is a technical account in no language of the filer's, so the note is worded by its reason alone.
     return stale + tuple(
-        (
+        NoteSource(
             issue.reason,
             issue.casilla_id,
             issue.binding_source,
@@ -156,6 +183,7 @@ def collect_note_sources(
             issue.value_outcome,
             None,
             None if issue.disagreement is None else issue.disagreement.finding_key,
+            source_ref=issue.source_ref,
         )
         for issue in revision.source_issues
     )
@@ -198,12 +226,21 @@ def note_recovery(
     return None if verdict is None else PreconditionVerdictSnapshot.from_verdict(verdict, language)
 
 
+def _note_casilla(source: NoteSource, context: WorkFormContext) -> CasillaId | None:
+    """The box a note is about: the one it names, else the one box its binding fills in this revision."""
+    if source.casilla_id is not None or source.binding_id is None:
+        return source.casilla_id
+    return sole_bound_casilla(context.snapshot.revision, source.binding_id)
+
+
 def _projected_note(
     source: NoteSource, message: str | None, context: WorkFormContext, boxes: dict[CasillaId, str | None]
 ) -> ModeloFormCalculationNote:
     """One note source on the filer's scale, with the box it prints in and whether it withholds filing."""
-    reason, casilla_id, binding_source, fact, outcome, _worded, finding_key = source
+    reason, _casilla_id, binding_source, fact, outcome, _worded, finding_key, _binding_id, source_ref = source
+    casilla_id = _note_casilla(source, context)
     box = None if casilla_id is None else boxes.get(casilla_id)
+    invoice_id, transaction_id = note_record(source_ref)
     return ModeloFormCalculationNote(
         reason=reason,
         attention=note_attention(reason, box=box, outcome=outcome, accepted=context.resolutions.covers(finding_key)),
@@ -218,6 +255,9 @@ def _projected_note(
         element_names=element_names_of(fact, context.element_names),
         message=message,
         recovery=note_recovery(reason, fact, context.language),
+        binding_source=binding_source,
+        invoice_id=invoice_id,
+        transaction_id=transaction_id,
     )
 
 
@@ -229,7 +269,10 @@ def project_calculation_notes(
     Notes of one reason about one box are one note unless their facts differ: two
     elements with a gap in the same box are two things to read. A note without
     facts is told apart by its message instead, so two different accounts of one
-    reason are both read. A message is carried only in the form's own language.
+    reason are both read. Notes about different records, such as two movements,
+    are told apart by the record, so each leads to its own. A note whose binding
+    fills one box is about that box. A message is carried only in the form's own
+    language.
 
     A reason the check decides on its own evidence waits for the check: once
     the current calculation has been checked, the check's finding of the same
@@ -238,15 +281,17 @@ def project_calculation_notes(
     """
     checked = context.review.verification_outcome is not None
     boxes = _boxes_by_casilla(fields)
-    notes: dict[tuple[str, str | None, tuple[str, ...], str], ModeloFormCalculationNote] = {}
+    notes: dict[tuple[str, str | None, tuple[str, ...], str, str], ModeloFormCalculationNote] = {}
     for source in sources:
-        reason, casilla_id, _binding_source, fact, _outcome, worded, finding_key = source
+        reason, fact, worded, finding_key = source.reason, source.fact, source.worded, source.finding_key
+        casilla_id = _note_casilla(source, context)
         message = _message_in_language(worded, context.language)
         key = (
             reason,
             casilla_id,
             (message or "",) if fact is None else fact.identity(),
             "" if finding_key is None else finding_key,
+            "" if source.source_ref is None else source.source_ref,
         )
         if key in notes or _said_by_a_finding(reason, casilla_id, context.review.findings):
             continue

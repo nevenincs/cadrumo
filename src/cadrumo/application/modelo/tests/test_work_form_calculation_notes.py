@@ -17,8 +17,10 @@ from decimal import Decimal
 
 import pytest
 
+from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import validated_casilla_id
 from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import tr
 from ....core.modelo_work_progress_state import ModeloWorkProgressState
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -39,6 +41,7 @@ from ....domain.modelos.verification_report import (
     VerificationCompletenessStatus,
 )
 from ...aggregation.source_mesh import CalculationSourceDiagnostic
+from ..source_policy import SourceSurface
 from ..work_form import build_modelo_work_form
 from ..work_form_declaration_facts import ModeloFormCalculationNote
 from ..work_form_field_vocabulary import (
@@ -46,6 +49,7 @@ from ..work_form_field_vocabulary import (
     address_key,
 )
 from ..work_form_findings import ModeloFormAttention
+from ..work_form_issue_lines import form_issue_lines
 from ..work_form_models import (
     ModeloFormField,
     ModeloWorkForm,
@@ -161,6 +165,8 @@ def test_a_printed_box_that_could_not_be_worked_out_blocks_filing_and_never_read
         casilla_id=_PRINTED,
         box=_PRINTED,
         withholds_filing=True,
+        # The source that raised it, which owns where the box is put right.
+        binding_source=BindingSourceKind.LEDGER_RENTA_INCOME_AGGREGATION,
     )
     assert form.calculation_notes == (note,)
     assert form.blocking_calculation_notes == (note,)
@@ -426,3 +432,76 @@ def test_retained_bound_casilla_override_is_displayed_even_when_its_source_is_un
     assert any(
         note.casilla_id == "05" and note.attention is ModeloFormAttention.BLOCKS for note in form.calculation_notes
     )
+
+
+_INCOME_BINDING = "modelo-130-actividad-economica-ingresos-cumulative"
+"""The binding that fills printed box 01 of the Modelo 130 revision this module reads."""
+
+
+def test_a_note_about_a_binding_is_about_the_box_that_binding_fills(operation: PinnedAuthorityOperation) -> None:
+    """A diagnostic that names only its binding is placed on the one box the binding fills, never the declaration."""
+    form = _form(
+        operation,
+        diagnostics=(
+            CalculationSourceDiagnostic(
+                reason="source_issue",
+                source_kind="ledger_renta_income_aggregation",
+                binding_id=_INCOME_BINDING,
+                message="the carry has no resolved source filing",
+            ),
+        ),
+    )
+    (note,) = form.calculation_notes
+
+    assert note.casilla_id == _PRINTED
+    assert note.box == _PRINTED
+    (line,) = [line for line in form_issue_lines(form, OutputLanguage.EN) if line.from_calculation]
+    assert line.box == _PRINTED
+
+
+@pytest.mark.parametrize(
+    ("source_ref", "invoice_id", "transaction_id"),
+    [
+        (f"invoice:{'a' * 64}", "a" * 64, None),
+        (f"transaction:{'b' * 64}", None, "b" * 64),
+        (f"ledger_transaction:{'c' * 64}", None, "c" * 64),
+        ("m347-inmueble:situacion-not-recorded", None, None),
+    ],
+)
+def test_a_note_about_one_record_opens_that_record_in_the_ledger(
+    operation: PinnedAuthorityOperation, source_ref: str, invoice_id: str | None, transaction_id: str | None
+) -> None:
+    """A note whose source names one invoice or movement opens it; any other reference opens nothing of its own."""
+    form = _form(
+        operation,
+        diagnostics=(
+            CalculationSourceDiagnostic(
+                reason="source_domain_not_ready",
+                source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
+                source_ref=source_ref,
+                message="expense row carries no taxable base",
+            ),
+        ),
+    )
+    (note,) = form.calculation_notes
+    (line,) = [line for line in form_issue_lines(form, OutputLanguage.EN) if line.from_calculation]
+
+    assert note.invoice_id == invoice_id
+    assert note.transaction_id == transaction_id
+    assert line.invoice_id == invoice_id
+    assert (None if line.movement is None else line.movement.transaction_id) == transaction_id
+    # Raised by a ledger source, so it is put right in the records, not the declaration as a whole.
+    assert line.surface is SourceSurface.LEDGER
+    assert line.where == tr("workspace.modelo.issues.where.records", locale=OutputLanguage.EN.value)
+
+
+def test_a_note_no_area_owns_stays_with_the_declaration(operation: PinnedAuthorityOperation) -> None:
+    """Teeth: a note whose source owns no area and that names no record is still about the whole declaration."""
+    form = _form(
+        operation,
+        diagnostics=(CalculationSourceDiagnostic(reason="source_issue", source_kind="unenrolled", message="x"),),
+    )
+    (line,) = [line for line in form_issue_lines(form, OutputLanguage.EN) if line.from_calculation]
+
+    assert line.surface is None
+    assert line.where == tr("workspace.modelo.issues.where.declaration", locale=OutputLanguage.EN.value)

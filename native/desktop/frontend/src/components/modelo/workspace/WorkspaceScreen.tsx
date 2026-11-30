@@ -949,6 +949,7 @@ function Ready({
             }
             onAnswer={onAnswer}
             onOpenInvoice={onOpenInvoice ?? null}
+            onOpenMovement={onOpenMovement ?? null}
             onAmend={
               !held &&
               envelope.form.form.issues.some(

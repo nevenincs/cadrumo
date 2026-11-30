@@ -336,6 +336,7 @@ function withAssetNotes(
         answer_lead_words: null,
         answer_lead_words_language: null,
         door: null,
+        movement: null,
       })),
     ],
   };
@@ -371,6 +372,7 @@ function withWithholdingLine(
         answer_lead_words: null,
         answer_lead_words_language: null,
         door: null,
+        movement: null,
       },
       ...form.issue_lines,
     ],

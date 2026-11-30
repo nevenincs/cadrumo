@@ -17,11 +17,14 @@ from typing import Final
 
 from pydantic import BaseModel, Field, model_validator
 
+from ...core.aggregation import BindingSourceKind
 from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
+from ...core.identity.hex_ids import InvoiceId
+from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.result_disposition import ResultDisposition
 from ...domain.calculations.registry.ids import BindingId
@@ -70,7 +73,10 @@ class ModeloFormCalculationNote(ModeloFormBase):
     its reason and fact open one, as a refusal verdict carries it: the action
     and its ordered alternatives, each with its served words in the form's
     language and the registered operations it submits. It is left out of the
-    serialized note when the note opens none.
+    serialized note when the note opens none. ``binding_source`` is the source
+    that raised the note, which owns where it is put right when it names no box.
+    ``invoice_id`` and ``transaction_id`` are the one invoice or ledger movement
+    the note is about, when its source names one, for the filer to open.
     """
 
     reason: str = Field(min_length=1, max_length=64)
@@ -84,6 +90,9 @@ class ModeloFormCalculationNote(ModeloFormBase):
     element_names: tuple[tuple[str, str], ...] = ()
     message: str | None = Field(default=None, min_length=1, max_length=CALCULATION_SOURCE_ISSUE_MESSAGE_LIMIT)
     recovery: PreconditionVerdictSnapshot | None = Field(default=None, exclude_if=lambda value: value is None)
+    binding_source: BindingSourceKind | None = None
+    invoice_id: InvoiceId | None = None
+    transaction_id: TransactionId | None = None
 
 
 class ModeloFormAeatData(ModeloFormBase):

@@ -182,6 +182,16 @@ def source_policy(kind: BindingSourceKind) -> SourcePolicyV1:
     return SourcePolicyV1(source_kind=kind, family=family, override_policy=_override_policy(kind), surface=surface)
 
 
+def source_surface(kind: BindingSourceKind) -> SourceSurface:
+    """The area that owns one source kind's data; ``NONE`` when it has none or no family is declared for it.
+
+    A note raised by a source names where it is put right through this; a kind
+    without a declared family owns no area, so the note stays with the declaration.
+    """
+    entry = _FAMILY_AND_SURFACE.get(kind)
+    return SourceSurface.NONE if entry is None else entry[1]
+
+
 __all__ = [
     "SourceFamily",
     "SourceOverridePolicy",
@@ -189,4 +199,5 @@ __all__ = [
     "SourceSurface",
     "UnclassifiedSourceKindError",
     "source_policy",
+    "source_surface",
 ]

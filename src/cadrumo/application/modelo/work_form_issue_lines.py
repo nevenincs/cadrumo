@@ -50,6 +50,7 @@ from ...domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
     VerificationCompletenessStatus,
 )
+from ..operations.next_step import OperationOpenMovementStepV1
 from ..operator_actions.served_actions import served_action_fields
 from .calculation_notes import (
     DERIVED_GATE_REASONS,
@@ -59,9 +60,10 @@ from .calculation_notes import (
     what_locale_key,
     what_to_do_locale_key,
 )
+from .calculation_preparation import open_movement_step
 from .disagreement_words import credit_resolution_lead_words
 from .finding_message_text import finding_message_text
-from .source_policy import SourceSurface
+from .source_policy import SourceSurface, source_surface
 from .withholding_total_reconciliation import WITHHOLDING_TOTAL_MISMATCH_KEY
 from .work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormResolutionAnswer
 from .work_form_facts import ModeloFormFacts
@@ -249,6 +251,9 @@ class ModeloFormIssueLine(BaseModel):
     #: The operator action that resolves this line's finding, such as amending a filed declaration, served
     #: with its words and the operations it submits; ``None`` when no action resolves it.
     door: ModeloFormIssueDoorV1 | None = None
+    #: The ledger movement this line is about, to open in the Libro with the words served for it; ``None``
+    #: when the line names no one movement.
+    movement: OperationOpenMovementStepV1 | None = None
 
 
 class ModeloFormVerdict(BaseModel):
@@ -580,6 +585,7 @@ def _note_line(note: ModeloFormCalculationNote, context: _Context) -> ModeloForm
         # A revision the gate refuses before reading its notes is put right by calculating again.
         recalculates=note.reason in DERIVED_GATE_REASONS,
         invoice_id=_note_invoice(note),
+        movement=_note_movement(note, context),
     )
 
 
@@ -590,11 +596,19 @@ _INVOICE_ROW_SENTENCES: Final = frozenset(
 
 
 def _note_invoice(note: ModeloFormCalculationNote) -> str | None:
-    """The invoice a note opens, where its fact names one."""
+    """The invoice a note opens, where its fact or its source names one."""
     fact = note.fact
     if fact is None or fact.sentence not in _INVOICE_ROW_SENTENCES or len(fact.row_refs) != 1:
-        return None
+        return note.invoice_id
     return fact.row_refs[0]
+
+
+def _note_movement(note: ModeloFormCalculationNote, context: _Context) -> OperationOpenMovementStepV1 | None:
+    """The door to the movement a note is about, worded as every refusal that names a movement words it."""
+    if note.transaction_id is None:
+        return None
+    step = open_movement_step(note.transaction_id)(context.language)
+    return step if isinstance(step, OperationOpenMovementStepV1) else None
 
 
 def _answer_lead(answer: ModeloFormResolutionAnswer, context: _Context) -> str:
@@ -604,11 +618,16 @@ def _answer_lead(answer: ModeloFormResolutionAnswer, context: _Context) -> str:
 
 
 def _note_surface(note: ModeloFormCalculationNote, field: ModeloFormField | None) -> SourceSurface | None:
-    if note.reason in RECORDS_REASONS:
+    """The area a note is put right in: its reason's, its box's source's, else that of the source that raised it."""
+    if note.reason in RECORDS_REASONS or note.invoice_id is not None or note.transaction_id is not None:
         return SourceSurface.LEDGER
     if note.reason in PROFILE_REASONS:
         return SourceSurface.PROFILE
-    return _owning_surface(field)
+    owning = _owning_surface(field)
+    if owning is not None or note.binding_source is None:
+        return owning
+    surface = source_surface(note.binding_source)
+    return None if surface is SourceSurface.NONE else surface
 
 
 def _note_where(note: ModeloFormCalculationNote, field: ModeloFormField | None, context: _Context) -> str | None:
@@ -616,9 +635,11 @@ def _note_where(note: ModeloFormCalculationNote, field: ModeloFormField | None, 
         return _field_words(field)
     if note.box is not None:
         return None
-    if note.reason in RECORDS_REASONS:
+    # A note that names no box is placed where it is put right; only one no area owns is about the whole declaration.
+    surface = _note_surface(note, None)
+    if surface is SourceSurface.LEDGER:
         return context.say(_RECORDS_WHERE_LOCALE_KEY)
-    if note.reason in PROFILE_REASONS:
+    if surface is SourceSurface.PROFILE:
         return context.say(_PROFILE_WHERE_LOCALE_KEY)
     return context.say(_DECLARATION_WHERE_LOCALE_KEY)
 
