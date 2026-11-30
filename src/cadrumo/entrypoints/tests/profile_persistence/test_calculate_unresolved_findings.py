@@ -394,6 +394,16 @@ def test_a_second_quarter_with_no_first_quarter_offers_to_create_it(
     step = refused.operation_next_step(_WORDS)
     assert step is not None
     assert step.model_dump()["period_code"] == "1T"
+    # The figure the 1T return would carry can be stated on this declaration
+    # instead; the refusal offers that after creating the 1T.
+    verdict = refused.terminal_precondition_verdict
+    assert isinstance(verdict, PreconditionVerdict)
+    (stated,) = verdict.alternative_actions
+    assert stated.action.action_id == "operator.modelo.work.attest_prior_value"
+    assert stated.missing_argument_names == ("value",)
+    bound = {item.argument_name: item.value for item in stated.argument_bindings}
+    assert bound["binding_id"] == refused.binding_id
+    assert (bound["modelo"], bound["period"], bound["year"]) == ("130", "2T", year)
 
 
 def test_a_first_quarter_with_no_calculation_is_the_one_to_calculate(
@@ -483,10 +493,24 @@ def test_an_existing_earlier_declaration_is_moved_on_by_the_work_its_standing_ca
         )
 
     refused = prior_period_unfiled(missing, work_unit=second_quarter, snapshot=snapshot, source_needs=standing_of)
+    stated = prior_period_unfiled(
+        missing, work_unit=second_quarter, snapshot=snapshot, source_needs=standing_of, stated_figure=True
+    )
 
-    assert asked == [(("130", first_quarter.period),)]
+    assert asked == [(("130", first_quarter.period),)] * 2
     assert refused is not None
     assert _door(refused) == (action_id, {"work_unit_id": first_quarter.work_unit_id})
+    unstated_verdict = refused.terminal_precondition_verdict
+    assert isinstance(unstated_verdict, PreconditionVerdict)
+    assert unstated_verdict.alternative_actions == ()
+    # Where the figure may be stated, the same door comes first and the statement after it.
+    assert stated is not None
+    assert _door(stated) == (action_id, {"work_unit_id": first_quarter.work_unit_id})
+    stated_verdict = stated.terminal_precondition_verdict
+    assert isinstance(stated_verdict, PreconditionVerdict)
+    assert [alternative.action.action_id for alternative in stated_verdict.alternative_actions] == [
+        "operator.modelo.work.attest_prior_value"
+    ]
 
 
 def test_a_second_quarter_carries_the_filed_first_quarter_payment_into_box_05(

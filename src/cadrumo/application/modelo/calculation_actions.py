@@ -882,7 +882,8 @@ def _refused_missing_input(
     A carry the filer can state holds nothing is refused as that open statement,
     naming every carry of its family the sources left open. A carry from an
     earlier period of this ejercicio waits on that period's filed return, which
-    the refusal opens or offers to create. A profile fact the declaration does
+    the refusal opens or offers to create, and offers stating the earlier
+    return's figure where the filer may. A profile fact the declaration does
     not take is stated in the profile, whose door the refusal serves. Any other
     missing input is the operator's to supply, so the refusal names it and
     serves the door to it.
@@ -897,18 +898,27 @@ def _refused_missing_input(
     )
     if unstated is not None:
         return unstated
+    overridable = _override_admitted(missing, work_unit=work_unit, snapshot=snapshot, ports=ports)
+    attestable = overridable and missing.binding_id in attestable_carry_binding_ids(
+        snapshot,
+        operation=ports.operation,
+        observation_repository=ports.observation_repository,
+        filing_catalogue=ports.filing_repository.load(),
+        work_catalogue=ports.work_unit_repository.load(),
+        set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, current_values),
+    )
     unfiled = prior_period_unfiled(
         missing,
         work_unit=work_unit,
         snapshot=snapshot,
         source_needs=lambda periods: calculation_source_period_needs(work_unit, periods, ports=ports),
+        stated_figure=attestable,
     )
     if unfiled is not None:
         return unfiled
     unstated_row_fact = _household_row_fact_refusal(missing, work_unit=work_unit, snapshot=snapshot, ports=ports)
     if unstated_row_fact is not None:
         return unstated_row_fact
-    overridable = _override_admitted(missing, work_unit=work_unit, snapshot=snapshot, ports=ports)
     # A profile fact the operator may not state on the declaration is stated in the profile.
     unstated_profile_fact = (
         None
@@ -925,15 +935,7 @@ def _refused_missing_input(
         snapshot=snapshot,
         boxes=boxes,
         overridable=overridable,
-        attestable=missing.binding_id
-        in attestable_carry_binding_ids(
-            snapshot,
-            operation=ports.operation,
-            observation_repository=ports.observation_repository,
-            filing_catalogue=ports.filing_repository.load(),
-            work_catalogue=ports.work_unit_repository.load(),
-            set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, current_values),
-        ),
+        attestable=attestable,
     )
 
 
