@@ -45,6 +45,7 @@ from .calculation_source_staging import (
     add_unhandled_source_diagnostics,
     resolve_prorrata_regularizacion_sources,
     stage_prorrata_definitive_percentage,
+    withhold_unresolved_binding_values,
 )
 from .imputation_filings import imputation_filings_from_repositories
 from .m303_regimen_simplificado_scope import (
@@ -225,9 +226,13 @@ def resolve_bucket_source_mesh(
 def _with_closing_diagnostics(
     snapshot: RegistrySnapshot, source_resolution: CalculationSourceResolution, *, operation: PinnedAuthorityOperation
 ) -> CalculationSourceResolution:
-    """Add the diagnostics of unhandled bindings, terminal origins, expected gaps and advisory values."""
+    """Add the diagnostics of unhandled bindings, terminal origins, expected gaps and advisory values.
+
+    A binding reported unresolved loses its value here, before the expected-gap sweep, so no formula reads it.
+    """
     source_resolution = add_unhandled_source_diagnostics(snapshot.revision, source_resolution)
     source_resolution = add_terminal_origin_diagnostics(snapshot.revision, source_resolution)
+    source_resolution = withhold_unresolved_binding_values(source_resolution)
     source_resolution = add_expected_missing_binding_diagnostics(snapshot.revision, source_resolution)
     return add_advisory_binding_value_diagnostics(snapshot, source_resolution, operation=operation)
 

@@ -258,6 +258,20 @@ def _seed_taxpayer_profile() -> None:
                     UserProfileFact(path="renta_family.minor_children_in_unit", value=False),
                     UserProfileFact(path="renta_family.descendientes_count", value=Decimal("0")),
                     UserProfileFact(path="renta_family.descendants_eu_eea_deduction", value=False),
+                    # The ejercicio's income is placed by its declared criterion (RIRPF art. 7);
+                    # without one the activity boxes are withheld rather than read.
+                    UserProfileFact(
+                        path="irpf.activity_income_imputation_criterion",
+                        value="devengo",
+                        valid_from=date(_YEAR, 1, 1),
+                        valid_to=date(_YEAR, 12, 31),
+                    ),
+                    UserProfileFact(
+                        path="irpf.codigo_comercio_accounting",
+                        value=False,
+                        valid_from=date(_YEAR, 1, 1),
+                        valid_to=date(_YEAR, 12, 31),
+                    ),
                 )
             ),
             created_at=_T0,

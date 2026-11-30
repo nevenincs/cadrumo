@@ -599,7 +599,6 @@ class LedgerRentaIncomeAggregationSourceResolver:
         # its figure out. An excluded row and a row that suffered nothing both
         # contribute nothing, so the difference has to travel beside the value.
         derivation = ledger_renta_withholding_derivation_partition(context.revision, aggregation.observations)
-        bound_inputs = _m130_retenciones_backend_inputs(context, binding_values)
         source_transaction_ids = sorted_ids(aggregation.observations, lambda observation: observation.transaction_id)
         diagnostics = (
             self._ledger_screening_diagnostics(context, aggregation, criteria, applicability)
@@ -630,6 +629,14 @@ class LedgerRentaIncomeAggregationSourceResolver:
         )
         value_outcomes = _resolved_income_value_outcomes(
             context, aggregation, binding_values, invoices=self._ports.invoice_reader.load(), criteria=criteria
+        )
+        diagnostics = _named_routed_withholding_box(context, diagnostics)
+        # A binding reported unresolved hands nothing on, the casilla 06 handoff included:
+        # the calculation withholds its value, so the box it is routed to must not hold it.
+        withheld = {item.binding_id for item in diagnostics if item.reason == "unresolved_binding"}
+        bound_inputs = _m130_retenciones_backend_inputs(
+            context,
+            {binding_id: value for binding_id, value in binding_values.items() if binding_id not in withheld},
         )
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
@@ -1047,6 +1054,27 @@ def _ungrounded_income_diagnostics(
             resolver_id=resolver_id,
             message=preamble + fitted_diagnostic_id_list(sampled, budget=DIAGNOSTIC_MESSAGE_MAX_LENGTH - len(preamble)),
         ),
+    )
+
+
+def _named_routed_withholding_box(
+    context: CalculationSourceContext, diagnostics: tuple[CalculationSourceDiagnostic, ...]
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name casilla 06 on a withheld retención binding that the calculation hands to that box.
+
+    No casilla binds the routed binding, so its diagnostic would otherwise name no box and
+    the box it feeds would carry no warning while its figure is withheld.
+    """
+    route = resolve_m130_retenciones_route(effective_date=context.period.end_date, authority=context.operation)
+    if context.modelo != route.modelo_id:
+        return diagnostics
+    return tuple(
+        diagnostic.model_copy(update={"casilla_id": route.output_casilla})
+        if diagnostic.reason == "unresolved_binding"
+        and diagnostic.binding_id == route.binding_id
+        and diagnostic.casilla_id is None
+        else diagnostic
+        for diagnostic in diagnostics
     )
 
 
