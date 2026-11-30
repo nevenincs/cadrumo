@@ -52,6 +52,18 @@ HEADING_RE = re.compile(
 )
 
 
+INLINE_HEADING_RE = re.compile(
+    rf"^\s*(?P<label>(?P<supplier>{SUPPLIER_HEADING})|(?P<customer>{CUSTOMER_HEADING}))\s+(?=\S)",
+)
+"""A party heading word opening a line that goes on to name the party, with no colon after the word.
+
+Admitted as a heading only where the same line also prints a tax identifier and
+no other heading word, so "Proveedor Ejemplo SA NIF A12345674" assigns its
+identifier and name to the supplier while two party columns on one line stay
+unread.
+"""
+
+
 TAX_LABEL = (
     r"n\.?\s?i\.?\s?f\.?[- ]iva|nif[- ]iva|vat (?:reg(?:istration)?\.? )?(?:no\.?|number|id)|vat|"
     r"tax id|c\.?\s?i\.?\s?f\.?|n\.?\s?i\.?\s?f\.?|n\.?\s?i\.?\s?e\.?|d\.?\s?n\.?\s?i\.?"

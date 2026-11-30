@@ -825,6 +825,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
         : {}),
       advisory_count: 0,
       advisories: [],
+      unread_fields: [],
     };
   }
   function reviewList(request: JsonObject): JsonObject {

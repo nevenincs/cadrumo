@@ -249,8 +249,10 @@ def test_a_queue_with_nothing_to_review_has_no_precondition_to_state(
 def test_a_profile_with_a_postcode_confirms_and_its_queue_states_no_precondition(
     runtime: OperationRuntime, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _store_draft(runtime, operation, _FACTURAE)
-    assert _queue(runtime).confirm_precondition is None
+    stored = _store_draft(runtime, operation, _FACTURAE, declared_kind=InvoiceKind.RECEIVED)
+    queue = _queue(runtime)
+    assert queue.confirm_precondition is None
+    assert [row.unread_fields for row in queue.rows] == [()]
 
     settled = _confirm(runtime, stored)
 

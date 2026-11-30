@@ -15,7 +15,7 @@ import {
 } from "../../../shared/dateFormats";
 import { formatAmount, formatPercent } from "../../../shared/numbers";
 import { fileName, recordValue } from "../documents/documentsModel";
-import { reasonLabel } from "../documents/documentWords";
+import { reasonLabel, unreadFieldsText } from "../documents/documentWords";
 import {
   absent,
   stored,
@@ -107,6 +107,7 @@ function readingGroup(input: DocumentOverviewInput): OverviewGroup {
       ],
     };
   const row = reading.row;
+  const unread = unreadFieldsText(t, row.unread_fields);
   return {
     id: "reading",
     heading,
@@ -138,12 +139,14 @@ function readingGroup(input: DocumentOverviewInput): OverviewGroup {
             ]
         : reading.precondition
           ? [{ text: reading.precondition, tone: "warning" as const }]
-          : [
-              {
-                text: t("desktop.ledger.documents.ready_to_confirm"),
-                tone: "neutral" as const,
-              },
-            ],
+          : unread
+            ? [{ text: unread, tone: "warning" as const }]
+            : [
+                {
+                  text: t("desktop.ledger.documents.ready_to_confirm"),
+                  tone: "neutral" as const,
+                },
+              ],
   };
 }
 
@@ -171,7 +174,11 @@ function chipsOf(input: DocumentOverviewInput): OverviewChip[] {
         : {
             id: "reading",
             text: t("desktop.ledger.documents.in_review"),
-            tone: reading.precondition ? "warning" : "neutral",
+            tone:
+              reading.precondition ||
+              unreadFieldsText(t, reading.row.unread_fields)
+                ? "warning"
+                : "neutral",
           },
     );
   return chips;

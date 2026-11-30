@@ -49,6 +49,7 @@ const row: EvidenceReviewQueueRowProjection = {
   reason_words_language: null,
   advisory_count: 0,
   advisories: [],
+  unread_fields: [],
 };
 const STATED = "The profile does not state the postcode of its fiscal address.";
 
@@ -105,4 +106,23 @@ test("a reading's own findings are said as they are, whatever the profile lacks"
     "The total does not close.",
   ]);
   expect(JSON.stringify(model)).not.toContain(STATED);
+});
+
+test("a reading with no finding is not ready while it leaves fields a confirmation needs unread", () => {
+  const model = reading({
+    row: { ...row, unread_fields: ["supplier_tax_id", "invoice_number"] },
+  });
+  const [note] = notesOf(model);
+  expect(note?.tone).toBe("warning");
+  expect(note?.text).toContain(label("desktop.ledger.documents.not_read"));
+  expect(note?.text).toContain(
+    label("desktop.ledger.documents.field.supplier_tax_id"),
+  );
+  expect(note?.text).toContain(
+    label("desktop.ledger.documents.field.invoice_number"),
+  );
+  expect(JSON.stringify(model)).not.toContain(
+    label("desktop.ledger.documents.ready_to_confirm"),
+  );
+  expect(chipOf(model)?.tone).toBe("warning");
 });

@@ -23,6 +23,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.iva.identification import nif_iva_issuing_country
 from ...domain.iva.regime_legend import resolve_regime_legends
+from ...domain.iva.schema import InvoiceKind
 from ..operations.error_detail import served_words_language
 from ..operations.models import OperationRequest
 from ..operations.owner import OperationExecutorContext
@@ -35,6 +36,7 @@ from .confirmation_record import load_confirmation_records
 from .confirmation_record_repository import bind_confirmation_record_repository_factory
 from .consent_withdrawal import survey_cloud_consent
 from .country_vocabulary_advisory import CountryVocabularyAdvisory, country_vocabulary_advisory
+from .evidence_draft import unread_confirm_fields
 from .evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
@@ -319,7 +321,17 @@ def _review_row(
         reason_words_language=served[0][1] if served else None,
         advisory_count=len(advisories),
         advisories=advisories,
+        unread_fields=unread_confirm_fields(
+            stored.draft,
+            kind=_agreed_review_kind(declared_kind=stored.declared_kind, suggested_kind=stored.draft.suggested_kind),
+        ),
     )
+
+
+def _agreed_review_kind(*, declared_kind: InvoiceKind | None, suggested_kind: InvoiceKind | None) -> InvoiceKind | None:
+    """The side a review opens on: the one the import and the reading agree on, else none."""
+    direction = EvidenceReviewDirectionProjection.of(declared_kind=declared_kind, suggested_kind=suggested_kind)
+    return None if direction is None else direction.preselected_kind
 
 
 def _stored_review_view_draft(

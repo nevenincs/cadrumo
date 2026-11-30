@@ -26,7 +26,7 @@ import {
 } from "./DocumentPanels";
 import { DraftReview } from "./DraftReview";
 import { fileName, referenceOf } from "./documentsModel";
-import { reasonLabel } from "./documentWords";
+import { reasonLabel, unreadFieldsText } from "./documentWords";
 import { EvidenceRecords } from "./EvidenceRecords";
 import { ServedStep } from "./ServedStep";
 import { useLedgerRead } from "./useLedgerRead";
@@ -299,6 +299,9 @@ export function DocumentsSection({
               {waiting.map((row) => {
                 const name = nameOf(row.evidence_reference);
                 const confirmedHere = done.has(row.evidence_reference);
+                // A row the backend says leaves fields a confirm needs unread
+                // is not ready, whatever its findings.
+                const unread = unreadFieldsText(t, row.unread_fields);
                 const state = confirmedHere ? (
                   <span className="inline-flex items-center gap-1">
                     <Icon name="check" size="xs" className="text-success" />
@@ -320,14 +323,14 @@ export function DocumentsSection({
                     <Icon name="alert" size="xs" />
                     {row.blocking_count}
                   </Badge>
-                ) : precondition !== null ? (
+                ) : precondition !== null || unread !== null ? (
                   <span
                     className="inline-flex items-center gap-1 text-warning"
-                    title={precondition.words}
+                    title={precondition?.words ?? unread ?? undefined}
                   >
                     <Icon name="alert" size="xs" />
                     <span className={listOpen ? undefined : "sr-only"}>
-                      {precondition.words}
+                      {precondition?.words ?? unread}
                     </span>
                   </span>
                 ) : listOpen ? (

@@ -31,7 +31,15 @@ export function Provenance({
   edited: boolean;
   question: Question | null;
 }) {
-  const found = edited ? null : provenanceOf(draft, field);
+  // A field left empty whose check found nothing on the page was not read,
+  // whichever reader looked for it: its origin names who looked, not a value.
+  const looked = edited ? null : provenanceOf(draft, field);
+  const found =
+    looked !== null &&
+    looked.grounding === "unanchored" &&
+    readValue(draft, field) === null
+      ? null
+      : looked;
   const [glyph, words] = edited
     ? [
         <Icon key="edited" name="edit" size="xs" />,

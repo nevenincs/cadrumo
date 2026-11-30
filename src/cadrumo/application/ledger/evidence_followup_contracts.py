@@ -29,6 +29,7 @@ from ..operations.next_step import OperationNextStepV1
 from .attachment_review import AttachmentReviewItem
 from .confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, ConsentWithdrawalSurvey
+from .evidence_draft import UnreadConfirmField
 from .evidence_followup_types import EvidenceFollowupReference, EvidenceFollowupText
 from .evidence_review_advisories import (
     CountryVocabularyAdvisoryProjection,
@@ -291,6 +292,9 @@ class EvidenceReviewQueueRowProjection(BaseModel):
     reason_words_language: OutputLanguage | None = None
     advisory_count: NonNegativeInt
     advisories: Annotated[tuple[ReviewAdvisoryKind, ...], Field(max_length=16)] = ()
+    #: The fields a confirm needs that the reading left empty, for the side the review opens on.
+    #: A row is ready to confirm only when it names none and has no blocker.
+    unread_fields: Annotated[tuple[UnreadConfirmField, ...], Field(max_length=16)] = ()
 
     @field_validator("drafted_at")
     @classmethod
@@ -302,7 +306,11 @@ class EvidenceReviewQueueRowProjection(BaseModel):
     def _correlate_counts_and_unique_summaries(self) -> EvidenceReviewQueueRowProjection:
         if self.advisory_count != len(self.advisories):
             raise ValueError("review queue advisory count does not match its kinds")
-        if len(set(self.reasons)) != len(self.reasons) or len(set(self.advisories)) != len(self.advisories):
+        if (
+            len(set(self.reasons)) != len(self.reasons)
+            or len(set(self.advisories)) != len(self.advisories)
+            or len(set(self.unread_fields)) != len(self.unread_fields)
+        ):
             raise ValueError("review queue row repeats a kind")
         if self.blocking_count < len(self.reasons):
             raise ValueError("review queue blocker summary exceeds its blocker count")

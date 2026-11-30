@@ -105,18 +105,39 @@ def _collect_party_heading(
     following: str | None,
 ) -> re.Match[str] | None:
     heading = vocabulary.HEADING_RE.match(folded)
+    inline = False
     if heading is None:
-        return None
+        heading = _inline_party_heading(folded)
+        if heading is None:
+            return None
+        inline = True
     context.party = InvoiceLabelParty.SUPPLIER if heading.group("supplier") else InvoiceLabelParty.CUSTOMER
     context.party_heading = line[heading.start("label") : heading.end("label")]
     context.headings_seen.add(context.party)
     rest = line[heading.end() :]
     first_tax = vocabulary.TAX_ID_RE.search(fold_invoice_text(rest))
     name = (rest[: first_tax.start()] if first_tax else rest).strip(" ,;-|")
-    if not name and following is not None and is_invoice_name_line(following):
+    if not name and not inline and following is not None and is_invoice_name_line(following):
         name = following.strip()
     if name:
         collected.add_value(f"{context.party.value}_name", name, name)
+    return heading
+
+
+def _inline_party_heading(folded: str) -> re.Match[str] | None:
+    """Return a colon-free party heading that names its party and identifier on one line.
+
+    The identifier must be the line's own, so the heading word is the only
+    party word printed before it and no second heading word follows it: one
+    word, one party, one identifier, never two columns read by position.
+    """
+    heading = vocabulary.INLINE_HEADING_RE.match(folded)
+    if heading is None:
+        return None
+    rest = folded[heading.end() :]
+    tax = vocabulary.TAX_ID_RE.search(rest)
+    if tax is None or vocabulary.HEADING_WORD_RE.search(rest):
+        return None
     return heading
 
 
