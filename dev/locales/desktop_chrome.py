@@ -63,6 +63,7 @@ from .desktop_ledger_catalogue_keys import DESKTOP_LEDGER_CATALOGUE_KEYS
 from .desktop_ledger_document_keys import DESKTOP_LEDGER_DOCUMENT_KEYS
 from .desktop_ledger_workflow_keys import DESKTOP_LEDGER_WORKFLOW_KEYS
 from .desktop_modelo_choice_keys import MODELO_CHOICE_FAMILIES, MODELO_CHOICE_KEYS
+from .desktop_modelo_lifecycle_keys import DESKTOP_MODELO_LIFECYCLE_KEYS
 from .desktop_operations_keys import DESKTOP_OPERATIONS_FAMILIES, DESKTOP_OPERATIONS_KEYS
 from .desktop_reference_keys import DESKTOP_REFERENCE_KEYS
 from .desktop_withholding_keys import DESKTOP_WITHHOLDING_KEYS
@@ -896,6 +897,7 @@ DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | INVENTORY_EFFECT_KEYS
     | ENTRY_OPTION_KEYS
     | ENTRY_TOKEN_WORD_KEYS
+    | DESKTOP_MODELO_LIFECYCLE_KEYS
     | MODELO_CHOICE_KEYS
     | AGENT_TOOL_KEYS
     | FINDING_KEYS
@@ -927,7 +929,7 @@ DESKTOP_CHROME_SERVED_KEYS: Final[frozenset[str]] = (
 
 #: A whole key in quotes, or the fixed head of a template literal up to ``${``.
 _SHELL_LITERAL_KEY: Final[re.Pattern[str]] = re.compile(
-    r"""["'`]((?:desktop|workspace|ledger\.actividad_asset|tui\.ledger\.activity_asset|tui\.modelo\.export\.result\.warning|application\.modelo\.findings|application\.inventory\.labels|application\.inventory\.service|application\.ledger\.entry_options|application\.modelo\.edit_choice|auth\.sync\.requirement)\.[A-Za-z0-9_.]+|application\.inventory\.advisories\.)["'`]"""
+    r"""["'`]((?:desktop|workspace|ledger\.actividad_asset|tui\.ledger\.activity_asset|tui\.modelo\.export\.result\.warning|application\.modelo\.findings|application\.modelo\.lifecycle|application\.inventory\.labels|application\.inventory\.service|application\.ledger\.entry_options|application\.modelo\.edit_choice|auth\.sync\.requirement)\.[A-Za-z0-9_.]+|application\.inventory\.advisories\.)["'`]"""
 )
 _SHELL_TEMPLATE_HEAD: Final[re.Pattern[str]] = re.compile(
     r"`((?:desktop|workspace|ledger\.actividad_asset)\.[A-Za-z0-9_.]*)\$\{"
