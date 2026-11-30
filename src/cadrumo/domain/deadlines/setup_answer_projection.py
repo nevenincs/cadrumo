@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from ...core.i18n.render import tr
 from ...core.identity.documents import IdentityError
+from ...core.type_guards import is_object_mapping
 from ..user_profile.errors import ProfileFactReadingKind, ProfileFactReadingRefusal, ProfileFactUnreadableError
 from ..user_profile.labels import profile_field_label_key
 from ..user_profile.setup_answers import SetupAnswers
@@ -77,7 +78,7 @@ def project_setup_answers(values: Mapping[str, str]) -> SetupAnswers:
 def _reading_kind(entry: Mapping[str, object]) -> ProfileFactReadingKind:
     """Classify one refused answer by the registered failure its validator raised."""
     context = entry.get("ctx")
-    cause = context.get("error") if isinstance(context, Mapping) else None
+    cause = context.get("error") if is_object_mapping(context) else None
     registered = cause.__cause__ if isinstance(cause, BaseException) else None
     return ProfileFactReadingKind.TAX_ID if isinstance(registered, IdentityError) else ProfileFactReadingKind.VALUE
 
