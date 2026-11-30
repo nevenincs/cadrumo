@@ -120,7 +120,7 @@ async function freePort() {
   return port;
 }
 
-export async function launch(world, runDir) {
+export async function launch(world, runDir, environment = {}) {
   const storage = resolve(runDir, "storage");
   mkdirSync(runDir, { mode: 0o700, recursive: true });
   const source = resolve(world.storage_root);
@@ -149,6 +149,7 @@ export async function launch(world, runDir) {
     cwd: host.package,
     env: {
       ...hostEnvironment(process.env, runDir, host.package, port, nonce),
+      ...environment,
       // The test host admits exactly this one argument; hostEnvironment strips
       // every WEBVIEW2_ variable the caller had.
       ...(wantDevtools
@@ -557,12 +558,13 @@ export async function signIn(password) {
 }
 
 /** Launch, sign in and load the chrome-string catalogue (sets `label`). */
-export async function start(runDir) {
+/** `environment` adds names to the host's environment, such as log levels. */
+export async function start(runDir, { environment = {} } = {}) {
   const world = JSON.parse(
     readFileSync(process.env.CADRUMO_PERSONA_WORLD, "utf8"),
   );
   const credential = profileCredential();
-  await launch(world, runDir);
+  await launch(world, runDir, environment);
   await signIn(credential);
   // The shell is reached: record what this run drives, once.
   await recordRunIdentity();

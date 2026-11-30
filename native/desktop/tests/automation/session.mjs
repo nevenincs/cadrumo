@@ -185,6 +185,19 @@ export function queuePickerSelection(run, kind, path) {
   return { kind, selected: chosen === null ? null : basename(chosen) };
 }
 
+/**
+ * The log capture levels a window test that reads the runtime's "operation
+ * settled" records needs: those records are DEBUG, and the runtime passes these
+ * two levels to the profile workers that write them.
+ */
+export const SETTLEMENT_LOG_LEVELS = Object.freeze({
+  CADRUMO_LOG_FILE_LEVEL: "DEBUG",
+  CADRUMO_LOG_ROOT_LEVEL: "DEBUG",
+});
+
+/** The record a profile worker writes when an operation settles. */
+export const OPERATION_SETTLED = "operation settled";
+
 export function hostEnvironment(source, run, packageRoot, port, nonce) {
   const env = Object.fromEntries(
     Object.entries(source).filter(

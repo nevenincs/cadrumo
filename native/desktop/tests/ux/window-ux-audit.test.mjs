@@ -43,6 +43,10 @@ import {
   win,
 } from "./ux-driver.mjs";
 import {
+  OPERATION_SETTLED,
+  SETTLEMENT_LOG_LEVELS,
+} from "../automation/session.mjs";
+import {
   chooseTab,
   closeSettings,
   dismissSetup,
@@ -76,7 +80,8 @@ before(async () => {
   runDir =
     process.env.CADRUMO_UX_RUN ??
     join(mkdtempSync(join(tmpdir(), "cadrumo-e2e-ux-")), "run");
-  ({ world } = await start(runDir));
+  // The settled-operation probes read DEBUG records of the runtime's log.
+  ({ world } = await start(runDir, { environment: SETTLEMENT_LOG_LEVELS }));
   await setSize(...DEFAULT_SIZE);
 });
 after(teardown);
@@ -2794,6 +2799,24 @@ function pageFormDrawn() {
   );
 }
 
+/**
+ * Fails the probe when the run's runtime log holds no settlement record at all:
+ * the records are DEBUG, so their absence means the capture level did not reach
+ * the profile workers, not that nothing settled.
+ */
+function requireSettlementRecords() {
+  let text = "";
+  try {
+    text = readFileSync(join(runDir, "storage", "logs", "cadrumo.log"), "utf8");
+  } catch {
+    // An absent log holds no record either.
+  }
+  if (!text.includes(OPERATION_SETTLED))
+    assert.fail(
+      `the runtime log has no "${OPERATION_SETTLED}" record; DEBUG capture did not reach the profile workers`,
+    );
+}
+
 /** The operations the run's runtime settled, from its log: when, which definition, how. */
 function settledOperations() {
   let text = "";
@@ -2971,6 +2994,7 @@ ux(
     const last = samples.at(-1);
     // The read the step waits for: the first filing-state or work-form read
     // the runtime settled after the export's own settlement.
+    requireSettlementRecords();
     const operations = settledOperations();
     // The file can appear before the runtime logs the export's settlement, so
     // the settlement is the first one after the press, not before the file.
@@ -3096,6 +3120,7 @@ ux(
         interval: 250,
       },
     );
+    if (!read) requireSettlementRecords();
     const pageReturn = read
       ? { ms: read.at - pressed, condition: read.condition }
       : null;

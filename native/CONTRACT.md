@@ -382,8 +382,10 @@ a component uses it; the command line validates its own settings as before. The
 operator groups are presentation settings, remote-interaction timings and display
 settings, and the two package overrides.
 No secret, authority, endpoint or consent name is in them. The runtime image's
-profile admits no operator names, so the runtime and the workers it starts take no
-operator overrides. The generated environment reference lists each group and which
+profile admits no operator group, so the runtime and the workers it starts take no
+operator overrides, except the two log capture levels (`CADRUMO_LOG_FILE_LEVEL`
+and `CADRUMO_LOG_ROOT_LEVEL`), which it passes through so that its profile workers,
+which inherit them, write the DEBUG records a run asks for. The generated environment reference lists each group and which
 names each program passes.
 
 - A launch parameter is a name a parent supplies within a slot the profile

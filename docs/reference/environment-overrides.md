@@ -183,7 +183,7 @@ Each profile belongs to one program. The host validates a launch parameter again
 - **Program:** `cadrumo-runtime`
 - **Started with:** any arguments
 - **Starts from:** only the operating-system groups `system`, `session`, `display` and `network`
-- **Passes from its caller:** the names `CADRUMO_CLI_REVEAL_IDENTIFIERS`, `CADRUMO_PROXY_URL`, `CADRUMO_PROXY_USERNAME`, `CADRUMO_PROXY_BYPASS`, `CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED` and `CADRUMO_EVIDENCE_GESTOR_MODE`
+- **Passes from its caller:** the names `CADRUMO_CLI_REVEAL_IDENTIFIERS`, `CADRUMO_LOG_FILE_LEVEL`, `CADRUMO_LOG_ROOT_LEVEL`, `CADRUMO_PROXY_URL`, `CADRUMO_PROXY_USERNAME`, `CADRUMO_PROXY_BYPASS`, `CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED` and `CADRUMO_EVIDENCE_GESTOR_MODE`
 - **Sets itself:** `CADRUMO_STORAGE_ROOT` to the storage root the package's rule resolves (an absolute value you set wins, otherwise the per-user, per-channel default), `TEMP`, `TMP` and `TMPDIR` to the temporary-files location beneath the storage root and `CADRUMO_AUTHORITY_ROOT` to the package's registry authority
 - **Search path (`PATH`):** set by the package to the directory of the package's interpreter; the package's native program directory; the system directory (`%SYSTEMROOT%\System32` on Windows, `/usr/bin` and `/bin` elsewhere), in that order
 
