@@ -59,8 +59,10 @@ import {
   inspectionPlatform,
   inspectProcess,
   isHostCommand,
+  OPERATION_SETTLED,
   proveOwnership,
   queuePickerSelection,
+  SETTLEMENT_LOG_LEVELS,
   verifyListener,
   waitForWebDriver,
 } from "../automation/session.mjs";
@@ -1130,7 +1132,15 @@ async function formReadAfterWrite(mark, timeout) {
       interval: 500,
     },
   );
-  if (!seen) log("reread-not-seen", { mark });
+  if (!seen) {
+    // The records are DEBUG: a log without any means the capture level did not
+    // reach the profile workers, and every later wait would pass on nothing.
+    if (!runtimeLines().some((line) => line.includes(OPERATION_SETTLED)))
+      throw new Error(
+        `the runtime log has no "${OPERATION_SETTLED}" record; DEBUG capture did not reach the profile workers`,
+      );
+    log("reread-not-seen", { mark });
+  }
   return seen === true;
 }
 
@@ -3022,7 +3032,11 @@ async function launch(world, runDir) {
   const stderr = openSync(resolve(runDir, "host.stderr.log"), "a", 0o600);
   const child = spawn(host.executable, ["--gui"], {
     cwd: host.package,
-    env: hostEnvironment(process.env, runDir, host.package, port, nonce),
+    // The settled-write waits read DEBUG records of the runtime's log.
+    env: {
+      ...hostEnvironment(process.env, runDir, host.package, port, nonce),
+      ...SETTLEMENT_LOG_LEVELS,
+    },
     detached: true,
     stdio: ["ignore", stdout, stderr],
   });

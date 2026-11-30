@@ -456,8 +456,12 @@ pins = true
 # status command; the reveal opt-in un-redacts only opaque profile/bucket ids.
 # It passes the operator's proxy on to the profile workers that run setup, and the
 # deployment's evidence posture to the profile workers that decide off-host reads.
+# The two log capture levels reach the profile workers, which inherit them, so a run
+# that asks for DEBUG records (a window test reading settled operations) gets them.
 pass = [
   "CADRUMO_CLI_REVEAL_IDENTIFIERS",
+  "CADRUMO_LOG_FILE_LEVEL",
+  "CADRUMO_LOG_ROOT_LEVEL",
   "CADRUMO_PROXY_URL",
   "CADRUMO_PROXY_USERNAME",
   "CADRUMO_PROXY_BYPASS",
@@ -831,13 +835,13 @@ environment = { SYSTEMROOT = "C:\\Windows", CADRUMO_CLI_REVEAL_IDENTIFIERS = "1"
 path = ["C:\\launch-vector\\package", "C:\\launch-vector\\package\\bin", "C:\\Windows\\System32"]
 
 [[launch_vectors]]
-name = "windows-runtime-keeps-no-operator-setting-but-the-identifier-reveal"
+name = "windows-runtime-keeps-only-the-identifier-reveal-and-the-log-capture-levels"
 platform = "windows"
 image = "cadrumo-runtime"
 arguments = []
-ambient = { SYSTEMROOT = "C:\\Windows", TERM = "xterm", CADRUMO_LOG_LEVEL = "DEBUG", CADRUMO_TEMP_DIR = "scratch", CADRUMO_CLI_REVEAL_IDENTIFIERS = "1", CADRUMO_AGENT_PORT = "0" }
+ambient = { SYSTEMROOT = "C:\\Windows", TERM = "xterm", CADRUMO_LOG_LEVEL = "DEBUG", CADRUMO_LOG_FILE_LEVEL = "DEBUG", CADRUMO_LOG_ROOT_LEVEL = "DEBUG", CADRUMO_TEMP_DIR = "scratch", CADRUMO_CLI_REVEAL_IDENTIFIERS = "1", CADRUMO_AGENT_PORT = "0" }
 profile = "cadrumo-runtime"
-environment = { SYSTEMROOT = "C:\\Windows", CADRUMO_CLI_REVEAL_IDENTIFIERS = "1", CADRUMO_STORAGE_ROOT = "C:\\launch-vector\\state", TEMP = "C:\\launch-vector\\state\\tmp", TMP = "C:\\launch-vector\\state\\tmp", TMPDIR = "C:\\launch-vector\\state\\tmp", CADRUMO_AUTHORITY_ROOT = "C:\\launch-vector\\package\\data\\authority" }
+environment = { SYSTEMROOT = "C:\\Windows", CADRUMO_CLI_REVEAL_IDENTIFIERS = "1", CADRUMO_LOG_FILE_LEVEL = "DEBUG", CADRUMO_LOG_ROOT_LEVEL = "DEBUG",CADRUMO_STORAGE_ROOT = "C:\\launch-vector\\state", TEMP = "C:\\launch-vector\\state\\tmp", TMP = "C:\\launch-vector\\state\\tmp", TMPDIR = "C:\\launch-vector\\state\\tmp", CADRUMO_AUTHORITY_ROOT = "C:\\launch-vector\\package\\data\\authority" }
 path = ["C:\\launch-vector\\package", "C:\\launch-vector\\package\\bin", "C:\\Windows\\System32"]
 
 [[launch_vectors]]
