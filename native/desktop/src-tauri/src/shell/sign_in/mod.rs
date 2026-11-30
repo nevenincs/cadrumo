@@ -99,6 +99,7 @@ fn signed_in(active: String) -> SignInResult {
             active_profile: Some(active),
             runtime_available: true,
             reconnecting: None,
+            ended: None,
             refusal: None,
         },
     }
@@ -349,11 +350,13 @@ impl SignIn {
             let mut restoration = self.restoration.lock().unwrap_or_else(|e| e.into_inner());
             let attempted = restoration.attempt(&observed, || {
                 presented = true;
-                self.resume(profile_id).inspect_err(|failure| {
-                    // This real attempt is logged once; returning its cached refusal
-                    // to later status readers must not create a diagnostic storm.
-                    restoration::record_refusal(&self.diagnostics, failure);
-                })
+                self.resume(profile_id)
+                    .map_err(|failure| self.removal_or(profile_id, failure))
+                    .inspect_err(|failure| {
+                        // This real attempt is logged once; returning its cached refusal
+                        // to later status readers must not create a diagnostic storm.
+                        restoration::record_refusal(&self.diagnostics, failure);
+                    })
             });
             if presented {
                 let outcome = restoration::restore_outcome(
@@ -830,6 +833,26 @@ impl SignIn {
         log::debug!("person receipt admitted");
         crate::agent::person::Person::native(connection, pushed, admitted, None, recovery)
             .map_err(restoration::Failed::unavailable)
+    }
+
+    /// A stored sign-in refused because its profile was removed outside the
+    /// window, such as from the command line, is that removal: the runtime
+    /// names no live profile by the identity any more. Anything else, or a
+    /// runtime that cannot be asked, keeps the refusal as it came.
+    fn removal_or(&self, profile_id: &str, refused: restoration::Failed) -> restoration::Failed {
+        if !refused.may_be_removal() {
+            return refused;
+        }
+        let deadline = cadrumo_application::runtime_client::timeout::TimeoutWait::new().deadline();
+        let Ok(connection) = self.connect(deadline) else {
+            return refused;
+        };
+        let named = connection.login_target(profile_id, deadline);
+        connection.close();
+        match named {
+            Ok(None) => restoration::Failed::profile_removed(),
+            _ => refused,
+        }
     }
 
     /// Notes the person's input through the session this window holds, so a
@@ -1312,6 +1335,7 @@ mod tests {
             active_profile: Some("Test profile".into()),
             runtime_available: available,
             reconnecting: None,
+            ended: None,
             refusal: (!available).then(|| wire::Refusal {
                 code: "runtime_unavailable".into(),
                 retry_after_seconds: None,

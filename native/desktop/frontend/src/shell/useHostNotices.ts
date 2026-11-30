@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { statusLineWords } from "../components/agent/agentRefusalWords";
+import type { SignInStatus } from "../ipc/account";
 import { useAgentStatus } from "./agentLive";
 import type { AgentServiceStatus } from "./agentSession";
 import type { Host } from "./host";
 import { observeInternalFailures } from "./internalFailures";
 import type { SignInController } from "./signIn";
+import { signInEndWords } from "./signInEndWords";
 import type { Translate } from "./strings";
 
 /** What the host and the runtime manager report outside any request, said
@@ -13,6 +15,7 @@ export function useHostNotices({
   host,
   manager,
   reader,
+  signInStatus,
   say,
   t,
 }: {
@@ -20,6 +23,8 @@ export function useHostNotices({
   manager: SignInController["manager"];
   /** The signed-in profile whose agent service is followed, or null. */
   reader: string | null;
+  /** The host's sign-in observation, which says why a profile ended. */
+  signInStatus: SignInStatus | null;
   say: (text: string) => void;
   t: Translate;
 }) {
@@ -58,6 +63,16 @@ export function useHostNotices({
     const words = statusLineWords(t, previous, agentStatus);
     if (words) say(words);
   }, [agentStatus, say, t]);
+
+  // A profile removed outside the window is said as that, once, when the
+  // host reports it; the window has already moved to no active profile.
+  const previousSignIn = useRef<SignInStatus | null>(null);
+  useEffect(() => {
+    const previous = previousSignIn.current;
+    previousSignIn.current = signInStatus;
+    const words = signInEndWords(t, previous, signInStatus);
+    if (words) say(words);
+  }, [signInStatus, say, t]);
 
   const previousManager = useRef(manager?.state);
   useEffect(() => {

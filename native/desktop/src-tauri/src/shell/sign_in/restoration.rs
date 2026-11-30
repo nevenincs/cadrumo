@@ -42,6 +42,11 @@ pub(super) struct Failed {
     /// The stored sign-in lapsed, idle or past its lifetime: a normal state in
     /// which the person signs in again, never a failure.
     lapsed: bool,
+    /// The runtime is containing the profile's worker, as it does while the
+    /// profile is deleted or the runtime stops: its own announced state.
+    draining: bool,
+    /// The profile no longer exists: it was removed outside the window.
+    removed: bool,
 }
 
 impl Failed {
@@ -88,6 +93,8 @@ impl Failed {
                     },
                     terminal: true,
                     lapsed: public == "RECEIPT_EXPIRED",
+                    draining: false,
+                    removed: false,
                 }
             }
         }
@@ -104,6 +111,7 @@ impl Failed {
         );
         let original_code = refusal.code().to_owned();
         let lapsed = original_code == "session_expired";
+        let draining = original_code == "runtime_draining";
         let public = wire::sign_in_refusal(
             refusal.code(),
             refusal.sign_in_reason(),
@@ -136,6 +144,8 @@ impl Failed {
             refusal: public,
             terminal,
             lapsed,
+            draining,
+            removed: false,
         }
     }
 
@@ -148,14 +158,41 @@ impl Failed {
             },
             terminal: false,
             lapsed: false,
+            draining: false,
+            removed: false,
         }
+    }
+
+    /// The runtime names no live profile by this identity any more: whatever
+    /// refused the stored sign-in, the profile it signs in to was removed.
+    pub fn profile_removed() -> Self {
+        Self {
+            error: Box::new(
+                failure(ErrorCode::SessionUnavailable).with_reason("person_profile_removed"),
+            ),
+            refusal: wire::Refusal {
+                code: "profile_removed".into(),
+                retry_after_seconds: None,
+            },
+            terminal: true,
+            lapsed: false,
+            draining: false,
+            removed: true,
+        }
+    }
+
+    /// Whether this refusal may stand for a profile removed meanwhile, which only
+    /// the runtime's listing can say: a lapsed sign-in is its own answer.
+    pub fn may_be_removal(&self) -> bool {
+        !self.lapsed
     }
 }
 
-/// Records one real presentation's refusal. A lapsed sign-in is a normal
-/// state that the restore outcome alone records; anything else is a failure.
+/// Records one real presentation's refusal. A lapsed sign-in, a profile the
+/// runtime is containing and a profile removed outside the window are states
+/// that the restore outcome alone records; anything else is a failure.
 pub(super) fn record_refusal(diagnostics: &Diagnostics, refused: &Failed) {
-    if !refused.lapsed {
+    if !(refused.lapsed || refused.draining || refused.removed) {
         diagnostics.failure((*refused.error).clone());
     }
 }
@@ -166,6 +203,7 @@ pub(super) fn restore_outcome(restored: bool, refusal: Option<&Failed>) -> Perso
     match refusal {
         _ if restored => PersonRestoreOutcome::Restored,
         Some(refused) if refused.lapsed => PersonRestoreOutcome::Expired,
+        Some(refused) if refused.removed => PersonRestoreOutcome::ProfileRemoved,
         Some(_) => PersonRestoreOutcome::Refused,
         None => PersonRestoreOutcome::Unavailable,
     }
@@ -227,6 +265,7 @@ mod tests {
                 runtime_available: true,
                 refusal: None,
                 reconnecting: None,
+                ended: None,
             },
             profile_id: Some("exact-profile".into()),
             profiles: None,
@@ -656,6 +695,29 @@ mod tests {
         let idle = Failed::resume(ResumeRefusal::Receipt("expired_idle".into()));
         assert_eq!(idle.refusal.code, "RECEIPT_EXPIRED");
         assert!(idle.terminal);
+    }
+
+    #[test]
+    fn a_profile_removed_or_contained_by_the_runtime_is_no_error_record() {
+        use crate::logs::Level;
+        let removed = Failed::profile_removed();
+        assert_eq!(presentation_levels(&removed), [Level::Info]);
+        assert_eq!(
+            restore_outcome(false, Some(&removed)),
+            PersonRestoreOutcome::ProfileRemoved
+        );
+        assert_eq!(removed.refusal.code, "profile_removed");
+        assert_eq!(
+            removed.error.reason.as_deref(),
+            Some("person_profile_removed")
+        );
+        assert!(removed.terminal);
+        // The runtime drains the profile's worker while it deletes the profile.
+        let draining = Failed::runtime(Refusal::denied("runtime_draining"));
+        assert_eq!(presentation_levels(&draining), [Level::Info]);
+        // A missing receipt may be a removal: only the runtime's listing says.
+        assert!(Failed::resume(ResumeRefusal::Receipt("absent".into())).may_be_removal());
+        assert!(!Failed::resume(ResumeRefusal::Receipt("expired_idle".into())).may_be_removal());
     }
 
     #[test]

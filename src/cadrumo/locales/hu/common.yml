@@ -5969,6 +5969,7 @@ desktop:
     lead: Add meg a profilod jelszavát a munkaterületed megnyitásához.
     password: Jelszó
     profile: Profil
+    profile_removed: A profil, amelybe bejelentkeztél, már nem létezik.
     profiles_unread: A számítógépen lévő profilokat nem sikerült beolvasni.
     reconnect_lead: A munkameneted megszakadt, és automatikusan nem sikerült helyreállítani.
       Add meg a profilod jelszavát, hogy ott folytasd, ahol abbahagytad.

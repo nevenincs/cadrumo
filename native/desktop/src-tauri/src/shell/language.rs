@@ -338,6 +338,7 @@ mod tests {
                     retry_after_seconds: None,
                 }),
                 reconnecting: None,
+                ended: None,
             };
             assert!(transient_selection_allowed(&status, false));
             assert!(!transient_selection_allowed(&status, true));
@@ -349,6 +350,7 @@ mod tests {
             runtime_available: true,
             refusal: None,
             reconnecting: None,
+            ended: None,
         };
         assert!(transient_selection_allowed(&absent, true));
     }

@@ -149,6 +149,9 @@ pub enum PersonRestoreOutcome {
     /// The stored sign-in was refused for good for another reason, such as a
     /// tampered or missing receipt; the person signs in again.
     Refused,
+    /// The profile no longer exists: it was removed outside the window while
+    /// the window held it. An external change, not a failure.
+    ProfileRemoved,
     /// The attempt did not settle, and may be tried again.
     Unavailable,
 }

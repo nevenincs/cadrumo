@@ -10,7 +10,7 @@
 
 use super::{
     closing, failure,
-    wire::{Presence, Refusal, SignInStatus},
+    wire::{Presence, Refusal, SignInEnd, SignInStatus},
 };
 use cadrumo_application::error::application::{ErrorCode, Result};
 use std::{
@@ -275,6 +275,7 @@ fn refused(code: &str) -> Observed {
             active_profile: None,
             runtime_available: code != "runtime_unavailable",
             reconnecting: None,
+            ended: None,
             refusal: Some(Refusal {
                 code: code.to_owned(),
                 retry_after_seconds: None,
@@ -411,12 +412,15 @@ fn follow(
     connection: &cadrumo_application::runtime_client::connection::Connection,
     wakes: &mpsc::Receiver<Wake>,
 ) -> Result<()> {
+    let mut previous: Option<String> = None;
     loop {
         if inner.closed.load(Ordering::Acquire) {
             return Ok(());
         }
         match observe(connection) {
-            Ok(observed) => {
+            Ok(mut observed) => {
+                observed.status.ended = ended(connection, previous.as_deref(), &observed);
+                previous.clone_from(&observed.profile_id);
                 log::debug!("sign-in watch publishing observation");
                 publish(inner, Ok(observed));
             }
@@ -434,6 +438,35 @@ fn follow(
             Ok(Wake::Stop) | Err(_) => return Ok(()),
         }
     }
+}
+
+/// Why the profile this connection last observed is no longer the selected
+/// one, when the runtime says: it names no live profile by that identity.
+fn ended(
+    connection: &cadrumo_application::runtime_client::connection::Connection,
+    previous: Option<&str>,
+    observed: &Observed,
+) -> Option<SignInEnd> {
+    ended_by(previous, observed, |profile_id| {
+        let deadline = cadrumo_application::runtime_client::timeout::TimeoutWait::new().deadline();
+        connection
+            .login_target(profile_id, deadline)
+            .map(|named| named.is_some())
+    })
+}
+
+/// `live` asks whether the runtime still names a live profile by an identity;
+/// an unanswered ask says nothing about why the selection changed.
+fn ended_by<E>(
+    previous: Option<&str>,
+    observed: &Observed,
+    live: impl FnOnce(&str) -> std::result::Result<bool, E>,
+) -> Option<SignInEnd> {
+    let previous = previous?;
+    if observed.profile_id.as_deref() == Some(previous) {
+        return None;
+    }
+    matches!(live(previous), Ok(false)).then_some(SignInEnd::ProfileRemoved)
 }
 
 /// The selected profile, its label and its stored sign-in, each asked of the
@@ -454,6 +487,7 @@ fn observe(
                 active_profile: None,
                 runtime_available: true,
                 reconnecting: None,
+                ended: None,
                 refusal: None,
             },
             profile_id: None,
@@ -475,6 +509,7 @@ fn observe(
             active_profile: label,
             runtime_available: true,
             reconnecting: None,
+            ended: None,
             refusal: None,
         },
         profile_id: Some(profile_id),
@@ -505,6 +540,44 @@ mod tests {
         assert_eq!(presence("present"), Presence::Present);
         assert_eq!(presence("absent"), Presence::Absent);
         assert_eq!(presence("whatever"), Presence::Unknown);
+    }
+
+    #[test]
+    fn a_selection_that_ends_because_the_profile_is_gone_says_so_once() {
+        let mut gone = refused("runtime_unavailable");
+        gone.status.state = Presence::Absent;
+        gone.profile_id = None;
+        let asked = |live: bool| {
+            move |id: &str| {
+                assert_eq!(id, "removed-profile");
+                Ok::<_, ()>(live)
+            }
+        };
+        assert_eq!(
+            ended_by(Some("removed-profile"), &gone, asked(false)),
+            Some(SignInEnd::ProfileRemoved)
+        );
+        // Signed out elsewhere, or another profile selected: the profile lives.
+        assert_eq!(ended_by(Some("removed-profile"), &gone, asked(true)), None);
+        // The runtime could not say: no cause is named.
+        assert_eq!(
+            ended_by(Some("removed-profile"), &gone, |_| Err::<bool, ()>(())),
+            None
+        );
+        // Nothing observed before, or the same profile still selected: nothing ended.
+        assert_eq!(ended_by(None, &gone, asked(false)), None);
+        let mut still = gone.clone();
+        still.profile_id = Some("removed-profile".into());
+        assert_eq!(
+            ended_by(
+                Some("removed-profile"),
+                &still,
+                |_| -> std::result::Result<bool, ()> {
+                    unreachable!("an unchanged selection asks nothing")
+                }
+            ),
+            None
+        );
     }
 
     #[test]
@@ -541,6 +614,7 @@ mod tests {
                 active_profile: Some("Ana".into()),
                 runtime_available: true,
                 reconnecting: None,
+                ended: None,
                 refusal: None,
             },
             profile_id: None,

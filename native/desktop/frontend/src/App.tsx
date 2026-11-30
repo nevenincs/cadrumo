@@ -258,7 +258,14 @@ export function App({ host }: { host: Host }) {
       setMaximized((area) => (area === "docs" ? area : null));
       navigation.setPage("declarations");
     });
-  useHostNotices({ host, manager: account.manager, reader, say, t });
+  useHostNotices({
+    host,
+    manager: account.manager,
+    reader,
+    signInStatus: account.status,
+    say,
+    t,
+  });
   const openLink = useOpenExternal(host, say, t);
   const { copy, paste } = useHostClipboard({ host, terminals, say, t });
   const setup = useWindowSetup({

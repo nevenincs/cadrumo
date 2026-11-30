@@ -6001,6 +6001,7 @@ desktop:
     lead: Escribe la contraseña de tu perfil para abrir tu espacio de trabajo.
     password: Contraseña
     profile: Perfil
+    profile_removed: El perfil con el que habías iniciado sesión ya no existe.
     profiles_unread: No se han podido leer los perfiles de este equipo.
     reconnect_lead: Tu sesión se interrumpió y no se pudo restaurar automáticamente.
       Escribe la contraseña de tu perfil para seguir donde estabas.

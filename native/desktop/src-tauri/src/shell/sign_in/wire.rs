@@ -43,6 +43,19 @@ pub struct SignInStatus {
     /// worker was lost. Absent while it does not.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reconnecting: Option<Reconnecting>,
+    /// How the session this window last observed ended, when the runtime says
+    /// why: carried by the first observation after that end. Absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended: Option<SignInEnd>,
+}
+
+/// Why the profile the window last observed is no longer the selected one.
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInEnd {
+    /// The runtime names no live profile by its identity any more: it was
+    /// removed, such as from the command line, while the window showed it.
+    ProfileRemoved,
 }
 impl SignInStatus {
     /// Keep runtime presence truthful while refusing to expose it as usable
@@ -71,6 +84,7 @@ impl SignInStatus {
             runtime_available: false,
             refusal: None,
             reconnecting: None,
+            ended: None,
         }
     }
 }
@@ -340,6 +354,7 @@ pub fn login(outcome: Outcome) -> Result<SignInResult> {
                         active_profile: Some(result.active_profile),
                         runtime_available: true,
                         reconnecting: None,
+                        ended: None,
                         refusal: None,
                     },
                 })
@@ -552,6 +567,7 @@ mod tests {
             runtime_available: true,
             refusal: None,
             reconnecting: None,
+            ended: None,
         };
         let mut blocked = status();
         blocked.require_person(

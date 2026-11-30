@@ -34,7 +34,14 @@ export type SignInStatus = {
   refusal: SignInRefusal | null;
   /** Present only while the window's own session waits. */
   reconnecting?: Reconnecting;
+  /** Why the profile last observed is no longer selected, when the runtime
+   * says: carried by the first observation after that end only. */
+  ended?: SignInEnd;
 };
+
+/** The profile the window showed no longer exists: it was removed outside
+ * the window, such as from the command line. */
+export type SignInEnd = "profile_removed";
 
 /** Public presence and runtime/profile changes; never session authority. */
 export type SignInSignal =
