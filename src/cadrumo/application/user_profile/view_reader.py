@@ -12,8 +12,9 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from ...core.config import override_settings
+from ...core.i18n.render import tr
 from ...core.identity.digest import ContentDigest
-from ...core.json_contract import Notice, ResolvedNoticeAction
+from ...core.json_contract import Notice, NoticeSeverity, ResolvedNoticeAction
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.cnae_classification import cnae_classification_names
 from ...domain.calculations.registry.renta_codes_catalogue import ue_eea_country_codes
@@ -62,6 +63,16 @@ from .view_operation import (
 )
 
 _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iva.regime", "tax_residence.ccaa"})
+
+#: The notice served while nothing is missing and the setup only waits for
+#: the person to declare it complete.
+SETUP_READY_TO_DECLARE_NOTICE_CODE = "profile.setup.ready_to_declare"
+_SETUP_READY_TO_DECLARE_LOCALE_KEY = "application.user_profile.notices.setup_ready_to_declare"
+#: The door that declares it: the profile's own completion act.
+PROFILE_COMPLETE_SETUP_ACTION = ProfileViewNoticeAction(
+    action_id="operator.profile.complete_setup",
+    target_command_key="config.profile.complete_setup",
+)
 
 
 class ProfileViewCommon(TypedDict):
@@ -258,8 +269,44 @@ def _overview_section_items(overview: ProfileOverview) -> tuple[ProfileViewItem,
     )
 
 
+def _completion_notice_items(
+    record: UserProfileRecord,
+    report: ProfileValidationReport,
+    overview: ProfileOverview,
+) -> tuple[ProfileViewNoticeItem, ...]:
+    """Say what still stands between an undeclared setup and its completion.
+
+    One answer for the page: while a required detail is missing the missing
+    rows say so; otherwise every blocking finding the completion would be
+    refused for is named, and with none left the completion act itself is
+    offered. The readiness is the one the completion judges by, every error
+    of a ``require_complete`` validation and the modelo-work baseline the
+    overview already folds into its missing rows, so a page offering the act
+    is never refused for a reason it did not show.
+    """
+    if record.setup_state is not ProfileSetupState.INCOMPLETE or overview.missing_required:
+        return ()
+    # Every error refuses the completion, a missing fact no row shows among
+    # them, so each is named rather than the act offered to be refused.
+    blocking = tuple(issue for issue in report.issues if issue.severity.value == "error")
+    if blocking:
+        return tuple(
+            ProfileViewNoticeItem(severity=NoticeSeverity.WARNING, code=issue.code, message=issue.message)
+            for issue in blocking
+        )
+    return (
+        ProfileViewNoticeItem(
+            severity=NoticeSeverity.INFO,
+            code=SETUP_READY_TO_DECLARE_NOTICE_CODE,
+            message=tr(_SETUP_READY_TO_DECLARE_LOCALE_KEY),
+            action=PROFILE_COMPLETE_SETUP_ACTION,
+        ),
+    )
+
+
 def _build_overview_source(
     record: UserProfileRecord,
+    report: ProfileValidationReport,
     common: ProfileViewCommon,
     schema: ProfileSchemaDefinition,
     authority_operation: PinnedAuthorityOperation,
@@ -288,6 +335,7 @@ def _build_overview_source(
     missing_items = tuple(ProfileViewMissingItem(path=path) for path in overview.missing_required)
     notice_items = (
         *(_overview_notice_item(notice) for notice in notices),
+        *_completion_notice_items(record, report, overview),
         *(() if custody_notice is None else (custody_notice,)),
     )
     return (
@@ -345,7 +393,7 @@ def _build_page_source(
         return _build_issue_source(request, record, report)
     if request.page_kind is ProfileViewPageKind.STATUS:
         return _build_status_source(request, record, authority_operation, common)
-    return _build_overview_source(record, common, schema, authority_operation)
+    return _build_overview_source(record, report, common, schema, authority_operation)
 
 
 def paginate_source(

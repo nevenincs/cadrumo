@@ -154,6 +154,19 @@ export function userProfileFixture(
       data.setup_state = "incomplete";
       data.valid = true;
       data.missing_required = [];
+      // What the product serves once only the declaration is left.
+      data.notices = [
+        {
+          severity: "info",
+          code: "profile.setup.ready_to_declare",
+          message:
+            "You have filled in every required detail. What is left is to declare your profile setup complete so you can work on your returns.",
+          action: {
+            action_id: "operator.profile.complete_setup",
+            target_command_key: "config.profile.complete_setup",
+          },
+        },
+      ];
       listeners.forEach((listener) => listener());
     },
     complete() {

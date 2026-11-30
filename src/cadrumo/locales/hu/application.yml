@@ -5226,6 +5226,8 @@ application:
         a profil létrehozásakor nem tudott időben erősebb beállítást megerősíteni.
         Változtasd meg a jelszót a megerősítéséhez; ugyanazt a jelszót is megadhatod
         újra.
+      setup_ready_to_declare: Minden kötelező adatot kitöltöttél. Már csak késznek
+        kell nyilvánítanod a profil beállítását, hogy a bevallásaiddal dolgozhass.
     record_groups:
       door:
         prevision_social_contribution:

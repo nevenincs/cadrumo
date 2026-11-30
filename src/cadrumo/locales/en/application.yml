@@ -5039,6 +5039,8 @@ application:
         this computer could not confirm a stronger setting in time when the profile
         was created. Change the password to strengthen it; you can enter the same
         password again.
+      setup_ready_to_declare: You have filled in every required detail. What is left
+        is to declare your profile setup complete so you can work on your returns.
     record_groups:
       door:
         prevision_social_contribution:

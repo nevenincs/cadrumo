@@ -35,10 +35,15 @@ from ...application.user_profile.profile_operation_contracts import (
 from ...application.user_profile.view_operation import (
     ProfileViewItem,
     ProfileViewMissingItem,
+    ProfileViewNoticeItem,
     ProfileViewOperationRequest,
     ProfileViewPageKind,
 )
-from ...application.user_profile.view_reader import read_profile_view_page
+from ...application.user_profile.view_reader import (
+    PROFILE_COMPLETE_SETUP_ACTION,
+    SETUP_READY_TO_DECLARE_NOTICE_CODE,
+    read_profile_view_page,
+)
 from ...domain.user_profile.values import ProfileSetupState
 from ...tests.persona_expectations import values_in_force
 from ...tests.persona_types import ExpectedValue, YearEnvelope
@@ -75,6 +80,15 @@ def _overview_items(world: PersonaWorld) -> tuple[ProfileViewItem, ...]:
         assert page.outcome == "page", page.refusal_code
         items.extend(page.items)
     return tuple(items)
+
+
+def _declaration_offers(world: PersonaWorld) -> list[ProfileViewNoticeItem]:
+    """The overview notices that offer declaring the setup complete."""
+    return [
+        item
+        for item in _overview_items(world)
+        if isinstance(item, ProfileViewNoticeItem) and item.code == SETUP_READY_TO_DECLARE_NOTICE_CODE
+    ]
 
 
 def _calculated(world: PersonaWorld, *, year: int, period: str) -> dict[str, object]:
@@ -125,6 +139,13 @@ def test_a_persona_without_activity_completes_setup_and_reaches_its_modelo_100(t
 
         missing = [item.path for item in _overview_items(world) if isinstance(item, ProfileViewMissingItem)]
         assert missing == []
+        # With nothing missing the page says only the declaration is left and
+        # offers that act; the completion below then takes it, so the offer is
+        # never one the product refuses.
+        offers = _declaration_offers(world)
+        assert len(offers) == 1
+        assert offers[0].action == PROFILE_COMPLETE_SETUP_ACTION
+        assert offers[0].message
 
         settle_operation(
             world,
@@ -136,6 +157,7 @@ def test_a_persona_without_activity_completes_setup_and_reaches_its_modelo_100(t
             ),
         )
         assert load_profile_record(world).setup_state is ProfileSetupState.COMPLETE
+        assert _declaration_offers(world) == []
 
     # The persona's own earlier-year statements (its carries' attested absence)
     # are recorded only after a completed setup, so the return is calculated in

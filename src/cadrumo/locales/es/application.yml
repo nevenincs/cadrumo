@@ -5292,6 +5292,9 @@ application:
       kdf_at_fallback: La contraseña de este perfil tiene la protección mínima, porque
         este equipo no pudo confirmar a tiempo un ajuste más fuerte al crear el perfil.
         Cambia la contraseña para reforzarla; puedes volver a introducir la misma.
+      setup_ready_to_declare: Has rellenado todos los datos obligatorios. Falta que
+        declares completa la configuración del perfil para poder trabajar con tus
+        declaraciones.
     record_groups:
       door:
         prevision_social_contribution:
