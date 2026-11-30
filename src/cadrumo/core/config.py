@@ -801,6 +801,20 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
         )
 
     @classmethod
+    def diagnostic_log_level_env_var_names(cls) -> frozenset[str]:
+        """Return the levels of the diagnostic log file: its handler's and the root logger's.
+
+        A profile worker writes the same diagnostic log as its runtime, so it must
+        write it at the levels its runtime was started under; otherwise a DEBUG
+        observation the operator asked for is dropped wherever the worker emits it.
+        """
+        return frozenset(
+            environment_name
+            for field_name in ("cadrumo_log_file_level", "cadrumo_log_root_level")
+            for environment_name in cls.environment_names_for_field(field_name)
+        )
+
+    @classmethod
     def proxy_env_var_names(cls, *, secret_fields: bool = True) -> frozenset[str]:
         """Return the proxy settings the browser and network requests Cadrumo starts follow.
 

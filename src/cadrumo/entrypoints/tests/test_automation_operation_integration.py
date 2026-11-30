@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -100,6 +101,8 @@ def test_registered_enrollment_lifecycle_uses_real_supervisor_and_protected_oper
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # A successful settlement is logged at DEBUG; the leak check must see it.
+    caplog.set_level(logging.DEBUG)
     with administration_subject(tmp_path) as subject:
         registry = build_production_operation_registry(
             automation_administration_factory=lambda _identity, _profile: ThreadedAutomationAdministration(

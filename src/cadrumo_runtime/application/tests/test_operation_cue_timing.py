@@ -1,4 +1,4 @@
-"""Cue diagnostics remain bounded, INFO-visible and independent of operation outcomes."""
+"""Cue diagnostics remain bounded, DEBUG-level and independent of operation outcomes."""
 
 from __future__ import annotations
 
@@ -27,14 +27,14 @@ def test_actual_dispatch_and_scrubber_keep_joinable_ids_without_private_content(
 ) -> None:
     identifiers = tuple(sha256(f"synthetic operation {index}".encode()).hexdigest() for index in range(4))
     private = "synthetic-private-password-and-profile-path"
-    with caplog.at_level(logging.INFO), caplog.at_level(logging.INFO, logger=operation_cue_timing.__name__):
+    with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger=operation_cue_timing.__name__):
         operation_cue_timing.log_operation_cue_timing(
             "publish_cues_complete", (*identifiers[:3], private, identifiers[3]), cue_attempt_count=0
         )
         assert flush_logging(timeout=5)
     records = [record for record in caplog.records if record.name == operation_cue_timing.__name__]
     assert len(records) == 1
-    assert records[0].levelno == logging.INFO
+    assert records[0].levelno == logging.DEBUG
     rendered = DiagnosticFormatter(LOG_FILE_FORMAT).format(records[0])
     assert all(identifier in rendered for identifier in identifiers[:3])
     assert identifiers[3] not in rendered
@@ -57,7 +57,7 @@ def test_timing_has_only_bounded_opaque_ids_and_two_clocks(monkeypatch: pytest.M
     operation_cue_timing.log_operation_cue_timing("report_send", identifiers)
     assert len(records) == 1
     message, level = records[0]
-    assert level == logging.INFO
+    assert level == logging.DEBUG
     assert message == (
         "operation cue timing stage=report_send epoch_ms=123 monotonic_ns=987654321 "
         f"operation_ids={','.join(identifiers[:4])} batch_count=6 truncated=True"

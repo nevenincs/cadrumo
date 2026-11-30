@@ -38,8 +38,8 @@ def _receipt(condition: OperationTerminalCondition, effect: OperationEffect) -> 
 
 
 _CASES = [
-    (OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, logging.INFO),
-    (OperationTerminalCondition.SUCCEEDED, OperationEffect.UPDATED, logging.INFO),
+    (OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, logging.DEBUG),
+    (OperationTerminalCondition.SUCCEEDED, OperationEffect.UPDATED, logging.DEBUG),
     (OperationTerminalCondition.REFUSED, OperationEffect.NONE, logging.INFO),
     (OperationTerminalCondition.REFUSED, OperationEffect.UNKNOWN, logging.WARNING),
     (OperationTerminalCondition.REFUSED, OperationEffect.UPDATED, logging.WARNING),
@@ -71,14 +71,16 @@ def test_a_settlement_is_logged_at_the_level_its_condition_and_effect_call_for(
 
 
 def test_every_condition_and_effect_pair_has_a_level_that_only_a_clean_outcome_lowers() -> None:
-    quiet = {
-        (condition, effect)
+    levels = {
+        (condition, effect): settlement_log_level(condition, effect)
         for condition in OperationTerminalCondition
         for effect in OperationEffect
-        if settlement_log_level(condition, effect) == logging.INFO
     }
 
-    assert quiet == {
-        *((OperationTerminalCondition.SUCCEEDED, effect) for effect in OperationEffect),
-        (OperationTerminalCondition.REFUSED, OperationEffect.NONE),
+    assert {pair for pair, level in levels.items() if level == logging.DEBUG} == {
+        (OperationTerminalCondition.SUCCEEDED, effect) for effect in OperationEffect
     }
+    assert {pair for pair, level in levels.items() if level == logging.INFO} == {
+        (OperationTerminalCondition.REFUSED, OperationEffect.NONE)
+    }
+    assert set(levels.values()) == {logging.DEBUG, logging.INFO, logging.WARNING}

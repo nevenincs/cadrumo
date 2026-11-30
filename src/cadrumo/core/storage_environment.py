@@ -474,7 +474,7 @@ def authority_root_setting_names() -> frozenset[str]:
 
 
 def relayed_setting_names() -> frozenset[str]:
-    """Return the settings an ``OPERATOR`` child takes from its parent: storage, authority, proxy, evidence posture.
+    """Return the settings an ``OPERATOR`` child takes from its parent: storage, authority, proxy, posture, log levels.
 
     The proxy settings reach the child so the browser and network requests it starts follow the
     operator's network route; the child withholds them from its own children
@@ -485,7 +485,8 @@ def relayed_setting_names() -> frozenset[str]:
 
     proxy = Settings.proxy_env_var_names(secret_fields=False)
     posture = Settings.evidence_posture_env_var_names()
-    return Settings.storage_env_var_names() | authority_root_setting_names() | proxy | posture
+    log_levels = Settings.diagnostic_log_level_env_var_names()
+    return Settings.storage_env_var_names() | authority_root_setting_names() | proxy | posture | log_levels
 
 
 @contextmanager

@@ -51,7 +51,7 @@ def test_committed_transitions_have_wall_time_and_only_public_coordinates(
     executor_type: type[ImmediateResultExecutor] | type[RegisteredRefusalExecutor],
     condition: OperationTerminalCondition,
 ) -> None:
-    with isolated_runtime_profile(tmp_path=tmp_path) as profile, caplog.at_level(logging.INFO, logger=_LOGGER):
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile, caplog.at_level(logging.DEBUG, logger=_LOGGER):
         journal, leases, operands = operation_repositories(
             storage_root=tmp_path / "operations", profile_objects=profile.repository
         )
@@ -94,11 +94,11 @@ def test_committed_transitions_have_wall_time_and_only_public_coordinates(
         assert before <= int(match[2]) <= after
         assert match[3] == _OPERATION_ID
         assert match[4] == _DEFINITION
-        assert record.levelno == logging.INFO
+        assert record.levelno == logging.DEBUG
 
 
 def test_rejected_submission_emits_no_committed_transition(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    with isolated_runtime_profile(tmp_path=tmp_path) as profile, caplog.at_level(logging.INFO, logger=_LOGGER):
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile, caplog.at_level(logging.DEBUG, logger=_LOGGER):
         journal, leases, operands = operation_repositories(
             storage_root=tmp_path / "operations", profile_objects=profile.repository
         )
@@ -143,7 +143,7 @@ def test_unavailable_timing_sink_does_not_change_settlement(tmp_path: Path, capl
     sink = FailingTimingSink()
     logger.addHandler(sink)
     try:
-        with isolated_runtime_profile(tmp_path=tmp_path) as profile, caplog.at_level(logging.INFO, logger=_LOGGER):
+        with isolated_runtime_profile(tmp_path=tmp_path) as profile, caplog.at_level(logging.DEBUG, logger=_LOGGER):
             journal, leases, operands = operation_repositories(
                 storage_root=tmp_path / "operations", profile_objects=profile.repository
             )

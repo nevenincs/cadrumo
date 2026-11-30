@@ -1,4 +1,4 @@
-"""Bounded INFO observations of advisory operation cue delivery."""
+"""Bounded DEBUG observations of advisory operation cue delivery."""
 
 from __future__ import annotations
 
@@ -93,7 +93,7 @@ def log_operation_cue_timing(
     no budget and say so.
     """
     try:
-        if not _LOGGER.isEnabledFor(logging.INFO):
+        if not _LOGGER.isEnabledFor(logging.DEBUG):
             return
         exempt = frozenset(settled)
         bounded = _claim_identifiers(operation_ids, exempt)
@@ -110,7 +110,7 @@ def log_operation_cue_timing(
             f"operation cue timing stage={stage} epoch_ms={epoch_ms} monotonic_ns={ticks} "
             f"operation_ids={','.join(bounded)} batch_count={len(operation_ids)} "
             f"truncated={len(operation_ids) > len(bounded)}{attempts}",
-            level=logging.INFO,
+            level=logging.DEBUG,
             primary_error=primary_error,
         )
     except Exception:
