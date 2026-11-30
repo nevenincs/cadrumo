@@ -150,6 +150,15 @@ export function actionText(
         { name: action.name },
       );
     case "attach":
+      // Where the person chose an invoice, the line names that invoice, not
+      // only the movement it is linked to.
+      if (action.invoice)
+        return t("desktop.ledger.documents.attach_to", {
+          number: facts(t, [
+            action.invoice.number,
+            action.invoice.counterparty,
+          ]),
+        });
       return t(
         action.evidenceId === null
           ? "desktop.ledger.apply.action.attach_other"
