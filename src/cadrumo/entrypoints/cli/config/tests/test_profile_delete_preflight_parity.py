@@ -113,8 +113,8 @@ def test_reviewed_delete_is_bound_to_identity_and_content(run_cadrumo_cli: Calla
         assert _preflight("reviewed").profile_id == observed.profile_id
 
 
-def _review_text(run_cadrumo_cli: Callable[..., Result], name: str) -> str:
-    with override_settings(cadrumo_cli_reveal_identifiers=False):
+def _review_text(run_cadrumo_cli: Callable[..., Result], name: str, *, reveal: bool = False) -> str:
+    with override_settings(cadrumo_cli_reveal_identifiers=reveal):
         review = run_cadrumo_cli(["--format", "text", "config", "profile", "delete", name])
     assert review.exit_code == 0, click.unstyle(review.output)
     return click.unstyle(review.stdout)
@@ -129,7 +129,9 @@ def test_the_review_prints_the_confirmation_it_needs_while_identifiers_stay_hidd
     assert observed.assessment is not None and observed.assessment.fingerprint is not None
 
     printed = _review_text(run_cadrumo_cli, "reviewed")
-    assert f"profile_id\t{CLI_PROFILE_ID_PLACEHOLDER}" in printed
+    # A hidden identity leaves no placeholder line behind.
+    assert "profile_id" not in printed
+    assert CLI_PROFILE_ID_PLACEHOLDER not in printed
     assert str(observed.profile_id) not in printed
     assert "--yes --expected-digest" in printed
     confirmation = re.search(r"^content_digest\t([0-9a-f]{64})$", printed, re.MULTILINE)
@@ -150,6 +152,22 @@ def test_the_review_prints_the_confirmation_it_needs_while_identifiers_stay_hidd
     assert result["deleted"] is True and result["completed_at"]
     assert _preflight("reviewed").refusal is ProfileDeletionRefusal.UNKNOWN_PROFILE
     assert _preflight("survivor").refusal is None
+
+
+def test_the_text_review_names_the_profile_id_only_when_identifiers_are_revealed(
+    run_cadrumo_cli: Callable[..., Result],
+) -> None:
+    register_cli_profile(label="reviewed", facts={**_FACTS, "identity.tax_id": "00001005Q"}, log_in=False)
+    register_cli_profile(label="survivor", facts={**_FACTS, "identity.tax_id": "00001000B"}, log_in=False)
+    observed = _preflight("reviewed")
+
+    revealed = _review_text(run_cadrumo_cli, "reviewed", reveal=True)
+    assert f"profile_id\t{observed.profile_id}" in revealed.splitlines()
+    # JSON keeps its field whichever way text output treats the identity.
+    with override_settings(cadrumo_cli_reveal_identifiers=False):
+        hidden = command_result("config", "profile", "delete", "reviewed", invoke_cli=run_cadrumo_cli)
+    assert hidden["profile_id"] == CLI_PROFILE_ID_PLACEHOLDER
+    assert _preflight("reviewed").refusal is None
 
 
 def test_a_digest_from_another_review_refuses_and_keeps_the_profile(
