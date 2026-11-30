@@ -975,6 +975,10 @@ class AeatSyncStatusV1(BaseModel):
     areas: tuple[AeatSyncAreaStatusV1, ...]
     filed_declaration_years: tuple[FilingYear, ...]
     iva_wallet_years: tuple[FilingYear, ...]
+    borrador_import_years: tuple[FilingYear, ...]
+    """The filing years a Renta draft PDF can be imported for, ascending: those the import's resolver reads."""
+    borrador_page_url: str
+    """The official AEAT Renta page where the person gets the draft themselves; Cadrumo never opens it."""
     iva_wallet_target: AeatSyncIvaWalletTargetV1 | None = None
     """The declaration a wallet read targets; ``None`` when the profile has no next Modelo 303 to file."""
     identity_checks: tuple[AeatSyncIdentityCheckV1, ...] = ()

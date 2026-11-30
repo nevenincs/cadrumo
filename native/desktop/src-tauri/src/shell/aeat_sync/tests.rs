@@ -1505,13 +1505,22 @@ fn no_identifier_code_or_path_reaches_the_window() {
     let status = json!({"bucket_id": "11111111-2222-4333-8444-555555555555", "status": {
         "contract_version": 1, "observed_at": "2026-10-29T10:00:00Z",
         "filed_declaration_years": [2025], "iva_wallet_years": [2025], "areas": areas,
+        "borrador_import_years": [2025],
+        "borrador_page_url": "https://renta.example.test/borrador",
         "iva_wallet_target": {"filing_year": 2025, "period": "4T"},
         "identity_checks": [
             {"check": "nif_iva", "unavailable": "certificate_sign_in_required"},
             {"check": "tgvi", "unavailable": null}],
         "notification_documents": [{"certificado_id": "26991018"}]}});
     let served = status_reply("p", &status).unwrap();
-    leaks(&serde_json::to_string(&served).unwrap());
+    let mut window = serde_json::to_value(&served).unwrap();
+    // The official Renta page is the one address the window is served, for the
+    // person's own browser; nothing else may carry one.
+    assert_eq!(
+        window["borrador_page"].take(),
+        json!("https://renta.example.test/borrador")
+    );
+    leaks(&window.to_string());
     let names: Vec<&str> = served.areas.iter().map(|a| a.area).collect();
     assert_eq!(
         names,
@@ -1571,7 +1580,12 @@ fn no_identifier_code_or_path_reaches_the_window() {
     leaks(&snapshot);
     assert!(snapshot.contains(r#""reason":"refused""#));
     let results = results_reply(Some(&run), served, filed_rows(&status).unwrap());
-    leaks(&serde_json::to_string(&results).unwrap());
+    let mut window = serde_json::to_value(&results).unwrap();
+    assert_eq!(
+        window["borrador_page"].take(),
+        json!("https://renta.example.test/borrador")
+    );
+    leaks(&window.to_string());
     assert_eq!(results.areas[0].at.as_deref(), at);
     assert!(results.areas[0].review_pending);
     let vat = results.areas.iter().find(|a| a.area == Area::Vat).unwrap();
@@ -1653,69 +1667,151 @@ fn a_refused_borrador_capture_is_named_by_state_and_count_without_its_tokens() {
     leaks(&text);
 }
 
-#[test]
-fn a_borrador_import_passes_the_served_outcome_through() {
-    for token in [
-        "captured",
-        "captured_superseded",
-        "already_active",
-        "resolved_superseded",
-        "resolved_discarded",
-    ] {
-        let result = json!({"outcome": token, "snapshot": {"binding_count": 4},
-            "unowned_casillas": ["0001", "0002"]});
-        assert_eq!(
-            borrador_import_reply(&result).unwrap(),
-            BorradorImported {
-                outcome: token,
-                unowned: 2
-            }
-        );
-    }
-    let bare_result = json!({"outcome": "captured", "snapshot": {"binding_count": 4}});
-    assert_eq!(borrador_import_reply(&bare_result).unwrap().unowned, 0);
-    let empty = json!({"outcome": "captured", "snapshot": {"binding_count": 0},
-        "unowned_casillas": ["0001"]});
-    assert_eq!(
-        borrador_import_reply(&empty).unwrap(),
-        BorradorImported {
-            outcome: "nothing_found",
-            unowned: 0
-        }
-    );
-    let printed_only = json!({"outcome": "captured",
-        "snapshot": {"binding_count": 0, "printed_observation_count": 5},
-        "unowned_casillas": []});
-    assert_eq!(
-        borrador_import_reply(&printed_only).unwrap(),
-        BorradorImported {
-            outcome: "captured",
-            unowned: 0
-        }
-    );
-    for unserved in [
-        json!({"snapshot": {"binding_count": 4}}),
-        json!({"outcome": "imported", "snapshot": {"binding_count": 4}}),
-        json!({"outcome": "captured"}),
-    ] {
-        assert!(borrador_import_reply(&unserved).is_err());
+/// A snapshot summary as the import serves it, with its identity and source
+/// the window must never see.
+fn served_snapshot(state: &str, bindings: u64, printed: u64) -> Value {
+    json!({"snapshot_id": "a".repeat(64), "filing_year": 2025,
+        "period": {"filing_year": 2025, "code": "0A"},
+        "captured_at": "2026-10-01T10:00:00Z", "binding_count": bindings,
+        "printed_observation_count": printed, "state": state,
+        "source_url": format!("file-import:sha256:{}", "b".repeat(64))})
+}
+
+fn stored(state: &'static str, bindings: u64, printed: u64) -> BorradorStored {
+    BorradorStored {
+        filing_year: 2025,
+        captured_at: "2026-10-01T10:00:00Z".to_owned(),
+        binding_count: bindings,
+        printed_observation_count: printed,
+        state,
     }
 }
 
 #[test]
-fn the_borrador_years_are_only_the_served_ones() {
-    let served = json!({"status": {"filed_declaration_years": [2023, 2025, 2024, 2025]}});
+fn a_borrador_import_passes_the_served_outcome_and_snapshot_through() {
+    for (token, state) in [
+        ("captured", "active"),
+        ("captured_superseded", "superseded"),
+        ("already_active", "active"),
+        ("resolved_superseded", "superseded"),
+        ("resolved_discarded", "discarded"),
+    ] {
+        let result = json!({"outcome": token, "snapshot": served_snapshot(state, 4, 2),
+            "unowned_casillas": ["0001", "0002"]});
+        let reply = borrador_import_reply(&result).unwrap();
+        assert_eq!(
+            reply,
+            BorradorImported::Stored {
+                outcome: token,
+                unowned: 2,
+                snapshot: stored(state, 4, 2)
+            }
+        );
+        let text = serde_json::to_string(&reply).unwrap();
+        for withheld in ["snapshot_id", "aaaa", "source_url", "file-import", "period"] {
+            assert!(!text.contains(withheld), "{withheld} in {text}");
+        }
+    }
+    let bare_result = json!({"outcome": "captured", "snapshot": served_snapshot("active", 4, 0)});
+    assert!(matches!(
+        borrador_import_reply(&bare_result).unwrap(),
+        BorradorImported::Stored { unowned: 0, .. }
+    ));
+    let empty = json!({"outcome": "captured", "snapshot": served_snapshot("active", 0, 0),
+        "unowned_casillas": ["0001"]});
+    let nothing = borrador_import_reply(&empty).unwrap();
+    assert_eq!(
+        serde_json::to_value(&nothing).unwrap(),
+        json!({"outcome": "nothing_found"})
+    );
+    let printed_only = json!({"outcome": "captured",
+        "snapshot": served_snapshot("active", 0, 5), "unowned_casillas": []});
+    assert_eq!(
+        borrador_import_reply(&printed_only).unwrap(),
+        BorradorImported::Stored {
+            outcome: "captured",
+            unowned: 0,
+            snapshot: stored("active", 0, 5)
+        }
+    );
+    let mut retired = served_snapshot("active", 4, 0);
+    retired["state"] = json!("retired");
+    let mut undated = served_snapshot("active", 4, 0);
+    undated["captured_at"] = Value::Null;
+    for unserved in [
+        json!({"snapshot": served_snapshot("active", 4, 0)}),
+        json!({"outcome": "imported", "snapshot": served_snapshot("active", 4, 0)}),
+        json!({"outcome": "captured"}),
+        json!({"outcome": "captured", "snapshot": {"binding_count": 4}}),
+        json!({"outcome": "captured", "snapshot": retired}),
+        json!({"outcome": "captured", "snapshot": undated}),
+    ] {
+        assert!(borrador_import_reply(&unserved).is_err(), "{unserved}");
+    }
+}
+
+#[test]
+fn a_refused_borrador_import_carries_the_served_sentence_and_an_unsettled_one_is_unknown() {
+    let mut refused = Failure::new("refused");
+    refused.refusal_words = Some("The taxpayer ID printed on the PDF differs.".to_owned());
+    let reply = borrador_import_failure(refused).unwrap();
+    assert_eq!(
+        serde_json::to_value(&reply).unwrap(),
+        json!({"outcome": "refused", "reason": "The taxpayer ID printed on the PDF differs."})
+    );
+    for code in ["refused", "unavailable", "not_signed_in"] {
+        assert_eq!(
+            serde_json::to_value(borrador_import_failure(Failure::new(code)).unwrap()).unwrap(),
+            json!({"outcome": "refused", "reason": null}),
+            "{code}"
+        );
+    }
+    for code in ["unknown", "saved_unread"] {
+        assert_eq!(
+            borrador_import_failure(Failure::new(code))
+                .unwrap_err()
+                .code,
+            "unknown"
+        );
+    }
+}
+
+#[test]
+fn the_borrador_years_are_only_the_served_import_years() {
+    let served = json!({"status": {"borrador_import_years": [2023, 2025, 2024, 2025],
+        "filed_declaration_years": [2022]}});
     assert_eq!(borrador_years(&served), [2025, 2024, 2023]);
     for none in [
-        json!({"status": {"filed_declaration_years": []}}),
+        json!({"status": {"borrador_import_years": []}}),
+        json!({"status": {"filed_declaration_years": [2025]}}),
         json!({"status": {}}),
-        json!({"status": {"filed_declaration_years": ["2025"]}}),
+        json!({"status": {"borrador_import_years": ["2025"]}}),
     ] {
         assert!(borrador_years(&none).is_empty(), "{none}");
     }
     // The years are the backend's: the host keeps any it serves, whatever its digits.
-    let short = json!({"status": {"filed_declaration_years": [25]}});
+    let short = json!({"status": {"borrador_import_years": [25]}});
     assert_eq!(borrador_years(&short), [25]);
+}
+
+#[test]
+fn the_borrador_page_is_the_served_address_only_when_a_browser_may_open_it() {
+    let page = |url: Value| borrador_page(&json!({"status": {"borrador_page_url": url}}));
+    assert_eq!(
+        page(json!("https://renta.example.test/borrador")).as_deref(),
+        Some("https://renta.example.test/borrador")
+    );
+    for refused in [
+        json!("http://renta.example.test/borrador"),
+        json!("https://user@renta.example.test/"),
+        json!("javascript:alert(1)"),
+        json!(""),
+        json!(7),
+        Value::Null,
+    ] {
+        assert_eq!(page(refused.clone()), None, "{refused}");
+    }
+    assert_eq!(borrador_page(&json!({"status": {}})), None);
 }
 
 #[test]

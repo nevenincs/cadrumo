@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { DEMO_BORRADOR_YEARS } from "@/dev/aeatSyncFixture";
+import { DEMO_FILED_YEARS } from "@/dev/aeatSyncFixture";
 import type { FiledRow, FiledRowActionView } from "../../shell/aeatSyncResults";
 import { FiledResults } from "./FiledResults";
 
@@ -10,7 +10,7 @@ import { FiledResults } from "./FiledResults";
 
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
-const year = DEMO_BORRADOR_YEARS[0]!;
+const year = DEMO_FILED_YEARS[0]!;
 
 function row(
   key: string,

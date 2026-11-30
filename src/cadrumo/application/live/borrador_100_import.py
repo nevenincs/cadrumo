@@ -17,8 +17,9 @@ from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import sha256_hex
 from ...core.identity.digest import ContentDigest
 from ...core.identity.documents import IdentityError
-from ...core.period import Period
+from ...core.period import Period, StandardPeriodCode
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from ...domain.calculations.registry.schema_extraction import ExtractionProfileDefinition, ExtractionSurface
@@ -108,11 +109,42 @@ def _resolve_import_profile(
 ) -> tuple[ModeloRevision, ExtractionProfileDefinition]:
     if period.filing_year != filing_year:
         raise ValueError("borrador import period differs from filing year")
-    snapshot = operation.reading_snapshot("100", filing_year=filing_year, period=period.registry_token)
-    profile = borrador_pdf_extraction_profile(snapshot)
-    if profile is None:
+    resolved = borrador_import_profile(operation, filing_year=filing_year, period=period.registry_token)
+    if resolved is None:
         raise LiveApplicationInputError(translated_message="cli.app.live.borrador.import_profile_unresolved")
-    return snapshot.revision, profile
+    return resolved
+
+
+def borrador_import_profile(
+    operation: PinnedAuthorityOperation, *, filing_year: int, period: str
+) -> tuple[ModeloRevision, ExtractionProfileDefinition] | None:
+    """The revision and draft-PDF extraction profile an import for ``filing_year`` reads with, or ``None``.
+
+    ``None`` when the revision read for the year declares no single draft-PDF
+    extraction profile, so an import for that year refuses. A year the
+    registry cannot resolve at all raises its registry error.
+    """
+    snapshot = operation.reading_snapshot("100", filing_year=filing_year, period=period)
+    profile = borrador_pdf_extraction_profile(snapshot)
+    return None if profile is None else (snapshot.revision, profile)
+
+
+def borrador_import_years(operation: PinnedAuthorityOperation) -> tuple[int, ...]:
+    """The supported filing years an annual draft import can be read for, ascending.
+
+    A year is offered exactly when the import's own resolver finds an
+    extraction profile for it; a year the registry cannot resolve is left out.
+    """
+    period = StandardPeriodCode.ANNUAL.value
+    years: list[int] = []
+    for filing_year in sorted(operation.supported_filing_years().years):
+        try:
+            resolved = borrador_import_profile(operation, filing_year=filing_year, period=period)
+        except (RegistrySnapshotError, RegistryValidationError):
+            continue
+        if resolved is not None:
+            years.append(filing_year)
+    return tuple(years)
 
 
 def borrador_pdf_extraction_profile(snapshot: RegistrySnapshot) -> ExtractionProfileDefinition | None:

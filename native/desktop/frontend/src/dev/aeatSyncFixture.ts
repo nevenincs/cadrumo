@@ -5,6 +5,10 @@ import type {
   AeatSyncStart,
   AeatSyncStatus,
 } from "../shell/aeatSync";
+import {
+  SERVED_BORRADOR_IMPORT_YEARS,
+  SERVED_RENTA_PAGE,
+} from "./servedBorradorGuide";
 import { servedFilingYears } from "./servedYearAuthority";
 
 /** What the scenario's AEAT data page is served. */
@@ -24,9 +28,9 @@ export type AeatSyncMode =
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The filing years the demo host offers a Borrador import for: the three
- * before the newest filing year, newest first. */
-export const DEMO_BORRADOR_YEARS: readonly number[] = servedFilingYears
+/** The filing years the demo declarations were filed for: the three before
+ * the newest filing year, newest first. */
+export const DEMO_FILED_YEARS: readonly number[] = servedFilingYears
   .slice(-4, -1)
   .reverse();
 
@@ -224,7 +228,8 @@ export function aeatSyncFixture(
         return Promise.reject({ code: "unavailable" });
       const status: AeatSyncStatus = {
         profile_id: "demo",
-        borrador_years: [...DEMO_BORRADOR_YEARS],
+        borrador_years: [...SERVED_BORRADOR_IMPORT_YEARS],
+        borrador_page: SERVED_RENTA_PAGE,
         areas:
           mode === "never"
             ? never()

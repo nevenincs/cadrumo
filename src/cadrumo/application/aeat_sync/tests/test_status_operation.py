@@ -18,8 +18,9 @@ from ....core.auth_provider import AuthProviderKind
 from ....core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ....core.identity_check_verdict import IdentityCheckVerdict
 from ....core.operations import OperationEffect
-from ....core.period import Period
+from ....core.period import Period, StandardPeriodCode
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ....domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import TaxpayerProfile
@@ -27,6 +28,7 @@ from ....domain.deadlines.profiles import taxpayer_profile_from_mapping
 from ....domain.modelos.filing_record import ModeloRecord
 from ....domain.modelos.work_unit import WorkUnit
 from ...live.borrador_100 import Borrador100Snapshot, Borrador100SnapshotReading, Borrador100SnapshotService
+from ...live.borrador_100_import import borrador_import_profile
 from ...live.expedientes import PersistedExpedientesSnapshot
 from ...live.expedientes_ports import ExpedientesDeclaration
 from ...live.filed_capture_queries import plan_filed_capture_queries
@@ -52,9 +54,10 @@ from ..workspace import (
     AeatSyncFiledRemoteRead,
     AeatSyncIdentityCheck,
     AeatSyncIdentityCheckUnavailability,
+    AeatSyncSelectionScopeV1,
     AeatSyncStatusArea,
 )
-from ..workspace_reader import AeatSyncAreaAttempt
+from ..workspace_reader import AeatSyncAreaAttempt, AeatSyncStatusSources, read_aeat_sync_status
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
@@ -424,6 +427,42 @@ def test_year_choices_span_the_registry_declared_support_floor_to_horizon(
     assert list(status.filed_declaration_years) == list(
         range(status.filed_declaration_years[0], status.filed_declaration_years[-1] + 1)
     )
+
+
+def test_borrador_import_years_are_the_supported_years_the_import_resolver_reads(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    status = _load(_ports(), authority_operation).status
+    supported = sorted(authority_operation.supported_filing_years().years)
+
+    def resolves(year: int) -> bool:
+        try:
+            return (
+                borrador_import_profile(authority_operation, filing_year=year, period=StandardPeriodCode.ANNUAL.value)
+                is not None
+            )
+        except (RegistrySnapshotError, RegistryValidationError):
+            return False
+
+    assert status.borrador_import_years
+    assert list(status.borrador_import_years) == [year for year in supported if resolves(year)]
+
+
+def test_the_borrador_page_is_the_official_renta_draft_address_the_constants_declare() -> None:
+    constants = tomllib.loads((Path(__file__).parents[3] / "core/external_constants.toml").read_text("utf-8"))
+    expected = (
+        constants["aeat"]["domains"]["www2"] + constants["aeat"]["portal_paths"]["paths"]["portal_renta_web_borrador"]
+    )
+    status = read_aeat_sync_status(
+        observed_at=_NOW,
+        sources=AeatSyncStatusSources(),
+        filed_declaration_years=(),
+        iva_wallet_years=(),
+        borrador_import_years=(),
+        selection_scope=AeatSyncSelectionScopeV1(areas=(), filed_declaration_modelos=()),
+    )
+
+    assert status.borrador_page_url == expected
 
 
 def test_a_person_may_choose_every_area_a_run_reads_from_aeat_and_not_the_borrador_import(

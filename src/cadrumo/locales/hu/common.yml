@@ -1112,6 +1112,37 @@ desktop:
       phone_body: Hagyd jóvá a belépést a Cl@ve alkalmazásban.
       phone_title: Hagyd jóvá a telefonodon
       try_again: Próbáld újra
+    borrador_guide:
+      import:
+        action: Mentett tervezet importálása
+        importing: '{name} importálása…'
+        no_year: Még nincs felkínált adóév az importáláshoz.
+        pick_failed: Nem sikerült megnyitni a fájlválasztót. Semmi sem lett importálva.
+        step: Importáld a mentett tervezetet.
+      lead: A Cadrumo ehhez nem lép kapcsolatba az AEAT-tal. A tervezetet te töltöd
+        le az AEAT Renta oldalán, majd itt importálod a mentett PDF-et.
+      open:
+        action: Renta oldal megnyitása
+        no_page: A Renta oldal címe nem érhető el, ezért innen nem nyitható meg.
+        opened: A Renta oldal megnyílt a böngésződben. Ha elmentetted a PDF-et, gyere
+          vissza ide.
+        step: Nyisd meg az AEAT Renta oldalát a böngésződben, jelentkezz be ott, és
+          mentsd el a tervezetedet PDF-ként.
+      snapshot:
+        printed:
+          one: '{count} nyomtatott mező megőrizve az összevetéshez'
+          other: '{count} nyomtatott mező megőrizve az összevetéshez'
+        state:
+          active: Használatban
+          discarded: Elvetve
+          superseded: Egy újabb váltotta fel
+        stored_on: 'Mentve: {date}'
+        title: '{year}. évi tervezet'
+        values:
+          one: '{count} érték megőrizve a bevallásodhoz'
+          other: '{count} érték megőrizve a bevallásodhoz'
+      steps: A Renta-tervezet importálásának lépései
+      title: Szerezd be a Renta-tervezetedet
     bring_all: Frissítés az AEAT-ból
     choose:
       areas: Mit frissítesz

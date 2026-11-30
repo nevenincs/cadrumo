@@ -1,13 +1,19 @@
 import { requireServed } from "./servedFixtures";
 import type { BorradorPort } from "../shell/borrador";
 import type { Borrador100ComparisonProjection } from "../shell/borradorContract";
+import {
+  borradorGuideFixture,
+  type BorradorGuideMode,
+} from "./borradorGuideFixture";
+import { SERVED_RENTA_PAGE } from "./servedBorradorGuide";
 
 // The comparison of the AEAT draft with the saved Modelo 100 calculation that
 // the application read for a synthetic filer through
 // `live.borrador.100.compare`, in every language, at each stage a profile
 // reaches. Regenerate with scripts/modelo_fixtures.py; never invent fields
 // here. The profile's drafts themselves are not served: a scenario that asks
-// for them is told they are unavailable.
+// for them is told they are unavailable. The Renta page is the one the backend
+// serves, and an import of a saved draft is recorded and changes nothing.
 
 /** The stages the application read, for a page to choose among. */
 export const BORRADOR_SCENARIOS = [
@@ -48,12 +54,21 @@ export function borradorFixture({
   scenario,
   say,
   envelopes = servedEnvelopes(),
+  imported = "captured",
 }: {
   scenario: BorradorScenario;
   say: (call: string) => void;
   envelopes?: BorradorEnvelopes;
+  /** What importing a saved draft comes to. */
+  imported?: BorradorGuideMode;
 }): BorradorPort {
+  const guide = borradorGuideFixture({ mode: imported, language: "en", say });
   return {
+    ...guide,
+    async page(language) {
+      say(`borrador page ${language}`);
+      return SERVED_RENTA_PAGE;
+    },
     async read() {
       say("borrador read");
       return reject("unavailable");

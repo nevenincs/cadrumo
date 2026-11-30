@@ -552,12 +552,20 @@ fn served_years(status: &Value, key: &str) -> Option<Vec<u16>> {
 }
 
 /// The filing years the Borrador import offers, latest first: exactly the years
-/// the backend serves, and none where it serves none.
+/// the backend serves a draft import for, and none where it serves none.
 fn borrador_years(status: &Value) -> Vec<u16> {
-    let mut years = served_years(status, "filed_declaration_years").unwrap_or_default();
+    let mut years = served_years(status, "borrador_import_years").unwrap_or_default();
     years.sort_unstable_by(|a, b| b.cmp(a));
     years.dedup();
     years
+}
+
+/// The official Renta page the backend serves for getting the draft, when it
+/// is an address the system browser may be handed; none otherwise.
+fn borrador_page(status: &Value) -> Option<String> {
+    let page = status["status"]["borrador_page_url"].as_str()?;
+    super::external::admit(page).ok()?;
+    Some(page.to_owned())
 }
 
 /// How the census session's state settles its item; none while it reads. A
@@ -667,6 +675,8 @@ pub struct Status {
     areas: Vec<StatusArea>,
     /// The filing years the Borrador import offers, latest first.
     borrador_years: Vec<u16>,
+    /// The official Renta page the person gets the draft from themselves.
+    borrador_page: Option<String>,
 }
 
 /// The window's name for a backend area.
@@ -771,6 +781,7 @@ fn status_reply(profile: &str, result: &Value) -> Result<Status> {
         profile_id: profile.to_owned(),
         areas,
         borrador_years: borrador_years(result),
+        borrador_page: borrador_page(result),
     })
 }
 
@@ -1134,6 +1145,8 @@ pub struct Results {
     filed: Vec<FiledRow>,
     /// The filing years the Borrador import offers, latest first.
     borrador_years: Vec<u16>,
+    /// The official Renta page the person gets the draft from themselves.
+    borrador_page: Option<String>,
 }
 
 /// One filed declaration as the window lists it, without identifiers: the
@@ -1337,6 +1350,7 @@ fn results_reply(run: Option<&Run>, status: Status, filed: Vec<FiledRow>) -> Res
             areas: Vec::new(),
             filed,
             borrador_years: status.borrador_years,
+            borrador_page: status.borrador_page,
         };
     };
     let areas = run
@@ -1389,6 +1403,7 @@ fn results_reply(run: Option<&Run>, status: Status, filed: Vec<FiledRow>) -> Res
         areas,
         filed,
         borrador_years: status.borrador_years,
+        borrador_page: status.borrador_page,
     }
 }
 
@@ -1601,12 +1616,67 @@ pub async fn aeat_sync_borrador_pick<R: tauri::Runtime>(
     }))
 }
 
-/// What importing a Borrador came to: the backend's outcome token passed
-/// through, and how many boxes were read but not kept.
+/// What importing a Borrador came to: a draft stored or resolved, with the
+/// backend's outcome token, how many boxes were read but not kept and the
+/// stored draft it came to; a refusal, with the sentence the application
+/// served for it where the host relayed one; or a file that held no draft.
 #[derive(Debug, PartialEq, Serialize)]
-pub struct BorradorImported {
-    outcome: &'static str,
-    unowned: u64,
+#[serde(untagged)]
+pub enum BorradorImported {
+    Stored {
+        outcome: &'static str,
+        unowned: u64,
+        snapshot: BorradorStored,
+    },
+    Refused {
+        outcome: &'static str,
+        reason: Option<String>,
+    },
+    NothingFound {
+        outcome: &'static str,
+    },
+}
+impl BorradorImported {
+    const NOTHING_FOUND: Self = Self::NothingFound {
+        outcome: "nothing_found",
+    };
+    fn refused(reason: Option<String>) -> Self {
+        Self::Refused {
+            outcome: "refused",
+            reason,
+        }
+    }
+}
+
+/// The stored draft an import came to, as the backend summarised it: its
+/// year, when it was stored, its counts and its lifecycle state. Never its
+/// identity, source or values.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct BorradorStored {
+    filing_year: u16,
+    captured_at: String,
+    binding_count: u64,
+    printed_observation_count: u64,
+    state: &'static str,
+}
+
+/// The served snapshot summary as the window's stored draft; none where the
+/// backend served it out of shape.
+fn borrador_stored(snapshot: &Value) -> Option<BorradorStored> {
+    Some(BorradorStored {
+        filing_year: snapshot["filing_year"]
+            .as_u64()
+            .and_then(|year| u16::try_from(year).ok())?,
+        captured_at: instant(&snapshot["captured_at"]).ok()??,
+        binding_count: snapshot["binding_count"].as_u64()?,
+        printed_observation_count: snapshot["printed_observation_count"].as_u64()?,
+        state: match snapshot["state"].as_str()? {
+            "active" => "active",
+            "superseded" => "superseded",
+            "discarded" => "discarded",
+            _ => return None,
+        },
+    })
 }
 
 /// The outcome token the backend served, if it is one of the five it defines.
@@ -1628,20 +1698,28 @@ fn borrador_import_reply(result: &Value) -> Result<BorradorImported> {
     if snapshot["binding_count"].as_u64() == Some(0)
         && snapshot["printed_observation_count"].as_u64().unwrap_or(0) == 0
     {
-        return Ok(BorradorImported {
-            outcome: "nothing_found",
-            unowned: 0,
-        });
+        return Ok(BorradorImported::NOTHING_FOUND);
     }
-    match (result["snapshot"].is_object(), borrador_outcome(result)) {
-        (true, Some(outcome)) => Ok(BorradorImported {
+    match (borrador_stored(snapshot), borrador_outcome(result)) {
+        (Some(snapshot), Some(outcome)) => Ok(BorradorImported::Stored {
             outcome,
             unowned: result["unowned_casillas"]
                 .as_array()
                 .map_or(0, |unowned| unowned.len() as u64),
+            snapshot,
         }),
         _ => Err(bare("unknown")),
     }
+}
+
+/// How a failed import reads to the window: an outcome nobody can confirm is
+/// a rejection; any other failure is a refusal, carrying the sentence the
+/// application served for it where the host relayed one.
+fn borrador_import_failure(failure: Failure) -> Result<BorradorImported> {
+    if failure.code == "unknown" || failure.code == "saved_unread" {
+        return Err(bare("unknown"));
+    }
+    Ok(BorradorImported::refused(failure.refusal_words))
 }
 
 /// Imports a Borrador 100 document the person picked, named by its file
@@ -1669,13 +1747,7 @@ pub async fn aeat_sync_borrador_import(
     };
     match imported {
         Ok(result) => borrador_import_reply(&result),
-        Err(failure) if failure.code == "unknown" || failure.code == "saved_unread" => {
-            Err(bare("unknown"))
-        }
-        Err(_) => Ok(BorradorImported {
-            outcome: "failed",
-            unowned: 0,
-        }),
+        Err(failure) => borrador_import_failure(failure),
     }
 }
 

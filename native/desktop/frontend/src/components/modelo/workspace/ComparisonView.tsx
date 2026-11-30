@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { BorradorPort } from "../../../shell/borrador";
 import type { ModeloPort } from "../../../shell/modelo";
 import type { OutputLanguage } from "../../../shell/modeloContract/modelo";
@@ -5,6 +6,7 @@ import type { ModeloFormAddressV1 } from "../../../shell/modeloContract/modeloEd
 import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContract/modeloWorkForm";
 import { useStrings } from "../../../shell/strings";
 import type { OpenableSurface } from "../details/Details";
+import { BorradorGuide } from "../../aeatSync/BorradorGuide";
 import type { FormSession } from "../form/session";
 import { BorradorComparison } from "./BorradorComparison";
 import { useBorradorComparison } from "./borradorComparisonRead";
@@ -17,7 +19,9 @@ import { useTaxationComparison } from "./taxationComparisonRead";
 // own: the taxation comparison is the application's, worked out on the values
 // the declaration holds, and the AEAT draft is read from the profile's drafts.
 // Neither changes the declaration; the draft's printed values are
-// observations beside the calculation and never reach the form.
+// observations beside the calculation and never reach the form. Beside the
+// draft comparison, the guide leads the person to the official Renta page and
+// imports the draft they saved there, for the declaration's own year.
 
 function Taxation({
   envelope,
@@ -55,25 +59,67 @@ function Taxation({
   );
 }
 
+/** The official Renta page's address as the host serves it: undefined while
+ * it is read, null where it serves none or the read fails. */
+function useRentaPage(borrador: BorradorPort, language: OutputLanguage) {
+  const [page, setPage] = useState<{
+    language: OutputLanguage;
+    url: string | null;
+  } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    borrador.page(language).then(
+      (url) => alive && setPage({ language, url }),
+      () => alive && setPage({ language, url: null }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [borrador, language]);
+  return page?.language === language ? page.url : undefined;
+}
+
 function Borrador({
   envelope,
   borrador,
   language,
   locale,
+  onOpenLink,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
   borrador: BorradorPort;
   language: OutputLanguage;
   locale: string;
+  onOpenLink(url: string): void;
 }) {
+  const year = envelope.form.form.filing_year;
   const { read, ask } = useBorradorComparison({
     port: borrador,
     profile: envelope.profile_id,
-    year: envelope.form.form.filing_year,
+    year,
     language,
     calculation: envelope.calculation_revision_id,
   });
-  return <BorradorComparison read={read} onAsk={ask} locale={locale} />;
+  const page = useRentaPage(borrador, language);
+  return (
+    <>
+      <BorradorComparison read={read} onAsk={ask} locale={locale} />
+      {page !== undefined && (
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
+          <BorradorGuide
+            port={borrador}
+            profile={envelope.profile_id}
+            page={page}
+            years={[year]}
+            locale={locale}
+            titled
+            onOpenPage={onOpenLink}
+            onImported={() => void ask()}
+          />
+        </section>
+      )}
+    </>
+  );
 }
 
 /** Whether a declaration offers any comparison in this window: the form says
@@ -98,6 +144,7 @@ export function ComparisonView({
   session,
   language,
   locale,
+  onOpenLink,
   onGo,
   onOpenSurface,
   canOpenSurface,
@@ -109,6 +156,8 @@ export function ComparisonView({
   session: FormSession;
   language: OutputLanguage;
   locale: string;
+  /** Opens an address the host served in the person's own browser. */
+  onOpenLink(url: string): void;
   onGo(address: ModeloFormAddressV1): void;
   onOpenSurface(surface: OpenableSurface): void;
   canOpenSurface(surface: OpenableSurface): boolean;
@@ -138,6 +187,7 @@ export function ComparisonView({
           borrador={borrador}
           language={language}
           locale={locale}
+          onOpenLink={onOpenLink}
         />
       )}
     </div>

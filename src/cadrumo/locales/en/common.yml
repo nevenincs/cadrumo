@@ -1085,6 +1085,38 @@ desktop:
       phone_body: Approve the sign-in in the Cl@ve app.
       phone_title: Approve on your phone
       try_again: Try again
+    borrador_guide:
+      import:
+        action: Import the draft you saved
+        importing: Importing {name}…
+        no_year: No filing year is offered for an import yet.
+        pick_failed: The file dialog couldn't open. Nothing was imported.
+        step: Import the draft you saved.
+      lead: Cadrumo doesn't contact the AEAT for this. You download the draft yourself
+        on the AEAT Renta page, then import the PDF you saved.
+      open:
+        action: Open the Renta page
+        no_page: The Renta page's address isn't available, so it can't be opened from
+          here.
+        opened: The Renta page opened in your browser. Come back here once you've
+          saved the PDF.
+        step: Open the AEAT Renta page in your browser, sign in there and save your
+          draft as a PDF.
+      snapshot:
+        printed:
+          one: '{count} printed box kept for comparison'
+          other: '{count} printed boxes kept for comparison'
+        state:
+          active: In use
+          discarded: Discarded
+          superseded: Replaced by a newer draft
+        stored_on: Stored on {date}
+        title: Draft for {year}
+        values:
+          one: '{count} value kept for your declaration'
+          other: '{count} values kept for your declaration'
+      steps: Steps to import your Renta draft
+      title: Get your Renta draft
     bring_all: Update from AEAT
     choose:
       areas: What to update

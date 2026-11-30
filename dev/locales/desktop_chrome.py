@@ -100,6 +100,9 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "expedientes.name",
         ),
         "desktop.aeat_sync.attempt.": ("failed", "nothing_found", "unknown"),
+        "desktop.aeat_sync.borrador_guide.snapshot.printed.": ("one", "other"),
+        "desktop.aeat_sync.borrador_guide.snapshot.state.": ("active", "superseded", "discarded"),
+        "desktop.aeat_sync.borrador_guide.snapshot.values.": ("one", "other"),
         "desktop.aeat_sync.part.": ("nif_iva", "tgvi", "list", "document", "history", "wallet", "whole_history"),
         "desktop.aeat_sync.progress.": (
             "title",

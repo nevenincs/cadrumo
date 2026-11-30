@@ -1136,6 +1136,38 @@ desktop:
       phone_body: Aprueba el acceso en la app Cl@ve.
       phone_title: Aprueba en tu móvil
       try_again: Inténtalo de nuevo
+    borrador_guide:
+      import:
+        action: Importar el borrador guardado
+        importing: Importando {name}…
+        no_year: Todavía no se ofrece ningún ejercicio para importar.
+        pick_failed: No se pudo abrir el diálogo de archivos. No se importó nada.
+        step: Importa el borrador que guardaste.
+      lead: Cadrumo no contacta con la AEAT para esto. Descargas tú el borrador en
+        la página de Renta de la AEAT y luego importas aquí el PDF que guardaste.
+      open:
+        action: Abrir la página de Renta
+        no_page: La dirección de la página de Renta no está disponible, así que no
+          se puede abrir desde aquí.
+        opened: La página de Renta se abrió en tu navegador. Vuelve aquí cuando hayas
+          guardado el PDF.
+        step: Abre la página de Renta de la AEAT en tu navegador, inicia sesión allí
+          y guarda tu borrador como PDF.
+      snapshot:
+        printed:
+          one: '{count} casilla impresa guardada para comparar'
+          other: '{count} casillas impresas guardadas para comparar'
+        state:
+          active: En uso
+          discarded: Descartado
+          superseded: Sustituido por uno más reciente
+        stored_on: Guardado el {date}
+        title: Borrador de {year}
+        values:
+          one: '{count} valor guardado para tu declaración'
+          other: '{count} valores guardados para tu declaración'
+      steps: Pasos para importar tu borrador de la Renta
+      title: Consigue tu borrador de la Renta
     bring_all: Actualizar desde la AEAT
     choose:
       areas: Qué quieres actualizar

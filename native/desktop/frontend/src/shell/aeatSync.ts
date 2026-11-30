@@ -69,6 +69,9 @@ export type AeatSyncStatus = {
   /** The filing years a Borrador import offers, latest first, as the host
    * chose them. */
   borrador_years: number[];
+  /** The official Renta page the person gets the draft from themselves, as
+   * the host serves it; null where it serves none. */
+  borrador_page: string | null;
 };
 
 /** The areas an update reads from AEAT; Borrador 100 is only imported from a

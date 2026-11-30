@@ -18,7 +18,7 @@ from .app_live_sync_results import SyncStatusResult
 from .common import emit_envelope
 from .operation_sync_status import read_sync_status_for_cli
 
-_AREA_NAME_KEYS: Final[dict[AeatSyncStatusArea, str]] = {
+_AREA_NAME_LOCALE_KEYS: Final[dict[AeatSyncStatusArea, str]] = {
     AeatSyncStatusArea.CENSUS: "desktop.aeat_sync.area.census.name",
     AeatSyncStatusArea.IDENTITY_CHECKS: "desktop.aeat_sync.area.identity.name",
     AeatSyncStatusArea.NOTIFICATIONS: "desktop.aeat_sync.area.notifications.name",
@@ -27,13 +27,13 @@ _AREA_NAME_KEYS: Final[dict[AeatSyncStatusArea, str]] = {
     AeatSyncStatusArea.EXPEDIENTES: "desktop.aeat_sync.area.expedientes.name",
     AeatSyncStatusArea.BORRADOR_100: "desktop.aeat_sync.area.borrador.name",
 }
-_STATE_KEYS: Final[dict[AeatSyncAreaState, str]] = {
+_STATE_LOCALE_KEYS: Final[dict[AeatSyncAreaState, str]] = {
     AeatSyncAreaState.NEVER_BROUGHT: "cli.app.live.sync.status.state.never_brought",
     AeatSyncAreaState.CURRENT: "cli.app.live.sync.status.state.current",
     AeatSyncAreaState.POSSIBLY_STALE: "cli.app.live.sync.status.state.possibly_stale",
     AeatSyncAreaState.UNAVAILABLE: "cli.app.live.sync.status.state.unavailable",
 }
-_FRESHNESS_KEYS: Final[dict[AeatSyncAreaState, str]] = {
+_FRESHNESS_LOCALE_KEYS: Final[dict[AeatSyncAreaState, str]] = {
     AeatSyncAreaState.CURRENT: "cli.app.live.sync.status.freshness.within_horizon",
     AeatSyncAreaState.POSSIBLY_STALE: "cli.app.live.sync.status.freshness.out_of_date",
 }
@@ -42,11 +42,11 @@ _NOT_SERVED: Final = "-"
 
 def _area_line(area: AeatSyncAreaStatusV1) -> str:
     """Render one area's served state; freshness is the state the backend judged."""
-    freshness_key = _FRESHNESS_KEYS.get(area.state)
+    freshness_key = _FRESHNESS_LOCALE_KEYS.get(area.state)
     return "\t".join(
         (
-            tr(_AREA_NAME_KEYS[area.area]),
-            tr(_STATE_KEYS[area.state]),
+            tr(_AREA_NAME_LOCALE_KEYS[area.area]),
+            tr(_STATE_LOCALE_KEYS[area.state]),
             _NOT_SERVED if area.last_brought_at is None else area.last_brought_at.isoformat(),
             _NOT_SERVED if freshness_key is None else tr(freshness_key),
         )

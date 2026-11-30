@@ -17,7 +17,7 @@ import {
 } from "../../shell/aeatSyncResults";
 import { formatInstantDay } from "../../shared/dateFormats";
 import { useStrings, type Translate } from "../../shell/strings";
-import { BorradorImport } from "./BorradorImport";
+import { BorradorGuide } from "./BorradorGuide";
 import { FiledResults } from "./FiledResults";
 import { NotificationResults } from "./NotificationResults";
 import { OUTCOME_ICONS } from "./outcomeIcons";
@@ -98,6 +98,7 @@ export const Results = memo(function Results({
   profile,
   language,
   onOpenAeat,
+  onOpenExternal,
   onReviewCensus,
   retryBlocked = false,
 }: {
@@ -107,6 +108,8 @@ export const Results = memo(function Results({
   retryBlocked?: boolean;
   /** Opens the in-app AEAT browser at its start page. */
   onOpenAeat(): void;
+  /** Opens an address the host served in the person's own browser. */
+  onOpenExternal(url: string): void;
   /** Goes to the profile's comparison of its details with AEAT's. */
   onReviewCensus(): void;
 }) {
@@ -445,10 +448,13 @@ export const Results = memo(function Results({
                   />
                 )}
               {result.area === "borrador" && (
-                <BorradorImport
+                <BorradorGuide
                   port={port}
                   profile={profile}
+                  page={data.borrador_page}
                   years={data.borrador_years}
+                  locale={language}
+                  onOpenPage={onOpenExternal}
                   onImported={refresh}
                 />
               )}

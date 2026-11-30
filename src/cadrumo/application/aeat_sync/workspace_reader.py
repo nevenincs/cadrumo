@@ -29,6 +29,8 @@ from ...core.errors.hierarchy import InternalInvariantError
 from ...core.period import PeriodKind, registry_period_kind
 from ...domain.modelos.codes import ModeloCode
 from ...domain.modelos.work_unit import WorkUnitState
+from ...domain.portals.codes import Portal
+from ...domain.portals.registry import get_portal
 from ..modelo.reconciliation_records import ModeloReconciliationRecord
 from ..operations.models import OperationDefinitionId
 from ..operator_actions.catalogue import OPERATOR_ACTION_CATALOGUE
@@ -1101,12 +1103,21 @@ def _filed_area_status(sources: AeatSyncStatusSources, *, observed_at: UtcInstan
     )
 
 
+def borrador_page_url() -> str:
+    """The official AEAT Renta page where the person gets their draft, from the portal registry.
+
+    Cadrumo never opens it: a frontend hands it to the person's own browser.
+    """
+    return str(get_portal(Portal.PORTAL_RENTA_WEB_BORRADOR).url)
+
+
 def read_aeat_sync_status(
     *,
     observed_at: UtcInstant,
     sources: AeatSyncStatusSources,
     filed_declaration_years: tuple[FilingYear, ...],
     iva_wallet_years: tuple[FilingYear, ...],
+    borrador_import_years: tuple[FilingYear, ...],
     iva_wallet_target: AeatSyncIvaWalletTargetV1 | None = None,
     identity_checks: tuple[AeatSyncIdentityCheckV1, ...] = (),
     notification_documents: tuple[AeatSyncNotificationDocumentV1, ...] = (),
@@ -1119,8 +1130,10 @@ def read_aeat_sync_status(
     IVA wallet, expedientes, Borrador 100 and identity-check captures the
     workbench does not carry. The run scope a frontend reads beside the areas
     (the wallet's target declaration, which identity checks can be asked for,
-    the notification documents to bring and what a person may choose to
-    bring) is passed through as given.
+    the notification documents to bring, what a person may choose to bring
+    and the years a Renta draft can be imported for) is passed through as
+    given. The official Renta page the person downloads that draft from is
+    the portal registry's own address.
     Staleness is judged here, once, so every frontend serves the same answer:
     an area is possibly stale once its last successful capture is strictly
     older than its horizon.
@@ -1172,6 +1185,8 @@ def read_aeat_sync_status(
         ),
         filed_declaration_years=filed_declaration_years,
         iva_wallet_years=iva_wallet_years,
+        borrador_import_years=borrador_import_years,
+        borrador_page_url=borrador_page_url(),
         iva_wallet_target=iva_wallet_target,
         identity_checks=identity_checks,
         notification_documents=notification_documents,
@@ -1184,6 +1199,7 @@ __all__ = [
     "AeatSyncExpedientesCapture",
     "AeatSyncNotificationsCapture",
     "AeatSyncStatusSources",
+    "borrador_page_url",
     "read_aeat_sync_status",
     "read_local_aeat_sync_workspace_projection",
 ]
