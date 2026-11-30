@@ -112,6 +112,8 @@ from .custody.errors import (
 from .custody.filesystem import (
     PROFILE_CUSTODY_DATA_FILE_MAX_BYTES,
     clear_profile_custody_local_record,
+    clear_unheld_profile_custody_local_lock,
+    profile_custody_local_entry_names,
     profile_custody_local_lock,
     profile_custody_root_lock,
     read_profile_custody_local_record,
@@ -213,6 +215,12 @@ class _PersistenceProfileCustodyLocalRecordStore:
 
     def clear(self, path: Path) -> None:
         clear_profile_custody_local_record(path)
+
+    def clear_unheld_lock(self, path: Path) -> bool:
+        return clear_unheld_profile_custody_local_lock(path)
+
+    def entry_names(self, directory: Path) -> frozenset[str]:
+        return profile_custody_local_entry_names(directory)
 
 
 class _PersistenceProfileBucketStorage:

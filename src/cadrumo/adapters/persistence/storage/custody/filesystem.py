@@ -601,6 +601,92 @@ def _clear_windows_profile_custody_local_record(path: Path) -> None:
             kernel32.CloseHandle(handle)
 
 
+def clear_unheld_profile_custody_local_lock(path: Path) -> bool:
+    """Remove one lock leaf only while this call itself holds it exclusively.
+
+    Returns ``False`` when the leaf is absent or another holder has it.  The
+    leaf is taken with the same exclusion its lock uses before the anchored
+    no-follow unlink, so a held lock is never removed.  On POSIX an unlinked
+    lock is still exclusive for a waiter that opened it earlier, so callers
+    must hold the custody root lock, under which every profile lock is taken.
+    """
+    if os.name != "nt":
+        return _clear_unheld_posix_profile_custody_local_lock(path)
+    return _clear_unheld_windows_profile_custody_local_lock(path)
+
+
+def _clear_unheld_posix_profile_custody_local_lock(path: Path) -> bool:
+    import errno
+    import fcntl
+
+    flock = getattr(fcntl, "flock", None)
+    lock_ex = getattr(fcntl, "LOCK_EX", None)
+    lock_nb = getattr(fcntl, "LOCK_NB", None)
+    if not callable(flock) or not isinstance(lock_ex, int) or not isinstance(lock_nb, int):
+        raise ProfileCustodyRecordError("local custody flock support is unavailable")
+    with posix_directory_fd(path.parent) as parent_fd:
+        descriptor = _open_posix_record_for_clear(path, parent_fd=parent_fd)
+        if descriptor is None:
+            return False
+        try:
+            try:
+                flock(descriptor, lock_ex | lock_nb)
+            except OSError as exc:
+                if exc.errno in {errno.EACCES, errno.EAGAIN}:
+                    return False
+                raise ProfileCustodyRecordError("local custody lock cannot be exclusively opened") from exc
+            _verify_posix_record_for_clear(path, parent_fd=parent_fd, descriptor=descriptor)
+            os.unlink(path.name, dir_fd=parent_fd)
+            os.fsync(parent_fd)
+            return True
+        except OSError as exc:
+            raise ProfileCustodyRecordError("local custody lock cannot be safely cleared") from exc
+        finally:
+            os.close(descriptor)
+
+
+def _clear_unheld_windows_profile_custody_local_lock(path: Path) -> bool:
+    with ExitStack() as anchors:
+        anchor_directory(anchors, path.parent, final_access=0x80000000)
+        ctypes, wintypes, kernel32, create_file = windows_create_file_api()
+        file_information_type = windows_file_information_type()
+        handle = create_file(
+            str(path),
+            0x80000000 | 0x00010000,  # GENERIC_READ | DELETE
+            0,  # the lock's own exclusion: a held lock refuses this open
+            None,
+            3,  # OPEN_EXISTING
+            0x00200000,  # FILE_FLAG_OPEN_REPARSE_POINT
+            None,
+        )
+        if handle == wintypes.HANDLE(-1).value:
+            error = ctypes.get_last_error()
+            if error in {2, 3, 32, 33}:  # absent, or held by its lock
+                return False
+            raise ProfileCustodyRecordError("local custody lock cannot be no-follow opened for clear")
+        try:
+            info = file_information_type()
+            if not kernel32.GetFileInformationByHandle(handle, ctypes.byref(info)):
+                raise ProfileCustodyRecordError("local custody lock identity cannot be verified before clear")
+            if info.dwFileAttributes & 0x400 or info.dwFileAttributes & 0x10:
+                raise ProfileCustodyRecordError("local custody lock must not be a reparse point or directory")
+            windows_mark_handle_for_deletion(int(handle))
+        finally:
+            kernel32.CloseHandle(handle)
+        return True
+
+
+def profile_custody_local_entry_names(directory: Path) -> frozenset[str]:
+    """Return the entry names directly inside one custody directory, or none when it is absent."""
+    try:
+        with os.scandir(directory) as entries:
+            return frozenset(entry.name for entry in entries)
+    except FileNotFoundError:
+        return frozenset[str]()
+    except OSError as exc:
+        raise ProfileCustodyRecordError("local custody directory cannot be listed") from exc
+
+
 def _posix_open_exclusive_file(parent_fd: int, name: str) -> int:
     try:
         return os.open(
@@ -772,10 +858,12 @@ windows_read_handle_bounded = _windows_read_handle_bounded
 __all__ = [
     "ProfileCustodyPasswordReadOperation",
     "clear_profile_custody_local_record",
+    "clear_unheld_profile_custody_local_lock",
     "compare_and_clear_profile_custody_local_record",
     "compare_and_replace_profile_custody_local_record",
     "compare_and_replace_same_or_predecessor_profile_custody_local_record",
     "ensure_profile_custody_local_directory",
+    "profile_custody_local_entry_names",
     "profile_custody_local_lock",
     "profile_custody_root_lock",
     "read_optional_profile_custody_local_record",

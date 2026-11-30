@@ -210,12 +210,61 @@ def profile_custody_transaction_lock(root: Path, profile_id: UUID) -> Generator[
             adapters.ensure_directory(capsules_root)
         except Exception as exc:
             raise ProfileCustodyTransactionCorruptError("profile custody lock root cannot be anchored") from exc
-        profile_target = capsules_root / f".profile-custody-{profile_id}.lock"
+        profile_target = capsules_root / _profile_lock_name(profile_id)
         with adapters.lock(profile_target):
             yield
+
+
+_PROFILE_LOCK_PREFIX = ".profile-custody-"
+_PROFILE_LOCK_SUFFIX = ".lock"
+
+
+def _profile_lock_name(profile_id: UUID) -> str:
+    return f"{_PROFILE_LOCK_PREFIX}{profile_id}{_PROFILE_LOCK_SUFFIX}"
+
+
+def _locked_profile_id(name: str) -> UUID | None:
+    """Return the profile a per-profile lock leaf names, or ``None`` for any other entry."""
+    if not name.startswith(_PROFILE_LOCK_PREFIX) or not name.endswith(_PROFILE_LOCK_SUFFIX):
+        return None
+    text = name[len(_PROFILE_LOCK_PREFIX) : -len(_PROFILE_LOCK_SUFFIX)]
+    try:
+        profile_id = UUID(text)
+    except ValueError:
+        return None
+    return profile_id if _profile_lock_name(profile_id) == name else None
+
+
+def sweep_released_profile_custody_locks(root: Path) -> tuple[UUID, ...]:
+    """Remove per-profile lock leaves whose profile has no capsule; return the profiles cleared.
+
+    A lock leaf is created on first use and outlives its profile, so without
+    this every profile ever created leaves one behind.  The sweep holds the
+    custody root lock, under which every profile lock is taken, so no lock it
+    examines can be acquired meanwhile; a leaf held anyway is left in place.
+    A leaf whose profile still has a capsule entry is never examined.  A
+    removed leaf is recreated by its next acquisition, for example when a
+    restore brings the same profile UUID back.
+    """
+    adapters = default_profile_custody_local_record_store()
+    storage_root = effective_storage_root(root)
+    capsules_root = storage_root / storage_location(StorageCategory.BUCKETS).relative_path()
+    from .profile_pointer import active_profile_pointer_transaction
+
+    cleared: list[UUID] = []
+    with active_profile_pointer_transaction(storage_root):
+        names = adapters.entry_names(capsules_root)
+        for name in sorted(names):
+            profile_id = _locked_profile_id(name)
+            if profile_id is None or str(profile_id) in names:
+                continue
+            if adapters.clear_unheld_lock(capsules_root / name):
+                cleared.append(profile_id)
+    return tuple(cleared)
 
 
 __all__ = [
     "ProfileCustodyTransactionRepository",
     "profile_custody_transaction_lock",
+    "sweep_released_profile_custody_locks",
 ]
