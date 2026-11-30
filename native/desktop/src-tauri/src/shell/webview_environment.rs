@@ -114,11 +114,12 @@ pub fn refuse_overrides() -> Result<()> {
     check(std::env::vars_os(), Policy::of_this_build())
 }
 
-/// The port the packaged test host's workspace window serves DevTools on.
-/// Read only by that host; no other build knows the name. The browser
-/// arguments variable reaches every window's browser, and the loading
-/// window's, started first, takes the port, so the workspace's could never
-/// serve it once the loading window closes.
+/// The port the packaged test host serves DevTools on. Read only by that
+/// host; no other build knows the name. Both windows are given the port with
+/// the same arguments and share one browser in the startup window's data
+/// directory: WebView2 refuses a second browser on one data directory with
+/// other arguments, and a browser of each window's own would have the startup
+/// one take the port first, leaving the workspace's unable to serve it.
 #[cfg(feature = "webview2-remote-debugging")]
 pub const DEVTOOLS_PORT: &str = "CADRUMO_DEV_DESKTOP_DEVTOOLS_PORT";
 
@@ -127,45 +128,39 @@ pub const DEVTOOLS_PORT: &str = "CADRUMO_DEV_DESKTOP_DEVTOOLS_PORT";
 const DEFAULT_BROWSER_ARGUMENTS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
-/// The workspace window's browser arguments when the lane names a DevTools
-/// port, which must be one a remote debugging argument admits.
+/// Every window's browser arguments when the lane names a DevTools port,
+/// which must be one a remote debugging argument admits.
 #[cfg(feature = "webview2-remote-debugging")]
-pub fn workspace_browser_arguments() -> Option<String> {
-    workspace_arguments(std::env::var_os(DEVTOOLS_PORT)?)
+pub fn browser_arguments() -> Option<String> {
+    port_arguments(std::env::var_os(DEVTOOLS_PORT)?)
 }
 
 #[cfg(any(test, feature = "webview2-remote-debugging"))]
-fn workspace_arguments(port: OsString) -> Option<String> {
+fn port_arguments(port: OsString) -> Option<String> {
     let argument = format!("--remote-debugging-port={}", port.to_str()?);
     remote_debugging_port(&OsString::from(&argument))
         .then(|| format!("{DEFAULT_BROWSER_ARGUMENTS} {argument}"))
 }
 
-/// Every other build leaves the workspace window's arguments to Tauri.
+/// Every other build leaves the windows' arguments to Tauri.
 #[cfg(not(feature = "webview2-remote-debugging"))]
-pub fn workspace_browser_arguments() -> Option<String> {
+pub fn browser_arguments() -> Option<String> {
     None
 }
 
 /// The data directory the workspace window's browser runs in, given the
-/// package's own one and the workspace's browser arguments; `None` leaves the
-/// workspace in Tauri's default directory.
+/// projected one; `None` leaves the workspace in Tauri's default directory.
 ///
-/// WebView2 refuses a second browser on one data directory with other
-/// arguments than the browser already running there, so a workspace given
-/// its own DevTools port must have its own directory, as the product's has.
-/// Only the packaged test host started with the remote-debugging variable
-/// alone, which reaches every browser alike, shares the startup window's
-/// browser, in the startup window's directory: Tauri's default directory is
-/// one per identifier, which every concurrent test host would join.
-pub fn workspace_data_directory(
-    directory: std::path::PathBuf,
-    arguments: Option<&str>,
-) -> Option<std::path::PathBuf> {
+/// The product's workspace runs in the projected directory, the one its
+/// startup window already uses. The packaged test host's workspace shares the
+/// startup window's browser, in the startup window's directory, with the same
+/// arguments whether they come from the remote-debugging variable or the
+/// DevTools port: WebView2 refuses a second browser on one data directory
+/// with other arguments than the browser already running there.
+pub fn workspace_data_directory(directory: std::path::PathBuf) -> Option<std::path::PathBuf> {
     workspace_directory(
         Policy::of_this_build(),
         directory,
-        arguments,
         test_host_data_directory(),
     )
 }
@@ -173,18 +168,13 @@ pub fn workspace_data_directory(
 fn workspace_directory(
     policy: Policy,
     directory: std::path::PathBuf,
-    arguments: Option<&str>,
     startup: Option<std::path::PathBuf>,
 ) -> Option<std::path::PathBuf> {
-    if owns_data_directory(policy, arguments) {
-        Some(directory)
-    } else {
+    if policy.remote_debugging {
         startup
+    } else {
+        Some(directory)
     }
-}
-
-fn owns_data_directory(policy: Policy, arguments: Option<&str>) -> bool {
-    !policy.remote_debugging || arguments.is_some()
 }
 
 /// The data directory the packaged test host's startup window runs its
@@ -304,56 +294,54 @@ mod tests {
     ];
 
     #[test]
-    fn the_workspace_port_is_one_remote_debugging_port_or_none() {
+    fn the_devtools_port_is_one_remote_debugging_port_or_none() {
         assert_eq!(
-            workspace_arguments("9222".into()).as_deref(),
+            port_arguments("9222".into()).as_deref(),
             Some(
                 "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222"
             )
         );
         for refused in ["", "0", "09222", "65536", "9222 --inspect", "-1", "port"] {
-            assert_eq!(workspace_arguments(refused.into()), None, "{refused}");
+            assert_eq!(port_arguments(refused.into()), None, "{refused}");
         }
     }
 
     #[test]
-    fn a_workspace_with_its_own_arguments_has_its_own_data_directory() {
-        let directory = std::path::PathBuf::from(r"C:\root\webview");
-        let port = workspace_arguments("9222".into());
-        // The product keeps its own directory whatever it is given.
-        assert!(owns_data_directory(PACKAGED, None));
-        // The test host given a workspace port: a browser of its own, which
-        // WebView2 cannot share with the startup window's other arguments.
-        assert!(owns_data_directory(DEBUGGING, port.as_deref()));
-        // The test host given no workspace arguments shares the startup browser.
-        assert!(!owns_data_directory(DEBUGGING, None));
+    fn the_product_workspace_runs_in_the_projected_directory() {
+        let projected = std::path::PathBuf::from(r"C:\root\webview");
+        let startup = std::path::PathBuf::from(r"C:\other\webview");
         assert_eq!(
-            workspace_data_directory(directory.clone(), port.as_deref()),
-            Some(directory)
+            workspace_directory(PACKAGED, projected.clone(), Some(startup)),
+            Some(projected.clone())
+        );
+        assert_eq!(
+            workspace_directory(PACKAGED, projected.clone(), None),
+            Some(projected)
         );
     }
 
     #[test]
     fn a_test_host_workspace_shares_the_startup_browser_in_its_storage_root() {
-        let package = std::path::PathBuf::from(r"C:\package\webview");
+        // The person's own root, where the projected directory is the startup one:
+        // a workspace browser of its own there is refused by WebView2.
         let startup = std::path::PathBuf::from(r"C:\run\storage\webview");
         assert_eq!(
-            workspace_directory(DEBUGGING, package.clone(), None, Some(startup.clone())),
+            workspace_directory(DEBUGGING, startup.clone(), Some(startup.clone())),
             Some(startup.clone())
         );
-        let port = workspace_arguments("9222".into());
+        let package = std::path::PathBuf::from(r"C:\package\webview");
+        assert_eq!(
+            workspace_directory(DEBUGGING, package, Some(startup.clone())),
+            Some(startup)
+        );
+        // Without a storage root of its own both windows use Tauri's directory.
         assert_eq!(
             workspace_directory(
                 DEBUGGING,
-                package.clone(),
-                port.as_deref(),
-                Some(startup.clone())
+                std::path::PathBuf::from(r"C:\root\webview"),
+                None
             ),
-            Some(package.clone())
-        );
-        assert_eq!(
-            workspace_directory(PACKAGED, package.clone(), None, Some(startup)),
-            Some(package)
+            None
         );
     }
 

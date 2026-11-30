@@ -290,6 +290,10 @@ def _assert_reset_erased_buckets_pointer_and_spared_the_cold_default(
     assert bucket_paths(root, PROFILE_B_ID).bucket_dir.exists() is False
     assert bucket_paths(root, _DANGLING_ID).bucket_dir.exists() is False
     assert cold_default_database.read_bytes() == cold_default_bytes
+    # The pointer stays as an absent record; no profile's custody lock leaf
+    # outlives the erase.
+    buckets = bucket_paths(root, PROFILE_A_ID).bucket_dir.parent
+    assert sorted(path.name for path in buckets.glob(".profile-custody-*.lock")) == []
 
 
 def _assert_locked_targets_cleared_by_capsule_destruction(

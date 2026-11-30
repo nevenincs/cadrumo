@@ -348,3 +348,11 @@ class ProfileCustodyLocalRecordStore(Protocol):
     def clear(self, path: Path) -> None:
         """Remove one anchored local record without following its leaf."""
         ...
+
+    def clear_unheld_lock(self, path: Path) -> bool:
+        """Remove one lock leaf only while no holder has it; report whether it was removed."""
+        ...
+
+    def entry_names(self, directory: Path) -> frozenset[str]:
+        """Return the entry names directly inside one custody directory."""
+        ...

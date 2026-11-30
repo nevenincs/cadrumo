@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from ...core.bucket_pointer import BucketPointer
+from ...core.logging import get_logger
 from ...core.paths import effective_storage_root
 from ...core.profile_publication import ProfilePublicationKind, ProfilePublicationKindValue
 from ...core.time.clock import now as clock_utc_now
@@ -22,6 +23,7 @@ from .custody_record_ports import ProfileCustodyEnvelopePort, ProfileCustodySent
 from .custody_repository import (
     ProfileCustodyTransactionRepository,
     profile_custody_transaction_lock,
+    sweep_released_profile_custody_locks,
 )
 from .custody_transactions import (
     CUSTODY_RECEIPT_SCHEMA_VERSION,
@@ -45,6 +47,8 @@ from .login_session import (
     revoke_live_profile_secret_for_custody_delete,
 )
 from .profile_pointer import active_profile_pointer_transaction
+
+_log = get_logger(__name__)
 
 
 def _staged[FieldT](value: FieldT | None, *, field: str) -> FieldT:
@@ -529,17 +533,33 @@ class ProfileCustodyTransactionService:
         if journal.operation is not ProfileCustodyTransactionOperation.DELETE:
             raise ProfileCustodyTransactionRefusalError("confirmation does not name a local delete transaction")
         self._validate_confirmation(journal, confirmation)
-        with profile_custody_transaction_lock(self._root, journal.profile_id):
-            journal = self._repository.load_journal(journal.transaction_id)
-            self._validate_confirmation(journal, confirmation)
-            receipt = self._repository.load_receipt(journal.transaction_id)
-            if receipt is not None:
-                if journal.state is not ProfileCustodyTransactionState.COMPLETE:
+        # The root lock spans the profile lock's release, so the deleted
+        # profile's lock leaf is removed before any other custody work can
+        # take it.
+        with active_profile_pointer_transaction(self._root):
+            with profile_custody_transaction_lock(self._root, journal.profile_id):
+                journal = self._repository.load_journal(journal.transaction_id)
+                self._validate_confirmation(journal, confirmation)
+                receipt = self._repository.load_receipt(journal.transaction_id)
+                if receipt is None:
+                    receipt = self._resume_delete(journal, instant)
+                elif journal.state is not ProfileCustodyTransactionState.COMPLETE:
                     self._repository.save_journal(
                         journal.with_update(state=ProfileCustodyTransactionState.COMPLETE, updated_at=instant)
                     )
-                return receipt
-            return self._resume_delete(journal, instant)
+            self._sweep_released_profile_locks()
+        return receipt
+
+    def _sweep_released_profile_locks(self) -> None:
+        """Remove lock leaves left by deleted profiles; the deletion itself is already complete.
+
+        A leaf that cannot be removed costs one stale file, not the deletion,
+        so the failure is logged and the completed receipt still returns.
+        """
+        try:
+            sweep_released_profile_custody_locks(self._root)
+        except Exception:
+            _log.warning("profile custody lock sweep did not complete after a profile deletion", exc_info=True)
 
     def _resume_delete(
         self,

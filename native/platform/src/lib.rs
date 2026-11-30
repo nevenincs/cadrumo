@@ -20,6 +20,7 @@ pub mod account;
 pub mod application_icon;
 #[cfg(test)]
 mod conformance_tests;
+pub mod crash_record;
 #[cfg(windows)]
 pub mod desktop;
 #[cfg(windows)]

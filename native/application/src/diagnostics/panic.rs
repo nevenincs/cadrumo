@@ -1,5 +1,7 @@
 //! Process panic recording without waiting for output or event-ring locks.
-//! Delivery is best effort: abrupt abort can lose a queued panic record.
+//! Delivery to the regular log is best effort: an abort can lose a queued panic
+//! record. A process that binds a synchronous sink also writes each panic there
+//! directly, before the queued record, so an abort cannot lose it.
 //!
 //! The payload is never written. Panic messages can carry formatted values,
 //! including `Debug` output of private data; the record keeps only the source
@@ -170,6 +172,37 @@ fn thread_number(id: std::thread::ThreadId) -> u64 {
 }
 
 static PROCESS: OnceLock<Arc<Diagnostics>> = OnceLock::new();
+static SYNCHRONOUS: OnceLock<fn(&[u8]) -> bool> = OnceLock::new();
+
+/// Writes every later panic record of this process through `sink` as well, on the
+/// panicking thread and before the queued record. The first binding is kept.
+pub fn record_synchronously(sink: fn(&[u8]) -> bool) {
+    let _ = SYNCHRONOUS.set(sink);
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LastRecord<'a> {
+    schema: u32,
+    event: &'static str,
+    pid: u32,
+    timestamp_ms: u64,
+    panic: &'a PanicFact,
+}
+
+/// One JSON line for the synchronous sink, carrying only the fact.
+fn last_record(fact: &PanicFact) -> Vec<u8> {
+    let mut line = serde_json::to_vec(&LastRecord {
+        schema: 1,
+        event: "panic",
+        pid: std::process::id(),
+        timestamp_ms: crate::process::status::timestamp_ms(),
+        panic: fact,
+    })
+    .unwrap_or_default();
+    line.push(b'\n');
+    line
+}
 
 /// Bind this process's panics to `diagnostics`. Call first in `main`, before any
 /// thread or runtime starts; later calls keep the first binding. The default
@@ -179,8 +212,12 @@ pub fn install(diagnostics: Arc<Diagnostics>) {
         return;
     }
     std::panic::set_hook(Box::new(|info| {
+        let fact = PanicFact::observe(info);
+        if let Some(sink) = SYNCHRONOUS.get() {
+            sink(&last_record(&fact));
+        }
         if let Some(diagnostics) = PROCESS.get() {
-            diagnostics.panicked(PanicFact::observe(info));
+            diagnostics.panicked(fact);
         }
     }));
 }
@@ -227,5 +264,19 @@ mod tests {
         let encoded = serde_json::to_string(&fact).unwrap();
         assert!(!encoded.contains("ES12345678Z"));
         assert_eq!(fact.thread, "worker__x_");
+    }
+
+    #[test]
+    fn the_synchronous_record_is_one_line_without_the_message() {
+        let private = "called `Option::unwrap()` on a `None` value ES12345678Z";
+        let fact = PanicFact::new(None, Some("main"), 1, Some(private));
+        let line = last_record(&fact);
+        assert_eq!(line.last(), Some(&b'\n'));
+        assert_eq!(line.iter().filter(|byte| **byte == b'\n').count(), 1);
+        let value: serde_json::Value = serde_json::from_slice(&line).unwrap();
+        assert_eq!(value["event"], "panic");
+        assert_eq!(value["pid"], std::process::id());
+        assert_eq!(value["panic"]["category"], "option_none");
+        assert!(!String::from_utf8(line).unwrap().contains("ES12345678Z"));
     }
 }
