@@ -18,6 +18,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 
 from ....domain.deadlines.errors import ProfileError
 from ....domain.deadlines.profiles import (
+    HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,
     MODELO_IVA_BLOCK_CLAIMING_PATHS,
     MODELO_IVA_BLOCK_REQUIRED_PATHS,
     modelo_iva_profile_required_paths,
@@ -190,5 +191,30 @@ def test_completeness_demands_exactly_what_the_resolver_refuses_without() -> Non
     else:  # pragma: no cover - the loop must terminate by resolving
         pytest.fail("resolver never resolved a fully satisfied IVA block")
 
-    assert sorted(demanded) == sorted(MODELO_IVA_BLOCK_REQUIRED_PATHS)
+    # A quarterly filer is never asked the hydrocarbon entitlement: the design
+    # prints it only in monthly periods.
+    assert sorted(demanded) == sorted(
+        path for path in MODELO_IVA_BLOCK_REQUIRED_PATHS if path != HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH
+    )
     assert sorted(modelo_iva_profile_required_paths({"iva.regime": "SIMPLIFICADO"})) == sorted(demanded)
+
+
+@pytest.mark.parametrize("monthly", ["iva.redeme_enrolled", "censo.large_company"])
+def test_a_monthly_filer_is_refused_without_the_hydrocarbon_entitlement(monthly: str) -> None:
+    """DISCRIMINATING: the resolver and completeness owe the entitlement of the same monthly filer."""
+    # The block is claimed by its own facts; the regime is not needed here.
+    values = {
+        "iva.m303_regime_composition": "general",
+        "tax_residence.jurisdiction_scope": "common_regime",
+        "iva.redeme_enrolled": "false",
+        "iva.cash_accounting_regime_enrolled": "false",
+        "iva.voluntary_sii_enrolled": "false",
+        "censo.large_company": "false",
+        monthly: "true",
+    }
+
+    assert HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH in modelo_iva_profile_required_paths(values)
+    with pytest.raises(ProfileError, match=HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH):
+        taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z")
+    stated = {**values, HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH: "false"}
+    assert taxpayer_profile_from_mapping(stated, tax_id_default="12345678Z").iva is not None

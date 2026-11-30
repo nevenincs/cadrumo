@@ -576,13 +576,37 @@ def modelo_iva_profile_required_paths(values: Mapping[str, object]) -> tuple[str
     """Return the profile paths a claimed Modelo IVA block obliges ``values`` to carry.
 
     Empty when no IVA fact is declared at all, so a taxpayer with no IVA
-    obligation is never asked for one.
+    obligation is never asked for one. The hydrocarbon deposit entitlement is
+    owed only by a monthly filer, see :func:`owes_hydrocarbon_deposit_entitlement`.
     """
     if not profile_claims_modelo_iva_block(values):
         return ()
-    if _is_pure_recargo_equivalencia(values) or _implied_m303_regime_composition(values) is not None:
-        return tuple(path for path in MODELO_IVA_BLOCK_REQUIRED_PATHS if path != "iva.m303_regime_composition")
-    return MODELO_IVA_BLOCK_REQUIRED_PATHS
+    waived = {
+        *(
+            ("iva.m303_regime_composition",)
+            if _is_pure_recargo_equivalencia(values) or _implied_m303_regime_composition(values) is not None
+            else ()
+        ),
+        *(() if owes_hydrocarbon_deposit_entitlement(values) else (HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,)),
+    }
+    return tuple(path for path in MODELO_IVA_BLOCK_REQUIRED_PATHS if path not in waived)
+
+
+#: Whether the filer may deduct the IVA pago a cuenta paid on leaving fuel from
+#: a non-customs deposit (LIVA art. 19.5º, Anexo Undécimo 3.º b).
+HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH = "iva.hydrocarbon_deposit_advance_payment_deduction_entitled"
+
+
+def owes_hydrocarbon_deposit_entitlement(values: Mapping[str, object]) -> bool:
+    """Report whether ``values`` must state the hydrocarbon deposit deduction entitlement.
+
+    The Modelo 303 design asks it only in the monthly periods from 02 on and
+    prints 0 for every quarterly period, so only a filer the monthly schedule
+    selects (REDEME or a large company, stated yes) ever answers it.
+    """
+    # The stated facts the registry's monthly Modelo 303 schedule selects on
+    # (RIVA arts. 30 and 71.3).
+    return any(_stated_yes(values.get(path)) for path in ("iva.redeme_enrolled", FILING_CADENCE_LARGE_COMPANY_PATH))
 
 
 def modelo_iva_unanswered_paths(values: Mapping[str, object]) -> tuple[str, ...]:
@@ -763,9 +787,13 @@ def _resolve_modelo_iva_profile(
             typed.iva_voluntary_sii_enrolled,
             path="iva.voluntary_sii_enrolled",
         ),
-        hydrocarbon_deposit_advance_payment_deduction_entitled=required_yes_no(
-            typed.iva_hydrocarbon_deposit_advance_payment_deduction_entitled,
-            path="iva.hydrocarbon_deposit_advance_payment_deduction_entitled",
+        hydrocarbon_deposit_advance_payment_deduction_entitled=(
+            required_yes_no(
+                typed.iva_hydrocarbon_deposit_advance_payment_deduction_entitled,
+                path=HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,
+            )
+            if owes_hydrocarbon_deposit_entitlement(canonical)
+            else _declared_bool(typed.iva_hydrocarbon_deposit_advance_payment_deduction_entitled)
         ),
     )
 

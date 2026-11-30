@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from ...core.i18n.translatable import Translatable as tr
 from ...domain.calculations.registry.irpf_income_categories import irpf_income_category_actividad_economica_token
-from ...domain.deadlines.profiles import FILING_CADENCE_LARGE_COMPANY_PATH, filing_cadence_profile_required_paths
+from ...domain.deadlines.profiles import (
+    FILING_CADENCE_LARGE_COMPANY_PATH,
+    HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,
+    filing_cadence_profile_required_paths,
+)
 from .imputation_election import (
     ACCOUNTING_PROFILE_PATH,
     ACCOUNTING_QUESTION_ID,
@@ -114,14 +118,6 @@ def build_iva_section(
                 required=True,
                 visible_when=_iva_block_claimed,
             ),
-            confirmation_question(
-                "iva-hydrocarbon-deposit-advance-payment-deduction-entitled",
-                "iva.hydrocarbon_deposit_advance_payment_deduction_entitled",
-                suffix="iva",
-                default=None,
-                required=True,
-                visible_when=_iva_block_claimed,
-            ),
         ),
     )
 
@@ -187,6 +183,7 @@ def _obligations_withholding_questions(
         *payer_questions,
         # After every fact that can owe it, so its gate reads answers given.
         _large_company_question(iva_block_claimed, payer_questions),
+        _hydrocarbon_deposit_question(),
         WizardQuestion(
             id="modelo-111-no-retenciones-periods",
             profile_key="withholding.modelo_111_no_retenciones_periods",
@@ -254,6 +251,29 @@ def _large_company_question(
         default=None,
         required=True,
         visible_when=WizardVisibility(any_of=(*iva_block_claimed.any_of, *owing_payers)),
+    )
+
+
+def _hydrocarbon_deposit_question() -> WizardQuestion:
+    """Ask the hydrocarbon deposit deduction entitlement only of a monthly Modelo 303 filer.
+
+    The Modelo 303 design asks it in the monthly periods from 02 on and prints
+    0 in every quarterly period, so only a filer stating REDEME enrolment or
+    the large-company condition owes it. It follows both questions so its
+    gate reads answers already given.
+    """
+    return confirmation_question(
+        "iva-hydrocarbon-deposit-advance-payment-deduction-entitled",
+        HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,
+        suffix="iva",
+        default=None,
+        required=True,
+        visible_when=WizardVisibility(
+            any_of=(
+                WizardCondition(question_id="iva-redeme-enrolled", equals="true"),
+                WizardCondition(question_id="enrollment-large-company", equals="true"),
+            ),
+        ),
     )
 
 
