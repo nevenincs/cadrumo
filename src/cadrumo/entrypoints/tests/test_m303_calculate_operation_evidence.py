@@ -29,7 +29,8 @@ from cadrumo.application.modelo.calculation_request_fields import (
 )
 from cadrumo.application.modelo.m303_exonerado_390_applicability_attestation import (
     M303Exonerado390ApplicabilityAttestationRequest,
-    admit_m303_exonerado_390_applicability_attestation,
+    prepare_m303_exonerado_390_applicability_attestation,
+    record_m303_exonerado_390_applicability_attestation,
 )
 from cadrumo.application.modelo.operation_shared import MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID
 from cadrumo.application.modelo.work_calculation_contracts import (
@@ -117,18 +118,20 @@ def _work_unit(operation: PinnedAuthorityOperation, *, modelo: str, period: Peri
 def _attestation(
     operation: PinnedAuthorityOperation, store: AttachmentStore
 ) -> ModeloWorkCalculateOrdinaryM303EvidenceRequestV2:
-    admission = admit_m303_exonerado_390_applicability_attestation(
-        bucket_id=_PROFILE_ID,
-        request=M303Exonerado390ApplicabilityAttestationRequest(
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "4T"),
-            asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
-            observed_at=_OBSERVED_AT,
+    admission = record_m303_exonerado_390_applicability_attestation(
+        prepare_m303_exonerado_390_applicability_attestation(
+            bucket_id=_PROFILE_ID,
+            request=M303Exonerado390ApplicabilityAttestationRequest(
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "4T"),
+                asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
+                observed_at=_OBSERVED_AT,
+            ),
+            operation=operation,
+            clock=lambda: _CLOCK,
         ),
         actor="operator",
-        operation=operation,
         store=store,
-        clock=lambda: _CLOCK,
     )
     return ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(
         joint_return_elected=False,

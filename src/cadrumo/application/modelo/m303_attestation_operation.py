@@ -27,6 +27,7 @@ from ...core.operations import (
     OperationEffect,
     profile_operation_subject,
 )
+from ...core.period import Period
 from ...core.time.clock import now
 from ...core.time.utc import validate_utc_aware
 from ...domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
@@ -56,7 +57,9 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .m303_exonerado_390_applicability_attestation import (
     M303Exonerado390ApplicabilityAttestationAdmission,
     M303Exonerado390ApplicabilityAttestationRequest,
-    admit_m303_exonerado_390_applicability_attestation,
+    PreparedM303Exonerado390ApplicabilityAttestation,
+    prepare_m303_exonerado_390_applicability_attestation,
+    record_m303_exonerado_390_applicability_attestation,
 )
 from .m303_exonerado_390_attestation_refusal import RequestAttestationRefusal, request_attestation_unadmissible
 from .profile_readiness_gate import load_modelo_work_profile
@@ -135,7 +138,7 @@ class ModeloWorkM303AttestationExecutor:
     async def execute(
         self, request: OperationRequest[ModeloWorkM303AttestationRequest], context: OperationExecutorContext
     ) -> str:
-        """Guard the attachment write and store only its typed receipt."""
+        """Refuse before the effect boundary, then guard the attachment write and store only its typed receipt."""
         payload = request.payload
         if (
             request.definition_id != MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID
@@ -146,7 +149,7 @@ class ModeloWorkM303AttestationExecutor:
         await context.events.phase("modelo.work.m303_attestation.preconditions")
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=payload.actor)
 
-        def admit() -> ModeloWorkM303AttestationPublicResultV2:
+        def prepare() -> tuple[Period, PreparedM303Exonerado390ApplicabilityAttestation]:
             bucket_id = str(payload.profile_id)
             if require_active_bucket_id() != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -175,7 +178,7 @@ class ModeloWorkM303AttestationExecutor:
                 bucket_id=bucket_id,
                 profile_decode_context=context.authority_operation.profile_decode_context(),
             )
-            admission = admit_m303_exonerado_390_applicability_attestation(
+            return period, prepare_m303_exonerado_390_applicability_attestation(
                 bucket_id=bucket_id,
                 request=M303Exonerado390ApplicabilityAttestationRequest(
                     filing_year=period.filing_year,
@@ -183,10 +186,16 @@ class ModeloWorkM303AttestationExecutor:
                     asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
                     observed_at=payload.observed_at,
                 ),
-                actor=actor,
                 operation=context.authority_operation,
-                store=self._attachment_store_factory(bucket_id),
                 profile=profile,
+            )
+
+        # Every refusal is raised here, before the effect boundary, so it settles as having written nothing.
+        period, prepared = await asyncio.to_thread(prepare)
+
+        def record() -> ModeloWorkM303AttestationPublicResultV2:
+            admission = record_m303_exonerado_390_applicability_attestation(
+                prepared, actor=actor, store=self._attachment_store_factory(prepared.bucket_id)
             )
             return ModeloWorkM303AttestationPublicResultV2(
                 profile_id=payload.profile_id,
@@ -200,7 +209,7 @@ class ModeloWorkM303AttestationExecutor:
         async def commit() -> str:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
-                result = await asyncio.to_thread(admit)
+                result = await asyncio.to_thread(record)
                 await context.events.effect(OperationEffect.UPDATED)
                 return await context.operands.put(result, written_at=now())
 
