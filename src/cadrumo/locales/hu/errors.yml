@@ -1586,6 +1586,12 @@ errors:
       Személyesen hagyd jóvá.
     profile_capsule_archive: A profil archívumát nem sikerült írni vagy olvasni
     profile_capsule_source: A megadott forrás nem olvasható profilkapszula
+    profile_fact_unreadable_tax_id: 'A Cadrumo nem tudja beolvasni az adataidat, mert
+      a(z) %{field} mezőben tárolt NIF érvénytelen: a formátuma vagy az ellenőrző
+      betűje nem egyezik. Javítsd ki a profilodban.'
+    profile_fact_unreadable_value: A Cadrumo nem tudja beolvasni az adataidat, mert
+      a(z) %{field} mező olyan értéket tartalmaz, amelyet nem fogad el. Javítsd ki
+      a profilodban.
     profile_import_collision: Az importált profil azonosítója ütközik egy meglévővel.
     profile_locked: Ehhez a művelethez feloldott profil szükséges. Futtasd az `aeat
       config login NÉV` parancsot, és próbáld újra.
@@ -2046,6 +2052,10 @@ errors:
       a destruktív visszaállítás és az újbóli letétkezelés lehetséges.
     refused_profile_displaced_session_retirement: A korábban kiválasztott profil tárolt
       munkamenetét nem sikerült visszavonni, ezért az új profil nem jött létre.
+    refused_profile_fact_unreadable: A profilodban tárolt egyik adat nem olvasható.
+      Javítsd ki a profilodban.
+    refused_profile_field_value: Az érték nem érvényes ehhez a profiladathoz. Semmi
+      sem lett mentve.
     refused_profile_foral_regime: A kiválasztott forális adózási rend nem modellezett
       ebben a profilban. Válassz egy támogatott adózási rendet.
     refused_profile_foreign_asset_register_validation: Egy 720-as modell szerinti

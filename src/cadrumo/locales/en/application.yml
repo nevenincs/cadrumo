@@ -4102,6 +4102,9 @@ application:
         movement: 'Before %{period} can be calculated, review the movement of %{movement_date},
           “%{movement_description}”, %{movement_amount}: %{need}.'
         period: 'Before %{period} can be calculated: %{need}.'
+      modelo_390_hold:
+        period_open: This declaration's period (%{period}) has not ended yet. You
+          can confirm the Modelo 390 section and calculate the declaration from %{date}.
       next_step:
         calculate_work: Calculate %{modelo}, %{period}
         create_work: Create %{modelo}, %{period}
@@ -4884,6 +4887,12 @@ application:
         and %{count} were given.
       descendant_value_invalid: Descendant %{row} states a value the declaration cannot
         hold; check its dates, amounts and yes-or-no answers.
+      field_value_invalid: The field %{field} does not accept this value. Nothing
+        was saved.
+      field_value_outside_choices: 'The field %{field} accepts only these values:
+        %{choices}. Nothing was saved.'
+      field_value_tax_id_invalid: 'The field %{field} does not hold a valid NIF, NIE
+        or CIF: check its format and check letter. Nothing was saved.'
       iae_row_invalid: The fact “%{leaf}” is not valid or contradicts other facts
         of the row; nothing was stored. Correct it and repeat “%{door}”.
       iae_row_reference_missing: “%{leaf}” names row %{row} of “%{section}”, which
@@ -5012,6 +5021,8 @@ application:
             no thousands separator, for example 2332.80.
           label: Mother's Social Security contributions after this child's birth (euros)
       incomplete: '{stated} stated, {recorded} recorded'
+    next_step:
+      correct_profile_field: Correct %{field}
     notices:
       censo_divergences_open: '{count} profile or certificate field(s) still diverge
         from the Certificado de Situación Censal and remain unresolved: {axes}.'

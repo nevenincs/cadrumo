@@ -138,9 +138,17 @@ class ProfileFieldMutationOperationExecutor:
         request: OperationRequest[ProfileFieldMutationOperationRequest],
         context: OperationExecutorContext,
     ) -> str:
+        from ..wizard.catalogue import build_setup_flow
+        from ..wizard.patch_edit import validate_profile_field_answer
+
         payload = request.payload
         _require_active_profile_subject(request, payload.profile_id)
         await context.events.phase(PROFILE_FIELD_MUTATION_PHASES[0])
+        # The question that asks this field judges its value before anything is
+        # written, so no surface stores what the profile's readers would refuse.
+        value = validate_profile_field_answer(
+            build_setup_flow(context.authority_operation), path=payload.path, value=payload.value
+        )
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_FIELD_MUTATION_PHASES[1])
         async with _profile_mutation_section(context):
@@ -149,7 +157,7 @@ class ProfileFieldMutationOperationExecutor:
                     apply_manager_profile_field_mutation,
                     profile_id=str(payload.profile_id),
                     path=payload.path,
-                    value=payload.value,
+                    value=value,
                     expected_revision=payload.expected_revision,
                     expected_content_digest=payload.expected_content_digest,
                     profile_decode_context=context.authority_operation.profile_decode_context(),

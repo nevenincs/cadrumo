@@ -1703,6 +1703,11 @@ errors:
     profile_capsule_archive: No s'ha pogut escriure o llegir l'arxiu de còpia del
       perfil
     profile_capsule_source: L'origen indicat no és una càpsula de perfil llegible
+    profile_fact_unreadable_tax_id: 'Cadrumo no pot llegir les teves dades perquè
+      el NIF desat al camp %{field} no és vàlid: el format o la lletra de control
+      no corresponen. Corregeix-lo al teu perfil.'
+    profile_fact_unreadable_value: Cadrumo no pot llegir les teves dades perquè el
+      camp %{field} conté un valor que no admet. Corregeix-lo al teu perfil.
     profile_import_collision: L'identificador del perfil importat coincideix amb un
       que ja existeix.
     profile_locked: Aquesta operació requereix un perfil desbloquejat. Executa `aeat
@@ -2180,6 +2185,10 @@ errors:
     refused_profile_displaced_session_retirement: No s'ha pogut revocar la sessió
       emmagatzemada del perfil seleccionat anteriorment, de manera que no s'ha creat
       el perfil nou.
+    refused_profile_fact_unreadable: Una dada desada al teu perfil no es pot llegir.
+      Corregeix-la al teu perfil.
+    refused_profile_field_value: El valor no és vàlid per a aquesta dada del perfil.
+      No s'ha desat res.
     refused_profile_foral_regime: El règim foral seleccionat no està modelat per aquest
       perfil. Selecciona un règim admès.
     refused_profile_foreign_asset_register_validation: Una entrada del registre de

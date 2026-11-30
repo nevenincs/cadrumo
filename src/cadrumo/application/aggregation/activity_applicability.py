@@ -20,7 +20,7 @@ from ...core.aggregation import BindingSourceKind
 from ...domain.calculations.registry.applicability import derive_taxpayer_files_economic_activity
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.deadlines.errors import ProfileError
-from ...domain.user_profile.errors import UserProfileValidationError
+from ...domain.user_profile.errors import ProfileFactUnreadableError, UserProfileValidationError
 from . import shared_issue_reasons
 from .source_mesh import CalculationSourceContext
 
@@ -46,7 +46,7 @@ def profile_declares_no_activity_income(context: CalculationSourceContext) -> bo
 
     try:
         taxpayer = projection_for_taxpayer(context.profile.record, schema=context.profile.profile_decode_context.schema)
-    except (ProfileError, UserProfileValidationError, ValidationError):
+    except (ProfileError, ProfileFactUnreadableError, UserProfileValidationError, ValidationError):
         return False
     return derive_taxpayer_files_economic_activity(taxpayer) is False
 

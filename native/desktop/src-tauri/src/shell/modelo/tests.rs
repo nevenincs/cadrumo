@@ -769,3 +769,25 @@ mod relayed {
         assert!(operations.find(&format!("{:064x}", 0)).is_ok());
     }
 }
+
+#[test]
+fn a_refused_read_keeps_the_served_sentence_and_step() {
+    let step = json!({"kind":"open_profile_field","path":"identity.tax_id","words":"Corrige NIF"});
+    let refused = refused_read(
+        Some("REFUSED_PROFILE_FACT_UNREADABLE_FIELD".into()),
+        Some(json!({"refusal_words":" El NIF no es válido. ","next_step":step.clone()})),
+    );
+    assert_eq!(refused.code, "refused");
+    assert_eq!(
+        refused.reason.as_deref(),
+        Some("REFUSED_PROFILE_FACT_UNREADABLE_FIELD")
+    );
+    assert_eq!(refused.refusal_words.as_deref(), Some("El NIF no es válido."));
+    assert_eq!(refused.next_step, Some(step));
+
+    let bare = refused_read(None, Some(json!({"refusal_words":"","next_step":null})));
+    assert_eq!(bare.refusal_words, None);
+    assert_eq!(bare.next_step, None);
+    let shown = serde_json::to_value(&bare).unwrap();
+    assert!(shown.get("next_step").is_none() && shown.get("refusal_words").is_none());
+}

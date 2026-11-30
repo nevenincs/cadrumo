@@ -21,6 +21,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import TypedDict
 
+from pydantic import ValidationError
+
 from ...core.aggregation import ThirdPartyDeclarationRole
 from ...core.modelo import Modelo
 from ...core.parsing.dates import parse_date
@@ -68,7 +70,7 @@ from .models import (
     ModeloIVAProfile,
     TaxpayerProfile,
 )
-from .setup_answer_projection import project_setup_answers
+from .setup_answer_projection import project_setup_answers, unreadable_profile_facts
 
 
 def taxpayer_profile_from_mapping(
@@ -102,13 +104,16 @@ def taxpayer_profile_from_mapping(
     iva_regime_default = default_iva_regime() if iva_regime_default is None else require_iva_regime(iva_regime_default)
     canonical, padded = _canonicalize_and_pad(values, tax_id_default=tax_id_default)
     typed = project_setup_answers(padded)
-    return _build_taxpayer_profile(
-        canonical,
-        typed,
-        tax_id_default=tax_id_default,
-        iva_regime_default=iva_regime_default,
-        withhold_unanswered_iva_block=withhold_unanswered_iva_block,
-    )
+    try:
+        return _build_taxpayer_profile(
+            canonical,
+            typed,
+            tax_id_default=tax_id_default,
+            iva_regime_default=iva_regime_default,
+            withhold_unanswered_iva_block=withhold_unanswered_iva_block,
+        )
+    except ValidationError as error:
+        raise unreadable_profile_facts(error) from None
 
 
 def _canonicalize_and_pad(

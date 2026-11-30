@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/components/ui/cn";
 import { PaneHeader, type PaneControl } from "../../PaneHeader";
-import type { LedgerProfileStep } from "../../../shell/ledger";
+import { isProfileStep, type LedgerProfileStep } from "../../../shell/ledger";
 import type { ModeloPort } from "../../../shell/modelo";
 import { modeloWritesFor } from "../../../shell/modeloWriteHolds";
 import type { OutputLanguage } from "../../../shell/modeloContract/modelo";
@@ -518,21 +518,33 @@ export function DeclarationsPage({
 
   let body: ReactNode;
   if (reader === null) body = withheld;
-  else if (read.phase === "failed")
+  else if (read.phase === "failed") {
+    // A refusal the backend worded is shown as served, with the profile step
+    // it offers; only a failure with no words of its own reads generically.
+    const { refusal_words: words, next_step: step } = read.failure;
+    const profileStep =
+      step && isProfileStep(step) && onProfileStep ? step : null;
     body = (
       <EmptyState
         className="declarations-failed"
         icon="alert"
         description={
-          <span role="alert">{t("desktop.declarations.read_failed")}</span>
+          <span role="alert">
+            {words ?? t("desktop.declarations.read_failed")}
+          </span>
         }
       >
+        {profileStep && (
+          <Button onClick={() => onProfileStep?.(profileStep)}>
+            {profileStep.words}
+          </Button>
+        )}
         <Button variant="outline" onClick={reread}>
           {t("desktop.declarations.retry")}
         </Button>
       </EmptyState>
     );
-  else if (list === null)
+  } else if (list === null)
     body = (
       <EmptyState
         className="declarations-loading"

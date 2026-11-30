@@ -27,7 +27,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.iva_regime_vocabulary import default_iva_regime
 from ...domain.deadlines.models import IVARegime, TaxpayerProfile
 from ...domain.deadlines.profiles import taxpayer_profile_from_mapping
-from ...domain.user_profile.errors import UserProfileValidationError
+from ...domain.user_profile.errors import ProfileFactUnreadableError, UserProfileValidationError
 from ...domain.user_profile.schema import ProfileSchemaDefinition
 from ...domain.user_profile.values import (
     UserProfileFact,
@@ -35,6 +35,7 @@ from ...domain.user_profile.values import (
     UserProfileRecord,
     UserProfileSnapshot,
 )
+from .fact_reading import unreadable_profile_fact_refusal
 from .profile_read_recorder import (
     active_profile_read_recorder,
     note_profile_projection_read,
@@ -362,6 +363,8 @@ def projection_for_taxpayer(
     Raises:
         UserProfileValidationError: ``as_of`` was supplied with a
             pre-projected mapping, which no longer carries effective windows.
+        ProfileFactUnreadableError: A stored fact cannot be read as the typed
+            value it declares; the refusal names that field and offers opening it.
     """
     mapping: Mapping[str, object]
     if isinstance(facts, UserProfileRecord | UserProfileSnapshot):
@@ -370,12 +373,15 @@ def projection_for_taxpayer(
         raise UserProfileValidationError("an as-of taxpayer projection requires the profile record or snapshot")
     else:
         mapping = {key: str(value) for key, value in facts.items() if value is not None}
-    taxpayer = taxpayer_profile_from_mapping(
-        mapping,
-        tax_id_default=tax_id_default,
-        iva_regime_default=iva_regime_default or default_iva_regime(),
-        withhold_unanswered_iva_block=withhold_unanswered_iva_block,
-    )
+    try:
+        taxpayer = taxpayer_profile_from_mapping(
+            mapping,
+            tax_id_default=tax_id_default,
+            iva_regime_default=iva_regime_default or default_iva_regime(),
+            withhold_unanswered_iva_block=withhold_unanswered_iva_block,
+        )
+    except ProfileFactUnreadableError as error:
+        raise unreadable_profile_fact_refusal(error) from None
     if isinstance(facts, UserProfileRecord) and active_profile_read_recorder() is not None:
         # The projection reads every answer, so it is noted by what it produced:
         # only an edit that changes the taxpayer it projects is a change.

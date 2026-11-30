@@ -1683,6 +1683,11 @@ errors:
     profile_capsule_archive: No se ha podido escribir o leer el archivo de copia del
       perfil
     profile_capsule_source: El origen indicado no es una cápsula de perfil legible
+    profile_fact_unreadable_tax_id: 'Cadrumo no puede leer tus datos porque el NIF
+      guardado en el campo %{field} no es válido: su formato o su letra de control
+      no corresponden. Corrígelo en tu perfil.'
+    profile_fact_unreadable_value: Cadrumo no puede leer tus datos porque el campo
+      %{field} guarda un valor que no admite. Corrígelo en tu perfil.
     profile_import_collision: El identificador del perfil importado coincide con uno
       que ya existe.
     profile_locked: Esta operación requiere un perfil desbloqueado. Ejecuta `aeat
@@ -2163,6 +2168,10 @@ errors:
     refused_profile_displaced_session_retirement: No se ha podido revocar la sesión
       almacenada del perfil seleccionado anteriormente, por lo que no se ha creado
       el perfil nuevo.
+    refused_profile_fact_unreadable: Un dato guardado en tu perfil no se puede leer.
+      Corrígelo en tu perfil.
+    refused_profile_field_value: El valor no es válido para este dato del perfil.
+      No se ha guardado nada.
     refused_profile_foral_regime: El régimen foral seleccionado no está modelado por
       este perfil. Selecciona un régimen admitido.
     refused_profile_foreign_asset_register_validation: Una entrada del registro de

@@ -166,6 +166,15 @@ function failure(error: unknown): ProfileFailure {
     ? code
     : "unavailable";
 }
+/** The sentence the application served for a refused save, as served. */
+function refusalWords(error: unknown): string | null {
+  const words = (error as { refusal_words?: unknown } | null)?.refusal_words;
+  return typeof words === "string" &&
+    words.trim() !== "" &&
+    [...words].length <= 2048
+    ? words
+    : null;
+}
 /** Codes after which a credential save is known not to have happened. */
 const SETTLED_CREDENTIAL_FAILURES = [
   "invalid",
@@ -192,6 +201,9 @@ type State = {
   loading: boolean;
   saving: boolean;
   error: ProfileFailure | null;
+  /** Why the application refused the last save, in its words, while
+   * `error` is `refused`. */
+  refusal_words: string | null;
   saved: boolean;
 };
 const EMPTY: State = {
@@ -199,6 +211,7 @@ const EMPTY: State = {
   loading: true,
   saving: false,
   error: null,
+  refusal_words: null,
   saved: false,
 };
 
@@ -365,7 +378,12 @@ export function useUserProfile(
           return false;
         }
         saving = true;
-        update({ saving: true, error: null, saved: false });
+        update({
+          saving: true,
+          error: null,
+          refusal_words: null,
+          saved: false,
+        });
         let committed = false;
         try {
           // Reserve the save before waiting, so observation pushes cannot
@@ -394,7 +412,11 @@ export function useUserProfile(
         } catch (error) {
           const code = failure(error);
           committed = code === "saved_unread";
-          update({ error: code, saved: committed });
+          update({
+            error: code,
+            refusal_words: code === "refused" ? refusalWords(error) : null,
+            saved: committed,
+          });
         } finally {
           try {
             if (committed || again || state.error === "conflict") {

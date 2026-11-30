@@ -4320,6 +4320,10 @@ application:
         movement: 'Antes de calcular %{period}, revisa el movimiento del %{movement_date},
           «%{movement_description}», %{movement_amount}: %{need}.'
         period: 'Antes de calcular %{period}: %{need}.'
+      modelo_390_hold:
+        period_open: El periodo de esta declaración (%{period}) aún no ha terminado.
+          Podrás confirmar el apartado del modelo 390 y calcular la declaración a
+          partir del %{date}.
       next_step:
         calculate_work: Calcula el %{modelo}, %{period}
         create_work: Crea el %{modelo}, %{period}
@@ -5133,6 +5137,12 @@ application:
         y se han indicado %{count}.
       descendant_value_invalid: El descendiente %{row} indica un valor que la declaración
         no admite; revisa sus fechas, importes y respuestas de sí o no.
+      field_value_invalid: El campo %{field} no admite este valor. No se ha guardado
+        nada.
+      field_value_outside_choices: 'El campo %{field} solo admite estos valores: %{choices}.
+        No se ha guardado nada.'
+      field_value_tax_id_invalid: 'El campo %{field} no tiene un NIF, NIE o CIF válido:
+        revisa el formato y la letra de control. No se ha guardado nada.'
       iae_row_invalid: El dato «%{leaf}» no es válido o contradice otros datos de
         la fila; no se guardó nada. Corrígelo y repite «%{door}».
       iae_row_reference_missing: «%{leaf}» nombra la fila %{row} de «%{section}»,
@@ -5264,6 +5274,8 @@ application:
           label: Cotizaciones a la Seguridad Social de la madre posteriores al nacimiento
             de este hijo (euros)
       incomplete: '{stated} indicadas, {recorded} registradas'
+    next_step:
+      correct_profile_field: Corrige %{field}
     notices:
       censo_divergences_open: '{count} dato(s) del perfil o del certificado siguen
         difiriendo del Certificado de Situación Censal y quedan sin resolver: {axes}.'

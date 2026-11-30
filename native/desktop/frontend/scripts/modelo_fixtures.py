@@ -3486,6 +3486,14 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
         open_profile_field_step,
     )
     from cadrumo.application.operator_actions.preconditions import profile_setup_incomplete_verdict
+    from cadrumo.application.user_profile.fact_reading import unreadable_profile_fact_refusal
+    from cadrumo.core.i18n.render import tr
+    from cadrumo.domain.user_profile.errors import (
+        ProfileFactReadingKind,
+        ProfileFactReadingRefusal,
+        ProfileFactUnreadableError,
+    )
+    from cadrumo.domain.user_profile.labels import profile_field_label_key
 
     year = declarations_year()
     activity_description = "Descripción de la actividad"
@@ -3547,6 +3555,21 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
                     missing_required_field_count=0,
                 ),
                 next_step=complete_profile_setup_step(),
+            ),
+        ),
+        # A read of a profile that holds a NIF whose check letter is wrong:
+        # the refusal names the field and its door opens that field.
+        (
+            "profile-unreadable",
+            unreadable_profile_fact_refusal(
+                ProfileFactUnreadableError(
+                    (
+                        ProfileFactReadingRefusal(
+                            path="identity.tax_id", answer_field="tax_id", kind=ProfileFactReadingKind.TAX_ID
+                        ),
+                    ),
+                    field_label=tr(profile_field_label_key("identity", "tax_id")),
+                )
             ),
         ),
     )
