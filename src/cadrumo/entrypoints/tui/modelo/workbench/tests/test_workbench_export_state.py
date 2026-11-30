@@ -10,7 +10,8 @@ it is out of date, the next step is creating it again, and F8 refuses to
 record the filing, naming the file's day.
 
 Through the installed composition, over real encrypted storage, a file
-exported with the real export service reaches the screen's header.
+exported with the real export service reaches the screen's header, and stays
+there once the calculation it was made from is recorded as filed.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from ......adapters.persistence.profile.tests.modelo_export_support import (
 )
 from ......application.modelo.export import export_modelo_revision
 from ......application.modelo.export_contracts import ModeloExportCommand
+from ......application.modelo.filing_revision_persistence import filed_calculation_revision
 from ......application.modelo.work_form_declaration_facts import ModeloFormExport
 from ......application.modelo.work_form_models import ModeloWorkForm
 from ......application.modelo.work_form_wording import day_text
@@ -42,6 +44,7 @@ from ......core.external_constants import OutputLanguage
 from ......core.i18n.render import tr
 from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.ids import BindingId
+from ......domain.modelos.calculation_repository import upsert_calculation_revision
 from ......domain.modelos.calculation_revision import CalculationRevisionState
 from ......domain.modelos.repository import upsert_work_unit
 from ......domain.modelos.work_unit import WorkUnitCatalogue
@@ -146,8 +149,9 @@ _ZERO_PRIOR_BINDINGS: dict[BindingId, str] = {
 
 @pytest.mark.integration
 @pytest.mark.hex_entrypoint
+@pytest.mark.parametrize("recorded", [False, True], ids=["exported", "recorded-after-export"])
 def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workbench(
-    isolated_backend: None, tmp_path: Path
+    isolated_backend: None, tmp_path: Path, recorded: bool
 ) -> None:
     with bundled_indexed_authority().operation() as operation, override_settings(cadrumo_output_language="en"):
         bucket_id = seed_profile()
@@ -184,10 +188,21 @@ def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workb
             clock=exported_at,
             operation=operation,
         )
+        if recorded:
+            catalogue = ports.calculation.load(operation=operation)
+            exported_revision = catalogue.get(revision_id)
+            assert exported_revision is not None
+            ports.calculation.save(
+                upsert_calculation_revision(
+                    catalogue,
+                    filed_calculation_revision(target=exported_revision, actor="operator", now=datetime.now(UTC)),
+                )
+            )
         unit = ports.work_unit.load().get(work_unit_id)
         assert unit is not None
         installed = application_workbench(unit, operation=operation)
-        read = installed.load(_EN).form.last_export
+        loaded = installed.load(_EN)
+        read = loaded.form.last_export
         expected = tr("workspace.modelo.header.file_created", date=day_text(exported_at, _EN))
 
         async def header() -> str:
@@ -201,5 +216,6 @@ def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workb
 
         shown = asyncio.run(header())
 
+    assert loaded.filed is recorded
     assert read is not None and read.current and read.calculation_revision_id == revision_id
     assert shown == expected

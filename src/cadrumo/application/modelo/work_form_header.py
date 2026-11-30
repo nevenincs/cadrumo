@@ -419,10 +419,13 @@ def deadline_view(form: ModeloFormFacts, language: OutputLanguage, *, recorded: 
 def file_view(form: ModeloFormFacts, language: OutputLanguage, *, recorded: bool) -> ModeloFormFileView | None:
     """Say when the latest file for the AEAT was created, or that it is out of date; ``None`` when there is none.
 
-    Nothing is said once the declaration is recorded as filed.
+    Recording the declaration as filed keeps the calculation it was made from,
+    so a file exported from that calculation is still the file the filer
+    uploads and stays stated. A file from an earlier calculation is not said
+    once recorded: nothing is left to create again.
     """
     export = form.last_export
-    if export is None or recorded:
+    if export is None or (recorded and not export.current):
         return None
     day = day_text(export.exported_at, language)
     key = "workspace.modelo.header.file_created" if export.current else "workspace.modelo.header.file_out_of_date"
