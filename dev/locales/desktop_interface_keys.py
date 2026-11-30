@@ -257,6 +257,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.account.create.submitting",
         "desktop.account.create.title",
         "desktop.account.create.unknown",
+        "desktop.account.create.wait",
         "desktop.account.first_run_lead",
         "desktop.account.new_profile",
         "desktop.account.manage.title",

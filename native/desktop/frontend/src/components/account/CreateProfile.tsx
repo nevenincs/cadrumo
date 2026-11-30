@@ -225,7 +225,7 @@ export function CreateProfile({
           className="create-wait text-center text-sm text-muted-foreground"
           role="status"
         >
-          {t("desktop.account.create.submitting")}
+          {t("desktop.account.create.wait")}
         </p>
       )}
       {onBack && (

@@ -1037,6 +1037,8 @@ desktop:
       title: Crear un perfil
       unknown: Puede que el perfil se haya creado. Revisa la lista de perfiles antes
         de volver a intentarlo.
+      wait: Tu contraseña está protegiendo la clave de tu perfil. Puede tardar hasta
+        medio minuto.
     first_run_lead: Crea un perfil para empezar.
     manage:
       acknowledge: Entiendo que los datos locales de este perfil se perderán permanentemente.

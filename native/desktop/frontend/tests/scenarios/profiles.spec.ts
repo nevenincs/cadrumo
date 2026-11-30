@@ -387,7 +387,7 @@ test("while a profile is being created the form says how long it takes, and noth
   await repeated(target).press("Enter");
   // Pending: the wait is said, and the fields hold without being disabled.
   await expect(form(target).locator(".create-wait")).toHaveText(
-    label("desktop.account.create.submitting"),
+    label("desktop.account.create.wait"),
   );
   await expect(nameField(target)).toHaveAttribute("readonly", "");
   await expect(newPassword(target)).toHaveValue("");

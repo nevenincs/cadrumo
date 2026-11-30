@@ -1028,6 +1028,8 @@ desktop:
       title: Crea un perfil
       unknown: Pot ser que el perfil s'hagi creat. Revisa la llista de perfils abans
         de tornar-ho a provar.
+      wait: La teva contrasenya està protegint la clau del teu perfil. Pot trigar
+        fins a mig minut.
     first_run_lead: Crea un perfil per començar.
     manage:
       acknowledge: Entenc que les dades locals d’aquest perfil es perdran permanentment.

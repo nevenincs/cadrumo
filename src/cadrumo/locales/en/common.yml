@@ -986,6 +986,8 @@ desktop:
       title: Create a profile
       unknown: The profile may have been created. Check the profile list before trying
         again.
+      wait: Your password is protecting your profile's key. This can take up to about
+        half a minute.
     first_run_lead: Create a profile to start.
     manage:
       acknowledge: I understand that this profile’s local data will be permanently
