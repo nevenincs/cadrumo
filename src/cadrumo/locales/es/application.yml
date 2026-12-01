@@ -5041,13 +5041,6 @@ application:
           booked_date: Fecha contable
           business_pct: Proporción empresarial registrada
           calculation_note: Nota del cálculo
-          calculation_state: Estado del cálculo guardado
-          calculation_state_borrador: 'Borrador: provisional'
-          calculation_state_descartado: Cálculo descartado
-          calculation_state_presentado: Presentado localmente
-          calculation_state_presentado_supersedido: 'Presentación local histórica:
-            sustituida'
-          calculation_state_verificado_completo: Cálculo local verificado
           casilla: Casilla
           category: Categoría
           classification: Clasificación empresarial
@@ -5130,7 +5123,6 @@ application:
           results: Resultados guardados
           review: Tus notas de revisión
           review_date: Fecha de revisión
-          review_quality: Estado de la revisión
           review_status: Estado de tu revisión
           reviewer: Revisor
           row: Fila
@@ -5143,9 +5135,6 @@ application:
           source_kind_manual_input: Entrada manual
           source_kind_unavailable: Fuente histórica no disponible
           sources: Atribución de fuentes
-          status_incomplete: Incompleto
-          status_provisional: Provisional
-          status_verified: Datos locales verificados
           taxable_base: Base imponible
           unattributed: Sin atribución de cálculo capturada
           value_date: Fecha valor

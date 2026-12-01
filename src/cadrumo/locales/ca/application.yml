@@ -5030,13 +5030,6 @@ application:
           booked_date: Data comptable
           business_pct: Proporció empresarial registrada
           calculation_note: Nota del càlcul
-          calculation_state: Estat del càlcul desat
-          calculation_state_borrador: 'Esborrany: provisional'
-          calculation_state_descartado: Càlcul descartat
-          calculation_state_presentado: Presentat localment
-          calculation_state_presentado_supersedido: 'Presentació local històrica:
-            substituïda'
-          calculation_state_verificado_completo: Càlcul local verificat
           casilla: Casella
           category: Categoria
           classification: Classificació empresarial
@@ -5120,7 +5113,6 @@ application:
           results: Resultats desats
           review: Les teves notes de revisió
           review_date: Data de revisió
-          review_quality: Estat de la revisió
           review_status: Estat de la teva revisió
           reviewer: Revisor
           row: Fila
@@ -5133,9 +5125,6 @@ application:
           source_kind_manual_input: Entrada manual
           source_kind_unavailable: Font històrica no disponible
           sources: Atribució de fonts
-          status_incomplete: Incomplet
-          status_provisional: Provisional
-          status_verified: Dades locals verificades
           taxable_base: Base imposable
           unattributed: Sense atribució de càlcul capturada
           value_date: Data valor

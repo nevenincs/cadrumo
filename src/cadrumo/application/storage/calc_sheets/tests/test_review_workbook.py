@@ -33,7 +33,7 @@ def test_recorded_amount_is_not_recalculated_from_ledger() -> None:
     assert cells["'Procedencia'!A5"] == "Casilla 29"
     assert cells["'Detalle'!R5"] == Decimal("25.20")
     assert cells["'Evidencia'!E5"] == "Evidence missing"
-    assert "Status provisional" in cells.values()
+    assert "Status provisional" not in cells.values()
     assert not plan.formula_cells
     assert not plan.protected_ranges
     assert len(cells) == len(plan.value_cells)

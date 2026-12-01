@@ -4796,12 +4796,6 @@ application:
           booked_date: Booking date
           business_pct: Recorded business proportion
           calculation_note: Calculation note
-          calculation_state: Saved calculation state
-          calculation_state_borrador: 'Draft: provisional'
-          calculation_state_descartado: Discarded calculation
-          calculation_state_presentado: Filed locally
-          calculation_state_presentado_supersedido: 'Historical local filing: superseded'
-          calculation_state_verificado_completo: Verified local calculation
           casilla: Casilla
           category: Category
           classification: Business classification
@@ -4882,7 +4876,6 @@ application:
           results: Saved results
           review: Your review notes
           review_date: Review date
-          review_quality: Review status
           review_status: Your review status
           reviewer: Reviewer
           row: Row
@@ -4895,9 +4888,6 @@ application:
           source_kind_manual_input: Manual input
           source_kind_unavailable: Unavailable historical source
           sources: Source attribution
-          status_incomplete: Incomplete
-          status_provisional: Provisional
-          status_verified: Verified local baseline
           taxable_base: Taxable base
           unattributed: No captured calculation attribution
           value_date: Value date

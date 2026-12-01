@@ -4972,12 +4972,6 @@ application:
           booked_date: Könyvelési dátum
           business_pct: Rögzített üzleti hányad
           calculation_note: Számítási megjegyzés
-          calculation_state: A mentett számítás állapota
-          calculation_state_borrador: 'Piszkozat: előzetes'
-          calculation_state_descartado: Elvetett számítás
-          calculation_state_presentado: Helyben benyújtott
-          calculation_state_presentado_supersedido: 'Korábbi helyi benyújtás: felváltva'
-          calculation_state_verificado_completo: Ellenőrzött helyi számítás
           casilla: Bevallási mező
           category: Kategória
           classification: Üzleti besorolás
@@ -5062,7 +5056,6 @@ application:
           results: Mentett eredmények
           review: Áttekintési jegyzeteid
           review_date: Áttekintés dátuma
-          review_quality: Az áttekintés állapota
           review_status: Az áttekintésed állapota
           reviewer: Áttekintő
           row: Sor
@@ -5075,9 +5068,6 @@ application:
           source_kind_manual_input: Kézi bevitel
           source_kind_unavailable: Nem elérhető korábbi forrás
           sources: Forráshoz rendelés
-          status_incomplete: Hiányos
-          status_provisional: Előzetes
-          status_verified: Ellenőrzött helyi adatok
           taxable_base: Adóalap
           unattributed: Nincs rögzített számítási hozzárendelés
           value_date: Értéknap

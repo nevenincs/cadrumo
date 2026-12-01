@@ -77,35 +77,32 @@ def test_all_required_review_labels_are_authored_in_packaged_catalogue(locale: O
 
 
 @pytest.mark.parametrize(
-    ("locale", "overview", "review", "provisional", "missing"),
+    ("locale", "overview", "review", "missing"),
     (
-        (OutputLanguage.EN, "Review overview", "Your review notes", "Provisional", "Missing historical payload"),
+        (OutputLanguage.EN, "Review overview", "Your review notes", "Missing historical payload"),
         (
             OutputLanguage.ES,
             "Resumen de la revisión",
             "Tus notas de revisión",
-            "Provisional",
             "Archivo histórico ausente",
         ),
         (
             OutputLanguage.CA,
             "Resum de la revisió",
             "Les teves notes de revisió",
-            "Provisional",
             "Fitxer històric absent",
         ),
         (
             OutputLanguage.HU,
             "Az áttekintés összefoglalója",
             "Áttekintési jegyzeteid",
-            "Előzetes",
             "Hiányzó korábbi fájl",
         ),
     ),
 )
 @pytest.mark.parametrize("ledger_only", (False, True))
 def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
-    locale: OutputLanguage, overview: str, review: str, provisional: str, missing: str, ledger_only: bool
+    locale: OutputLanguage, overview: str, review: str, missing: str, ledger_only: bool
 ) -> None:
     """Resolve real product copy and preserve the independently captured baseline."""
     labels = ReviewWorkbookLabels(locale)
@@ -122,7 +119,8 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
     else:
         assert plan.metadata.title == labels("modelo") + " 303 · 2026 1T · " + labels("not_captured")
     assert cells["'Guía'!A1"] == overview
-    assert cells["'Guía'!B5"] == provisional
+    # The guide opens with the export time; it states no review quality of its own.
+    assert cells["'Guía'!A5"] == labels("exported_at")
     assert cells["'Entradas'!A1"] == review
     assert cells["'Entradas'!B5"] is None
     assert cells["'Evidencia'!E5"] == missing

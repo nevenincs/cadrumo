@@ -127,7 +127,8 @@ def test_capture_attribution_missing_payload_and_manual_basis_remain_explicit(tm
     ]
     assert snapshot.status.value == "provisional"
     overview = {row["field"]: row["value"] for row in _table(plan, TabName.GUIDE)}
-    assert overview["review_quality"] == "status_provisional"
+    # The review states the calculation's own state, not a separate review quality.
+    assert "review_quality" not in overview
     assert overview["finding"] == "finding_historical_payload_missing"
 
 
