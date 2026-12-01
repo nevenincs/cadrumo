@@ -89,6 +89,9 @@ def export_archive_summary(
 ) -> ExportArchiveSummary:
     """Write the summary for one sealed revision, its boxes read from ``snapshot``.
 
+    Core types: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`,
+    :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
+
     ``filing_file_name`` is the name the archive gives the filing file.
     ``invoices`` is the profile's invoice catalogue by id: a movement linked to
     an invoice is named by that invoice's number and counterparty. ``taxpayer``

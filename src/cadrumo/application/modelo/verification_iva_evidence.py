@@ -213,6 +213,8 @@ def iva_selected_scope_evidence_finding(
 def iva_deduction_withheld_without_invoice_finding(target: CalculationRevision) -> ModeloVerificationFinding | None:
     """Warn of received rows whose cuota the calculation left out for want of their invoice.
 
+    Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
+
     LIVA art. 97.Uno lets only the holder of the factura deduct, so the cuota is
     not in the deducible total and the declaration is complete without it: this
     warns that a deduction may be going unclaimed, and withholds nothing. A

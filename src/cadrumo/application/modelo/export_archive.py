@@ -1,5 +1,7 @@
 """Build the export archive of a sealed Modelo calculation.
 
+Core type: :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
+
 The export archive is a plain ZIP the operator chooses to write, made from an
 already-verified or filed :class:`~CalculationRevision`. It holds two files,
 both named and written for a person in the operator's language: a summary
@@ -108,6 +110,8 @@ def build_export_archive(
     generated_at: datetime | None = None,
 ) -> ExportArchiveBuildResult:
     """Write the export archive ZIP for ``revision`` to ``output_path``.
+
+    Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
 
     ``revision`` must be in a filing-grade state (``VERIFICADO_COMPLETO`` or
     ``PRESENTADO``); see :data:`CURRENT_SEALED_REVISION_STATES`. ``work_unit``

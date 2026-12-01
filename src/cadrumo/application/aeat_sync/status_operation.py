@@ -1,5 +1,7 @@
 """Registered local read of the per-area AEAT sync standing.
 
+Core type: :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
+
 `live.sync.status` answers, for census, filed declarations, expedientes,
 notifications, the IVA wallet, Borrador 100 and identity checks, whether the
 profile never brought the area, holds a capture still inside its horizon, holds

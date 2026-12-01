@@ -298,6 +298,8 @@ def profile_binding_selectors(provider: BindingProvider) -> tuple[str, ...]:
 def revision_reads_profile_path(revision: ModeloRevision, path: str, *, schema: ProfileSchemaDefinition) -> bool:
     """Whether ``revision`` reads the profile fact at ``path``.
 
+    Core type: :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
+
     A revision reads a fact through a profile binding, a filing-schedule
     condition, a deadline-window applicability condition or a cross-reference
     applicability predicate; the selector each names resolves to ``path``

@@ -15,6 +15,8 @@ def known_party_names(
 ) -> EvidenceReviewKnownPartyNamesProjection | None:
     """Return the catalogue's names for each party whose identifier the reading read, or ``None``.
 
+    Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+
     Matching is on the identifier alone, the one fact a reading grounds against
     the page; the name the document printed is left as read. The proposal is a
     suggestion the person accepts in review, never a draft fact.

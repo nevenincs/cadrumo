@@ -326,6 +326,8 @@ def modelo_work_profile_baseline_missing_paths(
 def filer_identity_missing_paths(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> tuple[str, ...]:
     """Name the filer identity facts the profile lacks, by the one rule the export admits it by.
 
+    Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
+
     Every return's identification record carries "Apellidos y nombre o razón
     social". Verification and export refuse without it; a surface naming the
     profile's gaps asks this so it names exactly what they would refuse for.

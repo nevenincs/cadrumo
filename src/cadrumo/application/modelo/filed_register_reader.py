@@ -1,5 +1,7 @@
 """What the asset register yields now for the coordinates of a sealed revision, and how its invoices compare.
 
+Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+
 The comparison runs through the same source owners a draft's verification reads, so a
 filed :class:`CalculationRevision` and a draft cannot disagree about what the register says.
 It resolves against the pinned :class:`ModeloRevision` that defines the filed form.
