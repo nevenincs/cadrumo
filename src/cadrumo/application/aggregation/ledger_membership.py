@@ -291,6 +291,8 @@ def _record_membership_diagnostic(diagnostic: CalculationSourceDiagnostic, obser
     if reason not in {
         "source_domain_not_ready",
         "iva_selected_scope_evidence_failure",
+        # Held back until its invoice is linked, which must read as a ledger change.
+        "iva_deduction_withheld_without_invoice",
         "unrouted_observation",
         "unrouted_declarable_quantity",
     }:

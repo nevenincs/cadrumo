@@ -13,6 +13,12 @@ CalculationSourceDiagnosticReason = Literal[
     # "source_issue", which says an input the figure depends on is absent.
     "ledger_rows_outside_period",
     "iva_selected_scope_evidence_failure",
+    # A received row's cuota left out of the deducible total because nothing on
+    # the row justifies the deduction: no purchase invoice is attached or linked
+    # (LIVA art. 97.Uno). The figure filed is complete without it -- the cuota is
+    # simply not deducted -- so this warns rather than withholds filing; the
+    # ledger keeps the row to fix until the invoice arrives.
+    "iva_deduction_withheld_without_invoice",
     "iva_compensation_annual_source_evidence_failure",
     "unresolved_binding",
     "storage_degraded",

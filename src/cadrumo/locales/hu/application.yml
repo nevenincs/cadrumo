@@ -2009,6 +2009,12 @@ application:
           épül, amelyekből hiányzik az igazolás.
         what_to_do: Nézd át az egész év áfa-nyilvántartását, pótold a hiányzó igazolást,
           majd számolj újra.
+      iva_deduction_withheld_without_invoice:
+        what: Néhány kiadáshoz nincs csatolt vagy összekapcsolt számla, ezért az IVA-juk
+          kimarad a levonható IVA-ból.
+        what_to_do: A levonáshoz csatold vagy kapcsold hozzá az egyes kiadások számláját
+          a nyilvántartásodban, majd számolj újra. Számla nélkül az IVA nem vonható
+          le.
       iva_operation_date_after_movement:
         what: Néhány főkönyvi sor ügyleti dátuma későbbi a banki dátumánál. Ha ez
           a pénz előleg volt, az áfája a beérkezéskor vált esedékessé.
@@ -3844,6 +3850,10 @@ application:
         %{iva_rate_percent} százalékos kulcs mellett %{expected_cuota} EUR-t ad. Javítsd
         az IVA-összeget, az alapot vagy a kulcsot, majd számolj újra, mielőtt ellenőrzöd
         ezt a nyilatkozatot.
+      iva_deduction_withheld_without_invoice: Ebben az időszakban néhány kiadáshoz
+        nincs csatolt vagy összekapcsolt számla, ezért az IVA-juk nem kerül levonásra
+        ebben a bevallásban. Beadhatod így is; ha le akarod vonni ezt az IVA-t, csatold
+        vagy kapcsold hozzá az egyes számlákat a nyilvántartásodban, és számolj újra.
       iva_import_document_unrecordable: A %{transaction_date} dátumú, %{transaction_amount}
         %{transaction_currency} összegű tételhez a behozatal vámáru-nyilatkozata szükséges.
         A Cadrumo ezt egyelőre nem tudja rögzíteni, ezért a bevallás nem mehet át

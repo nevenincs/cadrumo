@@ -50,6 +50,9 @@ import type {
  * the row condition would read their silence as confirmation.
  * `iva_selected_scope_evidence_failure` is a ledger IVA row whose selected
  * filing scope cannot be completed from its recorded tax evidence.
+ * `iva_deduction_withheld_without_invoice` is a received ledger row whose
+ * cuota stays out of the deducible total because no purchase invoice is
+ * attached or linked; it warns rather than withholds filing.
  * `iva_compensation_annual_source_evidence_failure` is a required Modelo 390
  * annual partition whose filed Modelo 303 source set is incomplete or stale.
  * `withholding_detail_absent` is an annual withholding summary whose per-
@@ -122,6 +125,7 @@ export type CalculationSourceIssue = {
     | "unrouted_observation"
     | "unrouted_declarable_quantity"
     | "iva_selected_scope_evidence_failure"
+    | "iva_deduction_withheld_without_invoice"
     | "iva_compensation_annual_source_evidence_failure"
     | "withholding_detail_absent"
     | "unresolved_binding"

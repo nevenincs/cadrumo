@@ -180,10 +180,18 @@ def selected_scope_iva_evidence_diagnostics(
     *,
     resolver_id: str,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Return sanitized durable markers for selected-scope IVA evidence failures."""
+    """Return sanitized durable markers for selected-scope IVA evidence failures.
+
+    A cuota withheld for want of its invoice is marked apart: the filing is
+    complete without it, so it is a warning where the other failures withhold.
+    """
     return tuple(
         CalculationSourceDiagnostic(
-            reason="iva_selected_scope_evidence_failure",
+            reason=(
+                "iva_deduction_withheld_without_invoice"
+                if issue.reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE
+                else "iva_selected_scope_evidence_failure"
+            ),
             source_kind="ledger_iva_aggregation",
             resolver_id=resolver_id,
             source_ref=f"transaction:{issue.transaction_id}",

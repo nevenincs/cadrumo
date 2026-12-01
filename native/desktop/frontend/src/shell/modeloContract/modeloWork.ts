@@ -58,6 +58,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "source_issue"
     | "ledger_rows_outside_period"
     | "iva_selected_scope_evidence_failure"
+    | "iva_deduction_withheld_without_invoice"
     | "iva_compensation_annual_source_evidence_failure"
     | "unresolved_binding"
     | "storage_degraded"

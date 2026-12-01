@@ -1947,6 +1947,11 @@ application:
           missing proof.
         what_to_do: Check the VAT records of the whole year, add the missing proof,
           then calculate again.
+      iva_deduction_withheld_without_invoice:
+        what: Some expenses have no invoice attached or linked, so their VAT is left
+          out of the deductible VAT.
+        what_to_do: To deduct it, attach or link each expense's invoice in your records,
+          then calculate again. Without the invoice the VAT cannot be deducted.
       iva_operation_date_after_movement:
         what: Some ledger rows have an operation date after their bank date. If that
           money was an advance, its IVA fell due when it was collected.
@@ -3701,6 +3706,10 @@ application:
         a cuota of %{recorded_cuota} EUR, but its base of %{base_amount} EUR at a
         rate of %{iva_rate_percent}% gives %{expected_cuota} EUR. Correct the cuota,
         the base or the rate, then calculate again before checking this declaration.
+      iva_deduction_withheld_without_invoice: Some expenses in this period have no
+        invoice attached or linked, so their VAT is not deducted in this declaration.
+        You can file it as it is; to deduct that VAT, attach or link each invoice
+        in your records and calculate again.
       iva_import_document_unrecordable: The entry dated %{transaction_date} for %{transaction_amount}
         %{transaction_currency} needs a customs declaration for the import. Cadrumo
         cannot yet record it, so this declaration cannot pass the check. File this
