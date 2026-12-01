@@ -182,23 +182,39 @@ type UnreadConfirmField = Literal[
     "invoice_number",
     "invoice_date",
     "taxable_base",
+    "iva_amount",
+    "grand_total",
+    "currency",
 ]
-"""A draft field a confirm refuses without, unless the person states it."""
+"""A draft field a review names as unread: one a confirm refuses without, or a figure the reading could not finish."""
+
+_READING_FIGURES: tuple[UnreadConfirmField, ...] = ("iva_amount", "grand_total", "currency")
+"""The figures a label reading reports unread when its model fill did not run, beside the confirm's own needs."""
 
 
-def unread_confirm_fields(draft: InvoiceDraft, *, kind: InvoiceKind | None) -> tuple[UnreadConfirmField, ...]:
-    """Return the fields a confirm needs that the reading left empty, in reading order.
+def unread_confirm_fields(
+    draft: InvoiceDraft,
+    *,
+    kind: InvoiceKind | None,
+    reading_unread: tuple[str, ...] = (),
+) -> tuple[UnreadConfirmField, ...]:
+    """Return the fields the review names as unread, for one side of the invoice.
 
-    The same fields the confirm refuses as absent when neither the person nor
+    First the fields a confirm refuses as absent when neither the person nor
     the document states them: the counterparty's identifier and name, the
-    invoice number, its date and its taxable base. A review is not ready to
-    confirm while any of them is unread, whatever its findings say.
+    invoice number, its date and its taxable base. Then the figures the reading
+    itself reported it could not finish, where they are still empty. A party
+    field the reading reported is never named on its own account: which party
+    is the counterparty depends on the side, and the filer's own side is not
+    asked of the document. The queue and the review read this one answer.
 
     Args:
         draft: The pre-direction reading of the document.
-        kind: The side of the invoice the review opens on, or ``None`` when
-            nothing settles it yet. Without a side the counterparty is unknown,
-            so neither party's fields are named.
+        kind: The side of the invoice under review, or ``None`` when nothing
+            settles it yet. Without a side the counterparty is unknown, so
+            neither party's fields are named.
+        reading_unread: The fields a label reading reported unread because its
+            model fill did not run.
     """
     unread: list[UnreadConfirmField] = []
     if kind is InvoiceKind.ISSUED:
@@ -217,6 +233,7 @@ def unread_confirm_fields(draft: InvoiceDraft, *, kind: InvoiceKind | None) -> t
         unread.append("invoice_date")
     if draft.taxable_base is None:
         unread.append("taxable_base")
+    unread.extend(field for field in _READING_FIGURES if field in reading_unread and getattr(draft, field) is None)
     return tuple(unread)
 
 

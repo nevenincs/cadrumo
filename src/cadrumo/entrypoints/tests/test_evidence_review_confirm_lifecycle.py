@@ -253,6 +253,7 @@ def test_a_profile_with_a_postcode_confirms_and_its_queue_states_no_precondition
     queue = _queue(runtime)
     assert queue.confirm_precondition is None
     assert [row.unread_fields for row in queue.rows] == [()]
+    assert _review(runtime, stored).unread_fields.received == queue.rows[0].unread_fields
 
     settled = _confirm(runtime, stored)
 

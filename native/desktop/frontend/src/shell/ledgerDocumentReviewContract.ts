@@ -344,6 +344,22 @@ export type EvidenceReviewQueueRowProjection = {
 };
 
 /**
+ * The fields the review names unread, for each side the person may choose.
+ *
+ * `received` and `issued` name them for that side of the invoice; `undecided`
+ * names those that do not depend on the side, for a review whose side is not
+ * chosen yet. Each holds the fields a confirm needs that the reading left
+ * empty, then the figures the reading reported it could not finish. The queue
+ * row serves the entry for the side the review opens on, so the queue and the
+ * review say the same.
+ */
+export type EvidenceReviewUnreadFieldsProjection = {
+  received: UnreadConfirmField[];
+  issued: UnreadConfirmField[];
+  undecided: UnreadConfirmField[];
+};
+
+/**
  * Bounded candidate evidence carried by a field-provenance envelope.
  */
 export type FieldAmbiguityCandidateProjectionV1 = {
@@ -689,6 +705,7 @@ export type LedgerEvidenceReviewViewProjection = {
   direction: EvidenceReviewDirectionProjection | null;
   counterparty_nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | null;
   off_host_read_offered: boolean;
+  unread_fields: EvidenceReviewUnreadFieldsProjection;
 };
 
 /**
@@ -845,7 +862,10 @@ export type UnreadConfirmField =
   | "customer_name"
   | "invoice_number"
   | "invoice_date"
-  | "taxable_base";
+  | "taxable_base"
+  | "iva_amount"
+  | "grand_total"
+  | "currency";
 
 /** Each ledger definition's registered request and result, as the runtime's
  * contract names them; a request names the profile the host fills. */

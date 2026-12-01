@@ -136,9 +136,16 @@ def _inline_party_heading(folded: str) -> re.Match[str] | None:
         return None
     rest = folded[heading.end() :]
     tax = vocabulary.TAX_ID_RE.search(rest)
-    if tax is None or vocabulary.HEADING_WORD_RE.search(rest):
+    # The other party's word on the line is a second column; the heading's own
+    # word again ("Cliente Cliente Ejemplo SL") is part of the party's name.
+    other = vocabulary.CUSTOMER_WORD_RE if heading.group("supplier") else vocabulary.SUPPLIER_WORD_RE
+    if tax is None or other.search(rest[: tax.start()]) or _qualified_party(tax) not in (None, _party_of(heading)):
         return None
     return heading
+
+
+def _party_of(heading: re.Match[str]) -> InvoiceLabelParty:
+    return InvoiceLabelParty.SUPPLIER if heading.group("supplier") else InvoiceLabelParty.CUSTOMER
 
 
 def _collect_tax_ids(
@@ -174,6 +181,11 @@ def _collect_tax_ids(
 
 
 def _collect_invoice_number(collected: InvoiceLabelCollection, line: str, folded: str) -> None:
+    title = vocabulary.NUMBER_HEADING_RE.match(folded)
+    if title is not None:
+        token = line[title.start("token") : title.end("token")]
+        if re.search(r"\d", token) and not vocabulary.PRINTED_DATE_TOKEN_RE.fullmatch(token):
+            collected.add_value("invoice_number", token, token)
     for pattern, name in ((vocabulary.NUMBER_RE, "invoice_number"), (vocabulary.SERIES_RE, "invoice_series")):
         for match in pattern.finditer(folded):
             token = line[match.start("token") : match.end("token")]

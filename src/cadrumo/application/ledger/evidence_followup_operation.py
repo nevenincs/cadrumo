@@ -49,6 +49,7 @@ from .evidence_followup_contracts import (
     EvidenceReviewDirectionProjection,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,
+    EvidenceReviewUnreadFieldsProjection,
     LedgerEvidenceAttachmentQueueExecutionResult,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
@@ -324,8 +325,15 @@ def _review_row(
         unread_fields=unread_confirm_fields(
             stored.draft,
             kind=_agreed_review_kind(declared_kind=stored.declared_kind, suggested_kind=stored.draft.suggested_kind),
+            reading_unread=_reading_unread(stored),
         ),
     )
+
+
+def _reading_unread(stored: StoredExtractionDraft) -> tuple[str, ...]:
+    """The fields the stored reading reported unread because its model fill did not run."""
+    fallback = stored.label_reading_fallback
+    return () if fallback is None else fallback.unread_fields
 
 
 def _agreed_review_kind(*, declared_kind: InvoiceKind | None, suggested_kind: InvoiceKind | None) -> InvoiceKind | None:
@@ -453,6 +461,11 @@ def _review_view_projection(
         ),
         counterparty_nif_iva_prefix_country=nif_iva_prefix_country,
         off_host_read_offered=off_host_read_offered,
+        unread_fields=EvidenceReviewUnreadFieldsProjection(
+            received=unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED, reading_unread=_reading_unread(stored)),
+            issued=unread_confirm_fields(draft, kind=InvoiceKind.ISSUED, reading_unread=_reading_unread(stored)),
+            undecided=unread_confirm_fields(draft, kind=None, reading_unread=_reading_unread(stored)),
+        ),
     )
 
 

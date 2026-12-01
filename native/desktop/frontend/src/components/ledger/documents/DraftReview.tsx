@@ -677,6 +677,13 @@ export function DraftReview({
         notice={notice}
         busy={busy !== null}
         fallback={view.label_reading_fallback}
+        unread={
+          kind === "received"
+            ? view.unread_fields.received
+            : kind === "issued"
+              ? view.unread_fields.issued
+              : view.unread_fields.undecided
+        }
         onCheck={() => {
           void check();
           if (!pause.rereading) pause.reread();

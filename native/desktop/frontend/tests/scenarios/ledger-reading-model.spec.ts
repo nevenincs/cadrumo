@@ -86,9 +86,6 @@ test("a reading that stood on its labels for want of a picked model says so and 
   await choose(target, ARROYO);
   const unread = draft(target).locator(".ledger-draft-unread");
   await expect(unread).toContainText(label("desktop.ledger.documents.unread"));
-  await expect(unread).toContainText(
-    label("desktop.ledger.documents.field.retencion_rate"),
-  );
   await expect(unread.locator(".ledger-draft-unread-refusal")).toHaveText(
     REFUSAL,
   );
