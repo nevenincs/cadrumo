@@ -261,7 +261,6 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.account.first_run_lead",
         "desktop.account.new_profile",
         "desktop.account.manage.title",
-        "desktop.account.manage.undeletable",
         "desktop.account.manage.scope",
         "desktop.account.manage.delete_title",
         "desktop.account.manage.loss",

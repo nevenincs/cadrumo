@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { ProfileDeleteReview, ProfileList } from "@/ipc/account";
-import { nameable, type ProfileAccounts } from "@/shell/profiles";
+import type { ProfileAccounts } from "@/shell/profiles";
 import type { SignInController } from "@/shell/signIn";
 import { useStrings } from "@/shell/strings";
 
@@ -40,7 +40,6 @@ export function ManageProfiles({
   const [deleted, setDeleted] = useState<string | null>(null);
   const confirmationId = useId();
   const acknowledgementId = useId();
-  const undeletableId = useId();
   useEffect(() => {
     if (review) nameInput.current?.focus();
   }, [review]);
@@ -254,43 +253,27 @@ export function ManageProfiles({
               )
             ) : (
               <ul className="grid min-w-0 gap-2 overflow-y-auto">
-                {list.profiles.map((profile, index) => {
-                  // Deletion runs the product's command line, which would
-                  // read such a name as another one; the reason is said
-                  // beside the control it disables.
-                  const deletable = nameable(profile.name);
-                  const reasonId = `${undeletableId}-${index}`;
-                  return (
-                    <li
-                      key={profile.name}
-                      className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-accent p-3"
+                {list.profiles.map((profile) => (
+                  <li
+                    key={profile.name}
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-accent p-3"
+                  >
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      {profile.name}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void prepare(profile.name)}
+                      aria-label={t("desktop.account.manage.delete_title", {
+                        name: profile.name,
+                      })}
                     >
-                      <span className="min-w-0 flex-1 wrap-anywhere">
-                        {profile.name}
-                        {!deletable && (
-                          <span
-                            id={reasonId}
-                            className="profile-undeletable block text-sm text-muted-foreground"
-                          >
-                            {t("desktop.account.manage.undeletable")}
-                          </span>
-                        )}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy || !deletable}
-                        onClick={() => void prepare(profile.name)}
-                        aria-label={t("desktop.account.manage.delete_title", {
-                          name: profile.name,
-                        })}
-                        aria-describedby={deletable ? undefined : reasonId}
-                      >
-                        {t("desktop.account.manage.delete")}
-                      </Button>
-                    </li>
-                  );
-                })}
+                      {t("desktop.account.manage.delete")}
+                    </Button>
+                  </li>
+                ))}
                 {list.profiles.length === 0 && (
                   <li>{t("desktop.account.no_profile")}</li>
                 )}

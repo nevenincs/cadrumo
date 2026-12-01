@@ -21,7 +21,7 @@ from pathlib import Path
 from ...domain.retention.floor import erase_is_blocked
 from ..user_profile.custody_ports import ProfileBucketStoragePort
 from ..workflow.errors import ProfileLabelAmbiguousError
-from ..workflow.profile_bucket_scan import read_profile_bucket
+from ..workflow.profile_bucket_scan import resolve_profile_bucket
 from .contracts import AssessBucketDeletionCommand, BucketDeletionAssessment
 from .service import BucketMaintenanceService
 
@@ -56,7 +56,9 @@ def assess_named_profile_deletion(
     """Observe the profile ``name`` resolves to and decide whether it may be deleted.
 
     Args:
-        name: The profile's label as the person typed it.
+        name: The profile's exact id, or its label as the person typed it. A
+            frontend that already holds the id names the profile by it, so a
+            label the command line would read differently never travels there.
         bucket_storage: The bucket layout and lock capability of the calling host.
         root: Storage root override; the effective root when omitted.
 
@@ -69,7 +71,7 @@ def assess_named_profile_deletion(
             maintenance authority can observe.
     """
     try:
-        pointer = read_profile_bucket(name, root=root)
+        pointer = resolve_profile_bucket(name, root=root)
     except ProfileLabelAmbiguousError:
         return ProfileDeletionPreflight(name, ProfileDeletionRefusal.PROFILE_LABEL_AMBIGUOUS)
     except ValueError:

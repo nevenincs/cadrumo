@@ -3144,7 +3144,7 @@ cli:
         expected_digest_help: Exige la huella del contenido de la revisión previa.
         expected_profile_id_help: Exige la identidad del perfil de la revisión previa.
         help: Elimina un perfil y su estado local; --yes confirma la eliminación
-        name_help: Nombre del perfil que quieres eliminar
+        name_help: Nombre o identificador exacto del perfil que quieres eliminar
         notices:
           deleted: Perfil eliminado junto con su estado local.
           preflight: 'Comprobación previa: no se ha eliminado nada. Para eliminar

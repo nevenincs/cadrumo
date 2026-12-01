@@ -2925,7 +2925,7 @@ cli:
         expected_digest_help: Require the content fingerprint from the reviewed preflight.
         expected_profile_id_help: Require the profile identity from the reviewed preflight.
         help: Delete a profile and its local state; --yes confirms the deletion
-        name_help: Name of the profile to delete
+        name_help: Name or exact profile id of the profile to delete
         notices:
           deleted: Profile deleted along with its local state.
           preflight: 'Preflight only: nothing was deleted. To delete exactly what

@@ -192,3 +192,37 @@ def test_a_digest_from_another_review_refuses_and_keeps_the_profile(
 
     assert refused["code"] == "REFUSED_CLI_BOUNDARY"
     assert _preflight("doomed").profile_id == kept
+
+
+def test_a_profile_named_by_its_exact_id_is_reviewed_and_deleted_whatever_its_label(
+    run_cadrumo_cli: Callable[..., Result],
+) -> None:
+    # A frontend holding the id never passes this label, which a Windows command line rewrites.
+    register_cli_profile(label="Taller [2025] 50%", facts={**_FACTS, "identity.tax_id": "00001005Q"}, log_in=False)
+    register_cli_profile(label="survivor", facts={**_FACTS, "identity.tax_id": "00001000B"}, log_in=False)
+    observed = _preflight("Taller [2025] 50%")
+    assert observed.refusal is None and observed.assessment is not None
+    assert observed.assessment.fingerprint is not None
+    identity = str(observed.profile_id)
+
+    by_id = _preflight(identity)
+    review = command_result("config", "profile", "delete", identity, invoke_cli=run_cadrumo_cli)
+    deleted = command_result(
+        "config",
+        "profile",
+        "delete",
+        identity,
+        "--yes",
+        "--expected-profile-id",
+        identity,
+        "--expected-digest",
+        observed.assessment.fingerprint.digest,
+        invoke_cli=run_cadrumo_cli,
+    )
+
+    assert (by_id.profile_id, by_id.label, by_id.refusal) == (observed.profile_id, "Taller [2025] 50%", None)
+    assert review["display_name"] == "Taller [2025] 50%" and review["deleted"] is False
+    assert review["fingerprint"] == observed.assessment.fingerprint.model_dump(mode="json")
+    assert deleted["deleted"] is True and deleted["display_name"] == "Taller [2025] 50%"
+    assert _preflight(identity).refusal is ProfileDeletionRefusal.UNKNOWN_PROFILE
+    assert _preflight("survivor").refusal is None

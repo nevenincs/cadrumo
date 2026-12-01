@@ -1034,8 +1034,6 @@ desktop:
       scope: Az operációs rendszerbeli fiókodban tárolt profilok.
       sign_out_create: Kijelentkezés új profil létrehozásához
       title: Profilok kezelése
-      undeletable: 'Innen nem törölhető: a neve nem adható át változatlanul annak
-        a parancsnak, amellyel a Cadrumo profilt töröl.'
     new_profile: Új profil
     no_profile: Nincs aktív profil
     no_profile_lead: Ezen a számítógépen még nincs profil.

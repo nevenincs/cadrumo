@@ -3104,7 +3104,7 @@ cli:
         expected_digest_help: A korábban ellenőrzött adattartalom lenyomatának megkövetelése.
         expected_profile_id_help: A korábban ellenőrzött profilazonosító megkövetelése.
         help: Töröl egy profilt és a helyi állapotát; a --yes megerősíti a törlést
-        name_help: A törlendő profil neve
+        name_help: A törlendő profil neve vagy pontos azonosítója
         notices:
           deleted: A profil a helyi állapotával együtt törölve.
           preflight: 'Csak előzetes ellenőrzés: semmi sem lett törölve. Ha pontosan

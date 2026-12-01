@@ -1,10 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  nameable,
-  nameProblem,
-  passwordProblem,
-  targetOf,
-} from "../src/shell/profiles";
+import { nameProblem, passwordProblem, targetOf } from "../src/shell/profiles";
 import { canSignIn, phaseOf, GATED } from "../src/shell/signIn";
 import type { ProfileList, SignInStatus } from "../src/ipc/account";
 
@@ -67,7 +62,6 @@ test("a name the product's command line would rewrite is refused, and not passed
     "Ana\nSoler",
   ]) {
     expect(nameProblem(name, held), name).toBe("characters");
-    expect(nameable(name), name).toBe(false);
   }
   for (const name of [
     "Ana~Maria & Hijos (2025)",
@@ -76,10 +70,7 @@ test("a name the product's command line would rewrite is refused, and not passed
     "x".repeat(160),
   ]) {
     expect(nameProblem(name, held), name).toBeNull();
-    expect(nameable(name), name).toBe(true);
   }
-  for (const name of ["", " Ana", "Ana ", "-Ana", "x".repeat(161)])
-    expect(nameable(name), name).toBe(false);
 });
 
 test("two names are one by their letters, not by the system's language", () => {

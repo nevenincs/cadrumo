@@ -197,7 +197,7 @@ export const ProfileCreationUnanswered: Story = {
 };
 
 export const ProfileNotNameable: Story = {
-  name: "A profile the host will not name",
+  name: "A profile under a name a command line would rewrite",
   args: {
     account: controller({
       profiles: profiles(["Ana Soler Vidal", "Demo profile", "Rebajas 50%"], 1),
