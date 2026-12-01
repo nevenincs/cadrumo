@@ -10,6 +10,7 @@ import pytest
 from ....core.config import override_settings
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...modelo.value_presentation import date_words
 from ...storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata, TabName
 from ...storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
@@ -31,6 +32,8 @@ from ..publication_receipt import (
 from ..review_snapshot import ReviewSnapshotContent, seal_review_snapshot
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+_EXPORTED_AT = datetime(filing_year_envelope().horizon, 10, 5, tzinfo=UTC)
 
 
 def _publication(digest: str) -> PublicationReceipt:
@@ -73,7 +76,7 @@ def test_preparation_binds_sealed_baseline_and_publication() -> None:
         selection=snapshot.selection,
         publication=receipt,
         authorization=_authorization(receipt),
-        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        exported_at=_EXPORTED_AT,
         label=review_label,
         invoice_names={},
     )
@@ -91,7 +94,7 @@ def test_stale_saved_revision_is_refused() -> None:
             selection=snapshot.selection,
             publication=receipt,
             authorization=_authorization(receipt),
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -107,7 +110,7 @@ def test_exact_active_profile_is_required(monkeypatch: pytest.MonkeyPatch) -> No
             selection=snapshot.selection,
             publication=receipt,
             authorization=_authorization(receipt),
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -124,7 +127,7 @@ def test_uncertain_create_is_not_reprepared_for_population() -> None:
             selection=snapshot.selection,
             publication=receipt,
             authorization=_authorization(receipt),
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -142,7 +145,7 @@ def test_ledger_disclosure_is_required_for_supporting_rows() -> None:
             selection=snapshot.selection,
             publication=receipt,
             authorization=authorization,
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -169,7 +172,7 @@ def test_published_copy_cannot_be_reprepared_for_overwrite() -> None:
             selection=snapshot.selection,
             publication=receipt,
             authorization=_authorization(receipt),
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -187,7 +190,7 @@ def test_wrong_root_disclosure_is_refused() -> None:
             selection=snapshot.selection,
             publication=receipt,
             authorization=authorization,
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -219,7 +222,7 @@ def test_partial_transport_outcome_is_retained_as_partial() -> None:
         publication=receipt,
         authorization=_authorization(receipt),
         prepared=port,
-        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        exported_at=_EXPORTED_AT,
         label=review_label,
         invoice_names={},
     )
@@ -238,7 +241,7 @@ def test_unrelated_transport_receipt_cannot_be_settled_as_this_export() -> None:
             publication=receipt,
             authorization=_authorization(receipt),
             prepared=port,
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -264,7 +267,7 @@ def test_allocated_id_alone_is_not_a_completed_publication() -> None:
             publication=receipt,
             authorization=_authorization(receipt),
             prepared=port,
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -291,7 +294,7 @@ def test_prepared_label_cannot_hide_existing_artifact_effects() -> None:
             publication=receipt,
             authorization=_authorization(receipt),
             prepared=port,
-            exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+            exported_at=_EXPORTED_AT,
             label=review_label,
             invoice_names={},
         )
@@ -308,13 +311,13 @@ def test_a_linked_invoice_reaches_the_google_review_by_its_name() -> None:
         )
     )
     receipt = _publication(sealed.snapshot_digest)
-    name = "F-12 · Proveedora SL · 2026-01-10"
+    name = "F-12 · Proveedora SL"
     plan = prepare_google_review_plan(
         sealed,
         selection=sealed.selection,
         publication=receipt,
         authorization=_authorization(receipt),
-        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        exported_at=_EXPORTED_AT,
         label=review_label,
         invoice_names={"invoice-1": name},
     )
@@ -332,7 +335,7 @@ def test_the_google_review_title_says_the_copy_date_in_words_without_an_identifi
             selection=snapshot.selection,
             publication=receipt,
             authorization=_authorization(receipt),
-            exported_at=datetime(2026, 10, 5, 12, tzinfo=UTC),
+            exported_at=_EXPORTED_AT.replace(hour=12),
             label=review_label,
             invoice_names={},
         )
