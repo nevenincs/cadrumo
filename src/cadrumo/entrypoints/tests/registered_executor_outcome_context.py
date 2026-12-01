@@ -45,7 +45,6 @@ class ExecutorOutcome:
     prorrata_case: Any
     query_case: Any
     ratios_before: Any
-    recipient_case: Any
     registry: Any
     resume_revision_catalogue_before: Any
     review_case: Any

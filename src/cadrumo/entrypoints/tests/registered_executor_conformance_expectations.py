@@ -121,15 +121,6 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
         ),
         *(
             RegisteredExecutorConformanceCase(
-                f"config.collab.recipient.{action}",
-                OperationTerminalCondition.SUCCEEDED,
-                OperationEffect.NONE if action == "list" else OperationEffect.UPDATED,
-                (f"config.collab.recipient.{action}",),
-            )
-            for action in ("add", "list", "remove")
-        ),
-        *(
-            RegisteredExecutorConformanceCase(
                 definition.definition_id,
                 OperationTerminalCondition.REFUSED,
                 OperationEffect.NONE,

@@ -3551,19 +3551,6 @@ application:
       readiness_registry_snapshot_unresolved_reason: 'A Modelo %{modelo} nyomtatvány,
         %{filing_year} adóév, %{period} időszak nyomtatványdefiníciói nem oldhatók
         fel, ezért ez a feladat még nincs készen: %{reason}'
-      recipient_decryption_failed: A címzett számára titkosított csomagot nem sikerült
-        megfejteni; a kulcs nem megfelelő, vagy a csomagot módosították.
-      recipient_encryption_invalid_key: A címzett nyilvános kulcsa nem egy érvényes
-        X25519 nyilvános kulcs.
-      recipient_registry_already_exists: A(z) %{recipient_id} címzett már regisztrálva
-        van.
-      recipient_registry_generic: A címzetti ujjlenyomatok listájában hiba történt.
-      recipient_registry_invalid_public_key: A megadott nyilvános kulcs nem egy érvényes
-        32 bájtos X25519 kulcs (%{length} bájt érkezett).
-      recipient_registry_load_failed: Nem sikerült betölteni a címzetti ujjlenyomatok
-        listáját.
-      recipient_registry_not_found: Nincs %{recipient_id} azonosítójú regisztrált
-        címzett.
       reconcile_declaration_unsupported: A bevallás PDF-jének rovatszintű egyeztetése
         még nem támogatott ennél a nyomtatványnál; egyeztess egy letöltött igazolást
         az aeat app modelo reconcile import paranccsal, vagy várj, amíg ez a nyomtatvány
@@ -3600,21 +3587,12 @@ application:
         Válassz közülük.'
       registry_revision_unreadable: A nyilvántartás nem tudja beolvasni a(z) %{modelo}
         Modelo %{revision_id} változatát. Ellenőrizd a modell számát és a változatot.
-      review_package_envelope_file_unreadable: A fájl nem olvasható, titkosított felülvizsgálati
-        csomag-boríték. Ellenőrizd, hogy azt a boríték-fájlt adtad meg, amely a csomag
-        titkosításakor keletkezett.
       review_package_generic: Az áttekintő csomag összeállítása közben hiba történt.
       review_package_integrity: 'A(z) %{package_path} áttekintő csomag nem felelt
         meg az ellenőrzőösszeg-ellenőrzésnek: %{detail}.'
-      review_package_receipt_file_unreadable: A fájl nem olvasható, ellenjegyzett
-        felülvizsgálati csomag-nyugta. Ellenőrizd, hogy azt a nyugta-fájlt adtad meg,
-        amelyet a csomagra visszaküldtek.
       review_package_revision_state: 'A(z) %{calculation_revision_id} számítási revízió
         állapota %{state}, ezért nem csomagolható áttekintésre; elfogadott állapotok:
         %{eligible_states}.'
-      review_package_signature_file_unreadable: A fájl nem olvasható felülvizsgálati
-        csomag-aláírásboríték. Ellenőrizd, hogy azt az aláírásfájlt adtad meg, amely
-        a csomag aláírásakor keletkezett.
       revision_pick_explicit_id_required: Az explicit revízió kiválasztásához calculation_revision_id
         szükséges.
       revision_pick_id_requires_explicit_selector: A calculation_revision_id csak

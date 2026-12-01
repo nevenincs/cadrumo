@@ -80,7 +80,7 @@ pytestmark = [
 ]
 
 _ADMITTED = "user-profile.view"
-_OUT_OF_SCOPE = "config.collab.recipient.list"
+_OUT_OF_SCOPE = "ledger.rule.list"
 _SETTLE_SECONDS = 180
 _SIZE = (140, 60)
 

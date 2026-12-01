@@ -28,7 +28,6 @@ def test_modelo_audit_specs_declare_the_exact_family() -> None:
         ("aeat", "app", "modelo"),
         ("aeat", "app", "modelo", "audit"),
         ("aeat", "app", "modelo", "audit", "check"),
-        ("aeat", "app", "modelo", "audit", "export"),
         ("aeat", "app", "modelo", "audit", "view"),
         ("aeat", "app", "modelo", "readiness"),
     }
@@ -38,7 +37,6 @@ def test_modelo_audit_specs_own_public_handlers_and_schema_identities() -> None:
     leaves = [spec for spec in MODELO_AUDIT_COMMAND_SPECS if spec.kind == "leaf"]
     assert {spec.result_schema.identity for spec in leaves} == {
         "modelo.audit.check",
-        "modelo.audit.export",
         "modelo.audit.view",
     }
     assert all(spec.result_schema.state is SchemaState.TARGET for spec in leaves)

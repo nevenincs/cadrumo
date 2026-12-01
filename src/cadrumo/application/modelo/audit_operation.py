@@ -1,6 +1,6 @@
-"""Registered exact-profile audit reads and explicit human ZIP export.
+"""Registered exact-profile evidence-bundle audit reads.
 
-The existing evidence service remains the verification and export authority.
+The existing evidence service remains the verification authority.
 Its current default treats referenced payloads as unreachable; these operations
 do not add a record loader. Human projections preserve notes and finding text.
 automation projections omit those strings and arbitrary source-record addresses.
@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from pathlib import Path
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -40,9 +39,7 @@ from ..evidence.models import (
     VerificationCheck,
 )
 from ..evidence.service import EvidenceBundleService, EvidenceBundleVerificationReport
-from ..ledger.commit_fence import LedgerCommitAttemptTracker, run_with_ledger_commit_fence
 from ..operations.access_resolution import (
-    HUMAN_RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
     HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
     RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
     OperationAccessContext,
@@ -53,7 +50,6 @@ from ..operations.access_resolution import (
     require_period_independent_replay_or_authority,
 )
 from ..operations.capabilities import (
-    RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
     RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES,
 )
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
@@ -73,7 +69,6 @@ from .audit_operation_ports import ModeloAuditOperationPorts, ModeloAuditOperati
 
 MODELO_AUDIT_READ_OPERATION_DEFINITION_ID = "modelo.audit.read"
 MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID = "modelo.audit.query"
-MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID = "modelo.audit.export"
 type ModeloAuditReadKind = Literal["view", "check"]
 
 
@@ -84,23 +79,6 @@ class ModeloAuditReadRequest(BaseModel):
     profile_id: UUID
     kind: ModeloAuditReadKind
     bundle_id: str
-
-
-class ModeloAuditExportRequest(BaseModel):
-    """Explicit local output authorization, never evidence bytes or credentials."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    profile_id: UUID
-    bundle_id: str
-    output: Path
-    force_incomplete: bool = False
-
-    @model_validator(mode="after")
-    def _absolute_output(self) -> Self:
-        # A relative path would resolve against the runtime's working directory, not the caller's.
-        if not self.output.is_absolute():
-            raise ValueError("audit export output path must be absolute")
-        return self
 
 
 class ModeloAuditBundleSnapshot(BaseModel):
@@ -283,17 +261,6 @@ class ModeloAuditQueryProjection(BaseModel):
         return self
 
 
-class ModeloAuditExportProjection(BaseModel):
-    """Existing human output receipt; no archive bytes or source payloads."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    profile_id: UUID
-    bundle_id: ContentDigest
-    output: Annotated[str, Field(min_length=1)]
-    verification_state: BundleVerificationState
-    records: Annotated[int, Field(ge=0)]
-
-
 class ModeloAuditReadExecutionResult(BaseModel):
     """Encrypted full human audit retention."""
 
@@ -306,13 +273,6 @@ class ModeloAuditQueryExecutionResult(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     projection: ModeloAuditQueryProjection
-
-
-class ModeloAuditExportExecutionResult(BaseModel):
-    """Encrypted human output receipt retention."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    projection: ModeloAuditExportProjection
 
 
 def _compose[T: BaseModel](
@@ -393,78 +353,19 @@ class ModeloAuditReadExecutor:
         return await context.operands.put(result, written_at=now())
 
 
-class ModeloAuditExportExecutor:
-    """Fence only the canonical plaintext output writer after verification preparation."""
-
-    def __init__(self, factory: ModeloAuditOperationPortsFactory) -> None:
-        """Bind the exact-profile canonical evidence repositories."""
-        self._factory = factory
-
-    async def execute(
-        self, request: OperationRequest[ModeloAuditExportRequest], context: OperationExecutorContext
-    ) -> str:
-        """Preserve incomplete/failed refusal and settle actual ZIP write uncertainty."""
-        payload = require_access_request_payload(
-            request,
-            definition_id=MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
-            payload_type=ModeloAuditExportRequest,
-        )
-        require_operation_profile(request, context, payload.profile_id)
-        await context.events.phase(MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID)
-
-        async def settle() -> str:
-            tracker = LedgerCommitAttemptTracker()
-
-            def work() -> ModeloAuditExportExecutionResult:
-                ports = _compose(self._factory, request, context, payload.profile_id)
-                service = EvidenceBundleService(ports=ports.evidence)
-                path = service.export(
-                    bucket_id=str(payload.profile_id),
-                    bundle_id=payload.bundle_id,
-                    output_path=payload.output,
-                    force_incomplete=payload.force_incomplete,
-                    write=tracker.call_writer,
-                )
-                # Preserve the existing CLI's post-export manifest read and receipt state.
-                bundle = service.show(bucket_id=str(payload.profile_id), bundle_id=payload.bundle_id)
-                return ModeloAuditExportExecutionResult(
-                    projection=ModeloAuditExportProjection(
-                        profile_id=payload.profile_id,
-                        bundle_id=bundle.bundle_id,
-                        output=str(path),
-                        verification_state=bundle.verification_state,
-                        records=len(bundle.records),
-                    )
-                )
-
-            try:
-                result = await run_with_ledger_commit_fence(
-                    work, tracker=tracker, context=context, task_name=MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID
-                )
-            except BaseException:
-                await context.events.effect(tracker.effect(incomplete=False))
-                raise
-            if not tracker.confirmed_write or tracker.has_uncertain_write or tracker.attempt_count != 1:
-                raise ValueError("audit ZIP outcome disagrees with its concrete writer receipt")
-            await context.events.effect(OperationEffect.UPDATED)
-            return await context.operands.put(result, written_at=now())
-
-        return await await_cancellation_complete(settle(), task_name="modelo-audit-export-settlement")
-
-
 def resolve_modelo_audit_operation_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Authorize exact purpose/profile and complete reviewed destination disclosure."""
+    """Authorize exact purpose and profile."""
     expected = request.definition_id
-    recording, query = _audit_access_mode(expected)
+    query = _audit_access_mode(expected)
     payload = require_access_request_profile_payload(
         request,
         definition_id=expected,
-        payload_type=ModeloAuditExportRequest if recording else ModeloAuditReadRequest,
+        payload_type=ModeloAuditReadRequest,
         access_profile_id=context.profile_id,
     )
-    access_profile = _audit_access_policy(recording=recording, query=query)
+    access_profile = _audit_access_policy(query=query)
     require_declared_action(context, actions=access_profile.actions)
     require_period_independent_replay_or_authority(context, profile_id=payload.profile_id, definition_id=expected)
     return bind_operation_access_profile(
@@ -472,22 +373,16 @@ def resolve_modelo_audit_operation_access(
     )
 
 
-def _audit_access_mode(expected: str) -> tuple[bool, bool]:
+def _audit_access_mode(expected: str) -> bool:
     if expected not in {
         MODELO_AUDIT_READ_OPERATION_DEFINITION_ID,
         MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID,
-        MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
     }:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-    return (
-        expected == MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
-        expected == MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID,
-    )
+    return expected == MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID
 
 
-def _audit_access_policy(*, recording: bool, query: bool) -> OperationAccessProfile:
-    if recording:
-        return HUMAN_RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
+def _audit_access_policy(*, query: bool) -> OperationAccessProfile:
     if query:
         return RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
     return HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
@@ -497,18 +392,10 @@ def project_modelo_audit_operation_result(result: BaseModel, receipt: OperationT
     """Release only the matching settled purpose's complete typed result."""
     if type(result) is ModeloAuditReadExecutionResult:
         expected = MODELO_AUDIT_READ_OPERATION_DEFINITION_ID
-        projection: ModeloAuditReadProjection | ModeloAuditQueryProjection | ModeloAuditExportProjection = (
-            result.projection
-        )
-        effect = OperationEffect.NONE
+        projection: ModeloAuditReadProjection | ModeloAuditQueryProjection = result.projection
     elif type(result) is ModeloAuditQueryExecutionResult:
         expected = MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID
         projection = result.projection
-        effect = OperationEffect.NONE
-    elif type(result) is ModeloAuditExportExecutionResult:
-        expected = MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID
-        projection = result.projection
-        effect = OperationEffect.UPDATED
     else:
         raise ValueError("invalid Modelo audit execution result")
     require_terminal_receipt_match(
@@ -516,7 +403,7 @@ def project_modelo_audit_operation_result(result: BaseModel, receipt: OperationT
         definition_id=expected,
         subject_ref=profile_operation_subject(str(projection.profile_id)),
         condition=OperationTerminalCondition.SUCCEEDED,
-        effect=effect,
+        effect=OperationEffect.NONE,
         message="Modelo audit result differs from its exact-purpose terminal receipt",
     )
     return type(projection).model_validate_json(projection.model_dump_json(), strict=True)
@@ -525,8 +412,8 @@ def project_modelo_audit_operation_result(result: BaseModel, receipt: OperationT
 def build_modelo_audit_operation_definitions(
     factory: ModeloAuditOperationPortsFactory,
 ) -> tuple[OperationDefinition, ...]:
-    """Enroll canonical integrity reads and separately authorized human ZIP output."""
-    reads = tuple(
+    """Enroll the canonical integrity reads for human and query purposes."""
+    return tuple(
         build_single_phase_definition(
             definition_id=definition_id,
             request_type=ModeloAuditReadRequest,
@@ -541,16 +428,6 @@ def build_modelo_audit_operation_definitions(
             (MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID, ModeloAuditQueryExecutionResult, True),
         )
     )
-    recording = build_single_phase_definition(
-        definition_id=MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
-        request_type=ModeloAuditExportRequest,
-        subject_reference=OperationSubjectReferenceV1.profile(),
-        result_type=ModeloAuditExportExecutionResult,
-        executor_type=ModeloAuditExportExecutor,
-        build=lambda: ModeloAuditExportExecutor(factory),
-        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
-    )
-    return (*reads, recording)
 
 
 def build_modelo_audit_operation_registrations(
@@ -560,7 +437,6 @@ def build_modelo_audit_operation_registrations(
     models: dict[str, tuple[type[BaseModel], type[BaseModel]]] = {
         MODELO_AUDIT_READ_OPERATION_DEFINITION_ID: (ModeloAuditReadRequest, ModeloAuditReadProjection),
         MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID: (ModeloAuditReadRequest, ModeloAuditQueryProjection),
-        MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID: (ModeloAuditExportRequest, ModeloAuditExportProjection),
     }
     if len(definitions) != len(models) or {definition.definition_id for definition in definitions} != set(models):
         raise ValueError("incomplete Modelo audit operation family")

@@ -3599,19 +3599,6 @@ application:
       readiness_registry_snapshot_unresolved_reason: 'No se pudieron resolver las
         definiciones del modelo %{modelo}, ejercicio %{filing_year}, periodo %{period},
         así que este trabajo aún no está listo: %{reason}'
-      recipient_decryption_failed: No se ha podido descifrar el paquete cifrado para
-        el destinatario; la clave no coincide o el paquete ha sido manipulado.
-      recipient_encryption_invalid_key: La clave pública del destinatario no es una
-        clave pública X25519 válida.
-      recipient_registry_already_exists: El destinatario %{recipient_id} ya está registrado.
-      recipient_registry_generic: Se ha producido un error en la lista de huellas
-        digitales de destinatarios.
-      recipient_registry_invalid_public_key: La clave pública proporcionada no es
-        una clave X25519 válida de 32 bytes (se recibieron %{length} bytes).
-      recipient_registry_load_failed: No se ha podido cargar la lista de huellas digitales
-        de destinatarios.
-      recipient_registry_not_found: No hay ningún destinatario registrado con el id
-        %{recipient_id}.
       reconcile_declaration_unsupported: La reconciliación por casilla desde PDF de
         declaración aún no está habilitada para este modelo; reconcilia un justificante
         descargado con aeat app modelo reconcile import, o espera a que este modelo
@@ -3649,21 +3636,12 @@ application:
         una de ellas.'
       registry_revision_unreadable: El registro no puede leer la revisión %{revision_id}
         del Modelo %{modelo}. Comprueba el número de modelo y la revisión.
-      review_package_envelope_file_unreadable: El fichero no es un sobre cifrado legible
-        de un paquete de revisión. Comprueba que has indicado el fichero de sobre
-        que se generó al cifrar el paquete.
       review_package_generic: Se produjo un error al generar el paquete de revisión.
       review_package_integrity: 'El paquete de revisión %{package_path} no superó
         la comprobación de la suma de comprobación: %{detail}.'
-      review_package_receipt_file_unreadable: El fichero no es un recibo contrafirmado
-        legible de un paquete de revisión. Comprueba que has indicado el fichero de
-        recibo que se devolvió para el paquete.
       review_package_revision_state: 'La revisión de cálculo %{calculation_revision_id}
         está en estado %{state} y no puede empaquetarse para revisión; estados admitidos:
         %{eligible_states}.'
-      review_package_signature_file_unreadable: El fichero no es un sobre de firma
-        legible de un paquete de revisión. Comprueba que has indicado el fichero de
-        firma que se generó al firmar el paquete.
       revision_pick_explicit_id_required: La selección explícita de revisión requiere
         calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id solo es

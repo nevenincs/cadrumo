@@ -1805,8 +1805,6 @@ errors:
       coincideix amb més d'un paquet en aquest bucket.
     refused_evidence_bundle_not_found: No existeix cap paquet d'evidències amb l'identificador
       indicat.
-    refused_evidence_bundle_verification: La verificació del paquet d'evidències ha
-      fallat i l'operació no s'ha forçat.
     refused_export_field: S'ha violat un invariant de validació de camp durant l'exportació
       tabular.
     refused_export_format: El format de serialització d'exportació sol·licitat no

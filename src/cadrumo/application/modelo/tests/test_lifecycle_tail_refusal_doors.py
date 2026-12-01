@@ -39,12 +39,6 @@ from ..m303_exonerado_390_applicability_attestation import M303Exonerado390Appli
 from ..projection_compare import ModeloCompareNeedTwoYearsError, _comparison_year_pair
 from ..registry_resources import reject_unknown_revision
 from ..review_package import ReviewPackageIntegrityError, verify_review_package
-from ..review_package_recipient_registry import (
-    RecipientFingerprintRegister,
-    RecipientNotRegisteredError,
-    get_recipient_fingerprint,
-)
-from ..review_package_recipient_registry_ports import RecipientFingerprintRegistryPorts
 from ..selectors import ModeloCalculationRevisionSelectorNotFoundError, _latest_revision_with_state
 from ..semantic_role_resolution import (
     AmbiguousSemanticRoleCasillaError,
@@ -126,23 +120,6 @@ def test_an_unreadable_review_package_stops_at_the_integrity_boundary(tmp_path: 
         verify_review_package(package, operation=operation)
 
     assert _outcome(_verdict(refusal.value)) is NoRecoveryOutcome.SAFETY
-
-
-class _EmptyRegister:
-    def load(self) -> RecipientFingerprintRegister:
-        return RecipientFingerprintRegister(records=())
-
-    def save(self, register: RecipientFingerprintRegister) -> None:
-        raise AssertionError("a lookup writes nothing")
-
-
-def test_an_unregistered_recipient_is_the_operators_decision() -> None:
-    ports = RecipientFingerprintRegistryPorts(registry_repository=_EmptyRegister())
-
-    with pytest.raises(RecipientNotRegisteredError) as refusal:
-        get_recipient_fingerprint("nobody", ports=ports)
-
-    assert _outcome(_verdict(refusal.value)) is NoRecoveryOutcome.OPERATOR_DECISION
 
 
 def test_no_revision_in_a_state_opens_the_revisions_of_the_unit() -> None:

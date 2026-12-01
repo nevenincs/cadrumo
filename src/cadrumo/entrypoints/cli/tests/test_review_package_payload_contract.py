@@ -2,9 +2,7 @@
 
 The registered ``modelo.review_package.*`` result schemas must refuse the
 malformed identity, count, digest, and timestamp shapes the canonical
-``ReviewPackageManifest`` / ``ReviewPackageBuildResult`` /
-``SignedReviewPackage`` / ``CounterSignedReceipt`` /
-``RecipientEncryptedPackage`` / ``FeedbackPackage`` models already refuse.
+``ReviewPackageManifest`` / ``ReviewPackageBuildResult`` models already refuse.
 """
 
 from __future__ import annotations
@@ -18,10 +16,6 @@ from pydantic import ValidationError
 from ....core.period import Period
 from ..modelo_review_package_results import (
     ModeloReviewPackageBuildResult,
-    ModeloReviewPackageCounterSignResult,
-    ModeloReviewPackageEncryptForRecipientResult,
-    ModeloReviewPackageImportFeedbackResult,
-    ModeloReviewPackageSignResult,
     ModeloReviewPackageVerifyResult,
 )
 
@@ -90,85 +84,3 @@ def test_verify_result_rejects_malformed_manifest_fields(tmp_path: Path) -> None
 
     with pytest.raises(ValidationError):
         ModeloReviewPackageVerifyResult.model_validate({**kwargs, "modelo": ""})
-
-
-def test_sign_result_rejects_a_malformed_manifest_digest(tmp_path: Path) -> None:
-    """A non hex-64 manifest digest is refused, matching ``SignedReviewPackage``."""
-    with pytest.raises(ValidationError):
-        ModeloReviewPackageSignResult.model_validate(
-            {
-                "package_path": str(tmp_path / "review.zip"),
-                "signature_path": str(tmp_path / "review.sig"),
-                "bucket_id": "bucket-1",
-                "calculation_revision_id": "c" * 64,
-                "manifest_sha256": "not-a-digest",
-                "signer_public_key_hex": "d" * 64,
-                "signed_at": _BUILT_AT,
-            },
-        )
-
-
-def test_sign_result_accepts_a_real_projection(tmp_path: Path) -> None:
-    """A genuine signing result round-trips cleanly."""
-    result = ModeloReviewPackageSignResult.model_validate(
-        {
-            "package_path": str(tmp_path / "review.zip"),
-            "signature_path": str(tmp_path / "review.sig"),
-            "bucket_id": "bucket-1",
-            "calculation_revision_id": "c" * 64,
-            "manifest_sha256": "e" * 64,
-            "signer_public_key_hex": "d" * 64,
-            "signed_at": _BUILT_AT,
-        },
-    )
-
-    assert result.manifest_sha256 == "e" * 64
-
-
-def test_counter_sign_result_rejects_a_malformed_public_key(tmp_path: Path) -> None:
-    """A non hex-64 counter-signer public key is refused."""
-    with pytest.raises(ValidationError):
-        ModeloReviewPackageCounterSignResult.model_validate(
-            {
-                "package_path": str(tmp_path / "review.zip"),
-                "signature_path": str(tmp_path / "review.sig"),
-                "receipt_path": str(tmp_path / "review.receipt"),
-                "bucket_id": "bucket-1",
-                "note": "looks fine",
-                "counter_signer_public_key_hex": "not-a-key",
-                "counter_signed_at": _BUILT_AT,
-            },
-        )
-
-
-def test_encrypt_for_recipient_result_rejects_a_malformed_recipient_key(tmp_path: Path) -> None:
-    """A non hex-64 recipient public key is refused, matching ``RecipientEncryptedPackage``."""
-    with pytest.raises(ValidationError):
-        ModeloReviewPackageEncryptForRecipientResult.model_validate(
-            {
-                "package_path": str(tmp_path / "review.zip"),
-                "output_path": str(tmp_path / "review.sealed"),
-                "recipient_id": "accountant-1",
-                "recipient_public_key_hex": "not-a-key",
-                "review_only": True,
-                "issued_at": _BUILT_AT,
-                "valid_until": None,
-            },
-        )
-
-
-def test_import_feedback_result_rejects_a_malformed_work_unit_id(tmp_path: Path) -> None:
-    """A malformed work-unit id is refused, matching ``FeedbackPackage``."""
-    with pytest.raises(ValidationError):
-        ModeloReviewPackageImportFeedbackResult.model_validate(
-            {
-                "envelope_path": str(tmp_path / "feedback.sealed"),
-                "bucket_id": "bucket-1",
-                "work_unit_id": "bad",
-                "calculation_revision_id": "c" * 64,
-                "note": "looks fine",
-                "submitted_by": "accountant",
-                "counter_signature_verified": None,
-                "attached_to_journal": False,
-            },
-        )

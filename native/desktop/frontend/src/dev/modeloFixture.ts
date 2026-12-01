@@ -491,9 +491,6 @@ type Options = {
 const PURPOSE_FILES: Record<ModeloFilePurpose, string> = {
   evidence: "justificante-modelo-130-2026-1T.pdf",
   report: "informe-calculo-modelo-130.pdf",
-  package: "paquete-revision-modelo-130.zip",
-  signature: "paquete-revision-modelo-130.sig",
-  envelope: "respuesta-asesoria.sealed",
 };
 
 declare global {

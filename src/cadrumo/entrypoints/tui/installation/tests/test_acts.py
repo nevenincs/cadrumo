@@ -61,8 +61,7 @@ def test_a_field_is_asked_for_by_the_type_its_request_model_declares() -> None:
 
     assert kinds[InstallationAct.STORAGE_RECLAIM, "area"] is ActFieldKind.CHOICE
     assert kinds[InstallationAct.ARCHIVE_INSPECT, "path"] is ActFieldKind.PATH
-    assert kinds[InstallationAct.REVIEW_PACKAGE_VERIFY_SIGNATURE, "signature"] is ActFieldKind.PATH
-    assert kinds[InstallationAct.REVIEW_PACKAGE_VERIFY_SIGNATURE, "public_key"] is ActFieldKind.TEXT
+    assert kinds[InstallationAct.REPORT_VERIFY_DOCUMENT, "path"] is ActFieldKind.PATH
     assert kinds[InstallationAct.REPORT_VERIFY_DOCUMENT, "trusted_key"] is ActFieldKind.TEXT
     assert kinds[InstallationAct.RECOVERY_ENROLL, "profile_id"] is ActFieldKind.UUID
     assert kinds[InstallationAct.REPAIR_LOGS, "lines"] is ActFieldKind.INTEGER

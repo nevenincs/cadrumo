@@ -33,7 +33,7 @@ from ...core.identifier_grammar import NamespacedId
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import CalculationRevisionId, FilingRecordId, WorkUnitId
 from ...core.json_contract import OutputSchema, ResolvedPreconditionAction
-from ...core.text_bounds import NonEmptyStr, PositiveCount
+from ...core.text_bounds import PositiveCount
 from ...core.unit_proportion import UnitFraction
 from ...domain.buckets.event import (
     BucketActorLabel,
@@ -99,21 +99,6 @@ class ModeloAuditCheckResult(OutputSchema):
     verification_state: BundleVerificationState
     completeness_ratio: UnitFraction
     findings: list[EvidenceBundleCheckFindingPayload]
-
-
-class ModeloAuditExportResult(OutputSchema):
-    """Evidence bundle ZIP export result (audit export).
-
-    Uses output path reference + record count instead of raw bytes so
-    the JSON envelope never persists binary content.
-    """
-
-    operation: str = "modelo.audit.export"
-    bucket_id: BucketId
-    bundle_id: Hex64Str
-    output: NonEmptyStr
-    verification_state: BundleVerificationState
-    records: NonNegativeInt
 
 
 class WorkUnitHistoryEventPayload(OutputSchema):

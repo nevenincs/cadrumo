@@ -8044,15 +8044,6 @@ tui:
       reset_status:
         label: Reset status
         summary: Shows how far a reset has got, without continuing it.
-      review_package_verify:
-        label: Verify a review package
-        summary: Checks every file in a review package against its checksum list.
-      review_package_verify_receipt:
-        label: Verify a countersigned receipt
-        summary: Checks both signatures on a countersigned receipt for a review package.
-      review_package_verify_signature:
-        label: Verify a package signature
-        summary: Checks a review package's signature against a public key you trust.
       storage_check:
         label: Check the storage
         summary: Compares the storage folders on disk with what they should be, without
@@ -8143,9 +8134,7 @@ tui:
       unreachable: The local service did not accept the request ({code}).
     title: Installation and repair
     verdict:
-      invalid: Not valid.
       outcome: 'Verification result: {outcome}'
-      valid: Valid.
   ledger:
     activity_asset:
       acquisition_candidates: Candidate acquisitions

@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import override
 
 import pytest
@@ -16,7 +14,6 @@ from ..models import (
     BundleVerificationState,
     EvidenceBundle,
     EvidenceBundleNotFoundError,
-    EvidenceBundleVerificationError,
     EvidenceRecordRef,
     VerificationCheck,
     derive_bundle_id,
@@ -132,10 +129,6 @@ def _raw_bundle(
         completeness_ratio=1.0,
         created_at=_WORK_UNIT_CREATED_AT,
     )
-
-
-def _repository_fingerprint(context: EvidenceTestContext) -> tuple[tuple[str, EvidenceBundle], ...]:
-    return tuple(context.repository.bundles.items())
 
 
 class TestBuild:
@@ -346,121 +339,6 @@ class TestVerify:
         assert report.verification_state is BundleVerificationState.FAILED
         work_unit_finding = next(f for f in report.findings if f.check is VerificationCheck.WORK_UNIT_BINDING)
         assert work_unit_finding.passed is False
-
-
-class TestExport:
-    def test_export_writes_manifest_last(
-        self,
-        runtime_profile: EvidenceTestContext,
-        payloads: dict[tuple[str, str], bytes],
-        tmp_path: Path,
-    ) -> None:
-        svc = EvidenceBundleService(ports=runtime_profile.ports)
-        added = svc.build(bucket_id=runtime_profile.bucket_id, work_unit_id=WU_1, record_payloads=payloads)
-        archive_path = tmp_path / "bundle.zip"
-        svc.export(
-            bucket_id=runtime_profile.bucket_id,
-            bundle_id=added.bundle_id,
-            record_payloads=payloads,
-            output_path=archive_path,
-        )
-        with zipfile.ZipFile(archive_path) as zf:
-            names = zf.namelist()
-        # manifest.json must be the final entry
-        assert names[-1] == "manifest.json"
-        # both record files must be present
-        assert "records/calculation_revision/rev-1.bin" in names
-        assert "records/filing_record/filing-1.bin" in names
-
-    def test_export_refuses_on_failed_verification(
-        self,
-        runtime_profile: EvidenceTestContext,
-        payloads: dict[tuple[str, str], bytes],
-        tmp_path: Path,
-    ) -> None:
-        svc = EvidenceBundleService(ports=runtime_profile.ports)
-        added = svc.build(bucket_id=runtime_profile.bucket_id, work_unit_id=WU_1, record_payloads=payloads)
-        tampered = dict(payloads)
-        tampered[("calculation_revision", "rev-1")] = b"tampered\n"
-        with pytest.raises(EvidenceBundleVerificationError) as excinfo:
-            svc.export(
-                bucket_id=runtime_profile.bucket_id,
-                bundle_id=added.bundle_id,
-                record_payloads=tampered,
-                output_path=tmp_path / "bundle.zip",
-            )
-
-        assert excinfo.value.translated_message == "errors.refused.refused_evidence_bundle_verification"
-        assert excinfo.value.context == {
-            "bundle_id": added.bundle_id,
-            "verification_state": BundleVerificationState.FAILED.value,
-        }
-
-    def test_export_refuses_incomplete_without_force(
-        self,
-        runtime_profile: EvidenceTestContext,
-        payloads: dict[tuple[str, str], bytes],
-        tmp_path: Path,
-    ) -> None:
-        svc = EvidenceBundleService(ports=runtime_profile.ports)
-        added = svc.build(bucket_id=runtime_profile.bucket_id, work_unit_id=WU_1, record_payloads=payloads)
-        partial = {("calculation_revision", "rev-1"): payloads[("calculation_revision", "rev-1")]}
-        with pytest.raises(EvidenceBundleVerificationError) as excinfo:
-            svc.export(
-                bucket_id=runtime_profile.bucket_id,
-                bundle_id=added.bundle_id,
-                record_payloads=partial,
-                output_path=tmp_path / "bundle.zip",
-            )
-
-        assert excinfo.value.translated_message == "errors.refused.refused_evidence_bundle_verification"
-        assert excinfo.value.context == {
-            "bundle_id": added.bundle_id,
-            "verification_state": BundleVerificationState.INCOMPLETE.value,
-            "force_incomplete": False,
-        }
-
-    def test_export_accepts_incomplete_when_forced(
-        self,
-        runtime_profile: EvidenceTestContext,
-        payloads: dict[tuple[str, str], bytes],
-        tmp_path: Path,
-    ) -> None:
-        svc = EvidenceBundleService(ports=runtime_profile.ports)
-        added = svc.build(bucket_id=runtime_profile.bucket_id, work_unit_id=WU_1, record_payloads=payloads)
-        partial = {("calculation_revision", "rev-1"): payloads[("calculation_revision", "rev-1")]}
-        archive_path = tmp_path / "bundle.zip"
-        result = svc.export(
-            bucket_id=runtime_profile.bucket_id,
-            bundle_id=added.bundle_id,
-            record_payloads=partial,
-            output_path=archive_path,
-            force_incomplete=True,
-        )
-        assert result == archive_path
-        assert archive_path.exists()
-
-    def test_export_is_operator_directed_and_does_not_mutate_secure_catalogue(
-        self,
-        runtime_profile: EvidenceTestContext,
-        payloads: dict[tuple[str, str], bytes],
-        tmp_path: Path,
-    ) -> None:
-        svc = EvidenceBundleService(ports=runtime_profile.ports)
-        added = svc.build(bucket_id=runtime_profile.bucket_id, work_unit_id=WU_1, record_payloads=payloads)
-        before_export = _repository_fingerprint(runtime_profile)
-        archive_path = tmp_path / "operator-export" / "bundle.zip"
-
-        result = svc.export(
-            bucket_id=runtime_profile.bucket_id,
-            bundle_id=added.bundle_id,
-            record_payloads=payloads,
-            output_path=archive_path,
-        )
-
-        assert result == archive_path
-        assert archive_path.exists()
-        assert _repository_fingerprint(runtime_profile) == before_export
 
 
 class TestBucketIsolation:

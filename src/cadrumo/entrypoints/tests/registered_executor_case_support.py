@@ -135,7 +135,6 @@ from .modelo_projection_history_conformance_support import (
 )
 from .modelo_query_operation_test_support import ModeloQueryConformanceCase, prepare_modelo_query_conformance_case
 from .prorrata_operation_test_support import ProrrataOperationConformanceCase
-from .recipient_operation_test_support import RecipientOperationConformanceCase, prepare_recipient_operation_case
 from .registered_executor_payload_support import registered_executor_payload
 from .registered_executor_scenario_constants import CREDENTIAL_INPUT, OPERATOR_SCOPE_PORTS
 from .registered_executor_seeding_support import (
@@ -663,7 +662,6 @@ class _ConformanceSubmission:
     query_case: ModeloQueryConformanceCase | None
     review_case: ReviewReadConformanceCase | None
     followup_case: EvidenceFollowupConformanceCase | None
-    recipient_case: RecipientOperationConformanceCase | None
     attachment_case: LedgerAttachmentOperationConformanceCase | None
     lifecycle_case: LedgerLifecycleOperationConformanceCase | None
     rule_case: LedgerRuleOperationConformanceCase | None
@@ -768,11 +766,6 @@ def seeded_conformance_operation_submission(
         }
         else None
     )
-    recipient_case = (
-        prepare_recipient_operation_case(definition.definition_id, profile_id)
-        if definition.definition_id.startswith("config.collab.recipient.")
-        else None
-    )
     attachment_case = (
         prepare_ledger_attachment_operation_conformance_case(definition.definition_id, profile_id, operation=operation)
         if definition.definition_id in {"ledger.attach", "ledger.detach"}
@@ -816,8 +809,6 @@ def seeded_conformance_operation_submission(
         subject_ref, payload, secret = profile_operation_subject(str(profile_id)), review_case.request, None
     elif followup_case is not None:
         subject_ref, payload, secret = profile_operation_subject(str(profile_id)), followup_case.request, None
-    elif recipient_case is not None:
-        subject_ref, payload, secret = profile_operation_subject(str(profile_id)), recipient_case.request, None
     elif attachment_case is not None:
         subject_ref, payload, secret = profile_operation_subject(str(profile_id)), attachment_case.request, None
     elif lifecycle_case is not None:
@@ -850,7 +841,6 @@ def seeded_conformance_operation_submission(
         query_case=query_case,
         review_case=review_case,
         followup_case=followup_case,
-        recipient_case=recipient_case,
         attachment_case=attachment_case,
         lifecycle_case=lifecycle_case,
         rule_case=rule_case,

@@ -60,13 +60,6 @@ if TYPE_CHECKING:
     from ..application.modelo.participation_index_rebuild_ports import (
         ParticipationIndexRebuildPortsFactory,
     )
-    from ..application.modelo.recipient_encryption import RecipientEncryptionCapabilityFactory
-    from ..application.modelo.review_package_recipient_registry_ports import (
-        RecipientFingerprintRegistryPortsFactory,
-    )
-    from ..application.modelo.review_package_signing_ports import (
-        ReviewPackageSigningKeypairCapabilityFactory,
-    )
     from ..application.modelo.verification_repository_ports import (
         VerificationRepositoryBundleFactory,
     )
@@ -297,15 +290,6 @@ class ProfileAdapterComposition:
         """Resolve the participation index rebuild ports factory on first read."""
         return build_participation_index_rebuild_ports
 
-    @cached_property
-    def review_package_signing_keypair_capability_factory(self) -> ReviewPackageSigningKeypairCapabilityFactory:
-        """Resolve the review package signing keypair capability factory on first read."""
-        from ..adapters.persistence.profile.review_package_signing import (
-            build_review_package_signing_keypair_capability,
-        )
-
-        return build_review_package_signing_keypair_capability
-
     @property
     def modelo_iva_wallet_seed_ports_factory(self) -> ModeloIvaWalletSeedPortsFactory:
         """Resolve the modelo IVA wallet seed ports factory on first read."""
@@ -320,24 +304,6 @@ class ProfileAdapterComposition:
     def work_lifecycle_ports_factory(self) -> WorkLifecyclePortsFactory:
         """Resolve the work lifecycle ports factory on first read."""
         return build_work_lifecycle_ports
-
-    @cached_property
-    def recipient_fingerprint_registry_ports_factory(self) -> RecipientFingerprintRegistryPortsFactory:
-        """Resolve the recipient fingerprint registry ports factory on first read."""
-        from ..adapters.persistence.profile.review_package_recipient_registry import (
-            build_recipient_fingerprint_registry_ports,
-        )
-
-        return build_recipient_fingerprint_registry_ports
-
-    @cached_property
-    def recipient_encryption_capability_factory(self) -> RecipientEncryptionCapabilityFactory:
-        """Resolve the recipient encryption capability factory on first read."""
-        from ..adapters.persistence.profile.review_package_recipient_encryption import (
-            build_recipient_encryption_capability,
-        )
-
-        return build_recipient_encryption_capability
 
 
 @contextmanager

@@ -12,7 +12,6 @@
 import type {
   CalculationRevisionId,
   ModeloRegistrySnapshotCoordinates,
-  OperationEffect,
   PaymentElection,
   PriorDomiciliationElection,
   PublicPeriod,
@@ -53,142 +52,6 @@ export type ModeloReviewPackageBuildRequest = {
 };
 
 /**
- * Complete protected human counter-sign receipt metadata.
- */
-export type ModeloReviewPackageCounterSignProjection = {
-  profile_id: string;
-  effect: OperationEffect;
-  package_path: string;
-  signature_path: string;
-  receipt_path: string;
-  bucket_id: string;
-  note: string;
-  counter_signer_public_key_hex: string;
-  counter_signed_at: string;
-};
-
-/**
- * Original signature input and human receipt output, retaining the existing
- * note.
- */
-export type ModeloReviewPackageCounterSignRequest = {
-  profile_id: string;
-  package: string;
-  signature: string;
-  output: string;
-  note?: string;
-};
-
-/**
- * Existing human final plaintext output receipt, never recovered bytes.
- */
-export type ModeloReviewPackageDecryptProjection = {
-  profile_id: string;
-  effect: OperationEffect;
-  envelope_path: string;
-  output_path: string;
-  bucket_id: string;
-  review_only: boolean;
-};
-
-/**
- * Local encrypted envelope and explicit final human plaintext package.
- */
-export type ModeloReviewPackageDecryptRequest = {
-  profile_id: string;
-  envelope_path: string;
-  output: string;
-};
-
-/**
- * Existing return-envelope receipt without raw feedback or ciphertext.
- */
-export type ModeloReviewPackageEncryptFeedbackProjection = {
-  profile_id: string;
-  effect: OperationEffect;
-  output_path: string;
-  originator_id: string;
-  originator_public_key_hex: string;
-  work_unit_id: WorkUnitId;
-  calculation_revision_id: CalculationRevisionId;
-  has_counter_sign: boolean;
-  issued_at: string;
-  valid_until: string | null;
-};
-
-/**
- * Canonical feedback fields, protected as one human request.
- *
- * `submitted_by` is recorded in the feedback as sent for a person's session.
- * An automation's session is recorded under its own session label, whatever
- * the request carries.
- */
-export type ModeloReviewPackageEncryptFeedbackRequest = {
-  profile_id: string;
-  originator_id: string;
-  work_unit_id: WorkUnitId;
-  calculation_revision_id: CalculationRevisionId;
-  submitted_by: string;
-  output: string;
-  note?: string;
-  receipt?: string | null;
-};
-
-/**
- * Existing recipient output and disposition, without ciphertext.
- */
-export type ModeloReviewPackageEncryptForRecipientProjection = {
-  profile_id: string;
-  effect: OperationEffect;
-  package_path: string;
-  output_path: string;
-  recipient_id: string;
-  recipient_public_key_hex: string;
-  review_only: boolean;
-  issued_at: string;
-  valid_until: string | null;
-};
-
-/**
- * One trusted recipient and the existing review-only/expiry choices.
- */
-export type ModeloReviewPackageEncryptForRecipientRequest = {
-  profile_id: string;
-  package: string;
-  recipient_id: string;
-  output: string;
-  review_only?: boolean;
-  valid_for_days?: number | null;
-};
-
-/**
- * Full existing human verified feedback metadata in protected result custody.
- */
-export type ModeloReviewPackageImportFeedbackProjection = {
-  profile_id: string;
-  effect: OperationEffect;
-  envelope_path: string;
-  bucket_id: string;
-  work_unit_id: WorkUnitId;
-  calculation_revision_id: CalculationRevisionId;
-  note: string;
-  submitted_by: string;
-  counter_signature_verified: boolean | null;
-  attached_to_journal: boolean;
-};
-
-/**
- * Existing local feedback/package inputs and explicit signature trust anchors.
- */
-export type ModeloReviewPackageImportFeedbackRequest = {
-  profile_id: string;
-  envelope_path: string;
-  package: string;
-  operator_public_key_hex: string;
-  counter_signer_public_key_hex?: string | null;
-};
-
-/**
  * Complete package-info descriptor with a public period coordinate.
  */
 export type ModeloReviewPackageManifestPublic = {
@@ -204,28 +67,4 @@ export type ModeloReviewPackageManifestPublic = {
   built_at: string;
   built_by: string;
   notes: string;
-};
-
-/**
- * Complete existing signature receipt without private material.
- */
-export type ModeloReviewPackageSignProjection = {
-  profile_id: string;
-  effect: OperationEffect;
-  package_path: string;
-  signature_path: string;
-  bucket_id: string;
-  calculation_revision_id: CalculationRevisionId;
-  manifest_sha256: string;
-  signer_public_key_hex: string;
-  signed_at: string;
-};
-
-/**
- * Explicit package and final signature paths; no signing private key.
- */
-export type ModeloReviewPackageSignRequest = {
-  profile_id: string;
-  package: string;
-  output: string;
 };

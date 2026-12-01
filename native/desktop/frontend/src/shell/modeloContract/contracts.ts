@@ -23,8 +23,6 @@ import type {
   ModeloInvoiceWithholdingCaptureRequest,
 } from "./modeloAggregate";
 import type {
-  ModeloAuditExportProjection,
-  ModeloAuditExportRequest,
   ModeloAuditQueryProjection,
   ModeloAuditReadProjection,
   ModeloAuditReadRequest,
@@ -131,18 +129,6 @@ import type {
 import type {
   ModeloReviewPackageBuildPublicResultV1,
   ModeloReviewPackageBuildRequest,
-  ModeloReviewPackageCounterSignProjection,
-  ModeloReviewPackageCounterSignRequest,
-  ModeloReviewPackageDecryptProjection,
-  ModeloReviewPackageDecryptRequest,
-  ModeloReviewPackageEncryptFeedbackProjection,
-  ModeloReviewPackageEncryptFeedbackRequest,
-  ModeloReviewPackageEncryptForRecipientProjection,
-  ModeloReviewPackageEncryptForRecipientRequest,
-  ModeloReviewPackageImportFeedbackProjection,
-  ModeloReviewPackageImportFeedbackRequest,
-  ModeloReviewPackageSignProjection,
-  ModeloReviewPackageSignRequest,
 } from "./modeloReviewPackage";
 import type {
   ModeloSpreadsheetExportOutcome,
@@ -257,7 +243,6 @@ export const MODELO_DEFINITIONS = [
   "modelo.036.record",
   "modelo.aggregate",
   "modelo.aggregate.capture_received_invoice_retencion",
-  "modelo.audit.export",
   "modelo.audit.query",
   "modelo.audit.read",
   "modelo.bindings.list",
@@ -297,12 +282,6 @@ export const MODELO_DEFINITIONS = [
   "modelo.reconcile.pull",
   "modelo.requires",
   "modelo.review_package.build",
-  "modelo.review_package.counter_sign",
-  "modelo.review_package.decrypt",
-  "modelo.review_package.encrypt_feedback",
-  "modelo.review_package.encrypt_for_recipient",
-  "modelo.review_package.import_feedback",
-  "modelo.review_package.sign",
   "modelo.spreadsheet.export",
   "modelo.verification_report.list",
   "modelo.verification_report.view",
@@ -383,10 +362,6 @@ type ModeloAggregateContracts = {
 
 /** The `modelo.audit` definitions' share of `ModeloContracts`. */
 type ModeloAuditContracts = {
-  "modelo.audit.export": {
-    request: ModeloAuditExportRequest;
-    result: ModeloAuditExportProjection;
-  };
   "modelo.audit.query": {
     request: ModeloAuditReadRequest;
     result: ModeloAuditQueryProjection;
@@ -619,30 +594,6 @@ type ModeloReviewPackageContracts = {
   "modelo.review_package.build": {
     request: ModeloReviewPackageBuildRequest;
     result: ModeloReviewPackageBuildPublicResultV1;
-  };
-  "modelo.review_package.counter_sign": {
-    request: ModeloReviewPackageCounterSignRequest;
-    result: ModeloReviewPackageCounterSignProjection;
-  };
-  "modelo.review_package.decrypt": {
-    request: ModeloReviewPackageDecryptRequest;
-    result: ModeloReviewPackageDecryptProjection;
-  };
-  "modelo.review_package.encrypt_feedback": {
-    request: ModeloReviewPackageEncryptFeedbackRequest;
-    result: ModeloReviewPackageEncryptFeedbackProjection;
-  };
-  "modelo.review_package.encrypt_for_recipient": {
-    request: ModeloReviewPackageEncryptForRecipientRequest;
-    result: ModeloReviewPackageEncryptForRecipientProjection;
-  };
-  "modelo.review_package.import_feedback": {
-    request: ModeloReviewPackageImportFeedbackRequest;
-    result: ModeloReviewPackageImportFeedbackProjection;
-  };
-  "modelo.review_package.sign": {
-    request: ModeloReviewPackageSignRequest;
-    result: ModeloReviewPackageSignProjection;
   };
 };
 

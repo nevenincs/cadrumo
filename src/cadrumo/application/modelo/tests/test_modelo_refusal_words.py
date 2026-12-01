@@ -14,7 +14,6 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
 
 import pytest
 from pydantic import ValidationError
@@ -54,15 +53,7 @@ from ..profile_derived_facts import (
     renta_family_profile_from_facts,
 )
 from ..registry_resources import reject_unknown_period_for_revision, reject_unknown_revision
-from ..review_package_counter_sign import ReviewPackageCounterSigningError
-from ..review_package_exchange_operation import _envelope, _receipt, _signed
-from ..review_package_exchange_operation_ports import ReviewPackageExchangeOperationPorts
-from ..review_package_recipient_encryption import RecipientEncryptionError
 from ..review_package_signing import ReviewPackageSigningError
-from ..review_package_verification_files import (
-    verify_review_package_receipt_file,
-    verify_review_package_signature_file,
-)
 from ..selectors import ModeloCalculationRevisionSelectorAmbiguousError
 from ..semantic_role_resolution import (
     AmbiguousSemanticRoleCasillaError,
@@ -104,8 +95,6 @@ _WORDED_MODULES = (
     "operation_definitions.py",
     "profile_derived_facts.py",
     "registry_resources.py",
-    "review_package_exchange_operation.py",
-    "review_package_verification_files.py",
     "selectors.py",
     "semantic_role_resolution.py",
     "source_policy.py",
@@ -330,58 +319,6 @@ def test_a_stored_birth_date_that_is_not_a_date_names_the_descendant() -> None:
     with pytest.raises(ProfileBindingResolutionError) as raised:
         renta_family_profile_from_facts({"renta_family.descendiente.0.birth_date": "not-a-date"})
     _assert_words(raised.value, "application.modelo.errors.profile_descendant_birth_date_invalid", "1")
-
-
-def test_an_unreadable_signature_file_is_worded(tmp_path: Path) -> None:
-    unreadable = tmp_path / "signature.json"
-    unreadable.write_text("not json", encoding="utf-8")
-    package = tmp_path / "package.zip"
-    package.write_bytes(b"")
-    with pytest.raises(ReviewPackageSigningError) as raised:
-        verify_review_package_signature_file(package, unreadable, public_key="0" * 64)
-    _assert_words(raised.value, "application.modelo.errors.review_package_signature_file_unreadable")
-
-
-def test_an_unreadable_receipt_file_is_worded(tmp_path: Path) -> None:
-    unreadable = tmp_path / "receipt.json"
-    unreadable.write_text("not json", encoding="utf-8")
-    package = tmp_path / "package.zip"
-    package.write_bytes(b"")
-    with pytest.raises(ReviewPackageCounterSigningError) as raised:
-        verify_review_package_receipt_file(
-            package, unreadable, operator_public_key="0" * 64, counter_signer_public_key="1" * 64
-        )
-    _assert_words(raised.value, "application.modelo.errors.review_package_receipt_file_unreadable")
-
-
-class _TextFiles:
-    """A file port that serves one fixed text, whatever path is asked."""
-
-    def __init__(self, text: str) -> None:
-        self._text = text
-
-    def read_text(self, path: Path) -> str:
-        return self._text
-
-
-class _FilePorts:
-    """The only capability the file readers use: the file port."""
-
-    def __init__(self, files: _TextFiles) -> None:
-        self.files = files
-
-
-def test_the_exchange_operation_words_each_unreadable_file(tmp_path: Path) -> None:
-    ports = cast("ReviewPackageExchangeOperationPorts", _FilePorts(_TextFiles("not json")))
-    with pytest.raises(ReviewPackageSigningError) as signed:
-        _signed(tmp_path / "file.json", ports)
-    _assert_words(signed.value, "application.modelo.errors.review_package_signature_file_unreadable")
-    with pytest.raises(ReviewPackageCounterSigningError) as receipt:
-        _receipt(tmp_path / "file.json", ports)
-    _assert_words(receipt.value, "application.modelo.errors.review_package_receipt_file_unreadable")
-    with pytest.raises(RecipientEncryptionError) as envelope:
-        _envelope(tmp_path / "file.json", ports)
-    _assert_words(envelope.value, "application.modelo.errors.review_package_envelope_file_unreadable")
 
 
 def test_a_signing_capability_of_another_profile_is_worded() -> None:

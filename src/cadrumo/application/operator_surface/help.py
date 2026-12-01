@@ -477,10 +477,6 @@ def _app_help() -> HelpDocument:
                         command="aeat app modelo audit check",
                         description=tr("cli.operator_surface.help.app.modelo_audit_check"),
                     ),
-                    HelpEntry(
-                        command="aeat app modelo audit export",
-                        description=tr("cli.operator_surface.help.app.modelo_audit_export"),
-                    ),
                 ),
             ),
             HelpSection(

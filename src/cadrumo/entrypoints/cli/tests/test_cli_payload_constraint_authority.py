@@ -87,7 +87,6 @@ RECONCILED_MODULES: frozenset[str] = frozenset(
         "overview_results.py",
         "ledger_rule_results.py",
         "config/censo_results.py",
-        "config/collab_payloads.py",
         "root_results.py",
         "ledger_ratios_results.py",
         "modelo_aux_payloads.py",

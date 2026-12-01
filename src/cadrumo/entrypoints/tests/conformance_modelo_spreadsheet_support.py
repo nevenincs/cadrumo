@@ -9,11 +9,8 @@ import zipfile
 from openpyxl import load_workbook
 
 from ...adapters.outbound.google import session_store
-from ...application.evidence.models import EvidenceBundle
 from ...application.evidence.service import EvidenceBundleService
 from ...application.modelo.audit_operation import (
-    ModeloAuditExportProjection,
-    ModeloAuditExportRequest,
     ModeloAuditQueryProjection,
     ModeloAuditReadProjection,
     ModeloAuditReadRequest,
@@ -124,7 +121,6 @@ def _retained_modelo_reports_prepare_audit(context: ConformanceFamilyContext) ->
         notes=_RETAINED_MODELO_REPORTS_PRIVATE_NOTE,
     )
     assert ports.evidence.repository.load(bundle.bundle_id) == bundle
-    output = context.input_root / "audit.zip"
     definition_id = context.definition.definition_id
 
     def verify(outcome: ConformanceOutcome) -> None:
@@ -150,24 +146,8 @@ def _retained_modelo_reports_prepare_audit(context: ConformanceFamilyContext) ->
             serialized = projection.model_dump_json()
             assert _RETAINED_MODELO_REPORTS_PRIVATE_NOTE not in serialized
             assert _RETAINED_MODELO_REPORTS_PRIVATE_ADDRESS not in serialized
-        else:
-            projection = outcome.resolve_result(ModeloAuditExportProjection)
-            assert projection.profile_id == context.profile_id
-            assert projection.bundle_id == bundle.bundle_id
-            assert projection.output == str(output)
-            assert projection.records == 1
-            assert projection.verification_state == bundle.verification_state
-            with zipfile.ZipFile(output) as archive:
-                assert archive.namelist() == ["manifest.json"]
-                assert EvidenceBundle.model_validate_json(archive.read("manifest.json")) == bundle
 
-    request = (
-        ModeloAuditExportRequest(
-            profile_id=context.profile_id, bundle_id=bundle.bundle_id, output=output, force_incomplete=True
-        )
-        if definition_id == "modelo.audit.export"
-        else ModeloAuditReadRequest(profile_id=context.profile_id, kind="view", bundle_id=bundle.bundle_id)
-    )
+    request = ModeloAuditReadRequest(profile_id=context.profile_id, kind="view", bundle_id=bundle.bundle_id)
     return ConformancePreparation(
         subject_ref=profile_operation_subject(str(context.profile_id)), request=request, verify=verify
     )
@@ -244,7 +224,6 @@ MODELO_REPORTS_MATERIAL_CONFORMANCE_FAMILY = ConformanceFamily(
         for definition_id in (
             "modelo.audit.read",
             "modelo.audit.query",
-            "modelo.audit.export",
             "modelo.spreadsheet.export",
         )
     ),

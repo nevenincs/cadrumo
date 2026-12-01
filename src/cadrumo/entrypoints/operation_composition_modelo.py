@@ -172,31 +172,6 @@ def compose_modelo_calculation_report_verification_operation(inputs: OperationCo
     return built((definition,), (build_modelo_calculation_report_verify_registration(definition),))
 
 
-def compose_modelo_review_package_recipient_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
-    """Compose modelo review package recipient operations."""
-    from ..application.modelo.review_package_recipient_operations import (
-        build_review_package_recipient_add_definition,
-        build_review_package_recipient_add_registration,
-        build_review_package_recipient_list_definition,
-        build_review_package_recipient_list_registration,
-        build_review_package_recipient_remove_definition,
-        build_review_package_recipient_remove_registration,
-    )
-
-    registry, events = inputs.recipient_registry(), inputs.recipient_events()
-    add = build_review_package_recipient_add_definition(registry, events)
-    listing = build_review_package_recipient_list_definition(registry)
-    remove = build_review_package_recipient_remove_definition(registry, events)
-    return built(
-        (add, listing, remove),
-        (
-            build_review_package_recipient_add_registration(add),
-            build_review_package_recipient_list_registration(listing),
-            build_review_package_recipient_remove_registration(remove),
-        ),
-    )
-
-
 def compose_modelo_quickfile_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose modelo quickfile operation."""
     from ..application.modelo.quickfile_operation import build_quickfile_definition, build_quickfile_registration
@@ -256,20 +231,6 @@ def compose_modelo_spreadsheet_operation(inputs: OperationCompositionInputs) -> 
     del inputs
     definitions = build_modelo_spreadsheet_definitions(build_modelo_spreadsheet_operation_ports)
     return built(definitions, (build_modelo_spreadsheet_registration(definition) for definition in definitions))
-
-
-def compose_modelo_review_package_exchange_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
-    """Compose modelo review package exchange operation."""
-    from ..application.modelo.review_package_exchange_operation import (
-        build_review_package_exchange_operation_definitions,
-        build_review_package_exchange_operation_registrations,
-    )
-    from .review_package_exchange_operation_composition import build_review_package_exchange_operation_ports
-
-    definitions = build_review_package_exchange_operation_definitions(
-        build_review_package_exchange_operation_ports, execution_caller_reader=inputs.execution_caller_reader
-    )
-    return built(definitions, build_review_package_exchange_operation_registrations(definitions))
 
 
 def compose_modelo_m145_communication_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:

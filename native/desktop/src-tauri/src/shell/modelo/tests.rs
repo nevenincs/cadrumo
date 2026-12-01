@@ -188,7 +188,7 @@ fn scratch(name: &str) -> std::path::PathBuf {
     ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
-    for file in ["justificante.pdf", "review.zip", "review.sig"] {
+    for file in ["justificante.pdf", "held-report.pdf"] {
         std::fs::write(root.join(file), b"x").unwrap();
     }
     root
@@ -220,19 +220,12 @@ fn file_tokens_become_paths_only_where_the_definition_reads_or_writes_a_file() {
         Purpose::ModeloEvidence,
         root.join("justificante.pdf"),
     );
-    let package = token(
+    let held_report = token(
         &files,
         &session,
-        Purpose::ModeloPackage,
-        root.join("review.zip"),
+        Purpose::ModeloReport,
+        root.join("held-report.pdf"),
     );
-    let signature = token(
-        &files,
-        &session,
-        Purpose::ModeloSignature,
-        root.join("review.sig"),
-    );
-    let out_sig = saved(&files, &session, Format::Sig, root.join("counter.sig"));
     let fichero = saved(&files, &session, Format::Boe, root.join("modelo-303.boe"));
     let dictionary = saved(&files, &session, Format::Xml, root.join("modelo-200.xml"));
     let text_file = saved(&files, &session, Format::Csv, root.join("modelo-303.csv"));
@@ -257,18 +250,6 @@ fn file_tokens_become_paths_only_where_the_definition_reads_or_writes_a_file() {
     )
     .unwrap();
     assert_eq!(unattached["source_path"], Value::Null);
-
-    let mut sign = object(json!({"package":package, "signature":signature, "output":out_sig}));
-    substitute(
-        &files,
-        &session,
-        definition("modelo.review_package.counter_sign"),
-        &mut sign,
-    )
-    .unwrap();
-    assert_eq!(sign["package"], text(root.join("review.zip")));
-    assert_eq!(sign["signature"], text(root.join("review.sig")));
-    assert_eq!(sign["output"], text(root.join("counter.sig")));
 
     let mut export = object(json!({"calculation_revision_id":"r", "output_path":fichero}));
     substitute(&files, &session, definition("modelo.export"), &mut export).unwrap();
@@ -306,13 +287,13 @@ fn file_tokens_become_paths_only_where_the_definition_reads_or_writes_a_file() {
         ),
         // A token picked for another purpose.
         (
-            "modelo.review_package.sign",
-            json!({"package":signature.clone(), "output":out_sig.clone()}),
+            "modelo.reconcile.import",
+            json!({"source_path":held_report.clone()}),
         ),
         // A file to read where one is written, and the other way round.
         (
-            "modelo.review_package.sign",
-            json!({"package":package.clone(), "output":package.clone()}),
+            "modelo.review_package.build",
+            json!({"output_path":justificante.clone()}),
         ),
         (
             "modelo.reconcile.import",

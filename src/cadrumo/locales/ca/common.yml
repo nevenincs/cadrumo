@@ -8218,18 +8218,6 @@ tui:
       reset_status:
         label: Estat del reinici
         summary: Mostra fins on ha arribat un reinici, sense continuar-lo.
-      review_package_verify:
-        label: Verifica un paquet de revisió
-        summary: Comprova cada fitxer d'un paquet de revisió amb la seva llista de
-          sumes de comprovació.
-      review_package_verify_receipt:
-        label: Verifica un rebut contrasignat
-        summary: Comprova les dues signatures d'un rebut contrasignat d'un paquet
-          de revisió.
-      review_package_verify_signature:
-        label: Verifica la signatura d'un paquet
-        summary: Comprova la signatura d'un paquet de revisió amb una clau pública
-          en què confies.
       storage_check:
         label: Comprova l'emmagatzematge
         summary: Compara les carpetes d'emmagatzematge del disc amb el que haurien
@@ -8321,9 +8309,7 @@ tui:
       unreachable: El servei local no ha acceptat la sol·licitud ({code}).
     title: Instal·lació i reparació
     verdict:
-      invalid: No vàlid.
       outcome: 'Resultat de la verificació: {outcome}'
-      valid: Vàlid.
   ledger:
     activity_asset:
       acquisition_candidates: Adquisicions candidates

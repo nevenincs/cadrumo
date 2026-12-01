@@ -8191,17 +8191,6 @@ tui:
       reset_status:
         label: Visszaállítás állapota
         summary: Megmutatja, meddig jutott egy visszaállítás, de nem folytatja.
-      review_package_verify:
-        label: Felülvizsgálati csomag ellenőrzése
-        summary: A felülvizsgálati csomag minden fájlját összeveti az ellenőrzőösszeg-listájával.
-      review_package_verify_receipt:
-        label: Ellenjegyzett átvételi igazolás ellenőrzése
-        summary: Ellenőrzi a felülvizsgálati csomag ellenjegyzett átvételi igazolásának
-          mindkét aláírását.
-      review_package_verify_signature:
-        label: Csomag aláírásának ellenőrzése
-        summary: A felülvizsgálati csomag aláírását egy általad megbízhatónak tartott
-          nyilvános kulccsal ellenőrzi.
       storage_check:
         label: Tárolás ellenőrzése
         summary: Összeveti a lemezen lévő tárolómappákat azzal, aminek lenniük kellene,
@@ -8294,9 +8283,7 @@ tui:
       unreachable: A helyi szolgáltatás nem fogadta el a kérést ({code}).
     title: Telepítés és javítás
     verdict:
-      invalid: Nem érvényes.
       outcome: 'Az ellenőrzés eredménye: {outcome}'
-      valid: Érvényes.
   ledger:
     activity_asset:
       acquisition_candidates: Lehetséges beszerzések

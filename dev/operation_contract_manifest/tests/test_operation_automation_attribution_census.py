@@ -219,11 +219,6 @@ _RECORDS_THE_SESSION_LABEL: Mapping[str, _Proof] = {
     "modelo.work.m303_attestation": _Proof(
         _ACTOR, _MODELO_WORK, "test_the_modelo_390_attestation_is_captured_under_the_session_label_for_an_automation"
     ),
-    "modelo.review_package.encrypt_feedback": _Proof(
-        frozenset({"submitted_by"}),
-        _MODELO_WORK,
-        "test_review_feedback_names_the_session_label_as_its_submitter_for_an_automation",
-    ),
 }
 """Definitions whose request types a name, each with the test proving an automation's run stores the session label."""
 

@@ -1231,12 +1231,7 @@ cli:
           prefijo inequívoco).
         check_help: Volver a verificar un paquete de evidencia recalculando los resúmenes
           criptográficos de los registros.
-        export_help: Generar un archivo ZIP determinista del paquete de evidencia
-          (manifest.json se escribe el último).
-        force_incomplete_help: Permitir la exportación cuando la verificación señale
-          el paquete como incompleto.
-        group_help: Verbos de auditoría del paquete de evidencia (show/check/export).
-        output_help: Ruta de salida para el ZIP del paquete.
+        group_help: Verbos de auditoría del paquete de evidencia (view/check).
         view_help: Muestra el manifiesto de un paquete de evidencia y su lista de
           registros referenciados.
       bindings:
@@ -1712,109 +1707,24 @@ cli:
       review_package:
         actor_help: Tu nombre o etiqueta, registrado en el descriptor del paquete
           y en el evento de exportación subyacente.
-        bucket_id_help: Id del bucket sobre el que opera el paquete de revisión (por
-          defecto el perfil activo).
         build_help: Ensambla un paquete de revisión compartible y verificable mediante
           sumas de comprobación (borrador fichero-BOE, origen del cálculo guardado
           y justificantes de tus registros incluidos) para entregar al asesor. Solo
           local; nunca contacta con la AEAT.
-        counter_sign_help: Firma, como asesor fiscal receptor, un paquete de revisión
-          que ya firmó el declarante y escribe el sobre del recibo en --output. Solo
-          funciona en local; nunca contacta con la AEAT.
-        counter_sign_note_help: Nota o veredicto libre del contrafirmante (por ejemplo,
-          'revisado, sin cambios').
-        counter_sign_output_help: Ruta donde escribir el recibo contrafirmado en formato
-          JSON.
-        counter_signer_public_key_help: Clave pública del asesor fiscal (contrafirmante),
-          en 64 caracteres hexadecimales en minúscula.
-        decrypt_help: Abre un paquete de revisión cifrado para un destinatario con
-          el par de claves X25519 de este bucket (generado en el primer uso) y escribe
-          el paquete recuperado en --output. Solo local; nunca contacta con la AEAT.
-        decrypt_output_help: Ruta donde escribir el ZIP del paquete de revisión recuperado.
-        encrypt_feedback_help: Sella los comentarios de revisión de un destinatario
-          (una nota y, opcionalmente, un recibo contrafirmado) de vuelta al originador
-          para que solo la clave privada del originador pueda abrirlos, y escribe
-          el sobre en --output. Solo local; nunca contacta con la AEAT.
-        encrypt_for_recipient_help: Sella un paquete de revisión para que solo la
-          clave privada de un destinatario registrado pueda abrirlo, y escribe el
-          sobre cifrado en --output. Solo local; nunca contacta con la AEAT.
-        encrypt_output_help: Ruta donde escribir el sobre cifrado para el destinatario
-          en formato JSON.
-        envelope_path_help: Ruta del sobre cifrado para el destinatario en formato
-          JSON generado por `encrypt-for-recipient`.
         errors:
-          envelope_not_found: No se encontró el sobre cifrado para el destinatario
-            en {envelope_path}.
-          feedback_envelope_not_found: No se encontró el sobre de comentarios en {envelope_path}.
-          invalid_valid_for_days: --valid-for-days debe ser un entero estrictamente
-            positivo.
           output_required: Indica --output RUTA para el ZIP del paquete de revisión.
           package_not_found: No se encontró el paquete de revisión en {package_path}.
-          receipt_not_found: No se encontró el recibo en {receipt_path}.
-          signature_not_found: No se encontró el sobre de firma en {signature_path}.
-        feedback_counter_signer_public_key_help: La clave pública de firma Ed25519
-          del revisor contra la que debe verificarse la contrafirma (obligatoria cuando
-          los comentarios incluyen un recibo).
-        feedback_envelope_path_help: Ruta al JSON del sobre de comentarios cifrado
-          para el originador producido por `encrypt-feedback`.
-        feedback_note_help: Veredicto o nota de texto libre (p. ej. `revisado, sin
-          cambios`).
-        feedback_operator_public_key_help: Tu propia clave pública de firma Ed25519
-          contra la que debe verificarse la firma original.
-        feedback_output_help: Ruta donde escribir el JSON del sobre de comentarios
-          cifrado para el originador.
-        feedback_package_help: Ruta a tu paquete de revisión original guardado localmente
-          contra el que se verifica un recibo contrafirmado.
-        feedback_receipt_help: Recibo contrafirmado opcional en JSON (de `counter-sign`)
-          para incluir como aprobación formal.
-        feedback_revision_id_help: Id de la revisión de cálculo a la que se refieren
-          los comentarios (del descriptor del paquete revisado).
-        feedback_submitted_by_help: Etiqueta del actor revisor (p. ej. el nombre para
-          mostrar del asesor).
-        feedback_work_unit_id_help: Id de la declaración a la que se refieren los
-          comentarios (del descriptor del paquete revisado).
         group_help: Construye un paquete de revisión compartible y verifica su integridad.
-        import_feedback_help: Abre un sobre de comentarios con el par de claves X25519
-          de este bucket, verifica cualquier recibo contrafirmado contra tu paquete
-          de revisión guardado localmente y adjunta la contrafirma verificada a tu
-          registro de aprobación. Solo local; nunca contacta con la AEAT.
         notes_help: Nota de texto libre incluida en el descriptor del paquete (p.
           ej. el motivo del envío).
-        operator_public_key_help: Clave pública del declarante (firmante original),
-          en 64 caracteres hexadecimales en minúscula.
-        originator_id_help: Id de originador registrado cuya clave pública sella los
-          comentarios (véase `aeat config collab recipient add`).
         output_help: Ruta donde escribir el ZIP del paquete de revisión.
         package_path_help: Ruta del ZIP del paquete de revisión a verificar.
-        public_key_help: Clave pública del firmante, en 64 caracteres hexadecimales
-          en minúscula.
-        receipt_path_help: Ruta del recibo contrafirmado en formato JSON generado
-          por `counter-sign`.
-        recipient_id_help: Id del destinatario registrado (véase `aeat config collab
-          recipient add`).
-        review_only_help: Marca el paquete sellado como carente de autoridad de presentación
-          (el destinatario puede leerlo y verificarlo, pero no es prueba de que el
-          cálculo guardado en que se basa haya sido o vaya a ser presentado).
         revision_help: Id del cálculo guardado a empaquetar; por defecto, el cálculo
           más reciente de la declaración que esté comprobado y completo o registrado
           como presentado.
-        sign_help: Firma el manifiesto de comprobación de un paquete de revisión con
-          el par de claves Ed25519 del bucket (generado en el primer uso) y escribe
-          el sobre de firma en --output. Solo local; nunca contacta con la AEAT.
-        sign_output_help: Ruta donde escribir el sobre de firma en formato JSON.
-        signature_path_help: Ruta del sobre de firma JSON generado por `sign`.
-        valid_for_days_help: Ventana de validez opcional en días; omítela para un
-          paquete que nunca caduque.
         verify_help: Verifica el manifiesto de sumas de comprobación de un paquete
           de revisión (solo integridad; no certifica quién lo construyó). Solo local;
           nunca contacta con la AEAT.
-        verify_receipt_help: 'Verifica ambas capas de firma de un recibo contrafirmado
-          de un paquete de revisión: la firma original del declarante y la contrafirma
-          del asesor fiscal. Solo local; nunca contacta con la AEAT.'
-        verify_signature_help: Verifica la firma Ed25519 de un paquete de revisión
-          frente a la clave pública del firmante (comprobación de autenticidad; primero
-          repite la comprobación de integridad del manifiesto). Solo local; nunca
-          contacta con la AEAT.
         work_unit_id_help: Id de la declaración (SHA-256 o prefijo inequívoco).
       spreadsheet:
         app_help: Exporta hojas de cálculo. Las copias de Google son documentos de
@@ -2662,21 +2572,6 @@ cli:
       test_help: Comprobar la preparación de autenticación local
       unknown_provider: 'Proveedor de autenticación desconocido: %{provider}. Ejecuta
         ''cadrumo-runtime config auth --help'' para ver los identificadores válidos.'
-    collab:
-      help: Gestiona los destinatarios de confianza para la colaboración con paquetes
-        de revisión.
-      recipient:
-        add_help: Registra la clave pública X25519 de un destinatario de confianza
-          por su huella digital.
-        help: Registra, lista y elimina destinatarios de confianza para paquetes de
-          revisión.
-        label_help: Nombre de visualización opcional en texto libre para el destinatario.
-        list_help: Lista todos los destinatarios de confianza registrados en el perfil
-          activo.
-        public_key_help: La clave pública X25519 en bruto del destinatario, en 64
-          caracteres hexadecimales en minúscula.
-        recipient_id_help: Etiqueta estable que eliges (p. ej. 'mi-gestor').
-        remove_help: Elimina un destinatario de confianza por su id del perfil activo.
     custody:
       current_passphrase_prompt: 'Contraseña actual del perfil: '
       errors:
@@ -4424,8 +4319,6 @@ cli:
         live_filed_pull_all: Descarga el historial completo de declaraciones de la
           AEAT en una sola pasada.
         modelo_audit_check: Comprueba las evidencias incluidas de una revisión de
-          declaración.
-        modelo_audit_export: Exporta la auditoría de evidencias de una revisión de
           declaración.
         modelo_audit_view: Muestra el manifiesto del paquete de evidencias de una
           revisión de declaración.

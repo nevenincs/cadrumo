@@ -1224,12 +1224,7 @@ cli:
           inequívoc).
         check_help: Torna a verificar el paquet d'evidència recalculant els resums
           criptogràfics dels registres.
-        export_help: Generar un fitxer ZIP determinista del paquet d'evidència (manifest.json
-          s'escriu l'últim).
-        force_incomplete_help: Permetre l'exportació quan la verificació indiqui que
-          el paquet és incomplet.
-        group_help: Verbs d'auditoria del paquet d'evidència (show/check/export).
-        output_help: Ruta de sortida per al ZIP del paquet.
+        group_help: Verbs d'auditoria del paquet d'evidència (view/check).
         view_help: Mostra el manifest d'un paquet d'evidències i la seva llista de
           registres referenciats.
       bindings:
@@ -1697,109 +1692,24 @@ cli:
       review_package:
         actor_help: El teu nom o etiqueta, registrat al descriptor del paquet i a
           l'esdeveniment d'exportació subjacent.
-        bucket_id_help: Id del bucket sobre el qual opera el paquet de revisió (per
-          defecte el perfil actiu).
         build_help: Assembla un paquet de revisió compartible i verificable mitjançant
           sumes de verificació (esborrany fichero-BOE, origen del càlcul desat i justificants
           dels teus registres inclosos) per lliurar a l'assessor. Només local; mai
           contacta amb l'AEAT.
-        counter_sign_help: Contrasigna un paquet de revisió ja signat pel declarant
-          en nom de l'assessor fiscal que el rep i escriu el sobre del rebut a --output.
-          Només local; mai contacta amb l'AEAT.
-        counter_sign_note_help: Nota o veredicte lliure del contrasignant (per exemple,
-          'revisat, sense canvis').
-        counter_sign_output_help: Camí on escriure el rebut contrasignat en format
-          JSON.
-        counter_signer_public_key_help: Clau pública de l'assessor fiscal (contrasignant),
-          en 64 caràcters hexadecimals en minúscula.
-        decrypt_help: Obre un paquet de revisió xifrat per a un destinatari amb el
-          parell de claus X25519 d'aquest bucket (generat en el primer ús) i escriu
-          el paquet recuperat a --output. Només local; mai contacta amb l'AEAT.
-        decrypt_output_help: Ruta on escriure el ZIP del paquet de revisió recuperat.
-        encrypt_feedback_help: Segella els comentaris de revisió d'un destinatari
-          (una nota i, opcionalment, un rebut contrasignat) de tornada a l'originador
-          perquè només la clau privada de l'originador els pugui obrir, i escriu el
-          sobre a --output. Només local; mai contacta amb l'AEAT.
-        encrypt_for_recipient_help: Segella un paquet de revisió perquè només la clau
-          privada d'un destinatari registrat el pugui obrir, i escriu el sobre xifrat
-          a --output. Només local; mai contacta amb l'AEAT.
-        encrypt_output_help: Ruta on escriure el sobre xifrat per al destinatari en
-          format JSON.
-        envelope_path_help: Ruta del sobre xifrat per al destinatari en format JSON
-          generat per `encrypt-for-recipient`.
         errors:
-          envelope_not_found: No s'ha trobat el sobre xifrat per al destinatari a
-            {envelope_path}.
-          feedback_envelope_not_found: No s'ha trobat el sobre de comentaris a {envelope_path}.
-          invalid_valid_for_days: --valid-for-days ha de ser un enter estrictament
-            positiu.
           output_required: Indica --output CAMÍ per al ZIP del paquet de revisió.
           package_not_found: No s'ha trobat el paquet de revisió a {package_path}.
-          receipt_not_found: No s'ha trobat el rebut a {receipt_path}.
-          signature_not_found: No s'ha trobat el sobre de signatura a {signature_path}.
-        feedback_counter_signer_public_key_help: La clau pública de signatura Ed25519
-          del revisor contra la qual s'ha de verificar la contrasignatura (obligatòria
-          quan els comentaris inclouen un rebut).
-        feedback_envelope_path_help: Ruta al JSON del sobre de comentaris xifrat per
-          a l'originador produït per `encrypt-feedback`.
-        feedback_note_help: Veredicte o nota de text lliure (p. ex. `revisat, sense
-          canvis`).
-        feedback_operator_public_key_help: La teva pròpia clau pública de signatura
-          Ed25519 contra la qual s'ha de verificar la signatura original.
-        feedback_output_help: Ruta on escriure el JSON del sobre de comentaris xifrat
-          per a l'originador.
-        feedback_package_help: Ruta al teu paquet de revisió original desat localment
-          contra el qual es verifica un rebut contrasignat.
-        feedback_receipt_help: Rebut contrasignat opcional en JSON (de `counter-sign`)
-          per incloure com a aprovació formal.
-        feedback_revision_id_help: Id de la revisió de càlcul a què es refereixen
-          els comentaris (del descriptor del paquet revisat).
-        feedback_submitted_by_help: Etiqueta de l'actor revisor (p. ex. el nom per
-          mostrar de l'assessor).
-        feedback_work_unit_id_help: Id de la declaració a què es refereixen els comentaris
-          (del descriptor del paquet revisat).
         group_help: Construeix un paquet de revisió compartible i verifica'n la integritat.
-        import_feedback_help: Obre un sobre de comentaris amb el parell de claus X25519
-          d'aquest bucket, verifica qualsevol rebut contrasignat contra el teu paquet
-          de revisió desat localment i adjunta la contrasignatura verificada al teu
-          registre d'aprovació. Només local; mai contacta amb l'AEAT.
         notes_help: Nota de text lliure inclosa al descriptor del paquet (p. ex. el
           motiu de l'enviament).
-        operator_public_key_help: Clau pública del declarant (signant original), en
-          64 caràcters hexadecimals en minúscula.
-        originator_id_help: Id d'originador registrat la clau pública del qual segella
-          els comentaris (consulta `aeat config collab recipient add`).
         output_help: Camí on escriure el ZIP del paquet de revisió.
         package_path_help: Camí del ZIP del paquet de revisió a verificar.
-        public_key_help: Clau pública del signant, en 64 caràcters hexadecimals en
-          minúscula.
-        receipt_path_help: Camí del rebut contrasignat en format JSON generat per
-          `counter-sign`.
-        recipient_id_help: Id del destinatari registrat (consulta `aeat config collab
-          recipient add`).
-        review_only_help: Marca el paquet segellat com a mancat d'autoritat de presentació
-          (el destinatari el pot llegir i verificar, però no és prova que el càlcul
-          desat en què es basa hagi estat o hagi de ser presentat).
         revision_help: Id del càlcul desat a empaquetar; per defecte, el càlcul més
           recent de la declaració que estigui comprovat i complet o registrat com
           a presentat.
-        sign_help: Signa el manifest de comprovació d'un paquet de revisió amb el
-          parell de claus Ed25519 del bucket (generat en el primer ús) i escriu el
-          sobre de signatura a --output. Només local; mai contacta amb l'AEAT.
-        sign_output_help: Camí on escriure el sobre de signatura en format JSON.
-        signature_path_help: Camí del sobre de signatura JSON generat per `sign`.
-        valid_for_days_help: Finestra de validesa opcional en dies; omet-la per a
-          un paquet que mai caduqui.
         verify_help: Verifica el manifest de sumes de verificació d'un paquet de revisió
           (només integritat; no certifica qui l'ha construït). Només local; mai contacta
           amb l'AEAT.
-        verify_receipt_help: 'Verifica les dues capes de signatura d''un rebut contrasignat
-          d''un paquet de revisió: la signatura original del declarant i la contrasignatura
-          de l''assessor fiscal. Només local; mai contacta amb l''AEAT.'
-        verify_signature_help: Verifica la signatura Ed25519 d'un paquet de revisió
-          contra la clau pública del signant (comprovació d'autenticitat; primer repeteix
-          la comprovació d'integritat del manifest). Només local; mai contacta amb
-          l'AEAT.
         work_unit_id_help: Id de la declaració (SHA-256 o prefix inequívoc).
       spreadsheet:
         app_help: Exporta fulls de càlcul. Les còpies de Google són documents de revisió
@@ -2642,21 +2552,6 @@ cli:
       test_help: Comprovar la preparació d'autenticació local
       unknown_provider: 'Proveïdor d''autenticació desconegut: %{provider}. Executa
         ''cadrumo-runtime config auth --help'' per veure els identificadors vàlids.'
-    collab:
-      help: Gestiona els destinataris de confiança per a la col.laboració amb paquets
-        de revisió.
-      recipient:
-        add_help: Registra la clau pública X25519 d'un destinatari de confiança per
-          la seva empremta.
-        help: Registra, llista i elimina destinataris de confiança per a paquets de
-          revisió.
-        label_help: Nom de visualització opcional en text lliure per al destinatari.
-        list_help: Llista tots els destinataris de confiança registrats al perfil
-          actiu.
-        public_key_help: La clau pública X25519 en brut del destinatari, en 64 caràcters
-          hexadecimals en minúscula.
-        recipient_id_help: Etiqueta estable que tries (p. ex. 'el-meu-gestor').
-        remove_help: Elimina un destinatari de confiança pel seu id del perfil actiu.
     custody:
       current_passphrase_prompt: 'Contrasenya actual del perfil: '
       errors:
@@ -4400,7 +4295,6 @@ cli:
         live_filed_pull_all: Baixa l'historial complet de declaracions de l'AEAT en
           una sola passada.
         modelo_audit_check: Comprova les evidències incloses d'una revisió de declaració.
-        modelo_audit_export: Exporta l'auditoria d'evidències d'una revisió de declaració.
         modelo_audit_view: Mostra el manifest d'un paquet d'evidències d'una revisió
           de declaració.
         modelo_bindings: Mostrar d'on surt el valor de cada casella d'un model.

@@ -30,7 +30,6 @@ from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.entrypoints.cli.tests.modelo_review_package_support import (
-    build_review_package_via_cli,
     seed_exportable_modelo_revision,
 )
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
@@ -343,80 +342,6 @@ def test_review_package_build_refuses_draft_revision(tmp_path: Path, *, operatio
     )
     assert result.exit_code != 0, result.output
     assert not package_path.exists()
-
-
-def _build_package(tmp_path: Path, *, name: str = "review-package.zip", operation: PinnedAuthorityOperation) -> Path:
-    _set_export_profile_name()
-    package_path, _, _ = build_review_package_via_cli(
-        tmp_path,
-        invoke=_invoke,
-        input_values_by_casilla_id=_MODELO_111_INPUTS,
-        name=name,
-        operation=operation,
-    )
-    return package_path
-
-
-def test_review_package_verify_signature_refuses_missing_signature_file(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
-    package_path = _build_package(tmp_path, operation=operation)
-    result = _invoke(
-        [
-            "app",
-            "modelo",
-            "review-package",
-            "verify-signature",
-            str(package_path),
-            str(tmp_path / "does-not-exist-signature.json"),
-            "--public-key",
-            "0" * 64,
-        ],
-    )
-    assert result.exit_code != 0, result.output
-
-
-def test_review_package_verify_signature_refuses_malformed_signature_file(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
-    package_path = _build_package(tmp_path, operation=operation)
-    signature_path = tmp_path / "signature.json"
-    signature_path.write_text("not valid json at all", encoding="utf-8")
-
-    result = _invoke(
-        [
-            "app",
-            "modelo",
-            "review-package",
-            "verify-signature",
-            str(package_path),
-            str(signature_path),
-            "--public-key",
-            "0" * 64,
-        ],
-    )
-    assert result.exit_code != 0, result.output
-
-
-def test_review_package_verify_receipt_refuses_missing_receipt_file(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
-    package_path = _build_package(tmp_path, operation=operation)
-    result = _invoke(
-        [
-            "app",
-            "modelo",
-            "review-package",
-            "verify-receipt",
-            str(package_path),
-            str(tmp_path / "does-not-exist-receipt.json"),
-            "--operator-public-key",
-            "0" * 64,
-            "--counter-signer-public-key",
-            "1" * 64,
-        ],
-    )
-    assert result.exit_code != 0, result.output
 
 
 __all__: list[str] = []

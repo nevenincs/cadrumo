@@ -86,20 +86,6 @@
         "path": []
       }
     },
-    "modelo.audit.export": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
     "modelo.audit.query": {
       "bucket_field": false,
       "file_fields": {},
@@ -591,97 +577,6 @@
         "path": [
           "calculation_revision_id"
         ]
-      }
-    },
-    "modelo.review_package.counter_sign": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "package": "one",
-        "signature": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.decrypt": {
-      "bucket_field": false,
-      "file_fields": {
-        "envelope_path": "one",
-        "output": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.encrypt_feedback": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "receipt": "optional"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.encrypt_for_recipient": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "package": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.import_feedback": {
-      "bucket_field": false,
-      "file_fields": {
-        "envelope_path": "one",
-        "package": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.sign": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "package": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
       }
     },
     "modelo.spreadsheet.export": {

@@ -1147,12 +1147,7 @@ cli:
       audit:
         bundle_id_help: Evidence bundle id (full SHA-256 or unambiguous prefix).
         check_help: Re-verify an evidence bundle by recomputing record digests.
-        export_help: Write a deterministic ZIP archive of the evidence bundle (manifest.json
-          emitted last).
-        force_incomplete_help: Allow export when verification reports the bundle as
-          incomplete.
-        group_help: Evidence bundle audit verbs (show/check/export).
-        output_help: Output path for the bundle ZIP archive.
+        group_help: Evidence bundle audit verbs (view/check).
         view_help: Show an evidence bundle's manifest and its list of referenced records.
       bindings:
         app_help: Inspect and preview where each box of an AEAT tax form gets its
@@ -1591,99 +1586,22 @@ cli:
       review_package:
         actor_help: Your name or label, recorded in the package descriptor and the
           underlying export event.
-        bucket_id_help: Bucket id the review package operates on (defaults to the
-          active profile).
         build_help: Assemble a shareable, checksum-verifiable review package (fichero-BOE
           draft, where the saved calculation comes from, and bundled supporting documents
           from your records) for accountant handoff. Local-only; never contacts AEAT.
-        counter_sign_help: Counter-sign a review package already signed by the filer,
-          on behalf of the receiving accountant, and write the receipt envelope to
-          --output. Local-only; never contacts AEAT.
-        counter_sign_note_help: Free-text counter-signer note or verdict (e.g. 'reviewed,
-          no changes').
-        counter_sign_output_help: Path to write the counter-signed receipt JSON to.
-        counter_signer_public_key_help: The accountant's (counter-signer's) public
-          key, as 64 lowercase hex characters.
-        decrypt_help: Open a recipient-encrypted review package with this bucket's
-          X25519 encryption keypair (minted on first use) and write the recovered
-          package ZIP to --output. Local-only; never contacts AEAT.
-        decrypt_output_help: Path to write the recovered review package ZIP to.
-        encrypt_feedback_help: Seal a recipient's review feedback (a note, optionally
-          a counter-signed receipt) back to the originator so only the originator's
-          private key can open it, and write the envelope to --output. Local-only;
-          never contacts AEAT.
-        encrypt_for_recipient_help: Seal a review package so only a registered recipient's
-          private key can open it, and write the encrypted envelope to --output. Local-only;
-          never contacts AEAT.
-        encrypt_output_help: Path to write the recipient-encrypted envelope JSON to.
-        envelope_path_help: Path to the recipient-encrypted envelope JSON produced
-          by `encrypt-for-recipient`.
         errors:
-          envelope_not_found: Recipient-encrypted envelope not found at {envelope_path}.
-          feedback_envelope_not_found: Feedback envelope not found at {envelope_path}.
-          invalid_valid_for_days: --valid-for-days must be a strictly positive integer.
           output_required: Supply --output PATH for the review package ZIP.
           package_not_found: Review package not found at {package_path}.
-          receipt_not_found: Receipt envelope not found at {receipt_path}.
-          signature_not_found: Signature envelope not found at {signature_path}.
-        feedback_counter_signer_public_key_help: The reviewer's Ed25519 signing public
-          key the counter-signature must verify against (required when the feedback
-          carries a receipt).
-        feedback_envelope_path_help: Path to the originator-encrypted feedback envelope
-          JSON produced by `encrypt-feedback`.
-        feedback_note_help: Free-text verdict or note (e.g. `reviewed, no changes`).
-        feedback_operator_public_key_help: Your own Ed25519 signing public key the
-          original signature must verify against.
-        feedback_output_help: Path to write the originator-encrypted feedback envelope
-          JSON to.
-        feedback_package_help: Path to your locally-held original review package ZIP
-          a counter-signed receipt is verified against.
-        feedback_receipt_help: Optional counter-signed receipt JSON (from `counter-sign`)
-          to bundle as a formal sign-off.
-        feedback_revision_id_help: Calculation revision id the feedback concerns (from
-          the reviewed package descriptor).
-        feedback_submitted_by_help: The reviewer's actor label (e.g. the accountant's
-          display name).
-        feedback_work_unit_id_help: Declaration id the feedback concerns (from the
-          reviewed package descriptor).
         group_help: Build a shareable review package and verify its integrity.
-        import_feedback_help: Open a feedback envelope with this bucket's X25519 keypair,
-          verify any counter-signed receipt against your locally-held review package,
-          and attach the verified countersignature to your approval journal. Local-only;
-          never contacts AEAT.
         notes_help: Free-text note embedded in the package descriptor (e.g. why it
           was shared).
-        operator_public_key_help: The filer's (original signer's) public key, as 64
-          lowercase hex characters.
-        originator_id_help: Registered originator id whose public key seals the feedback
-          (see `aeat config collab recipient add`).
         output_help: Path to write the review package ZIP to.
         package_path_help: Path to the review package ZIP to verify.
-        public_key_help: Signer's public key, as 64 lowercase hex characters.
-        receipt_path_help: Path to the counter-signed receipt JSON produced by `counter-sign`.
-        recipient_id_help: Registered recipient id (see `aeat config collab recipient
-          add`).
-        review_only_help: Mark the sealed package as carrying no filing authority
-          (the recipient may read and verify it, but it is not evidence the saved
-          calculation behind it has been or will be filed).
         revision_help: Id of the saved calculation to package; defaults to the declaration's
           most recent saved calculation that is checked and complete, or recorded
           as filed.
-        sign_help: Sign a review package's checksum manifest with the bucket's Ed25519
-          signing keypair (minted on first use) and write the signature envelope to
-          --output. Local-only; never contacts AEAT.
-        sign_output_help: Path to write the signature envelope JSON to.
-        signature_path_help: Path to the signature envelope JSON produced by `sign`.
-        valid_for_days_help: Optional validity window in days; omit for a package
-          that never expires.
         verify_help: Verify a review package's checksum manifest (integrity only;
           does not assert who built it). Local-only; never contacts AEAT.
-        verify_receipt_help: 'Verify both signature layers of a counter-signed review-package
-          receipt: the filer''s original signature and the accountant''s counter-signature.
-          Local-only; never contacts AEAT.'
-        verify_signature_help: Verify a review package's Ed25519 signature envelope
-          against a signer's public key (authenticity check; re-runs the checksum-manifest
-          integrity check first). Local-only; never contacts AEAT.
         work_unit_id_help: Declaration id (SHA-256 or unambiguous prefix).
       spreadsheet:
         app_help: Export spreadsheets. Google copies are outbound review documents;
@@ -2492,17 +2410,6 @@ cli:
       test_help: Check local authentication readiness
       unknown_provider: 'Unknown authentication provider: %{provider}. Run ''cadrumo-runtime
         config auth --help'' for valid ids.'
-    collab:
-      help: Manage trusted recipients for review-package collaboration.
-      recipient:
-        add_help: Register a trusted recipient's X25519 public key by fingerprint.
-        help: Record, list, and remove trusted review-package recipients.
-        label_help: Optional free-text display name for the recipient.
-        list_help: List every trusted recipient registered on the active profile.
-        public_key_help: The recipient's raw X25519 public key, as 64 lowercase hex
-          characters.
-        recipient_id_help: Stable label you choose (e.g. 'my-accountant').
-        remove_help: Remove one trusted recipient by id from the active profile.
     custody:
       current_passphrase_prompt: 'Current profile passphrase: '
       errors:
@@ -4125,7 +4032,6 @@ cli:
         live_filed_pull_all: Pull the complete AEAT filed-declaration history in one
           sweep.
         modelo_audit_check: Check bundled evidence for a filing revision.
-        modelo_audit_export: Export the evidence audit for a filing revision.
         modelo_audit_view: Show an evidence bundle's manifest for a filing review.
         modelo_bindings: Show where each box's value comes from for a modelo.
         modelo_describe: Describe one modelo revision.

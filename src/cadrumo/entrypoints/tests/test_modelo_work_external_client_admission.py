@@ -22,9 +22,6 @@ from pydantic import BaseModel
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
-from cadrumo.adapters.persistence.profile.review_package_recipient_encryption import (
-    build_recipient_encryption_capability,
-)
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.application.bucket_event_repository import bucket_event_history_repository
 from cadrumo.application.modelo.calculation_request_fields import (
@@ -33,11 +30,6 @@ from cadrumo.application.modelo.calculation_request_fields import (
 )
 from cadrumo.application.modelo.m303_attestation_operation import ModeloWorkM303AttestationPublicResultV2
 from cadrumo.application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
-from cadrumo.application.modelo.recipient_encryption import RecipientEncryptedPackage
-from cadrumo.application.modelo.review_package_exchange_operation import (
-    ModeloReviewPackageEncryptFeedbackRequest,
-)
-from cadrumo.application.modelo.review_package_feedback import decrypt_feedback_package_from_originator_envelope
 from cadrumo.application.modelo.work_calculation_contracts import (
     ModeloWorkCalculateCallerContext,
     ModeloWorkCalculateRequest,
@@ -67,7 +59,6 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 
 from .conformance_family_contract import ConformanceFamily
 from .conformance_maritime_preview_support import MARITIME_QUICKFILE_MATERIAL_CONFORMANCE_FAMILY
-from .conformance_review_package_exchange_support import profile_recipient_keypair
 from .registered_executor_case_support import (
     ExecutionDriver,
     OperationRuntimeCloseWitness,
@@ -476,34 +467,3 @@ def test_the_modelo_390_attestation_is_captured_under_the_session_label_for_an_a
             projection_type=ModeloWorkM303AttestationPublicResultV2,
         )
         assert AttachmentStore().load_manifest(result.attachment_id).captured_by == recorded_actor
-
-
-@_BY_FRONTEND
-def test_review_feedback_names_the_session_label_as_its_submitter_for_an_automation(
-    tmp_path: Path,
-    operation: PinnedAuthorityOperation,
-    frontend: OperationFrontendProjection,
-    recorded_actor: str,
-) -> None:
-    """The submitter is read from the feedback inside the envelope the real executor wrote."""
-    definition_id = "modelo.review_package.encrypt_feedback"
-    with conformance_operation_runtime(
-        tmp_path / "feedback",
-        cleanup=OperationRuntimeCloseWitness(),
-        execution_caller_reader=_host_for(definition_id, frontend),
-    ) as (driver, registry, profile_id):
-        submission = seeded_conformance_operation_submission(
-            registry.lookup(definition_id), profile_id=profile_id, tmp_path=tmp_path, operation=operation
-        )
-        payload = _typing(submission.payload, ("submitted_by",), _SUPPLIED_ACTOR)
-        assert isinstance(payload, ModeloReviewPackageEncryptFeedbackRequest)
-
-        _settled(driver, definition_id, submission.subject_ref, payload)
-
-        envelope = RecipientEncryptedPackage.model_validate_json(payload.output.read_text(encoding="utf-8"))
-        feedback = decrypt_feedback_package_from_originator_envelope(
-            envelope,
-            originator_private_key_hex=profile_recipient_keypair(profile_id).private_key_hex,
-            recipient_encryption=build_recipient_encryption_capability(bucket_id=str(profile_id)),
-        )
-        assert feedback.submitted_by == recorded_actor

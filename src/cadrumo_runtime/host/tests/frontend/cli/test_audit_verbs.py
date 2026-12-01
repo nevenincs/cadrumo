@@ -1,4 +1,4 @@
-"""Native-worker coverage for ``aeat app modelo audit {view,check,export}``.
+"""Native-worker coverage for ``aeat app modelo audit {view,check}``.
 
 Each behavioral route uses an authenticated worker backed by a real encrypted
 profile. The canonical evidence service seeds the manifest and supplies an
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import sys
-import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
@@ -211,86 +210,6 @@ def test_audit_check_returns_the_complete_canonical_verification_report(tmp_path
         assert "findings\t5" in text_result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
-def test_audit_export_writes_the_canonical_incomplete_bundle_when_forced(tmp_path: Path) -> None:
-    with native_cli_profile_scope(tmp_path) as profile:
-        profile.register(label="native-audit-export", facts={})
-        _service, bundle = _seed_bundle(profile)
-        output = tmp_path / "bundle.zip"
-
-        result = _invoke_native(
-            profile,
-            ["app", "modelo", "audit", "export", bundle.bundle_id, "--output", str(output), "--force-incomplete"],
-        )
-
-        assert result.exit_code == 0, result.output
-        assert output.is_file()
-        with zipfile.ZipFile(output) as archive:
-            names = archive.namelist()
-        assert names == ["manifest.json"]
-        assert names[-1] == "manifest.json"
-        assert unwrap_cli_result(result) == redact_structured_for_cli_output(
-            {
-                "operation": "modelo.audit.export",
-                "bucket_id": bundle.bucket_id,
-                "bundle_id": bundle.bundle_id,
-                "output": str(output),
-                "verification_state": bundle.verification_state.value,
-                "records": len(bundle.records),
-            },
-        )
-        text_output = tmp_path / "bundle-text.zip"
-        text_result = _invoke_native(
-            profile,
-            [
-                "app",
-                "modelo",
-                "audit",
-                "export",
-                bundle.bundle_id,
-                "--output",
-                str(text_output),
-                "--force-incomplete",
-            ],
-            json_output=False,
-        )
-        assert text_result.exit_code == 0, text_result.output
-        assert text_output.is_file()
-        assert f"bundle_id\t{bundle.bundle_id}" in text_result.output
-        assert f"output\t{text_output}" in text_result.output
-
-
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
-def test_audit_export_refuses_incomplete_without_force_and_preserves_the_file(tmp_path: Path) -> None:
-    with native_cli_profile_scope(tmp_path) as profile:
-        profile.register(label="native-audit-export-refusal", facts={})
-        _service, bundle = _seed_bundle(profile)
-        output = tmp_path / "bundle.zip"
-
-        result = _invoke_native(
-            profile, ["app", "modelo", "audit", "export", bundle.bundle_id, "--output", str(output)]
-        )
-
-        assert result.exit_code != 0, result.output
-        assert not output.exists()
-        assert "Traceback" not in result.output
-        assert require_error_document(result.output)["error"]["code"] == "REFUSED_EVIDENCE_BUNDLE_VERIFICATION"
-
-
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
-def test_audit_export_still_requires_its_output_path(tmp_path: Path) -> None:
-    with native_cli_profile_scope(tmp_path) as profile:
-        profile.register(label="native-audit-output-required", facts={})
-        _service, bundle = _seed_bundle(profile)
-
-        result = _invoke_native(profile, ["app", "modelo", "audit", "export", bundle.bundle_id])
-
-        assert result.exit_code != 0, result.output
-
-
 def test_audit_replay_command_is_removed() -> None:
     result = _invoke(["app", "modelo", "audit", "replay", "0" * 64])
     assert result.exit_code != 0, result.output
@@ -304,25 +223,21 @@ def test_audit_replay_result_schema_is_not_registered() -> None:
 
 @pytest.mark.windows_only
 @pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
-def test_audit_workflow_runs_view_check_and_export_on_one_encrypted_profile(tmp_path: Path) -> None:
+def test_audit_workflow_runs_view_and_check_on_one_encrypted_profile(tmp_path: Path) -> None:
     with native_cli_profile_scope(tmp_path) as profile:
         profile.register(label="native-audit-workflow", facts={})
         _service, bundle = _seed_bundle(profile)
-        output = tmp_path / "bundle-e2e.zip"
 
         view = _invoke_native(profile, ["app", "modelo", "audit", "view", bundle.bundle_id])
         check = _invoke_native(profile, ["app", "modelo", "audit", "check", bundle.bundle_id])
-        export = _invoke_native(
-            profile,
-            ["app", "modelo", "audit", "export", bundle.bundle_id, "--output", str(output), "--force-incomplete"],
-        )
 
         assert view.exit_code == 0, view.output
         assert check.exit_code == 0, check.output
-        assert export.exit_code == 0, export.output
-        assert output.is_file()
-        with zipfile.ZipFile(output) as archive:
-            assert archive.namelist() == ["manifest.json"]
+
+
+def test_audit_export_command_is_removed() -> None:
+    result = _invoke(["app", "modelo", "audit", "export", "--help"])
+    assert result.exit_code != 0, result.output
 
 
 def test_audit_help_text_uses_accepted_vocabulary() -> None:
@@ -332,7 +247,6 @@ def test_audit_help_text_uses_accepted_vocabulary() -> None:
     accepted_per_verb = {
         "view": (("evidence", "evidencia"), ("bundle", "paquete"), ("manifest", "manifiesto", "manifest")),
         "check": (("verify", "verificar", "reverificar"), ("bundle", "paquete")),
-        "export": (("bundle", "paquete"), ("manifest", "manifiesto")),
     }
     negations = ("never", "not ", "no ", "without ", "nunca", "ni ", "sin ")
 
@@ -356,7 +270,6 @@ def test_audit_verbs_refuse_without_an_active_profile(tmp_path: Path) -> None:
         for command in (
             ["view", "0" * 64],
             ["check", "0" * 64],
-            ["export", "0" * 64, "--output", str(tmp_path / "no-profile.zip")],
         ):
             result = _invoke(["app", "modelo", "audit", *command])
             assert result.exit_code != 0, (command, result.output)

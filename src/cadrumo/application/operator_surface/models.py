@@ -85,7 +85,6 @@ class MountedCommandDomain(StrEnum):
     MAINTENANCE = "maintenance"
     STORAGE = "storage"
     GOOGLE = "google"
-    COLLAB = "collab"
     OVERVIEW = "overview"
     LEDGER = "ledger"
     LIVE = "live"

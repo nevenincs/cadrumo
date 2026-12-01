@@ -8230,18 +8230,6 @@ tui:
       reset_status:
         label: Estado del reinicio
         summary: Muestra hasta dónde ha llegado un reinicio, sin continuarlo.
-      review_package_verify:
-        label: Verificar un paquete de revisión
-        summary: Comprueba cada archivo de un paquete de revisión contra su lista
-          de sumas de comprobación.
-      review_package_verify_receipt:
-        label: Verificar un recibo contrafirmado
-        summary: Comprueba las dos firmas de un recibo contrafirmado de un paquete
-          de revisión.
-      review_package_verify_signature:
-        label: Verificar la firma de un paquete
-        summary: Comprueba la firma de un paquete de revisión con una clave pública
-          en la que confías.
       storage_check:
         label: Comprobar el almacenamiento
         summary: Compara las carpetas de almacenamiento del disco con lo que deberían
@@ -8333,9 +8321,7 @@ tui:
       unreachable: El servicio local no ha aceptado la solicitud ({code}).
     title: Instalación y reparación
     verdict:
-      invalid: No válido.
       outcome: 'Resultado de la verificación: {outcome}'
-      valid: Válido.
   ledger:
     activity_asset:
       acquisition_candidates: Adquisiciones candidatas

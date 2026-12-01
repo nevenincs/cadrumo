@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from cadrumo_client.commands.spec import CommandSpec
 
-from .collab_command_specs import CONFIG_COLLAB_COMMAND_SPECS
 from .custody_command_specs import CONFIG_CUSTODY_COMMAND_SPECS
 from .google_command_specs import GOOGLE_COMMAND_SPECS
 from .posicion_command_specs import POSICION_COMMAND_SPECS
@@ -16,7 +15,6 @@ from .reset_command_specs import CONFIG_RESET_COMMAND_SPECS
 from .storage_command_specs import CONFIG_STORAGE_COMMAND_SPECS
 
 CONFIG_COMMAND_SPECS: tuple[CommandSpec, ...] = (
-    *CONFIG_COLLAB_COMMAND_SPECS,
     *CONFIG_CUSTODY_COMMAND_SPECS,
     *GOOGLE_COMMAND_SPECS,
     *PROFILE_COMMAND_SPECS,

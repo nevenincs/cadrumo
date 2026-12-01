@@ -34,7 +34,6 @@ from ..core.errors.hierarchy import InternalInvariantError
 if TYPE_CHECKING:
     from ..application.auth.operation_definitions import ProfileRotationFinalizer
     from ..application.auth.operator_scope_ports import OperatorScopePorts
-    from ..application.bucket_event_repository import BucketEventHistoryRepositoryFactory
     from ..application.connectivity_probe import ConnectivityProbePort
     from ..application.invoices.catalogue_creation_ports import CatalogueCreationPortsFactory
     from ..application.invoices.catalogue_lifecycle_ports import CatalogueLifecyclePortsFactory
@@ -61,7 +60,6 @@ if TYPE_CHECKING:
     from ..application.modelo.operation_shared import ModeloWorkVerifyProfileResolver
     from ..application.modelo.participation_index_rebuild_ports import ParticipationIndexRebuildPortsFactory
     from ..application.modelo.query_read_contracts import ModeloQueryReadPortsFactory
-    from ..application.modelo.review_package_recipient_registry_ports import RecipientFingerprintRegistryPortsFactory
     from ..application.modelo.verification_repository_ports import VerificationRepositoryBundleFactory
     from ..application.modelo.work_lifecycle_ports import ActiveWorkLifecyclePortsFactory
     from ..application.modelo.workbench_read import ModeloWorkbenchReadPortsFactory
@@ -253,9 +251,7 @@ from .operation_composition_modelo import (
     compose_modelo_reconciliation_import_operation,
     compose_modelo_reconciliation_list_operation,
     compose_modelo_reconciliation_pull_operation,
-    compose_modelo_review_package_exchange_operation,
     compose_modelo_review_package_operation,
-    compose_modelo_review_package_recipient_operations,
     compose_modelo_revision_inventory_operation,
     compose_modelo_revision_selection_operation,
     compose_modelo_revision_snapshot_operation,
@@ -426,9 +422,7 @@ _OPERATION_COMPOSITION_GROUPS: Mapping[str, _GroupComposer] = {
     "application.modelo.reconciliation_import_operation": compose_modelo_reconciliation_import_operation,
     "application.modelo.reconciliation_list_operation": compose_modelo_reconciliation_list_operation,
     "application.modelo.reconciliation_pull_operation": compose_modelo_reconciliation_pull_operation,
-    "application.modelo.review_package_exchange_operation": compose_modelo_review_package_exchange_operation,
     "application.modelo.review_package_operation": compose_modelo_review_package_operation,
-    "application.modelo.review_package_recipient_operations": compose_modelo_review_package_recipient_operations,
     "application.modelo.revision_inventory_operation": compose_modelo_revision_inventory_operation,
     "application.modelo.revision_selection_operation": compose_modelo_revision_selection_operation,
     "application.modelo.revision_snapshot_operation": compose_modelo_revision_snapshot_operation,
@@ -523,8 +517,6 @@ def build_production_operation_registry(
     google_export_definition: OperationDefinition | None = None,
     evidence_followup_ports: LedgerEvidenceFollowupOperationPorts | None = None,
     modelo_query_read_ports_factory: ModeloQueryReadPortsFactory | None = None,
-    recipient_registry_ports_factory: RecipientFingerprintRegistryPortsFactory | None = None,
-    recipient_event_repository_factory: BucketEventHistoryRepositoryFactory | None = None,
     modelo_export_ports_factory: ModeloExportPortsFactory | None = None,
     calculation_action_ports_factory: CalculationActionPortsFactory | None = None,
     attachment_store_factory: Callable[[str], AttachmentStoreProtocol] | None = None,
@@ -578,8 +570,6 @@ def build_production_operation_registry(
         google_export_definition=google_export_definition,
         evidence_followup_ports=evidence_followup_ports,
         modelo_query_read_ports_factory=modelo_query_read_ports_factory,
-        recipient_registry_ports_factory=recipient_registry_ports_factory,
-        recipient_event_repository_factory=recipient_event_repository_factory,
         modelo_export_ports_factory=modelo_export_ports_factory,
         calculation_action_ports_factory=calculation_action_ports_factory,
         attachment_store_factory=attachment_store_factory,
@@ -662,8 +652,6 @@ def compose_operation_dependencies(
     settings: Settings | None = None,
     evidence_followup_ports: LedgerEvidenceFollowupOperationPorts | None = None,
     modelo_query_read_ports_factory: ModeloQueryReadPortsFactory | None = None,
-    recipient_registry_ports_factory: RecipientFingerprintRegistryPortsFactory | None = None,
-    recipient_event_repository_factory: BucketEventHistoryRepositoryFactory | None = None,
     modelo_export_ports_factory: ModeloExportPortsFactory | None = None,
     calculation_action_ports_factory: CalculationActionPortsFactory | None = None,
     attachment_store_factory: Callable[[str], AttachmentStoreProtocol] | None = None,
@@ -735,8 +723,6 @@ def compose_operation_dependencies(
         settings=settings or load_settings(),
         evidence_followup_ports=evidence_followup_ports,
         modelo_query_read_ports_factory=modelo_query_read_ports_factory,
-        recipient_registry_ports_factory=recipient_registry_ports_factory,
-        recipient_event_repository_factory=recipient_event_repository_factory,
         modelo_export_ports_factory=modelo_export_ports_factory,
         calculation_action_ports_factory=calculation_action_ports_factory,
         attachment_store_factory=attachment_store_factory,

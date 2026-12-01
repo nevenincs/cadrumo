@@ -1784,8 +1784,6 @@ errors:
       evidencias coincide con más de un paquete en este bucket.
     refused_evidence_bundle_not_found: No existe ningún paquete de evidencias con
       el identificador indicado.
-    refused_evidence_bundle_verification: La verificación del paquete de evidencias
-      falló y la operación no se forzó.
     refused_export_field: Se ha violado un invariante de validación de campo durante
       la exportación tabular.
     refused_export_format: El formato de serialización de exportación solicitado no

@@ -1,4 +1,4 @@
-"""Canonical audit behavior, disclosure boundaries and real synthetic ZIP writes.
+"""Canonical audit behavior and disclosure boundaries.
 
 Inward repositories isolate application policy; filesystem artifacts are real.
 These cases do not establish installed runtime or native encrypted-storage acceptance.
@@ -6,14 +6,12 @@ These cases do not establish installed runtime or native encrypted-storage accep
 
 from __future__ import annotations
 
-import zipfile
 from dataclasses import replace
-from pathlib import Path
-from typing import Literal, cast, override
+from typing import cast
 from uuid import UUID, uuid4
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, DisclosureCategory
@@ -25,11 +23,9 @@ from ....core.operations import (
     profile_operation_subject,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...evidence import service as service_module
 from ...evidence.models import (
     BundleVerificationState,
     EvidenceBundleNotFoundError,
-    EvidenceBundleVerificationError,
     VerificationCheck,
 )
 from ...operations import profile_guard
@@ -75,18 +71,6 @@ def _read_request(
         subject_ref=profile_operation_subject(str(PROFILE_ID)),
         payload=module.ModeloAuditReadRequest(
             profile_id=PROFILE_ID, kind=kind, bundle_id=subject.bundle.bundle_id if bundle_id is None else bundle_id
-        ),
-    )
-
-
-def _export_request(
-    subject: Subject, output: Path, *, force: bool = False
-) -> OperationRequest[module.ModeloAuditExportRequest]:
-    return OperationRequest[module.ModeloAuditExportRequest](
-        definition_id=module.MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
-        subject_ref=profile_operation_subject(str(PROFILE_ID)),
-        payload=module.ModeloAuditExportRequest(
-            profile_id=PROFILE_ID, bundle_id=subject.bundle.bundle_id, output=output, force_incomplete=force
         ),
     )
 
@@ -143,88 +127,6 @@ async def test_check_reuses_default_unreachable_semantics_and_complete_ordered_f
     )
     reachability = next(row for row in automation.report.findings if row.check is VerificationCheck.OBJECT_REACHABILITY)
     assert not reachability.passed and subject.evidence_repository.writes == 0
-
-
-@pytest.mark.asyncio
-async def test_force_export_preserves_zip_manifest_receipt_and_actual_writer_scope(
-    subject: Subject, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    original_zip_file = zipfile.ZipFile
-
-    def archive_writer(file: Path, *, mode: Literal["w"], compression: int) -> zipfile.ZipFile:
-        assert subject.fence.active, "canonical ZIP I/O requires operation write authority"
-        return original_zip_file(file, mode=mode, compression=compression)
-
-    monkeypatch.setattr(service_module.zipfile, "ZipFile", archive_writer)
-    output = tmp_path / "new-parent" / "audit.zip"
-    request = _export_request(subject, output, force=True)
-    await module.ModeloAuditExportExecutor(subject.compose_audit).execute(
-        request, subject.context(request.definition_id)
-    )
-    projection = cast(module.ModeloAuditExportExecutionResult, subject.operands.values[-1]).projection
-    assert projection.profile_id == PROFILE_ID and projection.output == str(output)
-    assert projection.records == len(subject.bundle.records)
-    assert projection.verification_state is subject.bundle.verification_state
-    with original_zip_file(output) as archive:
-        assert archive.namelist() == ["manifest.json"]
-        assert archive.read("manifest.json") == subject.bundle.model_dump_json(indent=2).encode("utf-8")
-    assert subject.events.effects[-1] is OperationEffect.UPDATED
-    assert subject.fence.entries == 1 and not subject.fence.active
-    assert subject.evidence_repository.writes == 0
-    assert all(NOTE not in value and str(output) not in value for value in subject.events.phases)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("failed", [False, True])
-async def test_verification_refuses_before_output_and_force_never_overrides_failed(
-    subject: Subject, tmp_path: Path, failed: bool
-) -> None:
-    if failed:
-        subject.bundle = subject.bundle.model_copy(update={"bundle_id": "d" * 64})
-        subject.evidence_repository.bundles = {subject.bundle.bundle_id: subject.bundle}
-    output = tmp_path / "uncreated" / "audit.zip"
-    request = _export_request(subject, output, force=failed)
-    with pytest.raises(EvidenceBundleVerificationError):
-        await module.ModeloAuditExportExecutor(subject.compose_audit).execute(
-            request, subject.context(request.definition_id)
-        )
-    assert not output.parent.exists() and subject.fence.entries == 0
-    assert subject.events.effects[-1] is OperationEffect.NONE and not subject.operands.values
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("after_close", [False, True])
-async def test_denied_writer_and_actual_closed_zip_failure_have_distinct_effects(
-    subject: Subject, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, after_close: bool
-) -> None:
-    original_zip_file = zipfile.ZipFile
-
-    class FailingCloseArchive(zipfile.ZipFile):
-        @override
-        def close(self) -> None:
-            opened = self.fp is not None
-            super().close()
-            if opened:
-                assert subject.fence.active
-                raise OSError("synthetic failure after actual ZIP close")
-
-    if after_close:
-        monkeypatch.setattr(service_module.zipfile, "ZipFile", FailingCloseArchive)
-    else:
-        subject.fence.deny = True
-    output = tmp_path / "audit.zip"
-    request = _export_request(subject, output, force=True)
-    with pytest.raises((OSError, ProfileAccessRefusedError)):
-        await module.ModeloAuditExportExecutor(subject.compose_audit).execute(
-            request, subject.context(request.definition_id)
-        )
-    if after_close:
-        with original_zip_file(output) as archive:
-            assert archive.namelist() == ["manifest.json"]
-    else:
-        assert not output.exists()
-    assert subject.events.effects[-1] is (OperationEffect.UNKNOWN if after_close else OperationEffect.NONE)
-    assert not subject.operands.values and not subject.fence.active
 
 
 @pytest.mark.asyncio
@@ -295,11 +197,9 @@ def test_query_actual_policy_requires_complete_destination_consent_and_all_perio
         assert isinstance(decision, AccessDenied) and decision.code is AccessDenialCode.DISCLOSURE_DENIED
 
 
-def test_query_authority_cannot_authorize_human_read_export_and_observation_stays_metadata(
-    subject: Subject, tmp_path: Path
-) -> None:
+def test_query_authority_cannot_authorize_human_read_and_observation_stays_metadata(subject: Subject) -> None:
     registry = _registry(subject)
-    for request in (_read_request(subject, kind="view"), _export_request(subject, tmp_path / "audit.zip")):
+    for request in (_read_request(subject, kind="view"),):
         public = OperationRequest[BaseModel](
             definition_id=request.definition_id, subject_ref=request.subject_ref, payload=request.payload
         )
@@ -333,43 +233,38 @@ def test_query_authority_cannot_authorize_human_read_export_and_observation_stay
         permission = next(iter(observed.policy.disclosures))
         assert len(observed.policy.disclosures) == 1 and permission.category is DisclosureCategory.OPERATION_METADATA
         assert permission.projection_id == OPERATION_OBSERVATION_PROJECTION_ID
-        assert (AccessAction.COMMIT in observed.policy.actions) == (
-            request.definition_id == module.MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID
-        )
+        assert AccessAction.COMMIT not in observed.policy.actions
 
 
-def test_projector_requires_exact_profile_purpose_and_actual_successful_write_receipt() -> None:
-    result = module.ModeloAuditExportExecutionResult(
-        projection=module.ModeloAuditExportProjection(
+def test_projector_requires_exact_profile_purpose_and_no_effect_receipt() -> None:
+    result = module.ModeloAuditReadExecutionResult(
+        projection=module.ModeloAuditReadProjection(
             profile_id=PROFILE_ID,
-            bundle_id="a" * 64,
-            output="synthetic.zip",
-            verification_state=BundleVerificationState.PENDING,
-            records=1,
+            kind="check",
+            report=module.ModeloAuditCheckReportSnapshot(
+                bundle_id="a" * 64,
+                verification_state=BundleVerificationState.PENDING,
+                findings=(),
+                completeness_ratio=1.0,
+            ),
         )
     )
     receipt = OperationTerminalReceipt(
         identity=OperationIdentity(
             operation_id="b" * 64,
-            definition_id=module.MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
+            definition_id=module.MODELO_AUDIT_READ_OPERATION_DEFINITION_ID,
             subject_ref=profile_operation_subject(str(PROFILE_ID)),
         ),
         revision=1,
         settled_at=INSTANT,
         condition=OperationTerminalCondition.SUCCEEDED,
-        effect=OperationEffect.UPDATED,
+        effect=OperationEffect.NONE,
         result_ref="d" * 64,
     )
     assert module.project_modelo_audit_operation_result(result, receipt) == result.projection
-    for effect in (OperationEffect.NONE, OperationEffect.UNKNOWN):
+    for effect in (OperationEffect.UPDATED, OperationEffect.UNKNOWN):
         with pytest.raises(ValueError):
             module.project_modelo_audit_operation_result(result, receipt.model_copy(update={"effect": effect}))
     wrong = receipt.identity.model_copy(update={"definition_id": module.MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID})
     with pytest.raises(ValueError):
         module.project_modelo_audit_operation_result(result, receipt.model_copy(update={"identity": wrong}))
-
-
-@pytest.mark.parametrize("output", [Path("bundle.zip"), Path("exports/bundle.zip")])
-def test_export_request_refuses_an_output_path_that_is_not_absolute(output: Path) -> None:
-    with pytest.raises(ValidationError, match="audit export output path must be absolute"):
-        module.ModeloAuditExportRequest(profile_id=PROFILE_ID, bundle_id="0" * 64, output=output)

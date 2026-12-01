@@ -43,17 +43,7 @@ pub enum Purpose {
     /// A calculation report whose signature is checked.
     #[serde(skip_deserializing)]
     ModeloReport,
-    /// A review package.
-    #[serde(skip_deserializing)]
-    ModeloPackage,
-    /// A review package's signature.
-    #[serde(skip_deserializing)]
-    ModeloSignature,
-    /// A sealed review envelope.
-    #[serde(skip_deserializing)]
-    ModeloEnvelope,
-    /// Where a declaration's export, review package, signature or envelope is
-    /// written.
+    /// Where a declaration's export or archive is written.
     #[serde(skip_deserializing)]
     ModeloExport,
 }
@@ -71,9 +61,6 @@ impl Purpose {
             Self::Borrador => &["pdf"],
             Self::ModeloEvidence => &["pdf", "csv", "txt", "xml", "boe"],
             Self::ModeloReport => &["pdf", "csv", "xlsx"],
-            Self::ModeloPackage => &["zip"],
-            Self::ModeloSignature => &["sig"],
-            Self::ModeloEnvelope => &["sealed"],
             Self::Export | Self::ModeloExport => &[],
         }
     }
@@ -792,9 +779,6 @@ mod tests {
             (Purpose::Certificate, "identity.pfx"),
             (Purpose::ModeloEvidence, "receipt.pdf"),
             (Purpose::ModeloReport, "report.xlsx"),
-            (Purpose::ModeloPackage, "review.zip"),
-            (Purpose::ModeloSignature, "review.sig"),
-            (Purpose::ModeloEnvelope, "review.sealed"),
         ];
         let writes = [
             (Purpose::Export, "csv", "ledger.csv"),
@@ -867,9 +851,6 @@ mod tests {
         for declaration in [
             Purpose::ModeloEvidence,
             Purpose::ModeloReport,
-            Purpose::ModeloPackage,
-            Purpose::ModeloSignature,
-            Purpose::ModeloEnvelope,
             Purpose::ModeloExport,
         ] {
             let named = serde_json::to_value(declaration).unwrap();

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import typer
 
 from .common import emit_envelope
@@ -89,37 +87,4 @@ def audit_check(
     emit_envelope(ctx, command="modelo.audit.check", result=result, lines=lines)
 
 
-def audit_export(
-    ctx: typer.Context,
-    bundle_id: str,
-    output: Path,
-    force_incomplete: bool = False,
-) -> None:
-    """Write the evidence bundle as a ZIP archive to ``--output``."""
-    from .operation_modelo_audit import export_modelo_audit
-
-    projection = export_modelo_audit(
-        ctx,
-        bundle_id=bundle_id,
-        output=output,
-        force_incomplete=force_incomplete,
-    )
-    from .modelo_aux_payloads import ModeloAuditExportResult
-
-    result = ModeloAuditExportResult(
-        bucket_id=str(projection.profile_id),
-        bundle_id=projection.bundle_id,
-        output=projection.output,
-        verification_state=projection.verification_state,
-        records=projection.records,
-    )
-    lines = [
-        f"bucket\t{projection.profile_id}",
-        f"bundle_id\t{projection.bundle_id}",
-        f"output\t{projection.output}",
-        f"verification_state\t{projection.verification_state.value}",
-    ]
-    emit_envelope(ctx, command="modelo.audit.export", result=result, lines=lines)
-
-
-__all__ = ["audit_check", "audit_export", "audit_view"]
+__all__ = ["audit_check", "audit_view"]

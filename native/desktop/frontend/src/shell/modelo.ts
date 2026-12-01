@@ -99,8 +99,7 @@ export type ModeloReviewDocument<D extends ModeloDefinitionId> =
   Contract<D> extends { review: infer Review } ? Review : JsonObject;
 
 /** What a file the person picks is for, and the kinds the dialog offers. */
-export type ModeloFilePurpose =
-  "evidence" | "report" | "package" | "signature" | "envelope";
+export type ModeloFilePurpose = "evidence" | "report";
 /** The kind of file a save writes; a token of another kind than the field
  * takes is refused with `invalid`. */
 export type ModeloSaveFormat = string;

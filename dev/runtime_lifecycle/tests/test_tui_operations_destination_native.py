@@ -88,11 +88,11 @@ pytestmark = [
 ]
 
 _TYPED_INPUT = "operations-one-shot-input-do-not-print"
-_RECIPIENT = "synthetic-accountant"
-_RECIPIENT_KEY = "5a" * 32
+_RULE_PATTERN = "^synthetic-accountant-rule$"
+_RULE_CATEGORY = "material_oficina"
 _VIEW = "user-profile.view"
-_RECIPIENT_ADD = "config.collab.recipient.add"
-_RECIPIENT_LIST = "config.collab.recipient.list"
+_RULE_ADD = "ledger.rule.add"
+_RULE_LIST = "ledger.rule.list"
 _GUARDED_OPERATION = "auth.certificate.secret.set"
 _TYPED_INPUT_OPERATION = "modelo.edit.apply"
 _REPLAY_KEY = "tui-operations-replay-key-synthetic"
@@ -344,13 +344,20 @@ async def _run_a_change_then_read_it(
 ) -> str:
     """Return the operation id the listing read ran under."""
     # A change, entered through the whole-request JSON editor, and a read that observes it.
-    run = await _open(pilot, listing, _RECIPIENT_ADD)
+    run = await _open(pilot, listing, _RULE_ADD)
     run.query_one("#operation-toggle-json", Button).press()
     await pilot.pause()
     whole_request = run.query_one("#operation-json", TextArea)
-    assert json.loads(whole_request.text) == {"profile_id": str(client.profile_id)}
+    assert json.loads(whole_request.text) == {"profile_id": str(client.profile_id), "priority": 100}
     whole_request.load_text(
-        json.dumps({"profile_id": str(client.profile_id), "recipient_id": _RECIPIENT, "public_key_hex": _RECIPIENT_KEY})
+        json.dumps(
+            {
+                "profile_id": str(client.profile_id),
+                "description_pattern": _RULE_PATTERN,
+                "classification": "BUSINESS",
+                "category_id": _RULE_CATEGORY,
+            }
+        )
     )
     await _run(pilot, run)
     receipt = _text(run.query_one("#operation-result-receipt", Static))
@@ -358,11 +365,11 @@ async def _run_a_change_then_read_it(
     assert f"{tr('tui.operations.receipt.effect')}: updated" in receipt
     await _close(pilot, run, listing)
 
-    run = await _open(pilot, listing, _RECIPIENT_LIST)
+    run = await _open(pilot, listing, _RULE_LIST)
     await _run(pilot, run)
     assert tr("operation.modal.terminal.succeeded") in _text(run.query_one("#operation-result-receipt", Static))
-    assert _RECIPIENT in json.dumps(_result(run))
-    assert _RECIPIENT_KEY in json.dumps(_result(run))
+    assert _RULE_PATTERN in json.dumps(_result(run))
+    assert _RULE_CATEGORY in json.dumps(_result(run))
     listed_by_form = _text(run.query_one("#operation-result-receipt", Static)).splitlines()[0].rsplit(": ", 1)[1]
     await _close(pilot, run, listing)
     return listed_by_form
@@ -373,17 +380,17 @@ async def _assert_replay_key_names_one_operation(
 ) -> None:
     # A replay key: the same key from the form names the same operation, no key starts another one, and an
     # operation that takes the typed operator input has no field to enter one in.
-    run = await _open(pilot, listing, _RECIPIENT_LIST)
+    run = await _open(pilot, listing, _RULE_LIST)
     run.query_one(_REPLAY_KEY_FIELD, Input).value = f"  {_REPLAY_KEY}  "
     await _run(pilot, run)
     first_keyed = _operation_id(run)
     await _close(pilot, run, listing)
-    run = await _open(pilot, listing, _RECIPIENT_LIST)
+    run = await _open(pilot, listing, _RULE_LIST)
     run.query_one(_REPLAY_KEY_FIELD, Input).value = _REPLAY_KEY
     await _run(pilot, run)
     assert _operation_id(run) == first_keyed
     await _close(pilot, run, listing)
-    run = await _open(pilot, listing, _RECIPIENT_LIST)
+    run = await _open(pilot, listing, _RULE_LIST)
     assert not run.query_one(_REPLAY_KEY_FIELD, Input).value
     await _run(pilot, run)
     unkeyed = _operation_id(run)
@@ -431,14 +438,14 @@ async def _assert_mcp_execute_names_the_same_subject(client: FrontendClient, lis
         call_admitted_operation,
         _McpConnection(client),
         "execute",
-        {"definition_id": _RECIPIENT_LIST, "payload": {"profile_id": str(client.profile_id)}},
+        {"definition_id": _RULE_LIST, "payload": {"profile_id": str(client.profile_id)}},
     )
     assert executed["outcome"] == "submitted"
     by_mcp = await _settled_projection(client, executed["receipt"]["operation_id"])
     by_form = await _settled_projection(client, listed_by_form)
     assert by_mcp.operation_id != by_form.operation_id
     assert (by_mcp.definition_id, by_mcp.subject_ref) == (by_form.definition_id, by_form.subject_ref)
-    assert (by_form.definition_id, by_form.subject_ref) == (_RECIPIENT_LIST, subject)
+    assert (by_form.definition_id, by_form.subject_ref) == (_RULE_LIST, subject)
 
 
 async def _assert_palette_opens_the_chosen_operation(
@@ -450,7 +457,7 @@ async def _assert_palette_opens_the_chosen_operation(
         provider = WorkbenchOperationProviderV1(host.screen)
         hits = [hit async for hit in provider.search(".") if isinstance(hit, Hit)]
         assert sorted(str(hit.text).split("  ", 1)[0] for hit in hits) == registered
-        chosen = next(hit for hit in hits if str(hit.text).split("  ", 1)[0] == _RECIPIENT_LIST)
+        chosen = next(hit for hit in hits if str(hit.text).split("  ", 1)[0] == _RULE_LIST)
         command = chosen.command
         assert callable(command)
         command()
@@ -461,7 +468,7 @@ async def _assert_palette_opens_the_chosen_operation(
     focused = ScreenHostApp[None](opened)
     async with focused.run_test(size=(140, 60)) as focused_pilot:
         await _until(focused_pilot, lambda: isinstance(focused.screen, OperationRunScreen))
-        assert _text(focused.screen.query_one("#operation-run-title", Static)) == _RECIPIENT_LIST
+        assert _text(focused.screen.query_one("#operation-run-title", Static)) == _RULE_LIST
 
 
 async def _journey(

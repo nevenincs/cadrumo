@@ -3427,16 +3427,6 @@ application:
       readiness_registry_snapshot_unresolved_reason: 'The modelo definitions for modelo
         %{modelo}, filing year %{filing_year}, period %{period} could not be resolved,
         so this target is not ready: %{reason}'
-      recipient_decryption_failed: The recipient-encrypted package could not be decrypted;
-        the key does not match or the package was tampered with.
-      recipient_encryption_invalid_key: The recipient's public key is not a well-formed
-        X25519 public key.
-      recipient_registry_already_exists: Recipient %{recipient_id} is already registered.
-      recipient_registry_generic: An error occurred with the list of recipient fingerprints.
-      recipient_registry_invalid_public_key: The supplied public key is not a valid
-        32-byte X25519 key (got %{length} bytes).
-      recipient_registry_load_failed: Unable to load the list of recipient fingerprints.
-      recipient_registry_not_found: No recipient is registered under id %{recipient_id}.
       reconcile_declaration_unsupported: Declaration-PDF casilla-level reconcile is
         not yet enrolled for this modelo; reconcile a downloaded justificante via
         aeat app modelo reconcile import, or wait for this modelo to be enrolled.
@@ -3469,20 +3459,11 @@ application:
         them.'
       registry_revision_unreadable: The registry cannot read revision %{revision_id}
         of Modelo %{modelo}. Check the model number and the revision.
-      review_package_envelope_file_unreadable: The file is not a readable encrypted
-        envelope of a review package. Check that you passed the envelope file that
-        was produced when the package was encrypted.
       review_package_generic: An error occurred while building the review package.
       review_package_integrity: 'Review package %{package_path} failed the checksum
         check: %{detail}.'
-      review_package_receipt_file_unreadable: The file is not a readable counter-signed
-        receipt of a review package. Check that you passed the receipt file that was
-        returned for the package.
       review_package_revision_state: 'Calculation revision %{calculation_revision_id}
         is in state %{state} and cannot be packaged for review; eligible states: %{eligible_states}.'
-      review_package_signature_file_unreadable: The file is not a readable signature
-        envelope of a review package. Check that you passed the signature file that
-        was produced when the package was signed.
       revision_pick_explicit_id_required: Explicit revision picks require calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id is only
         valid with the explicit revision selector.
