@@ -66,6 +66,9 @@ struct Projection {
     subject_ref: String,
     lifecycle: String,
     terminal_condition: Option<String>,
+    /// The effect the operation declared: `unknown` while an admitted
+    /// provider boundary was not proven unapplied.
+    effect: String,
     pending_interaction: Pending,
 }
 
@@ -81,6 +84,10 @@ impl Projection {
 
     fn condition(&self) -> Option<&str> {
         self.terminal_condition.as_deref()
+    }
+
+    fn effect_unknown(&self) -> bool {
+        self.effect == "unknown"
     }
 }
 
@@ -274,6 +281,7 @@ struct GoogleRefusal {
 struct GoogleTrack {
     stage: GoogleStage,
     failure: Option<Failure>,
+    effect_unknown: bool,
     definition_id: &'static str,
     operation_id: Option<String>,
     answered: Option<(String, u64)>,
@@ -284,6 +292,7 @@ impl GoogleTrack {
         Self {
             stage: GoogleStage::Idle,
             failure: None,
+            effect_unknown: false,
             definition_id: GOOGLE_SIGN_IN,
             operation_id: None,
             answered: None,
@@ -416,6 +425,7 @@ impl Tracker {
                 } else {
                     GoogleStage::Failed
                 },
+                effect_unknown: failure.is_some() && projection.effect_unknown(),
                 failure,
                 ..GoogleTrack::idle()
             };
@@ -614,6 +624,7 @@ impl Tracker {
                 .filter(|_| self.account.state == Some(GoogleState::SignedIn)),
             stage: self.google.stage,
             failure: self.google.failure,
+            effect_unknown: self.google.effect_unknown,
         }
     }
 }

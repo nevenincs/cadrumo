@@ -1788,6 +1788,29 @@ desktop:
     internal: S'ha produït un error intern. Obre els registres per veure'n els detalls.
   google:
     checking: Comprovant l'accés a Google…
+    failure:
+      blocked_by_network: La teva xarxa ha bloquejat la connexió amb Google. Revisa
+        el servidor intermediari o el tallafoc i torna a iniciar la sessió.
+      cancelled: No has acabat l'inici de sessió a Google al navegador, o s'ha cancel·lat.
+        Torna a iniciar la sessió i acaba-la al navegador.
+      effect_unknown: Pot ser que Google hagi desat el teu permís. Revisa les aplicacions
+        connectades del teu compte de Google o torna a iniciar la sessió.
+      host_unreachable: No s'ha pogut contactar amb Google. Comprova la connexió a
+        internet i torna a iniciar la sessió.
+      interrupted: S'ha interromput l'inici de sessió a Google. Torna a iniciar la
+        sessió.
+      needs_sign_in: L'inici de sessió a Google no ha acabat. Torna a iniciar la sessió
+        i permet tots els accessos que demana Cadrumo.
+      not_in_this_build: L'inici de sessió amb Google no està disponible en aquesta
+        versió de Cadrumo.
+      offline: 'No s''ha pogut contactar amb Google: no tens connexió a internet.
+        Connecta''t i torna a iniciar la sessió.'
+      secure_connection_failed: Ha fallat la connexió segura amb Google. Comprova
+        la data i l'hora d'aquest ordinador i torna a iniciar la sessió.
+      server_error: Google ha respost amb un error. Torna a iniciar la sessió d'aquí
+        a uns minuts.
+      unexpected: L'inici de sessió a Google no ha acabat. Torna a iniciar la sessió;
+        els detalls són als registres.
     not_in_this_build: L'inici de sessió amb Google no està disponible ara.
     open_drive: Obre la carpeta del perfil a Google Drive
     palette_sign_in: Autentica't amb Google

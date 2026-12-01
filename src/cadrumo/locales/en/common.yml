@@ -1729,6 +1729,26 @@ desktop:
     internal: An internal error occurred. Open Logs for details.
   google:
     checking: Checking the Google sign-in…
+    failure:
+      blocked_by_network: Your network blocked the connection to Google. Check its
+        proxy or firewall, then sign in again.
+      cancelled: The Google sign-in was not finished in your browser, or it was cancelled.
+        Sign in again and finish it in your browser.
+      effect_unknown: Google may still have recorded your permission. Check the connected
+        apps in your Google account, or sign in again.
+      host_unreachable: Google could not be reached. Check your internet connection
+        and sign in again.
+      interrupted: The Google sign-in was interrupted. Sign in again.
+      needs_sign_in: The Google sign-in did not finish. Sign in again and allow every
+        access Cadrumo asks for.
+      not_in_this_build: Google sign-in is not available in this version of Cadrumo.
+      offline: 'Google could not be reached: you are not connected to the internet.
+        Connect and sign in again.'
+      secure_connection_failed: The secure connection to Google failed. Check this
+        computer's date and time, then sign in again.
+      server_error: Google answered with an error. Sign in again in a few minutes.
+      unexpected: The Google sign-in did not finish. Sign in again; the logs have
+        the details.
     not_in_this_build: Google sign-in isn't available right now.
     open_drive: Open profile folder in Google Drive
     palette_sign_in: Authenticate with Google

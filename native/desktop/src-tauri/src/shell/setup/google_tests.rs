@@ -18,12 +18,23 @@ struct FakeOperation {
     revision: u64,
     lifecycle: &'static str,
     condition: Option<&'static str>,
+    effect: &'static str,
     review: Option<Value>,
     result: Option<Value>,
 }
 
 impl FakeOperation {
     fn settle(&mut self, condition: &'static str, result: Option<Value>) {
+        self.settle_with_effect(condition, "none", result);
+    }
+
+    fn settle_with_effect(
+        &mut self,
+        condition: &'static str,
+        effect: &'static str,
+        result: Option<Value>,
+    ) {
+        self.effect = effect;
         self.lifecycle = "terminal";
         self.condition = Some(condition);
         self.result = result;
@@ -39,7 +50,7 @@ impl FakeOperation {
         };
         json!({
             "operation_id": self.id, "definition_id": self.definition, "subject_ref": self.subject,
-            "revision": self.revision, "lifecycle": self.lifecycle, "terminal_condition": self.condition,
+            "revision": self.revision, "lifecycle": self.lifecycle, "terminal_condition": self.condition, "effect": self.effect,
             "phase_code": null, "progress": null, "cancellable_now": false,
             "cancellation_requested": false, "pending_interaction": pending,
         })
@@ -165,6 +176,7 @@ impl Relay for FakeHold {
                     revision: 1,
                     lifecycle: "running",
                     condition: None,
+                    effect: "none",
                     review: None,
                     result: None,
                 };
@@ -348,6 +360,39 @@ fn a_sign_in_that_ends_without_a_detailed_refusal_is_unexpected_and_a_cancel_is_
     hold.operation(&id).settle("cancelled", None);
     let cancelled = tracker.handle(&mut hold, Act::Observe).unwrap();
     assert_eq!(cancelled.failure, Some(Failure::Cancelled));
+}
+
+#[test]
+fn a_failed_sign_in_whose_effect_is_unknown_says_so_and_a_later_one_does_not_carry_it() {
+    let mut hold = FakeHold::new(settle_status);
+    let mut tracker = tracker();
+    tracker.handle(&mut hold, Act::SignIn).unwrap();
+    let id = last_sign_in(&hold);
+    hold.operation(&id).settle_with_effect(
+        "refused",
+        "unknown",
+        Some(google_outcome(Some("host_unreachable"))),
+    );
+    let uncertain = tracker.handle(&mut hold, Act::Observe).unwrap();
+    assert_eq!(
+        (uncertain.stage, uncertain.failure, uncertain.effect_unknown),
+        (GoogleStage::Failed, Some(Failure::HostUnreachable), true)
+    );
+
+    tracker.handle(&mut hold, Act::SignIn).unwrap();
+    let running = tracker.handle(&mut hold, Act::Observe).unwrap();
+    assert!(
+        !running.effect_unknown,
+        "a new sign-in clears the old outcome"
+    );
+    let id = last_sign_in(&hold);
+    hold.operation(&id)
+        .settle("refused", Some(google_outcome(Some("cancelled"))));
+    let declined = tracker.handle(&mut hold, Act::Observe).unwrap();
+    assert_eq!(
+        (declined.failure, declined.effect_unknown),
+        (Some(Failure::Cancelled), false)
+    );
 }
 
 #[test]
@@ -535,7 +580,7 @@ fn runtime_waiting() -> Value {
         "observation": {"projection": {
             "operation_id": "1".repeat(64), "definition_id": GOOGLE_SIGN_IN,
             "subject_ref": format!("profile:{PROFILE}"), "lifecycle": "waiting_for_interaction",
-            "terminal_condition": null,
+            "terminal_condition": null, "effect": "none",
             "pending_interaction": {"disposition": "review_available",
                                     "interaction_id": "1".repeat(64), "revision": 2},
         }},

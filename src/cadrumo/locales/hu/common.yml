@@ -1766,6 +1766,26 @@ desktop:
     internal: Belső hiba történt. A részleteket a naplóban találod.
   google:
     checking: A Google-bejelentkezés ellenőrzése…
+    failure:
+      blocked_by_network: A hálózatod letiltotta a kapcsolatot a Google-lal. Ellenőrizd
+        a proxyt vagy a tűzfalat, majd jelentkezz be újra.
+      cancelled: Nem fejezted be a Google-bejelentkezést a böngésződben, vagy megszakítottad.
+        Jelentkezz be újra, és fejezd be a böngésződben.
+      effect_unknown: Lehet, hogy a Google már rögzítette az engedélyedet. Nézd meg
+        a Google-fiókodhoz kapcsolt alkalmazásokat, vagy jelentkezz be újra.
+      host_unreachable: Nem sikerült elérni a Google-t. Ellenőrizd az internetkapcsolatot,
+        majd jelentkezz be újra.
+      interrupted: A Google-bejelentkezés megszakadt. Jelentkezz be újra.
+      needs_sign_in: A Google-bejelentkezés nem fejeződött be. Jelentkezz be újra,
+        és engedélyezz minden hozzáférést, amit a Cadrumo kér.
+      not_in_this_build: A Google-bejelentkezés nem érhető el a Cadrumo ezen verziójában.
+      offline: 'Nem sikerült elérni a Google-t: nincs internetkapcsolatod. Csatlakozz,
+        majd jelentkezz be újra.'
+      secure_connection_failed: A biztonságos kapcsolat a Google-lal nem jött létre.
+        Ellenőrizd a számítógép dátumát és idejét, majd jelentkezz be újra.
+      server_error: A Google hibával válaszolt. Jelentkezz be újra néhány perc múlva.
+      unexpected: A Google-bejelentkezés nem fejeződött be. Jelentkezz be újra; a
+        részletek a naplókban vannak.
     not_in_this_build: A Google-bejelentkezés most nem érhető el.
     open_drive: A profil mappájának megnyitása a Google Drive-ban
     palette_sign_in: Hitelesítés a Google-lel

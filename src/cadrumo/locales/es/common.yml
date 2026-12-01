@@ -1798,6 +1798,29 @@ desktop:
     internal: Se ha producido un error interno. Abre los registros para ver los detalles.
   google:
     checking: Comprobando el acceso a Google…
+    failure:
+      blocked_by_network: Tu red ha bloqueado la conexión con Google. Revisa el proxy
+        o el cortafuegos y vuelve a iniciar sesión.
+      cancelled: No has terminado el inicio de sesión en Google en tu navegador, o
+        se ha cancelado. Vuelve a iniciar sesión y termina en tu navegador.
+      effect_unknown: Puede que Google haya guardado tu permiso. Revisa las aplicaciones
+        conectadas de tu cuenta de Google o vuelve a iniciar sesión.
+      host_unreachable: No se ha podido contactar con Google. Comprueba tu conexión
+        a internet y vuelve a iniciar sesión.
+      interrupted: Se ha interrumpido el inicio de sesión en Google. Vuelve a iniciar
+        sesión.
+      needs_sign_in: El inicio de sesión en Google no ha terminado. Vuelve a iniciar
+        sesión y permite todos los accesos que pide Cadrumo.
+      not_in_this_build: El inicio de sesión con Google no está disponible en esta
+        versión de Cadrumo.
+      offline: 'No se ha podido contactar con Google: no tienes conexión a internet.
+        Conéctate y vuelve a iniciar sesión.'
+      secure_connection_failed: Ha fallado la conexión segura con Google. Comprueba
+        la fecha y la hora de este equipo y vuelve a iniciar sesión.
+      server_error: Google ha respondido con un error. Vuelve a iniciar sesión dentro
+        de unos minutos.
+      unexpected: El inicio de sesión en Google no ha terminado. Vuelve a iniciar
+        sesión; los detalles están en los registros.
     not_in_this_build: El inicio de sesión con Google no está disponible ahora.
     open_drive: Abrir la carpeta del perfil en Google Drive
     palette_sign_in: Autenticarse con Google

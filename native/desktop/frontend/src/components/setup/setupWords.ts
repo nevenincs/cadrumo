@@ -297,13 +297,60 @@ export function refusalWords(t: Translate, code: string): string {
   }
 }
 
+/** The failures a Google sign-in or sign-out can end in, worded as Google's:
+ * a setup sentence (a download server, an engine) never stands for one. */
+type GoogleFailure = Extract<
+  SetupFailureCategory,
+  | "offline"
+  | "host_unreachable"
+  | "server_error"
+  | "secure_connection_failed"
+  | "blocked_by_network"
+  | "interrupted"
+  | "needs_sign_in"
+  | "not_in_this_build"
+  | "cancelled"
+  | "unexpected"
+>;
+
+const GOOGLE_FAILURE_SENTENCE: Readonly<Record<GoogleFailure, Key>> = {
+  offline: "desktop.google.failure.offline",
+  host_unreachable: "desktop.google.failure.host_unreachable",
+  server_error: "desktop.google.failure.server_error",
+  secure_connection_failed: "desktop.google.failure.secure_connection_failed",
+  blocked_by_network: "desktop.google.failure.blocked_by_network",
+  interrupted: "desktop.google.failure.interrupted",
+  needs_sign_in: "desktop.google.failure.needs_sign_in",
+  not_in_this_build: "desktop.google.failure.not_in_this_build",
+  cancelled: "desktop.google.failure.cancelled",
+  unexpected: "desktop.google.failure.unexpected",
+};
+
+/** A failed Google act's words: its failure, then, when its effect is
+ * unknown, what Google may hold and what to do about it. */
+export function googleFailureWords(
+  t: Translate,
+  failure: SetupFailureCategory,
+  effectUnknown: boolean,
+): string {
+  const said = wordsFor(
+    t,
+    GOOGLE_FAILURE_SENTENCE,
+    failure,
+    GOOGLE_FAILURE_SENTENCE.unexpected,
+  );
+  return effectUnknown
+    ? `${said} ${t("desktop.google.failure.effect_unknown")}`
+    : said;
+}
+
 /** The Google account's one line: what is happening now, else how the
  * profile's sign-in reads. A failed act says its failure instead. */
 export function googleWords(t: Translate, google: GoogleAccount): string {
   if (google.stage === "signing_in") return t("desktop.google.waiting");
   if (google.stage === "signing_out") return t("desktop.google.signing_out");
   if (google.stage === "failed" && google.failure)
-    return failureWords(t, google.failure);
+    return googleFailureWords(t, google.failure, google.effect_unknown);
   switch (google.state) {
     case null:
       return t("desktop.google.checking");
