@@ -68,11 +68,13 @@ pub fn level(event: &Event) -> Level {
             // The window says why and offers a way on; nothing here failed.
             ServiceFact::FeatureRefused { .. } => Level::Warning,
             ServiceFact::AgentRetryExhausted { .. } => Level::Error,
-            ServiceFact::EnvironmentResolved { .. } => Level::Debug,
+            // A settle is timing, logged at debug whatever its end.
+            ServiceFact::EnvironmentResolved { .. } | ServiceFact::OperationSettle { .. } => {
+                Level::Debug
+            }
             ServiceFact::AgentReady { .. }
             | ServiceFact::ManagerInstallationCompleted { .. }
             | ServiceFact::SetupAdmissionRead { .. }
-            | ServiceFact::OperationSettle { .. }
             | ServiceFact::AgentAdmissionTiming { .. }
             | ServiceFact::PersonRestore { .. } => Level::Info,
             _ => Level::Debug,

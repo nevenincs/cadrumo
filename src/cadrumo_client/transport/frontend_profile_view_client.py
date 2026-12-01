@@ -312,7 +312,7 @@ class ProfileViewFrontend(OperationFrontend):
             if page.refusal_code is None:
                 raise RefusalError(RefusalCode.INVALID_FRAME)
             raise FrontendRefusedError(page.refusal_code.value)
-        _LOGGER.info(
+        _LOGGER.debug(
             "profile view timing operation=%s page_kind=%s cursor=%d items=%d "
             "submit_seconds=%.3f settle_seconds=%.3f result_seconds=%.3f total_seconds=%.3f",
             operation_id,

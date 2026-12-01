@@ -215,7 +215,7 @@ class ProfileWorkerOperationHost:
             if self.services is None:
                 started = monotonic()
                 self.services = self._compose()
-                _log.info(
+                _log.debug(
                     "worker operation composition total_seconds=%.3f (includes cold imports)", monotonic() - started
                 )
             return self.services

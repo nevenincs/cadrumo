@@ -161,7 +161,7 @@ def _assert_phase_records_are_timed_correlated_and_value_free(records: list[logg
         elapsed = record.__dict__["elapsed_seconds"]
         assert isinstance(elapsed, float) and elapsed >= 0.0
         assert record.__dict__["outcome"] == "completed"
-        assert (record.levelno >= logging.WARNING) == (elapsed >= 1.0), "only a phase from the slow bound warns"
+        assert record.levelno == logging.DEBUG, "a completed phase is timing, logged at debug"
         assert _PRIVATE_NAME not in repr(record.__dict__)
     assert len({record.__dict__["_cadrumo_diagnostic_id"] for record in records}) == 1
     assert records[0].__dict__["_cadrumo_diagnostic_id"] is not None
