@@ -50,6 +50,7 @@ from cadrumo.application.ledger.evidence_followup_contracts import (
     LedgerEvidenceFollowupOperationPorts,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
+    LedgerTransactionsFactory,
     OffHostReadAskable,
 )
 from cadrumo.application.ledger.evidence_followup_registration import (
@@ -158,6 +159,7 @@ def _registry() -> OperationRegistry:
         ),
         consent_entries_factory=cast(EvidenceConsentEntriesFactory, cast(object, lambda **_kwargs: ())),
         off_host_read_askable=cast(OffHostReadAskable, cast(object, lambda **_kwargs: False)),
+        ledger_transactions_factory=cast(LedgerTransactionsFactory, cast(object, lambda _bucket: None)),
     )
     attach = build_ledger_attach_definition(actions)
     detach = build_ledger_detach_definition(actions)

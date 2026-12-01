@@ -142,6 +142,22 @@ export function DocumentsSection({
     records.reread();
     invoices.reread();
   };
+  // An apply reads the page's movements again once it settles, and what it
+  // saved (an attach, for one) can take a document out of the queue: the
+  // queue and the lists are read again with them.
+  const settledRows = stage.applied ? rows : null;
+  const seenRows = useRef(settledRows);
+  const { reread: rereadQueue } = queue;
+  const { reread: rereadRecords } = records;
+  const { reread: rereadInvoices } = invoices;
+  useEffect(() => {
+    if (settledRows === seenRows.current) return;
+    seenRows.current = settledRows;
+    if (settledRows === null) return;
+    rereadQueue();
+    rereadRecords();
+    rereadInvoices();
+  }, [settledRows, rereadQueue, rereadRecords, rereadInvoices]);
 
   const waiting = useMemo(
     () => queue.read.value?.rows ?? [],

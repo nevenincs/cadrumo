@@ -22,7 +22,9 @@ from ..core.config import Settings
 from ..core.identity.bucket import canonical_bucket_id
 from ..domain.attachments.protocols import AttachmentStoreProtocol
 from ..domain.evidence_consent.record import EvidenceConsentRecordKind
+from ..domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from .adapter_composition_ports import build_attachment_store
+from .adapter_composition_work_ports import transaction_catalogue_repository
 
 
 def _require_profile(bucket_id: str) -> str:
@@ -72,6 +74,10 @@ def _off_host_read_askable(settings: Settings) -> OffHostReadAskable:
     return askable
 
 
+def _ledger_transactions(bucket_id: str, /) -> TransactionCatalogueRepositoryProtocol:
+    return transaction_catalogue_repository(bucket_id=_require_profile(bucket_id))
+
+
 def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> LedgerEvidenceFollowupOperationPorts:
     """Provide guarded factories; construction opens no profile stores."""
     return LedgerEvidenceFollowupOperationPorts(
@@ -81,6 +87,7 @@ def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> Led
         confirmation_record_repository_factory=_confirmation_records,
         consent_entries_factory=_consent_entries,
         off_host_read_askable=_off_host_read_askable(settings),
+        ledger_transactions_factory=_ledger_transactions,
     )
 
 

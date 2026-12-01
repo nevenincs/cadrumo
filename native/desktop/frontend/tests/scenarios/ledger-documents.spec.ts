@@ -448,6 +448,33 @@ test("a reading already in the catalogue offers to attach it or confirm anyway",
   await expect(draft(target).locator(".ledger-draft-holds")).toHaveCount(0);
 });
 
+test("a reading attached to the invoice already in the catalogue leaves the queue once saved", async ({
+  page: target,
+}) => {
+  await openDocuments(target);
+  await choose(target, ARROYO);
+  await kind(target, "received");
+  await draft(target).locator(".ledger-draft-country").fill("ES");
+  await draft(target)
+    .locator(".ledger-draft-duplicate .ledger-draft-attach")
+    .click();
+  await target.locator(".ledger-tray .ledger-tray-review").click();
+  const review = target.locator(".ledger-review");
+  const save = review.locator(".ledger-apply-save");
+  await expect(save).not.toHaveAttribute("aria-disabled", "true");
+  await save.click();
+  await expect(review.locator(".ledger-apply-done")).toBeVisible({
+    timeout: 20_000,
+  });
+  await target.keyboard.press("Escape");
+  // The attach is the decision about the document: it waits for no review
+  // and offers no confirmation as an invoice.
+  await expect(
+    section(target).locator(".ledger-review-item").filter({ hasText: ARROYO }),
+  ).toHaveCount(0);
+  await expect(section(target).locator(".ledger-review-item")).toHaveCount(2);
+});
+
 test("a read off this computer needs its own acknowledgement every time", async ({
   page: target,
 }) => {

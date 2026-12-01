@@ -60,6 +60,7 @@ import {
 import { InvoiceRequestInvalid, InvoiceStopped } from "./ledgerInvoiceFixture";
 import { probedDocument } from "./ledgerFileFixture";
 import { unreadFields } from "./ledgerEvidenceUnread";
+import { heldReferences } from "./ledgerEvidenceHeld";
 import { fixtureDay, fixtureInstant } from "@/dev/fixtureDates";
 
 declare global {
@@ -832,9 +833,11 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
     };
   }
   function reviewList(request: JsonObject): JsonObject {
+    const held = heldReferences(ledger.movements);
     const rows = pending()
       .filter(
-        ([, reading]) =>
+        ([reference, reading]) =>
+          !held.has(reference) &&
           (request.blocking_only !== true || reading.blockers.length > 0) &&
           (!request.reason ||
             reading.blockers.some(
