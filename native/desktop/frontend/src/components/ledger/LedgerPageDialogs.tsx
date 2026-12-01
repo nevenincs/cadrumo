@@ -1,5 +1,8 @@
 import { Toast } from "@/components/ui/toast";
-import { readPeriodHoldingSpan } from "../../shell/ledgerPeriods";
+import {
+  readPeriodHoldingSpanAs,
+  servedPeriod,
+} from "../../shell/ledgerPeriods";
 import { useStrings } from "../../shell/strings";
 import type { LedgerPageProps } from "./LedgerPage";
 import { ReadinessStrip } from "./movements/ReadinessStrip";
@@ -120,9 +123,11 @@ export function LedgerPageDialogs({
             setShownImport(shown);
             setSection("movements");
             // The period that holds the imported days is the backend's to
-            // name; where it names none, or cannot be read, every period is
-            // shown rather than one made up.
-            void readPeriodHoldingSpan(shown.span).then((held) =>
+            // name, at the cadence the person was looking at; where it names
+            // none, or cannot be read, every period is shown rather than one
+            // made up.
+            const kind = period ? (servedPeriod(period)?.kind ?? null) : null;
+            void readPeriodHoldingSpanAs(shown.span, kind).then((held) =>
               setPeriod(held ? held.period : null),
             );
           }}

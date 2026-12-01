@@ -687,10 +687,11 @@ test("likely duplicates are imported and compared with the movement already in t
   await expect(compare).toBeHidden();
   await expect(dialog).toBeVisible();
 
-  // The imported movements are shown over their own days.
+  // The imported movements are shown in the period that holds their days,
+  // at the cadence the page showed: its quarter, not their month.
   await button(dialog, "desktop.ledger.import.show_imported").click();
   await expect(dialog).toBeHidden();
-  await expect(head(target).locator(".ledger-period")).toHaveText(/2026 · Oct/);
+  await expect(head(target).locator(".ledger-period")).toHaveText(/2026 · 4T/);
   await expect(target.locator(".ledger-shown-import")).toBeVisible();
   await noPathShown(target);
 });

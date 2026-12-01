@@ -25,6 +25,7 @@ import type { LedgerEntryYearWindow } from "./ledgerEntryContract";
 import type {
   LedgerEntryOptionsWindowRequest,
   LedgerDayPeriodsProjection,
+  LedgerPeriodKind,
   LedgerPeriodProjection,
   LedgerPeriodsProjection,
 } from "./ledgerEntryContract";
@@ -447,6 +448,28 @@ export async function readPeriodHoldingSpan(span: {
   if (answer === null || reader !== current) return null;
   take(current.language, answer);
   return periodHoldingSpan(span);
+}
+
+/** Reads the period of the cadence `kind` that holds every day of a span,
+ * for a caller that keeps the cadence the person chose: a quarter stays a
+ * quarter when the span lies in one month. Where no period of that cadence
+ * holds the whole span, or no cadence is given, it is the shortest period
+ * that does. Null where it could not be read. */
+export async function readPeriodHoldingSpanAs(
+  span: { from: string; to: string },
+  kind: LedgerPeriodKind | null,
+): Promise<{ period: LedgerPeriod | null } | null> {
+  if (kind !== null) {
+    const [first, last] = await Promise.all([
+      readPeriodsHolding(span.from),
+      readPeriodsHolding(span.to),
+    ]);
+    const start = first?.[kind];
+    const end = last?.[kind];
+    if (start && end && start.year === end.year && start.code === end.code)
+      return { period: start };
+  }
+  return readPeriodHoldingSpan(span);
 }
 
 /** Reads the periods that hold a day now, for a caller that acts on them and
