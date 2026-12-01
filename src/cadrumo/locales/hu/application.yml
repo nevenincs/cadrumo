@@ -4750,12 +4750,19 @@ application:
       statement_unavailable: a PDF-bankszámlakivonatot olvasó modell jelenleg nem
         érhető el, ezért a kivonat nem lett beolvasva. Próbáld újra, amint elérhető.
   reconciliation_export:
-    actor: Felelős
     advisory: Figyelmeztetés
-    advisory_code: Figyelmeztetés kódja
     advisory_count: Figyelmeztetések
-    calculation_revision: Mentett számítás
-    context: Kontextus
+    advisory_extraction_profile_provisional: 'A dokumentum elrendezését még nem igazolta
+      valódi AEAT-dokumentum: vesd össze a beolvasott értékeket a nyomtatott dokumentummal.'
+    advisory_identity_anchor_unverified: A bevallást azonosító egyik adatot nem lehetett
+      összevetni, mert a dokumentum vagy a profilod nem tartalmazza.
+    advisory_other: Az összevetés egy részét nem lehetett ellenőrizni.
+    advisory_totals_not_reconciled: A benyújtott végösszeget nem vetettük össze a
+      számításoddal; az eredmény csak azt fedi le, kihez és mihez tartozik a dokumentum.
+    casilla: Mező
+    comparison_notice: A számításod és az AEAT-dokumentum mentett összevetései. Az
+      üres érték ismeretlent jelent, nem nullát. A figyelmeztetések megmondják, mit
+      nem lehetett ellenőrizni.
     date: Dátum
     difference_count: Eltérések
     difference_kind: Eltérés típusa
@@ -4763,28 +4770,32 @@ application:
     difference_kind_header_field: Bizonylat azonosító adatai
     difference_kind_total: Benyújtott végösszeg
     difference_reason: Eltérés oka
+    evidence_document: Összevetett dokumentum
     evidence_kind: Bizonyíték típusa
     evidence_kind_declaration: Benyújtott bevallás
     evidence_kind_justificante: Benyújtási bizonylat
-    evidence_reference: Bizonyíték hivatkozása
     evidence_value: Bizonyíték értéke
     field: Mező vagy rovat
-    legal_refs: Jogi hivatkozások
     modelo: Modelo
     period: Időszak
+    reason_casilla_extra_in_filed: A dokumentum mutatja ezt a mezőt; a számításodban
+      nincs hozzá érték.
+    reason_casilla_missing_in_filed: A számításodban van érték ebben a mezőben; a
+      dokumentum nem mutatja.
+    reason_casilla_value_mismatch: A mező a dokumentumban más összeget tartalmaz.
+    reason_ejercicio_mismatch: A dokumentum másik adóévhez tartozik.
+    reason_modelo_mismatch: A dokumentum másik modellhez tartozik.
+    reason_other: A mentett érték és a dokumentum értéke eltér.
+    reason_period_mismatch: A dokumentum másik időszakhoz tartozik.
+    reason_tax_id_mismatch: A dokumentum másik adózóé.
+    reason_total_devolver_mismatch: A visszajáró összeg eltér a számításodtól.
+    reason_total_ingresar_mismatch: A fizetendő összeg eltér a számításodtól.
     record: Egyeztetés
-    record_identity: Teljes rekordazonosító
-    registry_revision: Mentett nyilvántartási verzió
-    saved_comparison_notice: A mentett összehasonlítások az eredeti értékeket és hivatkozásokat
-      őrzik. Az üres érték ismeretlen. A figyelmeztetések jelzik az ellenőrzés korlátait;
-      egy hivatkozás nem bizonyítja a dokumentum bájtjainak megőrzését.
     saved_value: Mentett számítás értéke
-    source_refs: Hivatalos források
     title: Mentett egyeztetések
     verdict: Összehasonlítás eredménye
     verdict_matches: Az értékek egyeznek
     verdict_mismatches: Eltérések találhatók
-    work_unit: Munkaegység
     year: Év
   storage:
     calc_sheets:

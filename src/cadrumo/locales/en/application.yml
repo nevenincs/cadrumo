@@ -4571,12 +4571,18 @@ application:
       statement_unavailable: the model that reads this PDF statement is not available
         right now, so the statement was not read. Try again once it is available.
   reconciliation_export:
-    actor: Actor
     advisory: Advisory
-    advisory_code: Advisory code
     advisory_count: Advisories
-    calculation_revision: Saved calculation
-    context: Context
+    advisory_extraction_profile_provisional: 'The document''s layout is not yet confirmed
+      against a real AEAT document: check the read values against the printed document.'
+    advisory_identity_anchor_unverified: A detail identifying the return could not
+      be compared, because the document or your profile does not state it.
+    advisory_other: Part of this comparison could not be checked.
+    advisory_totals_not_reconciled: The filed total was not compared with your calculation;
+      the result only covers who and what the document is for.
+    casilla: Box
+    comparison_notice: Comparisons saved between your calculation and the AEAT document.
+      An empty value is unknown, not zero. The notices say what could not be checked.
     date: Date
     difference_count: Differences
     difference_kind: Difference kind
@@ -4584,28 +4590,32 @@ application:
     difference_kind_header_field: Receipt identity
     difference_kind_total: Filed total
     difference_reason: Difference reason
+    evidence_document: Compared document
     evidence_kind: Evidence kind
     evidence_kind_declaration: Filed declaration
     evidence_kind_justificante: Filing receipt
-    evidence_reference: Evidence reference
     evidence_value: Evidence value
     field: Field or box
-    legal_refs: Legal references
     modelo: Modelo
     period: Period
+    reason_casilla_extra_in_filed: The document shows this box; your calculation has
+      no value for it.
+    reason_casilla_missing_in_filed: Your calculation has a value for this box; the
+      document does not show it.
+    reason_casilla_value_mismatch: The box holds another amount in the document.
+    reason_ejercicio_mismatch: The document is for another year.
+    reason_modelo_mismatch: The document is for another modelo.
+    reason_other: The saved value and the document's value differ.
+    reason_period_mismatch: The document is for another period.
+    reason_tax_id_mismatch: The document names another taxpayer.
+    reason_total_devolver_mismatch: The amount to refund differs from your calculation.
+    reason_total_ingresar_mismatch: The amount to pay differs from your calculation.
     record: Reconciliation
-    record_identity: Full record identity
-    registry_revision: Saved registry revision
-    saved_comparison_notice: Saved comparisons retain original values and references.
-      A blank value is unknown. Advisories describe what was checked; a reference
-      does not prove that document bytes are retained.
     saved_value: Saved calculation value
-    source_refs: Official sources
     title: Saved reconciliations
     verdict: Comparison result
     verdict_matches: Values match
     verdict_mismatches: Differences found
-    work_unit: Work unit
     year: Year
   storage:
     calc_sheets:

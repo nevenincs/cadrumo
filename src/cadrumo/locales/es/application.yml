@@ -4811,12 +4811,20 @@ application:
         disponible ahora mismo, así que no se ha leído el extracto. Vuelve a intentarlo
         cuando esté disponible.
   reconciliation_export:
-    actor: Responsable
     advisory: Aviso
-    advisory_code: Código de aviso
     advisory_count: Avisos
-    calculation_revision: Cálculo guardado
-    context: Contexto
+    advisory_extraction_profile_provisional: 'El diseño de este documento aún no está
+      confirmado con un documento real de la AEAT: comprueba los valores leídos con
+      el documento impreso.'
+    advisory_identity_anchor_unverified: No se pudo comparar un dato que identifica
+      la declaración, porque el documento o tu perfil no lo indica.
+    advisory_other: Parte de esta comparación no se pudo comprobar.
+    advisory_totals_not_reconciled: El total presentado no se comparó con tu cálculo;
+      el resultado solo cubre a quién y a qué corresponde el documento.
+    casilla: Casilla
+    comparison_notice: Comparaciones guardadas entre tu cálculo y el documento de
+      la AEAT. Un valor vacío es desconocido, no cero. Los avisos dicen qué no se
+      pudo comprobar.
     date: Fecha
     difference_count: Diferencias
     difference_kind: Tipo de diferencia
@@ -4824,28 +4832,32 @@ application:
     difference_kind_header_field: Identidad del justificante
     difference_kind_total: Total presentado
     difference_reason: Motivo de la diferencia
+    evidence_document: Documento comparado
     evidence_kind: Tipo de evidencia
     evidence_kind_declaration: Declaración presentada
     evidence_kind_justificante: Justificante
-    evidence_reference: Referencia de evidencia
     evidence_value: Valor de la evidencia
     field: Campo o casilla
-    legal_refs: Referencias legales
     modelo: Modelo
     period: Periodo
+    reason_casilla_extra_in_filed: El documento muestra esta casilla; tu cálculo no
+      tiene valor en ella.
+    reason_casilla_missing_in_filed: Tu cálculo tiene un valor en esta casilla; el
+      documento no la muestra.
+    reason_casilla_value_mismatch: La casilla tiene otro importe en el documento.
+    reason_ejercicio_mismatch: El documento es de otro ejercicio.
+    reason_modelo_mismatch: El documento es de otro modelo.
+    reason_other: El valor guardado y el del documento no coinciden.
+    reason_period_mismatch: El documento es de otro periodo.
+    reason_tax_id_mismatch: El documento es de otro contribuyente.
+    reason_total_devolver_mismatch: El importe a devolver no coincide con tu cálculo.
+    reason_total_ingresar_mismatch: El importe a ingresar no coincide con tu cálculo.
     record: Reconciliación
-    record_identity: Identidad completa del registro
-    registry_revision: Revisión normativa guardada
-    saved_comparison_notice: 'Comparaciones guardadas: valores y referencias originales.
-      Un valor vacío es desconocido. Los avisos delimitan lo comprobado; una referencia
-      no demuestra que se conserven los bytes del documento.'
     saved_value: Valor del cálculo guardado
-    source_refs: Fuentes oficiales
     title: Reconciliaciones guardadas
     verdict: Resultado de la comparación
     verdict_matches: Los valores coinciden
     verdict_mismatches: Hay diferencias
-    work_unit: Trabajo
     year: Ejercicio
   storage:
     calc_sheets:

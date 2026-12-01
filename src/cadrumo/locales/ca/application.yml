@@ -4799,12 +4799,19 @@ application:
         està disponible ara mateix, així que no s'ha llegit l'extracte. Torna-ho a
         provar quan estigui disponible.
   reconciliation_export:
-    actor: Responsable
     advisory: Avís
-    advisory_code: Codi d'avís
     advisory_count: Avisos
-    calculation_revision: Càlcul desat
-    context: Context
+    advisory_extraction_profile_provisional: 'El disseny d''aquest document encara
+      no està confirmat amb un document real de l''AEAT: comprova els valors llegits
+      amb el document imprès.'
+    advisory_identity_anchor_unverified: No s'ha pogut comparar una dada que identifica
+      la declaració, perquè el document o el teu perfil no la indica.
+    advisory_other: Part d'aquesta comparació no s'ha pogut comprovar.
+    advisory_totals_not_reconciled: El total presentat no s'ha comparat amb el teu
+      càlcul; el resultat només cobreix a qui i a què correspon el document.
+    casilla: Casella
+    comparison_notice: Comparacions desades entre el teu càlcul i el document de l'AEAT.
+      Un valor buit és desconegut, no zero. Els avisos diuen què no s'ha pogut comprovar.
     date: Data
     difference_count: Diferències
     difference_kind: Tipus de diferència
@@ -4812,28 +4819,33 @@ application:
     difference_kind_header_field: Identitat del justificant
     difference_kind_total: Total presentat
     difference_reason: Motiu de la diferència
+    evidence_document: Document comparat
     evidence_kind: Tipus d'evidència
     evidence_kind_declaration: Declaració presentada
     evidence_kind_justificante: Justificant
-    evidence_reference: Referència d'evidència
     evidence_value: Valor de l'evidència
     field: Camp o casella
-    legal_refs: Referències legals
     modelo: Model
     period: Període
+    reason_casilla_extra_in_filed: El document mostra aquesta casella; el teu càlcul
+      no hi té valor.
+    reason_casilla_missing_in_filed: El teu càlcul té un valor en aquesta casella;
+      el document no la mostra.
+    reason_casilla_value_mismatch: La casella té un altre import al document.
+    reason_ejercicio_mismatch: El document és d'un altre exercici.
+    reason_modelo_mismatch: El document és d'un altre model.
+    reason_other: El valor desat i el del document no coincideixen.
+    reason_period_mismatch: El document és d'un altre període.
+    reason_tax_id_mismatch: El document és d'un altre contribuent.
+    reason_total_devolver_mismatch: L'import a retornar no coincideix amb el teu càlcul.
+    reason_total_ingresar_mismatch: L'import a ingressar no coincideix amb el teu
+      càlcul.
     record: Reconciliació
-    record_identity: Identitat completa del registre
-    registry_revision: Revisió normativa desada
-    saved_comparison_notice: Les comparacions desades conserven els valors i les referències
-      originals. Un valor buit és desconegut. Els avisos delimiten què s'ha comprovat;
-      una referència no demostra que es conservin els bytes del document.
     saved_value: Valor del càlcul desat
-    source_refs: Fonts oficials
     title: Reconciliacions desades
     verdict: Resultat de la comparació
     verdict_matches: Els valors coincideixen
     verdict_mismatches: Hi ha diferències
-    work_unit: Treball
     year: Exercici
   storage:
     calc_sheets:

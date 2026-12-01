@@ -78,29 +78,57 @@ def test_empty_history_is_an_exportable_empty_review() -> None:
             profile_id=RECONCILIATION_PROFILE_FIXTURE, reconciliation_count=0, reconciliations=()
         )
     )
-    assert len(plan.value_cells) == 34
+    assert len(plan.value_cells) == 18
     assert plan.formula_cells == ()
 
 
-def test_human_review_leads_with_localized_facts_and_keeps_full_identity_in_references() -> None:
+def test_human_review_names_comparisons_and_differences_in_words_without_identifiers() -> None:
     projection = reconciliation_projection_fixture()
     plan = build_modelo_reconciliation_export_plan(
         projection,
         publication_id=UUID(int=1),
         exported_at=datetime(2026, 10, 7, tzinfo=UTC),
-        label=ReconciliationWorkbookLabels(OutputLanguage.EN),
+        label=ReconciliationWorkbookLabels(OutputLanguage.ES),
     )
     cells = {(cell.address.tab, cell.address.a1): cell.value for cell in plan.value_cells}
-    assert cells[TabName.FORM, "A2"] == "Reconciliation R-aaaaaaaa"
+    record = cells[TabName.FORM, "A2"]
+    assert record == "2026-03-10 12:00 UTC"
     assert cells[TabName.FORM, "B2"] == "2026-03-10 12:00 UTC"
-    assert cells[TabName.FORM, "F2"] == "Differences found"
-    assert cells[TabName.FORM, "G2"] == "Filing receipt"
-    assert cells[TabName.DETALLE, "A2"] == "R-aaaaaaaa"
-    assert cells[TabName.DETALLE, "B2"] == "Filed total"
-    assert cells[TabName.DETALLE, "C2"] == "total_ingresar"
-    assert cells[TabName.PROVENANCE, "B2"] == projection.reconciliations[0].event_id
-    assert cells[TabName.PROVENANCE, "I2"] == projection.reconciliations[0].work_unit_id
-    assert all(len(str(cell.value)) < 64 for cell in plan.value_cells if cell.address.tab is TabName.FORM)
+    assert cells[TabName.FORM, "F2"] == "Hay diferencias"
+    assert cells[TabName.FORM, "G2"] == "Justificante"
+    assert cells[TabName.FORM, "H2"] == "receipt.pdf"
+    assert cells[TabName.DETALLE, "A2"] == record
+    assert cells[TabName.DETALLE, "B2"] == "Total presentado"
+    assert cells[TabName.DETALLE, "C2"] == "Importe a ingresar"
+    assert cells[TabName.DETALLE, "F2"] == "El importe a ingresar no coincide con tu cálculo."
+    assert cells[TabName.EVIDENCIA, "B2"] == (
+        "El total presentado no se comparó con tu cálculo; "
+        "el resultado solo cubre a quién y a qué corresponde el documento."
+    )
+    assert TabName.PROVENANCE not in plan.tabs
+    entry = projection.reconciliations[0]
+    visible = " ".join(str(cell.value) for cell in plan.value_cells)
+    for hidden in (entry.event_id[:8], entry.work_unit_id[:8], entry.actor, "synthetic", "saved-law", "saved-source"):
+        assert hidden not in visible
+    for token in ("mismatches", "justificante", "total_ingresar_mismatch", "totals_not_reconciled", "missing_evidence"):
+        assert token not in visible
     widths = {width.column: width.width for width in plan.column_widths if width.tab is TabName.FORM}
-    assert widths[3] < widths[1]
-    assert len(widths) == 9
+    assert len(widths) == 10
+
+
+def test_a_casilla_difference_is_named_by_its_number_and_an_unknown_reason_still_reads_as_words() -> None:
+    projection = reconciliation_projection_fixture()
+    entry = projection.reconciliations[0]
+    casilla = entry.diffs[0].model_copy(
+        update={"diff_kind": ModeloReconciliationDiffKind.CASILLA, "field_name": "27", "kind": "future_token"}
+    )
+    projection = projection.model_copy(update={"reconciliations": (entry.model_copy(update={"diffs": (casilla,)}),)})
+    plan = build_modelo_reconciliation_export_plan(
+        projection,
+        publication_id=UUID(int=1),
+        exported_at=datetime(2026, 10, 7, tzinfo=UTC),
+        label=ReconciliationWorkbookLabels(OutputLanguage.ES),
+    )
+    cells = {(cell.address.tab, cell.address.a1): cell.value for cell in plan.value_cells}
+    assert cells[TabName.DETALLE, "C2"] == "Casilla 27"
+    assert cells[TabName.DETALLE, "F2"] == "El valor guardado y el del documento no coinciden."
