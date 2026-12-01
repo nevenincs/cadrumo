@@ -164,6 +164,10 @@ export type PublicHomeAgendaEntry = {
   period_words: string;
   words_language: OutputLanguage;
   filing_status_words: string | null;
+  modelo_words: string | null;
+  due_words: string | null;
+  state_words: string | null;
+  work_unit_id: string | null;
   filing_status: OverviewFilingStatus;
 };
 
@@ -180,6 +184,7 @@ export type PublicHomeDeclarationResume = {
   revision_id: string | null;
   state_words: string | null;
   period_words: string | null;
+  modelo_words: string | null;
   words_language: OutputLanguage | null;
 };
 
@@ -206,6 +211,8 @@ export type PublicHomeNextAction = {
   action_words: string | null;
   reason_words: string | null;
   period_words: string | null;
+  modelo_words: string | null;
+  work_unit_id: string | null;
   words_language: OutputLanguage | null;
 };
 
