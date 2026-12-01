@@ -417,7 +417,9 @@ def _limit_reached_notice(reached_count: int, *, limit: int | None) -> Notice | 
         severity=NoticeSeverity.WARNING,
         code="live.filed.limit_reached",
         message=tr(
-            "cli.app.live.filed.limit_reached_factual",
+            "cli.app.live.filed.limit_reached_factual.one"
+            if reached_count == 1
+            else "cli.app.live.filed.limit_reached_factual.other",
             limit=limit,
             reached=reached_count,
         ),
@@ -449,7 +451,9 @@ def filed_pull_all_notices(run: FiledHistoryOnboardingRun, *, limit: int | None 
                 severity=NoticeSeverity.WARNING,
                 code="live.filed.pull_all.pairs_refused",
                 message=tr(
-                    "cli.app.live.filed.pull_all_pairs_refused_factual",
+                    "cli.app.live.filed.pull_all_pairs_refused_factual.one"
+                    if len(refused) == 1
+                    else "cli.app.live.filed.pull_all_pairs_refused_factual.other",
                     count=len(refused),
                     pairs=", ".join(f"{pair.modelo}/{pair.ejercicio}" for pair in refused),
                 ),
@@ -748,7 +752,9 @@ def _skipped_casilla_notice(skipped: Sequence[FiledCasillaSkipRow]) -> Notice | 
         severity=NoticeSeverity.INFO,
         code="live.filed.pull.casillas_not_enrolled",
         message=tr(
-            "cli.app.live.filed.casillas_not_enrolled",
+            "cli.app.live.filed.casillas_not_enrolled.one"
+            if len(skipped) == 1
+            else "cli.app.live.filed.casillas_not_enrolled.other",
             count=len(skipped),
             affected=affected,
         ),

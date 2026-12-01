@@ -7215,20 +7215,31 @@ live:
         de fichero presentado. El PDF de la declaración, si AEAT lo proporcionó, sigue
         siendo la única vía de extracción. Motivo del analizador: {reason}'
     pull_all:
-      denominator_note_profile: Medido sobre {expected} par(es) que esperan los datos
-        declarados por el propio contribuyente. Otros {offered_only} par(es) proceden
-        solo de la lista de opciones que ofrece la AEAT y no sustentan ninguna afirmación
-        de cobertura.
-      denominator_note_register_only: 'Sin denominador propio del contribuyente: los
-        {offered_only} pares recorridos proceden de la lista de opciones que ofrece
-        la AEAT, cuya vinculación a este NIF no está confirmada. Esta ejecución no
-        mide nada.'
-      expected_but_not_found: 'Tu perfil declarado espera una declaración en {count}
-        par(es) modelo/ejercicio para los que el registro de la AEAT no devolvió ninguna:
-        {pairs}. Comprueba si llegaron a presentarse.'
-      recapture_divergence: 'Volver a capturar el modelo {modelo} {period} {ejercicio}
-        cambió {count} valor(es) de casilla observados anteriormente: {casillas}.
-        La AEAT puede tener una declaración rectificada.'
+      denominator_note_profile: 'Pares que esperan los datos declarados por el propio
+        contribuyente, sobre los que se mide: {expected}. Pares que proceden solo
+        de la lista de opciones que ofrece la AEAT y no sustentan ninguna afirmación
+        de cobertura: {offered_only}.'
+      denominator_note_register_only:
+        one: 'Sin denominador propio del contribuyente: {offered_only} par recorrido
+          procede de la lista de opciones que ofrece la AEAT, cuya vinculación a este
+          NIF no está confirmada. Esta ejecución no mide nada.'
+        other: 'Sin denominador propio del contribuyente: los {offered_only} pares
+          recorridos proceden de la lista de opciones que ofrece la AEAT, cuya vinculación
+          a este NIF no está confirmada. Esta ejecución no mide nada.'
+      expected_but_not_found:
+        one: 'Tu perfil declarado espera una declaración en {count} par modelo/ejercicio
+          para el que el registro de la AEAT no devolvió ninguna: {pairs}. Comprueba
+          si llegó a presentarse.'
+        other: 'Tu perfil declarado espera una declaración en {count} pares modelo/ejercicio
+          para los que el registro de la AEAT no devolvió ninguna: {pairs}. Comprueba
+          si llegaron a presentarse.'
+      recapture_divergence:
+        one: 'Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count}
+          valor de casilla observado anteriormente: {casillas}. La AEAT puede tener
+          una declaración rectificada.'
+        other: 'Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count}
+          valores de casilla observados anteriormente: {casillas}. La AEAT puede tener
+          una declaración rectificada.'
 llm:
   evidence:
     consent:

@@ -942,9 +942,13 @@ cli:
         list_help: List persisted Modelo 100 borrador snapshots
         modelo_100_help: Modelo 100 borrador snapshot commands
         snapshot_id_help: Snapshot id (or unambiguous prefix)
-        snapshot_schema_outdated: '%{count} stored borrador snapshot(s) in this profile
-          were saved in an older format that Cadrumo no longer reads. Importing the
-          document again creates a current snapshot.'
+        snapshot_schema_outdated:
+          one: '%{count} stored borrador snapshot in this profile was saved in an
+            older format that Cadrumo no longer reads. Importing the document again
+            creates a current snapshot.'
+          other: '%{count} stored borrador snapshots in this profile were saved in
+            an older format that Cadrumo no longer reads. Importing the document again
+            creates a current snapshot.'
         state_help: 'Snapshot state filter: `active`, `superseded`, `discarded`, or
           `all`'
         view_help: Show one Modelo 100 borrador snapshot
@@ -958,9 +962,13 @@ cli:
         snapshot_id_help: Snapshot id (or unambiguous prefix)
         view_help: Show an expediente snapshot
       filed:
-        casillas_not_enrolled: '{count} casilla(s) in the captured filings hold values
-          that are not amounts, so they were not enrolled as calculation evidence:
-          {affected}. Everything numeric in those filings was enrolled normally.'
+        casillas_not_enrolled:
+          one: '{count} casilla in the captured filings holds a value that is not
+            an amount, so it was not enrolled as calculation evidence: {affected}.
+            Everything numeric in those filings was enrolled normally.'
+          other: '{count} casillas in the captured filings hold values that are not
+            amounts, so they were not enrolled as calculation evidence: {affected}.
+            Everything numeric in those filings was enrolled normally.'
         discover_help: Show which modelo and ejercicio pairs a history pull would
           walk.
         discover_no_profile_denominator: 'This report carries no taxpayer-specific
@@ -971,18 +979,24 @@ cli:
           confirmed filing history for this NIF. Whether that list is scoped to the
           authenticated NIF is unconfirmed, so it only widens the walk: a pair absent
           from it is no proof that nothing was submitted.'
-        limit_reached_factual: The sweep stopped at the --limit of {limit} after reaching
-          {reached} declaration(s); pairs beyond that point were not walked. A missing
-          pair is not evidence that nothing was submitted.
+        limit_reached_factual:
+          one: The sweep stopped at the --limit of {limit} after reaching {reached}
+            declaration; pairs beyond that point were not walked. A missing pair is
+            not evidence that nothing was submitted.
+          other: The sweep stopped at the --limit of {limit} after reaching {reached}
+            declarations; pairs beyond that point were not walked. A missing pair
+            is not evidence that nothing was submitted.
         list_help: List rows of declarations submitted to AEAT without downloading
           files
         pull_all_help: Pull this taxpayer's history of declarations submitted to AEAT
           in one sweep and report what it found.
         pull_all_limit_help: Maximum number of modelo and ejercicio pairs to walk
           in this sweep.
-        pull_all_pairs_refused_factual: '{count} modelo/ejercicio pair(s) could not
-          be read and were NOT reported as empty: {pairs}. A refusal is not evidence
-          that nothing was submitted.'
+        pull_all_pairs_refused_factual:
+          one: '{count} modelo/ejercicio pair could not be read and was NOT reported
+            as empty: {pairs}. A refusal is not evidence that nothing was submitted.'
+          other: '{count} modelo/ejercicio pairs could not be read and were NOT reported
+            as empty: {pairs}. A refusal is not evidence that nothing was submitted.'
         pull_dry_run_help: Report what a bulk pull would capture without writing anything.
           Bulk mode only.
         pull_dry_run_single_mode_error: --dry-run is only valid for a bulk pull with

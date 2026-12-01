@@ -220,7 +220,16 @@ def _refused_lines(refused: tuple[Borrador100RefusedSnapshotSummary, ...]) -> li
 
 def _outdated_lines(count: int) -> list[str]:
     """Tell the operator, when there are any, that stored rows of an older storage schema cannot be read."""
-    return [tr("cli.app.live.borrador.snapshot_schema_outdated", count=count)] if count else []
+    if not count:
+        return []
+    return [
+        tr(
+            "cli.app.live.borrador.snapshot_schema_outdated.one"
+            if count == 1
+            else "cli.app.live.borrador.snapshot_schema_outdated.other",
+            count=count,
+        )
+    ]
 
 
 def _borrador_row(snapshot: Borrador100SnapshotSummary) -> _BorradorRow:

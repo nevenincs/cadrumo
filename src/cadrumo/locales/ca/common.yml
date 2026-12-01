@@ -7202,20 +7202,31 @@ live:
         disseny del fitxer presentat. El PDF de la declaració, si l''AEAT el va proporcionar,
         continua sent l''única via d''extracció. Motiu de l''analitzador: {reason}'
     pull_all:
-      denominator_note_profile: Mesurat sobre {expected} parell(s) que esperen les
-        dades declarades pel mateix contribuent. Uns altres {offered_only} parell(s)
-        provenen només de la llista d'opcions que ofereix l'AEAT i no sustenten cap
-        afirmació de cobertura.
-      denominator_note_register_only: 'Sense denominador propi del contribuent: els
-        {offered_only} parells recorreguts provenen de la llista d''opcions que ofereix
-        l''AEAT, la vinculació de la qual a aquest NIF no està confirmada. Aquesta
-        execució no mesura res.'
-      expected_but_not_found: 'El teu perfil declarat espera una declaració en {count}
-        parell(s) model/exercici per als quals el registre de l''AEAT no en va retornar
-        cap: {pairs}. Comprova si es van arribar a presentar.'
-      recapture_divergence: 'Tornar a capturar el model {modelo} {period} {ejercicio}
-        ha canviat {count} valor(s) de casella observats anteriorment: {casillas}.
-        L''AEAT pot tenir una declaració rectificada.'
+      denominator_note_profile: 'Parells que esperen les dades declarades pel mateix
+        contribuent, sobre els quals es mesura: {expected}. Parells que provenen només
+        de la llista d''opcions que ofereix l''AEAT i no sustenten cap afirmació de
+        cobertura: {offered_only}.'
+      denominator_note_register_only:
+        one: 'Sense denominador propi del contribuent: {offered_only} parell recorregut
+          prové de la llista d''opcions que ofereix l''AEAT, la vinculació de la qual
+          a aquest NIF no està confirmada. Aquesta execució no mesura res.'
+        other: 'Sense denominador propi del contribuent: els {offered_only} parells
+          recorreguts provenen de la llista d''opcions que ofereix l''AEAT, la vinculació
+          de la qual a aquest NIF no està confirmada. Aquesta execució no mesura res.'
+      expected_but_not_found:
+        one: 'El teu perfil declarat espera una declaració en {count} parell model/exercici
+          per al qual el registre de l''AEAT no en va retornar cap: {pairs}. Comprova
+          si es va arribar a presentar.'
+        other: 'El teu perfil declarat espera una declaració en {count} parells model/exercici
+          per als quals el registre de l''AEAT no en va retornar cap: {pairs}. Comprova
+          si es van arribar a presentar.'
+      recapture_divergence:
+        one: 'Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat
+          {count} valor de casella observat anteriorment: {casillas}. L''AEAT pot
+          tenir una declaració rectificada.'
+        other: 'Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat
+          {count} valors de casella observats anteriorment: {casillas}. L''AEAT pot
+          tenir una declaració rectificada.'
 llm:
   evidence:
     consent:

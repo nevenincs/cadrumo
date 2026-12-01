@@ -1005,9 +1005,13 @@ cli:
         list_help: Listar snapshots persistidos del borrador del modelo 100
         modelo_100_help: Comandos de snapshots del borrador del modelo 100
         snapshot_id_help: Id del snapshot (o prefijo no ambiguo)
-        snapshot_schema_outdated: Hay %{count} captura(s) de borrador guardada(s)
-          en este perfil con un formato anterior que Cadrumo ya no lee. Si importas
-          de nuevo el documento, se crea una captura actual.
+        snapshot_schema_outdated:
+          one: Hay %{count} captura de borrador guardada en este perfil con un formato
+            anterior que Cadrumo ya no lee. Si importas de nuevo el documento, se
+            crea una captura actual.
+          other: Hay %{count} capturas de borrador guardadas en este perfil con un
+            formato anterior que Cadrumo ya no lee. Si importas de nuevo el documento,
+            se crea una captura actual.
         state_help: 'Filtro de estado del snapshot: `active`, `superseded`, `discarded`
           o `all`'
         view_help: Mostrar un snapshot del borrador del modelo 100
@@ -1021,10 +1025,13 @@ cli:
         snapshot_id_help: Id del snapshot (o prefijo no ambiguo)
         view_help: Muestra un snapshot de expedientes
       filed:
-        casillas_not_enrolled: '{count} casilla(s) de las declaraciones capturadas
-          contienen valores que no son importes, por lo que no se incorporaron como
-          evidencia de cálculo: {affected}. Todo lo numérico de esas declaraciones
-          se incorporó con normalidad.'
+        casillas_not_enrolled:
+          one: '{count} casilla de las declaraciones capturadas contiene un valor
+            que no es un importe, por lo que no se incorporó como evidencia de cálculo:
+            {affected}. Todo lo numérico de esas declaraciones se incorporó con normalidad.'
+          other: '{count} casillas de las declaraciones capturadas contienen valores
+            que no son importes, por lo que no se incorporaron como evidencia de cálculo:
+            {affected}. Todo lo numérico de esas declaraciones se incorporó con normalidad.'
         discover_help: Mostrar qué pares de modelo y ejercicio recorrería una descarga
           del historial.
         discover_no_profile_denominator: 'Este informe no contiene ningún denominador
@@ -1036,18 +1043,24 @@ cli:
           es un historial de presentaciones confirmado para este NIF. No está confirmado
           si esa lista se limita al NIF autenticado, por lo que solo amplía el recorrido:
           un par ausente de ella no prueba que no se presentara nada.'
-        limit_reached_factual: El barrido se detuvo en el --limit de {limit} tras
-          alcanzar {reached} declaración(es); no se recorrieron los pares posteriores.
-          La ausencia de un par no demuestra que no se presentara nada.
+        limit_reached_factual:
+          one: El barrido se detuvo en el --limit de {limit} tras alcanzar {reached}
+            declaración; no se recorrieron los pares posteriores. La ausencia de un
+            par no demuestra que no se presentara nada.
+          other: El barrido se detuvo en el --limit de {limit} tras alcanzar {reached}
+            declaraciones; no se recorrieron los pares posteriores. La ausencia de
+            un par no demuestra que no se presentara nada.
         list_help: Lista las filas de declaraciones presentadas en la AEAT sin descargar
           ficheros
         pull_all_help: Descarga en una sola pasada el historial de declaraciones presentadas
           en la AEAT y detalla lo encontrado.
         pull_all_limit_help: Número máximo de pares de modelo y ejercicio que se recorrerán
           en esta pasada.
-        pull_all_pairs_refused_factual: 'No se pudieron leer {count} par(es) modelo/ejercicio
-          y NO se declararon vacíos: {pairs}. Un rechazo no demuestra que no se presentara
-          nada.'
+        pull_all_pairs_refused_factual:
+          one: 'No se pudo leer {count} par modelo/ejercicio y NO se declaró vacío:
+            {pairs}. Un rechazo no demuestra que no se presentara nada.'
+          other: 'No se pudieron leer {count} pares modelo/ejercicio y NO se declararon
+            vacíos: {pairs}. Un rechazo no demuestra que no se presentara nada.'
         pull_dry_run_help: Muestra lo que capturaría esta descarga masiva sin escribir
           nada. Solo en modo masivo.
         pull_dry_run_single_mode_error: --dry-run solo es valido para una descarga

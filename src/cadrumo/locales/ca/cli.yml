@@ -1002,9 +1002,13 @@ cli:
         list_help: Llistar snapshots persistits de l'esborrany del model 100
         modelo_100_help: Ordres de snapshots de l'esborrany del model 100
         snapshot_id_help: Id del snapshot (o prefix no ambigu)
-        snapshot_schema_outdated: Hi ha %{count} captura(es) d'esborrany desada(es)
-          en aquest perfil amb un format anterior que Cadrumo ja no llegeix. Si tornes
-          a importar el document, es crea una captura actual.
+        snapshot_schema_outdated:
+          one: Hi ha %{count} captura d'esborrany desada en aquest perfil amb un format
+            anterior que Cadrumo ja no llegeix. Si tornes a importar el document,
+            es crea una captura actual.
+          other: Hi ha %{count} captures d'esborrany desades en aquest perfil amb
+            un format anterior que Cadrumo ja no llegeix. Si tornes a importar el
+            document, es crea una captura actual.
         state_help: 'Filtre d''estat del snapshot: `active`, `superseded`, `discarded`
           o `all`'
         view_help: Mostrar un snapshot de l'esborrany del model 100
@@ -1018,10 +1022,15 @@ cli:
         snapshot_id_help: Id del snapshot (o prefix no ambigu)
         view_help: Mostra un snapshot d'expedients
       filed:
-        casillas_not_enrolled: '{count} casella/es de les declaracions capturades
-          contenen valors que no són imports, per la qual cosa no es van incorporar
-          com a evidència de càlcul: {affected}. Tot el numèric d''aquestes declaracions
-          es va incorporar amb normalitat.'
+        casillas_not_enrolled:
+          one: '{count} casella de les declaracions capturades conté un valor que
+            no és un import, per la qual cosa no es va incorporar com a evidència
+            de càlcul: {affected}. Tot el numèric d''aquestes declaracions es va incorporar
+            amb normalitat.'
+          other: '{count} caselles de les declaracions capturades contenen valors
+            que no són imports, per la qual cosa no es van incorporar com a evidència
+            de càlcul: {affected}. Tot el numèric d''aquestes declaracions es va incorporar
+            amb normalitat.'
         discover_help: Mostrar quins parells de model i exercici recorreria una descàrrega
           de l'historial.
         discover_no_profile_denominator: 'Aquest informe no conté cap denominador
@@ -1034,18 +1043,25 @@ cli:
           confirmat si aquesta llista es limita al NIF autenticat, per la qual cosa
           només amplia el recorregut: un parell absent no prova que no es presentés
           res.'
-        limit_reached_factual: L'exploració s'ha aturat al --limit de {limit} després
-          d'arribar a {reached} declaració(ns); els parells posteriors no s'han recorregut.
-          L'absència d'un parell no demostra que no s'hagi presentat res.
+        limit_reached_factual:
+          one: L'exploració s'ha aturat al --limit de {limit} després d'arribar a
+            {reached} declaració; els parells posteriors no s'han recorregut. L'absència
+            d'un parell no demostra que no s'hagi presentat res.
+          other: L'exploració s'ha aturat al --limit de {limit} després d'arribar
+            a {reached} declaracions; els parells posteriors no s'han recorregut.
+            L'absència d'un parell no demostra que no s'hagi presentat res.
         list_help: Llista les files de declaracions presentades a l'AEAT sense descarregar
           fitxers
         pull_all_help: Descarrega en una sola passada l'historial de declaracions
           presentades a l'AEAT i detalla el que ha trobat.
         pull_all_limit_help: Nombre màxim de parells de model i exercici que es recorreran
           en aquesta passada.
-        pull_all_pairs_refused_factual: 'No s''han pogut llegir {count} parell(s)
-          model/exercici i NO s''han declarat buits: {pairs}. Un rebuig no demostra
-          que no s''hagi presentat res.'
+        pull_all_pairs_refused_factual:
+          one: 'No s''ha pogut llegir {count} parell model/exercici i NO s''ha declarat
+            buit: {pairs}. Un rebuig no demostra que no s''hagi presentat res.'
+          other: 'No s''han pogut llegir {count} parells model/exercici i NO s''han
+            declarat buits: {pairs}. Un rebuig no demostra que no s''hagi presentat
+            res.'
         pull_dry_run_help: Mostra que capturaria aquesta descarrega massiva sense
           escriure res. Nomes en mode massiu.
         pull_dry_run_single_mode_error: --dry-run només és vàlid per a una baixada
