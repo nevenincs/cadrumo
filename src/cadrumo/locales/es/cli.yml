@@ -134,13 +134,19 @@ cli:
         batch_items_refused_message: Se rechazaron algunos documentos. El resto de
           documentos de la ejecución se completaron igualmente; las filas rechazadas
           indican qué se encontró.
-        batch_label_reading_degraded_message: '{count} borrador(es) almacenado(s)
-          se leyeron solo a partir de las etiquetas del documento, porque el lector
-          automático no se ejecutó. Los campos que habría rellenado están vacíos en
-          esos borradores porque aún no se han leído, no porque los documentos no
-          los tengan; cada fila indica el motivo. Al confirmar un documento se vuelve
-          a leer, así que esos campos se rellenan entonces si el motivo ya se ha resuelto,
-          o puedes rellenarlos tú.'
+        batch_label_reading_degraded_message:
+          one: '{count} borrador almacenado se leyó solo a partir de las etiquetas
+            del documento, porque el lector automático no se ejecutó. Los campos que
+            habría rellenado están vacíos en ese borrador porque aún no se han leído,
+            no porque el documento no los tenga; la fila indica el motivo. Al confirmar
+            un documento se vuelve a leer, así que esos campos se rellenan entonces
+            si el motivo ya se ha resuelto, o puedes rellenarlos tú.'
+          other: '{count} borradores almacenados se leyeron solo a partir de las etiquetas
+            del documento, porque el lector automático no se ejecutó. Los campos que
+            habría rellenado están vacíos en esos borradores porque aún no se han
+            leído, no porque los documentos no los tengan; cada fila indica el motivo.
+            Al confirmar un documento se vuelve a leer, así que esos campos se rellenan
+            entonces si el motivo ya se ha resuelto, o puedes rellenarlos tú.'
         batch_paused_local_ai_unavailable: El modelo que elegiste no ha podido leer
           los documentos en pausa. Comprueba que esté disponible.
         batch_pending_review_message: Algunos borradores contienen una incidencia
@@ -296,10 +302,15 @@ cli:
         invoice_number_help: Número de factura del proveedor
         iva_amount_help: Importe de IVA de la factura
         iva_rate_help: Tipo de IVA aplicado como porcentaje, por ejemplo 21
-        label_reading_headroom_refused: 'El lector automático no se ejecutó porque
-          este equipo no tiene memoria libre suficiente para él. Los {count} campo(s)
-          que las etiquetas no cubrían aún no se han leído y siguen vacíos: {fields}.
-          El documento se leyó solo a partir de sus etiquetas; rellena tú esos campos.'
+        label_reading_headroom_refused:
+          one: 'El lector automático no se ejecutó porque este equipo no tiene memoria
+            libre suficiente para él. {count} campo que las etiquetas no cubrían aún
+            no se ha leído y sigue vacío: {fields}. El documento se leyó solo a partir
+            de sus etiquetas; rellena tú ese campo.'
+          other: 'El lector automático no se ejecutó porque este equipo no tiene memoria
+            libre suficiente para él. Los {count} campos que las etiquetas no cubrían
+            aún no se han leído y siguen vacíos: {fields}. El documento se leyó solo
+            a partir de sus etiquetas; rellena tú esos campos.'
         list_help: Lista los justificantes de facturas de compra registrados
         notes_help: Notas internas sobre el justificante
         page_help: Dibuja una página de un documento guardado como imagen PNG y la
@@ -917,7 +928,9 @@ cli:
         add_help: Añade una regla de clasificación que clasifica automáticamente las
           transacciones coincidentes.
         apply_dry_run_help: Muestra qué se clasificaría sin persistir cambios.
-        apply_dry_run_summary: 'simulacro: %{count} transacción(es) se clasificarían'
+        apply_dry_run_summary:
+          one: 'simulacro: %{count} transacción se clasificaría'
+          other: 'simulacro: %{count} transacciones se clasificarían'
         apply_help: Aplica las reglas de clasificación almacenadas a las transacciones
           ACTIVE sin clasificar.
         apply_reaffirm_help: También reclasifica transacciones que ya se clasificaron
@@ -3726,9 +3739,12 @@ cli:
         que toquen los movimientos, además de cualquier vínculo de factura en el que
         el catálogo de facturas y el de movimientos no coincidan. Solo local; nunca
         contacta con la AEAT.
-      link_inconsistency_notice: '{link_count} vínculo(s) de factura no coinciden
-        entre el catálogo de facturas y el de transacciones; la asociación de factura
-        afectada no es fiable.'
+      link_inconsistency_notice:
+        one: '{link_count} vínculo de factura no coincide entre el catálogo de facturas
+          y el de transacciones; la asociación de factura afectada no es fiable.'
+        other: '{link_count} vínculos de factura no coinciden entre el catálogo de
+          facturas y el de transacciones; la asociación de factura afectada no es
+          fiable.'
       period_help: 'Periodo de declaración opcional como código de periodo AEAT: 1T-4T
         (trimestres), 0A (anual), 01-12 (meses). Combínalo con --year para coincidir
         con aeat app ledger status.'
@@ -3972,8 +3988,11 @@ cli:
     import:
       account_help: Cuenta bancaria propia a la que pertenece el extracto (su id,
         p. ej. acc-01). Se rechaza un extracto que indique otra cuenta.
-      all_rows_skipped: 'No se importó ningún apunte nuevo: las {skipped} fila(s)
-        analizadas ya existen en tus registros (ids de movimiento duplicados).'
+      all_rows_skipped:
+        one: 'No se importó ningún apunte nuevo: {skipped} fila analizada ya existe
+          en tus registros (id de movimiento duplicado).'
+        other: 'No se importó ningún apunte nuevo: las {skipped} filas analizadas
+          ya existen en tus registros (ids de movimiento duplicados).'
       dry_run_help: Ejecutar la importación en modo de prueba (sin guardar)
       dry_run_preview: 'Modo de prueba: no se guardó ninguna fila. Los recuentos anteriores
         son una vista previa de lo que una importación real añadiría y omitiría.'
@@ -3991,10 +4010,13 @@ cli:
       file_refused_statement_account_missing: 'Extracto rechazado y omitido: {file}
         no indica ninguna cuenta válida que registrar como tuya.'
       help: Importar extractos bancarios u otros ficheros contables a tus registros
-      likely_duplicates: '{count} fila(s) importada(s) coinciden en fecha e importe
-        con otro movimiento ya presente en tus registros o anterior en este fichero,
-        así que pueden ser el mismo movimiento registrado dos veces. Estas filas requieren
-        revisión.'
+      likely_duplicates:
+        one: '{count} fila importada coincide en fecha e importe con otro movimiento
+          ya presente en tus registros o anterior en este fichero, así que puede ser
+          el mismo movimiento registrado dos veces. Esta fila requiere revisión.'
+        other: '{count} filas importadas coinciden en fecha e importe con otro movimiento
+          ya presente en tus registros o anterior en este fichero, así que pueden
+          ser el mismo movimiento registrado dos veces. Estas filas requieren revisión.'
       no_rows_imported: 'No se importó ninguna entrada: el archivo se analizó pero
         no contenía filas de datos. Un CSV bancario debe tener una fila de cabecera
         con una columna de fecha, importe y descripción seguida de al menos una fila

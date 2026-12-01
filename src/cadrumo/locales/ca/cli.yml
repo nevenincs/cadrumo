@@ -132,13 +132,19 @@ cli:
         batch_items_refused_message: S'han rebutjat alguns documents. La resta de
           documents de l'execució s'han completat igualment; les files rebutjades
           indiquen què s'ha trobat.
-        batch_label_reading_degraded_message: '{count} esborranys desats s''han llegit
-          només a partir de les etiquetes dels documents, perquè el lector automàtic
-          no s''ha executat. Els camps que hauria emplenat són buits en aquests esborranys
-          perquè encara no s''han llegit, no perquè els documents no els tinguin;
-          cada fila indica el motiu. En confirmar un document es torna a llegir, de
-          manera que aquests camps s''emplenen llavors si el motiu ja s''ha resolt,
-          o pots emplenar-los tu.'
+        batch_label_reading_degraded_message:
+          one: '{count} esborrany desat s''ha llegit només a partir de les etiquetes
+            del document, perquè el lector automàtic no s''ha executat. Els camps
+            que hauria emplenat són buits en aquest esborrany perquè encara no s''han
+            llegit, no perquè el document no els tingui; la fila indica el motiu.
+            En confirmar un document es torna a llegir, de manera que aquests camps
+            s''emplenen llavors si el motiu ja s''ha resolt, o pots emplenar-los tu.'
+          other: '{count} esborranys desats s''han llegit només a partir de les etiquetes
+            dels documents, perquè el lector automàtic no s''ha executat. Els camps
+            que hauria emplenat són buits en aquests esborranys perquè encara no s''han
+            llegit, no perquè els documents no els tinguin; cada fila indica el motiu.
+            En confirmar un document es torna a llegir, de manera que aquests camps
+            s''emplenen llavors si el motiu ja s''ha resolt, o pots emplenar-los tu.'
         batch_paused_local_ai_unavailable: El model que has triat no ha pogut llegir
           els documents en pausa. Comprova que estigui disponible.
         batch_pending_review_message: Alguns esborranys contenen una incidència que
@@ -293,10 +299,15 @@ cli:
         invoice_number_help: Número de factura del proveïdor
         iva_amount_help: Import d'IVA de la factura
         iva_rate_help: Tipus d'IVA aplicat com a percentatge, per exemple 21
-        label_reading_headroom_refused: 'El lector automàtic no s''ha executat perquè
-          aquest equip no té prou memòria lliure. Els {count} camps que les etiquetes
-          no cobrien encara no s''han llegit i queden buits: {fields}. El document
-          s''ha llegit només a partir de les etiquetes; emplena tu aquests camps.'
+        label_reading_headroom_refused:
+          one: 'El lector automàtic no s''ha executat perquè aquest equip no té prou
+            memòria lliure. {count} camp que les etiquetes no cobrien encara no s''ha
+            llegit i queda buit: {fields}. El document s''ha llegit només a partir
+            de les etiquetes; emplena tu aquest camp.'
+          other: 'El lector automàtic no s''ha executat perquè aquest equip no té
+            prou memòria lliure. Els {count} camps que les etiquetes no cobrien encara
+            no s''han llegit i queden buits: {fields}. El document s''ha llegit només
+            a partir de les etiquetes; emplena tu aquests camps.'
         list_help: Llista els justificants de factures de compra registrats
         notes_help: Notes internes sobre el justificant
         page_help: Dibuixa una pàgina d'un document desat com a imatge PNG i l'escriu
@@ -915,7 +926,9 @@ cli:
         add_help: Afegeix una regla de classificació que classifica automàticament
           les transaccions coincidents.
         apply_dry_run_help: Mostra què es classificaria sense persistir canvis.
-        apply_dry_run_summary: 'simulacre: %{count} transacció(ns) es classificarien'
+        apply_dry_run_summary:
+          one: 'simulacre: %{count} transacció es classificaria'
+          other: 'simulacre: %{count} transaccions es classificarien'
         apply_help: Aplica les regles de classificació emmagatzemades a les transaccions
           ACTIVE sense classificar.
         apply_reaffirm_help: També reclassifica transaccions que ja es van classificar
@@ -3699,9 +3712,11 @@ cli:
         que toquin els moviments, a més de qualsevol vincle de factura en què el catàleg
         de factures i el de moviments no coincideixin. Només local; mai contacta amb
         l'AEAT.
-      link_inconsistency_notice: '{link_count} vincle(s) de factura no coincideixen
-        entre el catàleg de factures i el de transaccions; l''associació de factura
-        afectada no és fiable.'
+      link_inconsistency_notice:
+        one: '{link_count} vincle de factura no coincideix entre el catàleg de factures
+          i el de transaccions; l''associació de factura afectada no és fiable.'
+        other: '{link_count} vincles de factura no coincideixen entre el catàleg de
+          factures i el de transaccions; l''associació de factura afectada no és fiable.'
       period_help: 'Període de declaració opcional com a codi de període AEAT: 1T-4T
         (trimestres), 0A (anual), 01-12 (mesos). Combina''l amb --year per coincidir
         amb aeat app ledger status.'
@@ -3948,8 +3963,11 @@ cli:
     import:
       account_help: Compte bancari propi al qual pertany l'extracte (el seu id, p.
         ex. acc-01). Es rebutja un extracte que indiqui un altre compte.
-      all_rows_skipped: 'No s''ha importat cap apunt nou: les {skipped} fila(es) analitzades
-        ja existeixen als teus registres (ids de moviment duplicats).'
+      all_rows_skipped:
+        one: 'No s''ha importat cap apunt nou: {skipped} fila analitzada ja existeix
+          als teus registres (id de moviment duplicat).'
+        other: 'No s''ha importat cap apunt nou: les {skipped} files analitzades ja
+          existeixen als teus registres (ids de moviment duplicats).'
       dry_run_help: Executar la importació en mode de prova (sense desar)
       dry_run_preview: 'Mode de prova: no s''ha desat cap fila. Els recomptes anteriors
         són una vista prèvia del que una importació real afegiria i ometria.'
@@ -3967,10 +3985,14 @@ cli:
       file_refused_statement_account_missing: 'Extracte rebutjat i omès: {file} no
         indica cap compte vàlid per registrar com a teu.'
       help: Importar extractes bancaris o altres fitxers comptables als teus registres
-      likely_duplicates: '{count} fila(es) importada(es) coincideixen en data i import
-        amb un altre moviment ja present als teus registres o anterior en aquest fitxer,
-        així que poden ser el mateix moviment registrat dues vegades. Aquestes files
-        requereixen revisió.'
+      likely_duplicates:
+        one: '{count} fila importada coincideix en data i import amb un altre moviment
+          ja present als teus registres o anterior en aquest fitxer, així que pot
+          ser el mateix moviment registrat dues vegades. Aquesta fila requereix revisió.'
+        other: '{count} files importades coincideixen en data i import amb un altre
+          moviment ja present als teus registres o anterior en aquest fitxer, així
+          que poden ser el mateix moviment registrat dues vegades. Aquestes files
+          requereixen revisió.'
       no_rows_imported: 'No s''ha importat cap entrada: l''arxiu s''ha analitzat però
         no contenia files de dades. Un CSV bancari ha de tenir una fila de capçalera
         amb una columna de data, import i descripció seguida d''almenys una fila de

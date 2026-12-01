@@ -276,7 +276,9 @@ def _link_inconsistency_notices(rows: tuple[LinkInconsistency, ...]) -> list[Not
             severity=NoticeSeverity.WARNING,
             code="ledger.check.link_inconsistency",
             message=tr(
-                "cli.ledger.check.link_inconsistency_notice",
+                "cli.ledger.check.link_inconsistency_notice.one"
+                if len(rows) == 1
+                else "cli.ledger.check.link_inconsistency_notice.other",
                 link_count=len(rows),
             ),
             action=action,

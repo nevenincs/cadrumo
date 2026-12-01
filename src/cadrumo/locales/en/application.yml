@@ -1100,7 +1100,7 @@ application:
     wizard:
       errors:
         build_failed: 'invoice wizard refused: %{detail}'
-        field_errors: 'invoice wizard refused %{field_count} field(s): %{detail}'
+        field_errors: 'invoice wizard refused fields (%{field_count}): %{detail}'
   iva_wallet:
     decision_reason:
       aeat_wallet_uncrosschecked: The latest valid AEAT wallet observation was selected;
@@ -1391,8 +1391,8 @@ application:
         requires purchase evidence or attachment ids.
       evidence_detachment_requires_ids: Detaching a supporting document from your
         records requires at least one attachment id.
-      evidence_detachment_unknown_attachment: The transaction in your records does
-        not carry attachment(s) %{attachment_ids}.
+      evidence_detachment_unknown_attachment: 'The transaction in your records does
+        not carry these attachments: %{attachment_ids}.'
       fx_value_inconsistent: The euro value %{value_in_eur} does not match the %{currency}
         amount converted at rate %{fx_rate}, which gives %{expected_value_in_eur}.
         Correct the euro value or the rate and try again.
@@ -1422,11 +1422,18 @@ application:
           and this confirmation differs on: %{divergent_fields}. Correct or remove
           the stored invoice instead of confirming the same document twice.'
       label_reading:
-        no_model_selected: 'No model is picked to read with, so the %{count} field(s)
-          the labels did not cover stay empty: %{fields}. Pick a model, then read
-          the document again, or fill them in yourself.'
-        reader_unavailable: 'The automatic reader could not run, so the %{count} field(s)
-          the labels did not cover stay empty: %{fields}. Fill them in yourself.'
+        no_model_selected:
+          one: 'No model is picked to read with, so the %{count} field the labels
+            did not cover stays empty: %{fields}. Pick a model, then read the document
+            again, or fill it in yourself.'
+          other: 'No model is picked to read with, so the %{count} fields the labels
+            did not cover stay empty: %{fields}. Pick a model, then read the document
+            again, or fill them in yourself.'
+        reader_unavailable:
+          one: 'The automatic reader could not run, so the %{count} field the labels
+            did not cover stays empty: %{fields}. Fill it in yourself.'
+          other: 'The automatic reader could not run, so the %{count} fields the labels
+            did not cover stay empty: %{fields}. Fill them in yourself.'
       next_step:
         authorise_off_host: Allow this document to be read off this computer
         authorise_off_host_unavailable: Allowing off-host reads is not available here

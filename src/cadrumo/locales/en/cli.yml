@@ -125,12 +125,19 @@ cli:
           and a reviewable draft, one typed result row per document.
         batch_items_refused_message: Some documents were refused. Every other document
           in the run still completed; the refused rows name what was seen.
-        batch_label_reading_degraded_message: '{count} stored draft(s) were read from
-          the document labels only, because the automatic reader did not run. The
-          fields it would have filled are empty in those drafts because they have
-          not been read yet, not because the documents lack them; each row gives the
-          reason. Confirming a document reads it again, so those fields are filled
-          then if the reason has cleared, or you can fill them in yourself.'
+        batch_label_reading_degraded_message:
+          one: '{count} stored draft was read from the document labels only, because
+            the automatic reader did not run. The fields it would have filled are
+            empty in that draft because they have not been read yet, not because the
+            document lacks them; its row gives the reason. Confirming a document reads
+            it again, so those fields are filled then if the reason has cleared, or
+            you can fill them in yourself.'
+          other: '{count} stored drafts were read from the document labels only, because
+            the automatic reader did not run. The fields it would have filled are
+            empty in those drafts because they have not been read yet, not because
+            the documents lack them; each row gives the reason. Confirming a document
+            reads it again, so those fields are filled then if the reason has cleared,
+            or you can fill them in yourself.'
         batch_paused_local_ai_unavailable: The model you picked could not read the
           paused documents. Check that it is available.
         batch_pending_review_message: Some drafts carry an issue you must resolve
@@ -275,10 +282,15 @@ cli:
         invoice_number_help: Supplier invoice number
         iva_amount_help: Invoice IVA amount
         iva_rate_help: Applied IVA rate as a percentage, for example 21
-        label_reading_headroom_refused: 'The automatic reader did not run because
-          this machine does not have enough free memory for it. The {count} field(s)
-          the labels did not cover have not been read yet and stay empty: {fields}.
-          The document was read from its labels only; fill in those fields yourself.'
+        label_reading_headroom_refused:
+          one: 'The automatic reader did not run because this machine does not have
+            enough free memory for it. The {count} field the labels did not cover
+            has not been read yet and stays empty: {fields}. The document was read
+            from its labels only; fill in that field yourself.'
+          other: 'The automatic reader did not run because this machine does not have
+            enough free memory for it. The {count} fields the labels did not cover
+            have not been read yet and stay empty: {fields}. The document was read
+            from its labels only; fill in those fields yourself.'
         list_help: List registered purchase invoice evidence
         notes_help: Internal notes about the evidence
         page_help: Draw one page of a stored document as a PNG image and write it
@@ -861,7 +873,9 @@ cli:
         actor_help: Your identifier, recorded as the origin of the rule.
         add_help: Add a classification rule that auto-classifies matching transactions.
         apply_dry_run_help: Show what would be classified without persisting changes.
-        apply_dry_run_summary: 'dry-run: %{count} transaction(s) would be classified'
+        apply_dry_run_summary:
+          one: 'dry-run: %{count} transaction would be classified'
+          other: 'dry-run: %{count} transactions would be classified'
         apply_help: Apply stored classification rules to unclassified ACTIVE transactions.
         apply_reaffirm_help: Also re-classify transactions that were manually classified.
         apply_summary: 'rules: %{rules}, scanned: %{scanned}, matched: %{matched},
@@ -3464,9 +3478,11 @@ cli:
         to the active profile) and report anomaly rows aggregated across every period
         a transaction touches, plus any invoice link the invoice and transaction catalogues
         disagree about. Local-only; never contacts AEAT.
-      link_inconsistency_notice: '{link_count} invoice link(s) disagree between the
-        invoice and transaction catalogues; the affected invoice association cannot
-        be trusted.'
+      link_inconsistency_notice:
+        one: '{link_count} invoice link disagrees between the invoice and transaction
+          catalogues; the affected invoice association cannot be trusted.'
+        other: '{link_count} invoice links disagree between the invoice and transaction
+          catalogues; the affected invoice association cannot be trusted.'
       period_help: 'Optional filing period as an AEAT period code: 1T-4T (quarters),
         0A (annual), 01-12 (months). Combine with --year to match aeat app ledger
         status.'
@@ -3699,8 +3715,11 @@ cli:
     import:
       account_help: Own bank account the statement belongs to (its id, e.g. acc-01).
         A statement that names a different account is refused.
-      all_rows_skipped: 'No new entries were imported: all {skipped} parsed row(s)
-        already exist in your records (duplicate transaction ids).'
+      all_rows_skipped:
+        one: 'No new entries were imported: the {skipped} parsed row already exists
+          in your records (duplicate transaction id).'
+        other: 'No new entries were imported: all {skipped} parsed rows already exist
+          in your records (duplicate transaction ids).'
       dry_run_help: Run the import in dry-run mode (without saving)
       dry_run_preview: 'Dry run: no rows were saved. The counts above are a preview
         of what a real import would add and skip.'
@@ -3717,9 +3736,13 @@ cli:
       file_refused_statement_account_missing: 'Statement refused and skipped: {file}
         names no valid account to register as your own.'
       help: Import bank statements or bookkeeping files into your records
-      likely_duplicates: '{count} imported row(s) share a date and amount with another
-        transaction already in your records or earlier in this file, so they may be
-        the same movement recorded twice. These rows require review.'
+      likely_duplicates:
+        one: '{count} imported row shares a date and amount with another transaction
+          already in your records or earlier in this file, so it may be the same movement
+          recorded twice. This row requires review.'
+        other: '{count} imported rows share a date and amount with another transaction
+          already in your records or earlier in this file, so they may be the same
+          movement recorded twice. These rows require review.'
       no_rows_imported: 'No entries were imported: the file parsed but contained no
         data rows. A bank CSV must have a header row naming a date, an amount, and
         a description column followed by at least one data row.'

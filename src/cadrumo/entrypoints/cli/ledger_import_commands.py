@@ -122,7 +122,12 @@ def _import_report(result: LedgerImportResultProjection, *, verbose: bool, verif
         lines.append(empty_import[0])
         notices.append(empty_import[1])
     if result.likely_duplicates > 0:
-        message = tr("cli.ledger.import.likely_duplicates", count=result.likely_duplicates)
+        message = tr(
+            "cli.ledger.import.likely_duplicates.one"
+            if result.likely_duplicates == 1
+            else "cli.ledger.import.likely_duplicates.other",
+            count=result.likely_duplicates,
+        )
         lines.append(f"{tr('cli.ledger.labels.warning')}\t{message}")
         notices.append(
             Notice(
@@ -214,7 +219,12 @@ def _empty_import_notice(result: LedgerImportResultProjection) -> tuple[str, Not
     if result.dry_run or result.imported > 0:
         return None
     if result.skipped > 0:
-        message = tr("cli.ledger.import.all_rows_skipped", skipped=result.skipped)
+        message = tr(
+            "cli.ledger.import.all_rows_skipped.one"
+            if result.skipped == 1
+            else "cli.ledger.import.all_rows_skipped.other",
+            skipped=result.skipped,
+        )
         return (
             f"{tr('cli.ledger.labels.notice')}\t{message}",
             Notice(

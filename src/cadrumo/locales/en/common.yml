@@ -8842,11 +8842,18 @@ tui:
         findings_heading: Findings
         identity: Invoice {number} dated {date}
         label_reading:
-          headroom_refused: 'The automatic reader did not run because this machine
-            does not have enough free memory for it. {count} field(s) the labels did
-            not cover have not been read yet and stay empty: {fields}.'
-          reader_unavailable: 'The automatic reader could not start. {count} field(s)
-            the labels did not cover have not been read yet and stay empty: {fields}.'
+          headroom_refused:
+            one: 'The automatic reader did not run because this machine does not have
+              enough free memory for it. {count} field the labels did not cover has
+              not been read yet and stays empty: {fields}.'
+            other: 'The automatic reader did not run because this machine does not
+              have enough free memory for it. {count} fields the labels did not cover
+              have not been read yet and stay empty: {fields}.'
+          reader_unavailable:
+            one: 'The automatic reader could not start. {count} field the labels did
+              not cover has not been read yet and stays empty: {fields}.'
+            other: 'The automatic reader could not start. {count} fields the labels
+              did not cover have not been read yet and stay empty: {fields}.'
         line: '{index}. {description} · quantity: {quantity} · unit price: {unit_price}
           · base: {base} · rate: {rate} · IVA: {iva} · surcharge rate: {recargo_rate}
           · surcharge: {recargo}'

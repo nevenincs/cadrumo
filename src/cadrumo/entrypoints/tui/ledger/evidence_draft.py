@@ -277,14 +277,23 @@ def _provenance_lines(
 
 def _label_reading_line(fallback: LabelReadingFallback) -> str:
     """Name what stopped model fill and list every unread field."""
+    count = len(fallback.unread_fields)
     match fallback.cause:
         case LabelReadingFallbackCause.READER_UNAVAILABLE:
-            key = "tui.ledger.evidence.draft.label_reading.reader_unavailable"
+            key = (
+                "tui.ledger.evidence.draft.label_reading.reader_unavailable.one"
+                if count == 1
+                else "tui.ledger.evidence.draft.label_reading.reader_unavailable.other"
+            )
         case LabelReadingFallbackCause.LOAD_HEADROOM_REFUSED:
-            key = "tui.ledger.evidence.draft.label_reading.headroom_refused"
+            key = (
+                "tui.ledger.evidence.draft.label_reading.headroom_refused.one"
+                if count == 1
+                else "tui.ledger.evidence.draft.label_reading.headroom_refused.other"
+            )
         case unhandled:
             assert_never(unhandled)
-    return tr(key, count=len(fallback.unread_fields), fields=", ".join(fallback.unread_fields))
+    return tr(key, count=count, fields=", ".join(fallback.unread_fields))
 
 
 __all__ = ["draft_lines"]

@@ -8999,11 +8999,18 @@ tui:
         findings_heading: Ellenőrzési megállapítások
         identity: '{number} számla, kelte {date}'
         label_reading:
-          headroom_refused: 'Az automatikus olvasó nem futott le, mert ezen a gépen
-            nincs elég szabad memória hozzá. A címkék által nem lefedett {count} mező
-            még nem lett beolvasva, ezért üres marad: {fields}.'
-          reader_unavailable: 'Az automatikus olvasó nem indult el. A címkék által
-            nem lefedett {count} mező még nem lett beolvasva, ezért üres marad: {fields}.'
+          headroom_refused:
+            one: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+              szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+              lett beolvasva, ezért üres marad: {fields}.'
+            other: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+              szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+              lett beolvasva, ezért üres marad: {fields}.'
+          reader_unavailable:
+            one: 'Az automatikus olvasó nem indult el. A címkék által nem lefedett
+              {count} mező még nem lett beolvasva, ezért üres marad: {fields}.'
+            other: 'Az automatikus olvasó nem indult el. A címkék által nem lefedett
+              {count} mező még nem lett beolvasva, ezért üres marad: {fields}.'
         line: '{index}. {description} · mennyiség: {quantity} · egységár: {unit_price}
           · adóalap: {base} · adókulcs: {rate} · áfa: {iva} · áfapótlék kulcsa: {recargo_rate}
           · áfapótlék: {recargo}'

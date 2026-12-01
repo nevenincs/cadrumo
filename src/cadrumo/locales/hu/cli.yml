@@ -130,12 +130,19 @@ cli:
         batch_items_refused_message: A rendszer néhány dokumentumot elutasított. A
           futtatás többi dokumentuma ettől függetlenül elkészült; az elutasított sorok
           megnevezik a tapasztaltakat.
-        batch_label_reading_degraded_message: '{count} tárolt piszkozatot csak a dokumentumok
-          címkéi alapján olvastunk be, mert az automatikus olvasó nem futott le. A
-          kitöltendő mezők ezekben a piszkozatokban üresek, mert még nem lettek beolvasva,
-          nem pedig azért, mert a dokumentumokból hiányoznának; minden sor megnevezi
-          az okot. A dokumentum megerősítése újra beolvassa azt, így ezek a mezők
-          akkor kitöltődnek, ha az ok már megszűnt, vagy te magad is kitöltheted őket.'
+        batch_label_reading_degraded_message:
+          one: '{count} tárolt piszkozatot csak a dokumentumok címkéi alapján olvastunk
+            be, mert az automatikus olvasó nem futott le. A kitöltendő mezők ezekben
+            a piszkozatokban üresek, mert még nem lettek beolvasva, nem pedig azért,
+            mert a dokumentumokból hiányoznának; minden sor megnevezi az okot. A dokumentum
+            megerősítése újra beolvassa azt, így ezek a mezők akkor kitöltődnek, ha
+            az ok már megszűnt, vagy te magad is kitöltheted őket.'
+          other: '{count} tárolt piszkozatot csak a dokumentumok címkéi alapján olvastunk
+            be, mert az automatikus olvasó nem futott le. A kitöltendő mezők ezekben
+            a piszkozatokban üresek, mert még nem lettek beolvasva, nem pedig azért,
+            mert a dokumentumokból hiányoznának; minden sor megnevezi az okot. A dokumentum
+            megerősítése újra beolvassa azt, így ezek a mezők akkor kitöltődnek, ha
+            az ok már megszűnt, vagy te magad is kitöltheted őket.'
         batch_paused_local_ai_unavailable: A kiválasztott modell nem tudta beolvasni
           a szüneteltetett dokumentumokat. Ellenőrizd, hogy elérhető-e.
         batch_pending_review_message: Néhány piszkozat olyan problémát hordoz, amelyet
@@ -291,10 +298,15 @@ cli:
         invoice_number_help: Szállítói számlaszám.
         iva_amount_help: Számla IVA-összege.
         iva_rate_help: Alkalmazott IVA-kulcs százalékban, például 21.
-        label_reading_headroom_refused: 'Az automatikus olvasó nem futott le, mert
-          ezen a gépen nincs elég szabad memória hozzá. A címkék által nem lefedett
-          {count} mező még nem lett beolvasva, ezért üres marad: {fields}. A dokumentumot
-          csak a címkék alapján olvastuk be; töltsd ki ezeket a mezőket te magad.'
+        label_reading_headroom_refused:
+          one: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+            szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+            lett beolvasva, ezért üres marad: {fields}. A dokumentumot csak a címkék
+            alapján olvastuk be; töltsd ki ezeket a mezőket te magad.'
+          other: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+            szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+            lett beolvasva, ezért üres marad: {fields}. A dokumentumot csak a címkék
+            alapján olvastuk be; töltsd ki ezeket a mezőket te magad.'
         list_help: Regisztrált, beszerzési számlához tartozó bizonyítékok listázása.
         notes_help: Belső megjegyzések a bizonyítékról.
         page_help: Egy tárolt dokumentum egy oldalát PNG-képként rajzolja meg, és
@@ -905,7 +917,9 @@ cli:
           az egyező tranzakciókat.
         apply_dry_run_help: Megjeleníti, mi kerülne osztályozásra, változtatások mentése
           nélkül.
-        apply_dry_run_summary: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
+        apply_dry_run_summary:
+          one: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
+          other: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
         apply_help: Tárolt osztályozási szabályok alkalmazása az osztályozatlan ACTIVE
           tranzakciókra.
         apply_reaffirm_help: A kézzel osztályozott tranzakciók újraosztályozása is.
@@ -3663,8 +3677,11 @@ cli:
         sorok jelentése az összes érintett időszakra összesítve, valamint minden olyan
         számlakapcsolat jelentése, amelyben a számla- és a tranzakciókatalógus eltér.
         Csak helyi; soha nem lép kapcsolatba az AEAT-tal.
-      link_inconsistency_notice: '{link_count} számlakapcsolat eltér a számla- és
-        a tranzakciókatalógus között; az érintett számlatársítás nem megbízható.'
+      link_inconsistency_notice:
+        one: '{link_count} számlakapcsolat eltér a számla- és a tranzakciókatalógus
+          között; az érintett számlatársítás nem megbízható.'
+        other: '{link_count} számlakapcsolat eltér a számla- és a tranzakciókatalógus
+          között; az érintett számlatársítás nem megbízható.'
       period_help: 'Opcionális bevallási időszak AEAT-időszakkódként: 1T-4T (negyedévek),
         0A (éves), 01-12 (hónapok). A --year kapcsolóval használd, a aeat app ledger
         status paranccsal egyezően.'
@@ -3910,8 +3927,11 @@ cli:
     import:
       account_help: A saját bankszámla, amelyhez a kivonat tartozik (azonosítója,
         pl. acc-01). A más számlát megnevező kivonatot elutasítja.
-      all_rows_skipped: 'Nem importáltunk új tételt: mind a(z) {skipped} elemzett
-        sor már szerepel a nyilvántartásban (ismétlődő tranzakcióazonosítók).'
+      all_rows_skipped:
+        one: 'Nem importáltunk új tételt: mind a(z) {skipped} elemzett sor már szerepel
+          a nyilvántartásban (ismétlődő tranzakcióazonosítók).'
+        other: 'Nem importáltunk új tételt: mind a(z) {skipped} elemzett sor már szerepel
+          a nyilvántartásban (ismétlődő tranzakcióazonosítók).'
       dry_run_help: Az importálás futtatása próba módban (mentés nélkül).
       dry_run_preview: 'Próba futtatás: nem mentett sorok. A fenti számok azt mutatják,
         mi történne valódi importálásnál.'
@@ -3928,9 +3948,13 @@ cli:
       file_refused_statement_account_missing: 'Elutasított és kihagyott kivonat: a(z)
         {file} nem nevez meg érvényes számlát, amelyet a sajátodként regisztrálhatnál.'
       help: Bankszámlakivonatok vagy könyvelési fájlok importálása a nyilvántartásba.
-      likely_duplicates: '{count} importált sor dátuma és összege megegyezik egy,
-        a nyilvántartásban már szereplő vagy ebben a fájlban korábbi tranzakcióéval,
-        ezért ugyanaz a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
+      likely_duplicates:
+        one: '{count} importált sor dátuma és összege megegyezik egy, a nyilvántartásban
+          már szereplő vagy ebben a fájlban korábbi tranzakcióéval, ezért ugyanaz
+          a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
+        other: '{count} importált sor dátuma és összege megegyezik egy, a nyilvántartásban
+          már szereplő vagy ebben a fájlban korábbi tranzakcióéval, ezért ugyanaz
+          a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
       no_rows_imported: 'Nem importáltak bejegyzéseket: a fájl sikeresen elemzett,
         de nem tartalmazott adatsorokat. A banki CSV-nek fejlécsorral kell rendelkeznie
         (dátum, összeg, leírás oszlopokkal), amelyet legalább egy adatsor követ.'

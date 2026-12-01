@@ -9046,11 +9046,18 @@ tui:
         findings_heading: Observaciones
         identity: Factura {number} con fecha {date}
         label_reading:
-          headroom_refused: 'El lector automático no se ejecutó porque este equipo
-            no tiene memoria libre suficiente para él. {count} campo(s) que las etiquetas
-            no cubrían aún no se han leído y siguen vacíos: {fields}.'
-          reader_unavailable: 'El lector automático no pudo iniciarse. {count} campo(s)
-            que las etiquetas no cubrían aún no se han leído y siguen vacíos: {fields}.'
+          headroom_refused:
+            one: 'El lector automático no se ejecutó porque este equipo no tiene memoria
+              libre suficiente para él. {count} campo que las etiquetas no cubrían
+              aún no se ha leído y sigue vacío: {fields}.'
+            other: 'El lector automático no se ejecutó porque este equipo no tiene
+              memoria libre suficiente para él. {count} campos que las etiquetas no
+              cubrían aún no se han leído y siguen vacíos: {fields}.'
+          reader_unavailable:
+            one: 'El lector automático no pudo iniciarse. {count} campo que las etiquetas
+              no cubrían aún no se ha leído y sigue vacío: {fields}.'
+            other: 'El lector automático no pudo iniciarse. {count} campos que las
+              etiquetas no cubrían aún no se han leído y siguen vacíos: {fields}.'
         line: '{index}. {description} · cantidad: {quantity} · precio unitario: {unit_price}
           · base: {base} · tipo: {rate} · IVA: {iva} · tipo de recargo: {recargo_rate}
           · recargo: {recargo}'

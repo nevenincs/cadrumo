@@ -1159,7 +1159,7 @@ application:
     wizard:
       errors:
         build_failed: 'l''assistent de factures ha rebutjat: %{detail}'
-        field_errors: 'l''assistent de factures ha rebutjat %{field_count} camp(s):
+        field_errors: 'l''assistent de factures ha rebutjat camps (%{field_count}):
           %{detail}'
   iva_wallet:
     decision_reason:
@@ -1458,8 +1458,8 @@ application:
         requereix evidència de compra o identificadors d'adjunt.
       evidence_detachment_requires_ids: Separar un justificant dels teus registres
         requereix almenys un id d'adjunt.
-      evidence_detachment_unknown_attachment: La transacció dels teus registres no
-        porta els adjunts %{attachment_ids}.
+      evidence_detachment_unknown_attachment: 'La transacció dels teus registres no
+        porta aquests adjunts: %{attachment_ids}.'
       fx_value_inconsistent: El valor en euros %{value_in_eur} no coincideix amb l'import
         en %{currency} convertit al tipus %{fx_rate}, que dona %{expected_value_in_eur}.
         Corregeix el valor en euros o el tipus i torna-ho a provar.
@@ -1490,12 +1490,19 @@ application:
           i aquesta confirmació difereix en: %{divergent_fields}. Corregeix o elimina
           la factura emmagatzemada en lloc de confirmar dues vegades el mateix document.'
       label_reading:
-        no_model_selected: 'No has triat cap model per llegir, així que els %{count}
-          camps que les etiquetes no cobrien queden buits: %{fields}. Tria un model
-          i torna a llegir el document, o emplena''ls tu.'
-        reader_unavailable: 'El lector automàtic no ha pogut funcionar, així que els
-          %{count} camps que les etiquetes no cobrien queden buits: %{fields}. Emplena''ls
-          tu.'
+        no_model_selected:
+          one: 'No has triat cap model per llegir, així que %{count} camp que les
+            etiquetes no cobrien queda buit: %{fields}. Tria un model i torna a llegir
+            el document, o emplena''l tu.'
+          other: 'No has triat cap model per llegir, així que els %{count} camps que
+            les etiquetes no cobrien queden buits: %{fields}. Tria un model i torna
+            a llegir el document, o emplena''ls tu.'
+        reader_unavailable:
+          one: 'El lector automàtic no ha pogut funcionar, així que %{count} camp
+            que les etiquetes no cobrien queda buit: %{fields}. Emplena''l tu.'
+          other: 'El lector automàtic no ha pogut funcionar, així que els %{count}
+            camps que les etiquetes no cobrien queden buits: %{fields}. Emplena''ls
+            tu.'
       next_step:
         authorise_off_host: Permet que aquest document es llegeixi fora del teu equip
         authorise_off_host_unavailable: Encara no pots permetre lectures fora del

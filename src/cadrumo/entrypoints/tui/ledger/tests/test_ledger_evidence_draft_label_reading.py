@@ -63,8 +63,14 @@ def test_a_draft_read_in_full_shows_no_label_reading_line() -> None:
 @pytest.mark.parametrize(
     ("cause", "key"),
     [
-        (LabelReadingFallbackCause.READER_UNAVAILABLE, "tui.ledger.evidence.draft.label_reading.reader_unavailable"),
-        (LabelReadingFallbackCause.LOAD_HEADROOM_REFUSED, "tui.ledger.evidence.draft.label_reading.headroom_refused"),
+        (
+            LabelReadingFallbackCause.READER_UNAVAILABLE,
+            "tui.ledger.evidence.draft.label_reading.reader_unavailable.other",
+        ),
+        (
+            LabelReadingFallbackCause.LOAD_HEADROOM_REFUSED,
+            "tui.ledger.evidence.draft.label_reading.headroom_refused.other",
+        ),
     ],
 )
 def test_a_degraded_draft_names_the_unread_fields_and_the_remedy_for_its_cause(
@@ -80,6 +86,31 @@ def test_a_degraded_draft_names_the_unread_fields_and_the_remedy_for_its_cause(
     last = lines[-1]
     assert "currency, supplier_name" in last
     assert last == template.format(count=2, fields="currency, supplier_name")
+
+
+@pytest.mark.parametrize(
+    ("unread", "expected"),
+    [
+        (("currency",), "1 campo que las etiquetas no cubrían aún no se ha leído y sigue vacío: currency."),
+        (
+            ("currency", "supplier_name"),
+            "2 campos que las etiquetas no cubrían aún no se han leído y siguen vacíos: currency, supplier_name.",
+        ),
+    ],
+)
+def test_a_degraded_draft_counts_its_unread_fields_in_the_singular_or_the_plural(
+    unread: tuple[str, ...], expected: str
+) -> None:
+    fallback = LabelReadingFallback(
+        cause=LabelReadingFallbackCause.READER_UNAVAILABLE,
+        unread_fields=unread,
+        reader_error_type="ReaderFailureForTest",
+    )
+    with override_settings(cadrumo_output_language="es"):
+        last = draft_lines(_draft(fallback))[-1]
+
+    assert last.endswith(expected), last
+    assert "(s)" not in last
 
 
 def test_every_cause_has_its_own_line() -> None:

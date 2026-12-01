@@ -298,13 +298,31 @@ def label_reading_fallback_notices(fallback: LabelReadingFallback | None) -> lis
             # The agent said which condition to put right, so the notice says it:
             # a person who is told the reader "could not run" has nothing to act on.
             code = "ledger.evidence.label_reading.no_model_selected"
-            message = tr("application.ledger.evidence.label_reading.no_model_selected", count=count, fields=unread)
+            message = tr(
+                "application.ledger.evidence.label_reading.no_model_selected.one"
+                if count == 1
+                else "application.ledger.evidence.label_reading.no_model_selected.other",
+                count=count,
+                fields=unread,
+            )
         case LabelReadingFallbackCause.READER_UNAVAILABLE:
             code = "ledger.evidence.label_reading.reader_unavailable"
-            message = tr("application.ledger.evidence.label_reading.reader_unavailable", count=count, fields=unread)
+            message = tr(
+                "application.ledger.evidence.label_reading.reader_unavailable.one"
+                if count == 1
+                else "application.ledger.evidence.label_reading.reader_unavailable.other",
+                count=count,
+                fields=unread,
+            )
         case LabelReadingFallbackCause.LOAD_HEADROOM_REFUSED:
             code = "ledger.evidence.label_reading.headroom_refused"
-            message = tr("cli.app.ledger.evidence.label_reading_headroom_refused", count=count, fields=unread)
+            message = tr(
+                "cli.app.ledger.evidence.label_reading_headroom_refused.one"
+                if count == 1
+                else "cli.app.ledger.evidence.label_reading_headroom_refused.other",
+                count=count,
+                fields=unread,
+            )
         case unhandled:
             assert_never(unhandled)
     context = {

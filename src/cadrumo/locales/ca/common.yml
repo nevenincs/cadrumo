@@ -9026,12 +9026,18 @@ tui:
         findings_heading: Resultats de la revisió
         identity: Factura {number} amb data {date}
         label_reading:
-          headroom_refused: 'El lector automàtic no s''ha executat perquè aquest equip
-            no té prou memòria lliure. {count} camps que les etiquetes no cobrien
-            encara no s''han llegit i queden buits: {fields}.'
-          reader_unavailable: 'El lector automàtic no s''ha pogut iniciar. {count}
-            camps que les etiquetes no cobrien encara no s''han llegit i queden buits:
-            {fields}.'
+          headroom_refused:
+            one: 'El lector automàtic no s''ha executat perquè aquest equip no té
+              prou memòria lliure. {count} camp que les etiquetes no cobrien encara
+              no s''ha llegit i queda buit: {fields}.'
+            other: 'El lector automàtic no s''ha executat perquè aquest equip no té
+              prou memòria lliure. {count} camps que les etiquetes no cobrien encara
+              no s''han llegit i queden buits: {fields}.'
+          reader_unavailable:
+            one: 'El lector automàtic no s''ha pogut iniciar. {count} camp que les
+              etiquetes no cobrien encara no s''ha llegit i queda buit: {fields}.'
+            other: 'El lector automàtic no s''ha pogut iniciar. {count} camps que
+              les etiquetes no cobrien encara no s''han llegit i queden buits: {fields}.'
         line: '{index}. {description} · quantitat: {quantity} · preu unitari: {unit_price}
           · base: {base} · tipus: {rate} · IVA: {iva} · tipus de recàrrec: {recargo_rate}
           · recàrrec: {recargo}'

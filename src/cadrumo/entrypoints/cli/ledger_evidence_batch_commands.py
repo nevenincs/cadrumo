@@ -282,7 +282,9 @@ def run_notices(run: BatchRunResult) -> list[Notice]:
                 severity=NoticeSeverity.WARNING,
                 code="ledger.evidence.batch.label_reading_degraded",
                 message=tr(
-                    "cli.app.ledger.evidence.batch_label_reading_degraded_message",
+                    "cli.app.ledger.evidence.batch_label_reading_degraded_message.one"
+                    if len(degraded) == 1
+                    else "cli.app.ledger.evidence.batch_label_reading_degraded_message.other",
                     count=len(degraded),
                 ),
                 context={

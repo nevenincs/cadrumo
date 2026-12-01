@@ -1166,7 +1166,7 @@ application:
     wizard:
       errors:
         build_failed: 'el asistente de facturas rechazó: %{detail}'
-        field_errors: 'el asistente de facturas rechazó %{field_count} campo(s): %{detail}'
+        field_errors: 'el asistente de facturas rechazó campos (%{field_count}): %{detail}'
   iva_wallet:
     decision_reason:
       aeat_wallet_uncrosschecked: Se ha seleccionado la última observación válida
@@ -1468,8 +1468,8 @@ application:
         evidencia de compra o identificadores de adjunto.
       evidence_detachment_requires_ids: Separar un justificante de tus registros requiere
         al menos un id de adjunto.
-      evidence_detachment_unknown_attachment: La transacción de tus registros no lleva
-        los adjuntos %{attachment_ids}.
+      evidence_detachment_unknown_attachment: 'La transacción de tus registros no
+        lleva estos adjuntos: %{attachment_ids}.'
       fx_value_inconsistent: El valor en euros %{value_in_eur} no coincide con el
         importe en %{currency} convertido al tipo %{fx_rate}, que da %{expected_value_in_eur}.
         Corrige el valor en euros o el tipo e inténtalo de nuevo.
@@ -1500,12 +1500,19 @@ application:
           y esta confirmación difiere en: %{divergent_fields}. Corrige o elimina la
           factura almacenada en lugar de confirmar dos veces el mismo documento.'
       label_reading:
-        no_model_selected: 'No has elegido ningún modelo para leer, así que los %{count}
-          campo(s) que las etiquetas no cubrían siguen vacíos: %{fields}. Elige un
-          modelo y vuelve a leer el documento, o rellénalos tú.'
-        reader_unavailable: 'El lector automático no ha podido funcionar, así que
-          los %{count} campo(s) que las etiquetas no cubrían siguen vacíos: %{fields}.
-          Rellénalos tú.'
+        no_model_selected:
+          one: 'No has elegido ningún modelo para leer, así que %{count} campo que
+            las etiquetas no cubrían sigue vacío: %{fields}. Elige un modelo y vuelve
+            a leer el documento, o rellénalo tú.'
+          other: 'No has elegido ningún modelo para leer, así que los %{count} campos
+            que las etiquetas no cubrían siguen vacíos: %{fields}. Elige un modelo
+            y vuelve a leer el documento, o rellénalos tú.'
+        reader_unavailable:
+          one: 'El lector automático no ha podido funcionar, así que %{count} campo
+            que las etiquetas no cubrían sigue vacío: %{fields}. Rellénalo tú.'
+          other: 'El lector automático no ha podido funcionar, así que los %{count}
+            campos que las etiquetas no cubrían siguen vacíos: %{fields}. Rellénalos
+            tú.'
       next_step:
         authorise_off_host: Permite que este documento se lea fuera de tu equipo
         authorise_off_host_unavailable: Aún no puedes permitir lecturas fuera de tu
