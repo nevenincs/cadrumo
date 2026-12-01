@@ -2040,6 +2040,11 @@ application:
           justificant.
         what_to_do: Revisa els registres d'IVA de tot l'any, afegeix el justificant
           que falti i torna a calcular.
+      iva_deduction_withheld_without_invoice:
+        what: Algunes despeses no tenen cap factura adjunta ni vinculada, de manera
+          que el seu IVA queda fora de l'IVA deduïble.
+        what_to_do: Per deduir-lo, adjunta o vincula la factura de cada despesa als
+          teus registres i torna a calcular. Sense la factura, l'IVA no es pot deduir.
       iva_operation_date_after_movement:
         what: Algunes files del llibre tenen una data de l'operació posterior a la
           bancària. Si aquests diners eren una bestreta, el seu IVA es va meritar
@@ -3889,6 +3894,10 @@ application:
         EUR al tipus del %{iva_rate_percent} % dona %{expected_cuota} EUR. Corregeix
         la quota, la base o el tipus i torna a calcular abans de comprovar aquesta
         declaració.
+      iva_deduction_withheld_without_invoice: Algunes despeses d'aquest període no
+        tenen cap factura adjunta ni vinculada, de manera que el seu IVA no es dedueix
+        en aquesta declaració. La pots presentar tal com està; per deduir aquest IVA,
+        adjunta o vincula cada factura als teus registres i torna a calcular.
       iva_import_document_unrecordable: L'apunt del %{transaction_date} per %{transaction_amount}
         %{transaction_currency} necessita la declaració duanera de la importació.
         Cadrumo encara no pot registrar-la, de manera que aquesta declaració no pot

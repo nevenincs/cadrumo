@@ -2053,6 +2053,11 @@ application:
           justificante.
         what_to_do: Revisa los registros de IVA de todo el año, añade el justificante
           que falte y vuelve a calcular.
+      iva_deduction_withheld_without_invoice:
+        what: Algunos gastos no tienen ninguna factura adjunta ni vinculada, así que
+          su IVA queda fuera del IVA deducible.
+        what_to_do: Para deducirlo, adjunta o vincula la factura de cada gasto en
+          tus registros y vuelve a calcular. Sin la factura, el IVA no se puede deducir.
       iva_operation_date_after_movement:
         what: Algunas filas del libro tienen una fecha de la operación posterior a
           la bancaria. Si ese dinero era un anticipo, su IVA se devengó al cobrarlo.
@@ -3895,6 +3900,10 @@ application:
         registra una cuota de %{recorded_cuota} EUR, pero su base de %{base_amount}
         EUR al tipo del %{iva_rate_percent} % da %{expected_cuota} EUR. Corrige la
         cuota, la base o el tipo y vuelve a calcular antes de comprobar esta declaración.
+      iva_deduction_withheld_without_invoice: Algunos gastos de este periodo no tienen
+        ninguna factura adjunta ni vinculada, así que su IVA no se deduce en esta
+        declaración. Puedes presentarla tal cual; para deducir ese IVA, adjunta o
+        vincula cada factura en tus registros y vuelve a calcular.
       iva_import_document_unrecordable: El apunte del %{transaction_date} por %{transaction_amount}
         %{transaction_currency} necesita la declaración aduanera de la importación.
         Cadrumo todavía no puede registrarla, por lo que esta declaración no puede
