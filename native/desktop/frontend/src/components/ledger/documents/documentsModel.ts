@@ -374,6 +374,23 @@ export type FindingAnswer = {
   note: string;
 };
 
+/** What the person typed in one document's review and has not confirmed,
+ * kept while they look at another document in the queue. */
+export type ReviewEdits = {
+  chosenKind: InvoiceKind | null;
+  typedCountry: string | null;
+  corrections: Corrections;
+  answers: Record<string, FindingAnswer>;
+};
+
+/** Whether a review holds typed corrections or answers that leaving the
+ * Documents section would lose. */
+export const typedEdits = (
+  edits: Pick<ReviewEdits, "corrections" | "answers">,
+): boolean =>
+  Object.keys(edits.corrections).length > 0 ||
+  Object.keys(edits.answers).length > 0;
+
 /** The resolution an answer sends, or null while it is incomplete: a
  * chosen reading must be one of the finding's candidates, a supplied value
  * must say something, and an attestation must say why. */

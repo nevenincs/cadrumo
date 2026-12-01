@@ -475,6 +475,36 @@ test("a reading attached to the invoice already in the catalogue leaves the queu
   await expect(section(target).locator(".ledger-review-item")).toHaveCount(2);
 });
 
+test("what is typed in one review is still there after looking at another document", async ({
+  page: target,
+}) => {
+  await openDocuments(target);
+  await choose(target, ARROYO);
+  await kind(target, "received");
+  const number = () =>
+    draft(target).getByLabel(
+      label("desktop.ledger.documents.field.invoice_number"),
+      { exact: true },
+    );
+  await number().fill("AA-999");
+  await draft(target).locator(".ledger-draft-country").fill("PT");
+  await choose(target, DOMESTIKA);
+  // The other document opens on its own reading, with nothing carried over.
+  await expect(number()).not.toHaveValue("AA-999");
+  await choose(target, ARROYO);
+  await expect(number()).toHaveValue("AA-999");
+  await expect(draft(target).locator(".ledger-draft-country")).toHaveValue(
+    "PT",
+  );
+  await expect(
+    draft(target)
+      .locator(".ledger-draft-kind")
+      .getByRole("radio", {
+        name: label("desktop.ledger.invoices.kind_choice.received"),
+      }),
+  ).toBeChecked();
+});
+
 test("a read off this computer needs its own acknowledgement every time", async ({
   page: target,
 }) => {
