@@ -1,20 +1,21 @@
-"""Classifier diagnostics: model usage, cost and confidence over an optional date range.
+"""Classifier diagnostics: model usage, cost and confidence over an optional served period.
 
-A read-only report. Usage counts each provider's calls, cache hits and tokens;
+A read-only report. Usage counts each provider's calls and what they cost;
 confidence counts the classifications each provider proposed and how many fell
 below the chosen threshold. An unpriced call is counted, never priced at zero.
 
-Every figure is written by the shared owners the rest of the workbench uses: a
-count in the language's grouping, the cost as a ledger amount with its currency,
-and the threshold and mean confidence as percentages. The threshold is typed as a
-percentage and sent as the fraction the operation takes. Text-piece counts and
-unpriced calls are left out of the totals while they are zero.
+The period is chosen from the served years and periods the ledger browse offers,
+never typed, and is sent as its first and last day. Every figure is written by
+the shared owners the rest of the workbench uses: a count in the language's
+grouping, the cost through the money owner, and the threshold and mean
+confidence as percentages. The threshold is shown and typed as a percentage
+under its own label and sent as the fraction the operation takes. A cost of zero
+and unpriced calls are left out while there are none.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date
 from decimal import Decimal
 from typing import cast, override
 
@@ -32,12 +33,12 @@ from ....application.operations.public_scalar import PublicDecimal
 from ....core.decimal.coercion import coerce_finite_european_decimal
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import output_language, tr
-from ....core.parsing.dates import require_iso8601_date_unless_blank
 from ..components.widgets import ContentDataTable
 from .categorisation_common import CategorisationScreen, action, action_row, field, heading, line
 from .categorisation_doors import LedgerLlmDiagnosticsDoorV1
 from .controller import LedgerWorkspaceController
 from .entries_common import entry_amount_words
+from .served_periods import ServedPeriodPicker, served_options
 
 #: The currency the classifier's providers price their calls in.
 _COST_CURRENCY = "USD"
@@ -63,14 +64,12 @@ def percent_words(fraction: PublicDecimal | None) -> str:
 
 
 def cost_words(cost: PublicDecimal | None) -> str:
-    """An estimated cost as a ledger amount with its currency, or a dash where it is not known."""
-    return "-" if cost is None else entry_amount_words(cost.decimal, _COST_CURRENCY)
-
-
-def _percent_entry(fraction: Decimal) -> str:
-    """The figure a threshold field shows for ``fraction``: its percentage, without the sign."""
-    text = format((fraction * _HUNDRED).normalize(), "f")
-    return group_decimal_text(text, OutputLanguage(output_language())) or text
+    """An estimated cost through the money owner, a dash where it is not known, nothing where it is zero."""
+    if cost is None:
+        return "-"
+    if not Decimal(cost.decimal):
+        return ""
+    return entry_amount_words(cost.decimal, _COST_CURRENCY)
 
 
 def read_threshold(typed: str) -> PublicDecimal:
@@ -91,24 +90,12 @@ def read_threshold(typed: str) -> PublicDecimal:
 def totals_text(report: LedgerLlmDiagnosticsProjection) -> str:
     """Summarise the whole report, one measure per line, leaving out counts that are zero."""
     snapshot = report.report
-    lines = [
-        tr("tui.ledger.categorisation.diagnostics.totals.calls", count=count_words(snapshot.total_calls)),
-        tr("tui.ledger.categorisation.diagnostics.totals.cache_hits", count=count_words(snapshot.total_cache_hits)),
-    ]
-    if snapshot.total_input_tokens or snapshot.total_output_tokens:
-        lines.append(
-            tr(
-                "tui.ledger.categorisation.diagnostics.totals.text",
-                input=count_words(snapshot.total_input_tokens),
-                output=count_words(snapshot.total_output_tokens),
-            )
-        )
+    lines = [tr("tui.ledger.categorisation.diagnostics.totals.calls", count=count_words(snapshot.total_calls))]
+    cost = cost_words(snapshot.total_cost_estimate_usd)
     if snapshot.total_cost_estimate_usd is None:
         lines.append(tr("tui.ledger.categorisation.diagnostics.totals.cost_unknown"))
-    else:
-        lines.append(
-            tr("tui.ledger.categorisation.diagnostics.totals.cost", cost=cost_words(snapshot.total_cost_estimate_usd))
-        )
+    elif cost:
+        lines.append(tr("tui.ledger.categorisation.diagnostics.totals.cost", cost=cost))
     if snapshot.total_unpriced_calls:
         lines.append(
             tr(
@@ -146,8 +133,13 @@ class LedgerDiagnosticsScreen(CategorisationScreen):
 
     @override
     def compose_body(self) -> Iterator[Widget]:
-        yield field("tui.ledger.categorisation.diagnostics.since", id="categorisation-diagnostics-since", max_length=10)
-        yield field("tui.ledger.categorisation.diagnostics.until", id="categorisation-diagnostics-until", max_length=10)
+        yield line("tui.ledger.categorisation.diagnostics.period")
+        yield ServedPeriodPicker(
+            served_options(self.controller), refused=self.refuse, prefix="categorisation-diagnostics"
+        )
+        yield line(
+            "tui.ledger.categorisation.diagnostics.threshold_percent", id="categorisation-diagnostics-threshold-label"
+        )
         yield field(
             "tui.ledger.categorisation.diagnostics.threshold_percent",
             id="categorisation-diagnostics-threshold",
@@ -162,8 +154,8 @@ class LedgerDiagnosticsScreen(CategorisationScreen):
 
     @override
     def mount_body(self) -> None:
-        self.query_one("#categorisation-diagnostics-threshold", Input).value = _percent_entry(
-            DEFAULT_LOW_CONFIDENCE_THRESHOLD
+        self.query_one("#categorisation-diagnostics-threshold", Input).value = percent_words(
+            PublicDecimal(decimal=str(DEFAULT_LOW_CONFIDENCE_THRESHOLD))
         )
         self.run_read(self._read_typed)
 
@@ -174,8 +166,6 @@ class LedgerDiagnosticsScreen(CategorisationScreen):
             usage.add_columns(
                 tr("tui.ledger.categorisation.diagnostics.column.provider"),
                 tr("tui.ledger.categorisation.diagnostics.column.calls"),
-                tr("tui.ledger.categorisation.diagnostics.column.cache_hits"),
-                tr("tui.ledger.categorisation.diagnostics.column.tokens"),
                 tr("tui.ledger.categorisation.diagnostics.column.cost"),
                 tr("tui.ledger.categorisation.diagnostics.column.unpriced"),
             )
@@ -201,10 +191,6 @@ class LedgerDiagnosticsScreen(CategorisationScreen):
             usage.add_row(
                 row.provider,
                 count_words(row.calls),
-                count_words(row.cache_hits),
-                ""
-                if not (row.input_tokens or row.output_tokens)
-                else f"{count_words(row.input_tokens)} / {count_words(row.output_tokens)}",
                 cost_words(row.cost_estimate_usd),
                 count_words(row.unpriced_calls),
                 key=row.provider,
@@ -221,16 +207,12 @@ class LedgerDiagnosticsScreen(CategorisationScreen):
             )
 
     def _request(self) -> LedgerLlmDiagnosticsRequest:
-        since: date | None = require_iso8601_date_unless_blank(
-            self.query_one("#categorisation-diagnostics-since", Input).value
-        )
-        until: date | None = require_iso8601_date_unless_blank(
-            self.query_one("#categorisation-diagnostics-until", Input).value
-        )
+        chosen = self.query_one("#categorisation-diagnostics-when", ServedPeriodPicker).chosen()
+        period = None if chosen is None else chosen.to_period()
         return LedgerLlmDiagnosticsRequest(
             profile_id=self.door.profile_id,
-            since=since,
-            until=until,
+            since=None if period is None else period.start_date,
+            until=None if period is None else period.end_date,
             low_confidence_threshold=read_threshold(
                 self.query_one("#categorisation-diagnostics-threshold", Input).value
             ),

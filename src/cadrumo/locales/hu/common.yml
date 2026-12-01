@@ -6113,6 +6113,19 @@ desktop:
         A rendszer kulcstartója nem érhető el.
       login_mismatch: A bejelentkezésed egy korábbi munkamenetből származik ezen a
         számítógépen. Jelentkezz be újra.
+      login_session_inactive: Nem az asztali munkameneted az aktív. Válts vissza rá,
+        majd nyisd meg újra a Cadrumót.
+      login_session_none: A Cadrumo nem tudja, melyik asztali munkamenetbe jelentkeztél
+        be. Jelentkezz be a számítógép asztalára, és ott nyisd meg a Cadrumót.
+      login_session_outside: A Cadrumo nem az asztali munkamenetedből nyílt meg. Nyisd
+        meg az alkalmazások menüjéből.
+      login_session_restarted: A számítógép újraindult a Cadrumo megnyitása közben.
+        Nyisd meg újra a Cadrumót.
+      login_session_several: Többször is be vagy jelentkezve ennek a számítógépnek
+        az asztalára. Jelentkezz ki a többi asztali munkamenetből, majd nyisd meg
+        újra a Cadrumót.
+      login_session_unreadable: A Cadrumo nem tudta megerősíteni az asztali munkamenetedet.
+        A részletekért nyisd meg a naplókat.
       manager: A Cadrumo nem tudott elindulni. A részletekért nyisd meg a naplókat.
       other: Nem sikerült bejelentkezni. Próbáld újra.
       profile_locked: Ez a profil zárolva van. A feloldásához jelentkezz be a jelszavával.
@@ -8483,7 +8496,6 @@ tui:
       destructive_title: Erősítsd meg ezt a módosítást
       diagnostics:
         column:
-          cache_hits: Gyorsítótárból
           calls: Hívások
           classified: Besorolva
           cost: Becsült költség
@@ -8492,28 +8504,24 @@ tui:
           mean: Átlag
           medium: Közepes
           provider: Szolgáltató
-          tokens: Beolvasott / kiírt szövegrészek
           unpriced: Ár nélkül
         confidence_heading: Bizonyosság szolgáltatónként
         empty: Ebben az időszakban nem rögzítettünk javasolt besorolást.
+        period: A jelentés időszaka
         prompt: A javasolt besorolások használata, költsége és bizonyossága. Az ár
           nélküli hívásokat megszámoljuk, de sosem árazzuk nullára.
         read: Jelentés beolvasása
-        since: Ettől (például 2026-01-01, nem kötelező)
         threshold_invalid: A küszöböt 0 és 100 közötti százalékként add meg, például
           50.
-        threshold_percent: Alacsony bizonyosság küszöbe (%)
+        threshold_percent: Alacsony bizonyosság küszöbe
         title: Besoroló diagnosztika
         totals:
-          cache_hits: 'Gyorsítótárból megválaszolva: %{count}'
           calls: 'Hívások: %{count}'
           confidence: 'Javasolt besorolások: %{classified} · %{threshold} alatti bizonyossággal:
             %{low}'
           cost: 'Becsült költség: %{cost}'
           cost_unknown: 'Becsült költség: nem ismert'
-          text: 'Beolvasott szövegrészek: %{input} · kiírt: %{output}'
           unpriced: 'Ár nélküli hívások: %{count}'
-        until: Eddig (például 2026-12-31, nem kötelező)
         usage_heading: Használat szolgáltatónként
       entry: 'Tétel: %{entry}'
       failed: Nem történt meg.

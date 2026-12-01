@@ -30,10 +30,6 @@ from .served_period_fixtures import served_entry_options
 from .workspace_fixtures import WorkspaceHostApp
 
 _YEAR = filing_year_envelope().horizon
-_SINCE = date(_YEAR, 1, 1).isoformat()
-_UNTIL = date(_YEAR, 3, 31).isoformat()
-_IMPOSSIBLE_DAY = date(_YEAR, 2, 28).isoformat()[:-2] + "30"
-"""A calendar-shaped text for a day February never has."""
 
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("operation")]
@@ -211,7 +207,7 @@ async def test_removing_a_ratio_that_is_not_set_writes_nothing() -> None:
 
 
 @pytest.mark.asyncio
-async def test_diagnostics_read_the_report_for_the_typed_range() -> None:
+async def test_diagnostics_read_the_report_for_a_served_period_sent_as_its_first_and_last_day() -> None:
     profile = MemoryCategorisationProfile()
     doors = profile.doors()
     door = doors.llm_diagnostics
@@ -221,24 +217,25 @@ async def test_diagnostics_read_the_report_for_the_typed_range() -> None:
             await settle(pilot)
             assert keys(screen, "#categorisation-diagnostics-usage") == ["lector-local"]
             assert keys(screen, "#categorisation-diagnostics-confidence") == ["lector-local"]
-            type_into(screen, "#categorisation-diagnostics-since", _SINCE)
-            type_into(screen, "#categorisation-diagnostics-until", _UNTIL)
+            assert not screen.query("#categorisation-diagnostics-since, #categorisation-diagnostics-until")
+            year = cast("Select[str]", screen.query_one("#categorisation-diagnostics-year", Select))
+            period = cast("Select[str]", screen.query_one("#categorisation-diagnostics-period", Select))
+            year.value = str(_YEAR)
+            period.value = "1T"
             await press(pilot, screen, "categorisation-diagnostics-read")
             request = door.requests[-1]
-            assert str(request.since) == _SINCE
-            assert str(request.until) == _UNTIL
-            # The synthetic report's figures, written out by hand in English marks.
-            assert text(screen, "#categorisation-diagnostics-totals").splitlines()[:5] == [
+            assert request.since == date(_YEAR, 1, 1)
+            assert request.until == date(_YEAR, 3, 31)
+            # The synthetic report's figures, written out by hand in English marks: no cache or text-piece lines.
+            assert text(screen, "#categorisation-diagnostics-totals").splitlines()[:3] == [
                 "Calls: 42",
-                "Answered from the cache: 10",
-                "Text pieces read: 12,000 · written: 3,000",
                 "Estimated cost: not known",
                 "Calls without a price: 42",
             ]
 
-            type_into(screen, "#categorisation-diagnostics-since", _IMPOSSIBLE_DAY)
+            period.clear()
             await press(pilot, screen, "categorisation-diagnostics-read")
-            assert text(screen, "#ledger-refusal")
+            assert text(screen, "#ledger-refusal") == tr("tui.ledger.entry_tools.period.pair")
             assert len(door.requests) == 2
 
 

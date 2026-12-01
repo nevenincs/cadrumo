@@ -14,6 +14,7 @@ from .....application.ledger.llm_diagnostics_operation import (
 )
 from .....application.operations.public_scalar import PublicDecimal
 from .....core.config import override_settings
+from .....core.i18n.render import tr
 from .....core.operations import OperationEffect
 from ...tests.settling import settle
 from ..categorisation_diagnostics import LedgerDiagnosticsScreen, read_threshold, totals_text
@@ -66,26 +67,35 @@ def _report(*, cost: str | None, tokens: tuple[int, int], unpriced: int) -> Ledg
     )
 
 
-def test_a_priced_report_with_no_text_counted_reads_in_spanish_words_without_zero_lines() -> None:
+def test_a_priced_report_reads_in_spanish_words_without_cache_or_text_piece_lines() -> None:
     with override_settings(cadrumo_output_language="es"):
         lines = totals_text(_report(cost="1234.5", tokens=(0, 0), unpriced=0)).splitlines()
 
     # Written out by hand: Spanish grouping and decimal comma, a percentage with a hard space before the sign.
     assert lines == [
         "Llamadas: 1.250",
-        "Respondidas desde la caché: 0",
         "Coste estimado: 1.234,50 USD",
         "Clasificaciones sugeridas: 0 · con confianza inferior al 50\u00a0%: 0",
     ]
 
 
-def test_counted_text_and_unpriced_calls_are_said_when_there_are_any() -> None:
+def test_an_unknown_cost_and_unpriced_calls_are_said_and_counted_text_is_not() -> None:
     with override_settings(cadrumo_output_language="es"):
         lines = totals_text(_report(cost=None, tokens=(12000, 3000), unpriced=7)).splitlines()
 
-    assert "Fragmentos de texto leídos: 12.000 · escritos: 3.000" in lines
     assert "Coste estimado: desconocido" in lines
     assert "Llamadas sin precio: 7" in lines
+    assert not any("12.000" in line or "3.000" in line for line in lines)
+
+
+def test_a_cost_of_zero_is_not_said() -> None:
+    with override_settings(cadrumo_output_language="es"):
+        lines = totals_text(_report(cost="0", tokens=(0, 0), unpriced=0)).splitlines()
+        cost = tr("tui.ledger.categorisation.diagnostics.totals.cost", cost="").removesuffix(" ")
+
+    assert lines[0] == "Llamadas: 1.250"
+    assert not any(line.startswith(cost) for line in lines)
+    assert not any("USD" in line for line in lines)
 
 
 @pytest.mark.parametrize(("typed", "fraction"), [("50", "0.5"), ("87,5", "0.875"), ("12.5 %", "0.125"), ("", "0.5")])
@@ -108,6 +118,7 @@ async def test_the_threshold_field_shows_a_percentage_and_sends_its_fraction() -
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
             shown = screen.query_one("#categorisation-diagnostics-threshold", Input).value
+            label = text(screen, "#categorisation-diagnostics-threshold-label")
             type_into(screen, "#categorisation-diagnostics-threshold", "75")
             await press(pilot, screen, "categorisation-diagnostics-read")
             sent = door.requests[-1].low_confidence_threshold.decimal
@@ -116,7 +127,8 @@ async def test_the_threshold_field_shows_a_percentage_and_sends_its_fraction() -
             refusal = text(screen, "#ledger-refusal")
             reads = len(door.requests)
 
-    assert shown == "50"
+    assert shown == "50\u00a0%"
+    assert label == "Umbral de confianza baja"
     assert sent == "0.75"
     assert "porcentaje" in refusal
     assert reads == 2

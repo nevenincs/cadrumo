@@ -6151,6 +6151,18 @@ desktop:
         El llavero del sistema no está disponible.
       login_mismatch: Tu inicio de sesión es de una sesión anterior en este ordenador.
         Vuelve a iniciar sesión.
+      login_session_inactive: Tu sesión de escritorio no es la activa. Vuelve a ella
+        y abre Cadrumo de nuevo.
+      login_session_none: Cadrumo no sabe en qué sesión de escritorio has entrado.
+        Inicia sesión en el escritorio del ordenador y abre Cadrumo allí.
+      login_session_outside: Cadrumo no se ha abierto desde tu sesión de escritorio.
+        Ábrelo desde el menú de aplicaciones.
+      login_session_restarted: El ordenador se ha reiniciado mientras Cadrumo se abría.
+        Vuelve a abrir Cadrumo.
+      login_session_several: Has iniciado sesión en el escritorio de este ordenador
+        más de una vez. Cierra las otras sesiones de escritorio y vuelve a abrir Cadrumo.
+      login_session_unreadable: Cadrumo no ha podido confirmar tu sesión de escritorio.
+        Abre los registros para ver los detalles.
       manager: Cadrumo no ha podido iniciarse. Abre los registros para ver los detalles.
       other: No se ha podido iniciar sesión. Inténtalo de nuevo.
       profile_locked: Este perfil está bloqueado. Inicia sesión con su contraseña
@@ -8524,7 +8536,6 @@ tui:
       destructive_title: Confirma este cambio
       diagnostics:
         column:
-          cache_hits: En caché
           calls: Llamadas
           classified: Clasificados
           cost: Coste estimado
@@ -8533,28 +8544,24 @@ tui:
           mean: Media aritmética
           medium: Media
           provider: Proveedor
-          tokens: Fragmentos leídos / escritos
           unpriced: Sin precio
         confidence_heading: Confianza por proveedor
         empty: No se registraron clasificaciones sugeridas en este intervalo.
+        period: Periodo del informe
         prompt: Uso, coste y confianza de las clasificaciones sugeridas. Las llamadas
           sin precio se cuentan, nunca se valoran a cero.
         read: Leer informe
-        since: Desde (AAAA-MM-DD, opcional)
         threshold_invalid: Escribe el umbral como un porcentaje entre 0 y 100, por
           ejemplo 50.
-        threshold_percent: Umbral de confianza baja (%)
+        threshold_percent: Umbral de confianza baja
         title: Diagnóstico del clasificador
         totals:
-          cache_hits: 'Respondidas desde la caché: %{count}'
           calls: 'Llamadas: %{count}'
           confidence: 'Clasificaciones sugeridas: %{classified} · con confianza inferior
             al %{threshold}: %{low}'
           cost: 'Coste estimado: %{cost}'
           cost_unknown: 'Coste estimado: desconocido'
-          text: 'Fragmentos de texto leídos: %{input} · escritos: %{output}'
           unpriced: 'Llamadas sin precio: %{count}'
-        until: Hasta (AAAA-MM-DD, opcional)
         usage_heading: Uso por proveedor
       entry: 'Apunte: %{entry}'
       failed: No se ha hecho.
