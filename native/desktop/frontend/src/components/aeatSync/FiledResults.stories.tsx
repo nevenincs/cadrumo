@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DEMO_FILED_YEARS } from "@/dev/aeatSyncFixture";
-import type { FiledRow, FiledRowActionView } from "../../shell/aeatSyncResults";
+import type { FiledRow } from "../../shell/aeatSyncResults";
 import { FiledResults } from "./FiledResults";
+import type { FiledRowActionView } from "../../shell/aeatSyncContract";
 
 // The filed declarations with the reads of AEAT the backend offered on each
 // row, in every state the host serves for them: not yet started, reading,

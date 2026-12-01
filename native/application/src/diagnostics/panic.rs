@@ -218,6 +218,9 @@ pub fn install(diagnostics: Arc<Diagnostics>) {
         }
         if let Some(diagnostics) = PROCESS.get() {
             diagnostics.panicked(fact);
+            // A panic can end the process before the writer drains, so its record
+            // is delivered here; a writer that is itself panicking costs the bound.
+            let _ = diagnostics.flush_logs(std::time::Duration::from_millis(250));
         }
     }));
 }

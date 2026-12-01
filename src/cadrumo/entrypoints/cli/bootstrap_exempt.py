@@ -303,29 +303,6 @@ BOOTSTRAP_EXEMPTIONS: tuple[BootstrapExemption, ...] = (
         cites_verbs=("app modelo list",),
     ),
     BootstrapExemption(
-        verb_path="app modelo review-package verify",
-        criterion=ExemptionCriterion.OPERATOR_SUPPLIED_ARTEFACT,
-        note=(
-            "Deliberately exempt: it exists for a third-party reviewer who has no Cadrumo "
-            "profile at all. An integrity check over a package the caller passes by path."
-        ),
-    ),
-    BootstrapExemption(
-        verb_path="app modelo review-package verify-signature",
-        criterion=ExemptionCriterion.OPERATOR_SUPPLIED_ARTEFACT,
-        note=(
-            "Authenticity check over an operator-supplied package, signature envelope and "
-            "public key. Only the signing verbs mint or read keypairs from the secure store."
-        ),
-        cites_verbs=("app modelo review-package verify",),
-    ),
-    BootstrapExemption(
-        verb_path="app modelo review-package verify-receipt",
-        criterion=ExemptionCriterion.OPERATOR_SUPPLIED_ARTEFACT,
-        note="Counter-signature check over the same operator-supplied inputs.",
-        cites_verbs=("app modelo review-package verify-signature",),
-    ),
-    BootstrapExemption(
         verb_path="config profile archive inspect",
         criterion=ExemptionCriterion.OPERATOR_SUPPLIED_ARTEFACT,
         note=(

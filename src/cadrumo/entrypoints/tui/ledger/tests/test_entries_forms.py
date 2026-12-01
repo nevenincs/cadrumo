@@ -20,6 +20,7 @@ from .....application.ledger.reset_operation import LedgerResetRequest
 from .....application.ledger.status_operation import LedgerStatusRequest
 from .....application.operations.public_period import PublicPeriod
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....core.operations import OperationEffect
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -27,15 +28,19 @@ from ...components.dialogs import ConfirmScreen
 from ...tests.settling import settle
 from ..entries_add import LedgerEntryAddScreen
 from ..entries_browse import LedgerEntriesBrowseScreen
-from ..entries_common import period_options, read_period
 from ..entries_export import LedgerEntriesExportScreen
 from ..entries_health import LedgerHealthScreen
 from ..entries_reset import LedgerResetScreen
 from ..models import LedgerFlowState
-from .entries_door_fixtures import REFUSED_ADD_AMOUNT, MemoryEntriesLedger, entries_controller, served_add_form
+from .entries_door_fixtures import (
+    ENTRIES_PROFILE_ID,
+    REFUSED_ADD_AMOUNT,
+    MemoryEntriesLedger,
+    entries_controller,
+    served_add_form,
+)
+from .served_period_fixtures import served_entry_options
 from .workspace_fixtures import WorkspaceHostApp
-
-_FIRST_YEAR = filing_year_envelope().floor
 
 _YEAR = filing_year_envelope().horizon
 
@@ -190,8 +195,9 @@ async def test_export_to_a_typed_path_reports_what_was_written(tmp_path: Path) -
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 40)) as pilot:
             await settle(pilot)
-            _type(screen, {"#entries-export-path": _export_path(tmp_path), "#entries-export-year": str(_YEAR)})
-            cast("Select[str]", screen.query_one("#entries-export-period", Select)).value = "1T"
+            _type(screen, {"#entries-export-path": _export_path(tmp_path)})
+            _choose(screen, "#entries-export-year", str(_YEAR))
+            _choose(screen, "#entries-export-period", "1T")
             screen.query_one("#entries-export-inactive", Checkbox).value = True
             await _press(pilot, screen, "entries-export-review")
             assert ledger.requested("export") == []
@@ -234,7 +240,8 @@ async def test_a_relative_export_path_is_refused_before_review() -> None:
             await _press(pilot, screen, "entries-export-review")
             assert screen.flow_state is LedgerFlowState.EDITING
             assert _text(screen, "#ledger-refusal") == tr("tui.ledger.entry_tools.export.path_invalid")
-    assert ledger.requests == []
+    # Only the no-effect read of the years to offer reached a door; nothing was written.
+    assert [name for name, _request in ledger.requests] == ["options"]
 
 
 @pytest.mark.asyncio
@@ -259,14 +266,19 @@ async def test_status_and_checks_read_a_chosen_period_in_words() -> None:
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 40)) as pilot:
             await settle(pilot)
-            _type(screen, {"#entries-health-year": str(_YEAR)})
-            cast("Select[str]", screen.query_one("#entries-health-period", Select)).value = "1T"
+            _choose(screen, "#entries-health-year", str(_YEAR))
+            _choose(screen, "#entries-health-period", "1T")
             await _press(pilot, screen, "entries-health-read")
             assert tr("tui.ledger.entry_tools.health.ready", checked=4) in _text(screen, "#entries-health-status")
             check = _text(screen, "#entries-health-check")
             assert tr("tui.ledger.entry_tools.health.not_ready", findings=1, checked=4) in check
             assert "Category is missing." in check
             assert tr("tui.ledger.entry_tools.health.ready", checked=4) in _text(screen, "#entries-health-preflight")
+            served = served_entry_options(ENTRIES_PROFILE_ID, _YEAR, OutputLanguage("en")).periods.periods
+            words = next(item.label_words for item in served if item.period.code == "1T")
+            assert tr("tui.ledger.entry_tools.health.status_heading", period=words) in _text(
+                screen, "#entries-health-status"
+            )
     period = PublicPeriod(filing_year=_YEAR, code="1T")
     assert cast(LedgerStatusRequest, ledger.requested("status")[0]).period == period
     assert cast(LedgerCheckRequest, ledger.requested("check")[0]).period == period
@@ -363,32 +375,3 @@ async def test_reset_needs_a_reason_before_its_preview() -> None:
             assert _text(screen, "#ledger-refusal") == tr("tui.ledger.entry_tools.reset.reason_required")
             assert screen.query_one("#entries-reset-run", Button).disabled
     assert ledger.requests == []
-
-
-def test_period_choices_are_the_canonical_codes_without_instalments() -> None:
-    codes = [code for code, _label in period_options()]
-
-    assert codes == ["1T", "2T", "3T", "4T", "0A", *(f"{month:02d}" for month in range(1, 13))]
-    assert not {"1P", "2P", "3P", "4P"} & set(codes)
-
-
-@pytest.mark.parametrize(
-    ("year", "code"),
-    [
-        ("1000", "1T"),
-        (str(_FIRST_YEAR), "1T"),
-        (str(_YEAR), "0A"),
-        (f" {_YEAR} ", "03"),
-        ("9999", "4T"),
-    ],
-)
-def test_read_period_accepts_any_year_written_with_four_digits(year: str, code: str) -> None:
-    period = read_period(year, code)
-
-    assert period == PublicPeriod(filing_year=int(year), code=code)
-
-
-@pytest.mark.parametrize("year", ["999", "0999", "10000", "20x6", f"-{_YEAR}"])
-def test_read_period_refuses_a_year_not_written_with_four_digits(year: str) -> None:
-    with pytest.raises(ValueError, match=tr("tui.ledger.entry_tools.period.invalid")):
-        read_period(year, "1T")

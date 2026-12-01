@@ -548,9 +548,9 @@ aggregation:
     errors:
       filing_year_out_of_range: El ejercicio %{filing_year} esta fuera del rango admitido
         %{min_year}-%{max_year}.
-      m193_phase_allocation_collision: 'Modelo %{modelo} %{filing_year}: la(s) asignación(es)
-        %{source_allocations} figuran declaradas manualmente y también proceden de
-        las retenciones de capital capturadas. Elimina la fila manual.'
+      m193_phase_allocation_collision: 'Modelo %{modelo} %{filing_year}: estas asignaciones
+        figuran declaradas manualmente y también proceden de las retenciones de capital
+        capturadas: %{source_allocations}. Elimina la fila manual.'
       perceptor_nif_blank: El NIF del perceptor no puede estar vacío.
       withholding_annual_source_not_quarterly: 'No se puede elaborar el resumen anual:
         el calendario de presentación del declarante no asigna su modelo periódico
@@ -1106,12 +1106,12 @@ desktop:
       identity:
         about: Si la AEAT reconoce tu NIF y tu nombre.
         name: Comprobación del NIF
+      iva:
+        about: Crédito de IVA que pasa a periodos posteriores.
+        name: Saldo de IVA
       notifications:
         about: Mensajes que te envió la AEAT.
         name: Notificaciones
-      vat:
-        about: Crédito de IVA que pasa a periodos posteriores.
-        name: Saldo de IVA
     areas: Datos de la AEAT
     attempt:
       failed: No se pudo actualizar el {date}.
@@ -3088,10 +3088,10 @@ desktop:
       copy_selection: Copiar como TSV
       count_unknown: No se ha podido leer el número de movimientos.
       counting: Contando…
-      description: 'Un archivo para ti o tu gestor con los movimientos del periodo,
-        en las columnas y palabras del libro: la factura por su número y el NIF de
-        la contraparte cuando la factura lo indica, sin identificadores internos.
-        No se envía nada a la AEAT.'
+      description: 'Un archivo con los movimientos del periodo, en las columnas y
+        palabras del libro: la factura por su número y el NIF de la contraparte cuando
+        la factura lo indica, sin identificadores internos. No se envía nada a la
+        AEAT.'
       done: El archivo está guardado
       done_note: 'Movimientos escritos en {name}: {count}.'
       file: Guardar como
@@ -3100,11 +3100,9 @@ desktop:
       file_stem: libro
       filter:
         csv: Archivo CSV
-        jsonl: Archivo JSON Lines
         xlsx: Libro de Excel
       format: Formato
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: Qué exportar
       heading_done: Exportado
@@ -6411,6 +6409,10 @@ filing:
     required_missing: Falta campo obligatorio
     schema_mismatch: Discrepancia con el esquema esperado
 google_review:
+  account_required: Este perfil no tiene una cuenta de Google conectada, así que no
+    hay ninguna carpeta de Drive donde publicar la revisión. Inicia sesión en Google
+    (en la app, en Cuenta de Google; en la terminal, con `cadrumo-runtime config google
+    login`) y vuelve a intentarlo.
   cancel: Cancelar publicación
   category:
     calculation: Valores del cálculo guardado
@@ -6447,6 +6449,8 @@ google_review:
     selection: Selección guardada
     snapshot_digest: Huella de la instantánea guardada
     work_unit_id: Referencia del trabajo
+  next_step:
+    sign_in: Iniciar sesión en Google
   notice:
     calculation_required: Selecciona un cálculo guardado antes de publicar.
     evidence_index: Se incluyen referencias de evidencias; no se publican los archivos
@@ -7209,20 +7213,31 @@ live:
         de fichero presentado. El PDF de la declaración, si AEAT lo proporcionó, sigue
         siendo la única vía de extracción. Motivo del analizador: {reason}'
     pull_all:
-      denominator_note_profile: Medido sobre {expected} par(es) que esperan los datos
-        declarados por el propio contribuyente. Otros {offered_only} par(es) proceden
-        solo de la lista de opciones que ofrece la AEAT y no sustentan ninguna afirmación
-        de cobertura.
-      denominator_note_register_only: 'Sin denominador propio del contribuyente: los
-        {offered_only} pares recorridos proceden de la lista de opciones que ofrece
-        la AEAT, cuya vinculación a este NIF no está confirmada. Esta ejecución no
-        mide nada.'
-      expected_but_not_found: 'Tu perfil declarado espera una declaración en {count}
-        par(es) modelo/ejercicio para los que el registro de la AEAT no devolvió ninguna:
-        {pairs}. Comprueba si llegaron a presentarse.'
-      recapture_divergence: 'Volver a capturar el modelo {modelo} {period} {ejercicio}
-        cambió {count} valor(es) de casilla observados anteriormente: {casillas}.
-        La AEAT puede tener una declaración rectificada.'
+      denominator_note_profile: 'Pares que esperan los datos declarados por el propio
+        contribuyente, sobre los que se mide: {expected}. Pares que proceden solo
+        de la lista de opciones que ofrece la AEAT y no sustentan ninguna afirmación
+        de cobertura: {offered_only}.'
+      denominator_note_register_only:
+        one: 'Sin denominador propio del contribuyente: {offered_only} par recorrido
+          procede de la lista de opciones que ofrece la AEAT, cuya vinculación a este
+          NIF no está confirmada. Esta ejecución no mide nada.'
+        other: 'Sin denominador propio del contribuyente: los {offered_only} pares
+          recorridos proceden de la lista de opciones que ofrece la AEAT, cuya vinculación
+          a este NIF no está confirmada. Esta ejecución no mide nada.'
+      expected_but_not_found:
+        one: 'Tu perfil declarado espera una declaración en {count} par modelo/ejercicio
+          para el que el registro de la AEAT no devolvió ninguna: {pairs}. Comprueba
+          si llegó a presentarse.'
+        other: 'Tu perfil declarado espera una declaración en {count} pares modelo/ejercicio
+          para los que el registro de la AEAT no devolvió ninguna: {pairs}. Comprueba
+          si llegaron a presentarse.'
+      recapture_divergence:
+        one: 'Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count}
+          valor de casilla observado anteriormente: {casillas}. La AEAT puede tener
+          una declaración rectificada.'
+        other: 'Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count}
+          valores de casilla observados anteriormente: {casillas}. La AEAT puede tener
+          una declaración rectificada.'
 llm:
   evidence:
     consent:
@@ -8224,18 +8239,6 @@ tui:
       reset_status:
         label: Estado del reinicio
         summary: Muestra hasta dónde ha llegado un reinicio, sin continuarlo.
-      review_package_verify:
-        label: Verificar un paquete de revisión
-        summary: Comprueba cada archivo de un paquete de revisión contra su lista
-          de sumas de comprobación.
-      review_package_verify_receipt:
-        label: Verificar un recibo contrafirmado
-        summary: Comprueba las dos firmas de un recibo contrafirmado de un paquete
-          de revisión.
-      review_package_verify_signature:
-        label: Verificar la firma de un paquete
-        summary: Comprueba la firma de un paquete de revisión con una clave pública
-          en la que confías.
       storage_check:
         label: Comprobar el almacenamiento
         summary: Compara las carpetas de almacenamiento del disco con lo que deberían
@@ -8327,9 +8330,7 @@ tui:
       unreachable: El servicio local no ha aceptado la solicitud ({code}).
     title: Instalación y reparación
     verdict:
-      invalid: No válido.
       outcome: 'Resultado de la verificación: {outcome}'
-      valid: Válido.
   ledger:
     activity_asset:
       acquisition_candidates: Adquisiciones candidatas
@@ -8367,7 +8368,6 @@ tui:
           para pedir solo las cifras anuales.
         unexpected: No se pudo completar la acción y no se ha cambiado nada. Inténtalo
           de nuevo.
-        year_invalid: Escribe el año con cuatro cifras, por ejemplo 2025.
       filing: Preparar traslado a modelos
       forecast: Calcular previsión
       form_options: Opciones del formulario
@@ -8431,7 +8431,6 @@ tui:
         empty: Ningún apunte coincide con estos filtros.
         failure: 'Fila %{row} (%{entry}): %{reason}'
         filter_heading: Qué apuntes
-        period: Periodo (1T a 4T, 0A o 01 a 12; requiere el ejercicio)
         prompt: Lee una página de apuntes con los filtros de abajo, elige una clasificación
           y revisa la página antes de confirmar. Se envían todos los apuntes de la
           página; el resultado indica cuántos han cambiado y cuántos ya coincidían.
@@ -8445,20 +8444,10 @@ tui:
         target_heading: Clasificar como
         text: Texto que contiene la descripción (opcional)
         title: Clasificación masiva
-        year: Ejercicio (AAAA, opcional)
       cancel: Cancelar
       cancelled: Cambio cancelado; no se ha escrito nada.
       choose_entry: Primero elige un apunte en Apuntes o Revisión; esta herramienta
         actúa sobre el apunte seleccionado.
-      classification:
-        business: Profesional
-        failed_validation: No superó la validación
-        mixed: Mixta
-        not_yet_processed: Aún sin procesar
-        personal: Personal
-        processed_unclassified: Procesado sin clasificar
-        reviewed_excluded: Revisado y excluido
-        skipped_by_rule: Omitido por una regla
       column:
         classification: Clasificación
         description: Descripción
@@ -8521,29 +8510,35 @@ tui:
           cache_hits: En caché
           calls: Llamadas
           classified: Clasificados
-          cost: Coste (USD)
+          cost: Coste estimado
           high: Alta
           low: Baja
           mean: Media aritmética
           medium: Media
           provider: Proveedor
-          tokens: Unidades de texto entrada / salida
+          tokens: Fragmentos leídos / escritos
           unpriced: Sin precio
         confidence_heading: Confianza por proveedor
-        confidence_totals: 'Clasificados %{classified} · por debajo de %{threshold}:
-          %{low}'
         empty: No se registraron clasificaciones sugeridas en este intervalo.
         prompt: Uso, coste y confianza de las clasificaciones sugeridas. Las llamadas
           sin precio se cuentan, nunca se valoran a cero.
         read: Leer informe
         since: Desde (AAAA-MM-DD, opcional)
-        threshold: Umbral de confianza baja (0 a 1)
+        threshold_invalid: Escribe el umbral como un porcentaje entre 0 y 100, por
+          ejemplo 50.
+        threshold_percent: Umbral de confianza baja (%)
         title: Diagnóstico del clasificador
+        totals:
+          cache_hits: 'Respondidas desde la caché: %{count}'
+          calls: 'Llamadas: %{count}'
+          confidence: 'Clasificaciones sugeridas: %{classified} · con confianza inferior
+            al %{threshold}: %{low}'
+          cost: 'Coste estimado: %{cost}'
+          cost_unknown: 'Coste estimado: desconocido'
+          text: 'Fragmentos de texto leídos: %{input} · escritos: %{output}'
+          unpriced: 'Llamadas sin precio: %{count}'
         until: Hasta (AAAA-MM-DD, opcional)
         usage_heading: Uso por proveedor
-        usage_totals: Llamadas %{calls} · en caché %{cache_hits} · unidades de texto
-          %{input_tokens} entrada / %{output_tokens} salida · coste %{cost} USD ·
-          sin precio %{unpriced}
       entry: 'Apunte: %{entry}'
       failed: No se ha hecho.
       iva:
@@ -8620,8 +8615,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'Sin proporción fijada para: %{categories}'
         validation_no_profile: Aún no hay ningún perfil de proporciones de uso guardado.
-        year: Ejercicio (AAAA)
-        year_invalid: El ejercicio tiene cuatro cifras, como 2026.
       review:
         ask: Pedir una sugerencia
         asking: Pidiendo una sugerencia…
@@ -8876,23 +8869,10 @@ tui:
         window_empty: No hay apuntes en esta página de {total}
       cancel: Cancelar
       cancelled: Cancelado. No se ha escrito nada.
-      classification:
-        business: Actividad
-        failed_validation: No superó la validación
-        mixed: Mixto
-        not_yet_processed: Sin procesar
-        personal: Personal
-        processed_unclassified: Procesado sin clasificar
-        reviewed_excluded: Revisado y excluido
-        skipped_by_rule: Omitido por una regla
       column:
         lifecycle: Estado
         marked: Fusionar
       confirm: Confirmar y guardar
-      direction:
-        incoming: Ingreso
-        internal_transfer: Traspaso propio
-        outgoing: Gasto
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Iniciar otra exportación
@@ -8901,7 +8881,6 @@ tui:
         failed: La exportación se ha rechazado o no se ha podido escribir.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Libro de Excel
         include_inactive: Incluir apuntes archivados y apartados
         partial: 'Parcial: puede que se haya escrito el fichero {path}, pero el libro
@@ -8964,11 +8943,6 @@ tui:
         gap: Hueco en el extracto
         original_file: Incidencia del fichero original
         parser: Incidencia de lectura
-      lifecycle:
-        active: Activo
-        archived: Archivado
-        split: Dividido
-        stashed: Apartado
       order:
         asc: Ascendente
         desc: Descendente
@@ -8976,7 +8950,6 @@ tui:
         all: todos los periodos
         any: Cualquier periodo
         invalid: Ese ejercicio y periodo no corresponden a ningún periodo de declaración.
-        named: '{year} {code}'
         pair: Elige un ejercicio y un periodo, o ninguno de los dos.
         required: Elige un ejercicio y un periodo.
       reset:
@@ -9081,11 +9054,18 @@ tui:
         findings_heading: Observaciones
         identity: Factura {number} con fecha {date}
         label_reading:
-          headroom_refused: 'El lector automático no se ejecutó porque este equipo
-            no tiene memoria libre suficiente para él. {count} campo(s) que las etiquetas
-            no cubrían aún no se han leído y siguen vacíos: {fields}.'
-          reader_unavailable: 'El lector automático no pudo iniciarse. {count} campo(s)
-            que las etiquetas no cubrían aún no se han leído y siguen vacíos: {fields}.'
+          headroom_refused:
+            one: 'El lector automático no se ejecutó porque este equipo no tiene memoria
+              libre suficiente para él. {count} campo que las etiquetas no cubrían
+              aún no se ha leído y sigue vacío: {fields}.'
+            other: 'El lector automático no se ejecutó porque este equipo no tiene
+              memoria libre suficiente para él. {count} campos que las etiquetas no
+              cubrían aún no se han leído y siguen vacíos: {fields}.'
+          reader_unavailable:
+            one: 'El lector automático no pudo iniciarse. {count} campo que las etiquetas
+              no cubrían aún no se ha leído y sigue vacío: {fields}.'
+            other: 'El lector automático no pudo iniciarse. {count} campos que las
+              etiquetas no cubrían aún no se han leído y siguen vacíos: {fields}.'
         line: '{index}. {description} · cantidad: {quantity} · precio unitario: {unit_price}
           · base: {base} · tipo: {rate} · IVA: {iva} · tipo de recargo: {recargo_rate}
           · recargo: {recargo}'
@@ -10298,7 +10278,6 @@ tui:
       que deciden.
     status:
       choose_active: Selecciona primero un registro vigente.
-      ejercicio_invalid: Escribe el ejercicio con cuatro cifras.
       empty: No hay nada declarado para %{ejercicio}.
       read_failed: No se han podido leer los registros.
       read_first: Lee primero un ejercicio.
@@ -10719,7 +10698,6 @@ tui:
     status:
       choose_active_absence: Selecciona primero una declaración activa.
       choose_record: Selecciona primero un registro de pagador.
-      ejercicio_invalid: Escribe el ejercicio con cuatro cifras.
       empty: No hay nada registrado para %{ejercicio}.
       read_failed: No se han podido leer los registros.
       read_first: Lee primero un ejercicio.
@@ -11407,12 +11385,11 @@ workspace:
         calculation_review_xlsx:
           action: Guardar el libro
           detail: Cada casilla con su fórmula, en una hoja de cálculo.
-        package:
-          action: Preparar el paquete
-          detail: 'Un ZIP sin cifrar: un resumen para leer, el fichero oficial y los
-            datos con que Cadrumo lo comprueba. Lleva tu NIF y tus cifras; compártelo
-            solo por un canal de confianza.'
-          title: Paquete para tu gestor
+        export_archive:
+          action: Crear el archivo
+          detail: Un ZIP con un resumen para leer y el fichero oficial de la declaración.
+            Lleva tu NIF y tus cifras.
+          title: Archivo de exportación
       export_again: Exportar de nuevo
       export_again_warning: Exportar de nuevo genera otro fichero; hazlo solo para
         una corrección.

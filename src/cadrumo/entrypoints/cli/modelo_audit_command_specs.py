@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from cadrumo_client.commands.parameters import ArgumentSpec, OptionSpec
 from cadrumo_client.commands.shared_contracts import (
-    FLAG_VALUE,
-    PATH_VALUE,
     TEXT_VALUE,
     DeferredTarget,
     LazyBinding,
@@ -20,20 +18,11 @@ from cadrumo_client.contracts.command_ports import (
     CommandWriteRoute,
 )
 
-from ...core.transport_locus import TransportLocus, TransportRole, TransportShape
-
 _MODEL_READ = ExecutionPolicySpec(
     capabilities=frozenset({"encrypted-facts"}),
     side_effects=frozenset({"none"}),
     performance="local-io",
     write_route=CommandWriteRoute.NONE,
-)
-_MODEL_HANDOFF = ExecutionPolicySpec(
-    capabilities=frozenset({"encrypted-facts", "filing"}),
-    side_effects=frozenset({"local-state"}),
-    performance="compute",
-    write_route=CommandWriteRoute.PROFILE_BOUND,
-    handoff=True,
 )
 _METADATA = ExecutionPolicySpec(
     capabilities=frozenset({"state-free"}),
@@ -122,35 +111,6 @@ MODELO_AUDIT_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         "ModeloAuditCheckResult",
         _MODEL_READ,
         (_BUNDLE_ID,),
-    ),
-    _leaf(
-        "export",
-        "cli.app.modelo.audit.export_help",
-        "audit_export",
-        "ModeloAuditExportResult",
-        _MODEL_HANDOFF,
-        (
-            _BUNDLE_ID,
-            OptionSpec(
-                name="output",
-                declarations=("--output",),
-                value=PATH_VALUE,
-                default=ParameterDefault.required(),
-                help_key=TranslationKey("cli.app.modelo.audit.output_help"),
-                transport_locus=TransportLocus.LOCAL_OUT,
-                transport_shape=TransportShape.FILE,
-                transport_role=TransportRole.PRIMARY,
-            ),
-            OptionSpec(
-                name="force_incomplete",
-                declarations=("--force-incomplete",),
-                value=FLAG_VALUE,
-                default=ParameterDefault.value(False),
-                help_key=TranslationKey("cli.app.modelo.audit.force_incomplete_help"),
-                is_flag=True,
-                flag_value=True,
-            ),
-        ),
     ),
 )
 

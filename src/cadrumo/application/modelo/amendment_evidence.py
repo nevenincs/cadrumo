@@ -31,6 +31,8 @@ class AmendmentEvidenceGap(StrEnum):
 def confirmed_amendment_baseline(catalogue: ModeloRecordCatalogue, in_force: ModeloRecord) -> ModeloRecord | None:
     """The latest declaration of the period AEAT confirmed with imported evidence, which a correction amends.
 
+    Core type: :class:`~cadrumo.domain.modelos.filing_record.ModeloRecord`.
+
     ``None`` when the period holds none, so no correction can be prepared.
     """
     baseline = catalogue.latest_confirmed_for(
@@ -46,7 +48,10 @@ def confirmed_amendment_baseline(catalogue: ModeloRecordCatalogue, in_force: Mod
 
 
 def corrected_revision_lacks_filing_evidence(modelo: str, source_revision: CalculationRevision) -> bool:
-    """Whether the corrected calculation is a Modelo 303 one stored without the filing evidence its correction needs."""
+    """Whether the corrected calculation is a Modelo 303 one stored without the filing evidence its correction needs.
+
+    Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
+    """
     return modelo == form_for_role("iva.periodic") and source_revision.filing_instance_evidence is None
 
 
@@ -54,6 +59,9 @@ def amendment_evidence_gap(
     catalogue: ModeloRecordCatalogue, in_force: ModeloRecord, source_revision: CalculationRevision
 ) -> AmendmentEvidenceGap | None:
     """The first evidence a correction of ``in_force`` lacks, in the order the amendment checks; ``None`` when none.
+
+    Core types: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`,
+    :class:`~cadrumo.domain.modelos.filing_record.ModeloRecord`.
 
     ``source_revision`` is the calculation ``in_force`` records as filed.
     """

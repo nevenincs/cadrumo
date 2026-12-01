@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-12-01 14:39+0100\n"
 "PO-Revision-Date: 2026-07-18 13:20+0200\n"
 "Last-Translator: Cadrumo hu docs <docs@cadrumo>\n"
 "Language: hu\n"
@@ -489,41 +489,20 @@ msgid "It is not a file for filing or an authoritative calculation record"
 msgstr "Nem benyújtásra szánt fájl, és nem hiteles számítási nyilvántartás"
 
 #: ../../reference/import-export-and-evidence.md
-msgid "Accountant review package"
-msgstr "Könyvelői áttekintési csomag"
+msgid "Export archive"
+msgstr "Exportarchívum"
 
 #: ../../reference/import-export-and-evidence.md
 msgid ""
-"Shares the draft, saved calculation, where each value came from, and "
-"supporting documents when present, in a ZIP you can check against its "
-"checksums"
+"A plain ZIP with a readable summary of the calculation in your language "
+"and the official filing file for the AEAT"
 msgstr ""
-"Megosztja a piszkozatot, a mentett számítást, az egyes értékek eredetét "
-"és a bizonylatokat, ha vannak, egy ellenőrzőösszegekkel ellenőrizhető "
-"ZIP-ben"
+"Egyszerű ZIP a számítás olvasható összefoglalójával a saját nyelveden és "
+"az AEAT-nak szánt hivatalos benyújtási fájllal"
 
 #: ../../reference/import-export-and-evidence.md
-msgid "Checksums alone do not identify who created or approved it"
-msgstr ""
-"Az ellenőrzőösszegek önmagukban nem azonosítják, ki hozta létre vagy "
-"hagyta jóvá"
-
-#: ../../reference/import-export-and-evidence.md
-msgid "Evidence bundle"
-msgstr "Bizonyítékcsomag"
-
-#: ../../reference/import-export-and-evidence.md
-msgid ""
-"Forensic package containing referenced record bytes and a content-"
-"addressed manifest"
-msgstr ""
-"Digitális vizsgálati csomag, amely a hivatkozott nyilvántartási tételek "
-"byte-szintű tartalmát és a tartalmi lenyomat alapján azonosított "
-"jegyzéket tartalmazza"
-
-#: ../../reference/import-export-and-evidence.md
-msgid "It is not itself AEAT-issued proof"
-msgstr "Önmagában nem AEAT által kiadott igazolás"
+msgid "It is not AEAT-issued proof and does not prove submission"
+msgstr "Nem az AEAT által kiadott bizonyíték, és nem bizonyítja a benyújtást"
 
 #: ../../reference/import-export-and-evidence.md
 msgid "Sealed custody archive"
@@ -534,10 +513,10 @@ msgid "Backup and full recovery of the secured profile"
 msgstr "A biztosított profil biztonsági mentése és teljes helyreállítása"
 
 #: ../../reference/import-export-and-evidence.md
-msgid "It is not the same thing as an audit or accountant package"
-msgstr "Nem ugyanaz, mint egy audit- vagy könyvelői csomag"
+msgid "It is not a readable copy of your records and not an export archive"
+msgstr "Nem a nyilvántartásaid olvasható másolata, és nem exportarchívum"
 
-#: ../../reference/import-export-and-evidence.md:125
+#: ../../reference/import-export-and-evidence.md:124
 msgid ""
 "The filing exporter explicitly writes a local file and never contacts "
 "AEAT. It refuses to overwrite an existing file unless you pass "
@@ -558,7 +537,7 @@ msgstr ""
 "nyomtatványodat az AEAT-portálon](../how-to/file-at-aeat.md) útmutatót a "
 "benyújtási lépések befejezéséhez, amelyeket te irányítasz."
 
-#: ../../reference/import-export-and-evidence.md:133
+#: ../../reference/import-export-and-evidence.md:132
 msgid ""
 "The application labels local exports as "
 "`local_export_not_official_aeat_filing_evidence`. Official proof must "
@@ -571,40 +550,33 @@ msgstr ""
 "(justificante), benyújtott bevallások előzménye, az AEAT igazoló "
 "nyilvántartása vagy az AEAT-tól beolvasott benyújtott másolat formájában."
 
-#: ../../reference/import-export-and-evidence.md:138
+#: ../../reference/import-export-and-evidence.md:137
 msgid ""
-"The base accountant review ZIP is plaintext and checksum-verifiable. "
-"Separate operations can add an Ed25519 signature envelope or encrypt the "
-"package for a registered recipient. Verify signatures against a trusted "
-"public key. Signing, counter-signing, receipt verification, and recipient"
-" encryption are distinct operations. A review-only handoff carries no "
-"filing authority."
+"An export archive is a plain ZIP, written with `aeat app modelo export-"
+"archive build`; in the desktop app, use **Archivo de exportación** in the"
+" filing view. It holds two things. The first is a summary text file in "
+"your language: the modelo, the period and the state of the work in words,"
+" the taxpayer, when the archive was prepared, every box with a value, and"
+" the movements or invoices those values rest on. The second is the "
+"official filing file for the AEAT. It carries no checksum manifest, no "
+"internal identifiers and no signature. The archive is not encrypted and "
+"not signed. It is yours to keep, to open, or to send wherever you decide;"
+" Cadrumo makes no assumption about where it goes."
 msgstr ""
-"Az alap könyvelői áttekintési ZIP egyszerű szöveg, és ellenőrzőösszeggel "
-"igazolható. Külön műveletek Ed25519-aláírásborítékot adhatnak hozzá, vagy"
-" titkosíthatják a csomagot egy bejegyzett címzett számára. Az aláírásokat"
-" egy megbízható nyilvános kulccsal ellenőrizd. Az aláírás, az "
-"ellenaláírás, a nyugtaellenőrzés és a címzett-titkosítás különálló "
-"műveletek. Egy csak áttekintésre szánt átadás nem hordoz benyújtási "
-"jogosultságot."
+"Az exportarchívum egyszerű ZIP, amelyet az `aeat app modelo export-"
+"archive build` paranccsal írsz; az asztali alkalmazásban használd a "
+"benyújtási nézet **Archivo de exportación** (exportarchívum) funkcióját. "
+"Két dolgot tartalmaz. Az első egy összefoglaló szövegfájl a saját "
+"nyelveden: a nyomtatvány, az időszak és a munka állapota szavakkal, az "
+"adózó, az archívum elkészítésének ideje, minden értékkel rendelkező "
+"rovat, valamint azok a mozgások vagy számlák, amelyekre ezek az értékek "
+"épülnek. A második az AEAT-nak szánt hivatalos benyújtási fájl. Nincs "
+"benne ellenőrzőösszeg-jegyzék, belső azonosító vagy aláírás. Az archívum "
+"nem titkosított és nem aláírt. A tiéd: megőrizheted, megnyithatod vagy "
+"elküldheted, ahová csak akarod; a Cadrumo nem tesz feltevést arról, hová "
+"kerül."
 
-#: ../../reference/import-export-and-evidence.md:144
-msgid ""
-"Signing and counter-signing leave the ZIP plaintext. Creating a counter-"
-"signature does not verify the original signature or archive; receipt "
-"verification performs those checks. Recipient encryption encrypts the "
-"bytes supplied to it, but does not first require checksum or signature "
-"verification. After decryption, verify the recovered package and "
-"signatures separately."
-msgstr ""
-"Az aláírás és az ellenaláírás után a ZIP titkosítatlan marad. Egy "
-"ellenaláírás létrehozása nem ellenőrzi az eredeti aláírást vagy az "
-"archívumot; az igazolás-ellenőrzés végzi el ezeket az ellenőrzéseket. A "
-"címzett-titkosítás titkosítja a neki átadott bájtokat, de nem követel meg"
-" előzetes ellenőrzőösszeg- vagy aláírás-ellenőrzést. Visszafejtés után "
-"külön ellenőrizd a helyreállított csomagot és az aláírásokat."
-
-#: ../../reference/import-export-and-evidence.md:150
+#: ../../reference/import-export-and-evidence.md:147
 msgid ""
 "No command writes a portable profile bundle or a data-subject right-of-"
 "access response in this version. The commands that produced them were "
@@ -615,7 +587,7 @@ msgstr ""
 "parancsokat visszavonták, amikor a profil tárolása lezárt kapszulába "
 "költözött."
 
-#: ../../reference/import-export-and-evidence.md:154
+#: ../../reference/import-export-and-evidence.md:151
 msgid ""
 "The profile manager can still write a portable bundle: run `aeat config "
 "profile edit` with no other arguments to open it, then choose the export "
@@ -634,7 +606,7 @@ msgstr ""
 "ma írt csomag ebben a verzióban nem tölthető be. Az importfelület "
 "visszatéréséig kezeld a fájlt átlátszatlan adatként."
 
-#: ../../reference/import-export-and-evidence.md:161
+#: ../../reference/import-export-and-evidence.md:158
 msgid ""
 "This is a portability gap, not a recovery one. Backup and recovery are "
 "unaffected and run through `aeat config profile archive export` and `aeat"
@@ -655,7 +627,7 @@ msgstr ""
 "kapcsolódó ügynök soha nem importál archívumot: ehhez a profil jelmondata"
 " kell, és a munka egyetlen profilon kívül zajlik."
 
-#: ../../reference/import-export-and-evidence.md:169
+#: ../../reference/import-export-and-evidence.md:166
 msgid ""
 "The sealed custody archive is an encrypted profile backup, not a "
 "structured, readable copy of one profile's records. It excludes recovery "
@@ -670,147 +642,41 @@ msgstr ""
 "jelmondatával. A visszaállított profil helyreállítási kód nélkül indul; "
 "utána engedélyezd újra, ha szeretnél ilyet."
 
-#: ../../reference/import-export-and-evidence.md:175
-msgid "What an audit export is for"
-msgstr "Mire való egy auditexport"
+#: ../../reference/import-export-and-evidence.md:172
+msgid "Reading the audit trail"
+msgstr "Az auditnyomvonal olvasása"
 
-#: ../../reference/import-export-and-evidence.md:177
+#: ../../reference/import-export-and-evidence.md:174
 msgid ""
-"When an audit or professional review is requested, the audit evidence "
-"bundle is intended to let the recipient establish:"
+"`aeat app modelo audit view` shows the records behind a filing, and `aeat"
+" app modelo audit check` reruns the checks on them. Neither contacts AEAT"
+" or recalculates the tax result, and neither writes a file. To keep a "
+"readable copy of a calculation, write an export archive."
 msgstr ""
-"Amikor auditot vagy szakmai áttekintést kérnek, az auditbizonyíték-csomag"
-" arra szolgál, hogy a címzett megállapíthassa:"
+"Az `aeat app modelo audit view` megmutatja egy benyújtás mögötti "
+"nyilvántartásokat, az `aeat app modelo audit check` pedig újra lefuttatja"
+" rajtuk az ellenőrzéseket. Egyik sem lép kapcsolatba az AEAT-tal, nem "
+"számolja újra az adóeredményt, és egyik sem ír fájlt. Egy számítás "
+"olvasható másolatának megőrzéséhez írj exportarchívumot."
 
-#: ../../reference/import-export-and-evidence.md:180
-msgid "Which original records supported the return."
-msgstr "Mely eredeti nyilvántartások támasztották alá a bevallást."
-
-#: ../../reference/import-export-and-evidence.md:181
-msgid "Whether those bytes still match their recorded SHA-256 digests."
+#: ../../reference/import-export-and-evidence.md:179
+msgid ""
+"To show that a return was actually filed, you need the official AEAT "
+"receipt (justificante) or the captured filed copy. To show what facts, "
+"rules and calculations produced it, use the export archive and your "
+"supporting documents. The archive does not replace the receipt."
 msgstr ""
-"Hogy azok a bájtok még mindig egyeznek-e a rögzített SHA-256 "
-"lenyomataikkal."
-
-#: ../../reference/import-export-and-evidence.md:182
-msgid "Which entries in your records contributed to which boxes (casillas)."
-msgstr ""
-"A nyilvántartásaidból mely tételek járultak hozzá az egyes rovatokhoz "
-"(spanyolul: <span lang=\"es\">casillas</span>)."
-
-#: ../../reference/import-export-and-evidence.md:183
-msgid "Which tax rules and legal references governed the calculation."
-msgstr "Mely adószabályok és jogi hivatkozások szabályozták a számítást."
+"Annak bizonyítására, hogy a bevallást ténylegesen benyújtották, a "
+"hivatalos AEAT-igazolásra (justificante) vagy a rögzített benyújtott "
+"másolatra van szükséged. Annak bemutatására, hogy mely tények, szabályok "
+"és számítások hozták létre, használd az exportarchívumot és az igazoló "
+"dokumentumaidat. Az archívum nem helyettesíti az igazolást."
 
 #: ../../reference/import-export-and-evidence.md:184
-msgid "Which calculation revision and filing record were involved."
-msgstr "Mely számítási revízió és bevallási nyilvántartás volt érintett."
-
-#: ../../reference/import-export-and-evidence.md:185
-msgid "Whether later revisions superseded the original position."
-msgstr "Hogy későbbi revíziók felülírták-e az eredeti pozíciót."
-
-#: ../../reference/import-export-and-evidence.md:187
-msgid ""
-"The audit evidence bundle ZIP file contains reachable record bytes "
-"followed by `manifest.json`. The command line resolves a relative "
-"`--output` path from the directory you run it in. The same export from "
-"the terminal interface or MCP needs the absolute path of the file. Failed"
-" verification prevents export; incomplete packages require an explicit "
-"override. `audit check` reruns the bundle checks but never contacts AEAT "
-"or recalculates the tax result. Through the current command-line "
-"interface, `check` cannot verify referenced record bytes because no "
-"payload loader is supplied."
-msgstr ""
-"Az auditbizonyíték-csomag ZIP-fájlja az elérhető nyilvántartási tételek "
-"byte-szintű tartalmát, majd a `manifest.json` fájlt tartalmazza. A "
-"parancssor a relatív `--output` elérési utat attól a könyvtártól oldja "
-"fel, amelyben futtatod. Ugyanez az export a terminálfelületről vagy az "
-"MCP-n keresztül a fájl abszolút elérési útját kéri. A sikertelen "
-"ellenőrzés megakadályozza az exportot; a hiányos csomagok kifejezett "
-"felülbírálást igényelnek. Az `audit check` újrafuttatja a csomag-"
-"ellenőrzéseket, de sosem lép kapcsolatba az AEAT-tal, és nem számolja "
-"újra az adóügyi eredményt. A jelenlegi parancssori felületen keresztül a "
-"`check` nem tudja ellenőrizni a hivatkozott nyilvántartási tételek byte-"
-"szintű tartalmát, mert nincs megadva adatcsomag-betöltő."
-
-#: ../../reference/import-export-and-evidence.md:197
-msgid ""
-"The current audit commands do not yet provide a complete one-command "
-"audit handoff. The command-line audit surface has no payload-loader "
-"catalogue or bundle-build command. Every non-empty audit evidence bundle "
-"therefore appears incomplete through the command-line interface. A forced"
-" incomplete export may omit records and may contain only the manifest. Do"
-" not treat that output as a complete evidence package."
-msgstr ""
-"A jelenlegi auditparancsok még nem biztosítanak teljes, egyparancsos "
-"auditátadást. A parancssori auditfelületnek nincs adatcsomag-betöltő "
-"katalógusa vagy csomagépítő parancsa. Minden nem üres auditbizonyíték-"
-"csomag ezért hiányosnak tűnik a parancssori felületen keresztül. Egy "
-"kényszerített hiányos export elhagyhat nyilvántartásokat, és csak a "
-"jegyzéket tartalmazhatja. Ne kezeld ezt a kimenetet teljes "
-"auditbizonyíték-csomagként."
-
-#: ../../reference/import-export-and-evidence.md:204
-msgid "What a complete audit handoff means"
-msgstr "Mit jelent egy teljes auditátadás"
-
-#: ../../reference/import-export-and-evidence.md:206
-msgid "A genuinely complete audit handoff would normally combine:"
-msgstr "Egy valóban teljes auditátadás rendszerint egyesítené:"
-
-#: ../../reference/import-export-and-evidence.md:208
-msgid "Official AEAT receipt proving submission."
-msgstr "A benyújtást bizonyító hivatalos AEAT-igazolás."
-
-#: ../../reference/import-export-and-evidence.md:209
-msgid "The exact submitted-file digest or captured filed copy."
-msgstr ""
-"A beküldött fájl pontos lenyomata vagy a benyújtott bevallás rögzített "
-"másolata."
-
-#: ../../reference/import-export-and-evidence.md:210
-msgid ""
-"A verified audit evidence bundle containing every referenced supporting "
-"record."
-msgstr ""
-"Egy ellenőrzött auditbizonyíték-csomagot, amely minden hivatkozott "
-"alátámasztó nyilvántartást tartalmaz."
-
-#: ../../reference/import-export-and-evidence.md:211
-msgid ""
-"The calculation or review package explaining how those records produced "
-"the declared boxes."
-msgstr ""
-"A számítási vagy áttekintési csomagot, amely elmagyarázza, hogyan "
-"állították elő azok a nyilvántartások a bevallott rovatokat."
-
-#: ../../reference/import-export-and-evidence.md:214
-msgid ""
-"That combination supports both halves of the audit question: “Was this "
-"actually filed?” and “What facts, rules, and calculations produced it?”"
-msgstr ""
-"Ez a kombináció az auditkérdés mindkét felét alátámasztja: „Ezt "
-"ténylegesen benyújtották?” és „Mely tények, szabályok és számítások "
-"állították elő?”"
-
-#: ../../reference/import-export-and-evidence.md:217
-msgid ""
-"The audit evidence bundle does not currently include every item in that "
-"combination. Assemble and verify the missing items separately; a bundle "
-"is complete only when every referenced supporting record and payload is "
-"present."
-msgstr ""
-"Az auditbizonyíték-csomag jelenleg nem tartalmazza ennek a kombinációnak "
-"minden elemét. Állítsd össze és ellenőrizd külön a hiányzó elemeket; egy "
-"csomag csak akkor teljes, ha minden hivatkozott alátámasztó nyilvántartás"
-" és adatcsomag jelen van."
-
-#: ../../reference/import-export-and-evidence.md:221
 msgid "Important limitations"
 msgstr "Fontos korlátozások"
 
-#: ../../reference/import-export-and-evidence.md:223
+#: ../../reference/import-export-and-evidence.md:186
 msgid ""
 "Support is limited to Modelo and revision combinations backed by "
 "registered, authoritative layouts and real evidence. Consequently:"
@@ -819,7 +685,7 @@ msgstr ""
 "amelyeket bejegyzett, hiteles elrendezések és tényleges forrásanyag "
 "támaszt alá. Ennek következtében:"
 
-#: ../../reference/import-export-and-evidence.md:226
+#: ../../reference/import-export-and-evidence.md:189
 msgid ""
 "Import and export support must not be described as universal across all "
 "Modelos and periods."
@@ -827,65 +693,39 @@ msgstr ""
 "Az import- és exporttámogatás nem írható le úgy, mintha minden "
 "nyomtatványra és időszakra általánosan érvényes lenne."
 
-#: ../../reference/import-export-and-evidence.md:228
+#: ../../reference/import-export-and-evidence.md:191
 msgid "Filed return-PDF extraction requires an exact registered profile."
 msgstr ""
 "A benyújtott bevallási PDF feldolgozásához pontosan regisztrált profil "
 "szükséges."
 
-#: ../../reference/import-export-and-evidence.md:229
+#: ../../reference/import-export-and-evidence.md:192
 msgid ""
-"A local observation you supplied, local export, checksum, Google Sheet, "
-"or review ZIP cannot prove AEAT acceptance. A locally held AEAT receipt "
+"A local observation you supplied, local export, Google Sheet, or export "
+"archive cannot prove AEAT acceptance. A locally held AEAT receipt "
 "(justificante) can become official proof. Import it through the workflow "
 "for AEAT receipts."
 msgstr ""
-"Egy általad megadott helyi megfigyelés, helyi export, ellenőrzőösszeg, "
-"Google-táblázat vagy áttekintési ZIP nem bizonyíthatja az AEAT általi "
-"elfogadást. Egy helyben tartott AEAT-igazolás (justificante) hivatalos "
-"igazolássá válhat. Importáld az AEAT-igazolásokra szolgáló "
-"munkafolyamaton keresztül."
+"A te által megadott helyi megfigyelés, a helyi export, a Google Sheet "
+"vagy az exportarchívum nem bizonyítja az AEAT elfogadását. A helyben "
+"tárolt AEAT-igazolás (justificante) hivatalos bizonyítékká válhat. "
+"Importáld az AEAT-igazolások munkafolyamatán keresztül."
 
-#: ../../reference/import-export-and-evidence.md:233
+#: ../../reference/import-export-and-evidence.md:196
 msgid ""
-"Integrity proves that bytes have not changed; it does not establish "
-"signer identity or independent legal authenticity. Use the separate "
-"review-package signing workflow when author identity matters."
+"Supporting documents are encrypted in normal custody. An export archive "
+"is a deliberate plaintext export; where it goes afterwards is your "
+"choice."
 msgstr ""
-"Az integritás bizonyítja, hogy a bájtok nem változtak; nem állapítja meg "
-"az aláíró azonosságát vagy a független jogi hitelességet. Használd a "
-"külön áttekintéscsomag-aláírási munkafolyamatot, ha számít a szerző "
-"kiléte."
+"Az igazoló dokumentumok normál őrzésben titkosítva vannak. Az "
+"exportarchívum szándékos, titkosítatlan export; hogy utána hová kerül, a "
+"te döntésed."
 
-#: ../../reference/import-export-and-evidence.md:236
-msgid ""
-"Supporting documents are encrypted in normal custody. Base review and "
-"audit ZIPs are deliberate plaintext exports, so secure delivery becomes "
-"your responsibility."
-msgstr ""
-"A bizonylatok normál őrzés során titkosítottak. Az alap áttekintési és "
-"audit-ZIP-ek szándékosan egyszerű szövegként exportálódnak, ezért a "
-"biztonságos kézbesítés a te felelősséged lesz."
+#: ../../reference/import-export-and-evidence.md:198
+msgid "`audit check` does not reproduce or recalculate the tax decision."
+msgstr "Az `audit check` nem reprodukálja és nem számolja újra az adózási döntést."
 
-#: ../../reference/import-export-and-evidence.md:239
-msgid ""
-"A forced incomplete audit evidence bundle export is not a complete "
-"handoff."
-msgstr ""
-"Egy kényszerített hiányos auditbizonyíték-csomag exportja nem teljes "
-"átadás."
-
-#: ../../reference/import-export-and-evidence.md:240
-msgid ""
-"`audit check` reruns bundle checks. Through the current command-line "
-"interface, it cannot verify referenced bytes, and it does not reproduce "
-"or recalculate the tax decision."
-msgstr ""
-"Az `audit check` újrafuttatja a csomag-ellenőrzéseket. A jelenlegi "
-"parancssori felületen keresztül nem tudja ellenőrizni a hivatkozott "
-"bájtokat, és nem reprodukálja vagy számolja újra az adóügyi döntést."
-
-#: ../../reference/import-export-and-evidence.md:244
+#: ../../reference/import-export-and-evidence.md:200
 msgid ""
 "For storage, recovery, and external-access boundaries, see [Protect "
 "access to taxpayer data](../how-to/protect-data-access.md) and "

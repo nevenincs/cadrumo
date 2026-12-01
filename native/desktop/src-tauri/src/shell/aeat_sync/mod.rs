@@ -30,7 +30,7 @@ use notification_document::{
     __tauri_command_name_aeat_sync_notification_document_capture, aeat_sync_notification_document,
     aeat_sync_notification_document_capture,
 };
-use outcome::{Counts, Outcome, Reason};
+use outcome::{Counts, Outcome, Reason, Word};
 use run::{Part, Run, Settled, Snapshot, Step};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -90,7 +90,7 @@ pub(crate) struct Plan {
     pub(crate) whole_history: bool,
 }
 impl Plan {
-    /// The whole filed history, VAT balance and notifications in one step.
+    /// The whole filed history, IVA balance and notifications in one step.
     pub(crate) fn whole_history() -> Self {
         Self {
             areas: vec![Area::Filed],
@@ -396,7 +396,7 @@ impl RelayDriver {
         }
     }
 
-    async fn vat(&self) -> Settled {
+    async fn iva(&self) -> Settled {
         let Some(years) = self.served_years("iva_wallet_years").await else {
             return Settled::of(Outcome::Failed(Reason::Unavailable));
         };
@@ -612,7 +612,7 @@ impl run::Driver for RelayDriver {
             Step::Verify(definition) => self.verify(definition).await,
             Step::Notifications => self.notifications().await,
             Step::Document(certificado) => self.document(certificado).await,
-            Step::Vat => self.vat().await,
+            Step::Iva => self.iva().await,
             Step::Wallet => self.wallet().await,
             Step::Expedientes => self.expedientes().await,
             Step::Discover => {
@@ -694,7 +694,7 @@ fn window_area(area: &str) -> Option<&'static str> {
         "census" => "census",
         "identity_checks" => "identity",
         "notifications" => "notifications",
-        "iva_wallet" => "vat",
+        "iva_wallet" => "iva",
         "filed_declarations" => "filed",
         "expedientes" => "expedientes",
         "borrador_100" => "borrador",
@@ -991,7 +991,7 @@ pub async fn aeat_sync_scope(
         .ok_or_else(|| bare("unavailable"))
 }
 
-/// Brings the whole filed history, VAT balance and notifications in one
+/// Brings the whole filed history, IVA balance and notifications in one
 /// operation. It has no stop point: once started it runs to its end. Refused
 /// as busy while a run of the session still moves.
 #[tauri::command]
@@ -1134,7 +1134,7 @@ struct FailedPart {
 #[derive(Debug, PartialEq, Serialize)]
 struct AreaResult {
     area: Area,
-    outcome: &'static str,
+    outcome: Word,
     at: Option<String>,
     new_count: u64,
     changed_count: u64,
@@ -1443,8 +1443,13 @@ pub async fn aeat_sync_results(
 
 /// How one row action settled, as the window words it.
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "FiledRowActionSettled")
+)]
 pub struct RowSettled {
-    outcome: &'static str,
+    outcome: Word,
     reason: Option<Reason>,
 }
 
@@ -1609,6 +1614,7 @@ pub async fn aeat_sync_notifications(
 
 /// A Borrador PDF picked in the native dialog: its token and file name.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct BorradorFile {
     token: String,
     name: String,
@@ -1636,42 +1642,99 @@ pub async fn aeat_sync_borrador_pick<R: tauri::Runtime>(
 /// served for it where the host relayed one; or a file that held no draft.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(untagged)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "BorradorGuideImport")
+)]
 pub enum BorradorImported {
     Stored {
-        outcome: &'static str,
+        outcome: BorradorServedOutcome,
+        /// Boxes the draft printed that its revision does not declare: read
+        /// but not kept.
         unowned: u64,
         snapshot: BorradorStored,
     },
     Refused {
-        outcome: &'static str,
+        outcome: BorradorRefused,
+        /// The application's sentence for the refusal, as served; none where
+        /// it served none.
         reason: Option<String>,
     },
     NothingFound {
-        outcome: &'static str,
+        outcome: BorradorNothingFound,
     },
 }
 impl BorradorImported {
     const NOTHING_FOUND: Self = Self::NothingFound {
-        outcome: "nothing_found",
+        outcome: BorradorNothingFound::NothingFound,
     };
     fn refused(reason: Option<String>) -> Self {
         Self::Refused {
-            outcome: "refused",
+            outcome: BorradorRefused::Refused,
             reason,
         }
     }
+}
+
+/// The outcomes the backend serves for a draft that was read: whether it was
+/// stored as the active one, or resolved to one already stored.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub enum BorradorServedOutcome {
+    Captured,
+    CapturedSuperseded,
+    AlreadyActive,
+    ResolvedSuperseded,
+    ResolvedDiscarded,
+}
+
+/// The outcome of an import the application refused.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub enum BorradorRefused {
+    Refused,
+}
+
+/// The outcome of an import whose file held no draft.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub enum BorradorNothingFound {
+    NothingFound,
+}
+
+/// Where a stored draft stands in its lifecycle.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "BorradorDraftState")
+)]
+pub enum BorradorState {
+    Active,
+    Superseded,
+    Discarded,
 }
 
 /// The stored draft an import came to, as the backend summarised it: its
 /// year, when it was stored, its counts and its lifecycle state. Never its
 /// identity, source or values.
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "BorradorImportedSnapshot")
+)]
 pub struct BorradorStored {
     filing_year: u16,
     captured_at: String,
     binding_count: u64,
     printed_observation_count: u64,
-    state: &'static str,
+    state: BorradorState,
 }
 
 /// The served snapshot summary as the window's stored draft; none where the
@@ -1684,25 +1747,13 @@ fn borrador_stored(snapshot: &Value) -> Option<BorradorStored> {
         captured_at: instant(&snapshot["captured_at"]).ok()??,
         binding_count: snapshot["binding_count"].as_u64()?,
         printed_observation_count: snapshot["printed_observation_count"].as_u64()?,
-        state: match snapshot["state"].as_str()? {
-            "active" => "active",
-            "superseded" => "superseded",
-            "discarded" => "discarded",
-            _ => return None,
-        },
+        state: serde_json::from_value(snapshot["state"].clone()).ok()?,
     })
 }
 
 /// The outcome token the backend served, if it is one of the five it defines.
-fn borrador_outcome(result: &Value) -> Option<&'static str> {
-    Some(match result["outcome"].as_str()? {
-        "captured" => "captured",
-        "captured_superseded" => "captured_superseded",
-        "already_active" => "already_active",
-        "resolved_superseded" => "resolved_superseded",
-        "resolved_discarded" => "resolved_discarded",
-        _ => return None,
-    })
+fn borrador_outcome(result: &Value) -> Option<BorradorServedOutcome> {
+    serde_json::from_value(result["outcome"].clone()).ok()
 }
 
 /// The import's result as the window's outcome and unkept-box count. A draft
@@ -1831,3 +1882,5 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod window_schema;

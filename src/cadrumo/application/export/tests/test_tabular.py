@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import csv
 import hashlib
-import re
 from collections.abc import Mapping
+from datetime import date, timedelta
+from decimal import Decimal
 from io import BytesIO, StringIO
 from operator import methodcaller
 
@@ -13,13 +14,13 @@ import pytest
 from openpyxl import load_workbook
 
 from ....core.errors.error_codes import build_error_envelope
-from ....core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, UTF_8_ENCODING, XLSX_MIME_TYPE
+from ....core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE
 from ....tests.locale_catalogue import CATALOGUE_LANGUAGES, catalogue_shard_path, shard_payload
 from ..errors import ExportFieldError, ExportFormatError
 from ..tabular import (
     ExportSerializationFormat,
+    serialize_csv_sections,
     serialize_tabular_rows,
-    spreadsheet_literal,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -35,53 +36,9 @@ _FORMULA_LOOKING_VALUES = (
     "'=1+1",
 )
 
-# Independent expectations for the encoding, written out by hand rather than derived.
-_EXPECTED_LITERAL_ENCODINGS = (
-    ("", ""),
-    ("x", "x"),
-    ("a=b", "a=b"),
-    ("=1", "'=1"),
-    ("+1+1", "'+1+1"),
-    ("-2+3", "'-2+3"),
-    ("@SUM(A1:A2)", "'@SUM(A1:A2)"),
-    ("\t=1", "'\t=1"),
-    ("\r=1", "'\r=1"),
-    ("\n=1", "'\n=1"),
-    ("  =1+1", "'  =1+1"),
-    ("'=1", "''=1"),
-    ("''=1", "'''=1"),
-    ("'\t=1", "''\t=1"),
-    ("'", "'"),
-    ("''", "''"),
-    ("'x", "'x"),
-    ("-5", "-5"),
-    ("+3", "+3"),
-    ("-12.50", "-12.50"),
-    ("'-5", "'-5"),
-    ("-", "'-"),
-    ("- 5", "'- 5"),
-    ("-5.", "'-5."),
-    ("--5", "'--5"),
-    (" ", " "),
-    (" plain", " plain"),
-)
 
-
-def _decode_spreadsheet_literal(encoded: str) -> str:
-    """Test-local oracle: undo the single apostrophe that ``spreadsheet_literal`` may add.
-
-    The prefix was added exactly when the text after all leading apostrophes is not a
-    plain decimal and begins, ignoring leading whitespace, with a formula trigger.
-    """
-    core = encoded.lstrip("'")
-    if not encoded.startswith("'") or not core:
-        return encoded
-    if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", core):
-        return encoded
-    first_visible = core.lstrip()[:1]
-    if core[0] in "=+-@\t\r" or (core != core.lstrip() and first_visible in tuple("=+-@\t\r")):
-        return encoded[1:]
-    return encoded
+def _read_csv(payload: bytes) -> list[dict[str, str]]:
+    return list(csv.DictReader(StringIO(payload.decode("utf-8-sig")), delimiter=";"))
 
 
 @pytest.mark.parametrize("value", _FORMULA_LOOKING_VALUES)
@@ -92,9 +49,8 @@ def test_csv_export_prefixes_formula_looking_values_with_a_literal_apostrophe(va
         export_format=ExportSerializationFormat.CSV,
     )
 
-    (parsed,) = tuple(csv.DictReader(StringIO(result.payload.decode(UTF_8_ENCODING))))
+    (parsed,) = tuple(_read_csv(result.payload))
     assert parsed["description"] == "'" + value
-    assert _decode_spreadsheet_literal(parsed["description"]) == value
 
 
 @pytest.mark.parametrize("value", ("", "Coffee", "-12.50", "+3", "42", "'quoted", "a=b", " plain"))
@@ -105,31 +61,8 @@ def test_csv_export_leaves_inert_values_and_plain_decimals_unchanged(value: str)
         export_format=ExportSerializationFormat.CSV,
     )
 
-    (parsed,) = tuple(csv.DictReader(StringIO(result.payload.decode(UTF_8_ENCODING))))
+    (parsed,) = tuple(_read_csv(result.payload))
     assert parsed["description"] == value
-
-
-@pytest.mark.parametrize(
-    "value",
-    (*_FORMULA_LOOKING_VALUES, "", "x", "'", "''", "'x", "''=1", "-5", "'-5", " ", "'\t=1"),
-)
-def test_spreadsheet_literal_is_reversible(value: str) -> None:
-    assert _decode_spreadsheet_literal(spreadsheet_literal(value)) == value
-
-
-@pytest.mark.parametrize(("value", "expected"), _EXPECTED_LITERAL_ENCODINGS)
-def test_spreadsheet_literal_encodes_to_the_expected_text_and_decodes_back(value: str, expected: str) -> None:
-    encoded = spreadsheet_literal(value)
-
-    assert encoded == expected
-    assert _decode_spreadsheet_literal(encoded) == value
-
-
-def test_spreadsheet_literal_is_injective_across_the_edge_cases() -> None:
-    values = tuple(value for value, _ in _EXPECTED_LITERAL_ENCODINGS)
-    encodings = {spreadsheet_literal(value) for value in values}
-
-    assert len(encodings) == len(set(values))
 
 
 def test_xlsx_export_writes_formula_looking_values_as_string_cells() -> None:
@@ -157,7 +90,7 @@ def test_serialize_tabular_rows_writes_stable_csv_payload() -> None:
         export_format=ExportSerializationFormat.CSV,
     )
 
-    parsed = tuple(csv.DictReader(StringIO(result.payload.decode(UTF_8_ENCODING))))
+    parsed = tuple(_read_csv(result.payload))
     assert parsed == (
         {"transaction_id": "b", "amount": "2.00"},
         {"transaction_id": "a", "amount": "1.00"},
@@ -168,16 +101,25 @@ def test_serialize_tabular_rows_writes_stable_csv_payload() -> None:
     assert len(result.sha256) == 64
 
 
-def test_serialize_tabular_rows_writes_stable_jsonl_payload() -> None:
+def test_a_csv_file_opens_as_columns_in_a_decimal_comma_spreadsheet() -> None:
     result = serialize_tabular_rows(
-        ({"transaction_id": "b", "amount": "2.00"},),
-        fieldnames=("transaction_id", "amount"),
-        export_format=ExportSerializationFormat.JSONL,
+        ({"Descripción": "Cafè; llet", "Importe": "1.234,50"},),
+        fieldnames=("Descripción", "Importe"),
+        export_format=ExportSerializationFormat.CSV,
     )
 
-    assert result.payload == b'{"amount":"2.00","transaction_id":"b"}\n'
-    assert result.media_type == JSONL_MIME_TYPE
-    assert result.filename_extension == "jsonl"
+    assert result.payload == '\ufeffDescripción;Importe\n"Cafè; llet";1.234,50\n'.encode()
+
+
+def test_csv_sections_share_one_file_mark_and_a_blank_line_between_them() -> None:
+    payload = serialize_csv_sections(
+        (
+            (("Dato", "Valor"), ({"Dato": "Modelo", "Valor": "303"},)),
+            (("Casilla", "Importe"), ({"Casilla": "27", "Importe": "=1+1"},)),
+        )
+    )
+
+    assert payload == "\ufeffDato;Valor\nModelo;303\n\nCasilla;Importe\n27;'=1+1\n".encode()
 
 
 def test_serialize_tabular_rows_writes_readable_xlsx_payload() -> None:
@@ -204,6 +146,31 @@ def test_serialize_tabular_rows_writes_readable_xlsx_payload() -> None:
     assert result.filename_extension == "xlsx"
     assert result.byte_size == len(result.payload)
     assert result.sha256 == hashlib.sha256(result.payload).hexdigest()
+
+
+#: Any day a workbook can hold; the column width test needs no particular one.
+_A_DAY = date.fromordinal(739_000)
+
+
+def test_a_workbook_fits_each_column_to_its_content_and_keeps_the_heading_row_in_view() -> None:
+    result = serialize_tabular_rows(
+        (
+            {"Fecha": _A_DAY, "Importe": Decimal("1234567.5"), "Notas": "corta\n" + "x" * 30},
+            {"Fecha": _A_DAY + timedelta(days=1), "Importe": Decimal("2"), "Notas": "y" * 200},
+        ),
+        fieldnames=("Fecha", "Importe", "Notas"),
+        export_format=ExportSerializationFormat.XLSX,
+    )
+
+    sheet = load_workbook(BytesIO(result.payload)).active
+    assert sheet is not None
+    assert sheet.freeze_panes == "A2"
+    # A date shows ten characters; with two of margin the column is 12 wide.
+    assert sheet.column_dimensions["A"].width == 12
+    # "1,234,567.50" is twelve characters wide.
+    assert sheet.column_dimensions["B"].width == 14
+    # A long note wraps at the widest column the writer allows.
+    assert sheet.column_dimensions["C"].width == 60
 
 
 def test_serialize_tabular_rows_rejects_unknown_fields() -> None:
@@ -328,7 +295,7 @@ def test_normalize_row_raises_export_field_error_on_unknown_field() -> None:
         serialize_tabular_rows(
             ({"transaction_id": "a", "amount": "1.00", "bogus": "x"},),
             fieldnames=("transaction_id", "amount"),
-            export_format=ExportSerializationFormat.JSONL,
+            export_format=ExportSerializationFormat.XLSX,
         )
     assert exc_info.value.translated_message == "errors.refused.refused_export_field"
     assert exc_info.value.context == {"reason": "unknown_fields", "unknown_fields": ("bogus",)}

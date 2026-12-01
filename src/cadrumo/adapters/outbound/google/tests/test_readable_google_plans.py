@@ -19,6 +19,7 @@ from .....application.storage.calc_sheets.engine import build_export_plan
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....application.storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.calculations.registry.tests.published_authority import published_snapshot
 from ..calc_sheets_apply import developer_metadata_pairs, plan_value_payload
@@ -54,6 +55,7 @@ def test_review_publication_carries_no_snapshot_digest_or_publication_stamp() ->
         publication_id=UUID(int=7),
         exported_at=datetime(_YEAR, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
 
     assert developer_metadata_pairs(plan) == []

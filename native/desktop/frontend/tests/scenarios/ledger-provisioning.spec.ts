@@ -39,13 +39,8 @@ async function openDocuments(
       setup ? `&setup=${setup}` : ""
     }`,
   );
-  // Setup unfinished opens its panel once per launch; it is put away here.
-  if (setup === "fresh" || setup === "hardware") {
-    await setupDialog(target)
-      .getByRole("button", { name: label("desktop.setup.not_now") })
-      .click();
-    await expect(setupDialog(target)).toBeHidden();
-  }
+  // Setup unfinished opens nothing on its own.
+  await expect(setupDialog(target)).toHaveCount(0);
   await target.locator("[data-rail=ledger]").click();
   await expect(target.locator(".ledger-movements")).toBeVisible();
   await target
@@ -250,13 +245,8 @@ async function previewStatements(target: Page, setup: string) {
   await target.goto(
     `/scenarios.html?scenario=ledger&latency=0&bar=off&ledger=reader_missing&setup=${setup}`,
   );
-  // A status that cannot be read opens no setup panel to put away.
-  if (setup !== "unavailable") {
-    await setupDialog(target)
-      .getByRole("button", { name: label("desktop.setup.not_now") })
-      .click();
-    await expect(setupDialog(target)).toBeHidden();
-  }
+  // Whatever the status, no setup panel opens on its own.
+  await expect(setupDialog(target)).toHaveCount(0);
   await target.locator("[data-rail=ledger]").click();
   await expect(target.locator(".ledger-movements")).toBeVisible();
   await target
@@ -306,10 +296,7 @@ test("an invoice book whose columns only the local AI could place offers its set
   await target.goto(
     "/scenarios.html?scenario=ledger&latency=0&bar=off&ledger=reader_missing&setup=fresh",
   );
-  await setupDialog(target)
-    .getByRole("button", { name: label("desktop.setup.not_now") })
-    .click();
-  await expect(setupDialog(target)).toBeHidden();
+  await expect(setupDialog(target)).toHaveCount(0);
   await target.locator("[data-rail=ledger]").click();
   await expect(target.locator(".ledger-movements")).toBeVisible();
   await target

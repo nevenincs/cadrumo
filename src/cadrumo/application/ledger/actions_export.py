@@ -110,7 +110,6 @@ def export_ledger_transactions(
         payload={
             "source_command": command.source_command,
             "export_format": command.export_format.value,
-            "language": command.language.value,
             "include_inactive": str(command.include_inactive).lower(),
             "row_count": str(serialized.row_count),
             "byte_size": str(serialized.byte_size),

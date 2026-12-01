@@ -33,11 +33,11 @@ from ....application.modelo.iva_wallet_override_operation import ModeloIvaWallet
 from ....application.modelo.work_form_models import ModeloWorkForm
 from ....application.modelo.work_form_wording import period_words
 from ....core.external_constants import OutputLanguage
-from ....core.filing_year import four_digit_year_in
 from ....core.i18n.render import output_language, tr
 from ....core.logging import get_logger
 from ..components.language import localized, refresh_localized_widgets
 from ..components.theme import tokenised
+from ..ledger.served_periods import ServedYearSelect
 from ..refusal.panel import RefusalSlot
 from .wallet import (
     IvaWalletActionKind,
@@ -71,7 +71,6 @@ REGISTER_STATUS_LOCALE_KEY: Final = f"{_PREFIX}.receipt.register_status"
 SELECTED_SOURCE_LOCALE_KEY: Final = f"{_PREFIX}.receipt.selected_source"
 OUTCOME_LOCALE_KEY: Final = f"{_PREFIX}.receipt.reconciliation_outcome"
 PERIOD_LOCALE_KEY: Final = "workspace.declarations.list.column.period"
-YEAR_NOT_A_NUMBER_LOCALE_KEY: Final = "desktop.ledger.edit.refusal.year_not_a_number"
 CLOSE_LOCALE_KEY: Final = "workspace.modelo.key.close"
 BACK_LOCALE_KEY: Final = "workspace.modelo.key.back"
 
@@ -254,7 +253,14 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
                 yield localized(
                     Static(tr(AS_OF_YEAR_LOCALE_KEY), classes="wallet-label", markup=False), AS_OF_YEAR_LOCALE_KEY
                 )
-                yield Input(value=str(self._year), type="integer", id="wallet-as-of")
+                yield ServedYearSelect(
+                    self._door.years,
+                    prompt_key=AS_OF_YEAR_LOCALE_KEY,
+                    refused=self._say_years_refused,
+                    id="wallet-as-of",
+                    year=self._year,
+                    offered=self._as_of_offered,
+                )
                 yield localized(Button(tr(RELOAD_LOCALE_KEY), id="wallet-reload"), RELOAD_LOCALE_KEY)
                 yield Static(id="wallet-status", markup=False)
                 yield Static(id="wallet-balance", markup=False)
@@ -266,7 +272,13 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
                 )
                 yield Static(id="wallet-help", markup=False)
                 yield localized(Static(tr(YEAR_LOCALE_KEY), classes="wallet-label", markup=False), YEAR_LOCALE_KEY)
-                yield Input(value=str(self._entry_year), type="integer", id="wallet-period-year")
+                yield ServedYearSelect(
+                    self._door.years,
+                    prompt_key=YEAR_LOCALE_KEY,
+                    refused=self._say_years_refused,
+                    id="wallet-period-year",
+                    year=self._entry_year,
+                )
                 yield localized(Static(tr(CODE_LOCALE_KEY), classes="wallet-label", markup=False), CODE_LOCALE_KEY)
                 yield Input(value=self._code, id="wallet-period-code")
                 yield localized(Static(tr(AMOUNT_LOCALE_KEY), classes="wallet-label", markup=False), AMOUNT_LOCALE_KEY)
@@ -288,15 +300,14 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
         yield Footer(compact=True)
 
     def on_mount(self) -> None:
-        """Draw the dialog, then read the balance for the declaration's year."""
+        """Draw the dialog; the balance is read once the served years offer the declaration's year."""
         fit_dialog_width(self, self.app.size.width)
         fit_dialog_height(self, self.app.size.height)
         describe_bindings(self._bindings.key_to_bindings, _KEY_DESCRIPTIONS)
         self.refresh_bindings()
         self.query_one("#wallet-modes", OptionList).highlighted = _MODES.index(self._mode)
         self._paint()
-        self._read_balance()
-        self.query_one("#wallet-as-of", Input).focus()
+        self.query_one("#wallet-as-of", ServedYearSelect).focus()
 
     def on_resize(self, event: events.Resize) -> None:
         """Take the whole width on a narrow terminal and the whole height on a short one."""
@@ -311,12 +322,25 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
         modes = self.query_one("#wallet-modes", OptionList)
         for mode in _MODES:
             modes.replace_option_prompt(f"{_MODE_PREFIX}{mode.value}", tr(mode_label_key(mode)))
+        for year in self.query(ServedYearSelect):
+            year.reword()
         self._paint()
 
     # -- reading ---------------------------------------------------------------
 
     def _as_of_year(self) -> int | None:
-        return four_digit_year_in(self.query_one("#wallet-as-of", Input).value)
+        return self.query_one("#wallet-as-of", ServedYearSelect).chosen_year()
+
+    def _as_of_offered(self) -> None:
+        """The served years arrived; with none of them chosen there is no balance to read yet."""
+        if self._as_of_year() is None:
+            self._phase = "failed"
+            self._paint()
+
+    def _say_years_refused(self, text: str) -> None:
+        """No year can be chosen: the read that serves them was refused, so no balance is read either."""
+        self._phase, self._said = "failed", text
+        self._paint()
 
     def _read_balance(self) -> None:
         """Read the balance again; an answer is the latest question's only."""
@@ -352,10 +376,9 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
     # -- drawing ---------------------------------------------------------------
 
     def _failed_words(self) -> str:
-        """Why no balance is drawn: the year typed is no year, or the read failed."""
-        typed = self.query_one("#wallet-as-of", Input).value.strip()
-        if typed and self._as_of_year() is None:
-            return tr(YEAR_NOT_A_NUMBER_LOCALE_KEY, raw=typed)
+        """Why no balance is drawn: no year is chosen, or the read failed."""
+        if self._as_of_year() is None:
+            return tr("desktop.ledger.period.choose_year")
         return tr(READ_FAILED_LOCALE_KEY)
 
     def _paint(self) -> None:
@@ -404,7 +427,7 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
             return bool(self.query_one(selector, Input).value.strip())
 
         return (
-            given("#wallet-period-year")
+            self.query_one("#wallet-period-year", ServedYearSelect).chosen_year() is not None
             and given("#wallet-period-code")
             and given("#wallet-amount")
             and (self._mode is IvaWalletActionKind.SEED or given("#wallet-reason"))
@@ -414,20 +437,23 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
     def _may_send(self) -> bool:
         return not (self._busy or self._held or self._receipt is not None) and self._complete()
 
-    def on_input_changed(self, event: Input.Changed) -> None:
+    def on_input_changed(self) -> None:
         """A changed entry is a new recording: the last receipt no longer describes it."""
-        if event.input.id == "wallet-as-of":
-            return
         self._receipt, self._said = None, ""
         self._paint()
 
+    def on_select_changed(self, event: ServedYearSelect.Changed) -> None:
+        """Read the balance as of the year chosen; another recording year is a new recording."""
+        if event.select.id == "wallet-as-of":
+            if not event.select.is_blank():
+                self._read_balance()
+            return
+        self.on_input_changed()
+
     def on_input_submitted(self, event: Input.Submitted) -> None:
-        """Read on Enter in the year box; record on Enter in any other."""
+        """Record on Enter in any box."""
         event.stop()
-        if event.input.id == "wallet-as-of":
-            self._read_balance()
-        else:
-            self._send()
+        self._send()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Route the dialog's three buttons."""
@@ -440,12 +466,12 @@ class ModeloIvaWalletScreen(ModalScreen[str | None]):
             self.action_close()
 
     def _entry(self) -> IvaWalletEntryV1 | None:
-        year = self.query_one("#wallet-period-year", Input).value.strip()
-        if not year.lstrip("-").isdigit():
+        year = self.query_one("#wallet-period-year", ServedYearSelect).chosen_year()
+        if year is None:
             return None
         return IvaWalletEntryV1(
             kind=self._mode,
-            filing_year=int(year),
+            filing_year=year,
             period_code=self.query_one("#wallet-period-code", Input).value.strip(),
             amount=self.query_one("#wallet-amount", Input).value.strip(),
             reason=self.query_one("#wallet-reason", Input).value.strip() if self._mode is not _MODES[0] else "",

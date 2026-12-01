@@ -15,8 +15,6 @@ or mutate canonical storage.
 from __future__ import annotations
 
 import csv
-import json
-import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -29,11 +27,13 @@ from zipfile import BadZipFile
 
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
 
-from ...core.errors.hierarchy import pydantic_validation_boundary
-from ...core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, UTF_8_ENCODING, XLSX_MIME_TYPE
+from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
+from ...core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE
 from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
-from ..storage.calc_sheets.spreadsheet_text import is_formula_like
+from ..storage.calc_sheets.number_formats import DATE_FORMAT, XLSX_NUMBER_LOCALE, numeric_format
+from ..storage.calc_sheets.spreadsheet_text import is_formula_like, neutralise_csv_text
+from ..storage.calc_sheets.styling import fitted_column_width
 from .errors import ExportFieldError, ExportFormatError
 
 if TYPE_CHECKING:
@@ -50,7 +50,6 @@ class ExportSerializationFormat(StrEnum):
     """Closed set of backend tabular export serialization formats."""
 
     CSV = "csv"
-    JSONL = "jsonl"
     XLSX = "xlsx"
 
 
@@ -62,16 +61,17 @@ class ExportSerializationFormat(StrEnum):
 _FORMAT_WIRE_NAMES: Mapping[ExportSerializationFormat, tuple[str, str]] = MappingProxyType(
     {
         ExportSerializationFormat.CSV: (CSV_MIME_TYPE, "csv"),
-        ExportSerializationFormat.JSONL: (JSONL_MIME_TYPE, "jsonl"),
         ExportSerializationFormat.XLSX: (XLSX_MIME_TYPE, "xlsx"),
     },
 )
 
 _DEFAULT_SHEET_TITLE = "ledger"
-#: Excel's built-in short date (number format 14), shown in the reader's own
-#: date order.
-_XLSX_DATE_FORMAT = "mm-dd-yy"
-_XLSX_MONEY_PLACES = 2
+
+#: Every CSV file opens as columns in a spreadsheet set to a Spanish or other
+#: decimal-comma locale: the byte-order mark names the encoding, and the
+#: semicolon cannot be read as a decimal mark.
+_CSV_ENCODING = "utf-8-sig"
+_CSV_DELIMITER = ";"
 
 _REFUSED_EXPORT_FIELD_MESSAGE = "errors.refused.refused_export_field"
 _REFUSED_EXPORT_FORMAT_MESSAGE = "errors.refused.refused_export_format"
@@ -86,15 +86,6 @@ _MEDIA_TYPE_MISMATCH_REASON = "media_type_mismatch"
 _EXTENSION_MISMATCH_REASON = "filename_extension_mismatch"
 _ROW_COUNT_MISMATCH_REASON = "row_count_mismatch"
 _PAYLOAD_DECODE_INVALID_REASON = "payload_decode_invalid"
-_JSONL_RECORD_INVALID_REASON = "jsonl_record_invalid"
-
-#: Leading characters a spreadsheet client may read as the start of a formula
-#: (``=``, ``+``, ``-``, ``@``) or that some clients strip before doing so.
-_SPREADSHEET_FORMULA_TRIGGERS = frozenset("=+-@\t\r")
-_SPREADSHEET_LITERAL_PREFIX = "'"
-#: A plain signed decimal evaluates to itself, so it stays unprefixed and
-#: numeric columns such as amounts remain numbers in the opened sheet.
-_PLAIN_DECIMAL = re.compile(r"[+-]?\d+(?:\.\d+)?")
 
 
 class TabularExportResult(BaseModel):
@@ -173,7 +164,7 @@ def serialize_tabular_rows(
     export_format: ExportSerializationFormat,
     sheet_title: str = _DEFAULT_SHEET_TITLE,
 ) -> TabularExportResult:
-    """Serialize string-keyed rows as deterministic CSV, JSON Lines, or XLSX.
+    """Serialize string-keyed rows as deterministic CSV or XLSX.
 
     Field order follows ``fieldnames`` and row order follows ``rows``.
     Text formats coerce values to strings; a workbook keeps a
@@ -189,8 +180,6 @@ def serialize_tabular_rows(
     normalized_rows = tuple(_normalize_row(row, fieldnames=normalized_fields) for row in rows)
     if export_format is ExportSerializationFormat.CSV:
         payload = _serialize_csv(_text_rows(normalized_rows), fieldnames=normalized_fields)
-    elif export_format is ExportSerializationFormat.JSONL:
-        payload = _serialize_jsonl(_text_rows(normalized_rows), fieldnames=normalized_fields)
     elif export_format is ExportSerializationFormat.XLSX:
         payload = _serialize_xlsx(normalized_rows, fieldnames=normalized_fields, sheet_title=sheet_title)
     else:
@@ -296,15 +285,12 @@ def _payload_row_count(payload: bytes, *, export_format: ExportSerializationForm
 
     The inverse of the three serializers, and the reason ``row_count`` can be
     checked rather than trusted. Each branch mirrors exactly what its writer
-    emits: CSV and XLSX carry one header row above the data, JSONL carries one
-    object per line and no header. CSV is read back through :mod:`csv` rather
+    emits: CSV and XLSX carry one header row above the data. CSV is read back through :mod:`csv` rather
     than by counting newlines so a quoted field containing a line break counts
     as the one row it is.
     """
     if export_format is ExportSerializationFormat.CSV:
         return _csv_payload_row_count(payload)
-    if export_format is ExportSerializationFormat.JSONL:
-        return _jsonl_payload_row_count(payload)
     if export_format is ExportSerializationFormat.XLSX:
         return _xlsx_payload_row_count(payload)
     raise ExportFormatError(
@@ -316,31 +302,10 @@ def _payload_row_count(payload: bytes, *, export_format: ExportSerializationForm
 def _csv_payload_row_count(payload: bytes) -> int:
     """Count parsed CSV records after the serializer's one header record."""
     try:
-        rows = tuple(csv.reader(StringIO(payload.decode(UTF_8_ENCODING))))
+        rows = tuple(csv.reader(StringIO(payload.decode(_CSV_ENCODING)), delimiter=_CSV_DELIMITER))
     except (UnicodeDecodeError, csv.Error) as exc:
         raise _payload_decode_error(ExportSerializationFormat.CSV) from exc
     return max(len(rows) - 1, 0)
-
-
-def _jsonl_payload_row_count(payload: bytes) -> int:
-    """Count nonblank JSON Lines object records, retaining their source line on refusal."""
-    try:
-        lines = payload.decode(UTF_8_ENCODING).splitlines()
-    except UnicodeDecodeError as exc:
-        raise _payload_decode_error(ExportSerializationFormat.JSONL) from exc
-
-    row_count = 0
-    for line_number, line in enumerate(lines, start=1):
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise _payload_decode_error(ExportSerializationFormat.JSONL) from exc
-        if not isinstance(row, dict):
-            raise _export_field_error(_JSONL_RECORD_INVALID_REASON, line_number=line_number)
-        row_count += 1
-    return row_count
 
 
 def _xlsx_payload_row_count(payload: bytes) -> int:
@@ -361,48 +326,36 @@ def _xlsx_payload_row_count(payload: bytes) -> int:
         raise _payload_decode_error(ExportSerializationFormat.XLSX) from exc
 
 
-def spreadsheet_literal(value: str) -> str:
-    """Return ``value`` encoded so a spreadsheet client opens it as inert text.
+def serialize_csv_sections(sections: Sequence[tuple[Sequence[str], Sequence[Mapping[str, TabularCell]]]]) -> bytes:
+    """Write several header-led tables into one CSV file, a blank line between them.
 
-    A value whose first character -- or first non-whitespace character -- could
-    start a formula gains one leading apostrophe, the spreadsheet convention for
-    literal text. A value that already starts with an apostrophe gains one more
-    when its remainder would itself be encoded, which keeps the encoding
-    reversible. Plain signed decimals are left untouched.
+    Each section is its field names and its rows, normalized and checked as
+    :func:`serialize_tabular_rows` does. The file carries one byte-order mark and
+    the shared delimiter, like every other CSV export.
     """
-    if _needs_spreadsheet_literal_prefix(value):
-        return _SPREADSHEET_LITERAL_PREFIX + value
-    return value
-
-
-def _needs_spreadsheet_literal_prefix(value: str) -> bool:
-    if value.startswith(_SPREADSHEET_LITERAL_PREFIX):
-        return _needs_spreadsheet_literal_prefix(value[1:])
-    if not value or _PLAIN_DECIMAL.fullmatch(value):
-        return False
-    if value[0] in _SPREADSHEET_FORMULA_TRIGGERS:
-        return True
-    unindented = value.lstrip()
-    return unindented != value and bool(unindented) and unindented[0] in _SPREADSHEET_FORMULA_TRIGGERS
+    texts: list[str] = []
+    for fieldnames, rows in sections:
+        normalized_fields = _normalize_fieldnames(fieldnames)
+        normalized_rows = tuple(_normalize_row(row, fieldnames=normalized_fields) for row in rows)
+        texts.append(_csv_text(_text_rows(normalized_rows), fieldnames=normalized_fields))
+    return "\n".join(texts).encode(_CSV_ENCODING)
 
 
 def _serialize_csv(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> bytes:
-    """Serialize rows as CSV with every value passed through :func:`spreadsheet_literal`.
+    return _csv_text(rows, fieldnames=fieldnames).encode(_CSV_ENCODING)
+
+
+def _csv_text(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> str:
+    """Render rows as CSV text with every value passed through the shared formula-text rule.
 
     CSV carries no cell types, so quoting alone leaves a formula-looking value
     live in the client that opens the file.
     """
     buffer = StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=fieldnames, lineterminator="\n")
+    writer = csv.DictWriter(buffer, fieldnames=fieldnames, delimiter=_CSV_DELIMITER, lineterminator="\n")
     writer.writeheader()
-    writer.writerows({field: spreadsheet_literal(value) for field, value in row.items()} for row in rows)
-    return buffer.getvalue().encode(UTF_8_ENCODING)
-
-
-def _serialize_jsonl(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> bytes:
-    del fieldnames
-    text = "".join(json.dumps(row, ensure_ascii=True, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
-    return text.encode(UTF_8_ENCODING)
+    writer.writerows({field: neutralise_csv_text(value) for field, value in row.items()} for row in rows)
+    return buffer.getvalue()
 
 
 def _xlsx_string_cell(worksheet: Worksheet, *, row: int, column: int, value: str) -> Cell:
@@ -418,6 +371,14 @@ def _xlsx_string_cell(worksheet: Worksheet, *, row: int, column: int, value: str
     return cell
 
 
+def _money_pattern() -> str:
+    """The shared money pattern, without a currency mark: the row names its currency in words."""
+    selected = numeric_format("money", currency=None)
+    if selected is None:
+        raise InternalInvariantError("the shared number formats name no money pattern")
+    return selected[1]
+
+
 def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCell) -> Cell:
     if isinstance(value, str):
         return _xlsx_string_cell(worksheet, row=row, column=column, value=value)
@@ -425,12 +386,28 @@ def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCel
 
     cell = Cell(worksheet, row=row, column=column, value=value)
     if isinstance(value, Decimal):
-        exponent = value.as_tuple().exponent
-        places = max(-exponent, _XLSX_MONEY_PLACES) if isinstance(exponent, int) else _XLSX_MONEY_PLACES
-        cell.number_format = "#,##0." + "0" * places
+        cell.number_format = XLSX_NUMBER_LOCALE + _money_pattern()
     else:
-        cell.number_format = _XLSX_DATE_FORMAT
+        cell.number_format = DATE_FORMAT
     return cell
+
+
+def _fit_columns(worksheet: Worksheet, records: tuple[list[TabularCell], ...]) -> None:
+    """Size each column to its longest heading or value."""
+    from openpyxl.utils import get_column_letter
+
+    for column_index, values in enumerate(zip(*records, strict=True), start=1):
+        longest = max(_shown_width(value) for value in values)
+        worksheet.column_dimensions[get_column_letter(column_index)].width = fitted_column_width(longest)
+
+
+def _shown_width(value: TabularCell) -> int:
+    """How many characters a cell shows: a figure with its grouping and two places, a date in the date pattern."""
+    if isinstance(value, Decimal):
+        return len(f"{value:,.2f}")
+    if isinstance(value, date):
+        return len(DATE_FORMAT)
+    return max((len(line) for line in value.splitlines()), default=0)
 
 
 def _serialize_xlsx(
@@ -440,8 +417,8 @@ def _serialize_xlsx(
 
     Text is typed as a string cell so caller text is never inferred to be a
     formula; a figure is a number cell and a date a date cell, so the reader's
-    spreadsheet sums and sorts them;
-    the workbook re-reads through
+    spreadsheet sums and sorts them. Each column is as wide as its content and
+    the heading row stays in view while the reader scrolls. The workbook re-reads through
     :class:`~adapters.inbound.financial.providers.xlsx.XlsxProvider`,
     which shares the CSV bank-layout catalogue.
     """
@@ -463,6 +440,8 @@ def _serialize_xlsx(
                 for column_index, value in enumerate(record, start=1)
             ],
         )
+    _fit_columns(worksheet, records)
+    worksheet.freeze_panes = "A2"
     buffer = BytesIO()
     workbook.save(buffer)
     return buffer.getvalue()

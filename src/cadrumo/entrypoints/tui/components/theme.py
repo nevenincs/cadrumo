@@ -378,6 +378,12 @@ BASE_CSS: Final[str] = tokenised("""
     .cadrumo-subtle { color: $text-muted; }
     .cadrumo-note { color: $text-muted; text-style: italic; }
 
+    /* Textual docks the palette key over the footer's right edge, so a key
+       row wider than the terminal ran underneath it and the two read as one
+       word ("^p paletteil"). In line it follows the last key instead, and a
+       row too wide for the terminal ends cleanly. */
+    Footer FooterKey.-command-palette { dock: none; }
+
     /* Textual's own button model, rather than a box drawn over the top of
        it. The widget sizes itself (`height: auto`), pads its label with
        `line-pad`, and edges itself with a `block` border -- half-block

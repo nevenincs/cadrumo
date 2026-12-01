@@ -7,7 +7,7 @@ revision_id = "2022"
 seed_source = "authored"
 review = { state = "generated", notes = "Partial authored layout after visual inspection of BOE-A-2021-10509 AnnexII, printed75943-75948. First five pages are the taxpayer copy; sixth is the administration/financial-institution copy. Bank fields are owned by the historical result record and appear on page3 and the administration copy. Activity projections repeat per the design's three-occurrence limit for page 2. No later boxes109/150-158 or rectificativa controls. Outstanding: signature/place/date and repeated filing coordinates on administration copy; compensation72 and unnumbered refund amount; actual payment evidence; complementaria and no-activity markers; annual activity descriptions; non-IBAN account detail. No operator or native visual review claimed." }
 generator_version = 1
-source_state_digest = "f81ed8a3a6ada92ea532e0b71b272b50f87add11773db214ba6a3c52dcc7598e"
+source_state_digest = "25e5945bcc809463f25ae47da28d17969f0d4a974aad9d5303dd0514a67a9429"
 design_sources = [
     { source_ref = "aeat-dr-303-2022", sha256 = "7a3559edf6b57bedaf48bb7e71084bff08972553f6c1ae62497ca5d1be88adbb" },
     { source_ref = "boe-modelo-303-2021-form-pdf", sha256 = "215afcbf4fda0dc396c6ba6efe90d083d91c64710b966ffe278786830a6cc559" },
@@ -221,6 +221,7 @@ placements = [
     { casilla_id = "iva.repercutido.reducido.base", kind = "working_figure" },
     { casilla_id = "iva.repercutido.reducido.transitorio-electricidad", kind = "working_figure" },
     { casilla_id = "iva.repercutido.reducido.transitorio-electricidad.base", kind = "working_figure" },
+    { casilla_id = "iva.tipo-02.operador", kind = "working_figure" },
     { casilla_id = "iva.repercutido.super-reducido", kind = "working_figure" },
     { casilla_id = "iva.repercutido.super-reducido.base", kind = "working_figure" },
     { casilla_id = "iva.resultado", kind = "on_form", box_number = "69" },

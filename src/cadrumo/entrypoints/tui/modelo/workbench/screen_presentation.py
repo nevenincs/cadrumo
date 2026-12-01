@@ -167,8 +167,9 @@ class WorkbenchPresentationMixin:
         self._next_words = f"{action} [{key}]" if key else action
         width = max(self._width() - GUTTERS, 1)
         line = fit_next_line(action, key, width)
-        # Beside the stepper when it fits there, else on a line of its own: never wrapped.
-        self.set_class(cell_len(line) > width - cell_len(stepper.plain) - NEXT_GAP, "-next-below")
+        # Beside the stepper when it fits there on one line, else below it, broken between words, never cut.
+        beside = width - cell_len(stepper.plain) - NEXT_GAP
+        self.set_class("\n" in line or cell_len(line) > beside, "-next-below")
         next_widget = self.query_one("#wb-next", Static)
         next_widget.update(line)
         next_widget.set_class(progress.next_action is ModeloFormNextAction.CONFIRM, "-confirm")

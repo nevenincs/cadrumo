@@ -36,18 +36,23 @@ from ..calculation_report import (
     CalculationReportValueState,
     ModeloCalculationReport,
     ModeloCalculationReportRow,
+    ModeloCalculationReportSourceLine,
+    ModeloCalculationReportSources,
     calculation_report_row_role,
     local_calculation_report_notice,
+    report_catalogue_text,
 )
-from ..calculation_report_document import (
-    CALCULATION_REPORT_CSV_FIELDNAMES,
-    CALCULATION_REPORT_CSV_PREAMBLE_PREFIX,
-    CALCULATION_REPORT_DIGEST_PREAMBLE_KEY,
-    calculation_report_csv_preamble_lines,
-    serialize_calculation_report,
-)
+from ..calculation_report_document import serialize_calculation_report
 from ..calculation_report_provenance_key import OPAQUE_PROVENANCE_FAMILY
+from ..calculation_summary_presentation import (
+    FIXED_BY_DESIGN_LOCALE_KEY,
+    SOURCES_NO_LEDGER_LOCALE_KEY,
+    SOURCES_NONE_LOCALE_KEY,
+    calculation_summary_document_facts,
+    calculation_summary_row_origin,
+)
 from ..settlement_casilla import DECLARATION_RESULT_SEMANTIC_ROLES, SETTLEMENT_SEMANTIC_ROLES
+from ..work_form_localization import localized_casilla_label
 from .calculation_report_fixture import (
     EXPORTED_AT,
     FILING_RECORD_ID,
@@ -77,32 +82,54 @@ def _row(report: ModeloCalculationReport, casilla_id: str) -> ModeloCalculationR
     return next(row for row in report.rows if row.casilla_id == casilla_id)
 
 
-def _table_rows(payload: bytes) -> dict[str, dict[str, str]]:
-    """Parse the published CSV table back, dropping the commented preamble."""
-    table = "\n".join(
-        line
-        for line in payload.decode("utf-8").splitlines()
-        if not line.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX)
-    )
-    return {row["casilla_id"]: dict(row) for row in csv.DictReader(io.StringIO(table))}
+def _csv_blocks(payload: bytes) -> list[list[list[str]]]:
+    """Split the published CSV into its blank-line separated blocks of cells."""
+    blocks: list[list[list[str]]] = [[]]
+    for cells in csv.reader(io.StringIO(payload.decode("utf-8-sig")), delimiter=";"):
+        if cells:
+            blocks[-1].append(cells)
+        else:
+            blocks.append([])
+    return [block for block in blocks if block]
+
+
+def _table_rows(payload: bytes) -> dict[str, list[str]]:
+    """The casilla block, keyed by the printed number or, for a working figure, its label; header row dropped."""
+    return {cells[1] or cells[2]: cells for cells in _csv_blocks(payload)[1][1:]}
+
+
+def _shown(row: ModeloCalculationReportRow) -> str:
+    """How the CSV keys a row: its printed number, or its label when the form prints none."""
+    return row.printed_number or row.label
 
 
 def _csv(report: ModeloCalculationReport) -> bytes:
     return serialize_calculation_report(report, document_format=CalculationReportDocumentFormat.CSV).payload
 
 
-def test_rows_follow_registry_section_order_and_casilla_numbering(operation: PinnedAuthorityOperation) -> None:
-    """The report's row order is the snapshot's own casilla order, unchanged."""
+def test_rows_follow_the_printed_form_and_carry_the_served_labels(operation: PinnedAuthorityOperation) -> None:
+    """The rows run in the official form's order, each under its printed part and served label."""
     report, snapshot = build_fixture_report(operation)
+    layout = operation.form_layout(str(MODELO), snapshot.revision.id)
+    assert layout is not None, "Modelo 130 declares a form layout"
+    printed = tuple(layout.casilla_sections())
 
-    assert tuple(row.casilla_id for row in report.rows) == tuple(casilla.id for casilla in snapshot.revision.casillas)
+    assert {row.casilla_id for row in report.rows} == {casilla.id for casilla in snapshot.revision.casillas}
+    placed = [row.casilla_id for row in report.rows if row.casilla_id in printed]
+    assert placed
+    assert placed == [casilla_id for casilla_id in printed if casilla_id in set(placed)]
+    assert report.rows[: len(placed)] == tuple(row for row in report.rows if row.casilla_id in printed)
+
     definitions = {casilla.id: casilla for casilla in snapshot.revision.casillas}
     for row in report.rows:
-        assert row.section_path == definitions[row.casilla_id].section
-        assert row.number == definitions[row.casilla_id].number
-        assert row.label == definitions[row.casilla_id].label
-        assert row.legal_refs == tuple(definitions[row.casilla_id].legal_refs)
-        assert row.source_refs == tuple(definitions[row.casilla_id].source_refs)
+        definition = definitions[row.casilla_id]
+        label = localized_casilla_label(definition, OutputLanguage.ES, ejercicio=FILING_YEAR)
+        assert row.label == (definition.label if label is None else label.text)
+        assert row.section_heading.strip()
+        assert row.section_path == definition.section
+        assert row.number == definition.number
+        assert row.legal_refs == tuple(definition.legal_refs)
+        assert row.source_refs == tuple(definition.source_refs)
 
 
 def test_value_zero_absent_and_not_applicable_are_four_distinct_readings(
@@ -134,17 +161,15 @@ def test_the_csv_spells_a_zero_an_absence_and_a_non_applicability_differently(
     """The three readings survive serialisation as three different cells."""
     report, _ = build_fixture_report(operation)
     rows = _table_rows(_csv(report))
+    absent = next(row for row in report.rows if row.value_state is CalculationReportValueState.ABSENT)
+    zero = _row(report, ZERO_CASILLA)
+    not_applicable = _row(report, NOT_APPLICABLE_CASILLA)
 
-    assert rows[ZERO_CASILLA]["value"] == "0.00"
-    assert rows[ZERO_CASILLA]["value_state"] == CalculationReportValueState.VALUE.value
-    assert rows[NOT_APPLICABLE_CASILLA]["value"] == ""
-    assert rows[NOT_APPLICABLE_CASILLA]["value_state"] == CalculationReportValueState.NOT_APPLICABLE.value
-
-    absent_casilla = next(
-        row.casilla_id for row in report.rows if row.value_state is CalculationReportValueState.ABSENT
-    )
-    assert rows[absent_casilla]["value"] == ""
-    assert rows[absent_casilla]["value_state"] == CalculationReportValueState.ABSENT.value
+    assert len({rows[_shown(row)][3] for row in (zero, not_applicable, absent)}) == 3
+    assert rows[_shown(zero)][3] == zero.value_text
+    assert rows[_shown(not_applicable)][3] == not_applicable.value_text
+    assert rows[_shown(absent)][3] == absent.value_text
+    assert "0" in zero.value_text
 
 
 def test_a_row_carries_only_the_source_traces_naming_its_own_casilla(
@@ -252,7 +277,8 @@ def test_every_row_carries_the_role_that_separates_a_result_from_an_input(
 
     csv_rows = _table_rows(_csv(report))
     for row in report.rows:
-        assert csv_rows[row.casilla_id]["row_role"] == row.row_role.value
+        assert csv_rows[_shown(row)][4] == calculation_summary_row_origin(row, OutputLanguage.ES)
+        assert row.row_role.value not in csv_rows[_shown(row)]
 
 
 def test_every_declared_input_kind_maps_to_exactly_one_row_role() -> None:
@@ -423,7 +449,6 @@ def test_the_report_states_in_its_own_language_that_it_is_not_aeat_evidence(
     for language in OutputLanguage:
         notice = local_calculation_report_notice(language)
         assert notice.strip()
-        assert "," not in notice, "the statement survives a delimited preamble line without splitting a cell"
 
 
 def test_a_catalogue_without_the_statement_refuses_the_report(tmp_path: Path) -> None:
@@ -441,39 +466,82 @@ def test_a_catalogue_without_the_statement_refuses_the_report(tmp_path: Path) ->
     assert CALCULATION_REPORT_NOTICE_LOCALE_KEY in str(refusal.value.context)
 
 
-def test_csv_states_it_is_a_local_calculation_above_its_table(operation: PinnedAuthorityOperation) -> None:
-    """The preamble carries the statement, every header fact and the content digest."""
+def test_csv_states_it_is_a_local_calculation_in_its_facts_block(operation: PinnedAuthorityOperation) -> None:
+    """The first block names the return in words and carries the local calculation notice."""
     report, _ = build_fixture_report(operation)
     document = serialize_calculation_report(report, document_format=CalculationReportDocumentFormat.CSV)
-    text = document.payload.decode("utf-8")
-    preamble = calculation_report_csv_preamble_lines(report)
+    facts = _csv_blocks(document.payload)[0]
 
-    assert all(line.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX) for line in preamble)
-    assert all(document.payload.count(line.encode("utf-8")) == 1 for line in preamble)
-    assert any(report.header.local_calculation_notice in line for line in preamble)
-    assert (
-        f"{CALCULATION_REPORT_CSV_PREAMBLE_PREFIX}{CALCULATION_REPORT_DIGEST_PREAMBLE_KEY}: {report.report_sha256}"
-        in preamble
-    )
-    assert text.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX)
+    assert facts[1:] == [[fact.label, fact.value] for fact in calculation_summary_document_facts(report)]
+    assert report.header.local_calculation_notice in [value for _, value in facts]
     assert document.media_type == "text/csv"
     assert document.filename_extension == "csv"
     assert document.row_count == len(report.rows)
 
 
-def test_csv_table_reads_back_as_the_rows_it_was_built_from(operation: PinnedAuthorityOperation) -> None:
-    """Parsing the published table recovers each row's state, value and provenance."""
-    report, _ = build_fixture_report(operation)
+def test_csv_shows_every_casilla_in_words_and_no_identifier_or_digest(operation: PinnedAuthorityOperation) -> None:
+    """A person reads parts, numbers, labels, worded values and origins; no machine token reaches a cell."""
+    report, snapshot = build_fixture_report(operation)
     payload = _csv(report)
-    table = "\n".join(
-        line
-        for line in payload.decode("utf-8").splitlines()
-        if not line.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX)
-    )
-    parsed = _table_rows(payload)
+    text = payload.decode("utf-8")
+    blocks = _csv_blocks(payload)
 
-    assert tuple(next(iter(csv.reader(io.StringIO(table))))) == CALCULATION_REPORT_CSV_FIELDNAMES
-    assert len(parsed) == len(report.rows)
-    measured = _row(report, MEASURED_CASILLA)
-    assert measured.source_provenance[0].source_ref_digest in parsed[MEASURED_CASILLA]["source_provenance"]
-    assert parsed[ZERO_CASILLA]["source_provenance"] == ""
+    for cells, row in zip(blocks[1][1:], report.rows, strict=True):
+        assert cells == [
+            row.section_heading,
+            row.printed_number or "",
+            row.label,
+            row.value_text,
+            calculation_summary_row_origin(row, OutputLanguage.ES),
+        ]
+        # A working figure the form does not print shows no registry key in place of a box number.
+        assert row.printed_number is not None or row.number not in cells
+    header = report.header
+    for token in (
+        report.report_sha256,
+        str(header.calculation_revision_id),
+        str(header.work_unit_id),
+        str(header.authority_logical_generation),
+        VERIFICATION_REPORT_ID,
+        FILING_RECORD_ID,
+        str(snapshot.revision.id),
+        "sha256",
+        "hmac",
+        "ledger_renta_income_aggregation",
+    ):
+        assert token not in text, token
+    cells = [cell for block in blocks for line in block for cell in line]
+    assert not any(cell.startswith("#") for cell in cells)
+    assert not {row.row_role.value for row in report.rows} & set(cells)
+    assert not {row.value_state.value for row in report.rows} & set(cells)
+
+
+def test_csv_names_what_the_calculation_rests_on(operation: PinnedAuthorityOperation) -> None:
+    """The sources block lists the invoices and says when no ledger movement was read."""
+    invoice = ModeloCalculationReportSourceLine(date_text="03/02", text="Factura F-1 · Cliente · 1.210,00 €")
+    without_ledger, _ = build_fixture_report(operation, sources=ModeloCalculationReportSources(invoices=(invoice,)))
+    nothing, _ = build_fixture_report(operation)
+
+    rows = _csv_blocks(_csv(without_ledger))[2][1:]
+    assert rows[0] == ["", report_catalogue_text(SOURCES_NO_LEDGER_LOCALE_KEY, OutputLanguage.ES)]
+    assert rows[1] == [invoice.date_text, invoice.text]
+    assert _csv_blocks(_csv(nothing))[2][1:] == [
+        ["", report_catalogue_text(SOURCES_NONE_LOCALE_KEY, OutputLanguage.ES)]
+    ]
+
+
+def test_a_figure_the_design_fixes_replaces_the_calculated_one(operation: PinnedAuthorityOperation) -> None:
+    """A box the official design prints shows the design's figure and says the form fixes it."""
+    fixed = Decimal("21.00")
+    report, _ = build_fixture_report(operation, design_values={ZERO_CASILLA: fixed})
+    plain, _ = build_fixture_report(operation)
+
+    row = _row(report, ZERO_CASILLA)
+    assert row.fixed_by_design
+    assert row.value == fixed
+    assert row.value_state is CalculationReportValueState.VALUE
+    assert row.value_text != _row(plain, ZERO_CASILLA).value_text
+    assert calculation_summary_row_origin(row, OutputLanguage.ES) == report_catalogue_text(
+        FIXED_BY_DESIGN_LOCALE_KEY, OutputLanguage.ES
+    )
+    assert not _row(plain, ZERO_CASILLA).fixed_by_design

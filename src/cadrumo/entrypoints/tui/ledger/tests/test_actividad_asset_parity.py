@@ -45,6 +45,7 @@ from ..models_actividad_asset import (
     ActivityAssetFilingRequestV1,
     ActivityAssetForecastRequestV1,
 )
+from ..served_periods import ServedYearSelect
 from ..workspace_injection import LedgerWorkspaceInjection
 from .actividad_asset_fixtures import (
     ASSET_IN_SERVICE_ON,
@@ -63,8 +64,9 @@ from .actividad_asset_fixtures import (
     activity_asset_list_rows,
     activity_asset_revision,
     activity_asset_timeline_events,
+    choose_asset_filing_year,
 )
-from .workspace_fixtures import ledger_context, ledger_projection, ledger_review_action
+from .workspace_fixtures import ledger_context, ledger_period_options, ledger_projection, ledger_review_action
 
 _EURO = "\N{NO-BREAK SPACE}\N{EURO SIGN}"
 
@@ -75,7 +77,11 @@ def _screen(actions: ActivityAssetActionStub) -> ActivityAssetScreen:
     controller = LedgerWorkspaceController(
         ledger_context(),
         ledger_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), activity_asset_actions=actions),
+        LedgerWorkspaceInjection(
+            review_action=ledger_review_action(),
+            activity_asset_actions=actions,
+            link_options_door=ledger_period_options(),
+        ),
     )
     return ActivityAssetScreen(controller)
 
@@ -167,10 +173,10 @@ async def test_activity_asset_screen_clears_private_facts_when_the_session_is_lo
             "#asset-covered-until",
             "#asset-supersedes-claim-id",
             "#asset-name",
-            "#asset-filing-tax-year",
             "#asset-filing-m130-period",
         ):
             screen.query_one(selector, Input).value = "private fixture"
+        await choose_asset_filing_year(pilot, screen, ASSET_IN_SERVICE_YEAR)
         screen.query_one("#asset-current-revision-id", Static).update(f"current_revision_id\t{revision.revision_id}")
         screen._last_forecast = activity_asset_forecast(
             revision,
@@ -196,10 +202,10 @@ async def test_activity_asset_screen_clears_private_facts_when_the_session_is_lo
                 "#asset-covered-until",
                 "#asset-supersedes-claim-id",
                 "#asset-name",
-                "#asset-filing-tax-year",
                 "#asset-filing-m130-period",
             )
         )
+        assert screen.query_one("#asset-filing-tax-year", ServedYearSelect).chosen_year() is None
         assert str(screen.query_one("#asset-current-revision-id", Static).render()).strip() == ""
 
 
@@ -596,14 +602,15 @@ async def test_activity_asset_screen_opens_with_no_dates_year_or_quarter_of_its_
     screen = _screen(ActivityAssetActionStub(revision))
     app = ScreenHostApp[None](screen)
 
-    async with app.run_test(size=(100, 60)):
+    async with app.run_test(size=(100, 60)) as pilot:
+        await settle(pilot)
         for selector in (
             "#asset-covered-from",
             "#asset-covered-until",
-            "#asset-filing-tax-year",
             "#asset-filing-m130-period",
         ):
             assert screen.query_one(selector, Input).value == ""
+        assert screen.query_one("#asset-filing-tax-year", ServedYearSelect).chosen_year() is None
 
 
 @pytest.mark.asyncio
@@ -620,7 +627,7 @@ async def test_activity_asset_reads_fill_the_year_and_the_claim_dates_but_leave_
         async with app.run_test(size=(100, 60)) as pilot:
             await _activate(pilot=pilot, screen=screen, selector="#asset-list")
             await _wait_for_screen_result(pilot=pilot, screen=screen, expected_prefix="Office laptop")
-            assert screen.query_one("#asset-filing-tax-year", Input).value == str(REGISTER_YEAR)
+            assert screen.query_one("#asset-filing-tax-year", ServedYearSelect).chosen_year() == REGISTER_YEAR
 
             screen.query_one("#asset-id", Input).value = "laptop"
             await _activate(pilot=pilot, screen=screen, selector="#asset-plan")
@@ -650,10 +657,10 @@ async def test_activity_asset_reads_leave_what_the_operator_typed() -> None:
     app = ScreenHostApp[None](screen)
 
     async with app.run_test(size=(100, 60)) as pilot:
-        screen.query_one("#asset-filing-tax-year", Input).value = str(ASSET_IN_SERVICE_YEAR)
+        await choose_asset_filing_year(pilot, screen, ASSET_IN_SERVICE_YEAR)
         await _activate(pilot=pilot, screen=screen, selector="#asset-list")
         await _wait_for_screen_result(pilot=pilot, screen=screen, expected_prefix="Office laptop")
-        assert screen.query_one("#asset-filing-tax-year", Input).value == str(ASSET_IN_SERVICE_YEAR)
+        assert screen.query_one("#asset-filing-tax-year", ServedYearSelect).chosen_year() == ASSET_IN_SERVICE_YEAR
 
 
 @pytest.mark.asyncio
@@ -797,7 +804,10 @@ async def _refusal_for(actions: ActivityAssetActionStub, selector: str, **inputs
     app = ScreenHostApp[None](screen)
     async with app.run_test(size=(100, 70)) as pilot:
         for input_id, text in inputs.items():
-            screen.query_one(f"#{input_id}", Input).value = text
+            if input_id == "asset-filing-tax-year":
+                await choose_asset_filing_year(pilot, screen, int(text))
+            else:
+                screen.query_one(f"#{input_id}", Input).value = text
         await _activate(pilot=pilot, screen=screen, selector=selector)
         return await _wait_for_screen_result(pilot=pilot, screen=screen, expected_prefix="refused\t")
 
@@ -806,8 +816,6 @@ async def _refusal_for(actions: ActivityAssetActionStub, selector: str, **inputs
 @pytest.mark.parametrize(
     ("selector", "inputs", "key"),
     (
-        ("#asset-filing-handoff", {"asset-filing-tax-year": "abc"}, "year_invalid"),
-        ("#asset-filing-handoff", {"asset-filing-tax-year": "20255"}, "year_invalid"),
         (
             "#asset-filing-handoff",
             {"asset-filing-tax-year": str(ASSET_IN_SERVICE_YEAR), "asset-filing-m130-period": "9T"},
@@ -996,7 +1004,7 @@ async def test_activity_asset_filing_without_a_quarter_asks_for_the_annual_figur
     app = ScreenHostApp[None](screen)
 
     async with app.run_test(size=(100, 60)) as pilot:
-        screen.query_one("#asset-filing-tax-year", Input).value = str(ASSET_IN_SERVICE_YEAR)
+        await choose_asset_filing_year(pilot, screen, ASSET_IN_SERVICE_YEAR)
         await _activate(pilot=pilot, screen=screen, selector="#asset-filing-handoff")
         shown = await _wait_for_screen_result(pilot=pilot, screen=screen, expected_prefix="filing_handoff")
 
@@ -1014,7 +1022,7 @@ async def test_activity_asset_filing_with_a_quarter_states_both_modelos() -> Non
     app = ScreenHostApp[None](screen)
 
     async with app.run_test(size=(100, 60)) as pilot:
-        screen.query_one("#asset-filing-tax-year", Input).value = str(ASSET_IN_SERVICE_YEAR)
+        await choose_asset_filing_year(pilot, screen, ASSET_IN_SERVICE_YEAR)
         screen.query_one("#asset-filing-m130-period", Input).value = "2T"
         await _activate(pilot=pilot, screen=screen, selector="#asset-filing-handoff")
         shown = await _wait_for_screen_result(pilot=pilot, screen=screen, expected_prefix="filing_handoff")
@@ -1041,7 +1049,7 @@ async def test_activity_asset_filing_says_why_a_box_is_left_out_with_the_last_da
 
     with override_settings(cadrumo_output_language="en"):
         async with app.run_test(size=(100, 60)) as pilot:
-            screen.query_one("#asset-filing-tax-year", Input).value = str(ASSET_IN_SERVICE_YEAR)
+            await choose_asset_filing_year(pilot, screen, ASSET_IN_SERVICE_YEAR)
             await _activate(pilot=pilot, screen=screen, selector="#asset-filing-handoff")
             shown = await _wait_for_screen_result(pilot=pilot, screen=screen, expected_prefix="filing_handoff")
         first, *lines = shown.splitlines()

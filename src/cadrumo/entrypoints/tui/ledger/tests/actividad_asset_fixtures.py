@@ -12,6 +12,9 @@ from decimal import Decimal
 from threading import Event
 from uuid import UUID
 
+from textual.pilot import Pilot
+from textual.screen import Screen
+
 from .....application.actividad_asset.activity_asset_contracts import ActivityAssetAuthorityProvenance
 from .....application.actividad_asset.activity_asset_projections import (
     ActivityAssetListProjection,
@@ -86,6 +89,8 @@ from ..models_actividad_asset import (
     ActivityAssetForecastRequestV1,
     ActivityAssetInspectionV1,
 )
+from ..served_periods import ServedYearSelect
+from .served_period_fixtures import choose_served_year
 
 ASSET_IN_SERVICE_YEAR = filing_year_envelope().floor
 """The year the fixture asset enters service; its first claim year."""
@@ -500,3 +505,8 @@ def activity_asset_form_options(*, m130_periods: tuple[str, ...]) -> ActivityAss
         disposal_reasons=(),
         m130_periods=m130_periods,
     )
+
+
+async def choose_asset_filing_year(pilot: Pilot[None], screen: Screen[None], year: int) -> None:
+    """Choose ``year`` in the asset screen's filing-year choice once the served years are offered."""
+    await choose_served_year(pilot, screen.query_one("#asset-filing-tax-year", ServedYearSelect), year)

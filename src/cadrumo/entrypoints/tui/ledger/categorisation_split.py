@@ -27,10 +27,11 @@ from ....core.decimal.grammar import try_parse_canonical_decimal
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import output_language, tr
 from ..components.widgets import ContentDataTable
-from .categorisation_common import StagedChangeV1, action, action_row, classification_label, field, heading, line
+from .categorisation_common import StagedChangeV1, action, action_row, field, heading, line
 from .categorisation_doors import LedgerSplitDoorV1, LedgerSuggestionReviewDoorV1
 from .categorisation_review import ReviewingCategorisationScreen
 from .controller import LedgerWorkspaceController
+from .entries_common import classification_label
 
 
 def most_children() -> int:

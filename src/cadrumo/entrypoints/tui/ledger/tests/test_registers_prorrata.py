@@ -38,8 +38,14 @@ from ..registers_prorrata import (
     prorrata_refusal_text,
     prorrata_register_tool,
 )
+from ..served_periods import ServedYearSelect
 from ..workspace_injection import LedgerWorkspaceInjection
-from .registers_fixtures import REGISTERS_PROFILE_ID, MemoryProrrataRegisterDoor, synthetic_prorrata_entry
+from .registers_fixtures import (
+    REGISTERS_PROFILE_ID,
+    MemoryProrrataRegisterDoor,
+    registers_period_options,
+    synthetic_prorrata_entry,
+)
 from .workspace_fixtures import WorkspaceHostApp, ledger_context, ledger_projection, ledger_review_action
 
 _NEW = filing_year_envelope().horizon
@@ -52,7 +58,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 def _screen(door: MemoryProrrataRegisterDoor) -> LedgerProrrataRegisterScreen:
     controller = LedgerWorkspaceController(
-        ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
+        ledger_context(),
+        ledger_projection(),
+        LedgerWorkspaceInjection(link_options_door=registers_period_options(), review_action=ledger_review_action()),
     )
     return LedgerProrrataRegisterScreen(controller, cast(LedgerProrrataRegisterDoorV1, door))
 
@@ -77,8 +85,12 @@ async def _choose_action(pilot: Pilot[None], screen: LedgerProrrataRegisterScree
 
 
 def _fill(screen: LedgerProrrataRegisterScreen, **values: str) -> None:
+    """Type the text fields; the ejercicio is chosen from the served filing years, never typed."""
     for name, value in values.items():
-        screen.query_one(f"#prorrata-{name.replace('_', '-')}", Input).value = value
+        if name == "ejercicio":
+            screen.query_one("#prorrata-ejercicio", ServedYearSelect).choose(int(value))
+        else:
+            screen.query_one(f"#prorrata-{name.replace('_', '-')}", Input).value = value
 
 
 @pytest.mark.asyncio
@@ -256,8 +268,8 @@ async def test_each_change_submits_its_own_typed_request(action: str, values: di
         ),
         (
             "elect_general",
-            {"ejercicio": "20x6", "percentage": "80"},
-            ("tui.ledger.registers.invalid_number", "ejercicio", "20x6"),
+            {"percentage": "80"},
+            ("tui.ledger.registers.required", "ejercicio", ""),
         ),
         (
             "revoke_especial",
@@ -300,7 +312,7 @@ async def test_choosing_an_entry_prefills_the_election_from_it() -> None:
             await pilot.press("enter")
             await settle(pilot)
             assert screen.selected_key == prorrata_entry_key(_PRIOR, "S1")
-            assert screen.query_one("#prorrata-ejercicio", Input).value == str(_PRIOR)
+            assert screen.query_one("#prorrata-ejercicio", ServedYearSelect).chosen_year() == _PRIOR
             assert screen.query_one("#prorrata-sector", Input).value == "S1"
             assert screen.query_one("#prorrata-percentage", Input).value == "64.5"
             assert _text(screen, "#register-detail") == tr(
@@ -365,7 +377,9 @@ def test_the_tool_attaches_to_the_overview_and_builds_the_register_screen() -> N
     controller = LedgerWorkspaceController(
         ledger_context(),
         ledger_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), tools=(tool,)),
+        LedgerWorkspaceInjection(
+            link_options_door=registers_period_options(), review_action=ledger_review_action(), tools=(tool,)
+        ),
     )
     assert tool.key == PRORRATA_TOOL_KEY
     assert controller.tools_for(tool.area) == (tool,)

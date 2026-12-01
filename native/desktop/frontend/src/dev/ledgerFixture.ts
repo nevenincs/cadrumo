@@ -533,9 +533,7 @@ export function ledgerFixture(options: Options): LedgerPort {
       media_type:
         format === "csv"
           ? "text/csv"
-          : format === "jsonl"
-            ? "application/x-ndjson"
-            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       filename_extension: format,
       row_count: rows.length,
       byte_size: rows.length * 312,

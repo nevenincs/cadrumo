@@ -29,7 +29,7 @@ from ....application.modelo.m360_solicitud_operation import (
 from ....core.i18n.render import tr
 from ....core.iban import mask_iban
 from ..ledger.controller import LedgerWorkspaceController
-from ..ledger.registers_input import parse_whole_number, require_text
+from ..ledger.registers_input import require_text, require_year
 from ..ledger.registers_presentation import (
     LedgerRegisterScreen,
     RegisterColumnV1,
@@ -38,8 +38,10 @@ from ..ledger.registers_presentation import (
     RegisterRow,
     labelled_input,
     labelled_select,
+    labelled_year,
     show_fields,
 )
+from ..ledger.served_periods import ServedYearSelect, served_options
 from ..ledger.tools import LedgerToolV1
 from ..ledger.workspace_screen import LedgerWorkspaceScreen
 
@@ -173,7 +175,16 @@ class Modelo360SolicitudScreen(LedgerRegisterScreen):
     def compose_form(self) -> ComposeResult:
         options = self.choice_options()
         yield from labelled_select(_FIELD_LOCALE_KEYS["action"], "m360-action", options["m360-action"])
-        yield from labelled_input(_FIELD_LOCALE_KEYS["filing_year"], "m360-year")
+        yield from labelled_year(
+            _FIELD_LOCALE_KEYS["filing_year"],
+            ServedYearSelect(
+                served_options(self.controller),
+                prompt_key="tui.ledger.entry_tools.field.year",
+                refused=self.say_refusal,
+                profile_id=self.door.profile_id,
+                id="m360-year",
+            ),
+        )
         yield from labelled_input(_FIELD_LOCALE_KEYS["facts_path"], "m360-facts-path")
         yield from labelled_select(
             _FIELD_LOCALE_KEYS["account_kind"], "m360-account-kind", options["m360-account-kind"]
@@ -225,11 +236,13 @@ class Modelo360SolicitudScreen(LedgerRegisterScreen):
     def choose_row(self, table_id: str, key: str) -> None:
         chosen = next(item for item in self.solicitudes if str(item.filing_year) == key)
         self.query_one("#register-detail", Static).update(_detail_line(chosen))
-        self.set_input("#m360-year", key)
+        self.query_one("#m360-year", ServedYearSelect).choose(chosen.filing_year)
 
     @override
     async def stage(self) -> tuple[BaseModel, str]:
-        year = parse_whole_number(self.input_value("#m360-year"), field_key=_FIELD_LOCALE_KEYS["filing_year"])
+        year = require_year(
+            self.query_one("#m360-year", ServedYearSelect).chosen_year(), field_key=_FIELD_LOCALE_KEYS["filing_year"]
+        )
         if self.select_value("#m360-action") == "remove":
             removal = Modelo360SolicitudRequest(profile_id=self.door.profile_id, action="remove", filing_year=year)
             return removal, "\n".join(

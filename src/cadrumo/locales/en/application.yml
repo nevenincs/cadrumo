@@ -225,13 +225,22 @@ application:
         validation.'
   calculations:
     bienes_inversion_regularizacion:
-      register_advisory: '%{count} capital good(s) in the regularisation period (LIVA
-        arts. 107-110) for %{year}: %{computed} computed, %{pending} awaiting the
-        definitive prorrata. Regularisation proposed for box %{casilla}: %{value}.
-        Confirm the value before filing.'
-      transmision_advisory: '%{count} capital good(s) transferred in %{year} require
-        the single transfer regularisation (LIVA art. 110). Regularisation proposed
-        for box %{casilla}: %{value}. Confirm the value before filing.'
+      register_advisory:
+        one: '%{count} capital good in the regularisation period (LIVA arts. 107-110)
+          for %{year}: %{computed} computed, %{pending} awaiting the definitive prorrata.
+          Regularisation proposed for box %{casilla}: %{value}. Confirm the value
+          before filing.'
+        other: '%{count} capital goods in the regularisation period (LIVA arts. 107-110)
+          for %{year}: %{computed} computed, %{pending} awaiting the definitive prorrata.
+          Regularisation proposed for box %{casilla}: %{value}. Confirm the value
+          before filing.'
+      transmision_advisory:
+        one: '%{count} capital good transferred in %{year} requires the single transfer
+          regularisation (LIVA art. 110). Regularisation proposed for box %{casilla}:
+          %{value}. Confirm the value before filing.'
+        other: '%{count} capital goods transferred in %{year} require the single transfer
+          regularisation (LIVA art. 110). Regularisation proposed for box %{casilla}:
+          %{value}. Confirm the value before filing.'
     binding_prefill:
       errors:
         observation_merge_key_conflict: 'Observations for different modelo, year or
@@ -597,10 +606,10 @@ application:
         verify_draft_snapshot_stale: The check requires a draft built from the modelo
           definitions currently in use.
         xml_amount_unreadable: 'Nothing was written: an amount in a %{data_type} row
-          could not be read. Write it with a dot as the decimal separator, at most
-          %{scale} decimal digit(s) and no thousands separator, for example 1234.56.
-          An amount such as 1.000 is refused because it reads as both one and one
-          thousand.'
+          could not be read. Write it with a dot as the decimal separator, no more
+          decimal digits than the field allows (%{scale}) and no thousands separator,
+          for example 1234.56. An amount such as 1.000 is refused because it reads
+          as both one and one thousand.'
         xml_boxes_without_single_row: 'Nothing was written: the values for %{paths}
           cannot be placed, because %{element_path} does not occur exactly once to
           take them.'
@@ -1100,7 +1109,7 @@ application:
     wizard:
       errors:
         build_failed: 'invoice wizard refused: %{detail}'
-        field_errors: 'invoice wizard refused %{field_count} field(s): %{detail}'
+        field_errors: 'invoice wizard refused fields (%{field_count}): %{detail}'
   iva_wallet:
     decision_reason:
       aeat_wallet_uncrosschecked: The latest valid AEAT wallet observation was selected;
@@ -1391,8 +1400,8 @@ application:
         requires purchase evidence or attachment ids.
       evidence_detachment_requires_ids: Detaching a supporting document from your
         records requires at least one attachment id.
-      evidence_detachment_unknown_attachment: The transaction in your records does
-        not carry attachment(s) %{attachment_ids}.
+      evidence_detachment_unknown_attachment: 'The transaction in your records does
+        not carry these attachments: %{attachment_ids}.'
       fx_value_inconsistent: The euro value %{value_in_eur} does not match the %{currency}
         amount converted at rate %{fx_rate}, which gives %{expected_value_in_eur}.
         Correct the euro value or the rate and try again.
@@ -1422,11 +1431,18 @@ application:
           and this confirmation differs on: %{divergent_fields}. Correct or remove
           the stored invoice instead of confirming the same document twice.'
       label_reading:
-        no_model_selected: 'No model is picked to read with, so the %{count} field(s)
-          the labels did not cover stay empty: %{fields}. Pick a model, then read
-          the document again, or fill them in yourself.'
-        reader_unavailable: 'The automatic reader could not run, so the %{count} field(s)
-          the labels did not cover stay empty: %{fields}. Fill them in yourself.'
+        no_model_selected:
+          one: 'No model is picked to read with, so the %{count} field the labels
+            did not cover stays empty: %{fields}. Pick a model, then read the document
+            again, or fill it in yourself.'
+          other: 'No model is picked to read with, so the %{count} fields the labels
+            did not cover stay empty: %{fields}. Pick a model, then read the document
+            again, or fill them in yourself.'
+        reader_unavailable:
+          one: 'The automatic reader could not run, so the %{count} field the labels
+            did not cover stays empty: %{fields}. Fill it in yourself.'
+          other: 'The automatic reader could not run, so the %{count} fields the labels
+            did not cover stay empty: %{fields}. Fill them in yourself.'
       next_step:
         authorise_off_host: Allow this document to be read off this computer
         authorise_off_host_unavailable: Allowing off-host reads is not available here
@@ -1466,8 +1482,6 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
-    export:
-      absent: not stated
     periods:
       served:
         annual: Year
@@ -2056,12 +2070,12 @@ application:
       prorrata_especial_check_unavailable:
         what: Cadrumo could not check whether the special VAT prorrata is compulsory
           for you.
-        what_to_do: Check it yourself with the official rules or with your advisor.
+        what_to_do: Check it with the official rules.
       prorrata_especial_obligatoria:
         what: The special VAT prorrata may be compulsory for you, because of your
           mix of exempt and taxable activity.
-        what_to_do: Check the VAT prorrata rules or ask your advisor, and apply the
-          special prorrata if it is compulsory.
+        what_to_do: Check the VAT prorrata rules, and apply the special prorrata if
+          it is compulsory.
       prorrata_volume_check_unavailable:
         what: The annual ledger comparison is incomplete.
         what_to_do: Classify the output operations and review the prorrata exclusions.
@@ -2532,21 +2546,39 @@ application:
       local_calculation_notice: 'Cadrumo local calculation report. Not official AEAT
         filing evidence. Official evidence comes from AEAT after filing: justificante;
         consulta de declaraciones presentadas; or CSV cotejo.'
+    calculation_sources:
+      direction_incoming: Received
+      direction_internal_transfer: Transfer between your accounts
+      direction_outgoing: Paid
+      invoice: Invoice {number}
+      invoice_missing: invoice no longer in your catalogue
     calculation_summary:
+      column_accepted: Accepted value
       column_amount: Amount
       column_casilla: Box
       column_concept: Concept
+      column_date: Date
+      column_detail: Detail
+      column_fact: Fact
+      column_fact_value: Value
+      column_origin: How it was obtained
+      column_reason: Reason
+      column_section: Part
+      column_sources_said: What the sources state
+      exported_at_value: '{date}, {time} (mainland Spain time)'
       fact_exported_at: Exported
       fact_filing: Filing
+      fact_modelo: Modelo
+      fact_notice: Notice
+      fact_period: Period
       fact_revision_state: Revision state
+      fact_software_identity: Software identity
       fact_taxpayer: Taxpayer
       fact_verification: Check
       filing_none: Not recorded as filed
       filing_recorded: Filing recorded in Cadrumo; the official proof is the AEAT
         receipt
       footer_notice: 'Cadrumo local calculation: not official AEAT evidence'
-      grade_development_mock: development (not presentable)
-      grade_reviewed: reviewed
       identity_development_mock: 'Development software identity: the filing file for
         this modelo cannot be presented at AEAT.'
       identity_none: This modelo's record design reserves no software identity.
@@ -2556,41 +2588,44 @@ application:
         this calculation recorded no value for the box; “n/a · not applicable” means
         the official rules show the box does not apply to this period.'
       notice_title: 'Local calculation: not an AEAT receipt'
+      origin_computed: Calculated
+      origin_fixed_by_design: Fixed by the official form
+      origin_informational: For information
+      origin_input: Input
+      origin_projection_only: Shown on the form only
+      origin_result: Result of the return
+      origin_subtotal: Settlement subtotal
       page_counter: Page {page} of {pages}
-      resolution_label: Box {box} · finding {finding}
+      resolution_label: Box {number} · {label}
+      resolution_other: Another figure of the calculation
       resolution_value: 'Accepted {accepted}. The sources state: {sources}. Reason:
         {reason}'
       resolutions_heading: Accepted source disagreements
+      section_off_form: Other figures of the calculation
       section_unnamed: Boxes
       signature_meaning: The Cadrumo integrity signature embedded in this PDF attests
         that this profile's key declared that, at the export instant by this installation's
-        clock, the named saved calculation, check report, modelo definitions and rule-set
+        clock, the saved calculation, check report, modelo definitions and rule-set
         version produced exactly this report, this CSV and these pages. It does not
         attest AEAT acceptance or filing, legal correctness, the truth of the inputs,
         the taxpayer's identity or consent, a trusted time, or that the key belongs
-        to a named person. Compare the key fingerprint with one received through another
-        channel before trusting it.
+        to a named person. Cadrumo's report check verifies this file; whoever receives
+        it can ask you for your public key through another channel to confirm the
+        signature is yours.
+      sources_heading: What the calculation rests on
+      sources_invoices: 'Invoices it rests on:'
+      sources_invoices_missing: 'Invoices the calculation read that are no longer
+        in your catalogue: {count}.'
+      sources_movements: 'Movements from your records it rests on:'
+      sources_no_ledger: 'This calculation does not rest on movements from your records:
+        it was calculated from these invoices.'
+      sources_none: This calculation rests on no movements or invoices from your records.
       state_borrador: Draft
       state_descartado: Discarded
       state_presentado: Recorded as filed
       state_presentado_supersedido: Recorded as filed, then replaced
       state_verificado_completo: Check complete
-      subtitle: Filing year {year} · Period {period} · Modelo definitions version
-        {registry_revision}
-      title: Calculation summary · Modelo {modelo}
-      trace_authority_generation: Rule set generation
-      trace_calculation_revision: Calculation revision
-      trace_csv_sha256: Embedded CSV SHA-256
-      trace_filing_record: Filing record
-      trace_heading: Technical details
-      trace_ledger_snapshot: Records snapshot fingerprint
-      trace_none: none
-      trace_registry_snapshot: Modelo definitions (modelo · version · year · period)
-      trace_report_sha256: Report SHA-256 (embedded JSON)
-      trace_signing_key: Signing key fingerprint (SHA-256)
-      trace_software_identity: Software identity grade
-      trace_verification_report: Check report
-      trace_work_unit: Declaration
+      title: Calculation summary · {modelo}
       value_absent: no data
       value_false: 'No'
       value_not_applicable: n/a · not applicable
@@ -2859,8 +2894,8 @@ application:
         caused it. Choose another output language.
       computed_casilla_binding_conflict: 'Values taken from your records target calculated
         boxes and cannot be overridden by an external value. Affected boxes: %{computed}.'
-      cross_period_clean_state_incomplete: Cross-period clean-state proof is incomplete
-        for modelo {modelo} {period} {filing_year}; {finding_count} issue(s) remain.
+      cross_period_clean_state_incomplete: 'Cross-period clean-state proof is incomplete
+        for modelo {modelo} {period} {filing_year}; open issues: {finding_count}.'
       cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the declarations
         of its year, and these are not filed yet: %{sources}. Once they are filed,
         calculate it again.'
@@ -2951,6 +2986,10 @@ application:
         It is missing, appears more than once, or does not match the declaration''s
         modelo, period and taxpayer. Which record is wrong is your decision: check
         the recorded filing and its justificante.'
+      export_archive_generic: An error occurred while building the export archive.
+      export_archive_revision_state: 'Calculation revision %{calculation_revision_id}
+        is in state %{state} and cannot go into an export archive; eligible states:
+        %{eligible_states}.'
       export_cross_bucket_refused: The addressed revision belongs to a bucket other
         than the active profile bucket. Switch profile before exporting.
       export_draft_approval_failed: Could not approve the draft for calculation revision
@@ -3214,11 +3253,11 @@ application:
         cannot be used. This is a registry defect; nothing you can change repairs
         it.
       m145_delivery_blocked_by_validation: The Modelo 145 communication record has
-        %{issue_count} validation issue(s), so it cannot be marked as delivered to
+        validation issues (%{issue_count}), so it cannot be marked as delivered to
         the payer. State the record again with corrected values.
-      m145_export_blocked_by_validation: The Modelo 145 communication record has %{issue_count}
-        validation issue(s), so it cannot be exported. State the record again with
-        corrected values.
+      m145_export_blocked_by_validation: The Modelo 145 communication record has validation
+        issues (%{issue_count}), so it cannot be exported. State the record again
+        with corrected values.
       m145_export_layout_format_unsupported: The export layout %{export_layout_id}
         declared for Modelo 145 uses the format %{format}, which the communication
         export cannot write. This is a registry defect; nothing you can change repairs
@@ -3242,9 +3281,9 @@ application:
       m145_record_registry_coordinate_not_current: The Modelo 145 communication record
         was stored under a registry revision that can no longer be confirmed as current,
         so it cannot be used. State the record again under the current registry.
-      m145_record_undeclared_casillas: The communication record names %{unknown_casilla_count}
-        box(es) that the Modelo 145 revision does not declare. State the record again
-        with declared boxes only.
+      m145_record_undeclared_casillas: The communication record names boxes that the
+        Modelo 145 revision does not declare (%{unknown_casilla_count}). State the
+        record again with declared boxes only.
       m200_accounting_result_required: Modelo 200 needs the year's accounting result
         before it can be calculated from the ledger.
       m200_page_002_none_refused_for_form: 'Modelo %{modelo} %{filing_year} page 002:
@@ -3330,10 +3369,10 @@ application:
         in your profile.'
       m840_fact_units: 'Modelo %{modelo}: the profile detail %{profile_path} prints
         as a whole number of at most %{digits} digits; correct it in your profile.'
-      novel_source_kind_rejected: 'Unrecognized calculation source kind(s) %{novel_source_kinds}
-        on version %{revision_id}: the modelo definitions declare a value source that
-        no calculation resolver handles. Add a resolver or mark it as deferred before
-        calculating.'
+      novel_source_kind_rejected: 'Unrecognized calculation source kinds on version
+        %{revision_id}: %{novel_source_kinds}. The modelo definitions declare a value
+        source that no calculation resolver handles. Add a resolver or mark it as
+        deferred before calculating.'
       previous_filing_unobserved: 'Modelo %{modelo} %{period} %{filing_year} cannot
         be calculated yet: your stored Modelo %{source_modelo} for %{source_filing_year}
         (%{source_period}) does not show boxes %{source_boxes}, which box %{boxes}
@@ -3418,6 +3457,7 @@ application:
         complete; declare the profile setup complete before working on modelos.
       profile_readiness_setup_incomplete_missing: 'Profile setup is incomplete; finish
         the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.'
+      profile_signing_key_generic: An error occurred with your profile's signing key.
       readiness_registry_revision_mismatch: The modelo definitions for modelo %{modelo},
         filing year %{filing_year}, period %{period} apply revision %{resolved_revision},
         not the requested revision %{revision}, so this target is not ready.
@@ -3427,16 +3467,6 @@ application:
       readiness_registry_snapshot_unresolved_reason: 'The modelo definitions for modelo
         %{modelo}, filing year %{filing_year}, period %{period} could not be resolved,
         so this target is not ready: %{reason}'
-      recipient_decryption_failed: The recipient-encrypted package could not be decrypted;
-        the key does not match or the package was tampered with.
-      recipient_encryption_invalid_key: The recipient's public key is not a well-formed
-        X25519 public key.
-      recipient_registry_already_exists: Recipient %{recipient_id} is already registered.
-      recipient_registry_generic: An error occurred with the list of recipient fingerprints.
-      recipient_registry_invalid_public_key: The supplied public key is not a valid
-        32-byte X25519 key (got %{length} bytes).
-      recipient_registry_load_failed: Unable to load the list of recipient fingerprints.
-      recipient_registry_not_found: No recipient is registered under id %{recipient_id}.
       reconcile_declaration_unsupported: Declaration-PDF casilla-level reconcile is
         not yet enrolled for this modelo; reconcile a downloaded justificante via
         aeat app modelo reconcile import, or wait for this modelo to be enrolled.
@@ -3469,20 +3499,6 @@ application:
         them.'
       registry_revision_unreadable: The registry cannot read revision %{revision_id}
         of Modelo %{modelo}. Check the model number and the revision.
-      review_package_envelope_file_unreadable: The file is not a readable encrypted
-        envelope of a review package. Check that you passed the envelope file that
-        was produced when the package was encrypted.
-      review_package_generic: An error occurred while building the review package.
-      review_package_integrity: 'Review package %{package_path} failed the checksum
-        check: %{detail}.'
-      review_package_receipt_file_unreadable: The file is not a readable counter-signed
-        receipt of a review package. Check that you passed the receipt file that was
-        returned for the package.
-      review_package_revision_state: 'Calculation revision %{calculation_revision_id}
-        is in state %{state} and cannot be packaged for review; eligible states: %{eligible_states}.'
-      review_package_signature_file_unreadable: The file is not a readable signature
-        envelope of a review package. Check that you passed the signature file that
-        was produced when the package was signed.
       revision_pick_explicit_id_required: Explicit revision picks require calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id is only
         valid with the explicit revision selector.
@@ -3560,6 +3576,28 @@ application:
         as filed, for when the obligation window is open.'
       workflow_input_mismatch: Workflow input request does not match the calculation
         revision.
+    export_archive_summary:
+      casilla_line: 'Box {number} · {label}: {value}'
+      casillas_heading: Boxes of the return
+      casillas_none: This calculation recorded no values.
+      evidence_heading: Movements it is based on, by date
+      evidence_none: This return is not based on movements from your records.
+      file_name: 00 Summary.txt
+      files_filing: '«{file}»: the return file in AEAT''s official design. Cadrumo
+        does not file it; filing it is your decision.'
+      files_heading: Contents
+      filing_file_name: '{modelo} - {period} - file for the AEAT'
+      invoices_heading: Invoices it is based on, by date
+      invoices_missing: 'Invoices no longer in your catalogue: {count}'
+      manual_heading: Values entered by hand
+      manual_line: 'Box {number}: {value}'
+      manual_line_note: 'Box {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Period: {period}'
+      prepared: Prepared on {date} at {time}
+      state: 'Status: {state}'
+      taxpayer: 'Taxpayer: {name} ({tax_id})'
+      title: Export archive · {modelo}
     export_disclosure:
       lead: This calculation states limits, and the export carries them as they are.
         Read them before you rely on it.
@@ -3708,8 +3746,8 @@ application:
         IVA, but your records do not hold its document. Open the invoice and attach
         its PDF or e-invoice.
       iva_compensation_annual_source_evidence_failure: Modelo 390 needs figures from
-        your modelo 303 returns for the year, and %{source_issue_count} issue(s) with
-        them are still open, so this declaration cannot be completed.
+        your modelo 303 returns for the year, and issues with them are still open
+        (%{source_issue_count}), so this declaration cannot be completed.
       iva_cuota_disagrees_with_rate: The VAT entry dated %{transaction_date} records
         a cuota of %{recorded_cuota} EUR, but its base of %{base_amount} EUR at a
         rate of %{iva_rate_percent}% gives %{expected_cuota} EUR. Correct the cuota,
@@ -3761,9 +3799,9 @@ application:
         and leave %{after_limited}, below that minimum. Enter only the part that fits
         down to the minimum and carry the rest forward to later years.
       m193_settled_row_amount_authority_unresolved: Modelo 193 for %{filing_year}
-        includes %{settled_prior_accrual_rows} payment(s) of income earned in an earlier
-        year. The official rules do not say how to report their base and withholding,
-        so you cannot record this declaration as filed or export it yet.
+        includes payments of income earned in an earlier year (%{settled_prior_accrual_rows}).
+        The official rules do not say how to report their base and withholding, so
+        you cannot record this declaration as filed or export it yet.
       m200_incn_periodo_anterior_disagrees: 'The turnover of the período impositivo
         before this one decides the tipo de gravamen, but the Modelo %{modelo} %{source_filing_year}
         held for that período declares %{held_turnover} and your profile states a
@@ -3781,7 +3819,7 @@ application:
         the intra-community total in modelo 303 (%{m303_total} EUR) and the total
         in modelo 349 (%{m349_total} EUR) differ by %{gap} EUR.
       m390_prorrata_apartado_unrendered: 'Modelo 390 for %{filing_year}: your prorrata
-        register applies to this year (%{registered_activity_rows} activity row(s)),
+        register applies to this year (activity rows: %{registered_activity_rows}),
         but the form edition does not yet include the prorrata section (apartado 12),
         so it would be exported with that section blank. You cannot verify or export
         it yet.'
@@ -3934,26 +3972,25 @@ application:
       transaction_evidence_missing_output: An issued invoice on which you charge VAT
         has no supporting document. Attach it to the entry in your records.
       undetermined_mixed_use_contributor: The stored %{modelo} calculation for %{filing_year},
-        period %{period}, counted %{rows} mixed-use expense(s) with no spending category
-        at their stated share. Calculating now would hold them back until you assign
-        the category. The stored values have not changed.
+        period %{period}, counted mixed-use expenses with no spending category at
+        their stated share (%{rows}). Calculating now would hold them back until you
+        assign the category. The stored values have not changed.
       withholding_count_exceeds_summary_perceptors: Modelo %{source_modelo} %{period}
-        %{filing_year} counts %{declared_perceptors} payee(s) in box %{casilla_id},
-        but modelo %{modelo} names only %{summary_perceptors} different payee(s) for
-        the whole year. Everyone counted in that box must appear on the annual summary.
-        Add the missing payees to this modelo's detail, or correct the count on modelo
-        %{source_modelo}.
+        %{filing_year} counts more payees in box %{casilla_id} (%{declared_perceptors})
+        than modelo %{modelo} names as different payees for the whole year (%{summary_perceptors}).
+        Everyone counted in that box must appear on the annual summary. Add the missing
+        payees to this modelo's detail, or correct the count on modelo %{source_modelo}.
       withholding_count_not_cross_checked: 'Modelo %{modelo} %{filing_year} could
         not be compared with modelo %{source_modelo} for %{unchecked_periods}, because
         no declaration is recorded for those periods. Compared periods: %{checked_periods}.
         This does not mean nobody was paid in them.'
       withholding_detail_absent_against_ledger_evidence: 'Modelo %{modelo} %{filing_year}
         declares no payments to anyone, but your records show payments subject to
-        withholding made that year: %{contradicting_invoice_count} received invoice(s)
-        with withholding you must pay in as the payer, and %{contradicting_ledger_row_count}
-        outgoing payment(s) in an IRPF withholding category. The withholding detail
-        for modelo %{source_modelo} is empty, so nothing declares them. Enter them
-        in this modelo''s per-payee detail before you check it.'
+        withholding made that year (received invoices with withholding you must pay
+        in as the payer: %{contradicting_invoice_count}; outgoing payments in an IRPF
+        withholding category: %{contradicting_ledger_row_count}). The withholding
+        detail for modelo %{source_modelo} is empty, so nothing declares them. Enter
+        them in this modelo''s per-payee detail before you check it.'
       withholding_detail_absent_attested: 'Modelo %{modelo} %{filing_year} declares
         no payments to anyone, and your profile records that you paid no income subject
         to withholding in the periods you confirmed. No annual summary is due for
@@ -4108,8 +4145,10 @@ application:
         m210_convenio_rate_missing: This box needs the tax-treaty rate for the country
           and the kind of income, which is not available, so it has no value.
         m303_tipo_02_cuota_tie: Rows 01 to 03 hold operations at 4 % and electricity
-          supplies at 5 % with equal cuotas, and the instructions do not say which
-          rate box 02 states in that case, so box 02 stays open.
+          supplies at 5 % with equal tax amounts, and the instructions do not say
+          which rate box 02 states in that case. State that rate yourself, 4 or 5,
+          in the input for the box 02 rate on equal tax amounts. Until then box 02
+          stays open and the return cannot be verified.
         other: This box could not be worked out, so it has no value. It is never shown
           as zero.
         unresolved_operand: This box adds up or reads a figure that has no value yet,
@@ -4196,34 +4235,6 @@ application:
         row_attestation: Your statement of the carry on one row
         value_attestation: The figure you stated for an earlier return this app does
           not hold
-    review_package_summary:
-      casilla_line: 'Box {number} · {label}: {value}'
-      casillas_heading: Boxes of the return
-      casillas_none: This calculation recorded no values.
-      direction_incoming: Money in
-      direction_internal_transfer: Transfer between your accounts
-      direction_outgoing: Money out
-      evidence_heading: Movements it is based on, by date
-      evidence_none: This return is not based on movements from your records.
-      file_name: 00 Summary.txt
-      files_draft: '«{file}»: the return file in AEAT''s official design. Cadrumo
-        does not file it; filing it is your decision.'
-      files_heading: Files in the package
-      files_machine: The .json files let Cadrumo check that the package arrived unchanged;
-        you do not need to open them.
-      invoice: Invoice {number}
-      invoice_missing: linked invoice no longer in your catalogue
-      invoices_heading: Invoices it is based on, by date
-      invoices_missing: 'Invoices no longer in your catalogue: {count}'
-      manual_heading: Values entered by hand
-      manual_line: 'Box {number}: {value}'
-      manual_line_note: 'Box {number}: {value} · {note}'
-      notes: 'Notes: {notes}'
-      period: 'Period: {period}'
-      prepared: Prepared on {date} at {time}
-      state: 'Status: {state}'
-      taxpayer: 'Taxpayer: {name} ({tax_id})'
-      title: Review package · {modelo}
     taxation_comparison_words:
       below_materiality: The two results differ by {difference}, less than {threshold},
         so either filing mode is acceptable.
@@ -4711,6 +4722,10 @@ application:
         communication_caption: Information form · change inputs in their source sheets
         communication_guide: Change the data in %{inputs_tab}. Modelo displays the
           communication; it does not calculate withholding.
+        layout_note_generated: This sheet shows the boxes in the order of the official
+          form, without reproducing its printed look. It is a working document; it
+          cannot be used to file the return.
+        layout_note_reviewed: Working document; it cannot be used to file the return.
         reported_data_caption: Reported data · edit the inputs in the source sheets
       human:
         constraint:
@@ -4788,7 +4803,7 @@ application:
           aeat_confirmation_descartada: Discarded before AEAT confirmation
           aeat_confirmation_discrepante: Discrepant with AEAT evidence
           aeat_confirmation_pendiente: 'Pending: no observed AEAT acceptance'
-          amount: Amount (numeric display)
+          amount: Amount
           attribution_notice: Only captured attribution connects sources to saved
             results. Row proximity does not establish contribution.
           availability: Evidence selection and availability
@@ -4818,7 +4833,7 @@ application:
           direction: Recorded flow direction
           document: Document
           documents: Attached documents
-          eur_value: EUR value (numeric display)
+          eur_value: Amount in euros
           evidence: Evidence index
           evidence_count: Evidence inventory count
           evidence_excluded: Excluded from payload selection
@@ -4826,10 +4841,6 @@ application:
           evidence_missing: Missing historical payload
           evidence_scope: Evidence scope
           evidence_unavailable: Historical payload unavailable
-          exact_decimal_notice: Numeric cells are display values. Exact decimal text
-            preserves the saved value and scale; no rounding or recalculation is applied
-            here.
-          exact_value: Exact decimal value (text)
           exported_at: Exported at
           external_notes_notice: Edit your findings and scenarios here. Cadrumo never
             imports your edits. The saved local baseline stays separate.
@@ -4856,7 +4867,7 @@ application:
           index_only_notice: This index contains no original files. Selected payloads
             require a separate package. Missing historical files remain missing.
           irpf_category: Recorded IRPF category
-          iva_amount: IVA amount (numeric display)
+          iva_amount: IVA amount
           iva_category: Recorded IVA category
           iva_rate: Recorded IVA rate
           ledger: Captured ledger
@@ -4878,12 +4889,11 @@ application:
           not_captured_notice: Not captured means the selected snapshot has no value
             for that fact. It does not mean zero or not applicable.
           not_ledger_source: Source is not a ledger row
-          numeric_notice: Numeric display
           overview: Review overview
           overview_hint: The Guía tab summarises this review.
           period: Year and period
           recargo_amount: Recargo de equivalencia amount
-          reference: Baseline reference / cell coordinate
+          reference: Box, movement or document
           result_count: Saved result count
           results: Saved results
           review: Your review notes
@@ -4895,7 +4905,6 @@ application:
           scenario: Your scenario
           scope: Selection scope
           size_kb: Size (KB)
-          source_kind: Source kind
           source_kind_adjustment: Adjustment
           source_kind_invoice: Invoice
           source_kind_ledger_row: Ledger row
@@ -4905,9 +4914,8 @@ application:
           status_incomplete: Incomplete
           status_provisional: Provisional
           status_verified: Verified local baseline
-          taxable_base: Taxable base (numeric display)
+          taxable_base: Taxable base
           unattributed: No captured calculation attribution
-          value: Saved value / numeric display
           value_date: Value date
           'yes': 'Yes'
       translator:
@@ -5113,8 +5121,11 @@ application:
     next_step:
       correct_profile_field: Correct %{field}
     notices:
-      censo_divergences_open: '{count} profile or certificate field(s) still diverge
-        from the Certificado de Situación Censal and remain unresolved: {axes}.'
+      censo_divergences_open:
+        one: '{count} profile or certificate field still diverges from the Certificado
+          de Situación Censal and remains unresolved: {axes}.'
+        other: '{count} profile or certificate fields still diverge from the Certificado
+          de Situación Censal and remain unresolved: {axes}.'
       entity_type_unstated: Fill in “{field}” to see the sections that concern you.
         Until then, sections that concern only one type of taxpayer are not shown.
       kdf_at_fallback: This profile's password has the minimum protection, because

@@ -349,7 +349,8 @@ def _form(secure_objects: SecureObjectRepository, year: int, operation: PinnedAu
     )
 
 
-_NOTE_COLUMN: Final = "H"
+_BOX_COLUMN: Final = "B"
+_NOTE_COLUMN: Final = "G"
 """The results tab's calculation-note column, after amount, box, row, values, units, sources and references."""
 
 
@@ -361,15 +362,16 @@ def _review_notes_by_box(
         revision.calculation_revision_id, profile_id=UUID(_BUCKET_ID), operation=operation
     )
     plan = build_review_workbook(
-        snapshot, publication_id=UUID(int=7), exported_at=_T0, label=ReviewWorkbookLabels(language)
+        snapshot, publication_id=UUID(int=7), exported_at=_T0, label=ReviewWorkbookLabels(language), language=language
     )
     cells = {
         address.qualified(): value for block in plan_value_blocks(plan) for address, value in block.addressed_values()
     }
+    box_cell = f"'Cálculos'!{_BOX_COLUMN}"
     rows = {
-        int(address.removeprefix("'Cálculos'!A")): value
+        int(address.removeprefix(box_cell)): value
         for address, value in cells.items()
-        if address.startswith("'Cálculos'!A") and address.removeprefix("'Cálculos'!A").isdigit()
+        if address.startswith(box_cell) and address.removeprefix(box_cell).isdigit()
     }
     return {str(box): cells.get(f"'Cálculos'!{_NOTE_COLUMN}{row}") for row, box in rows.items() if row >= 5}
 

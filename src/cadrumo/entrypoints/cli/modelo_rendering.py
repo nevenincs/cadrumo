@@ -22,7 +22,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
-from ...application.modelo.finding_message_text import with_below_filing_grade_notice
+from ...application.modelo.finding_message_text import finding_message_text
 from ...application.modelo.lifecycle_advisories import Modelo184SocioHandoffV1
 from ...application.modelo.verification_preconditions import VerificationFindingPreconditionProjection
 from ...application.modelo.work_plazo import (
@@ -30,7 +30,8 @@ from ...application.modelo.work_plazo import (
     ModeloWorkDeadlinePosture,
     modelo_work_deadline_posture,
 )
-from ...core.i18n.render import tr
+from ...core.external_constants import OutputLanguage
+from ...core.i18n.render import output_language, tr
 from ...core.json_contract import Notice, NoticeSeverity, ResolvedPreconditionAction
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.modelos.calculation_revision import CalculationRevisionState
@@ -716,7 +717,9 @@ def filing_record_lines(record: ModeloRecord | ModeloRecordPayload) -> list[str]
     return lines
 
 
-def verification_findings_notices(findings: Sequence[ModeloVerificationFinding]) -> list[Notice]:
+def verification_findings_notices(
+    findings: Sequence[ModeloVerificationFinding], *, modelo: str, registry_revision_id: str
+) -> list[Notice]:
     """Project verification findings onto the envelope notices channel.
 
     A verify run that is NOT granted ``verificado_completo`` carries
@@ -749,9 +752,14 @@ def verification_findings_notices(findings: Sequence[ModeloVerificationFinding])
 
     A granted (clean) verify carries no findings, so this returns an empty
     list and the envelope stays :attr:`EnvelopeStatus.SUCCESS`.
+
+    Each message is the finding's sentence in words, naming boxes as the form
+    of ``modelo`` at ``registry_revision_id`` prints them; see
+    :func:`verification_finding_messages`.
     """
     notices: list[Notice] = []
-    for finding in findings:
+    messages = verification_finding_messages(findings, modelo=modelo, registry_revision_id=registry_revision_id)
+    for finding, message in zip(findings, messages, strict=True):
         context: dict[str, str] = {
             "severity": finding.severity.value,
             "kind": finding.kind.value,
@@ -776,7 +784,7 @@ def verification_findings_notices(findings: Sequence[ModeloVerificationFinding])
             Notice(
                 severity=NoticeSeverity.WARNING,
                 code=f"modelo.work.verify.finding.{finding.kind.value}",
-                message=render_verification_finding_message(finding),
+                message=message,
                 context=context,
             ),
         )
@@ -785,7 +793,8 @@ def verification_findings_notices(findings: Sequence[ModeloVerificationFinding])
 
 def verification_report_notices(report: VerificationReport) -> list[Notice]:
     """Project one persisted report's findings through the canonical helper."""
-    return verification_findings_notices(report.findings)
+    ref = report.registry_snapshot_ref
+    return verification_findings_notices(report.findings, modelo=ref.modelo, registry_revision_id=ref.revision_id)
 
 
 def _resolved_finding_actions(
@@ -830,14 +839,15 @@ def verification_report_payload(
     """
     findings: list[FindingPayload] = []
     actions = _resolved_finding_actions(report, finding_preconditions)
-    for finding, action in zip(report.findings, actions, strict=True):
+    messages = _report_finding_messages(report)
+    for finding, action, message in zip(report.findings, actions, messages, strict=True):
         findings.append(
             FindingPayload(
                 kind=finding.kind,
                 severity=finding.severity,
                 casilla_id=finding.casilla_id,
                 expectation_id=finding.expectation_id,
-                message=render_verification_finding_message(finding),
+                message=message,
                 action=action,
                 legal_refs=tuple(finding.legal_refs),
                 source_refs=list(finding.source_refs),
@@ -888,7 +898,8 @@ def verification_report_lines(
     actions = (None,) * len(report.findings) if finding_actions is None else tuple(finding_actions)
     if len(actions) != len(report.findings):
         raise ValueError("verification finding actions must match the report in order")
-    for finding, action in zip(report.findings, actions, strict=True):
+    messages = _report_finding_messages(report)
+    for finding, action, message in zip(report.findings, actions, messages, strict=True):
         casilla = finding.casilla_id or ""
         lines.append(
             "\t".join(
@@ -897,7 +908,7 @@ def verification_report_lines(
                     finding.kind.value,
                     finding.severity.value,
                     casilla,
-                    render_verification_finding_message(finding),
+                    message,
                     resolved_precondition_action_json_cell(action),
                 ),
             ),
@@ -909,9 +920,27 @@ def verification_report_lines(
     return lines
 
 
-def render_verification_finding_message(finding: ModeloVerificationFinding) -> str:
-    """Render one persisted locale key and its typed facts at the CLI boundary.
+def verification_finding_messages(
+    findings: Sequence[ModeloVerificationFinding], *, modelo: str, registry_revision_id: str
+) -> tuple[str, ...]:
+    """Each finding's sentence in the output language, through the one owner of finding words.
 
-    A finding checked against an edition below filing grade is followed by the words that say so.
+    Facts are written as the filer reads them: boxes by the number the form of
+    ``modelo`` at ``registry_revision_id`` prints, periods by name, amounts with
+    the language's marks, and no binding, predicate or source identifier. The
+    stable tokens stay on the JSON notice context and payload fields.
     """
-    return with_below_filing_grade_notice(tr(finding.message_locale_key, **finding.message_facts), finding, locale=None)
+    if not findings:
+        return ()
+    from ...application.modelo.printed_boxes import revision_box_words
+    from ...domain.calculations.registry.authority import bundled_indexed_authority
+
+    language = OutputLanguage(output_language())
+    with bundled_indexed_authority().operation() as operation:
+        box_words = revision_box_words(operation, modelo, registry_revision_id)
+    return tuple(finding_message_text(finding, language, box_words=box_words) for finding in findings)
+
+
+def _report_finding_messages(report: VerificationReport) -> tuple[str, ...]:
+    ref = report.registry_snapshot_ref
+    return verification_finding_messages(report.findings, modelo=ref.modelo, registry_revision_id=ref.revision_id)

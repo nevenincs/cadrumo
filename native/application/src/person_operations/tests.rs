@@ -1528,6 +1528,57 @@ fn a_stop_its_definition_declares_no_document_for_is_read_as_its_recorded_detail
 }
 
 #[test]
+fn a_refused_mutation_whose_detail_is_read_before_its_release_reads_it_again() {
+    let detail = error_detail_envelope(json!({
+        "detail_version": 1,
+        "kind": "registered_error",
+        "error_code": "REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED",
+        "message_key": "application.modelo.errors.ledger_preflight_blocked_period",
+        "context": [],
+        "context_entries_omitted": 0,
+        "precondition_verdict_json": null,
+        "refusal_words": "No se puede calcular 2026.",
+        "refusal_words_language": "es",
+    }));
+    for early in ["operation_not_terminal", "stale_operation_revision"] {
+        let refused = || stopped("refused", Some("REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED"));
+        let not_yet = json!({"outcome": "refused", "code": early});
+        let mut steps = vec![reply(observed(refused()))];
+        steps.extend(pages(&operation(), canonical_json(&not_yet).as_bytes()));
+        steps.push(reply(observed(refused())));
+        steps.extend(pages(&operation(), canonical_json(&detail).as_bytes()));
+        let fake = Fake::new(steps);
+        let answered = handle(
+            &fake,
+            &mut OperationRelay::new(),
+            "operation_result",
+            json!({"operation_id": operation()}),
+        )
+        .unwrap();
+        assert_eq!(answered["document"], detail, "{early}");
+        assert_eq!(
+            answered["document"]["projection"]["refusal_words"],
+            "No se puede calcular 2026."
+        );
+        // Observed afresh before the second read.
+        let actions: Vec<_> = fake
+            .sent()
+            .iter()
+            .map(|sent| sent["action"].clone())
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                "operation_observe",
+                "operation_result_page",
+                "operation_observe",
+                "operation_result_page",
+            ]
+        );
+    }
+}
+
+#[test]
 fn a_stop_without_a_recorded_detail_has_no_result_and_a_mislabelled_detail_is_refused() {
     let unrecorded = json!({"outcome": "refused", "code": "result_projection_unavailable"});
     let mut steps = vec![reply(observed(stopped("refused", Some("REFUSED_X_Y"))))];

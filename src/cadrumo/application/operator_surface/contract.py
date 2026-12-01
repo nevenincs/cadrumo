@@ -50,7 +50,6 @@ ACCEPTED_ROOTS: tuple[RootSurface, ...] = (
             "storage",
             "google",
             "reset",
-            "collab",
         ),
     ),
     RootSurface(
@@ -138,14 +137,6 @@ MOUNTED_COMMAND_FAMILIES: tuple[MountedCommandFamily, ...] = (
         child="reset",
         operator_question="start, inspect, or resume the durable all-profile configuration reset",
         service_owner="cadrumo.application.config_reset",
-        mutability=OperatorMutability.LOCAL_STATE_MUTATING,
-    ),
-    MountedCommandFamily(
-        domain=MountedCommandDomain.COLLAB,
-        root=RootSurfaceName.CONFIG,
-        child="collab",
-        operator_question="register trusted review-package recipients by verified public-key fingerprint",
-        service_owner="cadrumo.application.modelo",
         mutability=OperatorMutability.LOCAL_STATE_MUTATING,
     ),
     MountedCommandFamily(

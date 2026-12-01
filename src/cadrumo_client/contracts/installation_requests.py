@@ -49,14 +49,11 @@ from pydantic import (
 from cadrumo.application.config_reset_documents import ConfigResetOperationPayload
 from cadrumo.application.diagnostics_repair_documents import RepairProfileDocument, RepairReportDocument
 from cadrumo.application.operations.error_detail import OperationErrorDetailV1
-from cadrumo.application.operations.public_period import PublicPeriod
 from cadrumo.application.storage_management.documents import StorageAreaIssuePayload, StorageAreaPayload
 from cadrumo.core.errors.hierarchy import InternalInvariantError
-from cadrumo.core.filing_year import FilingYear
 from cadrumo.core.hex import Hex64Str
 from cadrumo.core.identity.bucket import BucketId
 from cadrumo.core.identity.digest import ContentDigest
-from cadrumo.core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from cadrumo.core.identity.profile import ProfileId
 from cadrumo.core.identity.profile_label import ProfileLabel
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -108,9 +105,6 @@ class InstallationAct(StrEnum):
     REPAIR_REPORT = "repair_report"
     REPAIR_LOGS = "repair_logs"
     REPAIR_PROFILE = "repair_profile"
-    REVIEW_PACKAGE_VERIFY = "review_package_verify"
-    REVIEW_PACKAGE_VERIFY_SIGNATURE = "review_package_verify_signature"
-    REVIEW_PACKAGE_VERIFY_RECEIPT = "review_package_verify_receipt"
     REPORT_VERIFY_DOCUMENT = "report_verify_document"
 
 
@@ -525,76 +519,6 @@ class RepairProfileReply(RepairProfileDocument, InstallationCompleted):
 # command line applies its output redaction when it prints.
 
 
-class ReviewPackageVerifyRequest(_InstallationRequest):
-    """Verify a review package's checksum manifest and read its descriptor."""
-
-    action: Literal["review_package_verify"] = "review_package_verify"
-    package: InstallationHostPath
-
-
-class ReviewPackageVerifyReply(InstallationCompleted):
-    """The integrity verdict and the descriptor recovered from the package."""
-
-    kind: Literal["review_package_verify_reply"] = "review_package_verify_reply"
-    operation: Literal["modelo.review_package.verify"]
-    package_path: str
-    is_clean: bool
-    missing: list[str]
-    unexpected: list[str]
-    mismatched: list[str]
-    work_unit_id: WorkUnitId
-    calculation_revision_id: CalculationRevisionId
-    modelo: str
-    filing_year: FilingYear
-    period: PublicPeriod
-    revision_state: str
-    has_ledger_evidence: bool
-    built_by: str
-    built_at: datetime
-
-
-class ReviewPackageVerifySignatureRequest(_InstallationRequest):
-    """Verify a package's signature envelope against a key the caller trusts."""
-
-    action: Literal["review_package_verify_signature"] = "review_package_verify_signature"
-    package: InstallationHostPath
-    signature: InstallationHostPath
-    public_key: _KeyText
-
-
-class ReviewPackageVerifySignatureReply(InstallationCompleted):
-    """Whether the signature holds for the package's current bytes and the named key."""
-
-    kind: Literal["review_package_verify_signature_reply"] = "review_package_verify_signature_reply"
-    operation: Literal["modelo.review_package.verify_signature"]
-    package_path: str
-    signature_path: str
-    signer_public_key_hex: str
-    is_valid: bool
-
-
-class ReviewPackageVerifyReceiptRequest(_InstallationRequest):
-    """Verify both signature layers of a counter-signed receipt."""
-
-    action: Literal["review_package_verify_receipt"] = "review_package_verify_receipt"
-    package: InstallationHostPath
-    receipt: InstallationHostPath
-    operator_public_key: _KeyText
-    counter_signer_public_key: _KeyText
-
-
-class ReviewPackageVerifyReceiptReply(InstallationCompleted):
-    """Whether both layers hold for the package's current bytes and the named keys."""
-
-    kind: Literal["review_package_verify_receipt_reply"] = "review_package_verify_receipt_reply"
-    operation: Literal["modelo.review_package.verify_receipt"]
-    package_path: str
-    receipt_path: str
-    operator_public_key_hex: str
-    counter_signer_public_key_hex: str
-    is_valid: bool
-
-
 class ReportVerificationCheck(BaseModel):
     """One check that ran on a calculation summary, and what it found."""
 
@@ -729,9 +653,6 @@ type InstallationActRequest = Annotated[
     | RepairReportRequest
     | RepairLogsRequest
     | RepairProfileRequest
-    | ReviewPackageVerifyRequest
-    | ReviewPackageVerifySignatureRequest
-    | ReviewPackageVerifyReceiptRequest
     | ReportVerifyDocumentRequest,
     Field(discriminator="action"),
 ]
@@ -755,9 +676,6 @@ type InstallationActReply = (
     | RepairReportReply
     | RepairLogsReply
     | RepairProfileReply
-    | ReviewPackageVerifyReply
-    | ReviewPackageVerifySignatureReply
-    | ReviewPackageVerifyReceiptReply
     | ReportVerifyDocumentReply
 )
 """The reply each act returns when it completes."""
@@ -877,24 +795,6 @@ INSTALLATION_ACT_CONTRACTS: Final[Mapping[InstallationAct, InstallationActContra
     InstallationActContract(InstallationAct.REPAIR_REPORT, RepairReportRequest, RepairReportReply, _READS),
     InstallationActContract(InstallationAct.REPAIR_LOGS, RepairLogsRequest, RepairLogsReply, _READS),
     InstallationActContract(InstallationAct.REPAIR_PROFILE, RepairProfileRequest, RepairProfileReply, _CHANGES_RECORDS),
-    InstallationActContract(
-        InstallationAct.REVIEW_PACKAGE_VERIFY,
-        ReviewPackageVerifyRequest,
-        ReviewPackageVerifyReply,
-        _READS,
-    ),
-    InstallationActContract(
-        InstallationAct.REVIEW_PACKAGE_VERIFY_SIGNATURE,
-        ReviewPackageVerifySignatureRequest,
-        ReviewPackageVerifySignatureReply,
-        _READS,
-    ),
-    InstallationActContract(
-        InstallationAct.REVIEW_PACKAGE_VERIFY_RECEIPT,
-        ReviewPackageVerifyReceiptRequest,
-        ReviewPackageVerifyReceiptReply,
-        _READS,
-    ),
     InstallationActContract(
         InstallationAct.REPORT_VERIFY_DOCUMENT,
         ReportVerifyDocumentRequest,

@@ -101,10 +101,6 @@ export function useSignInFlow({
     askSignIn();
     setCreatingProfile(true);
   }, [askSignIn, setSettingsOpen]);
-  // Whether the dialog stands over the window: the gate asks for it and it
-  // was not put aside, or the profiles are being managed.
-  const dialogHeld = (signInAsked && !signInDismissed) || managingProfiles;
-
   return {
     accountRef,
     signInOpener,
@@ -128,6 +124,5 @@ export function useSignInFlow({
     canCreateProfile,
     offersProfiles,
     askNewProfile,
-    dialogHeld,
   };
 }

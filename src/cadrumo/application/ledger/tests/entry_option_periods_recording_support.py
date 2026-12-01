@@ -20,6 +20,7 @@ from uuid import UUID
 from ....core.external_constants import OutputLanguage
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.ine_provincia_catalogue import ine_provincia_names
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..entry_limits import ledger_entry_limits
 from ..entry_options_operation import ledger_entry_options
 from ..period_options import LedgerPeriodSpanRequest, LedgerPeriodsQuery, ledger_periods
@@ -70,7 +71,9 @@ def committed_questions() -> PeriodQuestions:
 
 
 def _projection(language: OutputLanguage, query: LedgerPeriodsQuery, reference_day: date) -> dict[str, Any]:
-    served = ledger_periods(query, reference_day=reference_day, language=language)
+    served = ledger_periods(
+        query, filing_years=filing_year_envelope().years, reference_day=reference_day, language=language
+    )
     return json.loads(served.model_dump_json())
 
 
@@ -96,6 +99,7 @@ def recorded_periods(questions: PeriodQuestions) -> dict[str, Any]:
     probed = _projection(OutputLanguage.EN, LedgerPeriodsQuery(days=questions.probe_days), day)
     return {
         "reference_day": day.isoformat(),
+        "filing_years": periods["filing_years"],
         "annual_code": periods["annual_code"],
         "containing": periods["containing"],
         "years": _years(questions),

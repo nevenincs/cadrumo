@@ -21,6 +21,7 @@ from cadrumo.application.calculations.bienes_inversion_regularizacion import (
     build_bienes_inversion_transmision_advisory,
 )
 from cadrumo.core.aggregation import BindingSourceKind
+from cadrumo.core.config import override_settings
 from cadrumo.core.directory_scan import scan_directory
 from cadrumo.core.period import Period
 from cadrumo.domain.bienes_inversion.register import (
@@ -589,6 +590,27 @@ def test_transmision_advisory_surfaces_proposed_casilla_43_for_disposed_good() -
     assert "-2400.00" in diagnostic.message
     assert diagnostic.casilla_id == canonical_target
     assert "ley-37-1992:art-110" in diagnostic.legal_refs
+
+
+def test_transmision_advisory_names_a_single_disposed_good_in_the_singular() -> None:
+    register = _disposed_register()
+    (record,) = register.records
+    assert record.disposal is not None
+    disposal_year = record.disposal.year
+
+    with override_settings(cadrumo_output_language="en"):
+        _projection, diagnostic = build_bienes_inversion_transmision_advisory(
+            _m303_revision(),
+            register,
+            disposal_year=disposal_year,
+            parameters=_params_for(disposal_year),
+        )
+
+    assert diagnostic is not None
+    assert diagnostic.message.startswith(
+        f"1 capital good transferred in {disposal_year} requires the single transfer regularisation"
+    ), diagnostic.message
+    assert "(s)" not in diagnostic.message
 
 
 def test_transmision_advisory_applies_supplied_cap() -> None:

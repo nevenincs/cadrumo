@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
@@ -17,12 +16,9 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 from ...application.evidence.models import EvidenceBundle
 from ...application.evidence.service import EvidenceBundleVerificationReport
 from ...application.modelo.audit_operation import (
-    MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
     MODELO_AUDIT_READ_OPERATION_DEFINITION_ID,
     ModeloAuditBundleSnapshot,
     ModeloAuditCheckReportSnapshot,
-    ModeloAuditExportProjection,
-    ModeloAuditExportRequest,
     ModeloAuditReadProjection,
     ModeloAuditReadRequest,
 )
@@ -96,42 +92,7 @@ def check_modelo_audit(ctx: typer.Context, *, bundle_id: str) -> EvidenceBundleV
     return projection.report.to_report()
 
 
-def export_modelo_audit(
-    ctx: typer.Context,
-    *,
-    bundle_id: str,
-    output: Path,
-    force_incomplete: bool = False,
-) -> ModeloAuditExportProjection:
-    """Return a confirmed output receipt from the exact-profile export worker."""
-    client = bound_profile_client(ctx)
-    request = ModeloAuditExportRequest(
-        profile_id=client.profile_id,
-        bundle_id=bundle_id,
-        output=output.absolute(),
-        force_incomplete=force_incomplete,
-    )
-    completed = _submit(
-        ctx,
-        request,
-        profile_id=client.profile_id,
-        definition_id=MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
-        result_type=ModeloAuditExportProjection,
-    )
-    projection = completed.projection
-    if (
-        completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
-        or completed.effect is not OperationEffect.UPDATED
-        or completed.refusal_code is not None
-        or projection.profile_id != client.profile_id
-        or not projection.bundle_id.startswith(request.bundle_id.strip())
-        or projection.output != str(request.output)
-    ):
-        raise invalid_completion_error(completed)
-    return projection
-
-
-__all__ = ["check_modelo_audit", "export_modelo_audit", "read_modelo_audit_view"]
+__all__ = ["check_modelo_audit", "read_modelo_audit_view"]
 
 
 def _audit_read_receipt_invalid(

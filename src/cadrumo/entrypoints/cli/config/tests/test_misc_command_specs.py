@@ -9,7 +9,6 @@ import pytest
 
 from cadrumo_client.commands.shared_contracts import DefaultKind, SchemaState
 
-from ..collab_command_specs import CONFIG_COLLAB_COMMAND_SPECS
 from ..custody_command_specs import CONFIG_CUSTODY_COMMAND_SPECS
 from ..profile_inventory_specs import PROFILE_INVENTORY_COMMAND_SPECS
 from ..reset_command_specs import CONFIG_RESET_COMMAND_SPECS
@@ -18,7 +17,6 @@ from ..storage_command_specs import CONFIG_STORAGE_COMMAND_SPECS
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _SPECS = (
-    *CONFIG_COLLAB_COMMAND_SPECS,
     *CONFIG_CUSTODY_COMMAND_SPECS,
     *PROFILE_INVENTORY_COMMAND_SPECS,
     *CONFIG_RESET_COMMAND_SPECS,

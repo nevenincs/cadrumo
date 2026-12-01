@@ -32,6 +32,13 @@ def require_text(raw: str, *, field_key: str) -> str:
     return value
 
 
+def require_year(year: int | None, *, field_key: str) -> int:
+    """A required served filing year, refused on screen while none is chosen."""
+    if year is None:
+        raise ValueError(tr("tui.ledger.registers.required", field=_field_name(field_key)))
+    return year
+
+
 def parse_public_decimal(raw: str, *, field_key: str, signed: bool = True) -> PublicDecimal:
     """Parse a typed amount in the canonical grammar; ambiguous separators are refused, never guessed."""
     parsed = try_parse_canonical_decimal(raw, signed=signed, max_fraction_digits=2)

@@ -14,6 +14,7 @@ import type {
   CasillaId,
   ContentDigest,
   NoRecoveryOutcome,
+  OperationDefinitionId,
   RevisionId,
   WorkUnitId,
 } from "./modelo";
@@ -717,8 +718,6 @@ export type ModeloFormCasillaAddressV1 = {
   kind: "casilla";
   casilla_id: CasillaId;
 };
-
-export type OperationDefinitionId = string;
 
 export type OperationPublicSchemaId = string;
 

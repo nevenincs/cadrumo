@@ -20,13 +20,13 @@ from ..components.language import localized
 from ..components.widgets import ContentDataTable
 from .controller import review_status_label
 from .entries_common import (
-    CLASSIFICATION_LOCALE_KEYS,
-    DIRECTION_LOCALE_KEYS,
     classification_label,
     direction_label,
+    entry_amount_words,
+    entry_date_words,
     lifecycle_label,
-    period_options,
 )
+from .served_periods import ServedPeriodPicker
 from .workspace_presentation import ledger_workspace_page
 
 _ISSUE_LOCALE_KEYS: Final[dict[LedgerImportDiagnosticKind, str]] = {
@@ -64,12 +64,12 @@ def status_options() -> list[tuple[str, str]]:
 
 def direction_options() -> list[tuple[str, str]]:
     """Return translated browser choices."""
-    return [(tr(DIRECTION_LOCALE_KEYS[member]), member.value.lower()) for member in TransactionDirection]
+    return [(direction_label(member.value), member.value.lower()) for member in TransactionDirection]
 
 
 def classification_options() -> list[tuple[str, str]]:
     """Return translated browser choices."""
-    return [(tr(CLASSIFICATION_LOCALE_KEYS[member]), member.value) for member in BusinessClassification]
+    return [(classification_label(member.value), member.value) for member in BusinessClassification]
 
 
 def issue_options() -> list[tuple[str, str]]:
@@ -120,9 +120,9 @@ def row_cells(row: LedgerTransactionReviewProjection, marked: Mapping[str, str])
     """Render each visible entry fact under its column key."""
     transaction = row.transaction
     return {
-        "date": transaction.date,
+        "date": entry_date_words(transaction.date),
         "description": transaction.description,
-        "amount": f"{transaction.amount} {transaction.currency}",
+        "amount": entry_amount_words(transaction.amount, transaction.currency),
         "review_status": review_status_label(row.review_status.value),
         "lifecycle": lifecycle_label(transaction.lifecycle_state),
         "marked": tr("tui.ledger.entry_tools.browse.marked") if transaction.transaction_id in marked else "",
@@ -135,6 +135,7 @@ def compose_browse(
     *,
     mark_label: Callable[[], str],
     merge_label: Callable[[], str],
+    period_picker: ServedPeriodPicker,
 ) -> ComposeResult:
     """Build the browser controls in their established order."""
     yield localized(
@@ -165,13 +166,7 @@ def compose_browse(
             yield Select[str](
                 issue_options(), prompt=tr("tui.ledger.entry_tools.browse.any_issue"), id="entries-browse-issue"
             )
-            yield localized(
-                Input(placeholder=tr("tui.ledger.entry_tools.field.year"), max_length=4, id="entries-browse-year"),
-                "tui.ledger.entry_tools.field.year",
-            )
-            yield Select[str](
-                period_options(), prompt=tr("tui.ledger.entry_tools.period.any"), id="entries-browse-period"
-            )
+            yield period_picker
         with Horizontal(classes="entries-browse-row"):
             yield localized(
                 Input(placeholder=tr("tui.ledger.entry_tools.browse.text"), id="entries-browse-text"),

@@ -283,7 +283,7 @@ def _assert_names_the_unpicked_model(notice: dict[str, Any]) -> None:
     assert notice["context"]["refusal_code"] == ModelRunRefusalCode.NO_SELECTION.value
     assert notice["context"]["failed_condition_id"] == LLMPreconditionCondition.AGENT_MODEL_RUN_COMPLETED.value
     assert notice["message"] == tr(
-        "application.ledger.evidence.label_reading.no_model_selected", count=1, fields="supplier_name"
+        "application.ledger.evidence.label_reading.no_model_selected.one", count=1, fields="supplier_name"
     )
 
 

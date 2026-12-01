@@ -35,6 +35,7 @@ from ...application.search.workbench import WorkbenchDestinationAdmissionState
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import output_language, tr
 from .components.account_chrome import AccountChromeScreen
+from .components.cell_text import wrap_words
 from .components.language import localized, repaint_tables
 from .components.theme import BASE_CSS, tokenised
 from .components.widgets import ContentDataTable, ContentScroll
@@ -273,6 +274,23 @@ def _agenda_text(item: HomeAgendaEntry) -> str:
     return " · ".join(part for part in parts if part is not None)
 
 
+def _fitted(text: str, room: int) -> tuple[str, int]:
+    """Break one row between its words to the room its list gives it, and say how many lines it takes.
+
+    A room of zero or less is a list not laid out yet; its rows stay whole
+    until it is, and are fitted then.
+    """
+    if room <= 0:
+        return text, 1
+    lines = wrap_words(text, room)
+    return "\n".join(lines), len(lines)
+
+
+def _row_room(table: ContentDataTable[str]) -> int:
+    """The cells one row's text may take: the list's width less the padding either side of its cell."""
+    return table.size.width - 2 * table.cell_padding if table.size.width else 0
+
+
 class HomeScreen(AccountChromeScreen):
     """The selected responsive due-driven layout over one immutable projection."""
 
@@ -326,6 +344,7 @@ class HomeScreen(AccountChromeScreen):
         self.selected_target: HomeTarget | None = None
         self.highlighted_target: HomeTarget | None = None
         self.back_requested = False
+        self._fitted_rooms: dict[str, int] = {}
 
     @property
     def projection(self) -> HomeProjectionV1:
@@ -440,9 +459,29 @@ class HomeScreen(AccountChromeScreen):
             yield Static(id="home-messages", classes="home-state", markup=False)
 
     def on_resize(self, event: events.Resize) -> None:
-        """Swap geometry at the measured breakpoint without changing rows."""
+        """Swap geometry at the measured breakpoint, then fit the rows to the width it gives them."""
         self.set_class(event.size.width >= self.WIDE_MINIMUM, "wide")
         self.set_class(event.size.width < self.WIDE_MINIMUM, "compact")
+        self.call_after_refresh(self._refit_rows)
+
+    def _zone_tables(self) -> tuple[ContentDataTable[str], ...]:
+        return tuple(
+            self.query_one(table_id, ContentDataTable)
+            for table_id in ("#home-actions", "#home-declarations", "#home-agenda")
+        )
+
+    def _refit_rows(self) -> None:
+        """Break each row again between its words once its list has a new width.
+
+        A row is never cut at the list's edge: the part past it could not be
+        read or scrolled to.
+        """
+        if not self.is_attached:
+            return
+        rooms = {str(table.id): _row_room(table) for table in self._zone_tables()}
+        if rooms == self._fitted_rooms:
+            return
+        repaint_tables(self, self._paint_tables)
 
     def on_mount(self) -> None:
         """Populate display-only lists from the immutable projection."""
@@ -462,15 +501,7 @@ class HomeScreen(AccountChromeScreen):
         """Reword the retained projection without moving its semantic selection."""
         await super().refresh_language()
         projection = self.projection
-
-        def paint() -> None:
-            self._populate_actions(self.query_one("#home-actions", ContentDataTable), projection.actions)
-            self._populate_declarations(self.query_one("#home-declarations", ContentDataTable), projection.declarations)
-            self._populate_agenda(self.query_one("#home-agenda", ContentDataTable), projection.agenda)
-            self._render_zone_summaries(projection)
-            self._populate_links()
-
-        repaint_tables(self, paint)
+        repaint_tables(self, self._paint_tables)
         for zone, state, items in (
             ("actions", projection.actions_state, projection.actions),
             ("declarations", projection.declarations_state, projection.declarations),
@@ -479,6 +510,15 @@ class HomeScreen(AccountChromeScreen):
             self.query_one(f"#home-{zone}-state", Static).update(
                 _state_copy(state, empty_key=f"tui.home.empty.{zone}" if not items else None)
             )
+
+    def _paint_tables(self) -> None:
+        """Fill every list from the retained projection, in the current language and width."""
+        projection = self.projection
+        self._populate_actions(self.query_one("#home-actions", ContentDataTable), projection.actions)
+        self._populate_declarations(self.query_one("#home-declarations", ContentDataTable), projection.declarations)
+        self._populate_agenda(self.query_one("#home-agenda", ContentDataTable), projection.agenda)
+        self._render_zone_summaries(projection)
+        self._populate_links()
 
     def link_state(self, link: HomeLinkV1) -> WorkbenchDestinationAdmissionState:
         """Return whether the host can open one link now."""
@@ -510,9 +550,11 @@ class HomeScreen(AccountChromeScreen):
     ) -> None:
         table.add_column("")
         contexts: list[str] = []
+        room = self._fitting(table)
         for item in items:
             reason, label, context = _action_cells(item)
-            table.add_row(label, key=self._remember(HomeTargetKind.ACTION, home_action_identity(item)))
+            text, height = _fitted(label, room)
+            table.add_row(text, height=height, key=self._remember(HomeTargetKind.ACTION, home_action_identity(item)))
             contexts.append(tr("tui.home.action_context", label=label, reason=reason, context=context))
         table.display = bool(items)
         self.query_one("#home-action-contexts", Static).update("\n".join(contexts))
@@ -523,9 +565,12 @@ class HomeScreen(AccountChromeScreen):
         items: tuple[HomeDeclarationResume, ...],
     ) -> None:
         table.add_column("")
+        room = self._fitting(table)
         for item in items:
+            text, height = _fitted(_declaration_text(item), room)
             table.add_row(
-                _declaration_text(item),
+                text,
+                height=height,
                 key=self._remember(HomeTargetKind.DECLARATION, home_declaration_identity(item)),
             )
         table.display = bool(items)
@@ -536,12 +581,21 @@ class HomeScreen(AccountChromeScreen):
         items: tuple[HomeAgendaEntry, ...],
     ) -> None:
         table.add_column("")
+        room = self._fitting(table)
         for item in items:
+            text, height = _fitted(_agenda_text(item), room)
             table.add_row(
-                _agenda_text(item),
+                text,
+                height=height,
                 key=self._remember(HomeTargetKind.AGENDA, home_agenda_identity(item)),
             )
         table.display = bool(items)
+
+    def _fitting(self, table: ContentDataTable[str]) -> int:
+        """The room the table's rows are fitted to now, remembered so a resize refits only on a change."""
+        room = _row_room(table)
+        self._fitted_rooms[str(table.id)] = room
+        return room
 
     def _render_zone_summaries(self, projection: HomeProjectionV1) -> None:
         # Only a missing, locked or stale AEAT read changes how the agenda

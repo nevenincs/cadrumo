@@ -155,7 +155,7 @@ def _serve() -> None:
         connected = client.connected
         if connected is None:
             raise RuntimeError("service_connection_unavailable")
-        _LOGGER.info(
+        _LOGGER.debug(
             "agent service ready startup_frame_seconds=%.3f runtime_connection_seconds=%.3f "
             "since_entry_seconds=%.3f process_uptime_seconds=%.3f",
             connecting - entered,

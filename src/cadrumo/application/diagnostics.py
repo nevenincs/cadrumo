@@ -459,7 +459,9 @@ def _secure_objects_integrity_check(probe: _SecureObjectsProbe) -> DiagnosticChe
         if probe.failed_namespaces:
             return _secure_objects_not_checked_check(
                 summary=tr(
-                    "cli.diagnostics.summary.secure_objects_probe_failed",
+                    "cli.diagnostics.summary.secure_objects_probe_failed.one"
+                    if len(probe.failed_namespaces) == 1
+                    else "cli.diagnostics.summary.secure_objects_probe_failed.other",
                     failed=len(probe.failed_namespaces),
                 ),
                 detail=failed,
@@ -709,7 +711,9 @@ def _profile_not_ready_check(
         name="profile.readiness",
         status=DiagnosticStatus.WARN,
         summary=tr(
-            "cli.diagnostics.summary.profile_missing_fields",
+            "cli.diagnostics.summary.profile_missing_fields.one"
+            if len(findings) == 1
+            else "cli.diagnostics.summary.profile_missing_fields.other",
             count=len(findings),
             fields=", ".join(finding.summary for finding in findings),
         ),

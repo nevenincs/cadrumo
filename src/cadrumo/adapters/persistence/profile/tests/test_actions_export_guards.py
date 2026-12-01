@@ -111,7 +111,7 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
         )
 
     result = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.JSONL),
+        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=repo_a,
         bucket_event_repository=event_repo_a,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
@@ -170,7 +170,7 @@ def test_export_ledger_transactions_replaces_prior_export_atomically(
 ) -> None:
     """A prior export file is swapped out, never overwritten in place.
 
-    An operator hands the exported file to a gestor, so a torn write behind
+    Whoever exports relies on the file under that name, so a torn write behind
     a name that already existed is the failure this pins. A hard link keeps
     a durable handle on the prior inode: an in-place write is observable
     through it, an atomic stage-and-replace is not. The successful write

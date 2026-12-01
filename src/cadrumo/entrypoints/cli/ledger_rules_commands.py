@@ -136,7 +136,14 @@ def rule_add(
 def _rule_apply_dry_run_lines(projection: LedgerRuleApplyProjection) -> list[str]:
     """Render the same ordered description-free preview table as the old CLI."""
     matches = projection.would_match or ()
-    lines = [tr("cli.app.ledger.rule.apply_dry_run_summary", count=len(matches))]
+    lines = [
+        tr(
+            "cli.app.ledger.rule.apply_dry_run_summary.one"
+            if len(matches) == 1
+            else "cli.app.ledger.rule.apply_dry_run_summary.other",
+            count=len(matches),
+        )
+    ]
     lines.extend(f"  match\t{_short_display_id(row.transaction_id)}\t{row.classification.value}" for row in matches)
     return lines
 

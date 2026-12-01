@@ -105,8 +105,10 @@ def test_cli_and_tui_activity_renew_shared_login_then_idle_pushes_desktop_sign_o
             reply = runtime.session(connection, session_id, "session_activity")
             assert isinstance(reply, ProfileStatus) and reply.status.denial is None
             # Each accepted report says so, with the time it bought, so a log shows whether input arrived.
+            # It recurs every few seconds of ordinary use, so it stays out of the INFO field log.
             noted = [record for record in caplog.records if record.getMessage() == "person_activity_noted"]
             assert noted and noted[-1].__dict__["idle_seconds_left"] > 0
+            assert {record.levelno for record in noted} == {logging.DEBUG}
             assert all(runtime.lease(identity).expires_at > runtime.clock() for _, identity in clients)
             assert runtime.sign_in(watcher).presence is SignInPresence.PRESENT
             assert not ended

@@ -30,6 +30,10 @@ from ...application.modelo.dependency_operation import (
     ModeloDependencyProjection,
     ModeloDependencyRequest,
 )
+from ...application.modelo.export_archive_operation import (
+    ModeloExportArchiveBuildPublicResultV1,
+    ModeloExportArchiveBuildRequest,
+)
 from ...application.modelo.history_operation import ModeloWorkHistoryProjection, ModeloWorkHistoryRequest
 from ...application.modelo.iva_wallet_balance_operation import ModeloIvaWalletBalanceProjection
 from ...application.modelo.iva_wallet_correction_operation import (
@@ -41,10 +45,6 @@ from ...application.modelo.iva_wallet_seed_operation import ModeloIvaWalletSeedP
 from ...application.modelo.m303_attestation_operation import (
     ModeloWorkM303AttestationPublicResultV2,
     ModeloWorkM303AttestationRequest,
-)
-from ...application.modelo.review_package_operation import (
-    ModeloReviewPackageBuildPublicResultV1,
-    ModeloReviewPackageBuildRequest,
 )
 from ...application.modelo.revision_inventory_operation import ModeloWorkRevisionsProjection, ModeloWorkRevisionsRequest
 from ...application.modelo.revision_snapshot_operation import ModeloWorkRevisionSnapshotRequest
@@ -259,23 +259,22 @@ def assert_modelo_calculation_report_verify_outcome(ctx: ExecutorOutcome) -> Non
     assert_calculation_report_verification_projection(ctx.payload, verification, profile_id=ctx.profile_id)
 
 
-def assert_modelo_review_package_build_outcome(ctx: ExecutorOutcome) -> None:
-    """Check the modelo.review_package.build public result and effects."""
-    assert isinstance(ctx.payload, ModeloReviewPackageBuildRequest)
-    result = ctx.resolve(ModeloReviewPackageBuildPublicResultV1)
-    assert isinstance(result, ModeloReviewPackageBuildPublicResultV1)
-    package_path = Path(result.output_path)
-    assert package_path == Path(ctx.payload.output_path)
-    assert package_path.is_file()
+def assert_modelo_export_archive_build_outcome(ctx: ExecutorOutcome) -> None:
+    """Check the modelo.export_archive.build public result and effects."""
+    assert isinstance(ctx.payload, ModeloExportArchiveBuildRequest)
+    result = ctx.resolve(ModeloExportArchiveBuildPublicResultV1)
+    assert isinstance(result, ModeloExportArchiveBuildPublicResultV1)
+    archive_path = Path(result.output_path)
+    assert archive_path == Path(ctx.payload.output_path)
+    assert archive_path.is_file()
     expected_revision = CalculationRevisionCatalogueRepository().load().get(ctx.payload.calculation_revision_id)
     assert expected_revision is not None
-    assert "bucket_id" not in result.manifest.model_dump()
-    assert result.manifest.work_unit_id == expected_revision.work_unit_id
-    assert result.manifest.calculation_revision_id == ctx.payload.calculation_revision_id
-    assert result.member_count >= 1
-    assert result.handoff_required is True
-    with ZipFile(package_path) as package:
-        assert package.testzip() is None
+    assert "bucket_id" not in result.model_dump()
+    assert result.work_unit_id == expected_revision.work_unit_id
+    assert result.calculation_revision_id == ctx.payload.calculation_revision_id
+    with ZipFile(archive_path) as archive:
+        assert archive.testzip() is None
+        assert archive.namelist() == list(result.file_names)
 
 
 def assert_modelo_work_m303_attestation_outcome(ctx: ExecutorOutcome) -> None:
@@ -391,7 +390,7 @@ MODELO_OUTCOME_ASSERTIONS: dict[str, Callable[[ExecutorOutcome], None]] = {
     "modelo.work.wizard_attempt": assert_modelo_work_wizard_attempt_outcome,
     "modelo.work.revisions": assert_modelo_work_revisions_outcome,
     MODELO_CALCULATION_REPORT_VERIFY_OPERATION_DEFINITION_ID: assert_modelo_calculation_report_verify_outcome,
-    "modelo.review_package.build": assert_modelo_review_package_build_outcome,
+    "modelo.export_archive.build": assert_modelo_export_archive_build_outcome,
     "modelo.work.m303_attestation": assert_modelo_work_m303_attestation_outcome,
     IVA_WALLET_HISTORY_OPERATION_DEFINITION_ID: assert_iva_wallet_history_outcome,
     MODELO_IVA_WALLET_CORRECTION_OPERATION_DEFINITION_ID: assert_modelo_iva_wallet_correction_outcome,

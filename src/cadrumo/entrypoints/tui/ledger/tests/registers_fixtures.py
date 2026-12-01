@@ -108,6 +108,7 @@ from .....domain.contribuyente.inventory.records import InventoryAcquisitionCost
 from .....domain.filing_evidence import FilingEvidenceReference
 from ...account import AccountSessionExpiredError
 from ..registers_prorrata import ProrrataMutationRequestV1
+from .served_period_fixtures import ServedOptionsDoor
 
 CAPITAL_GOOD_YEAR = filing_year_envelope().floor
 """The year the fixture capital goods were acquired."""
@@ -115,6 +116,13 @@ INVENTORY_YEAR = filing_year_envelope().horizon
 """The year the fixture inventories are kept for."""
 
 REGISTERS_PROFILE_ID = UUID("5aa00000-0000-4000-8000-0000000000d5")
+
+
+def registers_period_options() -> ServedOptionsDoor:
+    """The workspace's entry-options read for the register profile, serving its filing years."""
+    return ServedOptionsDoor(REGISTERS_PROFILE_ID)
+
+
 SYNTHETIC_AUTHORITY_PATH = "synthetic-closing-authority.json"
 SYNTHETIC_PURCHASE_PATH = "synthetic-purchase-cost.json"
 SYNTHETIC_CLOSING_FACTS_PATH = "synthetic-closing-facts.json"

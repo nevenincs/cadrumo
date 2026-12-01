@@ -7,6 +7,7 @@ import pytest
 
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....application.storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
+from .....core.external_constants import OutputLanguage
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..calc_sheets_apply_formatting import build_number_format_requests
 
@@ -20,6 +21,7 @@ def test_native_review_date_and_decimal_formats_match_plan() -> None:
         publication_id=UUID(int=2),
         exported_at=datetime(_YEAR, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
     requests = build_number_format_requests(
         plan, sheet_id_by_tab={tab.value: index for index, tab in enumerate(plan.tabs)}

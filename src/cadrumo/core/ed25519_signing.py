@@ -1,27 +1,25 @@
-"""Ed25519 signing primitive used by the review-package signing surface.
+"""Ed25519 signing primitive used by the calculation report.
 
-The review-package signer signs a checksum-manifest digest with Ed25519 and
-keeps its profile key in encrypted secure storage. Its custody, envelope
-metadata, and error vocabulary stay in
+The report signer signs a digest with Ed25519 and keeps the profile key in
+encrypted secure storage. The keypair's custody and error vocabulary stay in
 :mod:`~application.modelo.review_package_signing`; the cryptography lives
 here.
 
 What this module owns is deliberately narrow: key generation, the raw-bytes
 hex projection the signer persists, and the sign / verify pair over a
-hex-encoded digest. It knows nothing about manifests, bundles, packages,
-files, or storage, so it cannot acquire a custody policy by accident.
+hex-encoded digest. It knows nothing about reports, files, or storage, so it
+cannot acquire a custody policy by accident.
 
-The digest is passed as HEX and decoded here, because that is the shape both
-callers hold -- ``manifest_sha256`` is a hex string on the wire and in every
-persisted record. Signing the decoded 32 raw bytes (not the 64 ASCII
-characters) is the property that must not drift between the two surfaces: a
-verifier that decoded differently from the signer would reject every genuine
+The digest is passed as HEX and decoded here, because that is the shape the
+callers hold. Signing the decoded 32 raw bytes (not the 64 ASCII characters)
+is the property that must not drift between signer and verifier: a verifier
+that decoded differently from the signer would reject every genuine
 signature, and the failure would look like key mismatch rather than an
 encoding bug.
 
 See Also:
-    :mod:`~application.modelo.review_package_signing`
-        Review-package signing built on this primitive.
+    :mod:`~application.modelo.calculation_report_certification`
+        The report signature built on this primitive.
 """
 
 from __future__ import annotations

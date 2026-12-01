@@ -86,7 +86,6 @@ def run_registered_executor_conformance_case(
         query_case = submission.query_case
         review_case = submission.review_case
         followup_case = submission.followup_case
-        recipient_case = submission.recipient_case
         attachment_case = submission.attachment_case
         lifecycle_case = submission.lifecycle_case
         rule_case = submission.rule_case
@@ -217,7 +216,6 @@ def run_registered_executor_conformance_case(
             prorrata_case=prorrata_case,
             query_case=query_case,
             ratios_before=ratios_before,
-            recipient_case=recipient_case,
             registry=registry,
             resume_revision_catalogue_before=resume_revision_catalogue_before,
             review_case=review_case,

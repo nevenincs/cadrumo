@@ -512,9 +512,9 @@ aggregation:
     errors:
       filing_year_out_of_range: Filing year %{filing_year} is outside the supported
         range %{min_year}-%{max_year}.
-      m193_phase_allocation_collision: 'Modelo %{modelo} %{filing_year}: allocation(s)
-        %{source_allocations} are declared manually and also come from captured capital
-        withholding. Remove the manual row.'
+      m193_phase_allocation_collision: 'Modelo %{modelo} %{filing_year}: these allocations
+        are declared manually and also come from captured capital withholding: %{source_allocations}.
+        Remove the manual row.'
       perceptor_nif_blank: The recipient's NIF must not be blank.
       withholding_annual_source_not_quarterly: 'The annual summary cannot be built:
         the filer''s filing schedule does not assign its periodic withholding modelo
@@ -1055,12 +1055,12 @@ desktop:
       identity:
         about: Whether AEAT recognises your tax ID and name.
         name: Tax ID check
+      iva:
+        about: VAT credit carried to later periods.
+        name: VAT balance
       notifications:
         about: Messages AEAT sent you.
         name: Notifications
-      vat:
-        about: VAT credit carried to later periods.
-        name: VAT balance
     areas: Data from AEAT
     attempt:
       failed: Couldn't update on {date}.
@@ -3019,10 +3019,9 @@ desktop:
       copy_selection: Copy as TSV
       count_unknown: The number of movements couldn't be read.
       counting: Counting…
-      description: 'A file for you or your tax adviser with the period''s movements,
-        in the ledger''s columns and words: the invoice by its number and the counterparty''s
-        NIF where the invoice states it, with no internal identifiers. Nothing is
-        sent to the AEAT.'
+      description: 'A file with the period''s movements, in the ledger''s columns
+        and words: the invoice by its number and the counterparty''s NIF where the
+        invoice states it, with no internal identifiers. Nothing is sent to the AEAT.'
       done: The file is written
       done_note: 'Movements written to {name}: {count}.'
       file: Save as
@@ -3031,11 +3030,9 @@ desktop:
       file_stem: ledger
       filter:
         csv: CSV file
-        jsonl: JSON Lines file
         xlsx: Excel workbook
       format: Format
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: What to export
       heading_done: Exported
@@ -6275,6 +6272,9 @@ filing:
     required_missing: Required field missing
     schema_mismatch: Mismatch with expected schema
 google_review:
+  account_required: This profile has no Google account connected, so there is no Drive
+    folder to publish the review to. Sign in to Google (in the app, under Google account;
+    in a terminal, with `cadrumo-runtime config google login`) and try again.
   cancel: Cancel publication
   category:
     calculation: Saved calculation values
@@ -6311,6 +6311,8 @@ google_review:
     selection: Saved selection
     snapshot_digest: Saved snapshot digest
     work_unit_id: Work reference
+  next_step:
+    sign_in: Sign in to Google
   notice:
     calculation_required: Select a saved calculation before publishing.
     evidence_index: Evidence references are included; original attachment bytes are
@@ -7049,18 +7051,29 @@ live:
         layout. The declaration-PDF fallback, if AEAT provided it, remains the only
         extraction path. Parser reason: {reason}'
     pull_all:
-      denominator_note_profile: Measured against {expected} pair(s) the taxpayer's
-        own declared facts expect. A further {offered_only} pair(s) came only from
-        AEAT's offered option list and support no coverage claim.
-      denominator_note_register_only: 'No taxpayer-specific denominator: all {offered_only}
-        walked pair(s) came from AEAT''s offered option list, whose scoping to this
-        NIF is unconfirmed. This run measures nothing.'
-      expected_but_not_found: 'Your declared profile expects a filing for {count}
-        modelo/ejercicio pair(s) where AEAT''s register returned none: {pairs}. Check
-        whether these were filed.'
-      recapture_divergence: 'Re-capturing modelo {modelo} {period} {ejercicio} changed
-        {count} previously observed casilla value(s): {casillas}. AEAT may hold a
-        corrected filing.'
+      denominator_note_profile: 'Pairs the taxpayer''s own declared facts expect,
+        which the measure uses: {expected}. Pairs that came only from AEAT''s offered
+        option list and support no coverage claim: {offered_only}.'
+      denominator_note_register_only:
+        one: 'No taxpayer-specific denominator: the {offered_only} walked pair came
+          from AEAT''s offered option list, whose scoping to this NIF is unconfirmed.
+          This run measures nothing.'
+        other: 'No taxpayer-specific denominator: all {offered_only} walked pairs
+          came from AEAT''s offered option list, whose scoping to this NIF is unconfirmed.
+          This run measures nothing.'
+      expected_but_not_found:
+        one: 'Your declared profile expects a filing for {count} modelo/ejercicio
+          pair where AEAT''s register returned none: {pairs}. Check whether it was
+          filed.'
+        other: 'Your declared profile expects a filing for {count} modelo/ejercicio
+          pairs where AEAT''s register returned none: {pairs}. Check whether these
+          were filed.'
+      recapture_divergence:
+        one: 'Re-capturing modelo {modelo} {period} {ejercicio} changed {count} previously
+          observed casilla value: {casillas}. AEAT may hold a corrected filing.'
+        other: 'Re-capturing modelo {modelo} {period} {ejercicio} changed {count}
+          previously observed casilla values: {casillas}. AEAT may hold a corrected
+          filing.'
 llm:
   evidence:
     consent:
@@ -8039,15 +8052,6 @@ tui:
       reset_status:
         label: Reset status
         summary: Shows how far a reset has got, without continuing it.
-      review_package_verify:
-        label: Verify a review package
-        summary: Checks every file in a review package against its checksum list.
-      review_package_verify_receipt:
-        label: Verify a countersigned receipt
-        summary: Checks both signatures on a countersigned receipt for a review package.
-      review_package_verify_signature:
-        label: Verify a package signature
-        summary: Checks a review package's signature against a public key you trust.
       storage_check:
         label: Check the storage
         summary: Compares the storage folders on disk with what they should be, without
@@ -8138,9 +8142,7 @@ tui:
       unreachable: The local service did not accept the request ({code}).
     title: Installation and repair
     verdict:
-      invalid: Not valid.
       outcome: 'Verification result: {outcome}'
-      valid: Valid.
   ledger:
     activity_asset:
       acquisition_candidates: Candidate acquisitions
@@ -8175,7 +8177,6 @@ tui:
           to ask for the annual figures alone.
         unexpected: The action could not be completed and nothing was changed. Try
           again.
-        year_invalid: Write the year with four digits, for example 2025.
       filing: Prepare tax form transfer
       forecast: Calculate forecast
       form_options: Form options
@@ -8237,7 +8238,6 @@ tui:
         empty: No entries match these filters.
         failure: 'Row %{row} (%{entry}): %{reason}'
         filter_heading: Which entries
-        period: Period (1T to 4T, 0A or 01 to 12; needs the year)
         prompt: Read a page of entries with the filters below, choose a classification,
           and review the page before you confirm. Every entry on the page is sent;
           the result says how many changed and how many already matched.
@@ -8251,20 +8251,10 @@ tui:
         target_heading: Classify as
         text: Text the description contains (optional)
         title: Bulk classify
-        year: Filing year (YYYY, optional)
       cancel: Cancel
       cancelled: Change cancelled; nothing was written.
       choose_entry: Choose an entry in Entries or Review first; this tool acts on
         the selected entry.
-      classification:
-        business: Business
-        failed_validation: Failed validation
-        mixed: Mixed
-        not_yet_processed: Not processed yet
-        personal: Personal
-        processed_unclassified: Processed, not classified
-        reviewed_excluded: Reviewed and excluded
-        skipped_by_rule: Skipped by a rule
       column:
         classification: Classification
         description: Description
@@ -8327,27 +8317,35 @@ tui:
           cache_hits: Cached
           calls: Calls
           classified: Classified
-          cost: Cost (USD)
+          cost: Estimated cost
           high: High
           low: Low
           mean: Mean
           medium: Medium
           provider: Provider
-          tokens: Tokens in / out
+          tokens: Text pieces read / written
           unpriced: No price
         confidence_heading: Confidence by provider
-        confidence_totals: 'Classified %{classified} · below %{threshold}: %{low}'
         empty: No suggested classifications were recorded in this range.
         prompt: Usage, cost and confidence of suggested classifications. Calls without
           a price are counted, never priced at zero.
         read: Read report
         since: From (YYYY-MM-DD, optional)
-        threshold: Low-confidence threshold (0 to 1)
+        threshold_invalid: Write the threshold as a percentage from 0 to 100, for
+          example 50.
+        threshold_percent: Low-confidence threshold (%)
         title: Classifier diagnostics
+        totals:
+          cache_hits: 'Answered from the cache: %{count}'
+          calls: 'Calls: %{count}'
+          confidence: 'Suggested classifications: %{classified} · with confidence
+            below %{threshold}: %{low}'
+          cost: 'Estimated cost: %{cost}'
+          cost_unknown: 'Estimated cost: not known'
+          text: 'Text pieces read: %{input} · written: %{output}'
+          unpriced: 'Calls without a price: %{count}'
         until: To (YYYY-MM-DD, optional)
         usage_heading: Usage by provider
-        usage_totals: Calls %{calls} · cached %{cache_hits} · tokens %{input_tokens}
-          in / %{output_tokens} out · cost %{cost} USD · no price %{unpriced}
       entry: 'Entry: %{entry}'
       failed: Not done.
       iva:
@@ -8422,8 +8420,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'No ratio set for: %{categories}'
         validation_no_profile: No usage ratio profile is stored yet.
-        year: Filing year (YYYY)
-        year_invalid: The filing year is four digits, such as 2026.
       review:
         ask: Ask for a suggestion
         asking: Asking for a suggestion…
@@ -8676,23 +8672,10 @@ tui:
         window_empty: No entries on this page of {total}
       cancel: Cancel
       cancelled: Cancelled. Nothing was written.
-      classification:
-        business: Business
-        failed_validation: Failed validation
-        mixed: Mixed
-        not_yet_processed: Not yet processed
-        personal: Personal
-        processed_unclassified: Processed, not classified
-        reviewed_excluded: Reviewed and excluded
-        skipped_by_rule: Skipped by a rule
       column:
         lifecycle: State
         marked: Merge
       confirm: Confirm and save
-      direction:
-        incoming: Incoming
-        internal_transfer: Own transfer
-        outgoing: Outgoing
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Start another export
@@ -8701,7 +8684,6 @@ tui:
         failed: The export was refused or could not be written.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Excel workbook
         include_inactive: Include archived and set-aside entries
         partial: 'Partial: the file {path} may have been written, but the ledger did
@@ -8761,11 +8743,6 @@ tui:
         gap: Gap in the statement
         original_file: Original file issue
         parser: Reading issue
-      lifecycle:
-        active: Active
-        archived: Archived
-        split: Split
-        stashed: Set aside
       order:
         asc: Ascending
         desc: Descending
@@ -8773,7 +8750,6 @@ tui:
         all: every period
         any: Any period
         invalid: That year and period do not name a filing period.
-        named: '{year} {code}'
         pair: Choose both a filing year and a period, or neither.
         required: Choose a filing year and a period.
       reset:
@@ -8875,11 +8851,18 @@ tui:
         findings_heading: Findings
         identity: Invoice {number} dated {date}
         label_reading:
-          headroom_refused: 'The automatic reader did not run because this machine
-            does not have enough free memory for it. {count} field(s) the labels did
-            not cover have not been read yet and stay empty: {fields}.'
-          reader_unavailable: 'The automatic reader could not start. {count} field(s)
-            the labels did not cover have not been read yet and stay empty: {fields}.'
+          headroom_refused:
+            one: 'The automatic reader did not run because this machine does not have
+              enough free memory for it. {count} field the labels did not cover has
+              not been read yet and stays empty: {fields}.'
+            other: 'The automatic reader did not run because this machine does not
+              have enough free memory for it. {count} fields the labels did not cover
+              have not been read yet and stay empty: {fields}.'
+          reader_unavailable:
+            one: 'The automatic reader could not start. {count} field the labels did
+              not cover has not been read yet and stays empty: {fields}.'
+            other: 'The automatic reader could not start. {count} fields the labels
+              did not cover have not been read yet and stay empty: {fields}.'
         line: '{index}. {description} · quantity: {quantity} · unit price: {unit_price}
           · base: {base} · rate: {rate} · IVA: {iva} · surcharge rate: {recargo_rate}
           · surcharge: {recargo}'
@@ -10069,7 +10052,6 @@ tui:
     prompt: Enter a year and read it to see its Modelo 232 records and what they decide.
     status:
       choose_active: Select a record in force first.
-      ejercicio_invalid: Enter the year as four digits.
       empty: Nothing is stated for %{ejercicio}.
       read_failed: The records could not be read.
       read_first: Read a year first.
@@ -10483,7 +10465,6 @@ tui:
     status:
       choose_active_absence: Select an active statement first.
       choose_record: Select a payer record first.
-      ejercicio_invalid: Enter the year as four digits.
       empty: Nothing is recorded for %{ejercicio}.
       read_failed: The records could not be read.
       read_first: Read a year first.
@@ -11164,12 +11145,11 @@ workspace:
         calculation_review_xlsx:
           action: Save workbook
           detail: Every box with its formula, as a spreadsheet file.
-        package:
-          action: Prepare package
-          detail: 'An unencrypted ZIP: a summary to read, the official file and the
-            data Cadrumo checks it with. It carries your tax ID and figures; share
-            it only over a channel you trust.'
-          title: Package for your accountant
+        export_archive:
+          action: Create archive
+          detail: A ZIP with a summary to read and the official return file. It carries
+            your tax ID and figures.
+          title: Export archive
       export_again: Export again
       export_again_warning: Exporting again makes a new file; only do it for a correction.
       export_file: Export file…

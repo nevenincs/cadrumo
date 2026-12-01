@@ -2,7 +2,7 @@
 
 Every reply renders through one derived path: its members as labelled lines,
 the way the command line prints a result. A few replies also get a table or a
-one-word verdict, which adds to the derived lines and never replaces the path.
+verdict, which adds to the derived lines and never replaces the path.
 """
 
 from __future__ import annotations
@@ -17,9 +17,6 @@ from cadrumo_client.contracts.installation_requests import (
     InstallationRefused,
     ProfileListReply,
     ReportVerifyDocumentReply,
-    ReviewPackageVerifyReceiptReply,
-    ReviewPackageVerifyReply,
-    ReviewPackageVerifySignatureReply,
     StorageInventoryReply,
 )
 
@@ -101,15 +98,6 @@ def reply_lines(reply: InstallationCompleted) -> tuple[str, ...]:
     return tuple(_mapping_lines(document, ""))
 
 
-def _verdict(reply: InstallationCompleted) -> bool | None:
-    """Read the yes-or-no answer a verification reply gives, when it gives one."""
-    if isinstance(reply, ReviewPackageVerifySignatureReply | ReviewPackageVerifyReceiptReply):
-        return reply.is_valid
-    if isinstance(reply, ReviewPackageVerifyReply):
-        return reply.is_clean
-    return None
-
-
 def _table(reply: InstallationCompleted) -> ResultTable | None:
     language = OutputLanguage(output_language())
     if isinstance(reply, StorageInventoryReply):
@@ -158,11 +146,7 @@ def _completed(outcome: ActCompleted, *, preview: bool) -> ActPresentation:
     lines = list(reply_lines(reply))
     tone: StatusTone = "success"
     status = tr("tui.installation.status.preview") if preview else tr("tui.installation.status.completed")
-    verdict = _verdict(reply)
-    if verdict is not None:
-        status = tr("tui.installation.verdict.valid") if verdict else tr("tui.installation.verdict.invalid")
-        tone = "success" if verdict else "error"
-    elif isinstance(reply, ReportVerifyDocumentReply):
+    if isinstance(reply, ReportVerifyDocumentReply):
         status = tr("tui.installation.verdict.outcome", outcome=reply.outcome)
     return ActPresentation(tone=tone, status=status, lines=tuple(lines), table=_table(reply))
 

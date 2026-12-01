@@ -114,6 +114,8 @@ def listed_movement_withholding(
 ) -> Mapping[str, tuple[MovementWithholding, ...]]:
     """Read, for the listed ``transactions``, the retención each carries through the declarations' own reading.
 
+    Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+
     The whole movement catalogue is read only when some received invoice states
     a retención, because an invoice's retención is shared among all its payments
     and a payment outside the listed window changes each one's share.

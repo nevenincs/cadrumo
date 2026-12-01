@@ -245,7 +245,7 @@ _REQUIRED_CONTENT_FINDING = "application.modelo.findings.xml_required_content_mi
 
 
 class _CollectingPayloadConsumer:
-    """Stand in for the review package, which archives the bytes it is handed."""
+    """Stand in for the export archive, which archives the bytes it is handed."""
 
     def __init__(self) -> None:
         self.payloads: list[FilingExportValidatedPayload] = []
@@ -331,7 +331,7 @@ def test_income_with_no_stated_activity_key_blocks_verification_and_the_export_r
     assert not output.exists()
 
 
-def test_a_review_package_payload_is_refused_before_it_is_handed_over(
+def test_an_export_archive_payload_is_refused_before_it_is_handed_over(
     secure_objects: SecureObjectRepository, tmp_path: Path
 ) -> None:
     _seed_filer(criterion=DEVENGO)
@@ -349,7 +349,7 @@ def test_a_review_package_payload_is_refused_before_it_is_handed_over(
     assert BucketEventType.MODELO_EXPORTED not in {event.event_type for event in events.events.values()}
 
 
-def test_a_complete_return_reaches_the_review_package_consumer(
+def test_a_complete_return_reaches_the_export_archive_consumer(
     secure_objects: SecureObjectRepository, tmp_path: Path
 ) -> None:
     _seed_filer(criterion=DEVENGO)

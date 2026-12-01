@@ -132,13 +132,19 @@ cli:
         batch_items_refused_message: S'han rebutjat alguns documents. La resta de
           documents de l'execució s'han completat igualment; les files rebutjades
           indiquen què s'ha trobat.
-        batch_label_reading_degraded_message: '{count} esborranys desats s''han llegit
-          només a partir de les etiquetes dels documents, perquè el lector automàtic
-          no s''ha executat. Els camps que hauria emplenat són buits en aquests esborranys
-          perquè encara no s''han llegit, no perquè els documents no els tinguin;
-          cada fila indica el motiu. En confirmar un document es torna a llegir, de
-          manera que aquests camps s''emplenen llavors si el motiu ja s''ha resolt,
-          o pots emplenar-los tu.'
+        batch_label_reading_degraded_message:
+          one: '{count} esborrany desat s''ha llegit només a partir de les etiquetes
+            del document, perquè el lector automàtic no s''ha executat. Els camps
+            que hauria emplenat són buits en aquest esborrany perquè encara no s''han
+            llegit, no perquè el document no els tingui; la fila indica el motiu.
+            En confirmar un document es torna a llegir, de manera que aquests camps
+            s''emplenen llavors si el motiu ja s''ha resolt, o pots emplenar-los tu.'
+          other: '{count} esborranys desats s''han llegit només a partir de les etiquetes
+            dels documents, perquè el lector automàtic no s''ha executat. Els camps
+            que hauria emplenat són buits en aquests esborranys perquè encara no s''han
+            llegit, no perquè els documents no els tinguin; cada fila indica el motiu.
+            En confirmar un document es torna a llegir, de manera que aquests camps
+            s''emplenen llavors si el motiu ja s''ha resolt, o pots emplenar-los tu.'
         batch_paused_local_ai_unavailable: El model que has triat no ha pogut llegir
           els documents en pausa. Comprova que estigui disponible.
         batch_pending_review_message: Alguns esborranys contenen una incidència que
@@ -293,10 +299,15 @@ cli:
         invoice_number_help: Número de factura del proveïdor
         iva_amount_help: Import d'IVA de la factura
         iva_rate_help: Tipus d'IVA aplicat com a percentatge, per exemple 21
-        label_reading_headroom_refused: 'El lector automàtic no s''ha executat perquè
-          aquest equip no té prou memòria lliure. Els {count} camps que les etiquetes
-          no cobrien encara no s''han llegit i queden buits: {fields}. El document
-          s''ha llegit només a partir de les etiquetes; emplena tu aquests camps.'
+        label_reading_headroom_refused:
+          one: 'El lector automàtic no s''ha executat perquè aquest equip no té prou
+            memòria lliure. {count} camp que les etiquetes no cobrien encara no s''ha
+            llegit i queda buit: {fields}. El document s''ha llegit només a partir
+            de les etiquetes; emplena tu aquest camp.'
+          other: 'El lector automàtic no s''ha executat perquè aquest equip no té
+            prou memòria lliure. Els {count} camps que les etiquetes no cobrien encara
+            no s''han llegit i queden buits: {fields}. El document s''ha llegit només
+            a partir de les etiquetes; emplena tu aquests camps.'
         list_help: Llista els justificants de factures de compra registrats
         notes_help: Notes internes sobre el justificant
         page_help: Dibuixa una pàgina d'un document desat com a imatge PNG i l'escriu
@@ -915,7 +926,9 @@ cli:
         add_help: Afegeix una regla de classificació que classifica automàticament
           les transaccions coincidents.
         apply_dry_run_help: Mostra què es classificaria sense persistir canvis.
-        apply_dry_run_summary: 'simulacre: %{count} transacció(ns) es classificarien'
+        apply_dry_run_summary:
+          one: 'simulacre: %{count} transacció es classificaria'
+          other: 'simulacre: %{count} transaccions es classificarien'
         apply_help: Aplica les regles de classificació emmagatzemades a les transaccions
           ACTIVE sense classificar.
         apply_reaffirm_help: També reclassifica transaccions que ja es van classificar
@@ -989,9 +1002,13 @@ cli:
         list_help: Llistar snapshots persistits de l'esborrany del model 100
         modelo_100_help: Ordres de snapshots de l'esborrany del model 100
         snapshot_id_help: Id del snapshot (o prefix no ambigu)
-        snapshot_schema_outdated: Hi ha %{count} captura(es) d'esborrany desada(es)
-          en aquest perfil amb un format anterior que Cadrumo ja no llegeix. Si tornes
-          a importar el document, es crea una captura actual.
+        snapshot_schema_outdated:
+          one: Hi ha %{count} captura d'esborrany desada en aquest perfil amb un format
+            anterior que Cadrumo ja no llegeix. Si tornes a importar el document,
+            es crea una captura actual.
+          other: Hi ha %{count} captures d'esborrany desades en aquest perfil amb
+            un format anterior que Cadrumo ja no llegeix. Si tornes a importar el
+            document, es crea una captura actual.
         state_help: 'Filtre d''estat del snapshot: `active`, `superseded`, `discarded`
           o `all`'
         view_help: Mostrar un snapshot de l'esborrany del model 100
@@ -1005,10 +1022,15 @@ cli:
         snapshot_id_help: Id del snapshot (o prefix no ambigu)
         view_help: Mostra un snapshot d'expedients
       filed:
-        casillas_not_enrolled: '{count} casella/es de les declaracions capturades
-          contenen valors que no són imports, per la qual cosa no es van incorporar
-          com a evidència de càlcul: {affected}. Tot el numèric d''aquestes declaracions
-          es va incorporar amb normalitat.'
+        casillas_not_enrolled:
+          one: '{count} casella de les declaracions capturades conté un valor que
+            no és un import, per la qual cosa no es va incorporar com a evidència
+            de càlcul: {affected}. Tot el numèric d''aquestes declaracions es va incorporar
+            amb normalitat.'
+          other: '{count} caselles de les declaracions capturades contenen valors
+            que no són imports, per la qual cosa no es van incorporar com a evidència
+            de càlcul: {affected}. Tot el numèric d''aquestes declaracions es va incorporar
+            amb normalitat.'
         discover_help: Mostrar quins parells de model i exercici recorreria una descàrrega
           de l'historial.
         discover_no_profile_denominator: 'Aquest informe no conté cap denominador
@@ -1021,18 +1043,25 @@ cli:
           confirmat si aquesta llista es limita al NIF autenticat, per la qual cosa
           només amplia el recorregut: un parell absent no prova que no es presentés
           res.'
-        limit_reached_factual: L'exploració s'ha aturat al --limit de {limit} després
-          d'arribar a {reached} declaració(ns); els parells posteriors no s'han recorregut.
-          L'absència d'un parell no demostra que no s'hagi presentat res.
+        limit_reached_factual:
+          one: L'exploració s'ha aturat al --limit de {limit} després d'arribar a
+            {reached} declaració; els parells posteriors no s'han recorregut. L'absència
+            d'un parell no demostra que no s'hagi presentat res.
+          other: L'exploració s'ha aturat al --limit de {limit} després d'arribar
+            a {reached} declaracions; els parells posteriors no s'han recorregut.
+            L'absència d'un parell no demostra que no s'hagi presentat res.
         list_help: Llista les files de declaracions presentades a l'AEAT sense descarregar
           fitxers
         pull_all_help: Descarrega en una sola passada l'historial de declaracions
           presentades a l'AEAT i detalla el que ha trobat.
         pull_all_limit_help: Nombre màxim de parells de model i exercici que es recorreran
           en aquesta passada.
-        pull_all_pairs_refused_factual: 'No s''han pogut llegir {count} parell(s)
-          model/exercici i NO s''han declarat buits: {pairs}. Un rebuig no demostra
-          que no s''hagi presentat res.'
+        pull_all_pairs_refused_factual:
+          one: 'No s''ha pogut llegir {count} parell model/exercici i NO s''ha declarat
+            buit: {pairs}. Un rebuig no demostra que no s''hagi presentat res.'
+          other: 'No s''han pogut llegir {count} parells model/exercici i NO s''han
+            declarat buits: {pairs}. Un rebuig no demostra que no s''hagi presentat
+            res.'
         pull_dry_run_help: Mostra que capturaria aquesta descarrega massiva sense
           escriure res. Nomes en mode massiu.
         pull_dry_run_single_mode_error: --dry-run només és vàlid per a una baixada
@@ -1203,10 +1232,15 @@ cli:
           720)
         period_help: 'Token de període d''agregació: 0A anual, 1T-4T trimestres, 01-12
           mesos.'
-        received_invoice_finding: 'Model {modelo} {period} {filing_year}: {invoice_count}
-          factura(es) rebuda(es) declaren una retenció que aquest període no pot declarar
-          ({reason}), de manera que el seu càlcul queda retingut. Calcula el model
-          per veure cada factura i corregeix-la.'
+        received_invoice_finding:
+          one: 'Model {modelo} {period} {filing_year}: {invoice_count} factura rebuda
+            declara una retenció que aquest període no pot declarar ({reason}), de
+            manera que el seu càlcul queda retingut. Calcula el model per veure la
+            factura i corregeix-la.'
+          other: 'Model {modelo} {period} {filing_year}: {invoice_count} factures
+            rebudes declaren una retenció que aquest període no pot declarar ({reason}),
+            de manera que el seu càlcul queda retingut. Calcula el model per veure
+            cada factura i corregeix-la.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           una assignació de retenció d''una factura rebuda, amb la seva prova de pagament
           o d''exigibilitat. Una assignació per ordre; el valor del camp `scheme`
@@ -1224,12 +1258,7 @@ cli:
           inequívoc).
         check_help: Torna a verificar el paquet d'evidència recalculant els resums
           criptogràfics dels registres.
-        export_help: Generar un fitxer ZIP determinista del paquet d'evidència (manifest.json
-          s'escriu l'últim).
-        force_incomplete_help: Permetre l'exportació quan la verificació indiqui que
-          el paquet és incomplet.
-        group_help: Verbs d'auditoria del paquet d'evidència (show/check/export).
-        output_help: Ruta de sortida per al ZIP del paquet.
+        group_help: Verbs d'auditoria del paquet d'evidència (view/check).
         view_help: Mostra el manifest d'un paquet d'evidències i la seva llista de
           registres referenciats.
       bindings:
@@ -1284,7 +1313,7 @@ cli:
           abans de calcular.
         resolve_help: Resol l'origen de cada casella i mostra els seus valors amb
           sobreescriptures temporals opcionals, sense modificar l'estat
-        unknown_keys: 'Clau(s) de --binding desconeguda(es) {keys}; orígens de caselles
+        unknown_keys: 'Claus de --binding desconegudes: {keys}; orígens de caselles
           coneguts per a {code}@{revision} ({period}): {suggestion}.'
         unscoped_revision_warning: La llista d'orígens no està acotada per %{missing_filters};
           pot incloure ids d'orígens d'una versió del model oficial que no coincideix
@@ -1381,6 +1410,19 @@ cli:
           càlcul actual de la declaració, que ha d'estar comprovat i complet o registrat
           com a presentat. Fes servir --select per indicar-ne un altre.
         work_unit_id_help: Identificador de la declaració (SHA-256 o prefix inequívoc).
+      export_archive:
+        actor_help: El teu nom o etiqueta, registrat a l'esdeveniment d'exportació.
+        build_help: 'Crea l''arxiu d''exportació: un ZIP amb un resum per llegir i
+          el fitxer oficial de la declaració. Només local; mai contacta amb l''AEAT.'
+        errors:
+          output_required: Indica --output CAMÍ per al ZIP de l'arxiu d'exportació.
+        group_help: Crea l'arxiu d'exportació d'una declaració.
+        notes_help: Nota de text lliure que s'inclou al resum de l'arxiu.
+        output_help: Camí on escriure el ZIP de l'arxiu d'exportació.
+        revision_help: Id del càlcul desat a incloure; per defecte, el càlcul més
+          recent de la declaració que estigui comprovat i complet o registrat com
+          a presentat.
+        work_unit_id_help: Id de la declaració (SHA-256 o prefix inequívoc).
       filing_record:
         app_help: Inspeccionar els registres interns de presentació
         bucket_id_help: Filtrar per perfil
@@ -1678,8 +1720,8 @@ cli:
         help: 'Mostra la llista de dades necessàries per a un model i un període:
           quines caselles cal emplenar manualment, quines són opcionals, quines s''emplenen
           automàticament des dels teus registres, i quines provenen del perfil actiu.'
-        missing_profile_coefficient: 'El perfil actiu no té establert el(s) següent(s)
-          coeficient(s) necessari(s) per a aquest model: %{missing}.'
+        missing_profile_coefficient: 'El perfil actiu no té establerts aquests coeficients
+          necessaris per a aquest model: %{missing}.'
         modelo_help: Codi del model tributari (p. ex. 303, 130, 100).
         no_active_profile: No hi ha cap perfil actiu, per la qual cosa no s'ha pogut
           comprovar si falten coeficients dependents del perfil (p. ex. el percentatge
@@ -1694,113 +1736,6 @@ cli:
         unbucketed_binding_source: Alguns orígens de caselles declarats no pertanyen
           a cap categoria de l'inventari de dades de modelo.requires. Es mostren sense
           suggerir cap reparació perquè cal revisar d'on surt el seu valor.
-      review_package:
-        actor_help: El teu nom o etiqueta, registrat al descriptor del paquet i a
-          l'esdeveniment d'exportació subjacent.
-        bucket_id_help: Id del bucket sobre el qual opera el paquet de revisió (per
-          defecte el perfil actiu).
-        build_help: Assembla un paquet de revisió compartible i verificable mitjançant
-          sumes de verificació (esborrany fichero-BOE, origen del càlcul desat i justificants
-          dels teus registres inclosos) per lliurar a l'assessor. Només local; mai
-          contacta amb l'AEAT.
-        counter_sign_help: Contrasigna un paquet de revisió ja signat pel declarant
-          en nom de l'assessor fiscal que el rep i escriu el sobre del rebut a --output.
-          Només local; mai contacta amb l'AEAT.
-        counter_sign_note_help: Nota o veredicte lliure del contrasignant (per exemple,
-          'revisat, sense canvis').
-        counter_sign_output_help: Camí on escriure el rebut contrasignat en format
-          JSON.
-        counter_signer_public_key_help: Clau pública de l'assessor fiscal (contrasignant),
-          en 64 caràcters hexadecimals en minúscula.
-        decrypt_help: Obre un paquet de revisió xifrat per a un destinatari amb el
-          parell de claus X25519 d'aquest bucket (generat en el primer ús) i escriu
-          el paquet recuperat a --output. Només local; mai contacta amb l'AEAT.
-        decrypt_output_help: Ruta on escriure el ZIP del paquet de revisió recuperat.
-        encrypt_feedback_help: Segella els comentaris de revisió d'un destinatari
-          (una nota i, opcionalment, un rebut contrasignat) de tornada a l'originador
-          perquè només la clau privada de l'originador els pugui obrir, i escriu el
-          sobre a --output. Només local; mai contacta amb l'AEAT.
-        encrypt_for_recipient_help: Segella un paquet de revisió perquè només la clau
-          privada d'un destinatari registrat el pugui obrir, i escriu el sobre xifrat
-          a --output. Només local; mai contacta amb l'AEAT.
-        encrypt_output_help: Ruta on escriure el sobre xifrat per al destinatari en
-          format JSON.
-        envelope_path_help: Ruta del sobre xifrat per al destinatari en format JSON
-          generat per `encrypt-for-recipient`.
-        errors:
-          envelope_not_found: No s'ha trobat el sobre xifrat per al destinatari a
-            {envelope_path}.
-          feedback_envelope_not_found: No s'ha trobat el sobre de comentaris a {envelope_path}.
-          invalid_valid_for_days: --valid-for-days ha de ser un enter estrictament
-            positiu.
-          output_required: Indica --output CAMÍ per al ZIP del paquet de revisió.
-          package_not_found: No s'ha trobat el paquet de revisió a {package_path}.
-          receipt_not_found: No s'ha trobat el rebut a {receipt_path}.
-          signature_not_found: No s'ha trobat el sobre de signatura a {signature_path}.
-        feedback_counter_signer_public_key_help: La clau pública de signatura Ed25519
-          del revisor contra la qual s'ha de verificar la contrasignatura (obligatòria
-          quan els comentaris inclouen un rebut).
-        feedback_envelope_path_help: Ruta al JSON del sobre de comentaris xifrat per
-          a l'originador produït per `encrypt-feedback`.
-        feedback_note_help: Veredicte o nota de text lliure (p. ex. `revisat, sense
-          canvis`).
-        feedback_operator_public_key_help: La teva pròpia clau pública de signatura
-          Ed25519 contra la qual s'ha de verificar la signatura original.
-        feedback_output_help: Ruta on escriure el JSON del sobre de comentaris xifrat
-          per a l'originador.
-        feedback_package_help: Ruta al teu paquet de revisió original desat localment
-          contra el qual es verifica un rebut contrasignat.
-        feedback_receipt_help: Rebut contrasignat opcional en JSON (de `counter-sign`)
-          per incloure com a aprovació formal.
-        feedback_revision_id_help: Id de la revisió de càlcul a què es refereixen
-          els comentaris (del descriptor del paquet revisat).
-        feedback_submitted_by_help: Etiqueta de l'actor revisor (p. ex. el nom per
-          mostrar de l'assessor).
-        feedback_work_unit_id_help: Id de la declaració a què es refereixen els comentaris
-          (del descriptor del paquet revisat).
-        group_help: Construeix un paquet de revisió compartible i verifica'n la integritat.
-        import_feedback_help: Obre un sobre de comentaris amb el parell de claus X25519
-          d'aquest bucket, verifica qualsevol rebut contrasignat contra el teu paquet
-          de revisió desat localment i adjunta la contrasignatura verificada al teu
-          registre d'aprovació. Només local; mai contacta amb l'AEAT.
-        notes_help: Nota de text lliure inclosa al descriptor del paquet (p. ex. el
-          motiu de l'enviament).
-        operator_public_key_help: Clau pública del declarant (signant original), en
-          64 caràcters hexadecimals en minúscula.
-        originator_id_help: Id d'originador registrat la clau pública del qual segella
-          els comentaris (consulta `aeat config collab recipient add`).
-        output_help: Camí on escriure el ZIP del paquet de revisió.
-        package_path_help: Camí del ZIP del paquet de revisió a verificar.
-        public_key_help: Clau pública del signant, en 64 caràcters hexadecimals en
-          minúscula.
-        receipt_path_help: Camí del rebut contrasignat en format JSON generat per
-          `counter-sign`.
-        recipient_id_help: Id del destinatari registrat (consulta `aeat config collab
-          recipient add`).
-        review_only_help: Marca el paquet segellat com a mancat d'autoritat de presentació
-          (el destinatari el pot llegir i verificar, però no és prova que el càlcul
-          desat en què es basa hagi estat o hagi de ser presentat).
-        revision_help: Id del càlcul desat a empaquetar; per defecte, el càlcul més
-          recent de la declaració que estigui comprovat i complet o registrat com
-          a presentat.
-        sign_help: Signa el manifest de comprovació d'un paquet de revisió amb el
-          parell de claus Ed25519 del bucket (generat en el primer ús) i escriu el
-          sobre de signatura a --output. Només local; mai contacta amb l'AEAT.
-        sign_output_help: Camí on escriure el sobre de signatura en format JSON.
-        signature_path_help: Camí del sobre de signatura JSON generat per `sign`.
-        valid_for_days_help: Finestra de validesa opcional en dies; omet-la per a
-          un paquet que mai caduqui.
-        verify_help: Verifica el manifest de sumes de verificació d'un paquet de revisió
-          (només integritat; no certifica qui l'ha construït). Només local; mai contacta
-          amb l'AEAT.
-        verify_receipt_help: 'Verifica les dues capes de signatura d''un rebut contrasignat
-          d''un paquet de revisió: la signatura original del declarant i la contrasignatura
-          de l''assessor fiscal. Només local; mai contacta amb l''AEAT.'
-        verify_signature_help: Verifica la signatura Ed25519 d'un paquet de revisió
-          contra la clau pública del signant (comprovació d'autenticitat; primer repeteix
-          la comprovació d'integritat del manifest). Només local; mai contacta amb
-          l'AEAT.
-        work_unit_id_help: Id de la declaració (SHA-256 o prefix inequívoc).
       spreadsheet:
         app_help: Exporta fulls de càlcul. Les còpies de Google són documents de revisió
           de sortida; no pots importar canvis, calcular ni verificar des de Google.
@@ -2642,21 +2577,6 @@ cli:
       test_help: Comprovar la preparació d'autenticació local
       unknown_provider: 'Proveïdor d''autenticació desconegut: %{provider}. Executa
         ''cadrumo-runtime config auth --help'' per veure els identificadors vàlids.'
-    collab:
-      help: Gestiona els destinataris de confiança per a la col.laboració amb paquets
-        de revisió.
-      recipient:
-        add_help: Registra la clau pública X25519 d'un destinatari de confiança per
-          la seva empremta.
-        help: Registra, llista i elimina destinataris de confiança per a paquets de
-          revisió.
-        label_help: Nom de visualització opcional en text lliure per al destinatari.
-        list_help: Llista tots els destinataris de confiança registrats al perfil
-          actiu.
-        public_key_help: La clau pública X25519 en brut del destinatari, en 64 caràcters
-          hexadecimals en minúscula.
-        recipient_id_help: Etiqueta estable que tries (p. ex. 'el-meu-gestor').
-        remove_help: Elimina un destinatari de confiança pel seu id del perfil actiu.
     custody:
       current_passphrase_prompt: 'Contrasenya actual del perfil: '
       errors:
@@ -2916,17 +2836,30 @@ cli:
         push_help: Puja els espais de dades locals a Google Drive
         push_limit_help: Nombre màxim de fitxers que es pujaran
         push_namespace_help: Espai de dades que vols pujar; es pot repetir
-        push_unmanifested_object_warning: '{count} objecte(s) no s''han pogut eliminar
-          després de retenir el manifest del seu espai de noms; queden de manera durable
-          al proveïdor remot sense cap manifest que els pugui enumerar ni reconciliar.
-          Investiga''ls i elimina''ls manualment, o repeteix la pujada un cop resolt
-          el fallo subjacent.'
-        reconcile_cleared_info: S'han netejat {count} exportació(ns) de perfil interrompudes.
-          S'ha eliminat qualsevol fitxer temporal sense xifrar i les exportacions
-          ja escrites al disc han rebut el seu registre d'auditoria pendent.
-        reconcile_failures_warning: No s'han pogut netejar {count} exportació(ns)
-          de perfil interrompudes i s'han conservat per a un intent posterior. Pot
-          quedar al disc un fitxer temporal sense xifrar per a cadascuna.
+        push_unmanifested_object_warning:
+          one: '{count} objecte no s''ha pogut eliminar després de retenir el manifest
+            del seu espai de noms; queda de manera durable al proveïdor remot sense
+            cap manifest que el pugui enumerar ni reconciliar. Investiga''l i elimina''l
+            manualment, o repeteix la pujada un cop resolt el fallo subjacent.'
+          other: '{count} objectes no s''han pogut eliminar després de retenir el
+            manifest del seu espai de noms; queden de manera durable al proveïdor
+            remot sense cap manifest que els pugui enumerar ni reconciliar. Investiga''ls
+            i elimina''ls manualment, o repeteix la pujada un cop resolt el fallo
+            subjacent.'
+        reconcile_cleared_info:
+          one: S'ha netejat {count} exportació de perfil interrompuda. S'ha eliminat
+            qualsevol fitxer temporal sense xifrar i, si ja estava escrita al disc,
+            ha rebut el seu registre d'auditoria pendent.
+          other: S'han netejat {count} exportacions de perfil interrompudes. S'ha
+            eliminat qualsevol fitxer temporal sense xifrar i les exportacions ja
+            escrites al disc han rebut el seu registre d'auditoria pendent.
+        reconcile_failures_warning:
+          one: No s'ha pogut netejar {count} exportació de perfil interrompuda i s'ha
+            conservat per a un intent posterior. Pot quedar al disc un fitxer temporal
+            sense xifrar.
+          other: No s'han pogut netejar {count} exportacions de perfil interrompudes
+            i s'han conservat per a un intent posterior. Pot quedar al disc un fitxer
+            temporal sense xifrar per a cadascuna.
         reconcile_help: Neteja les exportacions de perfil que una fallada va deixar
           a mitges, eliminant qualsevol fitxer temporal sense xifrar i registrant
           els esdeveniments d'auditoria pendents.
@@ -2974,7 +2907,9 @@ cli:
           mostra `list`.
         help: Declara els ascendents del contribuent per a la secció de família del
           model 100.
-        index_out_of_range: Índex %{index} fora de rang; el perfil té %{total} ascendent(s).
+        index_out_of_range:
+          one: Índex %{index} fora de rang; el perfil té %{total} ascendent.
+          other: Índex %{index} fora de rang; el perfil té %{total} ascendents.
         invalid_row: No s'ha pogut llegir la fila de --ascendiente. Fes servir parells
           CLAU=VALOR amb les claus NACIMIENTO, NIF, APELLIDOS_NOMBRE, FALLECIMIENTO,
           CONVIVIENTES, CONVIVENCIA_MITAD_PERIODO, RENTAS, DECLARACION_PROPIA, DISCAPACIDAD,
@@ -3072,21 +3007,31 @@ cli:
           i l'AEAT mai no les ha verificat; l'alta censal es manté al nivell no oficial.
         pull_apply_help: Adquireix una vegada i obre la proposta censal exacta revisada
           abans d'aplicar-la.
-        pull_cleared_notice: 'L''autoritat censal encara conserva un valor per a {count}
-          camp(s) que vas esborrar: {axes}. S''han deixat buits; esborrar-los aquí
-          no canvia el registre de l''autoritat.'
-        pull_divergences_notice: 'L''autoritat censal informa de {count} camp(s) amb
-          valors diferents dels que has declarat: {axes}. La teva resposta es manté;
-          resol cada discrepància tu mateix.'
+        pull_cleared_notice:
+          one: 'L''autoritat censal encara conserva un valor per a {count} camp que
+            vas esborrar: {axes}. S''ha deixat buit; esborrar-lo aquí no canvia el
+            registre de l''autoritat.'
+          other: 'L''autoritat censal encara conserva un valor per a {count} camps
+            que vas esborrar: {axes}. S''han deixat buits; esborrar-los aquí no canvia
+            el registre de l''autoritat.'
+        pull_divergences_notice:
+          one: 'L''autoritat censal informa de {count} camp amb un valor diferent
+            del que has declarat: {axes}. La teva resposta es manté; resol la discrepància
+            tu mateix.'
+          other: 'L''autoritat censal informa de {count} camps amb valors diferents
+            dels que has declarat: {axes}. La teva resposta es manté; resol cada discrepància
+            tu mateix.'
         pull_help: Previsualitza la identitat i el domicili de les dades censals de
           l’AEAT, o revisa i aplica una proposta exacta mitjançant l’operació canònica
           reprenable.
         pull_preview_notice: 'Només previsualització: no s''ha escrit res al perfil.'
         pull_verified_tier_notice: Aquests fets s'han llegit directament de l'autoritat
           censal, de manera que la incorporació al cens compta com a verificada.
-        pull_withheld_notice: 'Els valors de {count} camp(s) s''oculten a la sortida:
-          {axes}. Compara''ls tu mateix amb l''autoritat censal; aquesta eina no els
-          mostrarà.'
+        pull_withheld_notice:
+          one: 'El valor de {count} camp s''oculta a la sortida: {axes}. Compara''l
+            tu mateix amb l''autoritat censal; aquesta eina no el mostrarà.'
+          other: 'Els valors de {count} camps s''oculten a la sortida: {axes}. Compara''ls
+            tu mateix amb l''autoritat censal; aquesta eina no els mostrarà.'
         show_help: Llegeix totes les dades censals desades sense connectar amb l'AEAT.
       complete_setup:
         already_complete: El perfil ja estava declarat a punt; no s'ha escrit res.
@@ -3142,7 +3087,9 @@ cli:
         guarderia_spend_shapes_conflict: Per a un descendent, declara GASTOS_GUARDERIA
           o GASTOS_GUARDERIA_MENSUAL, però no tots dos.
         help: Declara descendents per al mínim per descendents de l'art. 58/61 LIRPF.
-        index_out_of_range: Índex %{index} fora de rang; el perfil té %{total} descendent(s).
+        index_out_of_range:
+          one: Índex %{index} fora de rang; el perfil té %{total} descendent.
+          other: Índex %{index} fora de rang; el perfil té %{total} descendents.
         invalid_flag: El valor de --descendiente no és vàlid. Cada fila ha de declarar
           NACIMIENTO=YYYY-MM-DD; altres claus com RELACION, DISCAPACIDAD o CONVIVENCIA
           són opcionals.
@@ -3188,9 +3135,9 @@ cli:
         none_flag_help: Declara que el contribuent no en té cap, en lloc d'afegir
           files. És una resposta, no una dada desconeguda. Es rebutja al costat d'una
           fila i mentre hi hagi files desades.
-        none_with_stored_rows: El perfil ja conté aquest grup familiar (%{rows} fila/es
-          desades, recompte declarat %{stated_count}). Elimina primer les files amb
-          l'ordre `remove`.
+        none_with_stored_rows: 'El perfil ja conté aquest grup familiar (files desades:
+          %{rows}; recompte declarat: %{stated_count}). Elimina primer les files amb
+          l''ordre `remove`.'
         rows_or_none_required: Indica almenys una fila %{flag}, o %{none} per declarar
           que no n'hi ha cap.
       inmueble:
@@ -3331,8 +3278,9 @@ cli:
       sessions:
         help: Enumera les sessions actuals d'aquest perfil a l'entorn local.
       show:
-        summary_invalid: 'El registre del perfil no és vàlid: %{count} incidència(es)
-          bloquejant(s).'
+        summary_invalid:
+          one: 'El registre del perfil no és vàlid: %{count} incidència bloquejant.'
+          other: 'El registre del perfil no és vàlid: %{count} incidències bloquejants.'
         summary_valid: El registre del perfil és vàlid.
       show_name_help: Id del perfil a mostrar (per defecte el perfil actiu)
       unknown_profile: 'Perfil desconegut: %{name}. Executa ''aeat config profile
@@ -3603,8 +3551,9 @@ cli:
       profile_keys_set: '%{present}/%{total} claus de perfil establertes.'
       profile_locked: No has iniciat la sessió. Executa `aeat config login` per desbloquejar
         el teu perfil.
-      profile_missing_fields: 'Al perfil li falten %{count} camp(s) obligatori(s):
-        %{fields}'
+      profile_missing_fields:
+        one: 'Al perfil li falta %{count} camp obligatori: %{fields}'
+        other: 'Al perfil li falten %{count} camps obligatoris: %{fields}'
       profile_none: No hi ha cap perfil configurat
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
       profile_unreadable: 'No es pot llegir el perfil: %{status}'
@@ -3618,17 +3567,19 @@ cli:
         models: omesa.'
       registry_unavailable: Les definicions dels models no estan disponibles.
       secure_objects_empty: L'emmagatzematge d'objectes segurs està buit.
-      secure_objects_probe_failed: No s'ha pogut comprovar la integritat dels objectes
-        segurs en %{failed} espai(s) de noms. Això no vol dir que estiguin buits ni
-        sans.
+      secure_objects_probe_failed:
+        one: No s'ha pogut comprovar la integritat dels objectes segurs en %{failed}
+          espai de noms. Això no vol dir que estigui buit ni sa.
+        other: No s'ha pogut comprovar la integritat dels objectes segurs en %{failed}
+          espais de noms. Això no vol dir que estiguin buits ni sans.
       secure_objects_probe_failed_detail: 'sense comprovar: %{namespaces}'
-      secure_objects_readable: '%{readable} espai(s) de noms d''objectes segurs llegibles:
-        %{namespaces}.'
+      secure_objects_readable: 'Objectes segurs llegibles: %{readable}, en espais
+        de noms: %{namespaces}.'
       secure_objects_unavailable: No s'ha pogut comprovar la integritat dels objectes
         segurs perquè no s'ha pogut llegir l'emmagatzematge xifrat. Això no vol dir
         que estigui buit ni sa.
-      secure_objects_unreadable: '%{unreadable} fila(es) il·legible(s), %{readable}
-        fila(es) llegible(s)'
+      secure_objects_unreadable: 'Files il·legibles: %{unreadable}; files llegibles:
+        %{readable}'
       state_backend_readable: L'emmagatzematge d'estat del flux de treball és llegible.
       state_backend_unreadable: L'emmagatzematge d'estat del flux de treball no és
         llegible.
@@ -3803,9 +3754,11 @@ cli:
         que toquin els moviments, a més de qualsevol vincle de factura en què el catàleg
         de factures i el de moviments no coincideixin. Només local; mai contacta amb
         l'AEAT.
-      link_inconsistency_notice: '{link_count} vincle(s) de factura no coincideixen
-        entre el catàleg de factures i el de transaccions; l''associació de factura
-        afectada no és fiable.'
+      link_inconsistency_notice:
+        one: '{link_count} vincle de factura no coincideix entre el catàleg de factures
+          i el de transaccions; l''associació de factura afectada no és fiable.'
+        other: '{link_count} vincles de factura no coincideixen entre el catàleg de
+          factures i el de transaccions; l''associació de factura afectada no és fiable.'
       period_help: 'Període de declaració opcional com a codi de període AEAT: 1T-4T
         (trimestres), 0A (anual), 01-12 (mesos). Combina''l amb --year per coincidir
         amb aeat app ledger status.'
@@ -4052,8 +4005,11 @@ cli:
     import:
       account_help: Compte bancari propi al qual pertany l'extracte (el seu id, p.
         ex. acc-01). Es rebutja un extracte que indiqui un altre compte.
-      all_rows_skipped: 'No s''ha importat cap apunt nou: les {skipped} fila(es) analitzades
-        ja existeixen als teus registres (ids de moviment duplicats).'
+      all_rows_skipped:
+        one: 'No s''ha importat cap apunt nou: {skipped} fila analitzada ja existeix
+          als teus registres (id de moviment duplicat).'
+        other: 'No s''ha importat cap apunt nou: les {skipped} files analitzades ja
+          existeixen als teus registres (ids de moviment duplicats).'
       dry_run_help: Executar la importació en mode de prova (sense desar)
       dry_run_preview: 'Mode de prova: no s''ha desat cap fila. Els recomptes anteriors
         són una vista prèvia del que una importació real afegiria i ometria.'
@@ -4071,10 +4027,14 @@ cli:
       file_refused_statement_account_missing: 'Extracte rebutjat i omès: {file} no
         indica cap compte vàlid per registrar com a teu.'
       help: Importar extractes bancaris o altres fitxers comptables als teus registres
-      likely_duplicates: '{count} fila(es) importada(es) coincideixen en data i import
-        amb un altre moviment ja present als teus registres o anterior en aquest fitxer,
-        així que poden ser el mateix moviment registrat dues vegades. Aquestes files
-        requereixen revisió.'
+      likely_duplicates:
+        one: '{count} fila importada coincideix en data i import amb un altre moviment
+          ja present als teus registres o anterior en aquest fitxer, així que pot
+          ser el mateix moviment registrat dues vegades. Aquesta fila requereix revisió.'
+        other: '{count} files importades coincideixen en data i import amb un altre
+          moviment ja present als teus registres o anterior en aquest fitxer, així
+          que poden ser el mateix moviment registrat dues vegades. Aquestes files
+          requereixen revisió.'
       no_rows_imported: 'No s''ha importat cap entrada: l''arxiu s''ha analitzat però
         no contenia files de dades. Un CSV bancari ha de tenir una fila de capçalera
         amb una columna de data, import i descripció seguida d''almenys una fila de
@@ -4399,7 +4359,6 @@ cli:
         live_filed_pull_all: Baixa l'historial complet de declaracions de l'AEAT en
           una sola passada.
         modelo_audit_check: Comprova les evidències incloses d'una revisió de declaració.
-        modelo_audit_export: Exporta l'auditoria d'evidències d'una revisió de declaració.
         modelo_audit_view: Mostra el manifest d'un paquet d'evidències d'una revisió
           de declaració.
         modelo_bindings: Mostrar d'on surt el valor de cada casella d'un model.
@@ -4588,9 +4547,12 @@ cli:
       aquesta vista es deriva del calendari de terminis i pot mostrar com a encara
       pendent un esborrany en curs o ometre esborranys en curs més antics.
     notificacion:
-      rechazo_tacito_summary: '%{count} notificació(ns) de l''AEAT estan legalment
-        notificades per rebuig tàcit (Llei 39/2015 art. 43.2): %{certificados}. Els
-        terminis ja estan corrent.'
+      rechazo_tacito_summary:
+        one: '%{count} notificació de l''AEAT està legalment notificada per rebuig
+          tàcit (Llei 39/2015 art. 43.2): %{certificados}. Els terminis ja estan corrent.'
+        other: '%{count} notificacions de l''AEAT estan legalment notificades per
+          rebuig tàcit (Llei 39/2015 art. 43.2): %{certificados}. Els terminis ja
+          estan corrent.'
     period: Període
     period_help: 'Període de declaració com a testimoni AEAT: 1T-4T (trimestres),
       0A (anual), 01-12 (mesos). Combina''l amb --year per triar l''any.'
@@ -4613,8 +4575,11 @@ cli:
         incompleto: 'Modelo %{modelo}: comprovació incompleta.'
       year_help: Any de declaració (p. ex. 2026).
     post_filing:
-      pending_summary: '%{count} esdeveniment(s) de l''AEAT posterior(s) a la presentació
-        requereixen atenció: %{kinds}.'
+      pending_summary:
+        one: '%{count} esdeveniment de l''AEAT posterior a la presentació requereix
+          atenció: %{kinds}.'
+        other: '%{count} esdeveniments de l''AEAT posteriors a la presentació requereixen
+          atenció: %{kinds}.'
     prepare:
       help: 'Recorre els passos de preparació de dades per a un model/període en ordre:
         importar moviments, classificar-los, adjuntar justificants de factures rebudes,
@@ -4633,9 +4598,13 @@ cli:
       drafts_empty: No s'han trobat esborranys de declaracions desats.
       drafts_empty_with_work_units: No hi ha esborranys de declaracions desats; és
         normal i no afecta les teves declaracions de models mostrades a sota.
-      drafts_present: '%{count} esborrany(s) de declaracions desats existeixen en
-        aquest emmagatzematge local. Un espai buit acabat de crear normalment en té
-        0, així que aquest perfil/base de dades ja conté estat local d''esborranys.'
+      drafts_present:
+        one: '%{count} esborrany de declaració desat existeix en aquest emmagatzematge
+          local. Un espai buit acabat de crear normalment en té 0, així que aquest
+          perfil/base de dades ja conté estat local d''esborranys.'
+        other: '%{count} esborranys de declaracions desats existeixen en aquest emmagatzematge
+          local. Un espai buit acabat de crear normalment en té 0, així que aquest
+          perfil/base de dades ja conté estat local d''esborranys.'
       filing_obligation_multiple_pagadores: Percebre rendiments del treball de més
         d'un pagador, amb més de 1.500 € dels pagadors secundaris, redueix el límit
         de l'obligació de declarar (art. 96.3 LIRPF); pots estar obligat a presentar
@@ -4644,8 +4613,11 @@ cli:
         És un magatzem diferent dels teus registres bancaris i no compta els moviments
         classificats. Un registre de factures buit és normal si només fas servir els
         teus registres bancaris.
-      invoices_present: '%{count} factura(es) emesa(es)/rebuda(es) al registre de
-        factures (un magatzem diferent dels teus registres bancaris).'
+      invoices_present:
+        one: '%{count} factura emesa/rebuda al registre de factures (un magatzem diferent
+          dels teus registres bancaris).'
+        other: '%{count} factures emeses/rebudes al registre de factures (un magatzem
+          diferent dels teus registres bancaris).'
       next_heading: Que escriure ara
       next_step:
         command_guide: Torna a la guia de comandes.
@@ -4666,20 +4638,32 @@ cli:
       profile_missing: No hi ha cap perfil actiu configurat. Crea'n un abans d'importar
         dades.
       storage_ok: L'emmagatzematge local xifrat es pot llegir amb la clau mestra actual.
-      storage_warning: '%{count} fila(es) xifrades de l''emmagatzematge local no es
-        poden llegir amb la clau mestra actual. No són files del teu extracte bancari;
-        pots importar moviments nous, però revisa diagnòstics abans de confiar en
-        dades locals antigues.'
+      storage_warning:
+        one: '%{count} fila xifrada de l''emmagatzematge local no es pot llegir amb
+          la clau mestra actual. No és una fila del teu extracte bancari; pots importar
+          moviments nous, però revisa diagnòstics abans de confiar en dades locals
+          antigues.'
+        other: '%{count} files xifrades de l''emmagatzematge local no es poden llegir
+          amb la clau mestra actual. No són files del teu extracte bancari; pots importar
+          moviments nous, però revisa diagnòstics abans de confiar en dades locals
+          antigues.'
       title: Estat de l'espai de treball
       transactions_empty: Encara no s'han importat moviments bancaris.
-      transactions_present: '%{count} moviment(s) bancari(s) estan disponibles als
-        teus registres.'
+      transactions_present:
+        one: '%{count} moviment bancari està disponible als teus registres.'
+        other: '%{count} moviments bancaris estan disponibles als teus registres.'
       work_units_empty: Encara no s'ha iniciat cap declaració de model.
-      work_units_present: '%{count} declaració(ns) de models en curs en aquest emmagatzematge
-        local; la teva feina està desada i pots reprendre-la.'
-      work_units_present_with_discarded: '%{count} declaració(ns) de models activa(es)
-        (%{discarded} descartada(es)) en aquest emmagatzematge local; la teva feina
-        activa està desada i pots reprendre-la.'
+      work_units_present:
+        one: '%{count} declaració de models en curs en aquest emmagatzematge local;
+          la teva feina està desada i pots reprendre-la.'
+        other: '%{count} declaracions de models en curs en aquest emmagatzematge local;
+          la teva feina està desada i pots reprendre-la.'
+      work_units_present_with_discarded:
+        one: '%{count} declaració de models activa (descartades: %{discarded}) en
+          aquest emmagatzematge local; la teva feina activa està desada i pots reprendre-la.'
+        other: '%{count} declaracions de models actives (descartades: %{discarded})
+          en aquest emmagatzematge local; la teva feina activa està desada i pots
+          reprendre-la.'
     status_help: Mostrar l'estat del perfil, els teus registres i els models
     taxpayer_model_undeclared: El perfil actiu no declara aquest model fiscal; actualitza
       el perfil o torna a executar amb l'anul·lació de perfil incomplet.

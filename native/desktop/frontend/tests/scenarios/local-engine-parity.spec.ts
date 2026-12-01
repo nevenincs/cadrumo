@@ -305,12 +305,11 @@ for (const engine of ENGINES) {
         await target.goto(
           `/scenarios.html?scenario=signed-in&latency=0&bar=off&setup=${refusal.shape}&engine=${engine}`,
         );
-        if (refusal.shape === "busy")
-          await target
-            .getByRole("dialog", { name: label("desktop.setup.title") })
-            .getByRole("button", { name: label("desktop.setup.not_now") })
-            .click();
-        else
+        // Setup not complete opens nothing on its own.
+        await expect(
+          target.getByRole("dialog", { name: label("desktop.setup.title") }),
+        ).toHaveCount(0);
+        if (refusal.shape !== "busy")
           await target.evaluate(() =>
             window.__scenarioSetup?.refuseStarts("not_in_this_build"),
           );

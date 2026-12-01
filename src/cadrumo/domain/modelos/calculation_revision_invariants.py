@@ -347,6 +347,8 @@ def _aggregate_context_from_validation_context(
 def revision_is_validated_against_its_aggregate(revision: CalculationRevision) -> bool:
     """Whether validating ``revision`` reads the aggregate context: only a rectificativa's does.
 
+    Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
+
     Every other revision validates the same under any work units, filing
     records and justificantes, so a change of those leaves its validation standing.
     """

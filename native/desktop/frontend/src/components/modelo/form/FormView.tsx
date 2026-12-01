@@ -55,7 +55,7 @@ import {
   type FormSession,
 } from "./session";
 import type { EditRequest } from "./ValueCell";
-import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkForm";
+import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkFormPart2";
 
 // The form as a document, one page at a time: the official sections in
 // order, each box on one line with its printed number, its words, its value

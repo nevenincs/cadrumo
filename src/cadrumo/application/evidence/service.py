@@ -1,13 +1,10 @@
-"""Build, verify, and export :class:`EvidenceBundle` manifests.
+"""Build and verify :class:`EvidenceBundle` manifests.
 
 :class:`EvidenceBundleService` persists bundles through the required
 :class:`EvidenceBundleRepositoryPort` capability and reports integrity checks
 as an :class:`EvidenceBundleVerificationReport`.  The encrypted storage
 binding and work-unit catalogue lookup are supplied by the outer composition
 root through :class:`EvidenceBundlePorts`.
-:meth:`EvidenceBundleService.export` is the narrow operator-directed plaintext
-exception: it verifies first, writes record bytes to the requested archive path before
-``manifest.json``, and does not mutate the secure catalogue.
 
 See Also:
     :class:`EvidenceBundle`,
@@ -18,14 +15,11 @@ See Also:
 
 from __future__ import annotations
 
-import zipfile
-from collections.abc import Callable, Mapping
-from pathlib import Path
+from collections.abc import Mapping
 from typing import NamedTuple
 
 from pydantic import BaseModel, Field
 
-from ...core.external_constants import UTF_8_ENCODING
 from ...core.hashing import sha256_hex
 from ...core.hex import Hex64Str
 from ...core.identity.hex_ids import CalculationRevisionId
@@ -37,7 +31,6 @@ from .models import (
     EvidenceBundle,
     EvidenceBundleCheckResult,
     EvidenceBundleNotFoundError,
-    EvidenceBundleVerificationError,
     EvidenceRecordRef,
     VerificationCheck,
     derive_bundle_id,
@@ -45,7 +38,6 @@ from .models import (
 from .ports import EvidenceBundlePorts, EvidenceBundleRepositoryPort
 
 _MANIFEST_VERSION = 1
-_MANIFEST_FILENAME = "manifest.json"
 
 
 class EvidenceBundleVerificationReport(BaseModel):
@@ -180,13 +172,11 @@ class EvidenceBundleService:
 
     Each method maps to one of the verbs in ``aeat app modelo audit``:
     ``build`` is the constructor side of ``add``-equivalent (audit bundles
-    are produced by the file/verify path, not the operator). ``show``,
-    ``check``, and ``export`` are operator-facing.
+    are produced by the file/verify path, not the operator). ``show`` and
+    ``check`` are operator-facing.
 
     Persisted manifests stay behind the required evidence-bundle repository
     capability.
-    Exported ZIP archives are separate caller-directed artifacts and are
-    never treated as authoritative storage records.
     """
 
     def __init__(self, *, ports: EvidenceBundlePorts) -> None:
@@ -385,70 +375,6 @@ class EvidenceBundleService:
             findings=tuple(findings),
             completeness_ratio=completeness,
         )
-
-    def export(
-        self,
-        *,
-        bucket_id: str,
-        bundle_id: str,
-        output_path: Path,
-        record_payloads: Mapping[tuple[str, str], bytes] | None = None,
-        force_incomplete: bool = False,
-        write: Callable[[Callable[[], None]], None] | None = None,
-    ) -> Path:
-        """Write a ZIP with each record file then manifest.json last.
-
-        Runs verification first. Incomplete bundles require
-        ``force_incomplete=True``; failed-verification bundles always refuse
-        with :class:`EvidenceBundleVerificationError`. The archive is an
-        operator-directed plaintext export written to ``output_path``;
-        it does not create or update encrypted bucket catalogue records.
-        The optional ``write`` callback admits only the existing filesystem
-        writer after verification and manifest preparation have completed.
-        """
-        if record_payloads is None:
-            record_payloads = dict[tuple[str, str], bytes]()
-        bundle = self.show(bucket_id=bucket_id, bundle_id=bundle_id)
-        report = self.check(
-            bucket_id=bucket_id,
-            bundle_id=bundle.bundle_id,
-            record_payloads=record_payloads,
-        )
-        if report.verification_state is BundleVerificationState.FAILED:
-            raise EvidenceBundleVerificationError(
-                translated_message="errors.refused.refused_evidence_bundle_verification",
-                context={"bundle_id": bundle.bundle_id, "verification_state": report.verification_state.value},
-            )
-        if report.verification_state is BundleVerificationState.INCOMPLETE and not force_incomplete:
-            raise EvidenceBundleVerificationError(
-                translated_message="errors.refused.refused_evidence_bundle_verification",
-                context={
-                    "bundle_id": bundle.bundle_id,
-                    "verification_state": report.verification_state.value,
-                    "force_incomplete": force_incomplete,
-                },
-            )
-
-        manifest_payload = bundle.model_dump_json(indent=2).encode(UTF_8_ENCODING)
-
-        def publish() -> None:
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            # Write records first; manifest.json LAST so a partial archive
-            # never carries a manifest claiming records that aren't there.
-            with zipfile.ZipFile(output_path, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
-                for record in bundle.records:
-                    key = (record.object_type.value, record.object_id)
-                    if key not in record_payloads:
-                        continue
-                    arcname = f"records/{record.object_type.value}/{record.object_id}.bin"
-                    archive.writestr(arcname, record_payloads[key])
-                archive.writestr(_MANIFEST_FILENAME, manifest_payload)
-
-        if write is None:
-            publish()
-        else:
-            write(publish)
-        return output_path
 
 
 __all__ = [

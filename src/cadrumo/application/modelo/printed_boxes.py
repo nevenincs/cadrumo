@@ -98,6 +98,16 @@ def first_printed_dependent(snapshot: RegistrySnapshot, binding_id: BindingId) -
     return _first_printed_reader(snapshot.revision.formulas, printed_boxes(snapshot.revision, None), binding_id)
 
 
+def revision_box_words(operation: PinnedAuthorityOperation, modelo: str, revision_id: str) -> dict[str, str]:
+    """The printed number of each box and of each binding's box on the form of one registry revision.
+
+    See :func:`box_words_by_casilla_and_binding`; this reads the revision and its form from ``operation``.
+    """
+    return box_words_by_casilla_and_binding(
+        operation.revision(modelo, revision_id), operation.form_layout(modelo, revision_id)
+    )
+
+
 def first_printed_box_from(revision: ModeloRevision, casilla_id: CasillaId) -> str | None:
     """The number the form prints for ``casilla_id``, else for the nearest printed box worked out from it.
 
@@ -181,5 +191,6 @@ __all__ = [
     "first_printed_dependent",
     "printed_box_number",
     "printed_boxes",
+    "revision_box_words",
     "snapshot_printed_boxes",
 ]

@@ -19,7 +19,7 @@ from uuid import uuid4
 
 import pytest
 
-from cadrumo.application.modelo.review_package import ReviewPackageIntegrityError
+from cadrumo.application.modelo.calculation_summary_pdf_ports import CalculationSummaryPdfUnreadableError
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.operations import OperationFrontendProjection
@@ -35,10 +35,10 @@ from cadrumo_client.contracts.installation_requests import (
     ProfileListRequest,
     RepairLogsReply,
     RepairLogsRequest,
+    ReportVerifyDocumentReply,
+    ReportVerifyDocumentRequest,
     ResetStatusReply,
     ResetStatusRequest,
-    ReviewPackageVerifyReply,
-    ReviewPackageVerifyRequest,
     StorageCheckReply,
     StorageCheckRequest,
     StorageInitReply,
@@ -90,7 +90,6 @@ print(json.dumps(sorted(sys.modules)))
         "cadrumo.application.user_profile.registration",
         "cadrumo.application.user_profile.capsule_restore",
         "cadrumo.application.modelo.calculation_report_verification",
-        "cadrumo.application.modelo.review_package",
         "cadrumo.entrypoints.adapter_composition",
         "sqlalchemy",
     }
@@ -148,7 +147,7 @@ def _perform[ReplyT: InstallationCompleted](request: InstallationActRequest, rep
 def test_the_installed_composition_serves_an_act_of_every_family_to_every_frontend(
     tmp_path: Path, frontend: OperationFrontendProjection
 ) -> None:
-    absent_package = tmp_path / "absent-review-package.zip"
+    absent_summary = tmp_path / "absent-summary.pdf"
     with _installed_runtime(tmp_path) as root:
         created = _perform(StorageInitRequest(request_id=uuid4(), frontend=frontend), StorageInitReply)
         checked = _perform(StorageCheckRequest(request_id=uuid4(), frontend=frontend), StorageCheckReply)
@@ -156,8 +155,8 @@ def test_the_installed_composition_serves_an_act_of_every_family_to_every_fronte
         reset = _perform(ResetStatusRequest(request_id=uuid4(), frontend=frontend), ResetStatusReply)
         logs = _perform(RepairLogsRequest(request_id=uuid4(), frontend=frontend, lines=5), RepairLogsReply)
         verified = _perform(
-            ReviewPackageVerifyRequest(request_id=uuid4(), frontend=frontend, package=str(absent_package)),
-            ReviewPackageVerifyReply,
+            ReportVerifyDocumentRequest(request_id=uuid4(), frontend=frontend, path=str(absent_summary)),
+            ReportVerifyDocumentReply,
         )
 
     assert isinstance(created, StorageInitReply), created
@@ -171,5 +170,5 @@ def test_the_installed_composition_serves_an_act_of_every_family_to_every_fronte
     assert isinstance(logs, RepairLogsReply), logs
     assert len(logs.lines) <= 5
     assert isinstance(verified, InstallationRefused), verified
-    assert verified.act is InstallationAct.REVIEW_PACKAGE_VERIFY
-    assert verified.detail.error_code == get_registered_error_code(ReviewPackageIntegrityError).code
+    assert verified.act is InstallationAct.REPORT_VERIFY_DOCUMENT
+    assert verified.detail.error_code == get_registered_error_code(CalculationSummaryPdfUnreadableError).code

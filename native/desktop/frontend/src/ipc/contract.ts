@@ -432,7 +432,7 @@ export interface HostCommands extends AeatAccessCommands {
    * backend serves, with keys the host minted; no network. */
   aeat_sync_scope: {
     args: { profile: string };
-    result: import("../shell/aeatSync").AeatSyncScope;
+    result: import("../shell/aeatSyncContract").AeatSyncScope;
   };
   /** Brings the whole filed history, the VAT balance and the notifications
    * in one step, which cannot be stopped once started. Refused with `busy`
@@ -459,12 +459,12 @@ export interface HostCommands extends AeatAccessCommands {
     args: {
       profile: string;
       row: string;
-      action: import("../shell/aeatSyncResults").FiledRowAction;
+      action: import("../shell/aeatSyncContract").FiledRowAction;
       /** True once the person was told the read may already have been
        * brought; only then is an action with an unknown outcome run again. */
       acknowledgedUnknown?: boolean;
     };
-    result: import("../shell/aeatSyncResults").FiledRowActionSettled;
+    result: import("../shell/aeatSyncContract").FiledRowActionSettled;
   };
   /** The notification rows with their read state and, where read, the AEAT
    * reference their document is opened by. */
@@ -486,7 +486,7 @@ export interface HostCommands extends AeatAccessCommands {
    * `invalid` for a document that is not still to bring. */
   aeat_sync_notification_document_capture: {
     args: { profile: string; document: string };
-    result: import("../shell/aeatSyncResults").FiledRowActionSettled;
+    result: import("../shell/aeatSyncContract").FiledRowActionSettled;
   };
   /** Reads one kind of data again, or one failed part of it. A rejection
    * carries `{ code }`; `unknown` is never retried. */
@@ -516,7 +516,7 @@ export interface HostCommands extends AeatAccessCommands {
    * null when it is closed without a choice. Never a path. */
   aeat_sync_borrador_pick: {
     args: Record<never, never>;
-    result: import("../shell/borradorGuide").BorradorFile | null;
+    result: import("../shell/borradorGuideContract").BorradorFile | null;
   };
   /** Imports the picked Borrador PDF into the profile for the filing `year`
    * the person chose from the years the host served; without one the host
@@ -524,7 +524,7 @@ export interface HostCommands extends AeatAccessCommands {
    * been kept. */
   aeat_sync_borrador_import: {
     args: { profile: string; file: string; year?: number };
-    result: import("../shell/borradorGuide").BorradorGuideImport;
+    result: import("../shell/borradorGuideContract").BorradorGuideImport;
   };
   /** The Borrador 100 drafts the profile holds, as the full human read
    * serves them. It reaches no network. */

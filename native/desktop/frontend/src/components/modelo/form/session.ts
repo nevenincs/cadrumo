@@ -40,10 +40,8 @@ import {
   wholeRowStatements,
   type RowStatementEdit,
 } from "./rowStatements";
-import type {
-  PublicModeloFormPriorValueAttestation,
-  PublicModeloWorkForm,
-} from "../../../shell/modeloContract/modeloWorkForm";
+import type { PublicModeloFormPriorValueAttestation } from "../../../shell/modeloContract/modeloWorkForm";
+import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkFormPart2";
 
 // The form's working state: the edits staged on it and the box chosen. It
 // lives in memory only, for one declaration, and is handed to the review and

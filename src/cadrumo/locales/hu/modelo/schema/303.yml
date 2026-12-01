@@ -9,6 +9,9 @@ modelo:
           dr303-02:
             label: Keletkezett ÁFA, általános rendszer szupercsökkentett 4%-os kulcs
               - kulcs százaléka
+          dr303-02-tipo-operador:
+            label: A 02. rovatban feltüntetett kulcs, ha a 4%-os és az 5%-os adó egyenlő
+              (a hivatalos 02. rovat része)
           dr303-03:
             label: Keletkezett ÁFA, általános rendszer szupercsökkentett 4%-os kulcs
               - adóösszeg

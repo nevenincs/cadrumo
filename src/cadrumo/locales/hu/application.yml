@@ -233,14 +233,24 @@ application:
         ellenőrzésének.'
   calculations:
     bienes_inversion_regularizacion:
-      register_advisory: '%{count} beruházási tárgyi eszköz a korrekciós időszakban
-        (LIVA 107-110. cikk) a %{year}. évre: %{computed} kiszámítva, %{pending} a
-        végleges arányosításra vár. Javasolt korrekció a(z) %{casilla} rovathoz: %{value}.
-        Benyújtás előtt hagyd jóvá az értéket.'
-      transmision_advisory: 'A %{year}-ben átadott %{count} beruházási tárgyi eszköz
-        esetében az értékesítésekre vonatkozó egyszeri korrekció szükséges (LIVA 110.
-        cikk). Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt
-        hagyd jóvá az értéket.'
+      register_advisory:
+        one: '%{count} beruházási tárgyi eszköz a korrekciós időszakban (LIVA 107-110.
+          cikk) a %{year}. évre: %{computed} kiszámítva, %{pending} a végleges arányosításra
+          vár. Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt
+          hagyd jóvá az értéket.'
+        other: '%{count} beruházási tárgyi eszköz a korrekciós időszakban (LIVA 107-110.
+          cikk) a %{year}. évre: %{computed} kiszámítva, %{pending} a végleges arányosításra
+          vár. Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt
+          hagyd jóvá az értéket.'
+      transmision_advisory:
+        one: 'A %{year}-ben átadott %{count} beruházási tárgyi eszköz esetében az
+          értékesítésekre vonatkozó egyszeri korrekció szükséges (LIVA 110. cikk).
+          Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt hagyd
+          jóvá az értéket.'
+        other: 'A %{year}-ben átadott %{count} beruházási tárgyi eszköz esetében az
+          értékesítésekre vonatkozó egyszeri korrekció szükséges (LIVA 110. cikk).
+          Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt hagyd
+          jóvá az értéket.'
     binding_prefill:
       errors:
         observation_merge_key_conflict: 'Eltérő nyomtatvány-, év- vagy időszakkulcsú
@@ -1481,12 +1491,18 @@ application:
           Javítsd vagy töröld a tárolt számlát ahelyett, hogy ugyanazt a dokumentumot
           kétszer erősítenéd meg.'
       label_reading:
-        no_model_selected: 'Nincs kiválasztva olvasásra szolgáló modell, ezért a címkék
-          által nem lefedett %{count} mező üres marad: %{fields}. Válassz modellt,
-          majd olvasd be újra a dokumentumot, vagy töltsd ki magad.'
-        reader_unavailable: 'Az automatikus olvasó nem tudott elindulni, ezért a címkék
-          által nem lefedett %{count} mező üres marad: %{fields}. Töltsd ki ezeket
-          a mezőket.'
+        no_model_selected:
+          one: 'Nincs kiválasztva olvasásra szolgáló modell, ezért a címkék által
+            nem lefedett %{count} mező üres marad: %{fields}. Válassz modellt, majd
+            olvasd be újra a dokumentumot, vagy töltsd ki magad.'
+          other: 'Nincs kiválasztva olvasásra szolgáló modell, ezért a címkék által
+            nem lefedett %{count} mező üres marad: %{fields}. Válassz modellt, majd
+            olvasd be újra a dokumentumot, vagy töltsd ki magad.'
+        reader_unavailable:
+          one: 'Az automatikus olvasó nem tudott elindulni, ezért a címkék által nem
+            lefedett %{count} mező üres marad: %{fields}. Töltsd ki ezeket a mezőket.'
+          other: 'Az automatikus olvasó nem tudott elindulni, ezért a címkék által
+            nem lefedett %{count} mező üres marad: %{fields}. Töltsd ki ezeket a mezőket.'
       next_step:
         authorise_off_host: Engedélyezd, hogy a dokumentumot a gépeden kívül olvassák
           be
@@ -1527,8 +1543,6 @@ application:
           xml_cii: CII e-számla
           xml_facturae: Facturae e-számla
           xml_ubl: UBL e-számla
-    export:
-      absent: nincs adat
     periods:
       served:
         annual: Év
@@ -2119,13 +2133,12 @@ application:
       prorrata_especial_check_unavailable:
         what: A Cadrumo nem tudta ellenőrizni, hogy a különleges áfa-arányosítás kötelező-e
           neked.
-        what_to_do: Ellenőrizd te magad a hivatalos szabályok alapján, vagy kérdezd
-          meg a tanácsadódat.
+        what_to_do: Ellenőrizd a hivatalos szabályok alapján.
       prorrata_especial_obligatoria:
         what: A különleges áfa-arányosítás kötelező lehet neked, mert mentes és adóköteles
           tevékenységed is van.
-        what_to_do: Nézd meg az áfa-arányosítás szabályait, vagy kérdezd meg a tanácsadódat,
-          és ha kötelező, alkalmazd a különleges arányosítást.
+        what_to_do: Nézd meg az áfa-arányosítás szabályait, és ha kötelező, alkalmazd
+          a különleges arányosítást.
       prorrata_volume_check_unavailable:
         what: Az éves főkönyvi összehasonlítás hiányos.
         what_to_do: Osztályozd az értékesítéseket, és ellenőrizd a prorrata kizárásait.
@@ -2619,21 +2632,39 @@ application:
       local_calculation_notice: 'Cadrumo helyi számítási jelentés. Nem hivatalos AEAT-bizonyíték
         a benyújtásról. A hivatalos bizonyítékot az AEAT adja ki a benyújtás után:
         justificante; benyújtott bevallások lekérdezése; vagy CSV-egyeztetés.'
+    calculation_sources:
+      direction_incoming: Bevétel
+      direction_internal_transfer: Átvezetés a számláid között
+      direction_outgoing: Kifizetés
+      invoice: '{number} számla'
+      invoice_missing: a katalógusodban már nem szereplő számla
     calculation_summary:
+      column_accepted: Elfogadott érték
       column_amount: Összeg
       column_casilla: Rovat
       column_concept: Megnevezés
+      column_date: Dátum
+      column_detail: Részletek
+      column_fact: Adat
+      column_fact_value: Érték
+      column_origin: Hogyan keletkezett
+      column_reason: Indoklás
+      column_section: Rész
+      column_sources_said: Amit a források mondanak
+      exported_at_value: '{date}, {time} (spanyolországi szárazföldi idő)'
       fact_exported_at: Exportálva
       fact_filing: Benyújtás
+      fact_modelo: Nyomtatvány
+      fact_notice: Figyelmeztetés
+      fact_period: Időszak
       fact_revision_state: Számítási változat állapota
+      fact_software_identity: Szoftverazonosság
       fact_taxpayer: Adózó
       fact_verification: Ellenőrzés
       filing_none: Nincs benyújtottként rögzítve
       filing_recorded: A benyújtás rögzítve a Cadrumóban; a hivatalos bizonyíték az
         AEAT bizonylata
       footer_notice: 'Cadrumo helyi számítás: nem hivatalos AEAT-bizonyíték'
-      grade_development_mock: fejlesztői (nem benyújtható)
-      grade_reviewed: ellenőrzött
       identity_development_mock: 'Fejlesztői szoftverazonosító: e modell bevallási
         fájlja nem nyújtható be az AEAT-hoz.'
       identity_none: A nyomtatvány rekordterve nem tartalmaz helyet szoftverazonosítónak.
@@ -2644,43 +2675,45 @@ application:
         · nem alkalmazandó” azt jelenti, hogy a hivatalos szabályok szerint a rovat
         erre az időszakra nem vonatkozik.'
       notice_title: 'Helyi számítás: nem AEAT-bizonylat'
+      origin_computed: Számított
+      origin_fixed_by_design: A hivatalos nyomtatvány rögzíti
+      origin_informational: Tájékoztató
+      origin_input: Bemenő adat
+      origin_projection_only: Csak a nyomtatványon szerepel
+      origin_result: A bevallás eredménye
+      origin_subtotal: Elszámolási részösszeg
       page_counter: '{page}. oldal / {pages}'
-      resolution_label: '{box}. mező · eltérés {finding}'
+      resolution_label: '{number}. mező · {label}'
+      resolution_other: A számítás egy másik adata
       resolution_value: 'Elfogadva: {accepted}. A források szerint: {sources}. Indoklás:
         {reason}'
       resolutions_heading: Elfogadott forrás-eltérések
+      section_off_form: A számítás további adatai
       section_unnamed: Rovatok
       signature_meaning: 'A PDF-be ágyazott Cadrumo sértetlenségi aláírás azt igazolja,
         hogy ennek a profilnak a kulcsa kijelentette: az exportálás pillanatában,
-        e telepítés órája szerint, a megnevezett mentett számítás, ellenőrzési jelentés,
-        nyomtatványdefiníciók és szabályverzió pontosan ezt a jelentést, ezt a CSV-t
-        és ezeket az oldalakat eredményezte. Nem igazolja az AEAT általi elfogadást
-        vagy a benyújtást, a jogi helyességet, a bemenő adatok valódiságát, az adózó
-        személyazonosságát vagy hozzájárulását, megbízható időpontot, sem azt, hogy
-        a kulcs egy megnevezett személyé. Mielőtt megbíznál a kulcsban, vesd össze
-        az ujjlenyomatát egy más csatornán kapott ujjlenyomattal.'
+        e telepítés órája szerint, a mentett számítás, ellenőrzési jelentés, nyomtatványdefiníciók
+        és szabályverzió pontosan ezt a jelentést, ezt a CSV-t és ezeket az oldalakat
+        eredményezte. Nem igazolja az AEAT általi elfogadást vagy a benyújtást, a
+        jogi helyességet, a bemenő adatok valódiságát, az adózó személyazonosságát
+        vagy hozzájárulását, megbízható időpontot, sem azt, hogy a kulcs egy megnevezett
+        személyé. A Cadrumo jelentésellenőrzése ellenőrzi ezt a fájlt; aki megkapja,
+        más csatornán elkérheti tőled a nyilvános kulcsodat, hogy meggyőződjön róla,
+        hogy az aláírás a tiéd.'
+      sources_heading: Mire épül a számítás
+      sources_invoices: 'A számlák, amelyekre épül:'
+      sources_invoices_missing: 'A számítás által olvasott, de a katalógusodban már
+        nem szereplő számlák: {count}.'
+      sources_movements: 'A nyilvántartásaid tételei, amelyekre épül:'
+      sources_no_ledger: 'Ez a számítás nem a nyilvántartásaid tételeire épül: ezekből
+        a számlákból készült.'
+      sources_none: Ez a számítás nem épül sem a nyilvántartásaid tételeire, sem számlákra.
       state_borrador: Tervezet
       state_descartado: Elvetett
       state_presentado: Benyújtottként rögzítve
       state_presentado_supersedido: Benyújtottként rögzítve, majd felváltva
       state_verificado_completo: Teljeskörűen ellenőrzött
-      subtitle: '{year}. adóév · {period} időszak · A nyomtatványdefiníciók változata:
-        {registry_revision}'
-      title: Számítási összesítő · Modelo {modelo}
-      trace_authority_generation: A szabályrendszer generációja
-      trace_calculation_revision: Számítási változat
-      trace_csv_sha256: A beágyazott CSV SHA-256 értéke
-      trace_filing_record: Benyújtási nyilvántartás
-      trace_heading: Technikai részletek
-      trace_ledger_snapshot: A nyilvántartás pillanatképének ujjlenyomata
-      trace_none: nincs
-      trace_registry_snapshot: Nyomtatványdefiníciók (nyomtatvány · változat · év
-        · időszak)
-      trace_report_sha256: A jelentés SHA-256 értéke (beágyazott JSON)
-      trace_signing_key: Az aláírókulcs ujjlenyomata (SHA-256)
-      trace_software_identity: Szoftverazonosító besorolása
-      trace_verification_report: Ellenőrzési jelentés
-      trace_work_unit: Bevallás
+      title: Számítási összesítő · {modelo}
       value_absent: nincs adat
       value_false: Nem
       value_not_applicable: n/a · nem alkalmazandó
@@ -3049,6 +3082,10 @@ application:
         többször szerepel, vagy nem egyezik a bevallás modelljével, időszakával és
         adózójával. Te döntöd el, melyik nyilvántartás téves: ellenőrizd a rögzített
         beadást és a hozzá tartozó bizonylatot.'
+      export_archive_generic: Az exportarchívum összeállítása közben hiba történt.
+      export_archive_revision_state: 'A(z) %{calculation_revision_id} számítási revízió
+        állapota %{state}, ezért nem kerülhet exportarchívumba; elfogadott állapotok:
+        %{eligible_states}.'
       export_cross_bucket_refused: A megcímzett revízió nem az aktív profil bucketjéhez
         tartozik. Exportálás előtt váltson profilt.
       export_draft_approval_failed: Nem sikerült jóváhagyni a(z) %{calculation_revision_id}
@@ -3444,8 +3481,8 @@ application:
         a profilodba.'
       m840_fact_units: 'Modelo %{modelo}: a(z) %{profile_path} profiladat legfeljebb
         %{digits} számjegyű egész számként jelenik meg; javítsd a profilodban.'
-      novel_source_kind_rejected: 'Ismeretlen számítási forrástípus(ok) %{novel_source_kinds}
-        a(z) %{revision_id} változatban: a nyomtatványdefiníciók olyan értékforrást
+      novel_source_kind_rejected: 'Ismeretlen számítási forrástípusok a(z) %{revision_id}
+        változatban: %{novel_source_kinds}. A nyomtatványdefiníciók olyan értékforrást
         deklarálnak, amelyet egyetlen számítási feloldó sem kezel. Adj hozzá egy feloldót,
         vagy jelöld halasztottként a számítás előtt.'
       previous_filing_unobserved: 'A(z) %{modelo} %{period} %{filing_year} nyomtatvány
@@ -3541,6 +3578,7 @@ application:
       profile_readiness_setup_incomplete_missing: 'A profil beállítása nincs befejezve;
         fejezd be a beállítási folyamatot, mielőtt bevallásokkal dolgoznál. Hiányzó
         mezők: %{profile_requirements}.'
+      profile_signing_key_generic: A profilod aláírókulcsával hiba történt.
       readiness_registry_revision_mismatch: A Modelo %{modelo} nyomtatvány, %{filing_year}
         adóév, %{period} időszak nyomtatványdefiníciói a(z) %{resolved_revision} változatot
         alkalmazzák, nem a kért %{revision} változatot, ezért ez a feladat még nincs
@@ -3551,19 +3589,6 @@ application:
       readiness_registry_snapshot_unresolved_reason: 'A Modelo %{modelo} nyomtatvány,
         %{filing_year} adóév, %{period} időszak nyomtatványdefiníciói nem oldhatók
         fel, ezért ez a feladat még nincs készen: %{reason}'
-      recipient_decryption_failed: A címzett számára titkosított csomagot nem sikerült
-        megfejteni; a kulcs nem megfelelő, vagy a csomagot módosították.
-      recipient_encryption_invalid_key: A címzett nyilvános kulcsa nem egy érvényes
-        X25519 nyilvános kulcs.
-      recipient_registry_already_exists: A(z) %{recipient_id} címzett már regisztrálva
-        van.
-      recipient_registry_generic: A címzetti ujjlenyomatok listájában hiba történt.
-      recipient_registry_invalid_public_key: A megadott nyilvános kulcs nem egy érvényes
-        32 bájtos X25519 kulcs (%{length} bájt érkezett).
-      recipient_registry_load_failed: Nem sikerült betölteni a címzetti ujjlenyomatok
-        listáját.
-      recipient_registry_not_found: Nincs %{recipient_id} azonosítójú regisztrált
-        címzett.
       reconcile_declaration_unsupported: A bevallás PDF-jének rovatszintű egyeztetése
         még nem támogatott ennél a nyomtatványnál; egyeztess egy letöltött igazolást
         az aeat app modelo reconcile import paranccsal, vagy várj, amíg ez a nyomtatvány
@@ -3600,21 +3625,6 @@ application:
         Válassz közülük.'
       registry_revision_unreadable: A nyilvántartás nem tudja beolvasni a(z) %{modelo}
         Modelo %{revision_id} változatát. Ellenőrizd a modell számát és a változatot.
-      review_package_envelope_file_unreadable: A fájl nem olvasható, titkosított felülvizsgálati
-        csomag-boríték. Ellenőrizd, hogy azt a boríték-fájlt adtad meg, amely a csomag
-        titkosításakor keletkezett.
-      review_package_generic: Az áttekintő csomag összeállítása közben hiba történt.
-      review_package_integrity: 'A(z) %{package_path} áttekintő csomag nem felelt
-        meg az ellenőrzőösszeg-ellenőrzésnek: %{detail}.'
-      review_package_receipt_file_unreadable: A fájl nem olvasható, ellenjegyzett
-        felülvizsgálati csomag-nyugta. Ellenőrizd, hogy azt a nyugta-fájlt adtad meg,
-        amelyet a csomagra visszaküldtek.
-      review_package_revision_state: 'A(z) %{calculation_revision_id} számítási revízió
-        állapota %{state}, ezért nem csomagolható áttekintésre; elfogadott állapotok:
-        %{eligible_states}.'
-      review_package_signature_file_unreadable: A fájl nem olvasható felülvizsgálati
-        csomag-aláírásboríték. Ellenőrizd, hogy azt az aláírásfájlt adtad meg, amely
-        a csomag aláírásakor keletkezett.
       revision_pick_explicit_id_required: Az explicit revízió kiválasztásához calculation_revision_id
         szükséges.
       revision_pick_id_requires_explicit_selector: A calculation_revision_id csak
@@ -3698,6 +3708,28 @@ application:
         ablak nyitva van.'
       workflow_input_mismatch: A munkafolyamat bemeneti kérelme nem egyezik a számítási
         revízióval.
+    export_archive_summary:
+      casilla_line: 'Rovat {number} · {label}: {value}'
+      casillas_heading: A bevallás rovatai
+      casillas_none: Ez a számítás nem rögzített értéket.
+      evidence_heading: A tételek, amelyeken alapul, dátum szerint
+      evidence_none: Ez a bevallás nem a nyilvántartásod tételein alapul.
+      file_name: 00 Összefoglaló.txt
+      files_filing: '«{file}»: a bevallás fájlja az AEAT hivatalos formátumában. A
+        Cadrumo nem nyújtja be; a benyújtásról te döntesz.'
+      files_heading: Tartalom
+      filing_file_name: '{modelo} - {period} - fájl az AEAT számára'
+      invoices_heading: A számlák, amelyeken alapul, dátum szerint
+      invoices_missing: 'A katalógusodban már nem szereplő számlák: {count}'
+      manual_heading: Kézzel megadott értékek
+      manual_line: 'Rovat {number}: {value}'
+      manual_line_note: 'Rovat {number}: {value} · {note}'
+      notes: 'Megjegyzés: {notes}'
+      period: 'Időszak: {period}'
+      prepared: 'Elkészült: {date}, {time}'
+      state: 'Állapot: {state}'
+      taxpayer: 'Adózó: {name} ({tax_id})'
+      title: Exportarchívum · {modelo}
     export_disclosure:
       lead: Ez a számítás korlátokat jelez, és az export változatlanul tartalmazza
         őket. Olvasd el őket, mielőtt támaszkodsz rá.
@@ -4272,7 +4304,9 @@ application:
           ezért nincs értéke.
         m303_tipo_02_cuota_tie: A 01-03. sorban 4 %-os ügyletek és 5 %-os villamosenergia-szolgáltatások
           szerepelnek egyenlő adóval, és az útmutató ilyenkor nem mondja meg, melyik
-          kulcsot tünteti fel a 02 mező, ezért a 02 mező nyitva marad.
+          kulcsot tünteti fel a 02 mező. Add meg magad ezt a kulcsot, 4 vagy 5, a
+          02 mező egyenlő adók esetén megadott kulcsánál. Addig a 02 mező nyitva marad,
+          és a bevallás nem ellenőrizhető.
         other: Ezt a rovatot nem sikerült kiszámolni, ezért nincs értéke. Soha nem
           jelenik meg nullaként.
         unresolved_operand: Ez a rovat olyan értéket ad össze vagy olvas, amelynek
@@ -4363,34 +4397,6 @@ application:
         row_attestation: A nyilatkozatod egy sor áthozott összegéről
         value_attestation: Az összeg, amelyet egy olyan korábbi bevallásra adtál meg,
           amelyet az alkalmazás nem tárol
-    review_package_summary:
-      casilla_line: 'Rovat {number} · {label}: {value}'
-      casillas_heading: A bevallás rovatai
-      casillas_none: Ez a számítás nem rögzített értéket.
-      direction_incoming: Bevétel
-      direction_internal_transfer: Átvezetés a saját számláid között
-      direction_outgoing: Kiadás
-      evidence_heading: A tételek, amelyeken alapul, dátum szerint
-      evidence_none: Ez a bevallás nem a nyilvántartásod tételein alapul.
-      file_name: 00 Összefoglaló.txt
-      files_draft: '«{file}»: a bevallás fájlja az AEAT hivatalos formátumában. A
-        Cadrumo nem nyújtja be; a benyújtásról te döntesz.'
-      files_heading: A csomag fájljai
-      files_machine: A .json fájlokkal a Cadrumo ellenőrzi, hogy a csomag változatlanul
-        érkezett meg; nem kell megnyitnod őket.
-      invoice: 'Számla: {number}'
-      invoice_missing: a hozzá kapcsolt számla már nincs a katalógusodban
-      invoices_heading: A számlák, amelyeken alapul, dátum szerint
-      invoices_missing: 'A katalógusodban már nem szereplő számlák: {count}'
-      manual_heading: Kézzel megadott értékek
-      manual_line: 'Rovat {number}: {value}'
-      manual_line_note: 'Rovat {number}: {value} · {note}'
-      notes: 'Megjegyzés: {notes}'
-      period: 'Időszak: {period}'
-      prepared: 'Elkészült: {date}, {time}'
-      state: 'Állapot: {state}'
-      taxpayer: 'Adózó: {name} ({tax_id})'
-      title: Ellenőrző csomag · {modelo}
     taxation_comparison_words:
       below_materiality: A két eredmény {difference} összeggel tér el, ami kevesebb,
         mint {threshold}, ezért bármelyik adózási mód megfelelő.
@@ -4893,6 +4899,10 @@ application:
         communication_caption: Adatlap · az adatokat a forráslapokon módosíthatod
         communication_guide: Módosítsd az adatokat az %{inputs_tab} lapon. A Modelo
           az adatközlést mutatja; adóelőleget nem számít.
+        layout_note_generated: Ez a lap a bevallási mezőket a hivatalos nyomtatvány
+          sorrendjében mutatja, a nyomtatott megjelenés nélkül. Munkadokumentum; a
+          bevallás benyújtására nem használható.
+        layout_note_reviewed: Munkadokumentum; a bevallás benyújtására nem használható.
         reported_data_caption: Bevallott adatok · szerkeszd a bemeneteket a forráslapokon
       human:
         constraint:
@@ -4969,7 +4979,7 @@ application:
           aeat_confirmation_descartada: Az AEAT-visszaigazolás előtt elvetve
           aeat_confirmation_discrepante: Eltér az AEAT-bizonyítéktól
           aeat_confirmation_pendiente: 'Függőben: nincs megfigyelt AEAT-elfogadás'
-          amount: Összeg (numerikus megjelenítés)
+          amount: Összeg
           attribution_notice: Csak a rögzített hozzárendelés köti a forrásokat a mentett
             eredményekhez. A sorok közelsége nem igazol hozzájárulást.
           availability: Bizonyítékválasztás és elérhetőség
@@ -4999,7 +5009,7 @@ application:
           direction: Rögzített pénzmozgási irány
           document: Dokumentum
           documents: Csatolt dokumentumok
-          eur_value: EUR-érték (numerikus megjelenítés)
+          eur_value: Összeg euróban
           evidence: Bizonyítékjegyzék
           evidence_count: Bizonyítékjegyzék tételeinek száma
           evidence_excluded: Kizárva a fájlválasztásból
@@ -5007,10 +5017,6 @@ application:
           evidence_missing: Hiányzó korábbi fájl
           evidence_scope: A bizonyítékok köre
           evidence_unavailable: Nem elérhető korábbi fájl
-          exact_decimal_notice: A numerikus cellák megjelenítési értékek. A pontos
-            tizedes szöveg megőrzi a mentett értéket és tizedeshelyeit; itt nem történik
-            kerekítés vagy újraszámítás.
-          exact_value: Pontos tizedes érték (szöveg)
           exported_at: Az exportálás időpontja
           external_notes_notice: Ide írd az észrevételeidet és a forgatókönyveidet.
             A Cadrumo soha nem importálja a módosításaidat. A mentett helyi adatok
@@ -5041,7 +5047,7 @@ application:
             fájlokhoz külön csomag szükséges. A hiányzó korábbi fájlok továbbra is
             hiányoznak.
           irpf_category: Rögzített IRPF-kategória
-          iva_amount: IVA-összeg (numerikus megjelenítés)
+          iva_amount: IVA-összeg
           iva_category: Rögzített IVA-kategória
           iva_rate: Rögzített IVA-kulcs
           ledger: Rögzített főkönyv
@@ -5063,12 +5069,11 @@ application:
           not_captured_notice: A nincs rögzítve azt jelenti, hogy a kiválasztott pillanatképben
             nincs érték az adott adathoz. Ez nem jelent nullát vagy alkalmazhatatlanságot.
           not_ledger_source: A forrás nem főkönyvi sor
-          numeric_notice: Numerikus megjelenítés
           overview: Az áttekintés összefoglalója
           overview_hint: A Guía lap összefoglalja ezt az áttekintést.
           period: Év és időszak
           recargo_amount: Recargo de equivalencia összege
-          reference: Mentett adatok hivatkozása / cellakoordináta
+          reference: Bevallási mező, tétel vagy dokumentum
           result_count: Mentett eredmények száma
           results: Mentett eredmények
           review: Áttekintési jegyzeteid
@@ -5080,7 +5085,6 @@ application:
           scenario: A forgatókönyved
           scope: A kiválasztás köre
           size_kb: Méret (KB)
-          source_kind: Forrástípus
           source_kind_adjustment: Korrekció
           source_kind_invoice: Számla
           source_kind_ledger_row: Főkönyvi sor
@@ -5090,9 +5094,8 @@ application:
           status_incomplete: Hiányos
           status_provisional: Előzetes
           status_verified: Ellenőrzött helyi adatok
-          taxable_base: Adóalap (numerikus megjelenítés)
+          taxable_base: Adóalap
           unattributed: Nincs rögzített számítási hozzárendelés
-          value: Mentett érték / numerikus megjelenítés
           value_date: Értéknap
           'yes': Igen
       translator:
@@ -5305,8 +5308,11 @@ application:
     next_step:
       correct_profile_field: 'Javítsd: %{field}'
     notices:
-      censo_divergences_open: '{count} profil- vagy tanúsítványadat továbbra is eltér
-        a Certificado de Situación Censal tanúsítványtól és megoldatlan: {axes}.'
+      censo_divergences_open:
+        one: '{count} profil- vagy tanúsítványadat továbbra is eltér a Certificado
+          de Situación Censal tanúsítványtól és megoldatlan: {axes}.'
+        other: '{count} profil- vagy tanúsítványadat továbbra is eltér a Certificado
+          de Situación Censal tanúsítványtól és megoldatlan: {axes}.'
       entity_type_unstated: 'Add meg ezt az adatot: {field}, hogy lásd a rád vonatkozó
         részeket. Addig nem jelennek meg azok a részek, amelyek csak egyféle adózóra
         vonatkoznak.'

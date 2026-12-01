@@ -404,7 +404,7 @@ MODELO_WORK_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.application.modelo.calculation_summary_presentation.CalculationSummaryChromeUnavailableError",
+        "cadrumo.application.modelo.calculation_report.CalculationSummaryChromeUnavailableError",
         ErrorCode(
             code="REFUSED_CALCULATION_SUMMARY_CHROME_UNAVAILABLE",
             category=ErrorCategory.REFUSED,

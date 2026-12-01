@@ -14,6 +14,18 @@
         "path": []
       }
     },
+    "export.google-review": {
+      "bucket_field": false,
+      "file_fields": {},
+      "financial": false,
+      "may_write": true,
+      "profile_field": true,
+      "review": true,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
     "modelo.036.query": {
       "bucket_field": false,
       "file_fields": {},
@@ -65,20 +77,6 @@
     "modelo.aggregate.capture_received_invoice_retencion": {
       "bucket_field": false,
       "file_fields": {},
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.audit.export": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one"
-      },
       "financial": false,
       "may_write": true,
       "profile_field": true,
@@ -249,6 +247,22 @@
       "financial": false,
       "may_write": true,
       "profile_field": false,
+      "review": false,
+      "subject": {
+        "kind": "stored_work_unit",
+        "path": [
+          "calculation_revision_id"
+        ]
+      }
+    },
+    "modelo.export_archive.build": {
+      "bucket_field": false,
+      "file_fields": {
+        "output_path": "one"
+      },
+      "financial": false,
+      "may_write": true,
+      "profile_field": true,
       "review": false,
       "subject": {
         "kind": "stored_work_unit",
@@ -558,113 +572,6 @@
       "file_fields": {},
       "financial": false,
       "may_write": false,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.build": {
-      "bucket_field": false,
-      "file_fields": {
-        "output_path": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "stored_work_unit",
-        "path": [
-          "calculation_revision_id"
-        ]
-      }
-    },
-    "modelo.review_package.counter_sign": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "package": "one",
-        "signature": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.decrypt": {
-      "bucket_field": false,
-      "file_fields": {
-        "envelope_path": "one",
-        "output": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.encrypt_feedback": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "receipt": "optional"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.encrypt_for_recipient": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "package": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.import_feedback": {
-      "bucket_field": false,
-      "file_fields": {
-        "envelope_path": "one",
-        "package": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.review_package.sign": {
-      "bucket_field": false,
-      "file_fields": {
-        "output": "one",
-        "package": "one"
-      },
-      "financial": false,
-      "may_write": true,
       "profile_field": true,
       "review": false,
       "subject": {

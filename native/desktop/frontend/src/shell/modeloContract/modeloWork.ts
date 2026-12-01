@@ -620,6 +620,14 @@ export type ModeloFormElectionState =
   "available" | "not_applicable" | "unavailable";
 
 /**
+ * The export archive, in the filer's words, and whether it can be built now.
+ */
+export type ModeloFormExportArchiveOffer = {
+  words: string;
+  availability: ModeloFormAvailability;
+};
+
+/**
  * Why the file for the AEAT, and recording the filing, are withheld, with what
  * the reason counts.
  */
@@ -763,15 +771,6 @@ export type ModeloFormResultView = {
   brief_text: string;
   help: string[];
   out_of_date_words: string | null;
-};
-
-/**
- * The package for the filer's accountant, in the filer's words, and whether it
- * can be built now.
- */
-export type ModeloFormReviewPackageOffer = {
-  words: string;
-  availability: ModeloFormAvailability;
 };
 
 /**
@@ -1293,7 +1292,7 @@ export type PublicModeloFormElectionQuestion = {
 export type PublicModeloFormExportOffer = {
   artefacts: ModeloFormArtefactOption[];
   record: ModeloFormAvailability;
-  review_package: ModeloFormReviewPackageOffer;
+  export_archive: ModeloFormExportArchiveOffer;
   asks_elections: boolean;
   elections: PublicModeloFormElectionQuestion[];
   file_format: ExportLayoutFormat | null;

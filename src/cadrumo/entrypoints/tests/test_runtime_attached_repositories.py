@@ -15,7 +15,6 @@ from cadrumo.adapters.persistence.profile.calculation_observations import (
     IvaWalletDecisionRepository,
 )
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
-from cadrumo.adapters.persistence.profile.review_package_recipient_registry import RecipientFingerprintRegistryAdapter
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -40,7 +39,6 @@ from ...adapters.persistence.profile.modelos_calculation import CalculationRevis
 from ...adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from ...adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
-from ...adapters.persistence.profile.recipient_replay_guard import RecipientReplayGuardRepository
 from ...adapters.persistence.profile.submission import SubmissionRepository
 from ...adapters.persistence.profile.tests.wallet_history import load_decision_history
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -195,13 +193,6 @@ _RUNTIME_DEFAULT_REFUSAL_CASES: tuple[tuple[str, Callable[[], object]], ...] = (
     ("llm_usage_load", lambda: UsageRecorder(root_dir=Path("runtime-usage")).load_records()),
     ("llm_run_telemetry", lambda: LLMRunRecorder(root_dir=Path("runtime-run-record")).load_records()),
     ("llm_consent_ledger", lambda: EvidenceConsentLedger().load_entries()),
-    (
-        "review_recipient_registry",
-        lambda: RecipientFingerprintRegistryAdapter(
-            repository=secure_object_repository_for_active_bucket_or_default_route(),
-        ).load(),
-    ),
-    ("review_recipient_replay_guard", lambda: RecipientReplayGuardRepository().load()),
     (
         "sede_artefact",
         lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_artefact(

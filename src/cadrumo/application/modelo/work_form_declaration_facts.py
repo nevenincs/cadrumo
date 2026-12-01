@@ -35,6 +35,7 @@ from ...domain.iva.refund_eligibility import RefundEligibility
 from ...domain.modelos.calculation_revision_sources import CALCULATION_SOURCE_ISSUE_MESSAGE_LIMIT, CalculationNoteFact
 from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from ..operator_actions.projection import PreconditionVerdictSnapshot
+from .finding_message_text import FindingFactKind, fact_text
 from .work_form_findings import ModeloFormAttention
 
 
@@ -163,13 +164,15 @@ def year_projection(
     direction = snapshot.revision_projection_direction
     authored = snapshot.edition_filing_year
     reachable = snapshot.effective_authority_grade
+    # The operator reads the period in words ("anual"), never the registry's code ("0A").
+    period_text = fact_text(FindingFactKind.PERIOD, period, language, box_words={}) or period
     words: str | None = None
     if direction is not TemporalProjectionDirection.AUTHORED:
         words = tr(
             _PROJECTED_YEAR_LOCALE_KEY,
             modelo=modelo,
             filing_year=snapshot.filing_year,
-            period=period,
+            period=period_text,
             authored_filing_year=authored,
             locale=language.value,
         )
@@ -178,7 +181,7 @@ def year_projection(
             _GRADE_INSUFFICIENT_LOCALE_KEY,
             modelo=modelo,
             filing_year=snapshot.filing_year,
-            period=period,
+            period=period_text,
             locale=language.value,
         )
     return ModeloFormYearProjection(

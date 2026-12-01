@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  AeatSyncBringArea,
+  AeatSyncOutcome,
+  AeatSyncScope,
+} from "./aeatSyncContract";
 
 /** The areas of a person's AEAT data the window shows, by the name the host
  * serves them under. */
@@ -7,7 +12,7 @@ export type AeatSyncAreaId =
   | "filed"
   | "expedientes"
   | "notifications"
-  | "vat"
+  | "iva"
   | "borrador"
   | "identity";
 
@@ -17,7 +22,7 @@ export const AEAT_SYNC_AREAS: readonly AeatSyncAreaId[] = [
   "filed",
   "expedientes",
   "notifications",
-  "vat",
+  "iva",
   "borrador",
   "identity",
 ];
@@ -30,17 +35,6 @@ export type AeatSyncState =
   | "possibly_stale"
   | "unavailable"
   | "capture_refused";
-
-/** How the last try at an area ended. `not_available` is a read the
- * backend served as not offered now, so nothing was asked of AEAT;
- * `partial` kept something while another part of the read failed. */
-export type AeatSyncOutcome =
-  | "brought"
-  | "partial"
-  | "nothing_found"
-  | "failed"
-  | "not_available"
-  | "unknown";
 
 /** A number the host serves beside an area. */
 export type AeatSyncCountKind =
@@ -74,10 +68,6 @@ export type AeatSyncStatus = {
   borrador_page: string | null;
 };
 
-/** The areas an update reads from AEAT; Borrador 100 is only imported from a
- * file, and the host refuses it in a start. */
-export type AeatSyncBringArea = Exclude<AeatSyncAreaId, "borrador">;
-
 /** What the window asks the host to bring: the areas the person chose for
  * an update from AEAT, or one area for its own update. Without `filed` the
  * filed declarations read every year and modelo AEAT lists; with it, only
@@ -85,17 +75,6 @@ export type AeatSyncBringArea = Exclude<AeatSyncAreaId, "borrador">;
 export type AeatSyncStart = {
   areas: AeatSyncBringArea[];
   filed?: { years: string[]; forms: string[] };
-};
-
-/** What the person may choose before an update, as the host serves it: the
- * areas an update reads, and the years and modelos of filed declarations,
- * each under a key the host minted. The window computes none of them. */
-export type AeatSyncScope = {
-  areas: AeatSyncBringArea[];
-  filed: {
-    years: { key: string; year: number }[];
-    forms: { key: string; form: string }[];
-  };
 };
 
 export type AeatSyncPort = {
@@ -110,7 +89,7 @@ export type AeatSyncPort = {
   start(profile: string, request: AeatSyncStart): Promise<void>;
   /** What the person may choose before an update; it reaches no network. */
   scope(profile: string): Promise<AeatSyncScope>;
-  /** Asks the host to bring the whole filed history, the VAT balance and
+  /** Asks the host to bring the whole filed history, the IVA balance and
    * the notifications in one step, which cannot be stopped once started.
    * Refused while an update goes on. */
   startWholeHistory(profile: string): Promise<void>;

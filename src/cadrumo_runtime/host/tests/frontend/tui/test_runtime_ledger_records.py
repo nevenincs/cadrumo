@@ -78,6 +78,7 @@ from cadrumo.entrypoints.tui.ledger.tests.invoices_fixtures import (
 )
 from cadrumo.entrypoints.tui.ledger.tests.workspace_fixtures import (
     LEDGER_SUGGESTED_INVOICE,
+    ledger_period_options,
     ledger_reconciled_projection,
     ledger_review_action,
 )
@@ -656,6 +657,7 @@ async def test_the_reconciliation_area_links_a_suggestion_through_the_runtime_su
         ledger_reconciled_projection(),
         LedgerWorkspaceInjection(
             review_action=ledger_review_action(),
+            link_options_door=ledger_period_options(),
             link_action=ActionReference(action_id=lookup_action("operator.ledger.link").action_id),
             link_submitter=compose_runtime_ledger_link_submitter(client_of(boundary), profile_label=PROFILE_LABEL),
         ),

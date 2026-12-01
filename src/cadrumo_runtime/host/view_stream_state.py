@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from threading import Lock
+from threading import Event, Lock
 from uuid import UUID
 
 from cadrumo.application.operations.models import OperationId
@@ -65,6 +65,8 @@ class ViewWindowLeg:
     """Frames written to the window; a writer holding the lock that stops adding to it has stalled."""
     mid_image: bool = False
     """Whether the window has an announced image whose chunks have not all been written."""
+    closed: Event = field(default_factory=Event)
+    """Set once the leg's unbinding has told the window why, where it does, and closed it."""
 
 
 @dataclass(slots=True)

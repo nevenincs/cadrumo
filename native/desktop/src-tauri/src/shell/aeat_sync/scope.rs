@@ -30,7 +30,7 @@ fn area(name: &str) -> Option<Area> {
         "census" => Area::Census,
         "identity_checks" => Area::Identity,
         "notifications" => Area::Notifications,
-        "iva_wallet" => Area::Vat,
+        "iva_wallet" => Area::Iva,
         "filed_declarations" => Area::Filed,
         "expedientes" => Area::Expedientes,
         _ => return None,
@@ -80,23 +80,40 @@ pub(crate) fn served(status: &Value) -> Option<Served> {
 
 /// One year a person may choose, under its key.
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncYearChoice")
+)]
 pub(crate) struct YearChoice {
     pub(crate) key: String,
     pub(crate) year: u16,
 }
 /// One form a person may choose, under its key.
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncFormChoice")
+)]
 pub(crate) struct FormChoice {
     pub(crate) key: String,
     pub(crate) form: String,
 }
+/// The years and modelos of filed declarations a person may choose.
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncFiledScope")
+)]
 pub(crate) struct FiledScope {
     pub(crate) years: Vec<YearChoice>,
     pub(crate) forms: Vec<FormChoice>,
 }
 /// What the window is served to choose from, in the order served.
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AeatSyncScope"))]
 pub struct Scope {
     pub(crate) areas: Vec<Area>,
     pub(crate) filed: FiledScope,

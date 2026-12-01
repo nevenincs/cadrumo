@@ -39,9 +39,9 @@ from .registers_input import (
     blank_to_none,
     decimal_text,
     parse_public_decimal,
-    parse_whole_number,
     request_summary,
     require_text,
+    require_year,
 )
 from .registers_presentation import (
     LedgerRegisterScreen,
@@ -51,8 +51,10 @@ from .registers_presentation import (
     RegisterRow,
     labelled_input,
     labelled_select,
+    labelled_year,
     show_fields,
 )
+from .served_periods import ServedYearSelect, served_options
 from .tools import LedgerToolV1
 from .workspace_screen import LedgerWorkspaceScreen
 
@@ -299,7 +301,16 @@ class LedgerProrrataRegisterScreen(LedgerRegisterScreen):
         yield from labelled_select(
             _FIELD_LOCALE_KEYS["action"], "prorrata-action", self.choice_options()["prorrata-action"]
         )
-        yield from labelled_input(_FIELD_LOCALE_KEYS["ejercicio"], "prorrata-ejercicio")
+        yield from labelled_year(
+            _FIELD_LOCALE_KEYS["ejercicio"],
+            ServedYearSelect(
+                served_options(self.controller),
+                prompt_key="tui.ledger.entry_tools.field.year",
+                refused=self.say_refusal,
+                profile_id=self.door.profile_id,
+                id="prorrata-ejercicio",
+            ),
+        )
         yield from labelled_input(_FIELD_LOCALE_KEYS["sector_id"], "prorrata-sector")
         yield from labelled_input(_FIELD_LOCALE_KEYS["letra"], "prorrata-letra")
         yield from labelled_input(_FIELD_LOCALE_KEYS["member_activity_codes"], "prorrata-activities")
@@ -342,7 +353,7 @@ class LedgerProrrataRegisterScreen(LedgerRegisterScreen):
             self._choose_sector(key)
             return
         entry = next(item for item in self.entries if prorrata_entry_key(item.ejercicio, item.sector_id) == key)
-        self.set_input("#prorrata-ejercicio", str(entry.ejercicio))
+        self.query_one("#prorrata-ejercicio", ServedYearSelect).choose(entry.ejercicio)
         self.set_input("#prorrata-sector", entry.sector_id or "")
         percentage = entry.provisional_percentage
         self.set_input("#prorrata-percentage", "" if percentage is None else percentage.decimal)
@@ -370,8 +381,9 @@ class LedgerProrrataRegisterScreen(LedgerRegisterScreen):
                 letra=require_text(self.input_value("#prorrata-letra"), field_key=_FIELD_LOCALE_KEYS["letra"]),
                 member_activity_codes=codes,
             )
-        ejercicio = parse_whole_number(
-            self.input_value("#prorrata-ejercicio"), field_key=_FIELD_LOCALE_KEYS["ejercicio"]
+        ejercicio = require_year(
+            self.query_one("#prorrata-ejercicio", ServedYearSelect).chosen_year(),
+            field_key=_FIELD_LOCALE_KEYS["ejercicio"],
         )
         if action == "seed":
             return ProrrataSeedRequest(profile_id=profile_id, ejercicio=ejercicio)

@@ -9,6 +9,7 @@ from io import BytesIO, StringIO
 
 import pytest
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.export.tabular import ExportSerializationFormat
@@ -20,6 +21,8 @@ from cadrumo.application.ledger.models import (
     ManualLedgerTransactionCommand,
 )
 from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.domain.currency.models import EurRateLookup, EurRateLookupStatus
+from cadrumo.domain.currency.service import CurrencyNormalizationService
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -34,16 +37,34 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _NBSP = "\u00a0"
 
 
+class _HalfEuroRate:
+    """A synthetic reference rate: one unit of any currency is half a euro."""
+
+    rate_source_id = "synthetic-reference"
+
+    def lookup_eur_rate(self, currency: str, rate_date: date) -> EurRateLookup:
+        del currency
+        return EurRateLookup(
+            status=EurRateLookupStatus.FOUND,
+            rate_date=rate_date,
+            source=self.rate_source_id,
+            rate=Decimal("0.5"),
+            observation_date=rate_date,
+        )
+
+
 def _export(
     secure_objects: SecureObjectRepository,
     *,
     export_format: ExportSerializationFormat = ExportSerializationFormat.CSV,
     language: OutputLanguage = OutputLanguage.ES,
     include_inactive: bool = False,
+    with_foreign_row: bool = False,
 ) -> tuple[LedgerExportResult, str, str]:
     """Store a linked purchase, a sale and a fee naming no counterparty, then export them.
 
-    Returns the result and the purchase's and the sale's ids.
+    ``with_foreign_row`` adds a 100 USD subscription after the fee, converted at
+    half a euro per dollar. Returns the result and the purchase's and the sale's ids.
     """
     transaction_repository, event_repository = repositories(secure_objects)
     day = latest_period_end() - timedelta(days=40)
@@ -103,6 +124,22 @@ def _export(
             ports=ports,
             occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
         )
+        if with_foreign_row:
+            create_manual_transaction(
+                ManualLedgerTransactionCommand(
+                    bucket_id=BUCKET_ID,
+                    booked_date=day + timedelta(days=3),
+                    amount=Decimal("100"),
+                    currency="USD",
+                    direction=TransactionDirection.OUTGOING,
+                    description="suscripción software",
+                    business_classification=BusinessClassification.BUSINESS,
+                    idempotency_key="readable-foreign",
+                ),
+                ports=ports,
+                occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
+                currency_normalizer=CurrencyNormalizationService(rate_provider=_HalfEuroRate()),
+            )
         result = export_ledger_transactions(
             LedgerExportCommand(
                 bucket_id=BUCKET_ID,
@@ -118,7 +155,7 @@ def _export(
 
 
 def _csv_rows(result: LedgerExportResult) -> list[dict[str, str]]:
-    return list(csv.DictReader(StringIO(result.payload.decode("utf-8"))))
+    return list(csv.DictReader(StringIO(result.payload.decode("utf-8-sig")), delimiter=";"))
 
 
 def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
@@ -132,10 +169,10 @@ def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
         "Contraparte",
         "NIF",
         "País de la contraparte",
+        "Jurisdicción de origen",
         "Sentido",
         "Importe",
         "Moneda",
-        "Valor en EUR",
         "Clasificación",
         "Categoría",
         "Categoría de IRPF",
@@ -160,7 +197,6 @@ def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
     assert purchase["Categoría"] == "Gastos bancarios"
     assert purchase["Categoría de IVA"] == "Tipo general"
     assert purchase["Moneda"] == "EUR"
-    assert purchase["Valor en EUR"] == ""
 
 
 def test_the_export_names_the_linked_invoice_by_number_with_its_counterparty_and_nif(
@@ -178,17 +214,32 @@ def test_the_export_names_the_linked_invoice_by_number_with_its_counterparty_and
     assert sale["Contraparte"] == "Cliente Sintético SL"
 
 
-def test_the_export_says_when_a_movement_names_no_counterparty(secure_objects: SecureObjectRepository) -> None:
+def test_a_value_the_movement_does_not_state_is_a_blank_cell(secure_objects: SecureObjectRepository) -> None:
     result, _, _ = _export(secure_objects)
 
     *_, fee = _csv_rows(result)
-    assert fee["Contraparte"] == "sin dato"
+    assert fee["Contraparte"] == ""
+    assert fee["Factura"] == ""
+    assert fee["Base imponible"] == ""
+
+
+def test_the_eur_value_column_appears_with_a_foreign_movement_and_holds_every_rows_euros(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects, with_foreign_row=True)
+
+    assert "Valor en EUR" in result.fieldnames
+    purchase, sale, fee, subscription = _csv_rows(result)
+    assert subscription["Moneda"] == "USD"
+    assert subscription["Importe"] == "100,00"
+    assert subscription["Valor en EUR"] == "50,00"
+    assert [row["Valor en EUR"] for row in (purchase, sale, fee)] == ["1.234,50", "250,00", "12,00"]
 
 
 def test_the_export_carries_no_internal_identifier(secure_objects: SecureObjectRepository) -> None:
     result, purchase, sale = _export(secure_objects)
 
-    text = result.payload.decode("utf-8")
+    text = result.payload.decode("utf-8-sig")
     for internal in (BUCKET_ID, purchase, sale, purchase_invoice().invoice_id, "aeat app ledger"):
         assert internal not in text
     assert "ACTIVE" not in text
@@ -238,12 +289,30 @@ def test_the_exported_workbook_keeps_figures_as_numbers_and_dates_as_dates(
 
     assert cell("Importe").data_type == "n"
     assert Decimal(str(cell("Importe").value)) == Decimal("1234.5")
-    assert cell("Importe").number_format == "#,##0.00"
+    assert cell("Importe").number_format == "[$-C0A]#,##0.00"
     assert Decimal(str(cell("Cuota de IVA").value)) == Decimal("214.25")
     assert cell("Fecha").is_date
+    assert cell("Fecha").number_format == "yyyy-mm-dd"
     assert cell("Fecha").value.date() == latest_period_end() - timedelta(days=40)
     assert cell("Sentido").value == "Salida"
-    assert cell("Valor en EUR").value is None
+
+
+def test_the_exported_workbook_fits_each_column_and_keeps_the_headings_in_view(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects, export_format=ExportSerializationFormat.XLSX)
+
+    sheet = load_workbook(BytesIO(result.payload)).active
+    assert sheet is not None
+    assert sheet.freeze_panes == "A2"
+    widths = {
+        heading.value: sheet.column_dimensions[get_column_letter(index)].width
+        for index, heading in enumerate(sheet[1], start=1)
+    }
+    # "comisión mantenimiento" is the longest description: 22 characters and two of margin.
+    assert widths["Descripción"] == 24
+    # "Fecha de devengo (Renta)" is a longer heading than any date under it.
+    assert widths["Fecha de devengo (Renta)"] == 26
 
 
 def test_the_exported_workbook_keeps_formula_text_as_written_behind_a_quote_prefix(

@@ -253,8 +253,9 @@ class ModeloWorkbenchScreen(
             margin: $cadrumo-space-0 $cadrumo-space-0 $cadrumo-space-0 $cadrumo-section;
             color: $foreground;
             text-style: bold;
+            /* The line arrives broken between words to the room it has; it is never cut. */
             text-wrap: nowrap;
-            text-overflow: ellipsis;
+            height: auto;
         }
         ModeloWorkbenchScreen #wb-next.-confirm {
             color: $warning;

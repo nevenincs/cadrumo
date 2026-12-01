@@ -7,7 +7,7 @@
 //! telemetry is reported without terminating or reloading the shell.
 use cadrumo_application::{
     diagnostics::{
-        Diagnostics,
+        Diagnostics, ExitPath,
         webview::{MonitorOperation, ReadFailures, WebviewFailure, WebviewIdentity},
     },
     error::application::{ApplicationError, ErrorCode, Operation, Result},
@@ -33,6 +33,7 @@ pub fn verdict(outcome: io::Result<()>) -> Result<()> {
 /// configured as required is not shown to the user.
 pub fn refuse<R: Runtime>(app: &AppHandle<R>, diagnostics: &Diagnostics, error: ApplicationError) {
     diagnostics.failure(error);
+    diagnostics.exit_by(ExitPath::WindowFailed);
     app.exit(1);
 }
 

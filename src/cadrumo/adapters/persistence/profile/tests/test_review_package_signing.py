@@ -1,9 +1,8 @@
-"""Persistence-bound proofs for the review-package signing adapter."""
+"""Persistence-bound proofs for the profile signing keypair adapter."""
 
 from __future__ import annotations
 
 import contextvars
-import functools
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,11 +15,6 @@ from cadrumo.adapters.persistence.profile.review_package_signing import (
     ReviewPackageSigningKeypairAdapter,
     build_review_package_signing_keypair_reader,
 )
-from cadrumo.adapters.persistence.profile.tests.review_package_bytes_support import (
-    build_package_path,
-    review_package_revision,
-    review_package_work_unit,
-)
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import (
     MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE,
 )
@@ -30,26 +24,15 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.application.modelo.review_package_signing import (
     ReviewPackageSigningError,
     ReviewPackageSigningKeypair,
-    sign_review_package,
-    verify_review_package_signature,
 )
 from cadrumo.core.classification.policies import SensitivityClass
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 _NOW = datetime(2026, 7, 3, 12, 0, tzinfo=UTC)
-_DRAFT_BYTES = b"FICHERO-BOE-BYTES-FOR-REVIEW-PACKAGE-SIGNING-ADAPTER-TEST"
 _OWNER_BUCKET_ID = "2e510000-0000-4000-8000-000000000001"
 _FOREIGN_BUCKET_ID = "2e510000-0000-4000-8000-000000000002"
 _CONCURRENT_BUCKET_ID = "2e510000-0000-4000-8000-000000000003"
-
-
-_build_package = functools.partial(
-    build_package_path,
-    work_unit_factory=review_package_work_unit,
-    revision_factory=review_package_revision,
-    draft_bytes=_DRAFT_BYTES,
-)
 
 
 def test_ensure_keypair_mints_then_persists_and_is_idempotent(tmp_path: Path) -> None:
@@ -254,7 +237,7 @@ def test_signing_keypair_accepts_a_whitespace_wrapped_spelling_as_the_same_bucke
     assert loaded.public_key_hex == stored.public_key_hex
 
 
-def test_concurrent_signing_keypair_mint_reuses_one_encrypted_key_and_signs_package(tmp_path: Path) -> None:
+def test_concurrent_signing_keypair_mint_reuses_one_encrypted_key(tmp_path: Path) -> None:
     """Concurrent first use returns one persisted adapter keypair."""
     worker_count = 12
     gate = threading.Barrier(worker_count)
@@ -302,17 +285,13 @@ def test_concurrent_signing_keypair_mint_reuses_one_encrypted_key_and_signs_pack
             ).scalar_one()
         assert persisted_count == 1
 
-        package_path = _build_package(tmp_path, bucket_id=_CONCURRENT_BUCKET_ID)
-        signed = sign_review_package(package_path, keypair=loaded, signed_at=_NOW)
-        assert verify_review_package_signature(package_path, signed, public_key_hex=loaded.public_key_hex) is True
 
-
-def test_counter_signer_keys_never_stored_as_plaintext(tmp_path: Path) -> None:
-    """The adapter's accountant keypair is persisted only as ciphertext."""
+def test_a_second_profile_keys_never_stored_as_plaintext(tmp_path: Path) -> None:
+    """A second profile's keypair is persisted only as ciphertext."""
     from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_two_bucket_runtime
 
     with isolated_two_bucket_runtime(tmp_path=tmp_path) as runtime, runtime.switch_to_secondary():
-        accountant_keypair = ReviewPackageSigningKeypairAdapter(
+        second_keypair = ReviewPackageSigningKeypairAdapter(
             repository=runtime.secondary.repository,
             bucket_id=runtime.secondary.bucket_id,
         ).ensure_keypair(bucket_id=runtime.secondary.bucket_id)
@@ -327,8 +306,8 @@ def test_counter_signer_keys_never_stored_as_plaintext(tmp_path: Path) -> None:
             ).one()
             ciphertext_bytes = bytes(row.payload)
 
-    assert accountant_keypair.private_key_hex.encode("utf-8") not in ciphertext_bytes
-    assert bytes.fromhex(accountant_keypair.private_key_hex) not in ciphertext_bytes
+    assert second_keypair.private_key_hex.encode("utf-8") not in ciphertext_bytes
+    assert bytes.fromhex(second_keypair.private_key_hex) not in ciphertext_bytes
 
 
 __all__: list[str] = []

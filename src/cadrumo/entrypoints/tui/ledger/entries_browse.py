@@ -65,6 +65,7 @@ from .entries_common import (
     short_id,
 )
 from .entries_doors import LedgerEntriesDoorsV1, LedgerLifecycleDoorV1
+from .served_periods import ServedPeriodPicker
 from .workspace_presentation import door_refusal_text
 from .workspace_screen import LedgerTransactionDetailRequested, LedgerWorkspaceScreen
 
@@ -109,7 +110,20 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
 
     @override
     def compose(self) -> ComposeResult:
-        yield from compose_browse(mark_label=self._mark_label, merge_label=self._merge_label)
+        yield from compose_browse(
+            mark_label=self._mark_label,
+            merge_label=self._merge_label,
+            period_picker=ServedPeriodPicker(
+                self.doors.options,
+                profile_id=self.doors.profile_id,
+                refused=self._say_refusal,
+                prefix="entries-browse",
+                classes="entries-browse-row",
+            ),
+        )
+
+    def _say_refusal(self, text: str) -> None:
+        self.query_one("#ledger-refusal", Static).update(text)
 
     def on_mount(self) -> None:
         """Show the filters the request already holds, then read its page off the loop."""
@@ -133,6 +147,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
             value = select.value
             select.set_options(options)
             select.value = value
+        await self.query_one("#entries-browse-when", ServedPeriodPicker).reword()
         self.query_one("#entries-browse-by-group", Checkbox).label = tr("tui.ledger.entry_tools.browse.by_group")
         self.query_one("#entries-browse-hide-rejected", Checkbox).label = tr(
             "tui.ledger.entry_tools.browse.hide_rejected"
@@ -152,6 +167,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         """Build the list request from the typed filters; paging starts again at the first page."""
         return form_request(
             profile_id=self.doors.profile_id,
+            period=self.query_one("#entries-browse-when", ServedPeriodPicker).chosen(),
             select=self._select,
             text=self._text,
             checkbox=lambda selector: self.query_one(selector, Checkbox).value,
@@ -161,6 +177,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         """Fill the filter controls from the request this screen opened with."""
         show_request(
             self.request,
+            choose_period=self.query_one("#entries-browse-when", ServedPeriodPicker).choose,
             select=self._select,
             input_field=lambda selector: self.query_one(selector, Input),
             checkbox=lambda selector: self.query_one(selector, Checkbox),

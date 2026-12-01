@@ -204,12 +204,12 @@ _RECORDS_THE_SESSION_LABEL: Mapping[str, _Proof] = {
         definition_id: _Proof(_ACTOR, _MODELO_WORK, _MODELO_WRITE_TEST)
         for definition_id in (
             "modelo.export",
+            "modelo.export_archive.build",
             "modelo.filing_record.import",
             "modelo.m145.export",
             "modelo.m145.mark_delivered_to_payer",
             "modelo.m145.mark_locally_completed",
             "modelo.quickfile",
-            "modelo.review_package.build",
             "modelo.work.amend",
             "modelo.work.discard",
             "modelo.work.file",
@@ -218,11 +218,6 @@ _RECORDS_THE_SESSION_LABEL: Mapping[str, _Proof] = {
     "modelo.work.wizard_attempt": _Proof(frozenset({"calculation.actor"}), _MODELO_WORK, _MODELO_WRITE_TEST),
     "modelo.work.m303_attestation": _Proof(
         _ACTOR, _MODELO_WORK, "test_the_modelo_390_attestation_is_captured_under_the_session_label_for_an_automation"
-    ),
-    "modelo.review_package.encrypt_feedback": _Proof(
-        frozenset({"submitted_by"}),
-        _MODELO_WORK,
-        "test_review_feedback_names_the_session_label_as_its_submitter_for_an_automation",
     ),
 }
 """Definitions whose request types a name, each with the test proving an automation's run stores the session label."""

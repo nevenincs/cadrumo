@@ -41,7 +41,6 @@ _LOCAL_READS: Final = (
     "auth.certificate.source.list",
     # Reads stored authentication state, although its definition permits an update.
     "auth.local-read",
-    "config.collab.recipient.list",
     "config.google.folder.view",
     "config.google.status",
     "diagnostics.read",
@@ -208,8 +207,6 @@ _LOCAL_WRITES: Final = (
     "auth.provider.configure",
     "auth.session.logout",
     "auth.session.reset",
-    "config.collab.recipient.add",
-    "config.collab.recipient.remove",
     # Sign-out deletes the stored session and contacts nothing.
     "config.google.logout",
     # Quarantine moves unreadable objects aside within the profile's own store.
@@ -306,7 +303,6 @@ _LOCAL_WRITES: Final = (
     "live.borrador.100.import",
     "modelo.036.record",
     "modelo.aggregate.capture_received_invoice_retencion",
-    "modelo.audit.export",
     # The next seven, the workbench reads and the workbench generation, declare
     # no committed effect, yet their resolver holds the commit action for
     # every submission, and a form read admits an edit baseline. Reading did
@@ -319,6 +315,7 @@ _LOCAL_WRITES: Final = (
     "modelo.work.form",
     "workbench.generation",
     "modelo.export",
+    "modelo.export_archive.build",
     "modelo.filing_record.import",
     "modelo.iva-wallet.correct",
     "modelo.iva-wallet.override",
@@ -332,13 +329,6 @@ _LOCAL_WRITES: Final = (
     "modelo.reconcile.export-xlsx",
     "modelo.reconcile.import",
     "modelo.reconcile.pull",
-    "modelo.review_package.build",
-    "modelo.review_package.counter_sign",
-    "modelo.review_package.decrypt",
-    "modelo.review_package.encrypt_feedback",
-    "modelo.review_package.encrypt_for_recipient",
-    "modelo.review_package.import_feedback",
-    "modelo.review_package.sign",
     "modelo.spreadsheet.export",
     "modelo.work.accept_disagreement",
     "modelo.work.amend",

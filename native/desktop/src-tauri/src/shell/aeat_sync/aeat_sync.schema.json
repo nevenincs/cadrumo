@@ -1,0 +1,243 @@
+{
+  "$defs": {
+    "AeatSyncBringArea": {
+      "description": "The areas a run brings, in the fixed order they run.",
+      "enum": [
+        "census",
+        "identity",
+        "notifications",
+        "iva",
+        "filed",
+        "expedientes"
+      ],
+      "type": "string"
+    },
+    "AeatSyncFiledScope": {
+      "description": "The years and modelos of filed declarations a person may choose.",
+      "properties": {
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/AeatSyncFormChoice"
+          },
+          "type": "array"
+        },
+        "years": {
+          "items": {
+            "$ref": "#/$defs/AeatSyncYearChoice"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "years",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "AeatSyncFormChoice": {
+      "description": "One form a person may choose, under its key.",
+      "properties": {
+        "form": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "form"
+      ],
+      "type": "object"
+    },
+    "AeatSyncOutcome": {
+      "description": "How an item or an area settled, as the window words it. `not_available`\nis a read the backend served as not offered now, so nothing was asked of\nAEAT; `partial` kept something while another part of the read failed.",
+      "enum": [
+        "brought",
+        "partial",
+        "nothing_found",
+        "failed",
+        "not_available",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "AeatSyncReason": {
+      "description": "Why an item did not bring anything, as the window words it.",
+      "oneOf": [
+        {
+          "enum": [
+            "session_ended",
+            "no_access",
+            "unavailable",
+            "refused",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sign_in_method",
+          "description": "The backend serves the read as not offered for the profile's sign-in\nmethod.",
+          "type": "string"
+        },
+        {
+          "const": "no_period",
+          "description": "The backend serves no declaration period for the read to target.",
+          "type": "string"
+        },
+        {
+          "const": "partly",
+          "description": "Part of what the read covers was kept and part failed.",
+          "type": "string"
+        }
+      ]
+    },
+    "AeatSyncRunPart": {
+      "description": "Which part of an area with several kinds of item an item reads, so the\nwindow can name it.",
+      "oneOf": [
+        {
+          "enum": [
+            "nif_iva",
+            "tgvi",
+            "list",
+            "document",
+            "history",
+            "wallet"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "whole_history",
+          "description": "The whole history in one step.",
+          "type": "string"
+        }
+      ]
+    },
+    "AeatSyncScope": {
+      "description": "What the window is served to choose from, in the order served.",
+      "properties": {
+        "areas": {
+          "items": {
+            "$ref": "#/$defs/AeatSyncBringArea"
+          },
+          "type": "array"
+        },
+        "filed": {
+          "$ref": "#/$defs/AeatSyncFiledScope"
+        }
+      },
+      "required": [
+        "areas",
+        "filed"
+      ],
+      "type": "object"
+    },
+    "AeatSyncYearChoice": {
+      "description": "One year a person may choose, under its key.",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "year": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "year"
+      ],
+      "type": "object"
+    },
+    "FiledRowAction": {
+      "description": "A read of AEAT the person starts for one filed declaration the status read\nserved, named as the backend offers it on the row.",
+      "oneOf": [
+        {
+          "const": "recapture",
+          "description": "The declaration read again from the AEAT register.",
+          "type": "string"
+        },
+        {
+          "const": "sources",
+          "description": "The earlier declarations its registry revision takes values from.",
+          "type": "string"
+        },
+        {
+          "const": "receipt",
+          "description": "The declaration's justificante.",
+          "type": "string"
+        }
+      ]
+    },
+    "FiledRowActionSettled": {
+      "description": "How one row action settled, as the window words it.",
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/AeatSyncOutcome"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AeatSyncReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "outcome",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "FiledRowActionState": {
+      "description": "Where one action of one row stands, as the window words it.",
+      "enum": [
+        "idle",
+        "running",
+        "brought",
+        "nothing_found",
+        "failed",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "FiledRowActionView": {
+      "description": "One action offered on a row, with where it stands.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/FiledRowAction"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AeatSyncReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/FiledRowActionState"
+        }
+      },
+      "required": [
+        "action",
+        "state",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "roots": [
+    "AeatSyncScope",
+    "FiledRowActionView",
+    "FiledRowActionSettled",
+    "AeatSyncRunPart"
+  ]
+}

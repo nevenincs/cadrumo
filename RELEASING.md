@@ -97,15 +97,23 @@ Confirm the repository configuration used by the destinations that are enabled:
 
 ## Google OAuth and desktop publisher setup
 
-These checks belong to the publisher, not to each Cadrumo user. Keep the bundled
-Desktop OAuth client metadata public. Do not replace it with a Web client, hide
-it in build secrets, or bypass repository push protection to publish it.
+These checks belong to the publisher, not to each Cadrumo user. The Desktop
+OAuth client metadata is not in the repository: `.gitignore` excludes
+`src/cadrumo/_data/google/oauth_client.json`, and never commit it. The build
+reads the client from `CADRUMO_GOOGLE_OAUTH_CLIENT_JSON`, taken from the build
+environment first and then from the checkout's `env/.env`
+(`dev/packaging/google_oauth.py`). It validates the value as a Desktop client
+and refuses to package without one. The distribution build
+(`packaging/authority/hatch_build.py`) stages the validated client in a private
+temporary directory and embeds it in the artifact as
+`cadrumo/_data/google/oauth_client.json`. A rebuild from a source distribution
+reuses the resource that distribution already carries. Do not replace the
+client with a Web client.
 
 On 2026-10-05, the publisher confirmed that the Google client is already a
-Desktop client, verified and published. Its metadata is tracked at
-`src/cadrumo/_data/google/oauth_client.json`. Console setup is complete by
-publisher confirmation; the OAuth review did not independently inspect the
-authenticated Console. No client recreation or repeat verification is pending.
+Desktop client, verified and published. Console setup is complete by publisher
+confirmation; the OAuth review did not independently inspect the authenticated
+Console. No client recreation or repeat verification is pending.
 
 When changing that Google Cloud project's configuration in future:
 
@@ -136,7 +144,7 @@ it cannot set the calling terminal's environment:
 Set-Location <repo-root>
 just registry-publish-authority-if-authority-stale
 $env:CADRUMO_AUTHORITY_ROOT = Join-Path (Get-Location) '.authority'
-uv run --no-sync aeat config google status
+uv run --no-sync cadrumo-runtime config google status
 ```
 
 Use your own checkout path in the first line. Continue only when the status
@@ -146,9 +154,9 @@ failure. The CLI connects to the runtime; it does not start it. The runtime
 must serve the same storage root from the operator's interactive desktop.
 An installed distribution carries its authority and does not need this
 checkout override. For the commands below, a checkout uses
-`uv run --no-sync aeat` in place of bare `aeat`.
+`uv run --no-sync cadrumo-runtime` in place of bare `cadrumo-runtime`.
 
-1. Run `aeat config google login`. Confirm that the system browser opens and
+1. Run `cadrumo-runtime config google login`. Confirm that the system browser opens and
    that consent requests only identity/email and files used by the app.
 2. Deny consent on one attempt and close the browser on another. Confirm no
    session is saved; an abandoned callback must expire within five minutes.
@@ -159,7 +167,7 @@ checkout override. For the commands below, a checkout uses
    [connections](https://myaccount.google.com/connections). Restart Cadrumo to
    discard its in-memory access token, then repeat an operation that requires
    Google. Confirm it refuses or requires sign-in instead of reporting success.
-5. Sign in again and run `aeat config google logout`. Confirm the local session
+5. Sign in again and run `cadrumo-runtime config google logout`. Confirm the local session
    is removed and the folder/workbook remain. Delete the synthetic files in
    Drive yourself when finished.
 

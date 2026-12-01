@@ -124,6 +124,7 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
 from .operations.runtime_profile_session import RuntimeProfileSession
+from .runtime_ledger_entry_options import RuntimeLedgerEntryOptionsTuiDoorV1
 
 _CONTRACT_SECONDS: Final = MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
 
@@ -622,6 +623,7 @@ def compose_runtime_ledger_entries_doors(client: FrontendClient, *, profile_labe
             result_type=LedgerResetOperationResult,
             correlate=_reset_matches,
         ),
+        options=RuntimeLedgerEntryOptionsTuiDoorV1(client, profile_label=profile_label),
         export=RuntimeLedgerEntryTuiDoorV1(
             session,
             definition_id=LEDGER_EXPORT_OPERATION_DEFINITION_ID,

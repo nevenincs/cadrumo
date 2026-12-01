@@ -54,9 +54,13 @@ class LedgerPeriodCoveringPayload(OutputSchema):
 
 
 class LedgerPeriodsPayload(OutputSchema):
-    """The periods of one year, the periods of the reference day, and what else was asked."""
+    """The periods of one year, the periods of the reference day, and what else was asked.
+
+    ``filing_years`` are the support envelope's years, oldest first.
+    """
 
     year: int
+    filing_years: list[int]
     annual_code: str
     periods: list[LedgerPeriodPayload]
     containing: LedgerDayPeriodsPayload

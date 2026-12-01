@@ -6,6 +6,7 @@ from uuid import UUID
 
 import pytest
 
+from .....core.external_constants import OutputLanguage
 from ....export.review_snapshot import ReviewSnapshot, ReviewSnapshotContent, ReviewSourceKind, seal_review_snapshot
 from ..records import SheetExportPlan, SheetReviewMetadata, TabName
 from ..review_workbook import build_review_workbook
@@ -20,6 +21,7 @@ def _render(snapshot: ReviewSnapshot) -> SheetExportPlan[SheetReviewMetadata]:
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=lambda key: key,
+        language=OutputLanguage.ES,
     )
 
 
@@ -98,10 +100,11 @@ def test_ledger_details_say_tokens_in_words_and_carry_no_identifiers() -> None:
     assert not plan.formula_cells
 
 
-def test_saved_decimal_text_keeps_its_exponent_beside_the_numeric_result() -> None:
+def test_a_saved_decimal_is_the_saved_number_with_no_technical_text_beside_it() -> None:
     plan = _render(review_snapshot(amount="1E+3"))
-    assert _row(plan, TabName.CALCULOS, 5)["exact_value"] == "1E+3"
-    assert _row(plan, TabName.CALCULOS, 5)["value"] == Decimal("1E+3")
+    row = _row(plan, TabName.CALCULOS, 5)
+    assert row["result_amount"] == Decimal("1E+3")
+    assert "1E+3" not in row.values()
 
 
 def test_unreferenced_ledger_contribution_does_not_claim_result_support() -> None:
@@ -138,6 +141,7 @@ def test_linked_invoice_is_named_by_number_and_counterparty_or_said_to_have_none
         publication_id=UUID(int=2),
         exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=lambda key: key,
+        language=OutputLanguage.ES,
         invoice_names={"invoice-1": "F-12 · Proveedora SL · 2026-01-10"},
     )
     assert _row(named, TabName.DETALLE, 5)["linked_invoice"] == "F-12 · Proveedora SL · 2026-01-10"
@@ -161,7 +165,7 @@ def test_non_ledger_sources_say_their_kind_and_keep_the_saved_value(kind: Review
     assert source["results"] == "casilla 29"
     assert _row(plan, TabName.CALCULOS, 5)["source_kind"] == "source_kind_" + kind.value
     assert _row(plan, TabName.DETALLE, 5)["results"] == "unattributed"
-    assert _row(plan, TabName.CALCULOS, 5)["value"] == Decimal("25.20")
+    assert _row(plan, TabName.CALCULOS, 5)["result_amount"] == Decimal("25.20")
     assert not any("captured-non-ledger" in str(cell.value) for cell in plan.value_cells)
 
 

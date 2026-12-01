@@ -91,7 +91,7 @@ async def test_rules_are_added_listed_and_applied_only_after_a_dry_run() -> None
             assert _text(screen, "#categorisation-staged") == tr(
                 "tui.ledger.categorisation.rules.stage_add",
                 pattern="papelería",
-                classification=tr("tui.ledger.categorisation.classification.business"),
+                classification=tr("desktop.ledger.classification.business"),
                 category="-",
                 priority=100,
             )

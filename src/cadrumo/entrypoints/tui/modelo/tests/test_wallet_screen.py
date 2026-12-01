@@ -32,7 +32,14 @@ from .....core.config import override_settings
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....core.iva_compensation_provenance import IvaCompensationStateProvenance
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...components.host import ScreenHostApp
+from ...ledger.served_periods import ServedYearSelect, year_choices
+from ...ledger.tests.served_period_fixtures import (
+    ServedOptionsDoor,
+    choose_served_year,
+    served_entry_options,
+)
 from ...refusal.panel import RefusalSlot
 from ...refusal.served import ServedRefusalV1, ServedWordsV1
 from ...tests.settling import settle
@@ -133,6 +140,7 @@ class FakeDoor:
     read: list[int] = field(default_factory=list)
     recorded: list[IvaWalletEntryV1] = field(default_factory=list)
     on_loop: list[str] = field(default_factory=list)
+    years: ServedOptionsDoor = field(default_factory=lambda: ServedOptionsDoor(_PROFILE))
 
     def _enter(self, name: str) -> None:
         try:
@@ -268,17 +276,19 @@ async def test_a_refused_read_shows_the_served_refusal_and_no_balance() -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_year_the_filer_types_is_the_year_read() -> None:
+async def test_the_served_year_the_filer_chooses_is_the_year_read() -> None:
     door = FakeDoor(balances=[_balance()])
     screen = _screen(door)
-    asked = _FORM.filing_year - 1
+    asked = filing_year_envelope().floor
     async with ScreenHostApp(screen).run_test(size=(120, 50)) as pilot:
         await settle(pilot)
-        screen.query_one("#wallet-as-of", Input).value = str(asked)
-        await settle(pilot)
-        screen.query_one("#wallet-reload", Button).press()
+        choice = screen.query_one("#wallet-as-of", ServedYearSelect)
+        offered = tuple(choice._options[1:])
+        await choose_served_year(pilot, choice, asked)
         await settle(pilot)
 
+    assert offered == year_choices(served_entry_options(_PROFILE, None, OutputLanguage.EN).periods)
+    assert asked != _FORM.filing_year
     assert door.read == [_FORM.filing_year, asked]
 
 

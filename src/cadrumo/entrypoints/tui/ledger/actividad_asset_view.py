@@ -43,7 +43,6 @@ _READ_BUTTON_LOCALE_KEYS = {
 _OPEN_INPUT_LOCALE_KEYS = {
     "asset-covered-from": "desktop.ledger.assets.from",
     "asset-covered-until": "desktop.ledger.assets.until",
-    "asset-filing-tax-year": "desktop.ledger.assets.year",
     "asset-filing-m130-period": "desktop.ledger.assets.quarter",
 }
 
@@ -54,8 +53,11 @@ def _open_input(input_id: str) -> Widget:
     return localized(Input(placeholder=tr(key), id=input_id), key)
 
 
-def compose_activity_asset() -> ComposeResult:
-    """Render typed JSON boundaries while keeping all arithmetic in application code."""
+def compose_activity_asset(*, filing_year: Widget) -> ComposeResult:
+    """Render typed JSON boundaries while keeping all arithmetic in application code.
+
+    ``filing_year`` is the screen's choice of the served filing years; no year is typed.
+    """
     yield localized(
         Static(tr("tui.ledger.activity_asset.title"), classes="cadrumo-banner"), "tui.ledger.activity_asset.title"
     )
@@ -121,7 +123,7 @@ def compose_activity_asset() -> ComposeResult:
         Button(tr("tui.ledger.activity_asset.forecast"), id="asset-forecast"), "tui.ledger.activity_asset.forecast"
     )
     yield localized(Button(tr("tui.ledger.activity_asset.claim"), id="asset-claim"), "tui.ledger.activity_asset.claim")
-    yield _open_input("asset-filing-tax-year")
+    yield filing_year
     yield _open_input("asset-filing-m130-period")
     yield localized(
         Button(tr("tui.ledger.activity_asset.filing"), id="asset-filing-handoff"),

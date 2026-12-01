@@ -76,6 +76,38 @@ pub enum HostStage {
     Supervision,
     Agent,
 }
+/// The way the host's process came to end, named in words on its final records.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExitPath {
+    /// The person closed the workspace window.
+    WindowClosed,
+    /// The person closed the startup window before the workspace opened.
+    StartupClosed,
+    /// The runtime's supervision stayed lost past its bound.
+    SupervisionLost,
+    /// A background task of the window panicked.
+    TaskPanicked,
+    /// The window failed in a way it cannot go on from.
+    WindowFailed,
+    /// Closing the runtime's clients or its supervision failed.
+    CloseFailed,
+    /// The operating system ended the session or shut down.
+    SessionEnding,
+    /// The console the host was attached to asked it to stop.
+    ConsoleControl,
+    /// A termination signal asked the host to stop.
+    TerminationSignal,
+    /// A close a termination signal began did not finish within its bound.
+    CloseDeadlineExpired,
+    /// The host's own run panicked.
+    Panic,
+    /// The host's run returned without failing.
+    Returned,
+    /// The host's run returned a failure.
+    Failed,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HostOutcome {
@@ -107,6 +139,9 @@ pub struct Event {
     pub outcome: Option<HostOutcome>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub host_exit_code: Option<i32>,
+    /// The way the host is ending, on its exit request and its final record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exit_path: Option<ExitPath>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<LifecycleFact>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -152,6 +187,7 @@ struct Context {
     role: Option<ProcessRole>,
     outcome: Option<HostOutcome>,
     host_exit_code: Option<i32>,
+    exit_path: Option<ExitPath>,
     lifecycle: Option<LifecycleFact>,
     webview_failure: Option<WebviewFailure>,
     helper_timing: Option<HelperTiming>,
@@ -170,6 +206,7 @@ pub struct Diagnostics {
     notifications: OnceLock<mpsc::SyncSender<()>>,
     exit_requested: std::sync::atomic::AtomicBool,
     stopped: std::sync::atomic::AtomicBool,
+    exit_path: Mutex<Option<ExitPath>>,
 }
 impl Diagnostics {
     /// Schedules a coalesced `notify` outside event recording and its locks,
@@ -271,6 +308,7 @@ impl Diagnostics {
             stage: context.stage,
             outcome: context.outcome,
             host_exit_code: context.host_exit_code,
+            exit_path: context.exit_path,
             lifecycle: context.lifecycle,
             webview_failure: context.webview_failure,
             helper_timing: context.helper_timing,
@@ -310,6 +348,7 @@ impl Diagnostics {
             role: None,
             outcome: None,
             host_exit_code: None,
+            exit_path: None,
             lifecycle: None,
             webview_failure: None,
             helper_timing: None,
@@ -459,6 +498,17 @@ impl Diagnostics {
             },
         );
     }
+    /// Names the way the host is ending. The first path named stands: what follows
+    /// it is that path's own close.
+    pub fn exit_by(&self, path: ExitPath) {
+        self.exit_path
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert(path);
+    }
+    fn named_exit(&self) -> Option<ExitPath> {
+        *self.exit_path.lock().unwrap_or_else(|e| e.into_inner())
+    }
     /// Records that the host was asked to exit, once, whichever quit path asked first.
     /// Returns whether this call recorded it.
     pub fn host_exit_requested(&self) -> bool {
@@ -468,15 +518,30 @@ impl Diagnostics {
         {
             return false;
         }
-        self.host_event(EventKind::HostExitRequested, HostStage::Shutdown);
+        self.record(
+            EventKind::HostExitRequested,
+            None,
+            None,
+            Context {
+                stage: Some(HostStage::Shutdown),
+                exit_path: self.named_exit(),
+                ..Context::default()
+            },
+        );
         true
     }
     /// Records the host's final outcome, once: the first path to reach it (a platform
-    /// exit hook or the return path) owns the recorded code.
+    /// exit hook or the return path) owns the recorded code. The record names the
+    /// path the host is ending by: the one named first, else how the run returned.
     pub fn host_stopped(&self, code: i32) {
         if self.stopped.swap(true, std::sync::atomic::Ordering::SeqCst) {
             return;
         }
+        let path = self.named_exit().unwrap_or(if code == 0 {
+            ExitPath::Returned
+        } else {
+            ExitPath::Failed
+        });
         self.record(
             EventKind::HostStopped,
             None,
@@ -484,9 +549,18 @@ impl Diagnostics {
             Context {
                 stage: Some(HostStage::Shutdown),
                 host_exit_code: Some(code),
+                exit_path: Some(path),
                 ..Context::default()
             },
         );
+    }
+    /// Records the host's final outcome by `path` and drains the log at once, for a
+    /// path the process may not return from: the platform can end it before the
+    /// host's own close finishes.
+    pub fn host_ending(&self, path: ExitPath, code: i32) {
+        self.exit_by(path);
+        self.host_stopped(code);
+        let _ = self.flush_logs(Duration::from_millis(250));
     }
     pub fn desktop_diagnostic(&self, fact: desktop::DesktopDiagnostic) {
         self.record(
@@ -644,6 +718,76 @@ mod tests {
             .lines()
             .filter(|line| line.contains("\"kind\":\"panic\""))
             .count()
+    }
+
+    fn final_records(directory: &Path) -> Vec<serde_json::Value> {
+        std::fs::read_to_string(directory.join("cadrumo-native.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|record| {
+                record["kind"] == "host_stopped" || record["kind"] == "host_exit_requested"
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_final_record_names_the_first_exit_path_and_is_written_once() {
+        let directory = tempfile::tempdir().unwrap();
+        let diagnostics = Diagnostics::default();
+        diagnostics.configure(directory.path(), 1 << 20, 1).unwrap();
+        diagnostics.exit_by(ExitPath::WindowClosed);
+        // A failure during the window's own close does not rename its path.
+        diagnostics.exit_by(ExitPath::CloseFailed);
+        assert!(diagnostics.host_exit_requested());
+        diagnostics.host_stopped(0);
+        diagnostics.host_stopped(1);
+        delivered(&diagnostics);
+        let records = final_records(directory.path());
+        assert_eq!(records.len(), 2, "{records:?}");
+        assert_eq!(records[0]["kind"], "host_exit_requested");
+        assert_eq!(records[0]["exitPath"], "window_closed");
+        assert_eq!(records[1]["kind"], "host_stopped");
+        assert_eq!(records[1]["exitPath"], "window_closed");
+        assert_eq!(records[1]["hostExitCode"], 0);
+    }
+
+    #[test]
+    fn a_run_that_returns_with_no_path_named_says_how_it_returned() {
+        for (code, words) in [(0, "returned"), (69, "failed")] {
+            let directory = tempfile::tempdir().unwrap();
+            let diagnostics = Diagnostics::default();
+            diagnostics.configure(directory.path(), 1 << 20, 1).unwrap();
+            diagnostics.host_stopped(code);
+            delivered(&diagnostics);
+            let records = final_records(directory.path());
+            assert_eq!(records.len(), 1);
+            assert_eq!(records[0]["exitPath"], words);
+            assert_eq!(records[0]["hostExitCode"], code);
+        }
+    }
+
+    #[test]
+    fn an_ending_the_process_may_not_return_from_is_on_disk_when_the_call_returns() {
+        for (path, words) in [
+            (ExitPath::SessionEnding, "session_ending"),
+            (ExitPath::ConsoleControl, "console_control"),
+            (ExitPath::CloseDeadlineExpired, "close_deadline_expired"),
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let diagnostics = Diagnostics::default();
+            diagnostics.configure(directory.path(), 1 << 20, 1).unwrap();
+            diagnostics.host_ending(path, 0);
+            // No wait for delivery: the ending itself drained the log.
+            let records = final_records(directory.path());
+            assert_eq!(records.len(), 1, "{words}");
+            assert_eq!(records[0]["kind"], "host_stopped");
+            assert_eq!(records[0]["exitPath"], words);
+            // The close that follows the ending records nothing over it.
+            diagnostics.host_stopped(1);
+            delivered(&diagnostics);
+            assert_eq!(final_records(directory.path()).len(), 1);
+        }
     }
 
     #[test]

@@ -38,7 +38,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 _PINNED_ROOTS: frozenset[str] = frozenset({"config", "app"})
 _PINNED_FAMILIES = {
     "app": frozenset({"diagnostics", "ledger", "live", "modelo", "overview", "quickfile", "review"}),
-    "config": frozenset({"collab", "google", "login", "logout", "profile", "repair", "reset", "storage"}),
+    "config": frozenset({"google", "login", "logout", "profile", "repair", "reset", "storage"}),
 }
 
 

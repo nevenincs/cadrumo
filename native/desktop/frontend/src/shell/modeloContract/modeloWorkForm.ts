@@ -25,7 +25,6 @@ import type {
   RevisionId,
   SourceRefId,
   TransactionId,
-  VerificationCompletenessStatus,
   WorkUnitId,
 } from "./modelo";
 import type {
@@ -40,10 +39,8 @@ import type {
 } from "./modeloEditWork";
 import type {
   DeadlineHolidayCoverage,
-  ModeloFormEditClosure,
   ModeloFormExportHold,
   ModeloFormFileView,
-  ModeloFormFiling,
   ModeloFormNextStep,
   ModeloFormReceipt,
   ModeloFormResultDirection,
@@ -865,7 +862,8 @@ export type OperationNextStepV1 =
   | OperationOpenIvaWalletStepV1
   | OperationOpenIvaWalletOpeningBalanceStepV1
   | OperationChooseReadingModelStepV1
-  | OperationResolveOffHostConsentStepV1;
+  | OperationResolveOffHostConsentStepV1
+  | OperationSignInGoogleStepV1;
 
 /**
  * One way to put an off-host consent refusal right, and the words that offer
@@ -943,6 +941,20 @@ export type OperationResolveOffHostConsentStepV1 = {
   kind: "resolve_off_host_consent";
   words: string;
   remedies: OperationOffHostConsentRemedyV1[];
+};
+
+/**
+ * Sign the profile in with its Google account, which also creates the Drive
+ * folder it publishes to.
+ *
+ * The refusal it accompanies is a Google publication for a profile with no
+ * Google sign-in or no Drive folder. The sign-in goes through Google's own
+ * page, so a surface that has a Google sign-in offers it; the backend serves
+ * the step and its words and nothing else.
+ */
+export type OperationSignInGoogleStepV1 = {
+  kind: "sign_in_google";
+  words: string;
 };
 
 /**
@@ -1252,57 +1264,4 @@ export type PublicModeloVerificationFinding = {
   source_refs: string[];
   disclosed_limitation?: boolean;
   below_filing_grade?: RegistryAuthorityGrade | null;
-};
-
-/**
- * Typed local-human workbench view of ModeloWorkForm.
- */
-export type PublicModeloWorkForm = {
-  modelo: string;
-  filing_year: number;
-  period: PublicPeriod;
-  registry_revision_id: string;
-  year_projection: ModeloFormYearProjection;
-  work_unit_id: string;
-  calculation_revision_id: string | null;
-  language: OutputLanguage;
-  layout_provenance: ModeloFormLayoutProvenance;
-  inspection_reason: ModeloFormInspectionReason | null;
-  seed_source: FormLayoutSeedSource | null;
-  pages: PublicModeloFormPage[];
-  outline: ModeloFormOutlineGroup[];
-  working_figures: PublicModeloFormField[];
-  unplaced: PublicModeloFormUnplacedField[];
-  answers: PublicModeloFormField[];
-  result_addresses: CasillaId[];
-  withholding_credits: ModeloFormCredit[];
-  withholding_credits_heading: string | null;
-  counts: ModeloFormCounts;
-  progress: ModeloWorkProgress;
-  operator_entries_known: boolean;
-  edit_admitted: boolean;
-  verification: VerificationCompletenessStatus | null;
-  issues: PublicModeloFormIssue[];
-  calculation_notes: ModeloFormCalculationNote[];
-  calculation_notes_held: boolean;
-  source_groups: ModeloFormSourceGroup[];
-  result: PublicModeloFormResult | null;
-  deadline: ModeloFormDeadline | null;
-  aeat_data: ModeloFormAeatData | null;
-  projectable: boolean;
-  asks_imputation_election: boolean;
-  compares_taxation: boolean;
-  compares_borrador: boolean;
-  offers_iva_wallet: boolean;
-  verification_out_of_date: boolean;
-  calculation_sources_arrived?: boolean;
-  filing: ModeloFormFiling | null;
-  last_export: ModeloFormExport | null;
-  edit_closure: ModeloFormEditClosure | null;
-  carry_attestations: ModeloFormCarryAttestation[];
-  prior_value_attestations?: PublicModeloFormPriorValueAttestation[];
-  modelo_title: string | null;
-  modelo_name: string | null;
-  modelo_number: string | null;
-  period_words: string | null;
 };

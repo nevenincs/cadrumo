@@ -166,6 +166,7 @@ fn rotation_bounds_files_and_capture_reports_discarded_bytes() {
             role: None,
             outcome: None,
             host_exit_code: None,
+            exit_path: None,
             lifecycle: None,
             webview_failure: None,
             desktop_diagnostic: None,

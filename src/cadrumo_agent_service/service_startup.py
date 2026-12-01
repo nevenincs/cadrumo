@@ -418,7 +418,7 @@ class AgentServiceStartup(AgentServiceAdministration):
             self._controller = None
             return {"event": "refused", "code": "service_stopping"}
         finished = monotonic()
-        _LOGGER.info(
+        _LOGGER.debug(
             "agent start timing owner_seconds=%.3f stores_seconds=%.3f launch_to_ready_seconds=%.3f total_seconds=%.3f",
             owned - started,
             prepared - owned,

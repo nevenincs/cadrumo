@@ -106,8 +106,6 @@ def _sample_text() -> str:
     for language in OutputLanguage:
         presentation = build_calculation_summary_presentation(
             synthetic_report(language),
-            csv_sha256="0" * 64,
-            signing_key_fingerprint="f" * 64,
             brand="CADRUMO",
         )
         characters.update(presentation.model_dump_json())

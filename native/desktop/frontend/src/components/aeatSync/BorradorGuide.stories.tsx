@@ -9,10 +9,10 @@ import {
   SERVED_BORRADOR_IMPORT_YEARS,
   SERVED_RENTA_PAGE,
 } from "@/dev/servedBorradorGuide";
-import type { BorradorGuidePort } from "../../shell/borradorGuide";
 import { useStrings } from "../../shell/strings";
 import { BorradorComparison } from "../modelo/workspace/BorradorComparison";
 import { BorradorGuide } from "./BorradorGuide";
+import type { BorradorGuidePort } from "../../shell/borradorGuideContract";
 
 // The guided way to the Renta draft: open the official Renta page in the
 // person's own browser, then import the PDF they saved. The port is

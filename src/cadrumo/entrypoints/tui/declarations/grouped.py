@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import ClassVar, override
 
+from rich.cells import cell_len
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
@@ -26,9 +27,10 @@ from ....core.errors.hierarchy import CadrumoError
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import output_language, tr
 from ....core.time.clock import today_madrid
+from ..components.cell_text import longest_word
 from ..components.dialogs import ConfirmScreen
 from ..components.language import localized
-from ..components.theme import tokenised
+from ..components.theme import CADRUMO_CSS_TOKENS, tokenised
 from ..components.widgets import ContentDataTable, ContentScroll
 from .controller import (
     NEW_DECLARATION_FOCUS_KEY,
@@ -55,6 +57,8 @@ from .portfolio_rows import visible_portfolio_rows
 
 _FILTERS = ("all", "attention", "this_year", "recorded", "not_started")
 _SORTS = ("deadline", "modelo", "result", "state")
+_BUTTON_FRAME = 2 * int(CADRUMO_CSS_TOKENS["cadrumo-control-pad-x"]) + 2
+"""The cells a button spends on its padding and its two edges around the label."""
 
 
 class GroupedDeclarationsScreen(DeclarationsWorkspaceScreen):
@@ -70,8 +74,10 @@ class GroupedDeclarationsScreen(DeclarationsWorkspaceScreen):
         Binding("t", "technical", show=False),
     ]
     DEFAULT_CSS = tokenised("""
-    #declarations-links { height: auto; }
-    #declarations-links Button { width: 1fr; min-width: $cadrumo-control-min-width; }
+    /* A grid whose column count is fitted to the width, so a label wraps
+       between its words and never inside one. */
+    #declarations-links { layout: grid; grid-size: 4; grid-rows: auto; height: auto; }
+    #declarations-links Button { width: 100%; min-width: 0; }
     #declarations-search { height: auto; }
     /* Reset the table's inherited default cap in the default CSS layer. */
     #declarations-list { max-height: initial; }
@@ -143,6 +149,7 @@ class GroupedDeclarationsScreen(DeclarationsWorkspaceScreen):
                 destination
             ).value not in {"available", "stale"}
         self._render_sources()
+        self.call_after_refresh(self._fit_links)
         self._restore_declaration_focus(None)
         # Home's New and Search links land here and carry on into the act.
         focus = self.controller.context.focus
@@ -158,6 +165,7 @@ class GroupedDeclarationsScreen(DeclarationsWorkspaceScreen):
         self.query_one("#declarations-search", Input).placeholder = tr("workspace.declarations.list.search.hint")
         self._populate()
         self._render_sources()
+        self.call_after_refresh(self._fit_links)
 
     def _render_sources(self) -> None:
         """Say which authorities were observed, including retained evidence."""
@@ -224,10 +232,40 @@ class GroupedDeclarationsScreen(DeclarationsWorkspaceScreen):
         if event.input.id == "declarations-search" and self.is_mounted:
             self._populate()
 
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Hand the keyboard to the filtered list, so the arrows move through what the search found."""
+        if event.input.id != "declarations-search":
+            return
+        event.stop()
+        table = self.query_one("#declarations-list", ContentDataTable)
+        first = next(
+            (index for index, row in enumerate(table.ordered_rows) if not str(row.key.value).startswith("group:")),
+            None,
+        )
+        if first is not None:
+            table.move_cursor(row=first)
+        table.focus()
+
     def on_resize(self) -> None:
         """Wrap names, states and help at the current terminal width."""
         if self.is_mounted and self.query("#declarations-list"):
             self._populate()
+            self.call_after_refresh(self._fit_links)
+
+    def _fit_links(self) -> None:
+        """Give the links as many columns as keep every word of every label whole."""
+        links = self.query_one("#declarations-links", Horizontal)
+        buttons = tuple(links.query(Button))
+        width = links.content_size.width
+        if not buttons or width <= 0:
+            return
+        widest_word = max(longest_word(str(button.label)) for button in buttons) + _BUTTON_FRAME
+        widest_label = max(cell_len(str(button.label)) for button in buttons) + _BUTTON_FRAME
+        if widest_label * len(buttons) <= width:
+            columns = len(buttons)
+        else:
+            columns = max(1, min(len(buttons), width // widest_word))
+        links.styles.grid_size_columns = columns
 
     def _activate_row(self, row: DeclarationListRow) -> None:
         """Take the row's one Enter step, the one its hint names, or say why it has none."""

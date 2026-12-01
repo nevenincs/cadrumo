@@ -166,6 +166,8 @@ def test_export_period_filters_to_the_quarter(tmp_path: Path) -> None:
     assert full_res.exit_code == 0, full_res.output
     r = _invoke(
         [
+            "--format",
+            "json",
             "app",
             "ledger",
             "export",
@@ -180,10 +182,12 @@ def test_export_period_filters_to_the_quarter(tmp_path: Path) -> None:
         ],
     )
     assert r.exit_code == 0, r.output
-    full_rows = list(csv.DictReader(full.read_text(encoding="utf-8").splitlines()))
-    q1_rows = list(csv.DictReader(q1.read_text(encoding="utf-8").splitlines()))
+    full_rows = list(csv.DictReader(full.read_text(encoding="utf-8-sig").splitlines(), delimiter=";"))
+    q1_rows = list(csv.DictReader(q1.read_text(encoding="utf-8-sig").splitlines(), delimiter=";"))
     assert 0 < len(q1_rows) < len(full_rows)
-    for row in q1_rows:
+    reported = unwrap_cli_result(r)["rows"]
+    assert len(reported) == len(q1_rows)
+    for row in reported:
         assert row["effective_date"][:7] in {"2025-01", "2025-02", "2025-03"}, row["effective_date"]
 
 

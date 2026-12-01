@@ -52,6 +52,10 @@ HOST_CONTRACTS: Final[Mapping[str, HostContract]] = {
         ('import type { Authorized } from "../ipc/contract";',),
     ),
     "sign-in": HostContract(_SHELL / "sign_in" / "sign_in.schema.json", "src/ipc/signInContract.ts"),
+    "aeat-sync": HostContract(_SHELL / "aeat_sync" / "aeat_sync.schema.json", "src/shell/aeatSyncContract.ts"),
+    "borrador-guide": HostContract(
+        _SHELL / "aeat_sync" / "borrador_guide.schema.json", "src/shell/borradorGuideContract.ts"
+    ),
 }
 
 _PARAMETER: Final = "x-cadrumo-parameter"

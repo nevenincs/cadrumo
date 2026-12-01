@@ -2637,3 +2637,24 @@ semantic_role_cardinality_reason = "Sole operator contribution to the modificaci
 continuidad_id = "iva-cuota-modificacion-recargo-operador"
 input_kind = "manual"
 legal_refs = ["ley-37-1992:art-80", "ley-37-1992:art-161", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+# The rate the person states for box [02] when the 4 per cent and the 5 per cent
+# electricity cuotas of rows [01]-[03] are equal. The 2022 Manual practico IVA
+# has box [02] state "el tipo al que corresponda una mayor cuota" and names no
+# rate for a tie, so the box [02] formula reads this input on a tie only.
+[[revisions.2022.casillas]]
+id = "iva.tipo-02.operador"
+continuidad_origin = "not_on_form"
+continuidad_evidence = "aeat-dr-303-2022 imprime una sola casilla [02] para el tipo de las filas [01]-[03], y el Manual practico IVA 2022 indica en ella el tipo al que corresponda una mayor cuota. Esta fila es el tipo que indica la persona cuando las cuotas al 4 y al 5 por ciento son iguales; no constituye una segunda casilla impresa."
+number = "iva.tipo-02.operador"
+section = ["iva", "regimen_general", "devengado"]
+# A whole percentage between the two rates rows [01]-[03] can carry, so the edit
+# door admits 4 or 5 and nothing else.
+data_type = "integer"
+constraints = { min_value = "4", max_value = "5", legal_refs = ["ley-37-1992:art-91", "real-decreto-ley-11-2022:art-18"] }
+semantic_role = "dr303_02_tipo_operador"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "Sole operator statement of the box 02 rate for a tie between the 4pct and the 5pct electricity cuotas of rows 01-03; the box prints one figure and the formula reads this input only on a tie."
+continuidad_id = "dr303-02-tipo-operador"
+input_kind = "manual"
+legal_refs = ["ley-37-1992:art-91", "real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]

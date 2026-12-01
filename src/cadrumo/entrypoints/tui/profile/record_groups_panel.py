@@ -37,7 +37,7 @@ from ....core.i18n.render import tr
 from ..components.language import localized
 from ..components.theme import tokenised
 from ..components.widgets import ContentScroll
-from ..ledger.entries_common import DIRECTION_LOCALE_KEYS
+from ..ledger.entries_common import direction_label
 from .record_groups import RecordGroupBlock, RecordGroupDoor, RecordGroupsPort, RecordGroupStream, field_doors
 
 RECORD_GROUPS_TITLE_LOCALE_KEY: Final = "tui.profile.record_groups.title"
@@ -84,7 +84,7 @@ def ledger_row_text(row: ProfileRecordLedgerRowItem) -> str:
     line = tr(
         _LEDGER_ROW_LOCALE_KEY,
         date=row.booked_date.isoformat(),
-        direction=tr(DIRECTION_LOCALE_KEYS[row.direction]),
+        direction=direction_label(row.direction),
         amount=row.amount.decimal,
         currency=row.currency,
         description=row.description,

@@ -2,7 +2,9 @@
 
 Every finding is read-only and stated in words. Readiness says ready, not
 ready, or not measured; it is never a colour alone, and a period without a
-measurement is not reported as ready.
+measurement is not reported as ready. The years and periods offered, and the
+words each heading names its period in, are the ones ``ledger.entry-options``
+serves.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from typing import ClassVar, Final, override
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.widgets import Button, Input, Select, Static
+from textual.widgets import Button, Static
 
 from ....application.ledger.check_operation import LedgerCheckProjection, LedgerCheckRequest
 from ....application.ledger.preflight_operation import LedgerPreflightProjection, LedgerPreflightRequest
@@ -25,8 +27,9 @@ from ..account import AccountSessionExpiredError
 from ..components.language import localized
 from ..components.theme import tokenised
 from .controller import LedgerWorkspaceController
-from .entries_common import joined, period_label, period_options, read_period, selected_value, short_id
+from .entries_common import joined, short_id
 from .entries_doors import LedgerEntriesDoorsV1
+from .served_periods import ServedPeriodPicker, ServedPeriodWords
 from .workspace_presentation import door_refusal_text, ledger_workspace_page
 from .workspace_screen import LedgerWorkspaceScreen
 
@@ -44,10 +47,10 @@ def _readiness(ready: bool | None, *, findings: int, checked: int) -> str:
     return tr("tui.ledger.entry_tools.health.not_ready", findings=findings, checked=checked)
 
 
-def status_lines(status: LedgerStatusProjection) -> tuple[str, ...]:
+def status_lines(status: LedgerStatusProjection, words: ServedPeriodWords) -> tuple[str, ...]:
     """State the ledger's counts, money totals, readiness and stale filings."""
     lines = [
-        tr("tui.ledger.entry_tools.health.status_heading", period=period_label(status.period)),
+        tr("tui.ledger.entry_tools.health.status_heading", period=words.label(status.period)),
         tr(
             "tui.ledger.entry_tools.health.totals",
             income=status.business_income_total,
@@ -130,10 +133,10 @@ def status_lines(status: LedgerStatusProjection) -> tuple[str, ...]:
     return tuple(lines)
 
 
-def check_lines(check: LedgerCheckProjection) -> tuple[str, ...]:
+def check_lines(check: LedgerCheckProjection, words: ServedPeriodWords) -> tuple[str, ...]:
     """State the preflight sweep and the one-sided invoice links the check found."""
     lines = [
-        tr("tui.ledger.entry_tools.health.check_heading", period=period_label(check.period)),
+        tr("tui.ledger.entry_tools.health.check_heading", period=words.label(check.period)),
         _readiness(
             check.ready,
             findings=len(check.issues) + len(check.link_inconsistencies),
@@ -152,10 +155,10 @@ def check_lines(check: LedgerCheckProjection) -> tuple[str, ...]:
     return tuple(lines)
 
 
-def preflight_lines(preflight: LedgerPreflightProjection) -> tuple[str, ...]:
+def preflight_lines(preflight: LedgerPreflightProjection, words: ServedPeriodWords) -> tuple[str, ...]:
     """State the facts missing before a declaration for the chosen period can be calculated."""
     return (
-        tr("tui.ledger.entry_tools.health.preflight_heading", period=period_label(preflight.period)),
+        tr("tui.ledger.entry_tools.health.preflight_heading", period=words.label(preflight.period)),
         _readiness(preflight.ready, findings=len(preflight.issues), checked=preflight.checked_transaction_count),
         *(f"{short_id(issue.transaction_id)}: {issue.detail}" for issue in preflight.issues),
     )
@@ -176,6 +179,7 @@ class LedgerHealthScreen(LedgerWorkspaceScreen):
         """Keep the injected doors; nothing has been read yet."""
         super().__init__(controller, id="ledger-health-screen")
         self.doors = doors
+        self._words = ServedPeriodWords(doors.options, profile_id=doors.profile_id)
         self.status: LedgerStatusProjection | None = None
         self.check: LedgerCheckProjection | None = None
         self.preflight: LedgerPreflightProjection | None = None
@@ -200,12 +204,12 @@ class LedgerHealthScreen(LedgerWorkspaceScreen):
                 "tui.ledger.entry_tools.health.prompt",
             )
             with Horizontal(classes="entries-health-row"):
-                yield localized(
-                    Input(placeholder=tr("tui.ledger.entry_tools.field.year"), max_length=4, id="entries-health-year"),
-                    "tui.ledger.entry_tools.field.year",
-                )
-                yield Select[str](
-                    period_options(), prompt=tr("tui.ledger.entry_tools.period.any"), id="entries-health-period"
+                yield ServedPeriodPicker(
+                    self.doors.options,
+                    profile_id=self.doors.profile_id,
+                    refused=self._say_refusal,
+                    prefix="entries-health",
+                    classes="entries-health-row",
                 )
                 yield localized(
                     Button(tr("tui.ledger.entry_tools.health.read"), id="entries-health-read", variant="primary"),
@@ -221,10 +225,22 @@ class LedgerHealthScreen(LedgerWorkspaceScreen):
         """Show navigation; findings are read when the operator asks."""
         self.populate_navigation()
 
+    def _say_refusal(self, text: str) -> None:
+        self.query_one("#ledger-refusal", Static).update(text)
+
+    def _shown_periods(self) -> tuple[PublicPeriod | None, ...]:
+        return tuple(read.period for read in (self.status, self.check, self.preflight) if read is not None)
+
     @override
     async def refresh_language(self) -> None:
-        """Reword the findings already read."""
+        """Reword the choices and the findings already read, their periods in the newly served words."""
         await super().refresh_language()
+        await self.query_one("#entries-health-when", ServedPeriodPicker).reword()
+        try:
+            await self._words.fetch(self._shown_periods())
+        except CadrumoError as error:
+            self._say_refusal(door_refusal_text(error))
+            return
         self._paint()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -236,10 +252,7 @@ class LedgerHealthScreen(LedgerWorkspaceScreen):
             return
         refusal = self.query_one("#ledger-refusal", Static)
         try:
-            period = read_period(
-                self.query_one("#entries-health-year", Input).value,
-                selected_value(self.query_one("#entries-health-period", Select)),
-            )
+            period = self.query_one("#entries-health-when", ServedPeriodPicker).chosen()
         except ValueError as error:
             refusal.update(str(error))
             return
@@ -258,6 +271,7 @@ class LedgerHealthScreen(LedgerWorkspaceScreen):
             if period is not None:
                 preflight_request = LedgerPreflightRequest(profile_id=profile_id, period=period)
                 preflight = await self.doors.preflight(preflight_request)
+            await self._words.fetch(tuple(read.period for read in (status, check, preflight) if read is not None))
         except AccountSessionExpiredError as error:
             self.status = self.check = self.preflight = None
             self._settle(error)
@@ -278,14 +292,14 @@ class LedgerHealthScreen(LedgerWorkspaceScreen):
 
     def _paint(self) -> None:
         self.query_one("#entries-health-status", Static).update(
-            "" if self.status is None else joined(status_lines(self.status))
+            "" if self.status is None else joined(status_lines(self.status, self._words))
         )
         self.query_one("#entries-health-check", Static).update(
-            "" if self.check is None else joined(check_lines(self.check))
+            "" if self.check is None else joined(check_lines(self.check, self._words))
         )
         preflight = self.query_one("#entries-health-preflight", Static)
         if self.preflight is not None:
-            preflight.update(joined(preflight_lines(self.preflight)))
+            preflight.update(joined(preflight_lines(self.preflight, self._words)))
         elif self.status is not None:
             preflight.update(tr("tui.ledger.entry_tools.health.preflight_needs_period"))
         else:

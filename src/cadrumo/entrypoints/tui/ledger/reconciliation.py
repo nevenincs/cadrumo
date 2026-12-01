@@ -23,6 +23,7 @@ from ..components.widgets import ContentDataTable
 from ..operations.outcome import unknown_outcome_of
 from .controller import LedgerWorkspaceController
 from .models import LedgerFlowState
+from .served_periods import ServedPeriodWords, served_options
 from .workspace_presentation import LedgerConfirmationFlowScreen, door_refusal_text, ledger_workspace_page
 
 #: Operator copy for each one-sided link direction, keyed by the canonical
@@ -61,6 +62,7 @@ class LedgerReconciliationScreen(LedgerConfirmationFlowScreen):
         """Retain the injected safe workspace projection and link door."""
         super().__init__(controller, id="ledger-reconciliation-screen")
         self.selected_pair: tuple[TransactionId, InvoiceId] | None = None
+        self._words: ServedPeriodWords | None = None
 
     FLOW_NAME = "reconciliation"
 
@@ -118,13 +120,32 @@ class LedgerReconciliationScreen(LedgerConfirmationFlowScreen):
 
     @override
     async def refresh_language(self) -> None:
-        """Reword the existing projection, preserving semantic cursors and controls."""
+        """Reword the existing projection, its periods in the newly served words, preserving cursors and controls."""
         await super().refresh_language()
+        await self._read_period_words()
         repaint_tables(self, self._populate_view)
 
     def on_mount(self) -> None:
-        """Populate the initially mounted projection."""
+        """Populate the initially mounted projection; the affected periods follow once their words are read."""
         self._populate_view()
+        if self.controller.projection.affected_declarations:
+            self.run_worker(self._show_affected(), group="ledger-reconciliation-periods", exclusive=True)
+
+    async def _show_affected(self) -> None:
+        await self._read_period_words()
+        repaint_tables(self, self._populate_view)
+
+    async def _read_period_words(self) -> None:
+        """Read the served words of every affected declaration's period, or say why they cannot be read."""
+        periods = tuple(row.period for row in self.controller.projection.affected_declarations)
+        if not periods:
+            return
+        if self._words is None:
+            self._words = ServedPeriodWords(served_options(self.controller))
+        try:
+            await self._words.fetch(periods)
+        except CadrumoError as error:
+            self.query_one("#ledger-refusal", Static).update(door_refusal_text(error))
 
     def _populate_view(self) -> None:
         """Populate all three local authorities without joining remote AEAT state."""
@@ -205,10 +226,14 @@ class LedgerReconciliationScreen(LedgerConfirmationFlowScreen):
             tr("tui.ledger.reconciliation.period"),
             tr("tui.ledger.reconciliation.changes"),
         )
-        for row in self.controller.projection.affected_declarations:
+        rows = self.controller.projection.affected_declarations
+        words = self._words
+        if words is None or not words.holds(row.period for row in rows):
+            return
+        for row in rows:
             table.add_row(
                 str(row.modelo),
-                str(row.period),
+                words.label(row.period),
                 f"{row.changed_count}/{row.removed_count}/{_register_cell(row)}/{_invoice_cell(row)}",
                 key=str(row.calculation_revision_id),
             )

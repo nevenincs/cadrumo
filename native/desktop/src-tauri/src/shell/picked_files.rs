@@ -43,17 +43,7 @@ pub enum Purpose {
     /// A calculation report whose signature is checked.
     #[serde(skip_deserializing)]
     ModeloReport,
-    /// A review package.
-    #[serde(skip_deserializing)]
-    ModeloPackage,
-    /// A review package's signature.
-    #[serde(skip_deserializing)]
-    ModeloSignature,
-    /// A sealed review envelope.
-    #[serde(skip_deserializing)]
-    ModeloEnvelope,
-    /// Where a declaration's export, review package, signature or envelope is
-    /// written.
+    /// Where a declaration's export or archive is written.
     #[serde(skip_deserializing)]
     ModeloExport,
 }
@@ -71,9 +61,6 @@ impl Purpose {
             Self::Borrador => &["pdf"],
             Self::ModeloEvidence => &["pdf", "csv", "txt", "xml", "boe"],
             Self::ModeloReport => &["pdf", "csv", "xlsx"],
-            Self::ModeloPackage => &["zip"],
-            Self::ModeloSignature => &["sig"],
-            Self::ModeloEnvelope => &["sealed"],
             Self::Export | Self::ModeloExport => &[],
         }
     }
@@ -709,10 +696,10 @@ mod tests {
     #[test]
     fn a_declarations_pick_names_files_of_the_purposes_kinds_and_never_a_folder() {
         let root = scratch("declaration");
-        for file in ["justificante.PDF", "review.zip"] {
+        for file in ["justificante.PDF", "review.zip", "report.pdf"] {
             std::fs::write(root.join(file), b"x").unwrap();
         }
-        std::fs::create_dir_all(root.join("bundle.zip")).unwrap();
+        std::fs::create_dir_all(root.join("bundle.pdf")).unwrap();
         let files = Files::default();
         let session = json!({"session_id":"one"});
         let picks = files
@@ -746,19 +733,19 @@ mod tests {
                 .unwrap(),
             root.join("justificante.PDF")
         );
-        let package = files
+        let report = files
             .issue_all(
                 &session,
-                Purpose::ModeloPackage,
-                vec![root.join("review.zip")],
+                Purpose::ModeloReport,
+                vec![root.join("report.pdf")],
             )
             .unwrap();
-        assert_eq!(package.files.len(), 1);
+        assert_eq!(report.files.len(), 1);
         let folder = files
             .issue_all(
                 &session,
-                Purpose::ModeloPackage,
-                vec![root.join("bundle.zip")],
+                Purpose::ModeloReport,
+                vec![root.join("bundle.pdf")],
             )
             .unwrap();
         assert_eq!(
@@ -792,9 +779,6 @@ mod tests {
             (Purpose::Certificate, "identity.pfx"),
             (Purpose::ModeloEvidence, "receipt.pdf"),
             (Purpose::ModeloReport, "report.xlsx"),
-            (Purpose::ModeloPackage, "review.zip"),
-            (Purpose::ModeloSignature, "review.sig"),
-            (Purpose::ModeloEnvelope, "review.sealed"),
         ];
         let writes = [
             (Purpose::Export, "csv", "ledger.csv"),
@@ -867,9 +851,6 @@ mod tests {
         for declaration in [
             Purpose::ModeloEvidence,
             Purpose::ModeloReport,
-            Purpose::ModeloPackage,
-            Purpose::ModeloSignature,
-            Purpose::ModeloEnvelope,
             Purpose::ModeloExport,
         ] {
             let named = serde_json::to_value(declaration).unwrap();

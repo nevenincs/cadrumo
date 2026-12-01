@@ -2,13 +2,15 @@ import type {
   AeatSyncAreaOutcome,
   AeatSyncItemState,
   AeatSyncRunArea,
-  AeatSyncRunPart,
   AeatSyncRunPort,
   AeatSyncRunSnapshot,
   AeatSyncRunState,
 } from "../shell/aeatSyncRun";
 import type { AeatSyncAreaId } from "../shell/aeatSync";
-import type { AeatSyncReason } from "../shell/aeatSyncResults";
+import type {
+  AeatSyncReason,
+  AeatSyncRunPart,
+} from "../shell/aeatSyncContract";
 
 declare global {
   interface Window {
@@ -120,7 +122,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("brought")]),
         area("identity", "finished", [part("nothing_found")]),
         area("notifications", "running", [part("running")]),
-        area("vat", "waiting", [part("waiting")]),
+        area("iva", "waiting", [part("waiting")]),
         area("filed", "waiting", []),
       ]);
     case "partial_failure":
@@ -128,7 +130,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("brought")]),
         area("identity", "finished", [part("failed", null, "unavailable")]),
         area("notifications", "finished", [part("brought")]),
-        area("vat", "finished", [part("nothing_found")]),
+        area("iva", "finished", [part("nothing_found")]),
         area("filed", "finished", [
           part("brought", 2024),
           part("failed", 2023, "refused"),
@@ -140,7 +142,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("brought")]),
         area("identity", "finished", [part("brought")]),
         area("notifications", "finished", [part("unknown")]),
-        area("vat", "finished", [part("brought")]),
+        area("iva", "finished", [part("brought")]),
         area("filed", "finished", [
           part("brought", 2024),
           part("unknown", 2023),
@@ -151,7 +153,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("nothing_found")]),
         area("identity", "finished", [part("nothing_found")]),
         area("notifications", "finished", [part("nothing_found")]),
-        area("vat", "finished", [part("nothing_found")]),
+        area("iva", "finished", [part("nothing_found")]),
         area("filed", "finished", [
           part("nothing_found", 2024),
           part("nothing_found", 2023),
@@ -162,7 +164,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("brought")]),
         area("identity", "finished", [part("brought")]),
         area("notifications", "running", [part("running")]),
-        area("vat", "waiting", [part("waiting")]),
+        area("iva", "waiting", [part("waiting")]),
         area("filed", "waiting", []),
       ]);
     case "stopped":
@@ -170,7 +172,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("brought")]),
         area("identity", "finished", [part("brought")]),
         area("notifications", "finished", [part("brought")]),
-        area("vat", "not_started", [part("not_started")]),
+        area("iva", "not_started", [part("not_started")]),
         area("filed", "not_started", []),
       ]);
     case "paused":
@@ -178,7 +180,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("brought")]),
         area("identity", "finished", [part("brought")]),
         area("notifications", "finished", [part("brought")]),
-        area("vat", "finished", [part("nothing_found")]),
+        area("iva", "finished", [part("nothing_found")]),
         area("filed", "running", [
           ...years("brought", "not_started", "not_started"),
         ]),
@@ -188,7 +190,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
         area("census", "finished", [part("brought")]),
         area("identity", "finished", [part("brought")]),
         area("notifications", "finished", [part("brought")]),
-        area("vat", "finished", [part("brought")]),
+        area("iva", "finished", [part("brought")]),
         area("filed", "finished", years("brought", "brought", "brought")),
         area("expedientes", "finished", [part("brought")]),
       ]);
@@ -204,7 +206,7 @@ function snapshot(mode: AeatSyncRunMode): AeatSyncRunSnapshot | null {
           named("document", "brought"),
           named("document", "brought"),
         ]),
-        area("vat", "finished", [
+        area("iva", "finished", [
           named("history", "brought"),
           named("wallet", "not_available", "no_period"),
         ]),

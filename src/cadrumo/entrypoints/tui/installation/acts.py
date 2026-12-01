@@ -58,7 +58,6 @@ _FAMILY_BY_PREFIX: Final[tuple[tuple[str, InstallationFamily], ...]] = (
     ("recovery_", InstallationFamily.PROFILES),
     ("reset_", InstallationFamily.RESET),
     ("repair_", InstallationFamily.REPAIR),
-    ("review_package_", InstallationFamily.VERIFICATION),
     ("report_verify_", InstallationFamily.VERIFICATION),
 )
 

@@ -568,26 +568,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.adapters.persistence.profile.recipient_replay_guard.RecipientReplayGuardError",
-        ErrorCode(
-            code="ERROR_MODELO_RECIPIENT_REPLAY_GUARD",
-            category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.recipient_registry_load_failed",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.adapters.persistence.profile.recipient_replay_guard.RecipientPackageReplayedError",
-        ErrorCode(
-            code="REFUSED_MODELO_RECIPIENT_PACKAGE_REPLAYED",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.recipient_decryption_failed",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
         "cadrumo.adapters.persistence.storage.bucket._sealed_archive_errors.SealedArchiveLayoutError",
         ErrorCode(
             code="REFUSED_ADAPTER_SEALED_ARCHIVE_LAYOUT",

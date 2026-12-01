@@ -34,7 +34,6 @@ from .categorisation_common import (
     StagedChangeV1,
     action,
     action_row,
-    classification_label,
     field,
     heading,
     line,
@@ -43,6 +42,8 @@ from .categorisation_common import (
 )
 from .categorisation_doors import LedgerBulkClassifyDoorV1, LedgerSelectionDoorV1
 from .controller import LedgerWorkspaceController
+from .entries_common import classification_label
+from .served_periods import ServedPeriodPicker, served_options
 from .text_values import blank_to_none
 
 BULK_PAGE_SIZE: Final = 200
@@ -143,8 +144,7 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
             allow_blank=False,
             id="categorisation-bulk-status",
         )
-        yield field("tui.ledger.categorisation.bulk.year", id="categorisation-bulk-year", max_length=4)
-        yield field("tui.ledger.categorisation.bulk.period", id="categorisation-bulk-period", max_length=2)
+        yield ServedPeriodPicker(served_options(self.controller), refused=self.refuse, prefix="categorisation-bulk")
         yield field("tui.ledger.categorisation.bulk.text", id="categorisation-bulk-text")
         yield action_row(action("tui.ledger.categorisation.bulk.read", id="categorisation-bulk-read"))
         yield ContentDataTable[str](id="categorisation-bulk-entries", cursor_type="row", zebra_stripes=True)
@@ -220,14 +220,12 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
         status = str(cast("Select[str]", self.query_one("#categorisation-bulk-status", Select)).value)
         if status != _ANY_STATUS:
             clauses.append(f"status={status}")
-        for key, selector in (
-            ("year", "#categorisation-bulk-year"),
-            ("period", "#categorisation-bulk-period"),
-            ("text", "#categorisation-bulk-text"),
-        ):
-            value = blank_to_none(self.query_one(selector, Input).value)
-            if value is not None:
-                clauses.append(f"{key}={value}")
+        period = self.query_one("#categorisation-bulk-when", ServedPeriodPicker).chosen()
+        if period is not None:
+            clauses.extend((f"period={period.code}", f"year={period.filing_year}"))
+        text = blank_to_none(self.query_one("#categorisation-bulk-text", Input).value)
+        if text is not None:
+            clauses.append(f"text={text}")
         return tuple(clauses)
 
     def _page_request(self, offset: int) -> LedgerListRequest:

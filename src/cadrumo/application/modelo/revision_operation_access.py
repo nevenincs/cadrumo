@@ -31,15 +31,15 @@ from .credit_resolution_contracts import (
     MODELO_CREDIT_RESOLUTION_REVOKE_OPERATION_DEFINITION_ID,
     CreditResolutionRequest,
 )
+from .export_archive_operation import (
+    MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID,
+    ModeloExportArchiveBuildRequest,
+)
 from .operation_shared import (
     MODELO_EXPORT_OPERATION_DEFINITION_ID,
     MODELO_WORK_AMEND_OPERATION_DEFINITION_ID,
     MODELO_WORK_FILE_OPERATION_DEFINITION_ID,
     MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
-)
-from .review_package_operation import (
-    MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID,
-    ModeloReviewPackageBuildRequest,
 )
 from .revision_snapshot_operation import (
     MODELO_WORK_REVISION_SNAPSHOT_OPERATION_DEFINITION_ID,
@@ -98,7 +98,7 @@ def _revision_target(
     target = _export_revision_target(request)
     if target is not None:
         return target
-    target = _review_package_revision_target(request, context)
+    target = _export_archive_revision_target(request, context)
     if target is not None:
         return target
     target = _revision_snapshot_target(request, context)
@@ -142,12 +142,12 @@ def _export_revision_target(request: OperationRequest[BaseModel]) -> tuple[str |
     return None
 
 
-def _review_package_revision_target(
+def _export_archive_revision_target(
     request: OperationRequest[BaseModel], context: OperationAccessContext
 ) -> tuple[str | None, str | None] | None:
     payload = request.payload
-    if request.definition_id == MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID and isinstance(
-        payload, ModeloReviewPackageBuildRequest
+    if request.definition_id == MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID and isinstance(
+        payload, ModeloExportArchiveBuildRequest
     ):
         if payload.profile_id != context.profile_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

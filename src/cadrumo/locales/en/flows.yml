@@ -113,7 +113,9 @@ flows:
         for decimals - for example 12.50.
       year: Calendar year
       year_not_whole: Enter the calendar year as a whole number - for example 2025.
-    profile_missing_fields: 'Profile is missing %{count} required field(s): %{fields}'
+    profile_missing_fields:
+      one: 'Profile is missing %{count} required field: %{fields}'
+      other: 'Profile is missing %{count} required fields: %{fields}'
     required_field_unavailable: Required profile field
     rows:
       add: Add row

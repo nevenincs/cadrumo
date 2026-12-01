@@ -551,6 +551,86 @@ def test_view_session_retirement_unbinds_both_legs_at_once(lane: Lane, retire: s
         lane.relay.issue(lane.grant(peer=window.server.peer))
 
 
+class _BehindWindow:
+    """A window channel whose reader is behind: the next write waits ``behind`` seconds before it is read.
+
+    It behaves as a full pipe does: a writer whose deadline comes first is refused at that deadline.
+    """
+
+    def __init__(self, channel: ByteChannel, behind: float) -> None:
+        self._channel = channel
+        self.behind = 0.0
+        self._lagging = behind
+
+    def lag(self) -> None:
+        self.behind = self._lagging
+
+    def write_all(self, data: bytes, *, deadline: float) -> None:
+        if self.behind:
+            read_again = time.monotonic() + self.behind
+            self.behind = 0.0
+            time.sleep(max(0.0, min(read_again, deadline) - time.monotonic()))
+            if deadline < read_again:
+                raise RefusalError(RefusalCode.TIMEOUT)
+        self._channel.write_all(data, deadline=deadline)
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._channel, name)
+
+
+def test_view_session_retirement_tells_a_window_whose_reader_is_behind(lane: Lane) -> None:
+    """A window that reads again only after a while is still told why its view ended, before its close."""
+    window = lane.connect_window()
+    behind = _BehindWindow(window.server, behind=_STALL_SECONDS)
+    token = lane.relay.issue(lane.grant(peer=window.server.peer))
+    leg = lane.relay.admit(
+        attach_token=token,
+        operation_id=lane.operation_id,
+        context=window.context,
+        channel=cast(ByteChannel, behind),
+    )
+    window.thread = Thread(target=lane.relay.serve_window, args=(leg, uuid4()), daemon=True)
+    window.thread.start()
+    read_document(window.client, ViewConnected, deadline=time.monotonic() + 5)
+
+    behind.lag()
+    lane.relay.unbind_sessions((lane.session_id,))
+
+    assert window.read() == ViewClosed(reason=ViewClosedReason.SESSION_RETIRED)
+    with pytest.raises(RefusalError):
+        window.read()
+
+
+def test_view_session_retirement_is_told_before_the_window_connection_ends(lane: Lane) -> None:
+    """The connection's owner closes it once serving returns; serving returns only after the window was told."""
+    window = lane.connect_window()
+    behind = _BehindWindow(window.server, behind=0.3)
+    token = lane.relay.issue(lane.grant(peer=window.server.peer))
+    leg = lane.relay.admit(
+        attach_token=token,
+        operation_id=lane.operation_id,
+        context=window.context,
+        channel=cast(ByteChannel, behind),
+    )
+
+    def serve_then_close() -> None:
+        try:
+            lane.relay.serve_window(leg, uuid4())
+        finally:
+            window.server.close()
+
+    window.thread = Thread(target=serve_then_close, daemon=True)
+    window.thread.start()
+    read_document(window.client, ViewConnected, deadline=time.monotonic() + 5)
+
+    behind.lag()
+    lane.relay.unbind_sessions((lane.session_id,))
+
+    assert window.read() == ViewClosed(reason=ViewClosedReason.SESSION_RETIRED)
+    with pytest.raises(RefusalError):
+        window.read()
+
+
 _IMAGE_IN_CHUNKS = 3 * 65_520 - 100
 """An image of three chunks, so a worker can stall with one written and two to come."""
 

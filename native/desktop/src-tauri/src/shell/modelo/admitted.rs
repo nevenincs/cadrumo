@@ -12,15 +12,16 @@
 use super::super::settle::Settling;
 
 /// What settling an admitted definition can mean for the profile's records.
-/// No Modelo definition pauses for a review: the shared settle loop answers
-/// one should a definition come to declare it, and the tests below then ask
-/// for its kind here.
+/// The shared settle loop shows and answers a review; the tests below check
+/// each definition's kind against whether its contract declares one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
     /// Declares no effect that changes records.
     Read,
     /// May change records: an outcome that was not observed is unknown.
     Write,
+    /// May change records, after the person answers its review.
+    Review,
 }
 
 /// The form a definition's subject reference takes in its contract.
@@ -62,7 +63,7 @@ impl Definition {
     }
 }
 
-use Kind::{Read, Write};
+use Kind::{Read, Review, Write};
 use Subject::{Field, FieldOrProfile, Profile, StoredWorkUnit};
 
 const WORK_UNIT: Subject = Field(&["work_unit_id"]);
@@ -78,11 +79,13 @@ const SESSION: bool = false;
 pub(super) const FINANCIAL: [&str; 2] = ["modelo.edit.apply", "modelo.edit.preflight"];
 
 /// The definitions outside the `modelo.*` family the window submits: the
-/// spreadsheet for review, which the export offers beside its own copies.
-const BESIDE_FAMILY: [&str; 1] = ["export.calculation-review-xlsx"];
+/// spreadsheet for review, which the export offers beside its own copies,
+/// and the same review published to the profile's Google Drive folder.
+const BESIDE_FAMILY: [&str; 2] = ["export.calculation-review-xlsx", "export.google-review"];
 
 const ADMITTED: &[(&str, Kind, Subject, bool)] = &[
     ("export.calculation-review-xlsx", Write, Profile, NAMED),
+    ("export.google-review", Review, Profile, NAMED),
     ("modelo.036.query", Read, Profile, NAMED),
     ("modelo.036.read", Read, Profile, NAMED),
     ("modelo.036.record", Write, Profile, NAMED),
@@ -93,7 +96,6 @@ const ADMITTED: &[(&str, Kind, Subject, bool)] = &[
         Profile,
         NAMED,
     ),
-    ("modelo.audit.export", Write, Profile, NAMED),
     ("modelo.audit.query", Read, Profile, NAMED),
     ("modelo.audit.read", Read, Profile, NAMED),
     ("modelo.bindings.list", Read, Profile, NAMED),
@@ -107,6 +109,7 @@ const ADMITTED: &[(&str, Kind, Subject, bool)] = &[
     ("modelo.edit.preflight", Read, WORK_UNIT, NAMED),
     ("modelo.edit.renew", Read, BASELINE_WORK_UNIT, NAMED),
     ("modelo.export", Write, CALCULATION, SESSION),
+    ("modelo.export_archive.build", Write, CALCULATION, NAMED),
     ("modelo.filing_record.import", Write, Profile, NAMED),
     ("modelo.filing_record.list", Read, Profile, NAMED),
     ("modelo.filing_record.view", Read, Profile, NAMED),
@@ -132,28 +135,6 @@ const ADMITTED: &[(&str, Kind, Subject, bool)] = &[
     ("modelo.reconcile.list", Read, Profile, NAMED),
     ("modelo.reconcile.pull", Write, Profile, NAMED),
     ("modelo.requires", Read, Profile, NAMED),
-    ("modelo.review_package.build", Write, CALCULATION, NAMED),
-    ("modelo.review_package.counter_sign", Write, Profile, NAMED),
-    ("modelo.review_package.decrypt", Write, Profile, NAMED),
-    (
-        "modelo.review_package.encrypt_feedback",
-        Write,
-        Profile,
-        NAMED,
-    ),
-    (
-        "modelo.review_package.encrypt_for_recipient",
-        Write,
-        Profile,
-        NAMED,
-    ),
-    (
-        "modelo.review_package.import_feedback",
-        Write,
-        Profile,
-        NAMED,
-    ),
-    ("modelo.review_package.sign", Write, Profile, NAMED),
     ("modelo.spreadsheet.export", Write, Profile, NAMED),
     ("modelo.verification_report.list", Read, Profile, NAMED),
     ("modelo.verification_report.view", Read, Profile, NAMED),
@@ -281,14 +262,11 @@ pub(super) mod tests {
         for id in admitted {
             let definition = super::admitted(id).unwrap();
             let facts = &shipped[id];
-            assert!(
-                facts["review"] != true,
-                "{id} pauses for a review: give it a review kind"
-            );
-            let expected = if facts["may_write"] == true {
-                Write
-            } else {
-                Read
+            let expected = match (facts["review"] == true, facts["may_write"] == true) {
+                (true, true) => Review,
+                (false, true) => Write,
+                (false, false) => Read,
+                (true, false) => panic!("{id} pauses for a review but writes nothing"),
             };
             assert_eq!(definition.kind, expected, "{id}");
             assert_eq!(subject_facts(definition.subject), facts["subject"], "{id}");
@@ -316,6 +294,9 @@ pub(super) mod tests {
         assert!(!admitted("modelo.work.form").unwrap().financial());
         let review = admitted("export.calculation-review-xlsx").unwrap();
         assert_eq!((review.kind, review.subject), (Write, Profile));
+        let publish = admitted("export.google-review").unwrap();
+        assert_eq!((publish.kind, publish.subject), (Review, Profile));
+        assert!(publish.mutation() && publish.profile);
         for refused in [
             "",
             "modelo",

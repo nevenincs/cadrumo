@@ -17,7 +17,7 @@ import {
   type FormSession,
   type PlacedField,
 } from "../form/session";
-import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkForm";
+import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkFormPart2";
 
 // Beside the form: the boxes the read model says need the filer, and the
 // form's outline. A box leaves To do once the filer has staged a change for

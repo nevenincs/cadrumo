@@ -134,13 +134,19 @@ cli:
         batch_items_refused_message: Se rechazaron algunos documentos. El resto de
           documentos de la ejecución se completaron igualmente; las filas rechazadas
           indican qué se encontró.
-        batch_label_reading_degraded_message: '{count} borrador(es) almacenado(s)
-          se leyeron solo a partir de las etiquetas del documento, porque el lector
-          automático no se ejecutó. Los campos que habría rellenado están vacíos en
-          esos borradores porque aún no se han leído, no porque los documentos no
-          los tengan; cada fila indica el motivo. Al confirmar un documento se vuelve
-          a leer, así que esos campos se rellenan entonces si el motivo ya se ha resuelto,
-          o puedes rellenarlos tú.'
+        batch_label_reading_degraded_message:
+          one: '{count} borrador almacenado se leyó solo a partir de las etiquetas
+            del documento, porque el lector automático no se ejecutó. Los campos que
+            habría rellenado están vacíos en ese borrador porque aún no se han leído,
+            no porque el documento no los tenga; la fila indica el motivo. Al confirmar
+            un documento se vuelve a leer, así que esos campos se rellenan entonces
+            si el motivo ya se ha resuelto, o puedes rellenarlos tú.'
+          other: '{count} borradores almacenados se leyeron solo a partir de las etiquetas
+            del documento, porque el lector automático no se ejecutó. Los campos que
+            habría rellenado están vacíos en esos borradores porque aún no se han
+            leído, no porque los documentos no los tengan; cada fila indica el motivo.
+            Al confirmar un documento se vuelve a leer, así que esos campos se rellenan
+            entonces si el motivo ya se ha resuelto, o puedes rellenarlos tú.'
         batch_paused_local_ai_unavailable: El modelo que elegiste no ha podido leer
           los documentos en pausa. Comprueba que esté disponible.
         batch_pending_review_message: Algunos borradores contienen una incidencia
@@ -296,10 +302,15 @@ cli:
         invoice_number_help: Número de factura del proveedor
         iva_amount_help: Importe de IVA de la factura
         iva_rate_help: Tipo de IVA aplicado como porcentaje, por ejemplo 21
-        label_reading_headroom_refused: 'El lector automático no se ejecutó porque
-          este equipo no tiene memoria libre suficiente para él. Los {count} campo(s)
-          que las etiquetas no cubrían aún no se han leído y siguen vacíos: {fields}.
-          El documento se leyó solo a partir de sus etiquetas; rellena tú esos campos.'
+        label_reading_headroom_refused:
+          one: 'El lector automático no se ejecutó porque este equipo no tiene memoria
+            libre suficiente para él. {count} campo que las etiquetas no cubrían aún
+            no se ha leído y sigue vacío: {fields}. El documento se leyó solo a partir
+            de sus etiquetas; rellena tú ese campo.'
+          other: 'El lector automático no se ejecutó porque este equipo no tiene memoria
+            libre suficiente para él. Los {count} campos que las etiquetas no cubrían
+            aún no se han leído y siguen vacíos: {fields}. El documento se leyó solo
+            a partir de sus etiquetas; rellena tú esos campos.'
         list_help: Lista los justificantes de facturas de compra registrados
         notes_help: Notas internas sobre el justificante
         page_help: Dibuja una página de un documento guardado como imagen PNG y la
@@ -917,7 +928,9 @@ cli:
         add_help: Añade una regla de clasificación que clasifica automáticamente las
           transacciones coincidentes.
         apply_dry_run_help: Muestra qué se clasificaría sin persistir cambios.
-        apply_dry_run_summary: 'simulacro: %{count} transacción(es) se clasificarían'
+        apply_dry_run_summary:
+          one: 'simulacro: %{count} transacción se clasificaría'
+          other: 'simulacro: %{count} transacciones se clasificarían'
         apply_help: Aplica las reglas de clasificación almacenadas a las transacciones
           ACTIVE sin clasificar.
         apply_reaffirm_help: También reclasifica transacciones que ya se clasificaron
@@ -992,9 +1005,13 @@ cli:
         list_help: Listar snapshots persistidos del borrador del modelo 100
         modelo_100_help: Comandos de snapshots del borrador del modelo 100
         snapshot_id_help: Id del snapshot (o prefijo no ambiguo)
-        snapshot_schema_outdated: Hay %{count} captura(s) de borrador guardada(s)
-          en este perfil con un formato anterior que Cadrumo ya no lee. Si importas
-          de nuevo el documento, se crea una captura actual.
+        snapshot_schema_outdated:
+          one: Hay %{count} captura de borrador guardada en este perfil con un formato
+            anterior que Cadrumo ya no lee. Si importas de nuevo el documento, se
+            crea una captura actual.
+          other: Hay %{count} capturas de borrador guardadas en este perfil con un
+            formato anterior que Cadrumo ya no lee. Si importas de nuevo el documento,
+            se crea una captura actual.
         state_help: 'Filtro de estado del snapshot: `active`, `superseded`, `discarded`
           o `all`'
         view_help: Mostrar un snapshot del borrador del modelo 100
@@ -1008,10 +1025,13 @@ cli:
         snapshot_id_help: Id del snapshot (o prefijo no ambiguo)
         view_help: Muestra un snapshot de expedientes
       filed:
-        casillas_not_enrolled: '{count} casilla(s) de las declaraciones capturadas
-          contienen valores que no son importes, por lo que no se incorporaron como
-          evidencia de cálculo: {affected}. Todo lo numérico de esas declaraciones
-          se incorporó con normalidad.'
+        casillas_not_enrolled:
+          one: '{count} casilla de las declaraciones capturadas contiene un valor
+            que no es un importe, por lo que no se incorporó como evidencia de cálculo:
+            {affected}. Todo lo numérico de esas declaraciones se incorporó con normalidad.'
+          other: '{count} casillas de las declaraciones capturadas contienen valores
+            que no son importes, por lo que no se incorporaron como evidencia de cálculo:
+            {affected}. Todo lo numérico de esas declaraciones se incorporó con normalidad.'
         discover_help: Mostrar qué pares de modelo y ejercicio recorrería una descarga
           del historial.
         discover_no_profile_denominator: 'Este informe no contiene ningún denominador
@@ -1023,18 +1043,24 @@ cli:
           es un historial de presentaciones confirmado para este NIF. No está confirmado
           si esa lista se limita al NIF autenticado, por lo que solo amplía el recorrido:
           un par ausente de ella no prueba que no se presentara nada.'
-        limit_reached_factual: El barrido se detuvo en el --limit de {limit} tras
-          alcanzar {reached} declaración(es); no se recorrieron los pares posteriores.
-          La ausencia de un par no demuestra que no se presentara nada.
+        limit_reached_factual:
+          one: El barrido se detuvo en el --limit de {limit} tras alcanzar {reached}
+            declaración; no se recorrieron los pares posteriores. La ausencia de un
+            par no demuestra que no se presentara nada.
+          other: El barrido se detuvo en el --limit de {limit} tras alcanzar {reached}
+            declaraciones; no se recorrieron los pares posteriores. La ausencia de
+            un par no demuestra que no se presentara nada.
         list_help: Lista las filas de declaraciones presentadas en la AEAT sin descargar
           ficheros
         pull_all_help: Descarga en una sola pasada el historial de declaraciones presentadas
           en la AEAT y detalla lo encontrado.
         pull_all_limit_help: Número máximo de pares de modelo y ejercicio que se recorrerán
           en esta pasada.
-        pull_all_pairs_refused_factual: 'No se pudieron leer {count} par(es) modelo/ejercicio
-          y NO se declararon vacíos: {pairs}. Un rechazo no demuestra que no se presentara
-          nada.'
+        pull_all_pairs_refused_factual:
+          one: 'No se pudo leer {count} par modelo/ejercicio y NO se declaró vacío:
+            {pairs}. Un rechazo no demuestra que no se presentara nada.'
+          other: 'No se pudieron leer {count} pares modelo/ejercicio y NO se declararon
+            vacíos: {pairs}. Un rechazo no demuestra que no se presentara nada.'
         pull_dry_run_help: Muestra lo que capturaría esta descarga masiva sin escribir
           nada. Solo en modo masivo.
         pull_dry_run_single_mode_error: --dry-run solo es valido para una descarga
@@ -1210,10 +1236,15 @@ cli:
           (111, 115, 123, 180, 190, 193, 347, 349 o 720).
         period_help: 'Token de periodo de agregación: 0A anual, 1T-4T trimestres,
           01-12 meses.'
-        received_invoice_finding: 'Modelo {modelo} {period} {filing_year}: {invoice_count}
-          factura(s) recibida(s) declaran una retención que este periodo no puede
-          declarar ({reason}), así que su cálculo queda retenido. Calcula el modelo
-          para ver cada factura y corrígela.'
+        received_invoice_finding:
+          one: 'Modelo {modelo} {period} {filing_year}: {invoice_count} factura recibida
+            declara una retención que este periodo no puede declarar ({reason}), así
+            que su cálculo queda retenido. Calcula el modelo para ver la factura y
+            corrígela.'
+          other: 'Modelo {modelo} {period} {filing_year}: {invoice_count} facturas
+            recibidas declaran una retención que este periodo no puede declarar ({reason}),
+            así que su cálculo queda retenido. Calcula el modelo para ver cada factura
+            y corrígela.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           una asignación de retención de una factura recibida, con su prueba de pago
           o de exigibilidad. Una asignación por comando; el valor del campo `scheme`
@@ -1231,12 +1262,7 @@ cli:
           prefijo inequívoco).
         check_help: Volver a verificar un paquete de evidencia recalculando los resúmenes
           criptográficos de los registros.
-        export_help: Generar un archivo ZIP determinista del paquete de evidencia
-          (manifest.json se escribe el último).
-        force_incomplete_help: Permitir la exportación cuando la verificación señale
-          el paquete como incompleto.
-        group_help: Verbos de auditoría del paquete de evidencia (show/check/export).
-        output_help: Ruta de salida para el ZIP del paquete.
+        group_help: Verbos de auditoría del paquete de evidencia (view/check).
         view_help: Muestra el manifiesto de un paquete de evidencia y su lista de
           registros referenciados.
       bindings:
@@ -1292,7 +1318,7 @@ cli:
           antes de calcular.
         resolve_help: Resuelve el origen de cada casilla y muestra sus valores con
           sobrescrituras temporales opcionales, sin modificar el estado
-        unknown_keys: 'Clave(s) de --binding desconocida(s) {keys}; orígenes de casillas
+        unknown_keys: 'Claves de --binding desconocidas: {keys}; orígenes de casillas
           conocidos para {code}@{revision} ({period}): {suggestion}.'
         unscoped_revision_warning: La lista de orígenes no está acotada por %{missing_filters};
           puede incluir ids de orígenes de una versión del modelo oficial que no coincide
@@ -1392,6 +1418,20 @@ cli:
           el cálculo actual de la declaración, que debe estar comprobado y completo
           o registrado como presentado. Usa --select para indicar otro.
         work_unit_id_help: Identificador de la declaración (SHA-256 o prefijo inequívoco).
+      export_archive:
+        actor_help: Tu nombre o etiqueta, registrado en el evento de exportación.
+        build_help: 'Crea el archivo de exportación: un ZIP con un resumen para leer
+          y el fichero oficial de la declaración. Solo local; nunca contacta con la
+          AEAT.'
+        errors:
+          output_required: Indica --output RUTA para el ZIP del archivo de exportación.
+        group_help: Crea el archivo de exportación de una declaración.
+        notes_help: Nota de texto libre que se incluye en el resumen del archivo.
+        output_help: Ruta donde escribir el ZIP del archivo de exportación.
+        revision_help: Id del cálculo guardado que se incluye; por defecto, el cálculo
+          más reciente de la declaración que esté comprobado y completo o registrado
+          como presentado.
+        work_unit_id_help: Id de la declaración (SHA-256 o prefijo inequívoco).
       filing_record:
         app_help: Inspeccionar los registros internos de presentación guardados
         bucket_id_help: Filtrar por perfil
@@ -1693,8 +1733,8 @@ cli:
         help: 'Muestra la lista de datos necesarios para un modelo y periodo: qué
           casillas hay que rellenar a mano, cuáles son opcionales, cuáles se rellenan
           automáticamente desde tus registros, y cuáles proceden del perfil activo.'
-        missing_profile_coefficient: 'El perfil activo no tiene establecido el/los
-          siguiente(s) coeficiente(s) necesario(s) para este modelo: %{missing}.'
+        missing_profile_coefficient: 'El perfil activo no tiene establecidos estos
+          coeficientes necesarios para este modelo: %{missing}.'
         modelo_help: Código del modelo tributario (p.ej. 303, 130, 100).
         no_active_profile: No hay ningún perfil activo, por lo que no se pudo comprobar
           si faltan coeficientes dependientes del perfil (p.ej. el porcentaje de uso
@@ -1709,113 +1749,6 @@ cli:
         unbucketed_binding_source: Algunos orígenes de casillas declarados no pertenecen
           a ninguna categoría del inventario de datos de modelo.requires. Se muestran
           sin sugerir una reparación porque hay que revisar de dónde sale su valor.
-      review_package:
-        actor_help: Tu nombre o etiqueta, registrado en el descriptor del paquete
-          y en el evento de exportación subyacente.
-        bucket_id_help: Id del bucket sobre el que opera el paquete de revisión (por
-          defecto el perfil activo).
-        build_help: Ensambla un paquete de revisión compartible y verificable mediante
-          sumas de comprobación (borrador fichero-BOE, origen del cálculo guardado
-          y justificantes de tus registros incluidos) para entregar al asesor. Solo
-          local; nunca contacta con la AEAT.
-        counter_sign_help: Firma, como asesor fiscal receptor, un paquete de revisión
-          que ya firmó el declarante y escribe el sobre del recibo en --output. Solo
-          funciona en local; nunca contacta con la AEAT.
-        counter_sign_note_help: Nota o veredicto libre del contrafirmante (por ejemplo,
-          'revisado, sin cambios').
-        counter_sign_output_help: Ruta donde escribir el recibo contrafirmado en formato
-          JSON.
-        counter_signer_public_key_help: Clave pública del asesor fiscal (contrafirmante),
-          en 64 caracteres hexadecimales en minúscula.
-        decrypt_help: Abre un paquete de revisión cifrado para un destinatario con
-          el par de claves X25519 de este bucket (generado en el primer uso) y escribe
-          el paquete recuperado en --output. Solo local; nunca contacta con la AEAT.
-        decrypt_output_help: Ruta donde escribir el ZIP del paquete de revisión recuperado.
-        encrypt_feedback_help: Sella los comentarios de revisión de un destinatario
-          (una nota y, opcionalmente, un recibo contrafirmado) de vuelta al originador
-          para que solo la clave privada del originador pueda abrirlos, y escribe
-          el sobre en --output. Solo local; nunca contacta con la AEAT.
-        encrypt_for_recipient_help: Sella un paquete de revisión para que solo la
-          clave privada de un destinatario registrado pueda abrirlo, y escribe el
-          sobre cifrado en --output. Solo local; nunca contacta con la AEAT.
-        encrypt_output_help: Ruta donde escribir el sobre cifrado para el destinatario
-          en formato JSON.
-        envelope_path_help: Ruta del sobre cifrado para el destinatario en formato
-          JSON generado por `encrypt-for-recipient`.
-        errors:
-          envelope_not_found: No se encontró el sobre cifrado para el destinatario
-            en {envelope_path}.
-          feedback_envelope_not_found: No se encontró el sobre de comentarios en {envelope_path}.
-          invalid_valid_for_days: --valid-for-days debe ser un entero estrictamente
-            positivo.
-          output_required: Indica --output RUTA para el ZIP del paquete de revisión.
-          package_not_found: No se encontró el paquete de revisión en {package_path}.
-          receipt_not_found: No se encontró el recibo en {receipt_path}.
-          signature_not_found: No se encontró el sobre de firma en {signature_path}.
-        feedback_counter_signer_public_key_help: La clave pública de firma Ed25519
-          del revisor contra la que debe verificarse la contrafirma (obligatoria cuando
-          los comentarios incluyen un recibo).
-        feedback_envelope_path_help: Ruta al JSON del sobre de comentarios cifrado
-          para el originador producido por `encrypt-feedback`.
-        feedback_note_help: Veredicto o nota de texto libre (p. ej. `revisado, sin
-          cambios`).
-        feedback_operator_public_key_help: Tu propia clave pública de firma Ed25519
-          contra la que debe verificarse la firma original.
-        feedback_output_help: Ruta donde escribir el JSON del sobre de comentarios
-          cifrado para el originador.
-        feedback_package_help: Ruta a tu paquete de revisión original guardado localmente
-          contra el que se verifica un recibo contrafirmado.
-        feedback_receipt_help: Recibo contrafirmado opcional en JSON (de `counter-sign`)
-          para incluir como aprobación formal.
-        feedback_revision_id_help: Id de la revisión de cálculo a la que se refieren
-          los comentarios (del descriptor del paquete revisado).
-        feedback_submitted_by_help: Etiqueta del actor revisor (p. ej. el nombre para
-          mostrar del asesor).
-        feedback_work_unit_id_help: Id de la declaración a la que se refieren los
-          comentarios (del descriptor del paquete revisado).
-        group_help: Construye un paquete de revisión compartible y verifica su integridad.
-        import_feedback_help: Abre un sobre de comentarios con el par de claves X25519
-          de este bucket, verifica cualquier recibo contrafirmado contra tu paquete
-          de revisión guardado localmente y adjunta la contrafirma verificada a tu
-          registro de aprobación. Solo local; nunca contacta con la AEAT.
-        notes_help: Nota de texto libre incluida en el descriptor del paquete (p.
-          ej. el motivo del envío).
-        operator_public_key_help: Clave pública del declarante (firmante original),
-          en 64 caracteres hexadecimales en minúscula.
-        originator_id_help: Id de originador registrado cuya clave pública sella los
-          comentarios (véase `aeat config collab recipient add`).
-        output_help: Ruta donde escribir el ZIP del paquete de revisión.
-        package_path_help: Ruta del ZIP del paquete de revisión a verificar.
-        public_key_help: Clave pública del firmante, en 64 caracteres hexadecimales
-          en minúscula.
-        receipt_path_help: Ruta del recibo contrafirmado en formato JSON generado
-          por `counter-sign`.
-        recipient_id_help: Id del destinatario registrado (véase `aeat config collab
-          recipient add`).
-        review_only_help: Marca el paquete sellado como carente de autoridad de presentación
-          (el destinatario puede leerlo y verificarlo, pero no es prueba de que el
-          cálculo guardado en que se basa haya sido o vaya a ser presentado).
-        revision_help: Id del cálculo guardado a empaquetar; por defecto, el cálculo
-          más reciente de la declaración que esté comprobado y completo o registrado
-          como presentado.
-        sign_help: Firma el manifiesto de comprobación de un paquete de revisión con
-          el par de claves Ed25519 del bucket (generado en el primer uso) y escribe
-          el sobre de firma en --output. Solo local; nunca contacta con la AEAT.
-        sign_output_help: Ruta donde escribir el sobre de firma en formato JSON.
-        signature_path_help: Ruta del sobre de firma JSON generado por `sign`.
-        valid_for_days_help: Ventana de validez opcional en días; omítela para un
-          paquete que nunca caduque.
-        verify_help: Verifica el manifiesto de sumas de comprobación de un paquete
-          de revisión (solo integridad; no certifica quién lo construyó). Solo local;
-          nunca contacta con la AEAT.
-        verify_receipt_help: 'Verifica ambas capas de firma de un recibo contrafirmado
-          de un paquete de revisión: la firma original del declarante y la contrafirma
-          del asesor fiscal. Solo local; nunca contacta con la AEAT.'
-        verify_signature_help: Verifica la firma Ed25519 de un paquete de revisión
-          frente a la clave pública del firmante (comprobación de autenticidad; primero
-          repite la comprobación de integridad del manifiesto). Solo local; nunca
-          contacta con la AEAT.
-        work_unit_id_help: Id de la declaración (SHA-256 o prefijo inequívoco).
       spreadsheet:
         app_help: Exporta hojas de cálculo. Las copias de Google son documentos de
           revisión de salida; no puedes importar cambios, calcular ni verificar desde
@@ -2662,21 +2595,6 @@ cli:
       test_help: Comprobar la preparación de autenticación local
       unknown_provider: 'Proveedor de autenticación desconocido: %{provider}. Ejecuta
         ''cadrumo-runtime config auth --help'' para ver los identificadores válidos.'
-    collab:
-      help: Gestiona los destinatarios de confianza para la colaboración con paquetes
-        de revisión.
-      recipient:
-        add_help: Registra la clave pública X25519 de un destinatario de confianza
-          por su huella digital.
-        help: Registra, lista y elimina destinatarios de confianza para paquetes de
-          revisión.
-        label_help: Nombre de visualización opcional en texto libre para el destinatario.
-        list_help: Lista todos los destinatarios de confianza registrados en el perfil
-          activo.
-        public_key_help: La clave pública X25519 en bruto del destinatario, en 64
-          caracteres hexadecimales en minúscula.
-        recipient_id_help: Etiqueta estable que eliges (p. ej. 'mi-gestor').
-        remove_help: Elimina un destinatario de confianza por su id del perfil activo.
     custody:
       current_passphrase_prompt: 'Contraseña actual del perfil: '
       errors:
@@ -2936,18 +2854,30 @@ cli:
         push_help: Sube los espacios de datos locales a Google Drive
         push_limit_help: Número máximo de archivos que se subirán
         push_namespace_help: Espacio de datos que quieres subir; se puede repetir
-        push_unmanifested_object_warning: '{count} objeto(s) no se pudieron eliminar
-          tras retener el manifiesto de su espacio de nombres; permanecen de forma
-          durable en el proveedor remoto sin un manifiesto que pueda enumerarlos ni
-          reconciliarlos. Investígalos y elimínalos manualmente, o repite el envío
-          una vez resuelto el fallo subyacente.'
-        reconcile_cleared_info: Se han limpiado {count} exportación(es) de perfil
-          interrumpidas. Se ha eliminado cualquier fichero temporal sin cifrar y las
-          exportaciones ya escritas en disco han recibido su registro de auditoría
-          pendiente.
-        reconcile_failures_warning: No se han podido limpiar {count} exportación(es)
-          de perfil interrumpidas y se han conservado para un intento posterior. Puede
-          quedar en disco un fichero temporal sin cifrar por cada una.
+        push_unmanifested_object_warning:
+          one: '{count} objeto no se pudo eliminar tras retener el manifiesto de su
+            espacio de nombres; permanece de forma durable en el proveedor remoto
+            sin un manifiesto que pueda enumerarlo ni reconciliarlo. Investígalo y
+            elimínalo manualmente, o repite el envío una vez resuelto el fallo subyacente.'
+          other: '{count} objetos no se pudieron eliminar tras retener el manifiesto
+            de su espacio de nombres; permanecen de forma durable en el proveedor
+            remoto sin un manifiesto que pueda enumerarlos ni reconciliarlos. Investígalos
+            y elimínalos manualmente, o repite el envío una vez resuelto el fallo
+            subyacente.'
+        reconcile_cleared_info:
+          one: Se ha limpiado {count} exportación de perfil interrumpida. Se ha eliminado
+            cualquier fichero temporal sin cifrar y, si ya estaba escrita en disco,
+            ha recibido su registro de auditoría pendiente.
+          other: Se han limpiado {count} exportaciones de perfil interrumpidas. Se
+            ha eliminado cualquier fichero temporal sin cifrar y las exportaciones
+            ya escritas en disco han recibido su registro de auditoría pendiente.
+        reconcile_failures_warning:
+          one: No se ha podido limpiar {count} exportación de perfil interrumpida
+            y se ha conservado para un intento posterior. Puede quedar en disco un
+            fichero temporal sin cifrar.
+          other: No se han podido limpiar {count} exportaciones de perfil interrumpidas
+            y se han conservado para un intento posterior. Puede quedar en disco un
+            fichero temporal sin cifrar por cada una.
         reconcile_help: Limpia las exportaciones de perfil que un fallo dejó a medias,
           eliminando cualquier fichero temporal sin cifrar y registrando los eventos
           de auditoría pendientes.
@@ -2995,8 +2925,9 @@ cli:
           como lo muestra `list`.
         help: Declara los ascendientes del contribuyente para la sección de familia
           del modelo 100.
-        index_out_of_range: Índice %{index} fuera de rango; el perfil tiene %{total}
-          ascendiente(s).
+        index_out_of_range:
+          one: Índice %{index} fuera de rango; el perfil tiene %{total} ascendiente.
+          other: Índice %{index} fuera de rango; el perfil tiene %{total} ascendientes.
         invalid_row: No se ha podido leer la fila de --ascendiente. Usa pares CLAVE=VALOR
           con las claves NACIMIENTO, NIF, APELLIDOS_NOMBRE, FALLECIMIENTO, CONVIVIENTES,
           CONVIVENCIA_MITAD_PERIODO, RENTAS, DECLARACION_PROPIA, DISCAPACIDAD, DISCAPACIDAD_ASISTENCIA
@@ -3094,21 +3025,30 @@ cli:
           no oficial.
         pull_apply_help: Adquiere una vez y abre la propuesta censal exacta revisada
           antes de aplicarla.
-        pull_cleared_notice: 'La autoridad censal aún mantiene un valor para {count}
-          campo(s) que borraste: {axes}. Se dejaron vacíos; borrarlos aquí no cambia
-          el registro de la autoridad.'
-        pull_divergences_notice: 'La autoridad censal informa de {count} campo(s)
-          con valores distintos de los declarados: {axes}. Se mantiene tu respuesta;
-          resuelve cada discrepancia tú mismo.'
+        pull_cleared_notice:
+          one: 'La autoridad censal aún mantiene un valor para {count} campo que borraste:
+            {axes}. Se dejó vacío; borrarlo aquí no cambia el registro de la autoridad.'
+          other: 'La autoridad censal aún mantiene un valor para {count} campos que
+            borraste: {axes}. Se dejaron vacíos; borrarlos aquí no cambia el registro
+            de la autoridad.'
+        pull_divergences_notice:
+          one: 'La autoridad censal informa de {count} campo con un valor distinto
+            del declarado: {axes}. Se mantiene tu respuesta; resuelve la discrepancia
+            tú mismo.'
+          other: 'La autoridad censal informa de {count} campos con valores distintos
+            de los declarados: {axes}. Se mantiene tu respuesta; resuelve cada discrepancia
+            tú mismo.'
         pull_help: Previsualiza la identidad y el domicilio de los datos censales
           de la AEAT, o revisa y aplica una propuesta exacta mediante la operación
           canónica reanudable.
         pull_preview_notice: 'Solo previsualización: no se ha escrito nada en el perfil.'
         pull_verified_tier_notice: Estos datos se leyeron directamente de la autoridad
           censal, por lo que la incorporación al censo cuenta como verificada.
-        pull_withheld_notice: 'Los valores de {count} campo(s) se ocultan en la salida:
-          {axes}. Compáralos tú mismo con la autoridad censal; esta herramienta no
-          los mostrará.'
+        pull_withheld_notice:
+          one: 'El valor de {count} campo se oculta en la salida: {axes}. Compáralo
+            tú mismo con la autoridad censal; esta herramienta no lo mostrará.'
+          other: 'Los valores de {count} campos se ocultan en la salida: {axes}. Compáralos
+            tú mismo con la autoridad censal; esta herramienta no los mostrará.'
         show_help: Lee los datos censales guardados completos sin conectar con la
           AEAT.
       complete_setup:
@@ -3166,8 +3106,9 @@ cli:
           o GASTOS_GUARDERIA_MENSUAL, pero no ambos.
         help: Declarar descendientes para el mínimo por descendientes del art. 58/61
           LIRPF.
-        index_out_of_range: Índice %{index} fuera de rango; el perfil tiene %{total}
-          descendiente(s).
+        index_out_of_range:
+          one: Índice %{index} fuera de rango; el perfil tiene %{total} descendiente.
+          other: Índice %{index} fuera de rango; el perfil tiene %{total} descendientes.
         invalid_flag: El valor de --descendiente no es válido. Cada fila debe declarar
           NACIMIENTO=YYYY-MM-DD; otras claves como RELACION, DISCAPACIDAD o CONVIVENCIA
           son opcionales.
@@ -3213,9 +3154,9 @@ cli:
         none_flag_help: Declara que el contribuyente no tiene ninguno, en lugar de
           añadir filas. Es una respuesta, no un dato desconocido. Se rechaza junto
           a una fila y mientras haya filas guardadas.
-        none_with_stored_rows: El perfil ya contiene este grupo familiar (%{rows}
-          fila(s) guardadas, recuento declarado %{stated_count}). Elimina primero
-          las filas con el comando `remove`.
+        none_with_stored_rows: 'El perfil ya contiene este grupo familiar (filas guardadas:
+          %{rows}; recuento declarado: %{stated_count}). Elimina primero las filas
+          con el comando `remove`.'
         rows_or_none_required: Indica al menos una fila %{flag}, o %{none} para declarar
           que no hay ninguna.
       inmueble:
@@ -3356,8 +3297,9 @@ cli:
       sessions:
         help: Enumera las sesiones actuales de este perfil en el entorno local.
       show:
-        summary_invalid: 'El registro del perfil no es válido: %{count} incidencia(s)
-          bloqueante(s).'
+        summary_invalid:
+          one: 'El registro del perfil no es válido: %{count} incidencia bloqueante.'
+          other: 'El registro del perfil no es válido: %{count} incidencias bloqueantes.'
         summary_valid: El registro del perfil es válido.
       show_name_help: Id del perfil a mostrar (por defecto el perfil activo)
       unknown_profile: 'Perfil desconocido: %{name}. Ejecuta ''aeat config profile
@@ -3627,8 +3569,9 @@ cli:
       profile_keys_set: '%{present}/%{total} claves de perfil configuradas.'
       profile_locked: No has iniciado sesión. Ejecuta `aeat config login` para desbloquear
         tu perfil.
-      profile_missing_fields: 'Al perfil le faltan %{count} campo(s) obligatorio(s):
-        %{fields}'
+      profile_missing_fields:
+        one: 'Al perfil le falta %{count} campo obligatorio: %{fields}'
+        other: 'Al perfil le faltan %{count} campos obligatorios: %{fields}'
       profile_none: No hay perfil configurado
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
       profile_unreadable: 'No se puede leer el perfil: %{status}'
@@ -3642,17 +3585,19 @@ cli:
         de los modelos: omitida.'
       registry_unavailable: Las definiciones de los modelos no están disponibles.
       secure_objects_empty: El almacén de objetos seguros esta vacío.
-      secure_objects_probe_failed: No se pudo comprobar la integridad de los objetos
-        seguros en %{failed} espacio(s) de nombres. Esto no significa que estén vacíos
-        ni sanos.
+      secure_objects_probe_failed:
+        one: No se pudo comprobar la integridad de los objetos seguros en %{failed}
+          espacio de nombres. Esto no significa que esté vacío ni sano.
+        other: No se pudo comprobar la integridad de los objetos seguros en %{failed}
+          espacios de nombres. Esto no significa que estén vacíos ni sanos.
       secure_objects_probe_failed_detail: 'sin comprobar: %{namespaces}'
-      secure_objects_readable: '%{readable} espacios de nombres de objetos seguros
-        legibles: %{namespaces}.'
+      secure_objects_readable: 'Objetos seguros legibles: %{readable}, en espacios
+        de nombres: %{namespaces}.'
       secure_objects_unavailable: No se pudo comprobar la integridad de los objetos
         seguros porque no se pudo leer el almacén cifrado. Esto no significa que el
         almacén esté vacío ni sano.
-      secure_objects_unreadable: '%{unreadable} fila(s) ilegible(s), %{readable} fila(s)
-        legible(s)'
+      secure_objects_unreadable: 'Filas ilegibles: %{unreadable}; filas legibles:
+        %{readable}'
       state_backend_readable: El almacén de estado del flujo de trabajo es accesible.
       state_backend_unreadable: El almacén de estado del flujo de trabajo no es accesible.
     version:
@@ -3830,9 +3775,12 @@ cli:
         que toquen los movimientos, además de cualquier vínculo de factura en el que
         el catálogo de facturas y el de movimientos no coincidan. Solo local; nunca
         contacta con la AEAT.
-      link_inconsistency_notice: '{link_count} vínculo(s) de factura no coinciden
-        entre el catálogo de facturas y el de transacciones; la asociación de factura
-        afectada no es fiable.'
+      link_inconsistency_notice:
+        one: '{link_count} vínculo de factura no coincide entre el catálogo de facturas
+          y el de transacciones; la asociación de factura afectada no es fiable.'
+        other: '{link_count} vínculos de factura no coinciden entre el catálogo de
+          facturas y el de transacciones; la asociación de factura afectada no es
+          fiable.'
       period_help: 'Periodo de declaración opcional como código de periodo AEAT: 1T-4T
         (trimestres), 0A (anual), 01-12 (meses). Combínalo con --year para coincidir
         con aeat app ledger status.'
@@ -4076,8 +4024,11 @@ cli:
     import:
       account_help: Cuenta bancaria propia a la que pertenece el extracto (su id,
         p. ej. acc-01). Se rechaza un extracto que indique otra cuenta.
-      all_rows_skipped: 'No se importó ningún apunte nuevo: las {skipped} fila(s)
-        analizadas ya existen en tus registros (ids de movimiento duplicados).'
+      all_rows_skipped:
+        one: 'No se importó ningún apunte nuevo: {skipped} fila analizada ya existe
+          en tus registros (id de movimiento duplicado).'
+        other: 'No se importó ningún apunte nuevo: las {skipped} filas analizadas
+          ya existen en tus registros (ids de movimiento duplicados).'
       dry_run_help: Ejecutar la importación en modo de prueba (sin guardar)
       dry_run_preview: 'Modo de prueba: no se guardó ninguna fila. Los recuentos anteriores
         son una vista previa de lo que una importación real añadiría y omitiría.'
@@ -4095,10 +4046,13 @@ cli:
       file_refused_statement_account_missing: 'Extracto rechazado y omitido: {file}
         no indica ninguna cuenta válida que registrar como tuya.'
       help: Importar extractos bancarios u otros ficheros contables a tus registros
-      likely_duplicates: '{count} fila(s) importada(s) coinciden en fecha e importe
-        con otro movimiento ya presente en tus registros o anterior en este fichero,
-        así que pueden ser el mismo movimiento registrado dos veces. Estas filas requieren
-        revisión.'
+      likely_duplicates:
+        one: '{count} fila importada coincide en fecha e importe con otro movimiento
+          ya presente en tus registros o anterior en este fichero, así que puede ser
+          el mismo movimiento registrado dos veces. Esta fila requiere revisión.'
+        other: '{count} filas importadas coinciden en fecha e importe con otro movimiento
+          ya presente en tus registros o anterior en este fichero, así que pueden
+          ser el mismo movimiento registrado dos veces. Estas filas requieren revisión.'
       no_rows_imported: 'No se importó ninguna entrada: el archivo se analizó pero
         no contenía filas de datos. Un CSV bancario debe tener una fila de cabecera
         con una columna de fecha, importe y descripción seguida de al menos una fila
@@ -4424,8 +4378,6 @@ cli:
           AEAT en una sola pasada.
         modelo_audit_check: Comprueba las evidencias incluidas de una revisión de
           declaración.
-        modelo_audit_export: Exporta la auditoría de evidencias de una revisión de
-          declaración.
         modelo_audit_view: Muestra el manifiesto del paquete de evidencias de una
           revisión de declaración.
         modelo_bindings: Mostrar de dónde sale el valor de cada casilla de un modelo.
@@ -4621,9 +4573,12 @@ cli:
       esta vista se deriva del calendario de plazos y puede mostrar como aún pendiente
       un borrador en curso u omitir borradores en curso más antiguos.
     notificacion:
-      rechazo_tacito_summary: '%{count} notificación(es) de la AEAT están legalmente
-        notificadas por rechazo tácito (Ley 39/2015 art. 43.2): %{certificados}. Los
-        plazos ya están corriendo.'
+      rechazo_tacito_summary:
+        one: '%{count} notificación de la AEAT está legalmente notificada por rechazo
+          tácito (Ley 39/2015 art. 43.2): %{certificados}. Los plazos ya están corriendo.'
+        other: '%{count} notificaciones de la AEAT están legalmente notificadas por
+          rechazo tácito (Ley 39/2015 art. 43.2): %{certificados}. Los plazos ya están
+          corriendo.'
     period: Periodo
     period_help: 'Periodo de declaración como token AEAT: 1T-4T (trimestres), 0A (anual),
       01-12 (meses). Combínalo con --year para elegir el año.'
@@ -4646,8 +4601,11 @@ cli:
         incompleto: 'Modelo %{modelo}: comprobación incompleta.'
       year_help: Año de declaración (p. ej. 2026).
     post_filing:
-      pending_summary: '%{count} evento(s) posteriores a la presentación de la AEAT
-        requieren atención: %{kinds}.'
+      pending_summary:
+        one: '%{count} evento posterior a la presentación de la AEAT requiere atención:
+          %{kinds}.'
+        other: '%{count} eventos posteriores a la presentación de la AEAT requieren
+          atención: %{kinds}.'
     prepare:
       help: 'Recorre los pasos de preparación de datos para un modelo/periodo en orden:
         importar movimientos, clasificarlos, adjuntar justificantes de facturas recibidas,
@@ -4666,9 +4624,13 @@ cli:
       drafts_empty: No se encontraron borradores de declaraciones guardados.
       drafts_empty_with_work_units: No hay borradores de declaraciones guardados;
         es normal y no afecta a tus declaraciones de modelos mostradas abajo.
-      drafts_present: '%{count} borrador(es) de declaraciones guardados existen en
-        este almacenamiento local. Un espacio vacío recién creado normalmente tiene
-        0, así que este perfil/base de datos ya contiene estado local de borradores.'
+      drafts_present:
+        one: '%{count} borrador de declaración guardado existe en este almacenamiento
+          local. Un espacio vacío recién creado normalmente tiene 0, así que este
+          perfil/base de datos ya contiene estado local de borradores.'
+        other: '%{count} borradores de declaraciones guardados existen en este almacenamiento
+          local. Un espacio vacío recién creado normalmente tiene 0, así que este
+          perfil/base de datos ya contiene estado local de borradores.'
       filing_obligation_multiple_pagadores: Percibir rendimientos del trabajo de más
         de un pagador, con más de 1.500 € de los pagadores secundarios, reduce el
         límite de la obligación de declarar (art. 96.3 LIRPF); puede estar obligado
@@ -4677,8 +4639,11 @@ cli:
         Es un almacén distinto de tus registros bancarios y no cuenta los movimientos
         clasificados. Un registro de facturas vacío es normal si solo usas tus registros
         bancarios.
-      invoices_present: '%{count} factura(s) emitida(s)/recibida(s) en el registro
-        de facturas (un almacén distinto de tus registros bancarios).'
+      invoices_present:
+        one: '%{count} factura emitida/recibida en el registro de facturas (un almacén
+          distinto de tus registros bancarios).'
+        other: '%{count} facturas emitidas/recibidas en el registro de facturas (un
+          almacén distinto de tus registros bancarios).'
       next_heading: Que escribir ahora
       next_step:
         command_guide: Vuelve a la guía de comandos.
@@ -4701,20 +4666,31 @@ cli:
         datos.
       storage_ok: El almacenamiento local cifrado se puede leer con la clave maestra
         actual.
-      storage_warning: '%{count} fila(s) cifradas del almacenamiento local no se pueden
-        leer con la clave maestra actual. No son filas de tu extracto bancario; puedes
-        importar movimientos nuevos, pero revisa diagnósticos antes de confiar en
-        datos locales antiguos.'
+      storage_warning:
+        one: '%{count} fila cifrada del almacenamiento local no se puede leer con
+          la clave maestra actual. No es una fila de tu extracto bancario; puedes
+          importar movimientos nuevos, pero revisa diagnósticos antes de confiar en
+          datos locales antiguos.'
+        other: '%{count} filas cifradas del almacenamiento local no se pueden leer
+          con la clave maestra actual. No son filas de tu extracto bancario; puedes
+          importar movimientos nuevos, pero revisa diagnósticos antes de confiar en
+          datos locales antiguos.'
       title: Estado del espacio de trabajo
       transactions_empty: Aun no se han importado movimientos bancarios.
-      transactions_present: '%{count} movimiento(s) bancario(s) están disponibles
-        en tus registros.'
+      transactions_present:
+        one: '%{count} movimiento bancario está disponible en tus registros.'
+        other: '%{count} movimientos bancarios están disponibles en tus registros.'
       work_units_empty: Aún no se ha iniciado ninguna declaración de modelo.
-      work_units_present: '%{count} declaración(es) de modelos en curso en este almacenamiento
-        local; tu trabajo está guardado y puedes retomarlo.'
-      work_units_present_with_discarded: '%{count} declaración(es) de modelos activa(s)
-        (%{discarded} descartada(s)) en este almacenamiento local; tu trabajo activo
-        está guardado y puedes retomarlo.'
+      work_units_present:
+        one: '%{count} declaración de modelos en curso en este almacenamiento local;
+          tu trabajo está guardado y puedes retomarlo.'
+        other: '%{count} declaraciones de modelos en curso en este almacenamiento
+          local; tu trabajo está guardado y puedes retomarlo.'
+      work_units_present_with_discarded:
+        one: '%{count} declaración de modelos activa (descartadas: %{discarded}) en
+          este almacenamiento local; tu trabajo activo está guardado y puedes retomarlo.'
+        other: '%{count} declaraciones de modelos activas (descartadas: %{discarded})
+          en este almacenamiento local; tu trabajo activo está guardado y puedes retomarlo.'
     status_help: Mostrar el estado del perfil, tus registros y modelos
     taxpayer_model_undeclared: El perfil activo no declara este modelo fiscal; actualiza
       el perfil o vuelve a ejecutar con la anulación de perfil incompleto.

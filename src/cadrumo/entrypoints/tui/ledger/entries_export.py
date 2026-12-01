@@ -4,17 +4,25 @@ The screen reports what the export says it wrote. An export whose outcome is
 unknown, or whose file was published but whose ledger record was not, is
 reported as unknown or partial, in words, because the file may exist although
 the ledger does not list the export.
+
+The filing years and periods offered, and the words the review names the
+period in, are the ones ``ledger.entry-options`` serves; the screen holds no
+year list and builds no period words of its own. Until they arrive, or when
+they cannot be read, the choices stay empty and say why, and an export of the
+whole ledger is still possible.
 """
 
 from __future__ import annotations
 
+import asyncio
 from itertools import count
+from pathlib import Path
 from typing import ClassVar, Final, cast, override
 
 from pydantic import ValidationError
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.widgets import Button, Checkbox, Input, Select, Static
+from textual.widgets import Button, Checkbox, DirectoryTree, Input, Select, Static
 
 from ....application.export.tabular import ExportSerializationFormat
 from ....application.ledger.export_operation import LedgerExportProjection, LedgerExportRequest
@@ -25,17 +33,18 @@ from ....core.operations import OperationEffect
 from ..account import AccountSessionExpiredError
 from ..components.language import localized
 from ..components.theme import tokenised
+from ..components.widgets import ContentScroll
 from ..components.workspace_host import replace_workspace_body
 from ..operations.outcome import OperationOutcomeUnknownError
 from .controller import LedgerWorkspaceController
-from .entries_common import joined, period_label, period_options, read_period, selected_value
+from .entries_common import joined
 from .entries_doors import LedgerEntriesDoorsV1
 from .models import LedgerFlowState
+from .served_periods import ServedPeriodPicker, ServedPeriodWords
 from .workspace_presentation import LedgerConfirmationFlowScreen, door_refusal_text, ledger_workspace_page
 
 _FORMAT_LOCALE_KEYS: Final[dict[ExportSerializationFormat, str]] = {
     ExportSerializationFormat.CSV: "tui.ledger.entry_tools.export.format.csv",
-    ExportSerializationFormat.JSONL: "tui.ledger.entry_tools.export.format.jsonl",
     ExportSerializationFormat.XLSX: "tui.ledger.entry_tools.export.format.xlsx",
 }
 
@@ -48,12 +57,12 @@ def _format_options() -> list[tuple[str, str]]:
     return [(tr(key), member.value) for member, key in _FORMAT_LOCALE_KEYS.items()]
 
 
-def staged_export_lines(request: LedgerExportRequest) -> tuple[str, ...]:
-    """Name what the reviewed export will write and where."""
+def staged_export_lines(request: LedgerExportRequest, words: ServedPeriodWords) -> tuple[str, ...]:
+    """Name what the reviewed export will write and where, the period in the words served for it."""
     return (
         tr("tui.ledger.entry_tools.export.staged.path", path=request.output_path),
         tr("tui.ledger.entry_tools.export.staged.format", format=tr(_FORMAT_LOCALE_KEYS[request.export_format])),
-        tr("tui.ledger.entry_tools.export.staged.period", period=period_label(request.period)),
+        tr("tui.ledger.entry_tools.export.staged.period", period=words.label(request.period)),
         tr(
             "tui.ledger.entry_tools.export.staged.inactive_included"
             if request.include_inactive
@@ -96,6 +105,7 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
         .entries-export-row { height: auto; width: 100%; }
         .entries-export-row > * { width: 1fr; min-width: 0; }
         #entries-export-summary { height: auto; }
+        #entries-export-tree { height: $cadrumo-log-max-height; }
         #entries-export-again { display: none; }
         #entries-export-again.-open { display: block; }
         """
@@ -105,6 +115,7 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
         """Keep the injected doors; nothing is staged yet."""
         super().__init__(controller, id=f"ledger-entries-export-screen-{next(_SCREEN_SERIALS)}")
         self.doors = doors
+        self._words = ServedPeriodWords(doors.options, profile_id=doors.profile_id)
         self.staged: LedgerExportRequest | None = None
         self.outcome: LedgerExportProjection | OperationOutcomeUnknownError | None = None
 
@@ -127,18 +138,21 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
                     allow_blank=False,
                     id="entries-export-format",
                 )
-                yield localized(
-                    Input(placeholder=tr("tui.ledger.entry_tools.field.year"), max_length=4, id="entries-export-year"),
-                    "tui.ledger.entry_tools.field.year",
-                )
-                yield Select[str](
-                    period_options(), prompt=tr("tui.ledger.entry_tools.period.any"), id="entries-export-period"
-                )
+            yield ServedPeriodPicker(
+                self.doors.options,
+                profile_id=self.doors.profile_id,
+                refused=self._say_refusal,
+                prefix="entries-export",
+                classes="entries-export-row",
+            )
             yield Checkbox(tr("tui.ledger.entry_tools.export.include_inactive"), id="entries-export-inactive")
             yield localized(
                 Static(tr("tui.ledger.entry_tools.export.path"), markup=False), "tui.ledger.entry_tools.export.path"
             )
             yield Input(id="entries-export-path")
+            yield localized(
+                Button(tr("tui.ledger.import.browse"), id="entries-export-browse"), "tui.ledger.import.browse"
+            )
             with Horizontal(classes="entries-export-row"):
                 yield localized(
                     Button(tr("tui.ledger.entry_tools.export.review"), id="entries-export-review", variant="primary"),
@@ -161,9 +175,12 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
             yield Static("", id="ledger-refusal", classes="ledger-refusal", markup=False)
 
     def on_mount(self) -> None:
-        """Start at the destination the operator must type."""
+        """Start at the destination the operator must type; the picker reads the years and periods to offer."""
         self.populate_navigation()
         self.query_one("#entries-export-path", Input).focus()
+
+    def _say_refusal(self, text: str) -> None:
+        self.query_one("#ledger-refusal", Static).update(text)
 
     @override
     async def refresh_language(self) -> None:
@@ -173,21 +190,22 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
         value = select.value
         select.set_options(_format_options())
         select.value = value
+        await self.query_one("#entries-export-when", ServedPeriodPicker).reword()
         self.query_one("#entries-export-inactive", Checkbox).label = tr(
             "tui.ledger.entry_tools.export.include_inactive"
         )
         if self.staged is not None:
-            self.query_one("#entries-export-summary", Static).update(joined(staged_export_lines(self.staged)))
+            await self._words.fetch((self.staged.period,))
+            self.query_one("#entries-export-summary", Static).update(
+                joined(staged_export_lines(self.staged, self._words))
+            )
             if self.outcome is not None:
                 self.query_one("#ledger-flow-status", Static).update(
                     joined(export_outcome_lines(self.outcome, self.staged))
                 )
 
     def _form_request(self) -> LedgerExportRequest:
-        period = read_period(
-            self.query_one("#entries-export-year", Input).value,
-            selected_value(self.query_one("#entries-export-period", Select)),
-        )
+        period = self.query_one("#entries-export-when", ServedPeriodPicker).chosen()
         try:
             return LedgerExportRequest(
                 profile_id=self.doors.profile_id,
@@ -205,23 +223,13 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Route each control through the flow's guarded transitions."""
-        notice = self.query_one("#ledger-refusal", Static)
         status = self.query_one("#ledger-flow-status", Static)
         match event.button.id:
             case "entries-export-review" if self.flow_state is LedgerFlowState.EDITING:
-                try:
-                    self.staged = self._form_request()
-                except ValueError as error:
-                    notice.update(str(error))
-                    return
-                notice.update("")
-                self.query_one("#entries-export-summary", Static).update(joined(staged_export_lines(self.staged)))
-                self._lock_form()
-                self._transition(LedgerFlowState.CONFIRMING)
-                status.update(tr("tui.ledger.entry_tools.export.confirming"))
-                confirm = self.query_one("#entries-export-confirm", Button)
-                confirm.disabled = False
-                confirm.focus()
+                self._review()
+            case "entries-export-browse" if self.flow_state is LedgerFlowState.EDITING:
+                typed = self.query_one("#entries-export-path", Input).value.strip()
+                self.run_worker(self._mount_browser(typed), group="entries-export-browse", exclusive=True)
             case "entries-export-cancel" if self.can_cancel_flow:
                 self._cancel_flow()
             case "entries-export-confirm" if self.flow_state is LedgerFlowState.CONFIRMING:
@@ -235,6 +243,79 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
             case _:
                 return
 
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Enter in the destination reviews the export, as the review button does."""
+        if event.input.id == "entries-export-path" and self.flow_state is LedgerFlowState.EDITING:
+            event.stop()
+            self._review()
+
+    def _review(self) -> None:
+        """Stage the form as typed and ask for confirmation, or say why it cannot be staged."""
+        notice = self.query_one("#ledger-refusal", Static)
+        try:
+            self.staged = self._form_request()
+        except ValueError as error:
+            notice.update(str(error))
+            return
+        notice.update("")
+        self._lock_form()
+        self.run_worker(self._show_staged(self.staged), group="entries-export-staged", exclusive=True)
+        self._transition(LedgerFlowState.CONFIRMING)
+        self.query_one("#ledger-flow-status", Static).update(tr("tui.ledger.entry_tools.export.confirming"))
+
+    async def _show_staged(self, staged: LedgerExportRequest) -> None:
+        """Name the staged export, the period in its served words, then offer the confirmation."""
+        try:
+            await self._words.fetch((staged.period,))
+        except CadrumoError as error:
+            self._say_refusal(door_refusal_text(error))
+            return
+        self.query_one("#entries-export-summary", Static).update(joined(staged_export_lines(staged, self._words)))
+        confirm = self.query_one("#entries-export-confirm", Button)
+        confirm.disabled = False
+        confirm.focus()
+
+    @staticmethod
+    def _browse_root(typed: str) -> Path:
+        """Pick the folder to browse from; a stat can wait on a network drive, so it runs on a thread."""
+        path = Path(typed).expanduser()
+        if path.is_dir():
+            return path
+        if typed and path.parent.is_dir():
+            return path.parent
+        return Path.cwd()
+
+    async def _mount_browser(self, typed: str) -> None:
+        """Mount the tree only when asked: it keeps a loader running for as long as it exists."""
+        root = await asyncio.to_thread(self._browse_root, typed)
+        for existing in self.query("#entries-export-tree"):
+            existing.remove()
+        tree = DirectoryTree(root, id="entries-export-tree")
+        self.query_one("#ledger-page", ContentScroll).mount(
+            tree, after=self.query_one("#entries-export-browse", Button)
+        )
+        tree.focus()
+
+    def on_directory_tree_file_selected(self, event: DirectoryTree.FileSelected) -> None:
+        """Take a browsed file as the destination; reviewing it says the file is written there."""
+        event.stop()
+        self._choose_destination(event.path)
+
+    def on_directory_tree_directory_selected(self, event: DirectoryTree.DirectorySelected) -> None:
+        """Write into a browsed folder under the file name already typed, or leave the name to type."""
+        event.stop()
+        typed = Path(self.query_one("#entries-export-path", Input).value.strip())
+        name = typed.name if typed.suffix else ""
+        self._choose_destination(event.path / name if name else event.path, folder=not name)
+
+    def _choose_destination(self, path: Path, *, folder: bool = False) -> None:
+        if self.flow_state is not LedgerFlowState.EDITING:
+            return
+        field = self.query_one("#entries-export-path", Input)
+        field.value = f"{path}{'/' if folder and not str(path).endswith(('/', chr(92))) else ''}"
+        field.focus()
+        field.cursor_position = len(field.value)
+
     def _start_again(self) -> None:
         screen = LedgerEntriesExportScreen(self.controller, self.doors)
         screen.back_area = self.back_area
@@ -247,6 +328,9 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
             widget.disabled = True
         self.query_one("#entries-export-inactive", Checkbox).disabled = True
         self.query_one("#entries-export-review", Button).disabled = True
+        self.query_one("#entries-export-browse", Button).disabled = True
+        for tree in self.query("#entries-export-tree"):
+            tree.remove()
 
     async def _submit(self) -> None:
         """Write exactly the reviewed export and report what it wrote."""

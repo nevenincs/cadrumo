@@ -239,13 +239,22 @@ application:
         del registro.'
   calculations:
     bienes_inversion_regularizacion:
-      register_advisory: '%{count} bien(es) de inversión en periodo de regularización
-        (LIVA arts. 107-110) para %{year}: %{computed} computado(s), %{pending} pendiente(s)
-        de prorrata definitiva. Regularización propuesta para casilla %{casilla}:
-        %{value}. Confirma el valor antes de presentar.'
-      transmision_advisory: '%{count} bien(es) de inversión transmitido(s) en %{year}
-        requieren la regularización única de entregas (LIVA art. 110). Regularización
-        propuesta para casilla %{casilla}: %{value}. Confirma el valor antes de presentar.'
+      register_advisory:
+        one: '%{count} bien de inversión en periodo de regularización (LIVA arts.
+          107-110) para %{year} (computados: %{computed}; pendientes de prorrata definitiva:
+          %{pending}). Regularización propuesta para casilla %{casilla}: %{value}.
+          Confirma el valor antes de presentar.'
+        other: '%{count} bienes de inversión en periodo de regularización (LIVA arts.
+          107-110) para %{year} (computados: %{computed}; pendientes de prorrata definitiva:
+          %{pending}). Regularización propuesta para casilla %{casilla}: %{value}.
+          Confirma el valor antes de presentar.'
+      transmision_advisory:
+        one: '%{count} bien de inversión transmitido en %{year} requiere la regularización
+          única de entregas (LIVA art. 110). Regularización propuesta para casilla
+          %{casilla}: %{value}. Confirma el valor antes de presentar.'
+        other: '%{count} bienes de inversión transmitidos en %{year} requieren la
+          regularización única de entregas (LIVA art. 110). Regularización propuesta
+          para casilla %{casilla}: %{value}. Confirma el valor antes de presentar.'
     binding_prefill:
       errors:
         observation_merge_key_conflict: 'No se pueden fusionar observaciones con distinta
@@ -641,9 +650,10 @@ application:
         verify_draft_snapshot_stale: La comprobación requiere un borrador construido
           con las definiciones del modelo en uso.
         xml_amount_unreadable: 'No se ha escrito nada: un importe de una fila %{data_type}
-          no se ha podido leer. Escríbelo con punto como separador decimal, con %{scale}
-          decimales como máximo y sin separador de millares, por ejemplo 1234.56.
-          Un importe como 1.000 se rechaza porque se lee tanto como uno como mil.'
+          no se ha podido leer. Escríbelo con punto como separador decimal, sin más
+          decimales de los que admite el campo (%{scale}) y sin separador de millares,
+          por ejemplo 1234.56. Un importe como 1.000 se rechaza porque se lee tanto
+          como uno como mil.'
         xml_boxes_without_single_row: 'No se ha escrito nada: los valores de %{paths}
           no se pueden colocar, porque %{element_path} no aparece exactamente una
           vez para recibirlos.'
@@ -1166,7 +1176,7 @@ application:
     wizard:
       errors:
         build_failed: 'el asistente de facturas rechazó: %{detail}'
-        field_errors: 'el asistente de facturas rechazó %{field_count} campo(s): %{detail}'
+        field_errors: 'el asistente de facturas rechazó campos (%{field_count}): %{detail}'
   iva_wallet:
     decision_reason:
       aeat_wallet_uncrosschecked: Se ha seleccionado la última observación válida
@@ -1468,8 +1478,8 @@ application:
         evidencia de compra o identificadores de adjunto.
       evidence_detachment_requires_ids: Separar un justificante de tus registros requiere
         al menos un id de adjunto.
-      evidence_detachment_unknown_attachment: La transacción de tus registros no lleva
-        los adjuntos %{attachment_ids}.
+      evidence_detachment_unknown_attachment: 'La transacción de tus registros no
+        lleva estos adjuntos: %{attachment_ids}.'
       fx_value_inconsistent: El valor en euros %{value_in_eur} no coincide con el
         importe en %{currency} convertido al tipo %{fx_rate}, que da %{expected_value_in_eur}.
         Corrige el valor en euros o el tipo e inténtalo de nuevo.
@@ -1500,12 +1510,19 @@ application:
           y esta confirmación difiere en: %{divergent_fields}. Corrige o elimina la
           factura almacenada en lugar de confirmar dos veces el mismo documento.'
       label_reading:
-        no_model_selected: 'No has elegido ningún modelo para leer, así que los %{count}
-          campo(s) que las etiquetas no cubrían siguen vacíos: %{fields}. Elige un
-          modelo y vuelve a leer el documento, o rellénalos tú.'
-        reader_unavailable: 'El lector automático no ha podido funcionar, así que
-          los %{count} campo(s) que las etiquetas no cubrían siguen vacíos: %{fields}.
-          Rellénalos tú.'
+        no_model_selected:
+          one: 'No has elegido ningún modelo para leer, así que %{count} campo que
+            las etiquetas no cubrían sigue vacío: %{fields}. Elige un modelo y vuelve
+            a leer el documento, o rellénalo tú.'
+          other: 'No has elegido ningún modelo para leer, así que los %{count} campos
+            que las etiquetas no cubrían siguen vacíos: %{fields}. Elige un modelo
+            y vuelve a leer el documento, o rellénalos tú.'
+        reader_unavailable:
+          one: 'El lector automático no ha podido funcionar, así que %{count} campo
+            que las etiquetas no cubrían sigue vacío: %{fields}. Rellénalo tú.'
+          other: 'El lector automático no ha podido funcionar, así que los %{count}
+            campos que las etiquetas no cubrían siguen vacíos: %{fields}. Rellénalos
+            tú.'
       next_step:
         authorise_off_host: Permite que este documento se lea fuera de tu equipo
         authorise_off_host_unavailable: Aún no puedes permitir lecturas fuera de tu
@@ -1545,8 +1562,6 @@ application:
           xml_cii: Factura electrónica CII
           xml_facturae: Factura electrónica Facturae
           xml_ubl: Factura electrónica UBL
-    export:
-      absent: sin dato
     periods:
       served:
         annual: Año
@@ -2165,12 +2180,12 @@ application:
       prorrata_especial_check_unavailable:
         what: Cadrumo no ha podido comprobar si la prorrata especial de IVA es obligatoria
           para ti.
-        what_to_do: Compruébalo tú con las reglas oficiales o con tu asesor.
+        what_to_do: Compruébalo con las reglas oficiales.
       prorrata_especial_obligatoria:
         what: La prorrata especial de IVA puede ser obligatoria para ti, por tu mezcla
           de actividad exenta y sujeta.
-        what_to_do: Consulta las reglas de la prorrata del IVA o a tu asesor, y aplica
-          la prorrata especial si es obligatoria.
+        what_to_do: Consulta las reglas de la prorrata del IVA y aplica la prorrata
+          especial si es obligatoria.
       prorrata_volume_check_unavailable:
         what: La comparación anual con el libro está incompleta.
         what_to_do: Clasifica las operaciones de salida y revisa las exclusiones de
@@ -2656,21 +2671,39 @@ application:
         oficial de presentación ante la AEAT. La evidencia oficial la emite la AEAT
         tras la presentación: justificante; consulta de declaraciones presentadas;
         o cotejo por CSV.'
+    calculation_sources:
+      direction_incoming: Cobro
+      direction_internal_transfer: Traspaso entre tus cuentas
+      direction_outgoing: Pago
+      invoice: Factura {number}
+      invoice_missing: factura que ya no está en tu catálogo
     calculation_summary:
+      column_accepted: Valor aceptado
       column_amount: Importe
       column_casilla: Casilla
       column_concept: Concepto
+      column_date: Fecha
+      column_detail: Detalle
+      column_fact: Dato
+      column_fact_value: Valor
+      column_origin: Cómo se obtuvo
+      column_reason: Motivo
+      column_section: Apartado
+      column_sources_said: Lo que indican las fuentes
+      exported_at_value: '{date}, {time} (hora peninsular)'
       fact_exported_at: Exportado
       fact_filing: Presentación
+      fact_modelo: Modelo
+      fact_notice: Aviso
+      fact_period: Periodo
       fact_revision_state: Estado de la revisión
+      fact_software_identity: Identidad de software
       fact_taxpayer: Contribuyente
       fact_verification: Comprobación
       filing_none: No registrado como presentado
       filing_recorded: Presentación registrada en Cadrumo; la prueba oficial es el
         justificante de la AEAT
       footer_notice: 'Cálculo local de Cadrumo: no es evidencia oficial de la AEAT'
-      grade_development_mock: desarrollo (no presentable)
-      grade_reviewed: revisada
       identity_development_mock: 'Identidad de software de desarrollo: el fichero
         de presentación de este modelo no es presentable en la AEAT.'
       identity_none: El diseño de registro de este modelo no reserva identidad de
@@ -2681,42 +2714,45 @@ application:
         indica que este cálculo no registró valor para la casilla; «n/a · no aplicable»
         indica que las reglas oficiales muestran que la casilla no aplica a este periodo.'
       notice_title: 'Cálculo local: no es un justificante de la AEAT'
+      origin_computed: Calculado
+      origin_fixed_by_design: Fijado por el modelo oficial
+      origin_informational: Informativo
+      origin_input: Dato de entrada
+      origin_projection_only: Solo figura en el modelo
+      origin_result: Resultado de la declaración
+      origin_subtotal: Subtotal de la liquidación
       page_counter: Página {page} de {pages}
-      resolution_label: Casilla {box} · discrepancia {finding}
+      resolution_label: Casilla {number} · {label}
+      resolution_other: Otra cifra del cálculo
       resolution_value: 'Aceptado {accepted}. Las fuentes indican: {sources}. Motivo:
         {reason}'
       resolutions_heading: Discrepancias entre fuentes aceptadas
+      section_off_form: Otras cifras del cálculo
       section_unnamed: Casillas
       signature_meaning: La firma de integridad de Cadrumo adjunta a este PDF acredita
         que la clave de este perfil declaró que, en el instante de exportación según
         el reloj de esta instalación, el cálculo guardado, el informe de comprobación,
-        las definiciones del modelo y la versión de las reglas indicados produjeron
-        exactamente este informe, este CSV y estas páginas. No acredita la aceptación
-        ni la presentación ante la AEAT, la corrección jurídica, la veracidad de los
-        datos, la identidad ni el consentimiento del contribuyente, una hora de confianza
-        ni que la clave pertenezca a una persona concreta. Compara la huella de la
-        clave con una recibida por otro canal antes de confiar en ella.
+        las definiciones del modelo y la versión de las reglas produjeron exactamente
+        este informe, este CSV y estas páginas. No acredita la aceptación ni la presentación
+        ante la AEAT, la corrección jurídica, la veracidad de los datos, la identidad
+        ni el consentimiento del contribuyente, una hora de confianza ni que la clave
+        pertenezca a una persona concreta. La comprobación del informe de Cadrumo
+        verifica este archivo; quien lo reciba puede pedirte tu clave pública por
+        otro canal para comprobar que la firma es tuya.
+      sources_heading: En qué se basa el cálculo
+      sources_invoices: 'Facturas en las que se basa:'
+      sources_invoices_missing: 'Facturas que el cálculo leyó y que ya no están en
+        tu catálogo: {count}.'
+      sources_movements: 'Movimientos de tus registros en los que se basa:'
+      sources_no_ledger: 'Este cálculo no se basa en movimientos de tus registros:
+        se calculó a partir de estas facturas.'
+      sources_none: Este cálculo no se basa en movimientos ni en facturas de tus registros.
       state_borrador: Borrador
       state_descartado: Descartado
       state_presentado: Registrado como presentado
       state_presentado_supersedido: Registrado como presentado y sustituido
       state_verificado_completo: Comprobación completa
-      subtitle: Ejercicio {year} · Periodo {period} · Versión de las definiciones
-        del modelo {registry_revision}
-      title: Resumen del cálculo · Modelo {modelo}
-      trace_authority_generation: Generación de las reglas
-      trace_calculation_revision: Revisión del cálculo
-      trace_csv_sha256: SHA-256 del CSV adjunto
-      trace_filing_record: Registro de presentación
-      trace_heading: Detalles técnicos
-      trace_ledger_snapshot: Huella de la instantánea de tus registros
-      trace_none: ninguno
-      trace_registry_snapshot: Definiciones del modelo (modelo · versión · año · periodo)
-      trace_report_sha256: SHA-256 del informe (JSON adjunto)
-      trace_signing_key: Huella de la clave de firma (SHA-256)
-      trace_software_identity: Grado de identidad de software
-      trace_verification_report: Informe de comprobación
-      trace_work_unit: Declaración
+      title: Resumen del cálculo · {modelo}
       value_absent: sin dato
       value_false: 'No'
       value_not_applicable: n/a · no aplicable
@@ -2993,9 +3029,9 @@ application:
       computed_casilla_binding_conflict: 'Los valores tomados de tus registros tienen
         como destino casillas calculadas; no se pueden sobrescribir con un valor externo.
         Casillas afectadas: %{computed}.'
-      cross_period_clean_state_incomplete: La prueba de estado limpio entre periodos
-        está incompleta para el modelo {modelo} {period} {filing_year}; quedan {finding_count}
-        incidencia(s).
+      cross_period_clean_state_incomplete: 'La prueba de estado limpio entre periodos
+        está incompleta para el modelo {modelo} {period} {filing_year}; incidencias
+        pendientes: {finding_count}.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma las declaraciones
         de su ejercicio y aún le faltan: %{sources}. Cuando estén presentadas, vuelve
         a calcularlo.'
@@ -3092,6 +3128,10 @@ application:
         la rectificación. Falta, aparece más de una vez o no coincide con el modelo,
         el periodo y el contribuyente de la declaración. Decide tú qué registro es
         erróneo: revisa la presentación registrada y su justificante.'
+      export_archive_generic: Se produjo un error al crear el archivo de exportación.
+      export_archive_revision_state: 'La revisión de cálculo %{calculation_revision_id}
+        está en estado %{state} y no puede incluirse en un archivo de exportación;
+        estados admitidos: %{eligible_states}.'
       export_cross_bucket_refused: La revisión indicada pertenece a un bucket distinto
         del bucket del perfil activo. Cambia de perfil antes de exportar.
       export_draft_approval_failed: No se pudo aprobar el borrador para la revisión
@@ -3368,10 +3408,10 @@ application:
         al pagador, así que el registro de comunicación no puede usarse. Es un defecto
         del registro: nada de lo que hagas lo repara.'
       m145_delivery_blocked_by_validation: El registro de comunicación del modelo
-        145 tiene %{issue_count} incidencia(s) de validación, así que no puede marcarse
+        145 tiene incidencias de validación (%{issue_count}), así que no puede marcarse
         como entregado al pagador. Indica de nuevo el registro con los valores corregidos.
       m145_export_blocked_by_validation: El registro de comunicación del modelo 145
-        tiene %{issue_count} incidencia(s) de validación, así que no puede exportarse.
+        tiene incidencias de validación (%{issue_count}), así que no puede exportarse.
         Indica de nuevo el registro con los valores corregidos.
       m145_export_layout_format_unsupported: 'El diseño de exportación %{export_layout_id}
         declarado para el modelo 145 usa el formato %{format}, que la exportación
@@ -3398,9 +3438,9 @@ application:
         modelo 145 se guardó con una revisión del registro que ya no puede confirmarse
         como vigente, así que no puede usarse. Indica de nuevo el registro con el
         registro vigente.
-      m145_record_undeclared_casillas: El registro de comunicación nombra %{unknown_casilla_count}
-        casilla(s) que la revisión del modelo 145 no declara. Indica de nuevo el registro
-        solo con casillas declaradas.
+      m145_record_undeclared_casillas: El registro de comunicación nombra casillas
+        que la revisión del modelo 145 no declara (%{unknown_casilla_count}). Indica
+        de nuevo el registro solo con casillas declaradas.
       m200_accounting_result_required: El Modelo 200 necesita el resultado contable
         del ejercicio antes de calcularse a partir del libro.
       m200_page_002_none_refused_for_form: 'Modelo %{modelo} %{filing_year}, página
@@ -3489,10 +3529,10 @@ application:
         caracteres en tu perfil.'
       m840_fact_units: 'Modelo %{modelo}: el dato del perfil %{profile_path} se imprime
         como un número entero de como máximo %{digits} dígitos; corrígelo en tu perfil.'
-      novel_source_kind_rejected: 'Tipo(s) de origen de cálculo no reconocido(s) %{novel_source_kinds}
-        en la versión %{revision_id}: las definiciones del modelo declaran un origen
-        de valor que ningún resolutor de cálculo gestiona. Añade un resolutor o márcalo
-        como diferido antes de calcular.'
+      novel_source_kind_rejected: 'Orígenes de cálculo no reconocidos en la versión
+        %{revision_id}: %{novel_source_kinds}. Las definiciones del modelo declaran
+        un origen de valor que ningún resolutor de cálculo gestiona. Añade un resolutor
+        o márcalo como diferido antes de calcular.'
       previous_filing_unobserved: 'Todavía no se puede calcular el Modelo %{modelo}
         %{period} %{filing_year}: la declaración del Modelo %{source_modelo} de %{source_filing_year}
         (%{source_period}) que tienes guardada no muestra las casillas %{source_boxes},
@@ -3590,6 +3630,8 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuración del perfil está
         incompleta; termina el asistente de configuración antes de trabajar con modelos.
         Campos pendientes: %{profile_requirements}.'
+      profile_signing_key_generic: Se produjo un error con la clave de firma de tu
+        perfil.
       readiness_registry_revision_mismatch: Las definiciones del modelo %{modelo},
         ejercicio %{filing_year}, periodo %{period} aplican la revisión %{resolved_revision}
         y no la revisión pedida %{revision}, así que este trabajo aún no está listo.
@@ -3599,19 +3641,6 @@ application:
       readiness_registry_snapshot_unresolved_reason: 'No se pudieron resolver las
         definiciones del modelo %{modelo}, ejercicio %{filing_year}, periodo %{period},
         así que este trabajo aún no está listo: %{reason}'
-      recipient_decryption_failed: No se ha podido descifrar el paquete cifrado para
-        el destinatario; la clave no coincide o el paquete ha sido manipulado.
-      recipient_encryption_invalid_key: La clave pública del destinatario no es una
-        clave pública X25519 válida.
-      recipient_registry_already_exists: El destinatario %{recipient_id} ya está registrado.
-      recipient_registry_generic: Se ha producido un error en la lista de huellas
-        digitales de destinatarios.
-      recipient_registry_invalid_public_key: La clave pública proporcionada no es
-        una clave X25519 válida de 32 bytes (se recibieron %{length} bytes).
-      recipient_registry_load_failed: No se ha podido cargar la lista de huellas digitales
-        de destinatarios.
-      recipient_registry_not_found: No hay ningún destinatario registrado con el id
-        %{recipient_id}.
       reconcile_declaration_unsupported: La reconciliación por casilla desde PDF de
         declaración aún no está habilitada para este modelo; reconcilia un justificante
         descargado con aeat app modelo reconcile import, o espera a que este modelo
@@ -3649,21 +3678,6 @@ application:
         una de ellas.'
       registry_revision_unreadable: El registro no puede leer la revisión %{revision_id}
         del Modelo %{modelo}. Comprueba el número de modelo y la revisión.
-      review_package_envelope_file_unreadable: El fichero no es un sobre cifrado legible
-        de un paquete de revisión. Comprueba que has indicado el fichero de sobre
-        que se generó al cifrar el paquete.
-      review_package_generic: Se produjo un error al generar el paquete de revisión.
-      review_package_integrity: 'El paquete de revisión %{package_path} no superó
-        la comprobación de la suma de comprobación: %{detail}.'
-      review_package_receipt_file_unreadable: El fichero no es un recibo contrafirmado
-        legible de un paquete de revisión. Comprueba que has indicado el fichero de
-        recibo que se devolvió para el paquete.
-      review_package_revision_state: 'La revisión de cálculo %{calculation_revision_id}
-        está en estado %{state} y no puede empaquetarse para revisión; estados admitidos:
-        %{eligible_states}.'
-      review_package_signature_file_unreadable: El fichero no es un sobre de firma
-        legible de un paquete de revisión. Comprueba que has indicado el fichero de
-        firma que se generó al firmar el paquete.
       revision_pick_explicit_id_required: La selección explícita de revisión requiere
         calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id solo es
@@ -3748,6 +3762,28 @@ application:
         la ventana de obligación esté abierta.'
       workflow_input_mismatch: La solicitud de entrada del flujo de trabajo no coincide
         con la revisión de cálculo.
+    export_archive_summary:
+      casilla_line: 'Casilla {number} · {label}: {value}'
+      casillas_heading: Casillas de la declaración
+      casillas_none: Este cálculo no registró ningún valor.
+      evidence_heading: Movimientos en que se basa, por fecha
+      evidence_none: Esta declaración no se basa en movimientos de tus registros.
+      file_name: 00 Resumen.txt
+      files_filing: '«{file}»: el fichero de la declaración en el diseño oficial de
+        la AEAT. Cadrumo no lo presenta; presentarlo es decisión tuya.'
+      files_heading: Contenido
+      filing_file_name: '{modelo} - {period} - fichero para la AEAT'
+      invoices_heading: Facturas en que se basa, por fecha
+      invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
+      manual_heading: Datos introducidos a mano
+      manual_line: 'Casilla {number}: {value}'
+      manual_line_note: 'Casilla {number}: {value} · {note}'
+      notes: 'Notas: {notes}'
+      period: 'Periodo: {period}'
+      prepared: Preparado el {date} a las {time}
+      state: 'Estado: {state}'
+      taxpayer: 'Contribuyente: {name} ({tax_id})'
+      title: Archivo de exportación · {modelo}
     export_disclosure:
       lead: Este cálculo indica límites y la exportación los lleva tal cual. Léelos
         antes de fiarte de ella.
@@ -3902,8 +3938,8 @@ application:
         IVA, pero tus registros no guardan su documento. Abre la factura y adjunta
         el PDF o la factura electrónica.
       iva_compensation_annual_source_evidence_failure: El modelo 390 necesita los
-        datos de tus modelos 303 del año, y aún hay %{source_issue_count} incidencia(s)
-        pendiente(s) con ellos, así que esta declaración no se puede completar.
+        datos de tus modelos 303 del año, y aún hay incidencias pendientes con ellos
+        (%{source_issue_count}), así que esta declaración no se puede completar.
       iva_cuota_disagrees_with_rate: La entrada de IVA con fecha %{transaction_date}
         registra una cuota de %{recorded_cuota} EUR, pero su base de %{base_amount}
         EUR al tipo del %{iva_rate_percent} % da %{expected_cuota} EUR. Corrige la
@@ -3959,10 +3995,9 @@ application:
         la parte que cabe hasta el mínimo y deja el resto pendiente para los ejercicios
         siguientes.
       m193_settled_row_amount_authority_unresolved: El modelo 193 de %{filing_year}
-        incluye %{settled_prior_accrual_rows} pago(s) de rendimientos devengados en
-        un ejercicio anterior. Las normas oficiales no indican cómo declarar su base
-        y su retención, así que aún no puedes registrar esta declaración como presentada
-        ni exportarla.
+        incluye pagos de rendimientos devengados en un ejercicio anterior (%{settled_prior_accrual_rows}).
+        Las normas oficiales no indican cómo declarar su base y su retención, así
+        que aún no puedes registrar esta declaración como presentada ni exportarla.
       m200_incn_periodo_anterior_disagrees: 'El importe neto de la cifra de negocios
         del período impositivo anterior decide el tipo de gravamen, pero el Modelo
         %{modelo} %{source_filing_year} guardado de ese período declara %{held_turnover}
@@ -3981,10 +4016,10 @@ application:
         %{filing_year}, el total intracomunitario del modelo 303 (%{m303_total} EUR)
         y el total del modelo 349 (%{m349_total} EUR) difieren en %{gap} EUR.
       m390_prorrata_apartado_unrendered: 'El modelo 390 de %{filing_year}: tu registro
-        de prorrata se aplica a este ejercicio (%{registered_activity_rows} fila(s)
-        de actividad), pero la edición del formulario aún no incluye el apartado de
-        prorratas (apartado 12), así que se exportaría con ese apartado en blanco.
-        Aún no puedes verificarlo ni exportarlo.'
+        de prorrata se aplica a este ejercicio (filas de actividad: %{registered_activity_rows}),
+        pero la edición del formulario aún no incluye el apartado de prorratas (apartado
+        12), así que se exportaría con ese apartado en blanco. Aún no puedes verificarlo
+        ni exportarlo.'
       madrid_nacimiento_adopcion_eligibility_advisory: La casilla [%{casilla_id}],
         con un recuento ponderado de %{weighted_count}, puede darte derecho a la deducción
         de la Comunidad de Madrid por nacimiento o adopción.
@@ -4143,14 +4178,13 @@ application:
       transaction_evidence_missing_output: Una factura emitida con IVA repercutido
         no tiene justificante. Adjúntalo al apunte de tus registros.
       undetermined_mixed_use_contributor: El cálculo guardado del modelo %{modelo}
-        de %{filing_year}, periodo %{period}, contó %{rows} gasto(s) de uso mixto
-        sin categoría de gasto por la parte indicada. Si calculas ahora, quedarán
-        retenidos hasta que les asignes la categoría. Los valores guardados no han
-        cambiado.
+        de %{filing_year}, periodo %{period}, contó gastos de uso mixto sin categoría
+        de gasto por la parte indicada (%{rows}). Si calculas ahora, quedarán retenidos
+        hasta que les asignes la categoría. Los valores guardados no han cambiado.
       withholding_count_exceeds_summary_perceptors: El modelo %{source_modelo} del
-        %{period} de %{filing_year} cuenta %{declared_perceptors} perceptor(es) en
-        la casilla %{casilla_id}, pero el modelo %{modelo} solo recoge %{summary_perceptors}
-        perceptor(es) distinto(s) en todo el año. Toda persona contada en esa casilla
+        %{period} de %{filing_year} cuenta más perceptores en la casilla %{casilla_id}
+        (%{declared_perceptors}) que perceptores distintos recoge el modelo %{modelo}
+        en todo el año (%{summary_perceptors}). Toda persona contada en esa casilla
         debe figurar en el resumen anual. Añade los perceptores que faltan al detalle
         de este modelo o corrige el recuento del modelo %{source_modelo}.
       withholding_count_not_cross_checked: 'No se ha podido comparar el modelo %{modelo}
@@ -4159,12 +4193,12 @@ application:
         %{checked_periods}. Esto no significa que no pagaras a nadie en ellos.'
       withholding_detail_absent_against_ledger_evidence: 'El modelo %{modelo} de %{filing_year}
         no declara ninguna percepción para ningún perceptor, pero tus registros recogen
-        rentas sometidas a retención pagadas ese año: %{contradicting_invoice_count}
-        factura(s) recibida(s) con una retención que debes ingresar como retenedor
-        y %{contradicting_ledger_row_count} pago(s) en una categoría de retención
-        de IRPF. El detalle de retenciones del modelo %{source_modelo} está vacío,
-        así que nada las declara. Regístralas en el detalle por perceptor de este
-        modelo antes de comprobarlo.'
+        rentas sometidas a retención pagadas ese año (facturas recibidas con una retención
+        que debes ingresar como retenedor: %{contradicting_invoice_count}; pagos en
+        una categoría de retención de IRPF: %{contradicting_ledger_row_count}). El
+        detalle de retenciones del modelo %{source_modelo} está vacío, así que nada
+        las declara. Regístralas en el detalle por perceptor de este modelo antes
+        de comprobarlo.'
       withholding_detail_absent_attested: 'El modelo %{modelo} de %{filing_year} no
         declara ninguna percepción para ningún perceptor, y tu perfil indica que en
         los periodos que confirmaste no pagaste ninguna renta sometida a retención.
@@ -4326,7 +4360,9 @@ application:
           disponible, así que no tiene valor.
         m303_tipo_02_cuota_tie: Las filas 01 a 03 recogen operaciones al 4 % y suministros
           de electricidad al 5 % con cuotas iguales, y las instrucciones no dicen
-          qué tipo indica la casilla 02 en ese caso, así que la casilla 02 queda abierta.
+          qué tipo indica la casilla 02 en ese caso. Indica tú mismo ese tipo, 4 o
+          5, en el dato del tipo de la casilla 02 con cuotas iguales. Hasta entonces
+          la casilla 02 queda abierta y no se puede verificar la declaración.
         other: Esta casilla no se ha podido calcular, así que no tiene valor. Nunca
           se muestra como cero.
         unresolved_operand: Esta casilla suma o lee una cifra que todavía no tiene
@@ -4418,34 +4454,6 @@ application:
         row_attestation: Tu indicación del saldo pendiente de una fila
         value_attestation: La cifra que indicaste para una declaración anterior que
           la aplicación no tiene
-    review_package_summary:
-      casilla_line: 'Casilla {number} · {label}: {value}'
-      casillas_heading: Casillas de la declaración
-      casillas_none: Este cálculo no registró ningún valor.
-      direction_incoming: Cobro
-      direction_internal_transfer: Traspaso entre tus cuentas
-      direction_outgoing: Pago
-      evidence_heading: Movimientos en que se basa, por fecha
-      evidence_none: Esta declaración no se basa en movimientos de tus registros.
-      file_name: 00 Resumen.txt
-      files_draft: '«{file}»: el fichero de la declaración en el diseño oficial de
-        la AEAT. Cadrumo no lo presenta; presentarlo es decisión tuya.'
-      files_heading: Archivos del paquete
-      files_machine: Los archivos .json permiten a Cadrumo comprobar que el paquete
-        llegó sin cambios; no hace falta abrirlos.
-      invoice: Factura {number}
-      invoice_missing: factura vinculada que ya no está en tu catálogo
-      invoices_heading: Facturas en que se basa, por fecha
-      invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
-      manual_heading: Datos introducidos a mano
-      manual_line: 'Casilla {number}: {value}'
-      manual_line_note: 'Casilla {number}: {value} · {note}'
-      notes: 'Notas: {notes}'
-      period: 'Periodo: {period}'
-      prepared: Preparado el {date} a las {time}
-      state: 'Estado: {state}'
-      taxpayer: 'Contribuyente: {name} ({tax_id})'
-      title: Paquete de revisión · {modelo}
     taxation_comparison_words:
       below_materiality: Los dos resultados difieren en {difference}, menos de {threshold},
         así que da igual cuál de las dos modalidades elijas.
@@ -4955,6 +4963,10 @@ application:
           de origen
         communication_guide: Cambia los datos en %{inputs_tab}. Modelo muestra la
           comunicación; no calcula retenciones.
+        layout_note_generated: Esta hoja muestra las casillas del modelo en el orden
+          del formulario oficial, sin reproducir su aspecto impreso. Es un documento
+          de trabajo; no sirve para presentar la declaración.
+        layout_note_reviewed: Documento de trabajo; no sirve para presentar la declaración.
         reported_data_caption: Datos declarados · edita las entradas en las hojas
           de origen
       human:
@@ -5036,7 +5048,7 @@ application:
           aeat_confirmation_discrepante: Discrepancia con la evidencia de la AEAT
           aeat_confirmation_pendiente: 'Pendiente: sin aceptación observada de la
             AEAT'
-          amount: Importe (visualización numérica)
+          amount: Importe
           attribution_notice: Solo la atribución capturada conecta las fuentes con
             los resultados guardados. La proximidad entre filas no acredita una contribución.
           availability: Selección y disponibilidad de evidencia
@@ -5067,7 +5079,7 @@ application:
           direction: Sentido del movimiento registrado
           document: Documento
           documents: Documentos adjuntos
-          eur_value: Valor en EUR (visualización numérica)
+          eur_value: Importe en euros
           evidence: Índice de evidencias
           evidence_count: Número de evidencias inventariadas
           evidence_excluded: Excluida de la selección de archivos
@@ -5075,10 +5087,6 @@ application:
           evidence_missing: Archivo histórico ausente
           evidence_scope: Alcance de las evidencias
           evidence_unavailable: Archivo histórico no disponible
-          exact_decimal_notice: Las celdas numéricas son valores de visualización.
-            El texto decimal exacto conserva el valor guardado y su escala; aquí no
-            se redondea ni se recalcula.
-          exact_value: Valor decimal exacto (texto)
           exported_at: Fecha de exportación
           external_notes_notice: Escribe aquí tus hallazgos y escenarios. Cadrumo
             nunca importa tus cambios. Los datos locales guardados se mantienen aparte.
@@ -5107,7 +5115,7 @@ application:
             seleccionados requieren un paquete separado. Los archivos históricos ausentes
             siguen ausentes.
           irpf_category: Categoría de IRPF registrada
-          iva_amount: Cuota de IVA (visualización numérica)
+          iva_amount: Cuota de IVA
           iva_category: Categoría de IVA registrada
           iva_rate: Tipo de IVA registrado
           ledger: Libro capturado
@@ -5129,12 +5137,11 @@ application:
           not_captured_notice: No capturado significa que la instantánea seleccionada
             no tiene un valor para ese dato. No significa cero ni no aplicable.
           not_ledger_source: La fuente no es una fila del libro
-          numeric_notice: Visualización numérica
           overview: Resumen de la revisión
           overview_hint: La pestaña Guía resume esta revisión.
           period: Año y período
           recargo_amount: Cuota de recargo de equivalencia
-          reference: Referencia de datos guardados / coordenada de celda
+          reference: Casilla, movimiento o documento
           result_count: Número de resultados guardados
           results: Resultados guardados
           review: Tus notas de revisión
@@ -5146,7 +5153,6 @@ application:
           scenario: Tu escenario
           scope: Alcance de la selección
           size_kb: Tamaño (KB)
-          source_kind: Tipo de fuente
           source_kind_adjustment: Ajuste
           source_kind_invoice: Factura
           source_kind_ledger_row: Fila del libro
@@ -5156,9 +5162,8 @@ application:
           status_incomplete: Incompleto
           status_provisional: Provisional
           status_verified: Datos locales verificados
-          taxable_base: Base imponible (visualización numérica)
+          taxable_base: Base imponible
           unattributed: Sin atribución de cálculo capturada
-          value: Valor guardado / visualización numérica
           value_date: Fecha valor
           'yes': Sí
       translator:
@@ -5370,8 +5375,11 @@ application:
     next_step:
       correct_profile_field: Corrige %{field}
     notices:
-      censo_divergences_open: '{count} dato(s) del perfil o del certificado siguen
-        difiriendo del Certificado de Situación Censal y quedan sin resolver: {axes}.'
+      censo_divergences_open:
+        one: '{count} dato del perfil o del certificado sigue difiriendo del Certificado
+          de Situación Censal y queda sin resolver: {axes}.'
+        other: '{count} datos del perfil o del certificado siguen difiriendo del Certificado
+          de Situación Censal y quedan sin resolver: {axes}.'
       entity_type_unstated: Indica el dato «{field}» para ver los apartados que te
         corresponden. Hasta entonces no se muestran los apartados propios de un solo
         tipo de contribuyente.

@@ -38,10 +38,10 @@ class ModeloExportOperatorInput(ModeloExportSelectionInput):
     replace_existing: bool = False
 
 
-class ModeloReviewPackageBuildOperatorInput(ModeloExportSelectionInput):
-    """Canonical export selection plus review-package annotations."""
+class ModeloExportArchiveBuildOperatorInput(ModeloExportSelectionInput):
+    """Canonical export selection plus the note the export archive's summary carries."""
 
     notes: str = ""
 
 
-__all__ = ["ModeloExportOperatorInput", "ModeloExportSelectionInput", "ModeloReviewPackageBuildOperatorInput"]
+__all__ = ["ModeloExportArchiveBuildOperatorInput", "ModeloExportOperatorInput", "ModeloExportSelectionInput"]

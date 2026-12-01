@@ -9,6 +9,8 @@ from typing import Final, Literal
 
 WORKBOOK_LOCALE: Final[str] = "es_ES"
 XLSX_NUMBER_LOCALE: Final[str] = "[$-C0A]"
+#: A date cell's display: the stored day in ISO order, so every reader sorts it.
+DATE_FORMAT: Final[str] = "yyyy-mm-dd"
 
 type NumericFormatKind = Literal["money", "integer", "decimal", "percentage"]
 

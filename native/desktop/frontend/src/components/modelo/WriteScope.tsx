@@ -226,6 +226,7 @@ export function useModeloOperation() {
     async <Result,>(
       send: () => Promise<LedgerOutcome<Result>>,
       alive: () => boolean,
+      review?: (operation: string) => Promise<LedgerOutcome<Result>>,
     ): Promise<OperationRun<Result> | null> => {
       if (!alive()) return null;
       const mine = generation.current;
@@ -234,7 +235,7 @@ export function useModeloOperation() {
       const lease = holds.begin(target, owner);
       if (!lease) return null;
       onWritten?.();
-      const outcome = await runOperation(port, send, current);
+      const outcome = await runOperation(port, send, current, review);
       if (outcome.kind === "unknown")
         holds.unknown(lease, outcome.operationId, outcome.terminalFailure);
       else if (outcome.kind === "settled" || outcome.kind === "saved_unread")

@@ -116,9 +116,9 @@ export const test = base.test.extend<object, { liveBrowser: Browser }>({
       configurable: true,
       writable: true,
     });
-    // A profile without every optional component set up is offered setup
-    // once per load. The specs drive the agent, so the person answers "Not
-    // now" whenever the offer covers the window.
+    // Setup opens only when asked for, or on a recovery of something the
+    // agent was asked to do. The specs drive the agent, so the person
+    // answers "Not now" whenever such an offer covers the window.
     const setupOffer = page.getByRole("dialog", {
       name: label("desktop.setup.title"),
     });

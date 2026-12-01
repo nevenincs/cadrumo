@@ -1805,8 +1805,6 @@ errors:
       coincideix amb més d'un paquet en aquest bucket.
     refused_evidence_bundle_not_found: No existeix cap paquet d'evidències amb l'identificador
       indicat.
-    refused_evidence_bundle_verification: La verificació del paquet d'evidències ha
-      fallat i l'operació no s'ha forçat.
     refused_export_field: S'ha violat un invariant de validació de camp durant l'exportació
       tabular.
     refused_export_format: El format de serialització d'exportació sol·licitat no
@@ -2044,10 +2042,10 @@ errors:
     refused_modelo_applicability_filter: S’ha trobat al registre un nom de filtre
       d’aplicabilitat desconegut. És un error d’autoria del registre; actualitza la
       taula de despatx dels filtres.
-    refused_modelo_assumed_value_unconfirmed: 'Aquesta declaració encara té %{unconfirmed_assumed_values}
-      valor(s) que ningú no ha introduït, així que encara no es pot verificar, registrar
-      com a presentada ni exportar. Confirma cadascun indicant-lo, o introdueix el
-      valor correcte: %{boxes}.'
+    refused_modelo_assumed_value_unconfirmed: 'Aquesta declaració encara té valors
+      que ningú no ha introduït (%{unconfirmed_assumed_values}), així que encara no
+      es pot verificar, registrar com a presentada ni exportar. Confirma cadascun
+      indicant-lo, o introdueix el valor correcte: %{boxes}.'
     refused_modelo_charge_account_missing: S’ha triat la domiciliació, però no hi
       ha cap compte de càrrec registrat.
     refused_modelo_domiciliation_past_cutoff: La domiciliació d'aquesta declaració
@@ -2224,11 +2222,11 @@ errors:
       per al 2024/2025. L''AEAT confirma la seva no aplicabilitat en la guia oficial
       de 2024. Activa-la només després que es concedeixi l''autorització europea (Ley
       35/2006 DA 41 BOE-A-2006-20764, afegida per la Ley 26/2014 BOE-A-2014-12327).'
-    refused_retention_floor: 'Esborrament rebutjat: %{retained_record_count} registre(s)
-      tributari(s) presentat(s) encara són dins del termini legal de conservació (Llei
-      58/2003, LGT art. 66 i 70). La data més primerenca d''esborrament segur és %{earliest_safe_erase_date}.
-      Espera fins aleshores o torna a executar amb --override-retention i --reason
-      per forçar-ho.'
+    refused_retention_floor: 'Esborrament rebutjat: hi ha registres tributaris presentats
+      que encara són dins del termini legal de conservació (Llei 58/2003, LGT art.
+      66 i 70): %{retained_record_count}. La data més primerenca d''esborrament segur
+      és %{earliest_safe_erase_date}. Espera fins aleshores o torna a executar amb
+      --override-retention i --reason per forçar-ho.'
     refused_review_drafts_unattributed: El teu perfil no té NIF, així que cap dels
       %{draft_count} esborranys desats no es pot mostrar com a teu. Afegeix el teu
       NIF al perfil i torna a revisar.
@@ -2262,8 +2260,8 @@ errors:
       o no conté cap taula amb fila de capçalera.
     refused_taxation_comparison: La comparació tributària conjunta/individual no es
       pot realitzar per a aquest model o instantània.
-    refused_unread_setting: 'L''entorn defineix {count} variable(s) que no són ajustos
-      que Cadrumo llegeixi: {names}. Treu-les de l''entorn.'
+    refused_unread_setting: 'L''entorn defineix variables que no són ajustos que Cadrumo
+      llegeixi ({count}): {names}. Treu-les de l''entorn.'
     refused_user_profile_validation: Un valor del perfil d'usuari no és vàlid. Corregeix
       la dada indicada.
     refused_wizard_answer_type: Un camp de resposta de l'assistent ha rebut un tipus
@@ -2302,8 +2300,8 @@ errors:
       presentació (estat={status}).
     submission_preflight_draft_stale: L'aprovació de l'esborrany ha caducat; revisa
       i aprova l'esborrany de nou.
-    submission_preflight_error_findings: L'esborrany té {finding_count} incidència(es)
-      de severitat ERROR; resol-les abans de presentar.
+    submission_preflight_error_findings: L'esborrany té incidències de severitat ERROR
+      ({finding_count}); resol-les abans de presentar.
     transaction_figures_without_business: Un moviment Personal no té part professional,
       així que no pot portar dades de l'activitat com una categoria de despesa, una
       base imposable o l'IVA. Classifica'l com a Professional o Mixt per registrar-les.

@@ -71,7 +71,7 @@ your other files. The
 [privacy policy](PRIVACY.md#google-sign-in-and-google-user-data) describes
 what happens to that information.
 
-Signing out with `aeat config google logout` removes the sign-in from your
+Signing out with `cadrumo-runtime config google logout` removes the sign-in from your
 computer. It does not withdraw the permission at Google; you can do that at
 any time in your Google Account. Files Cadrumo created in your Google Drive
 remain yours. Signing out deletes nothing there. Cadrumo changes or removes

@@ -11,7 +11,7 @@ import type {
   Borrador100QueryProjection,
   Borrador100ReadProjection,
 } from "./borradorContract";
-import type { BorradorGuidePort } from "./borradorGuide";
+import type { BorradorGuidePort } from "./borradorGuideContract";
 
 /** The host's own read command arguments: it builds the product's request from
  * them. */

@@ -37,22 +37,6 @@ def test_app_does_not_register_deadlines_subgroup() -> None:
     assert result.exit_code != 0, result.output
 
 
-def test_modelo_audit_export_remains_distinct_from_modelo_export() -> None:
-    """`aeat app modelo export` (fichero-BOE exporter) and
-    `aeat app modelo audit export` (evidence-bundle exporter) are
-    distinct sibling verbs. Both must resolve, and each must carry
-    its own purpose-specific help so operators are not confused."""
-
-    audit_help = invoke_cached_cli(["app", "modelo", "audit", "export", "--help"])
-    assert audit_help.exit_code == 0, audit_help.output
-
-    modelo_export_help = invoke_cached_cli(["app", "modelo", "export", "--help"])
-    assert modelo_export_help.exit_code == 0, modelo_export_help.output
-
-    assert "fichero-BOE" in modelo_export_help.output
-    assert "fichero-BOE" not in audit_help.output
-
-
 def test_root_does_not_register_bare_audit_alias() -> None:
     """`cadrumo audit` is not a root verb. The evidence-bundle contract
     explicitly forbids root `cadrumo audit` or `aeat run` commands; the
@@ -79,13 +63,14 @@ def test_app_does_not_register_audit_subgroup_outside_modelo() -> None:
     assert result.exit_code != 0, result.output
 
 
-def test_modelo_audit_verbs_only_register_canonical_three() -> None:
-    """Only the three canonical audit verbs (show / check / export) are mounted
-    under `aeat app modelo audit`. `replay` was retired (it duplicated `check`),
-    and any other leaf (verify, status, list, browse, run, etc.) violates the
-    ratified grammar from the evidence-bundle contract."""
+def test_modelo_audit_verbs_only_register_canonical_two() -> None:
+    """Only the two canonical audit verbs (view / check) are mounted under
+    `aeat app modelo audit`. `replay` was retired (it duplicated `check`), and
+    `export` was retired with the evidence-bundle ZIP; any other leaf (verify,
+    status, list, browse, run, etc.) violates the evidence-bundle grammar."""
 
     forbidden_leaves = (
+        ("export",),
         ("replay",),
         ("verify",),
         ("run",),
@@ -98,7 +83,7 @@ def test_modelo_audit_verbs_only_register_canonical_three() -> None:
         result = invoke_cached_cli(["app", "modelo", "audit", *leaf, "--help"])
         assert result.exit_code != 0, (leaf, result.output)
 
-    accepted_leaves = (("view",), ("check",), ("export",))
+    accepted_leaves = (("view",), ("check",))
     for leaf in accepted_leaves:
         result = invoke_cached_cli(["app", "modelo", "audit", *leaf, "--help"])
         assert result.exit_code == 0, (leaf, result.output)

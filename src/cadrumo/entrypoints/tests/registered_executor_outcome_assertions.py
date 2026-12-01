@@ -71,7 +71,6 @@ from ...application.modelo.query_read_contracts import (
     ModeloReadinessProjection,
     ModeloRequiresProjection,
 )
-from ...application.modelo.review_package_recipient_operations import ReviewPackageRecipientAddProjection
 from ...application.modelo.typed_query_contracts import (
     ModeloBindingsResolveTypedProjection,
     ModeloReadinessSummaryProjection,
@@ -144,7 +143,6 @@ from .prorrata_bienes_operation_test_support import (
     read_bienes_inversion_operation_conformance_register,
 )
 from .prorrata_operation_test_support import read_prorrata_operation_conformance_register
-from .recipient_operation_test_support import assert_recipient_operation_conformance_result
 from .registered_executor_case_support import (
     ExecutionDriver,
     OperationRuntimeCloseWitness,
@@ -222,18 +220,6 @@ def assert_rule_effects(ctx: ExecutorOutcome) -> None:
     )
     assert_ledger_rule_operation_conformance_result(
         ctx.rule_case, rule_result, operation_run_id=ctx.submitted.receipt.operation_id
-    )
-
-
-def assert_recipient_effects(ctx: ExecutorOutcome) -> None:
-    """Check the persisted effects bound to `recipient_case`."""
-    recipient_result = ctx.resolve(
-        type(ctx.recipient_case.expected_projection)
-        if ctx.recipient_case.expected_projection is not None
-        else ReviewPackageRecipientAddProjection
-    )
-    assert_recipient_operation_conformance_result(
-        ctx.recipient_case, recipient_result, profile_id=ctx.profile_id, operation_id=ctx.submitted.receipt.operation_id
     )
 
 
@@ -697,7 +683,6 @@ _STATEFUL_ASSERTIONS: tuple[tuple[str, Callable[[ExecutorOutcome], None]], ...] 
     ("attachment_case", assert_attachment_effects),
     ("lifecycle_case", assert_lifecycle_effects),
     ("rule_case", assert_rule_effects),
-    ("recipient_case", assert_recipient_effects),
     ("evidence_case", assert_evidence_effects),
     ("prorrata_case", assert_prorrata_effects),
     ("withholding_seed", assert_withholding_effects),
@@ -750,7 +735,6 @@ def assert_registered_executor_conformance_outcome(
     prorrata_case: Any,
     query_case: Any,
     ratios_before: Any,
-    recipient_case: Any,
     registry: OperationRegistry,
     resume_revision_catalogue_before: Any,
     review_case: Any,
@@ -819,7 +803,6 @@ def assert_registered_executor_conformance_outcome(
         prorrata_case=prorrata_case,
         query_case=query_case,
         ratios_before=ratios_before,
-        recipient_case=recipient_case,
         registry=registry,
         resume_revision_catalogue_before=resume_revision_catalogue_before,
         review_case=review_case,

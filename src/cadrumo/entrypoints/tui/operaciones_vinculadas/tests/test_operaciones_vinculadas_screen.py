@@ -67,6 +67,7 @@ from .....application.m232_related_party.results import (
 from .....application.m232_related_party.verdict import modelo_232_verdict
 from .....application.operations.registry import OperationRegistry
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
@@ -81,6 +82,8 @@ from .....domain.modelos.m232_related_party import (
 )
 from ...account import AccountSessionExpiredError
 from ...components.host import ScreenHostApp
+from ...ledger.served_periods import ServedYearSelect, year_choices
+from ...ledger.tests.served_period_fixtures import ServedOptionsDoor, choose_served_year, served_entry_options
 from ...operations.catalogue import OperationCatalogueEntryV1, served_operation_entry
 from ...operations.request_form import request_fields
 from ...operations.run_screen import OperationRunScreen
@@ -325,8 +328,8 @@ def _form_texts(form: OperationRunScreen, entry: OperationCatalogueEntryV1) -> d
     return texts
 
 
-async def _read_year(pilot: Pilot[None], screen: OperacionesVinculadasScreen, text: str) -> None:
-    screen.query_one("#ov-ejercicio", Input).value = text
+async def _read_year(pilot: Pilot[None], screen: OperacionesVinculadasScreen, year: int) -> None:
+    await choose_served_year(pilot, screen.query_one("#ov-ejercicio", ServedYearSelect), year)
     screen.query_one("#ov-read", Button).press()
     await settle(pilot)
 
@@ -369,11 +372,11 @@ async def test_a_stated_operation_is_listed_by_name_only_and_withdrawn_at_the_re
     authority: PinnedAuthorityOperation,
 ) -> None:
     door = _RecordsDoor(authority)
-    screen = OperacionesVinculadasScreen(door)
+    screen = OperacionesVinculadasScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(160, 90)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             assert door.reads == [_YEAR]
             assert _text(screen, "ov-status") == tr("tui.operaciones_vinculadas.status.empty", ejercicio=_YEAR)
             assert screen.listing is not None and screen.listing.verdict is not None
@@ -452,11 +455,11 @@ async def test_a_refused_change_shows_the_words_its_result_served_then_reads_aga
         Modelo232NoneStatement(statement_id=uuid4().hex, ejercicio=_YEAR, note="Synthetic note", stated_at=_now()),
         ports=door.ports,
     )
-    screen = OperacionesVinculadasScreen(door)
+    screen = OperacionesVinculadasScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(160, 90)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             assert screen.listing is not None
             nones = cast("DataTable[str]", screen.query_one("#ov-none-table", DataTable))
             listed = screen.listing.none_statements[0]
@@ -499,11 +502,11 @@ async def test_a_stated_turnover_is_listed_with_its_served_source_and_withdrawn_
     authority: PinnedAuthorityOperation,
 ) -> None:
     door = _RecordsDoor(authority)
-    screen = OperacionesVinculadasScreen(door)
+    screen = OperacionesVinculadasScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(160, 90)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             form, texts = await _open_form(
                 pilot, screen, "ov-state-turnover", OperacionesVinculadasMutation.STATE_TURNOVER
             )
@@ -546,15 +549,14 @@ async def test_a_stated_turnover_is_listed_with_its_served_source_and_withdrawn_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", ["", "twenty", "99"])
-async def test_a_year_that_is_not_four_digits_reads_nothing(authority: PinnedAuthorityOperation, text: str) -> None:
+async def test_no_year_chosen_reads_nothing(authority: PinnedAuthorityOperation) -> None:
     door = _RecordsDoor(authority)
-    screen = OperacionesVinculadasScreen(door)
+    screen = OperacionesVinculadasScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(160, 90)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, text)
-            assert _text(screen, "ov-status") == tr("tui.operaciones_vinculadas.status.ejercicio_invalid")
+            await _press(pilot, screen, "ov-read")
+            assert _text(screen, "ov-status") == tr("desktop.ledger.period.choose_year")
             assert screen.ejercicio is None
             await _press(pilot, screen, "ov-state-turnover")
             assert door.forms == []
@@ -562,32 +564,43 @@ async def test_a_year_that_is_not_four_digits_reads_nothing(authority: PinnedAut
 
 
 @pytest.mark.asyncio
-async def test_a_year_the_registry_decides_nothing_for_says_so(authority: PinnedAuthorityOperation) -> None:
+async def test_only_the_served_filing_years_are_offered(authority: PinnedAuthorityOperation) -> None:
     door = _RecordsDoor(authority)
-    screen = OperacionesVinculadasScreen(door)
-    below_floor = filing_year_envelope().floor - 1
+    years = ServedOptionsDoor(_PROFILE_ID)
+    screen = OperacionesVinculadasScreen(door, years=years)
+    envelope = filing_year_envelope()
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(160, 90)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(below_floor))
-            assert screen.listing is not None and screen.listing.verdict is None
-            assert _text(screen, "ov-verdict") == tr("tui.operaciones_vinculadas.verdict.unsupported")
-            assert screen.query_one("#ov-grounds", DataTable).row_count == 0
+            choice = screen.query_one("#ov-ejercicio", ServedYearSelect)
+            await choose_served_year(pilot, choice, envelope.floor - 1)
+            await settle(pilot)
+            offered = tuple(choice._options[1:])
+            served = year_choices(served_entry_options(_PROFILE_ID, None, OutputLanguage.EN).periods)
+            assert choice.chosen_year() is None
+            assert screen.listing is None
+            choice.choose(envelope.floor)
+            await settle(pilot)
+            listed = screen.listing, screen.ejercicio
+    assert offered == served
+    assert {value for _, value in offered} == {str(year) for year in range(envelope.floor, envelope.horizon + 1)}
+    # Choosing a served year reads it at once.
+    assert listed[0] is not None and listed[1] == envelope.floor
 
 
 @pytest.mark.asyncio
 async def test_a_lapsed_session_drops_every_row_read_under_it(authority: PinnedAuthorityOperation) -> None:
     door = _RecordsDoor(authority)
     state_m232_operation(_operation(), ports=door.ports)
-    screen = OperacionesVinculadasScreen(door)
+    screen = OperacionesVinculadasScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(160, 90)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             assert screen.query_one("#ov-operation-table", DataTable).row_count == 1
 
             door.expired = True
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             assert screen.query_one("#ov-operation-table", DataTable).row_count == 0
             assert screen.listing is None and screen.ejercicio is None
             assert _text(screen, "ov-verdict") == ""

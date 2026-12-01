@@ -99,7 +99,7 @@ async def test_applying_a_suggestion_in_the_modal_writes_it() -> None:
             assert profile.ledger.entries[LEDGER_TX_A].business_classification == BusinessClassification.BUSINESS.value
             assert text(screen, "#categorisation-outcome") == tr(
                 "tui.ledger.categorisation.review.classified",
-                classification=tr("tui.ledger.categorisation.classification.business"),
+                classification=tr("desktop.ledger.classification.business"),
             )
 
 
@@ -406,7 +406,7 @@ def test_a_suggestion_is_worded_as_a_proposal_with_its_values() -> None:
         assert (
             tr(
                 "tui.ledger.categorisation.review.suggested_classification",
-                value=tr("tui.ledger.categorisation.classification.business"),
+                value=tr("desktop.ledger.classification.business"),
             )
             in worded
         )

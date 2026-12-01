@@ -29,6 +29,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 _MODELO = "100"
 _ANNUAL = "0A"
+#: The annual period as the operator reads it; the registry's code is never shown.
+_ANNUAL_WORDS_LOCALE_KEY = "application.modelo.finding_fact.period.annual"
 _GRADE_WORDS_LOCALE_KEYS = {
     RegistryAuthorityGrade.APPLICABILITY: "application.modelo.work_form.authority_grade.applicability",
     RegistryAuthorityGrade.CALCULATION: "application.modelo.work_form.authority_grade.calculation",
@@ -69,10 +71,11 @@ def test_a_projected_year_says_in_its_header_that_it_cannot_be_filed(operation: 
         "application.modelo.findings.registry_filing_year_projected",
         modelo=_MODELO,
         filing_year=year,
-        period=_ANNUAL,
+        period=tr(_ANNUAL_WORDS_LOCALE_KEY, locale="en"),
         authored_filing_year=projection.authored_filing_year,
         locale="en",
     )
+    assert _ANNUAL not in (projection.words or "")
 
 
 @pytest.mark.parametrize("language", ["en", "es", "ca", "hu"])
@@ -98,9 +101,10 @@ def test_every_authored_year_names_the_grade_its_own_edition_reaches(
                 "application.modelo.findings.registry_authority_grade_insufficient",
                 modelo=_GRADED_MODELO,
                 filing_year=year,
-                period=_ANNUAL,
+                period=tr(_ANNUAL_WORDS_LOCALE_KEY, locale=language),
                 locale=language,
             ), year
+            assert _ANNUAL not in (projection.words or ""), year
 
 
 def test_a_projected_year_names_the_calculation_grade_it_reaches(operation: PinnedAuthorityOperation) -> None:

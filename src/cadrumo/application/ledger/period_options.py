@@ -5,8 +5,10 @@ code, its cadence, its first and last day, its neighbours and the period a day
 falls in. This module only presents that model: the periods of one year with
 their dates, their neighbours across year ends and their names in the language
 asked for; the periods that hold a reference day (today unless one is given); the
-shortest period that holds a span of days; and the periods that hold each of a few
-days a frontend is about to bucket.
+shortest period that holds a span of days; the periods that hold each of a few
+days a frontend is about to bucket; and the filing years the pinned authority's
+support envelope admits, so a year field offers exactly those and holds no list
+of its own.
 
 A quarter is named by its own token, which no language translates; a month and the
 whole year are named by the catalogue, so the words are the application's and a
@@ -17,7 +19,7 @@ ledger cannot be filtered by it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from types import MappingProxyType
 from typing import Annotated, Final, Literal
@@ -147,11 +149,16 @@ class LedgerPeriodCoveringProjection(BaseModel):
 
 
 class LedgerPeriodsProjection(BaseModel):
-    """The periods of one year, the periods of the reference day, and what else was asked."""
+    """The periods of one year, the periods of the reference day, and what else was asked.
+
+    ``filing_years`` are the years the pinned authority's support envelope admits,
+    oldest first: the years a ledger window may offer for a filing period.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     year: FourDigitYear
+    filing_years: tuple[FourDigitYear, ...] = Field(min_length=1)
     annual_code: str = Field(min_length=1, max_length=MAX_PERIOD_WORDS_LENGTH)
     periods: tuple[LedgerPeriodProjection, ...]
     containing: LedgerDayPeriodsProjection
@@ -216,13 +223,15 @@ def ledger_quarter_holding(day: date) -> PublicPeriod:
 def ledger_periods(
     query: LedgerPeriodsQuery,
     *,
+    filing_years: Iterable[int],
     reference_day: date | None = None,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
 ) -> LedgerPeriodsProjection:
     """Serve the periods of ``query.year`` and what else ``query`` asks for.
 
     The year listed is the asked one, else the year of the reference day, which is
-    today in Spain when none is given.
+    today in Spain when none is given. ``filing_years`` are the support envelope's
+    years, served sorted.
 
     Raises:
         PeriodError: When the reference day falls in a year no period can be named for.
@@ -240,6 +249,7 @@ def ledger_periods(
     )
     return LedgerPeriodsProjection(
         year=year,
+        filing_years=tuple(sorted(filing_years)),
         annual_code=StandardPeriodCode.ANNUAL.value,
         periods=tuple(_period_projection(period, language) for period in Period.calendar_periods(year)),
         containing=_day_periods(day),

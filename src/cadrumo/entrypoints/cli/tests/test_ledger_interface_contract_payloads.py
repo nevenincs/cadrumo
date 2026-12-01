@@ -15,7 +15,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from ....application.export.tabular import ExportSerializationFormat
+from ....application.export.tabular import ExportSerializationFormat, serialize_tabular_rows
 from ....application.ledger.models import LedgerExportResult, LedgerExportRow
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.iva.schema import InvoiceKind
@@ -358,16 +358,21 @@ def test_export_and_preflight_payloads_use_typed_nested_rows() -> None:
 
 def test_export_payload_accepts_application_intracommunity_rows() -> None:
     """CLI export envelope accepts every field emitted by the application export row."""
+    serialized = serialize_tabular_rows(
+        ({"Descripción": "EU B2B supply", "País de la contraparte": "DE"},),
+        fieldnames=("Descripción", "País de la contraparte"),
+        export_format=ExportSerializationFormat.CSV,
+    )
     app_result = LedgerExportResult(
         bucket_id="default",
         export_id="e" * 64,
-        export_format=ExportSerializationFormat.JSONL,
-        media_type="application/x-ndjson",
-        filename_extension="jsonl",
-        row_count=1,
-        byte_size=86,
-        sha256="8be63b9a5518ec747a470d0a2a8bb79cdd2892f2aa99c87376991d801dc43477",
-        fieldnames=("transaction_id", "iva_category", "counterparty_country"),
+        export_format=serialized.format,
+        media_type=serialized.media_type,
+        filename_extension=serialized.filename_extension,
+        row_count=serialized.row_count,
+        byte_size=serialized.byte_size,
+        sha256=serialized.sha256,
+        fieldnames=serialized.fieldnames,
         rows=(
             LedgerExportRow(
                 bucket_id="default",
@@ -384,10 +389,10 @@ def test_export_payload_accepts_application_intracommunity_rows() -> None:
                 counterparty_country="DE",
             ),
         ),
-        payload=b'{"transaction_id":"%s"}\n' % (b"a" * 64),
+        payload=serialized.payload,
     )
 
-    export = LedgerExportPayload.from_result(app_result, output_path="ledger.jsonl")
+    export = LedgerExportPayload.from_result(app_result, output_path="ledger.csv")
 
     assert export.rows[0].iva_category == "intra_community_supply"
     assert export.rows[0].counterparty_country == "DE"

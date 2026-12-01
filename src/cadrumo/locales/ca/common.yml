@@ -541,9 +541,9 @@ aggregation:
     errors:
       filing_year_out_of_range: El exercici %{filing_year} queda fora del rang admès
         %{min_year}-%{max_year}.
-      m193_phase_allocation_collision: 'Model %{modelo} %{filing_year}: les assignacions
-        %{source_allocations} consten declarades manualment i també provenen de les
-        retencions de capital capturades. Elimina la fila manual.'
+      m193_phase_allocation_collision: 'Model %{modelo} %{filing_year}: aquestes assignacions
+        consten declarades manualment i també provenen de les retencions de capital
+        capturades: %{source_allocations}. Elimina la fila manual.'
       perceptor_nif_blank: El NIF del perceptor no pot estar buit.
       withholding_annual_source_not_quarterly: 'No es pot elaborar el resum anual:
         el calendari de presentació del declarant no assigna el seu model periòdic
@@ -1098,12 +1098,12 @@ desktop:
       identity:
         about: Si l'AEAT reconeix el teu NIF i el teu nom.
         name: Comprovació del NIF
+      iva:
+        about: Crèdit d'IVA que passa a períodes posteriors.
+        name: Saldo d'IVA
       notifications:
         about: Missatges que t'ha enviat l'AEAT.
         name: Notificacions
-      vat:
-        about: Crèdit d'IVA que passa a períodes posteriors.
-        name: Saldo d'IVA
     areas: Dades de l'AEAT
     attempt:
       failed: No s'ha pogut actualitzar el {date}.
@@ -3085,10 +3085,9 @@ desktop:
       copy_selection: Copia com a TSV
       count_unknown: No s'ha pogut llegir el nombre de moviments.
       counting: S'està comptant…
-      description: 'Un fitxer per a tu o el teu gestor amb els moviments del període,
-        amb les columnes i paraules del llibre: la factura pel seu número i el NIF
-        de la contrapart quan la factura l''indica, sense identificadors interns.
-        No s''envia res a l''AEAT.'
+      description: 'Un fitxer amb els moviments del període, amb les columnes i paraules
+        del llibre: la factura pel seu número i el NIF de la contrapart quan la factura
+        l''indica, sense identificadors interns. No s''envia res a l''AEAT.'
       done: El fitxer s'ha desat
       done_note: 'Moviments escrits a {name}: {count}.'
       file: Desa com a
@@ -3097,11 +3096,9 @@ desktop:
       file_stem: llibre
       filter:
         csv: Fitxer CSV
-        jsonl: Fitxer JSON Lines
         xlsx: Llibre d'Excel
       format: Format
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: Què exportar
       heading_done: Exportat
@@ -6397,6 +6394,10 @@ filing:
     required_missing: Falta camp obligatori
     schema_mismatch: Discrepància amb l'esquema esperat
 google_review:
+  account_required: Aquest perfil no té cap compte de Google connectat, així que no
+    hi ha cap carpeta de Drive on publicar la revisió. Inicia la sessió a Google (a
+    l'app, a Compte de Google; al terminal, amb `cadrumo-runtime config google login`)
+    i torna-ho a provar.
   cancel: Cancel·lar la publicació
   category:
     calculation: Valors del càlcul desat
@@ -6433,6 +6434,8 @@ google_review:
     selection: Selecció desada
     snapshot_digest: Empremta de la instantània desada
     work_unit_id: Referència del treball
+  next_step:
+    sign_in: Inicia la sessió a Google
   notice:
     calculation_required: Selecciona un càlcul desat abans de publicar.
     evidence_index: S’hi inclouen referències de proves; no es publiquen els fitxers
@@ -7196,20 +7199,31 @@ live:
         disseny del fitxer presentat. El PDF de la declaració, si l''AEAT el va proporcionar,
         continua sent l''única via d''extracció. Motiu de l''analitzador: {reason}'
     pull_all:
-      denominator_note_profile: Mesurat sobre {expected} parell(s) que esperen les
-        dades declarades pel mateix contribuent. Uns altres {offered_only} parell(s)
-        provenen només de la llista d'opcions que ofereix l'AEAT i no sustenten cap
-        afirmació de cobertura.
-      denominator_note_register_only: 'Sense denominador propi del contribuent: els
-        {offered_only} parells recorreguts provenen de la llista d''opcions que ofereix
-        l''AEAT, la vinculació de la qual a aquest NIF no està confirmada. Aquesta
-        execució no mesura res.'
-      expected_but_not_found: 'El teu perfil declarat espera una declaració en {count}
-        parell(s) model/exercici per als quals el registre de l''AEAT no en va retornar
-        cap: {pairs}. Comprova si es van arribar a presentar.'
-      recapture_divergence: 'Tornar a capturar el model {modelo} {period} {ejercicio}
-        ha canviat {count} valor(s) de casella observats anteriorment: {casillas}.
-        L''AEAT pot tenir una declaració rectificada.'
+      denominator_note_profile: 'Parells que esperen les dades declarades pel mateix
+        contribuent, sobre els quals es mesura: {expected}. Parells que provenen només
+        de la llista d''opcions que ofereix l''AEAT i no sustenten cap afirmació de
+        cobertura: {offered_only}.'
+      denominator_note_register_only:
+        one: 'Sense denominador propi del contribuent: {offered_only} parell recorregut
+          prové de la llista d''opcions que ofereix l''AEAT, la vinculació de la qual
+          a aquest NIF no està confirmada. Aquesta execució no mesura res.'
+        other: 'Sense denominador propi del contribuent: els {offered_only} parells
+          recorreguts provenen de la llista d''opcions que ofereix l''AEAT, la vinculació
+          de la qual a aquest NIF no està confirmada. Aquesta execució no mesura res.'
+      expected_but_not_found:
+        one: 'El teu perfil declarat espera una declaració en {count} parell model/exercici
+          per al qual el registre de l''AEAT no en va retornar cap: {pairs}. Comprova
+          si es va arribar a presentar.'
+        other: 'El teu perfil declarat espera una declaració en {count} parells model/exercici
+          per als quals el registre de l''AEAT no en va retornar cap: {pairs}. Comprova
+          si es van arribar a presentar.'
+      recapture_divergence:
+        one: 'Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat
+          {count} valor de casella observat anteriorment: {casillas}. L''AEAT pot
+          tenir una declaració rectificada.'
+        other: 'Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat
+          {count} valors de casella observats anteriorment: {casillas}. L''AEAT pot
+          tenir una declaració rectificada.'
 llm:
   evidence:
     consent:
@@ -8212,18 +8226,6 @@ tui:
       reset_status:
         label: Estat del reinici
         summary: Mostra fins on ha arribat un reinici, sense continuar-lo.
-      review_package_verify:
-        label: Verifica un paquet de revisió
-        summary: Comprova cada fitxer d'un paquet de revisió amb la seva llista de
-          sumes de comprovació.
-      review_package_verify_receipt:
-        label: Verifica un rebut contrasignat
-        summary: Comprova les dues signatures d'un rebut contrasignat d'un paquet
-          de revisió.
-      review_package_verify_signature:
-        label: Verifica la signatura d'un paquet
-        summary: Comprova la signatura d'un paquet de revisió amb una clau pública
-          en què confies.
       storage_check:
         label: Comprova l'emmagatzematge
         summary: Compara les carpetes d'emmagatzematge del disc amb el que haurien
@@ -8315,9 +8317,7 @@ tui:
       unreachable: El servei local no ha acceptat la sol·licitud ({code}).
     title: Instal·lació i reparació
     verdict:
-      invalid: No vàlid.
       outcome: 'Resultat de la verificació: {outcome}'
-      valid: Vàlid.
   ledger:
     activity_asset:
       acquisition_candidates: Adquisicions candidates
@@ -8354,7 +8354,6 @@ tui:
           demanar només les xifres anuals.
         unexpected: No s'ha pogut completar l'acció i no s'ha canviat res. Torna-ho
           a provar.
-        year_invalid: Escriu l'any amb quatre xifres, per exemple 2025.
       filing: Preparar trasllat a models
       forecast: Calcular previsió
       form_options: Opcions del formulari
@@ -8418,7 +8417,6 @@ tui:
         empty: Cap apunt no coincideix amb aquests filtres.
         failure: 'Fila %{row} (%{entry}): %{reason}'
         filter_heading: Quins apunts
-        period: Període (1T a 4T, 0A o 01 a 12; requereix l'exercici)
         prompt: Llegeix una pàgina d'apunts amb els filtres de sota, tria una classificació
           i revisa la pàgina abans de confirmar. S'envien tots els apunts de la pàgina;
           el resultat indica quants han canviat i quants ja coincidien.
@@ -8432,20 +8430,10 @@ tui:
         target_heading: Classifica com a
         text: Text que conté la descripció (opcional)
         title: Classificació massiva
-        year: Exercici (AAAA, opcional)
       cancel: Cancel·la
       cancelled: Canvi cancel·lat; no s'ha escrit res.
       choose_entry: Primer tria un apunt a Apunts o Revisió; aquesta eina actua sobre
         l'apunt seleccionat.
-      classification:
-        business: Professional
-        failed_validation: No ha superat la validació
-        mixed: Mixta
-        not_yet_processed: Encara sense processar
-        personal: Personal
-        processed_unclassified: Processat sense classificar
-        reviewed_excluded: Revisat i exclòs
-        skipped_by_rule: Omès per una regla
       column:
         classification: Classificació
         description: Descripció
@@ -8508,28 +8496,35 @@ tui:
           cache_hits: A la memòria cau
           calls: Crides
           classified: Classificats
-          cost: Cost (USD)
+          cost: Cost estimat
           high: Alta
           low: Baixa
           mean: Mitjana aritmètica
           medium: Mitjana
           provider: Proveïdor
-          tokens: Tokens entrada / sortida
+          tokens: Fragments llegits / escrits
           unpriced: Sense preu
         confidence_heading: Confiança per proveïdor
-        confidence_totals: 'Classificats %{classified} · per sota de %{threshold}:
-          %{low}'
         empty: No es van registrar classificacions suggerides en aquest interval.
         prompt: Ús, cost i confiança de les classificacions suggerides. Les crides
           sense preu es compten, mai no es valoren a zero.
         read: Llegeix l'informe
         since: Des de (AAAA-MM-DD, opcional)
-        threshold: Llindar de confiança baixa (0 a 1)
+        threshold_invalid: Escriu el llindar com un percentatge entre 0 i 100, per
+          exemple 50.
+        threshold_percent: Llindar de confiança baixa (%)
         title: Diagnòstic del classificador
+        totals:
+          cache_hits: 'Respostes des de la memòria cau: %{count}'
+          calls: 'Crides: %{count}'
+          confidence: 'Classificacions suggerides: %{classified} · amb confiança inferior
+            al %{threshold}: %{low}'
+          cost: 'Cost estimat: %{cost}'
+          cost_unknown: 'Cost estimat: desconegut'
+          text: 'Fragments de text llegits: %{input} · escrits: %{output}'
+          unpriced: 'Crides sense preu: %{count}'
         until: Fins a (AAAA-MM-DD, opcional)
         usage_heading: Ús per proveïdor
-        usage_totals: Crides %{calls} · a la memòria cau %{cache_hits} · tokens %{input_tokens}
-          entrada / %{output_tokens} sortida · cost %{cost} USD · sense preu %{unpriced}
       entry: 'Apunt: %{entry}'
       failed: No s'ha fet.
       iva:
@@ -8605,8 +8600,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'Sense proporció fixada per a: %{categories}'
         validation_no_profile: Encara no hi ha cap perfil de proporcions d'ús desat.
-        year: Exercici (AAAA)
-        year_invalid: L'exercici té quatre xifres, com ara 2026.
       review:
         ask: Demana un suggeriment
         asking: Demanant un suggeriment…
@@ -8859,23 +8852,10 @@ tui:
         window_empty: No hi ha apunts en aquesta pàgina de {total}
       cancel: Cancel·la
       cancelled: Cancel·lat. No s'ha escrit res.
-      classification:
-        business: Activitat
-        failed_validation: No ha superat la validació
-        mixed: Mixt
-        not_yet_processed: Sense processar
-        personal: Personal
-        processed_unclassified: Processat sense classificar
-        reviewed_excluded: Revisat i exclòs
-        skipped_by_rule: Omès per una regla
       column:
         lifecycle: Estat
         marked: Fusiona
       confirm: Confirma i desa
-      direction:
-        incoming: Ingrés
-        internal_transfer: Traspàs propi
-        outgoing: Despesa
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Inicia una altra exportació
@@ -8884,7 +8864,6 @@ tui:
         failed: L'exportació s'ha rebutjat o no s'ha pogut escriure.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Llibre d'Excel
         include_inactive: Inclou els apunts arxivats i apartats
         partial: 'Parcial: pot ser que s''hagi escrit el fitxer {path}, però el llibre
@@ -8944,11 +8923,6 @@ tui:
         gap: Buit a l'extracte
         original_file: Incidència del fitxer original
         parser: Incidència de lectura
-      lifecycle:
-        active: Actiu
-        archived: Arxivat
-        split: Dividit
-        stashed: Apartat
       order:
         asc: Ascendent
         desc: Descendent
@@ -8956,7 +8930,6 @@ tui:
         all: tots els períodes
         any: Qualsevol període
         invalid: Aquest exercici i període no corresponen a cap període de declaració.
-        named: '{year} {code}'
         pair: Tria un exercici i un període, o cap dels dos.
         required: Tria un exercici i un període.
       reset:
@@ -9061,12 +9034,18 @@ tui:
         findings_heading: Resultats de la revisió
         identity: Factura {number} amb data {date}
         label_reading:
-          headroom_refused: 'El lector automàtic no s''ha executat perquè aquest equip
-            no té prou memòria lliure. {count} camps que les etiquetes no cobrien
-            encara no s''han llegit i queden buits: {fields}.'
-          reader_unavailable: 'El lector automàtic no s''ha pogut iniciar. {count}
-            camps que les etiquetes no cobrien encara no s''han llegit i queden buits:
-            {fields}.'
+          headroom_refused:
+            one: 'El lector automàtic no s''ha executat perquè aquest equip no té
+              prou memòria lliure. {count} camp que les etiquetes no cobrien encara
+              no s''ha llegit i queda buit: {fields}.'
+            other: 'El lector automàtic no s''ha executat perquè aquest equip no té
+              prou memòria lliure. {count} camps que les etiquetes no cobrien encara
+              no s''han llegit i queden buits: {fields}.'
+          reader_unavailable:
+            one: 'El lector automàtic no s''ha pogut iniciar. {count} camp que les
+              etiquetes no cobrien encara no s''ha llegit i queda buit: {fields}.'
+            other: 'El lector automàtic no s''ha pogut iniciar. {count} camps que
+              les etiquetes no cobrien encara no s''han llegit i queden buits: {fields}.'
         line: '{index}. {description} · quantitat: {quantity} · preu unitari: {unit_price}
           · base: {base} · tipus: {rate} · IVA: {iva} · tipus de recàrrec: {recargo_rate}
           · recàrrec: {recargo}'
@@ -10276,7 +10255,6 @@ tui:
       i què decideixen.
     status:
       choose_active: Selecciona primer un registre vigent.
-      ejercicio_invalid: Escriu l'exercici amb quatre xifres.
       empty: No hi ha res declarat per a %{ejercicio}.
       read_failed: No s'han pogut llegir els registres.
       read_first: Llegeix primer un exercici.
@@ -10696,7 +10674,6 @@ tui:
     status:
       choose_active_absence: Selecciona primer una declaració activa.
       choose_record: Selecciona primer un registre de pagador.
-      ejercicio_invalid: Escriu l'exercici amb quatre xifres.
       empty: No hi ha res registrat per a %{ejercicio}.
       read_failed: No s'han pogut llegir els registres.
       read_first: Llegeix primer un exercici.
@@ -11385,12 +11362,11 @@ workspace:
         calculation_review_xlsx:
           action: Desar el llibre
           detail: Cada casella amb la seva fórmula, en un full de càlcul.
-        package:
-          action: Preparar el paquet
-          detail: 'Un ZIP sense xifrar: un resum per llegir, el fitxer oficial i les
-            dades amb què Cadrumo el comprova. Porta el teu NIF i les teves xifres;
-            comparteix-lo només per un canal de confiança.'
-          title: Paquet per al teu gestor
+        export_archive:
+          action: Crear l'arxiu
+          detail: Un ZIP amb un resum per llegir i el fitxer oficial de la declaració.
+            Porta el teu NIF i les teves xifres.
+          title: Arxiu d'exportació
       export_again: Tornar a exportar
       export_again_warning: Tornar a exportar genera un altre fitxer; fes-ho només
         per a una correcció.

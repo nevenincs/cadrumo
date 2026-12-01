@@ -520,13 +520,13 @@ def _modelo_work_compare_taxation(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "work_unit_id": unit.work_unit_id})
 
 
-def _modelo_review_package_build(ctx: PayloadContext) -> PayloadResult:
+def _modelo_export_archive_build(ctx: PayloadContext) -> PayloadResult:
     revision_id, _report_id = modelo_operation_test_support.seeded_modelo_verification_report(
         ctx.profile_id, operation=ctx.operation
     )
     revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
     assert revision is not None
-    output_path = (ctx.tmp_path / "review-package.zip").resolve()
+    output_path = (ctx.tmp_path / "export-archive.zip").resolve()
     return ctx.request(
         revision.work_unit_id,
         {
@@ -799,7 +799,7 @@ MODELO_BUILDERS: dict[str, PayloadBuilder] = {
     "modelo.work.revision_snapshot": _modelo_work_revision_snapshot,
     "modelo.work.revisions": _modelo_work_revisions,
     "modelo.work.compare_taxation": _modelo_work_compare_taxation,
-    "modelo.review_package.build": _modelo_review_package_build,
+    "modelo.export_archive.build": _modelo_export_archive_build,
     "modelo.work.m303_attestation": _modelo_work_m303_attestation,
     "modelo.m360_solicitud": _modelo_m360_solicitud,
     "modelo.work.report_verify": _modelo_work_report_verify,

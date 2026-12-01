@@ -47,15 +47,6 @@ class EvidenceBundleNotFoundError(CadrumoError):
     """Raised when an evidence-bundle lookup misses by id."""
 
 
-class EvidenceBundleVerificationError(CadrumoError):
-    """Raised when bundle verification fails and the caller refuses ``--force-incomplete``.
-
-    The verification service raises this when one or more
-    :class:`VerificationCheck` items fail and the operator has not
-    passed an override flag that permits incomplete bundles.
-    """
-
-
 class BundleVerificationState(StrEnum):
     """Closed lifecycle states for a :class:`EvidenceBundle`'s verification status.
 
@@ -203,7 +194,6 @@ __all__ = [
     "EvidenceBundle",
     "EvidenceBundleCheckResult",
     "EvidenceBundleNotFoundError",
-    "EvidenceBundleVerificationError",
     "EvidenceRecordRef",
     "VerificationCheck",
     "derive_bundle_id",

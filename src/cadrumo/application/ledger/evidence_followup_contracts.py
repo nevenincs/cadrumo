@@ -1,5 +1,7 @@
 """Closed request, result, and profile capability contracts for evidence follow-up reads.
 
+Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+
 The review view is a person's projection: it carries the draft's text as the
 document prints it. The review summary serves the same review to an automation with
 every finding, status and amount, and with that text left out.

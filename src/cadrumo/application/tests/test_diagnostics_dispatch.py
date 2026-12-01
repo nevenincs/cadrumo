@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import pytest
 
+from ...core.config import override_settings
 from ...core.operator_action_enums import (
     ActionArgumentSource,
     ActionArgumentStatus,
@@ -241,6 +242,25 @@ def test_profile_check_missing_required_keys_returns_warn_with_profile_edit_acti
     finding_keys = {finding.summary.split(" — ", 1)[0] for finding in result.findings}
     assert "tax_id" in finding_keys
     assert "ccaa" in finding_keys
+
+
+@pytest.mark.parametrize(
+    ("missing", "expected"),
+    (
+        (("tax_id",), "Al perfil le falta 1 campo obligatorio: "),
+        (("tax_id", "ccaa"), "Al perfil le faltan 2 campos obligatorios: "),
+    ),
+)
+def test_profile_check_counts_missing_fields_in_the_singular_or_the_plural(
+    missing: tuple[str, ...], expected: str
+) -> None:
+    report = _wizard_status(profile_ready=False, missing_required=missing)
+
+    with override_settings(cadrumo_output_language="es"):
+        result = build_profile_check(report)
+
+    assert result.summary.startswith(expected), result.summary
+    assert "(s)" not in result.summary
 
 
 def test_profile_check_happy_path_returns_ok_with_present_total_summary() -> None:

@@ -7,12 +7,14 @@ import {
   rowActionFailure,
   type FiledMatch,
   type FiledRow,
-  type FiledRowAction,
-  type FiledRowActionView,
 } from "../../shell/aeatSyncResults";
 import { useStrings, type Translate } from "../../shell/strings";
 import { OUTCOME_ICONS } from "./outcomeIcons";
 import { UnknownWarning } from "./UnknownWarning";
+import type {
+  FiledRowAction,
+  FiledRowActionView,
+} from "../../shell/aeatSyncContract";
 
 /** Starts one read of AEAT for a row, named by the key the host served. It
  * rejects with the host's `{ code }` when the read could not start. */

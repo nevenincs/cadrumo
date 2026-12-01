@@ -14,6 +14,7 @@ from ..components.language import localized, repaint_tables
 from ..components.widgets import ContentDataTable
 from .controller import LEDGER_TRANSACTION_FOCUS, LedgerWorkspaceController, review_status_label
 from .entries_browse_layout import fit_columns
+from .entries_common import classification_label, direction_label, entry_amount_words, entry_date_words
 from .models import LedgerEntryRowV1
 from .workspace_presentation import ledger_workspace_page, restore_transaction_focus
 from .workspace_screen import LedgerEntrySelected, LedgerTransactionDetailRequested, LedgerWorkspaceScreen
@@ -47,13 +48,13 @@ def _entry_cells(row: LedgerEntryRowV1) -> dict[str, str]:
     """Project one backend-owned row into the table's display cells."""
     entry = row.source
     return {
-        "date": entry.date,
+        "date": entry_date_words(entry.date),
         "description": entry.description,
-        "amount": f"{entry.amount} {entry.currency}",
+        "amount": entry_amount_words(entry.amount, entry.currency),
         "review_status": review_status_label(row.review_status),
         "counterparty": entry.counterparty,
-        "classification": entry.business_classification,
-        "direction": entry.direction,
+        "classification": classification_label(entry.business_classification),
+        "direction": direction_label(entry.direction),
     }
 
 
@@ -62,8 +63,8 @@ def _add_entry_rows(
     columns: tuple[tuple[str, str, int], ...],
     rows: tuple[LedgerEntryRowV1, ...],
 ) -> None:
-    """Append rows in controller order, retaining each transaction key."""
-    for row in rows:
+    """Append rows newest first, retaining each transaction key; entries of one day keep the ledger's order."""
+    for row in sorted(rows, key=lambda item: item.source.date, reverse=True):
         cells = _entry_cells(row)
         table.add_row(*(cells[name] for name, _, _ in columns), key=row.transaction_id)
 
@@ -85,8 +86,8 @@ class LedgerEntriesScreen(LedgerWorkspaceScreen):
     80-column floor, so narrow terminals drop the lowest-priority columns
     rather than overflowing the right edge, where content is unreachable. The
     order in `_COLUMNS` is that priority: date and description first because
-    they identify the entry, review status last-but-kept because it is what the
-    operator is acting on.
+    they identify the entry, then the amount with the direction that says
+    which way it moved, then the review status the operator is acting on.
 
     Nothing is withheld -- every column returns as the terminal widens, and the
     projection behind it always carries the full record.
@@ -98,10 +99,11 @@ class LedgerEntriesScreen(LedgerWorkspaceScreen):
         ("date", "tui.ledger.column.date", 10),
         ("description", "tui.ledger.column.description", 24),
         ("amount", "tui.ledger.column.amount", 14),
+        # The amount is a magnitude: the direction beside it says whether the money came in or went out.
+        ("direction", "tui.ledger.column.direction", 10),
         ("review_status", "tui.ledger.column.review_status", 10),
         ("counterparty", "tui.ledger.column.counterparty", 18),
         ("classification", "tui.ledger.column.classification", 12),
-        ("direction", "tui.ledger.column.direction", 10),
     )
 
     def __init__(self, controller: LedgerWorkspaceController) -> None:

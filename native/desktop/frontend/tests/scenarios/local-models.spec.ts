@@ -475,12 +475,10 @@ test("a download the setup refuses says why on that model's row alone", async ({
   page: target,
 }) => {
   await open(target, "busy");
-  // A computer that is not set up opens the setup panel over the window; it
-  // is put away to reach the settings the refusal is read in.
-  await target
-    .getByRole("dialog", { name: label("desktop.setup.title") })
-    .getByRole("button", { name: label("desktop.setup.not_now") })
-    .click();
+  // Setup not complete opens nothing on its own.
+  await expect(
+    target.getByRole("dialog", { name: label("desktop.setup.title") }),
+  ).toHaveCount(0);
   const lane = await openLane(target);
   const vision = lane.locator('li[data-model="synthetic-vision:1"]');
   await vision

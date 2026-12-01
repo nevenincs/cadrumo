@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#export-parity'
 date: '2026-09-26'
-modified: '2026-09-27'
+modified: '2026-12-01'
 body_schema: 'body-v2'
-body_hash: 'sha256:7a06d883c2a45821bbae21607d943d24d5915eb4c9ba56733f8dde16d5bc48c2'
+body_hash: 'sha256:87c446bd25734aba532f36be93aeef5d0faef4619e678d4a5906004815725382'
 related:
   - "[[2026-09-26-export-parity-audit]]"
   - "[[2026-09-07-tuimodelo-export-destinations-adr]]"
@@ -37,13 +37,13 @@ A verified or filed modelo calculation can leave the product only as its filing 
 ## Constraints
 
 - One application builder produces the report; the CSV and PDF serialisers add no content of their own.
-- Row order follows the registry's section order and casilla numbering; a value's absence is carried explicitly, never as zero.
+- Row order follows the official form's printed sequence for the edition; registry order applies only to casillas the form layout does not place. A value's absence is carried explicitly, never as zero.
 - The PDF writer is an optional extra reported through the destination's capability gate; an installation without it states the destination is unavailable.
 - Every artefact states that it is a local calculation, not official AEAT evidence, and names the software-identity grade when the filing file would carry one.
 
 ## Implementation
 
-An application builder turns one verified or filed calculation revision and its pinned registry snapshot into a typed calculation report: header facts (modelo, year, period, revision id and state, authority generation, export timestamp), then one row per casilla the revision carries, with section path, casilla number and id, label, value state (value, absent, not applicable), typed value, input kind, legal references and source provenance. The CSV destination serialises the rows through the existing tabular serializer with fixed columns. The PDF destination renders the same report as a PDF/A-3a, PDF/UA-1 document embedding the report and CSV with a signed integrity statement, as decided in `2026-09-26-export-parity-calculation-summary-pdf-adr` (amendment accepted 2026-09-27). Both are enrolled in the typed destination contract with the filing file and the workbook, refuse to overwrite an existing file, and are reachable from the CLI and the TUI through the same application service.
+An application builder turns one verified or filed calculation revision and its pinned registry snapshot into a typed calculation report: header facts (modelo, year, period, revision id and state, authority generation, export timestamp), then one row per casilla the revision carries, with section path, casilla number and id, label, value state (value, absent, not applicable), typed value, input kind, legal references and source provenance. The CSV destination serialises the rows through the existing tabular serializer as a readable document: labelled facts and headings in the report language, served labels and worded values, no ids, digests or technical tokens. Machine fields travel only in the report JSON the PDF embeds, as decided in `2026-12-01-export-parity-readable-calculation-report-adr` (operator rulings of 2026-12-01). The PDF destination renders the same report as a PDF/A-3a, PDF/UA-1 document embedding the report and CSV with a signed integrity statement, as decided in `2026-09-26-export-parity-calculation-summary-pdf-adr` (amendment accepted 2026-09-27). Both are enrolled in the typed destination contract with the filing file and the workbook, refuse to overwrite an existing file, and are reachable from the CLI and the TUI through the same application service.
 
 ## Rationale
 

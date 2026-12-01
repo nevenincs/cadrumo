@@ -1684,8 +1684,6 @@ errors:
     refused_evidence_bundle_ambiguous: A bizonyítékcsomag azonosítójának előtagja
       a tárolóban több csomagra is illik.
     refused_evidence_bundle_not_found: Nem létezik igazoláscsomag a megadott azonosítóval.
-    refused_evidence_bundle_verification: Az igazoláscsomag-ellenőrzés meghiúsult,
-      és a művelet nem volt kikényszerítve.
     refused_export_field: Mező-validációs invariáns sérült a táblázatos exportálás
       során.
     refused_export_format: A kért exportálási sorosítási formátum nem támogatott.

@@ -6,6 +6,7 @@ from uuid import UUID
 
 import pytest
 
+from .....core.external_constants import OutputLanguage
 from ....export.review_snapshot import ReviewSnapshotContent, seal_review_snapshot
 from ..records import TabName
 from ..review_workbook import build_review_workbook
@@ -18,14 +19,17 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 def test_recorded_amount_is_not_recalculated_from_ledger() -> None:
     snapshot = review_snapshot(amount="99.75")
     plan = build_review_workbook(
-        snapshot, publication_id=UUID(int=2), exported_at=datetime(2026, 10, 5, tzinfo=UTC), label=review_label
+        snapshot,
+        publication_id=UUID(int=2),
+        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        label=review_label,
+        language=OutputLanguage.ES,
     )
     cells = {
         address.qualified(): value for block in plan_value_blocks(plan) for address, value in block.addressed_values()
     }
-    assert cells["'Cálculos'!A5"] == "29"
-    assert cells["'Cálculos'!D5"] == Decimal("99.75")
-    assert cells["'Cálculos'!E5"] == "99.75"
+    assert cells["'Cálculos'!B5"] == "29"
+    assert cells["'Cálculos'!E5"] == Decimal("99.75")
     assert cells["'Procedencia'!A5"] == "Casilla 29"
     assert cells["'Detalle'!R5"] == Decimal("25.20")
     assert cells["'Evidencia'!E5"] == "Evidence missing"
@@ -42,6 +46,7 @@ def test_ledger_review_never_invents_a_calculation() -> None:
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
     assert TabName.CALCULOS not in plan.tabs
     assert TabName.TARIFFS not in plan.tabs
@@ -59,6 +64,7 @@ def test_empty_ledger_has_headers_and_editable_review_rows() -> None:
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
     assert next(item for item in plan.auto_filters if item.tab is TabName.DETALLE).end_row == 4
     assert next(item for item in plan.auto_filters if item.tab is TabName.ENTRADAS).end_row == 34
@@ -67,7 +73,11 @@ def test_empty_ledger_has_headers_and_editable_review_rows() -> None:
 
 def test_formula_looking_source_text_remains_a_literal_plan_value() -> None:
     plan = build_review_workbook(
-        review_snapshot(), publication_id=UUID(int=2), exported_at=datetime(2026, 10, 5, tzinfo=UTC), label=review_label
+        review_snapshot(),
+        publication_id=UUID(int=2),
+        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        label=review_label,
+        language=OutputLanguage.ES,
     )
     text = next(cell for cell in plan.value_cells if cell.address.qualified() == "'Detalle'!D5")
     assert text.value == '=IMPORTXML("https://example.invalid", "x")'
@@ -81,6 +91,7 @@ def test_text_output_limit_refuses_instead_of_truncating() -> None:
             publication_id=UUID(int=2),
             exported_at=datetime(2026, 10, 5, tzinfo=UTC),
             label=lambda _: "x" * 40_001,
+            language=OutputLanguage.ES,
         )
 
 
@@ -96,6 +107,7 @@ def test_large_ledger_is_bounded_and_contains_last_captured_row() -> None:
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
     assert next(cell.value for cell in plan.value_cells if cell.address.qualified() == "'Detalle'!A1004") == Decimal(
         (date.fromisoformat(str(original.booked_date)) - date(1899, 12, 30)).days
@@ -104,13 +116,14 @@ def test_large_ledger_is_bounded_and_contains_last_captured_row() -> None:
     assert len(plan.value_cells) < 60_000
 
 
-def test_proven_zero_keeps_numeric_zero_and_exact_decimal_text() -> None:
+def test_proven_zero_keeps_numeric_zero() -> None:
     plan = build_review_workbook(
         review_snapshot(amount="0.00"),
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
     cells = {cell.address.qualified(): cell.value for cell in plan.value_cells}
-    assert cells["'Cálculos'!D5"] == Decimal("0")
-    assert cells["'Cálculos'!E5"] == "0.00"
+    assert cells["'Cálculos'!E5"] == Decimal("0")
+    assert "0.00" not in cells.values()

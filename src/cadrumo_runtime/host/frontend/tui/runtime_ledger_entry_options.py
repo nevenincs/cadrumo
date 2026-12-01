@@ -12,6 +12,7 @@ from cadrumo.application.ledger.entry_options_operation import (
     LedgerEntryOptionsProjection,
     LedgerEntryOptionsRequest,
 )
+from cadrumo.application.ledger.period_options import LedgerPeriodsQuery
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import output_language
@@ -29,10 +30,12 @@ class RuntimeLedgerEntryOptionsTuiDoorV1:
         """Pin the originating profile and session for every read."""
         self._session = RuntimeProfileSession(client, profile_label=profile_label)
 
-    async def __call__(self) -> LedgerEntryOptionsProjection:
-        """Read the options and refuse a result its receipt does not support."""
+    async def __call__(self, periods: LedgerPeriodsQuery | None = None) -> LedgerEntryOptionsProjection:
+        """Read the options, with the asked year's periods, and refuse a result its receipt does not support."""
         request = LedgerEntryOptionsRequest(
-            profile_id=self._session.profile_id, output_language=OutputLanguage(output_language())
+            profile_id=self._session.profile_id,
+            output_language=OutputLanguage(output_language()),
+            periods=LedgerPeriodsQuery() if periods is None else periods,
         )
 
         def settle(

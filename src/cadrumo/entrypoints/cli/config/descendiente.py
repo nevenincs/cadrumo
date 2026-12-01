@@ -484,7 +484,9 @@ def descendiente_remove(
     baseline, existing = read_descendants(client, operation=authority, deadline=deadline)
     if index < 0 or index >= len(existing):
         raise CliRefusedBoundaryError(
-            translated_message="cli.config.profile.descendiente.index_out_of_range",
+            translated_message="cli.config.profile.descendiente.index_out_of_range.one"
+            if len(existing) == 1
+            else "cli.config.profile.descendiente.index_out_of_range.other",
             context={"index": str(index), "total": str(len(existing))},
         )
     remaining = tuple(d for i, d in enumerate(existing) if i != index)

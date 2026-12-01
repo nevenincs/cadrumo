@@ -2,7 +2,7 @@
 use super::{host, record::Entry};
 use cadrumo_application::{
     diagnostics::{
-        DiagnosticSource, Event, EventKind, HostOutcome, HostStage,
+        DiagnosticSource, Event, EventKind, ExitPath, HostOutcome, HostStage,
         lifecycle::{LifecycleFact, RuntimeExit, StopPath, SupervisorOutcome},
     },
     error::application::{ApplicationError, Cause, ErrorCode, Operation, admit},
@@ -28,6 +28,7 @@ struct WireEvent {
     role: Option<ProcessRole>,
     outcome: Option<HostOutcome>,
     host_exit_code: Option<i32>,
+    exit_path: Option<ExitPath>,
     lifecycle: Option<LifecycleFact>,
     service: Option<cadrumo_application::diagnostics::service::ServiceFact>,
     panic: Option<cadrumo_application::diagnostics::panic::PanicFact>,
@@ -168,6 +169,7 @@ pub(super) fn parse(line: &[u8]) -> Option<Entry> {
         role: wire.role,
         outcome: wire.outcome,
         host_exit_code: wire.host_exit_code,
+        exit_path: wire.exit_path,
         lifecycle: wire.lifecycle,
         webview_failure: None,
         desktop_diagnostic: None,

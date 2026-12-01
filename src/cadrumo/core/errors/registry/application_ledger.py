@@ -939,16 +939,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.application.evidence.models.EvidenceBundleVerificationError",
-        ErrorCode(
-            code="REFUSED_EVIDENCE_BUNDLE_VERIFICATION",
-            category=ErrorCategory.REFUSED,
-            message_key="errors.refused.refused_evidence_bundle_verification",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
         "cadrumo.application.inventory.errors.InventoryServiceInputError",
         ErrorCode(
             code="REFUSED_INVENTORY_SERVICE_INPUT",

@@ -75,11 +75,15 @@ const NOT_SENT: ReadonlySet<LedgerFailureCode> = new Set([
 ]);
 
 /** Sends one write through `start` and follows it with `observe` until it
- * settles, while `alive` holds; stopping early leaves it unknown. */
+ * settles, while `alive` holds; stopping early leaves it unknown. A write
+ * that pauses for a review is answered through `review`, which shows the
+ * review, sends the person's answer and says where the operation stands
+ * after it; without one, what it did is not known. */
 export async function runOperation<Result>(
   port: ModeloPort,
   start: () => Promise<LedgerOutcome<Result>>,
   alive: () => boolean,
+  review?: (operation: string) => Promise<LedgerOutcome<Result>>,
 ): Promise<OperationRun<Result>> {
   let outcome: LedgerOutcome<Result>;
   try {
@@ -138,11 +142,26 @@ export async function runOperation<Result>(
         step: servedNextStep(outcome.detail),
         detail: outcome.detail,
       };
-    // A write of this family never pauses for a review; one that does is
-    // not followed here, and what it did is not known.
-    if (outcome.kind === "review" || !alive())
-      return { kind: "unknown", operationId: outcome.operation_id };
+    if (!alive()) return { kind: "unknown", operationId: outcome.operation_id };
     const operation = outcome.operation_id;
+    if (outcome.kind === "review") {
+      // A write whose caller shows no review is not followed here, and what
+      // it did is not known.
+      if (!review) return { kind: "unknown", operationId: operation };
+      try {
+        outcome = await review(operation);
+      } catch (error) {
+        const failure = ledgerFailure(error);
+        return {
+          kind: "unknown",
+          operationId: operation,
+          ...(failure.terminal_failure?.operation_id === operation
+            ? { terminalFailure: failure.terminal_failure }
+            : {}),
+        };
+      }
+      continue;
+    }
     await new Promise((done) => setTimeout(done, OBSERVE_MS));
     try {
       // The operation was this definition's; its settlement carries its

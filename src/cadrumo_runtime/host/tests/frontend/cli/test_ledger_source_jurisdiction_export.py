@@ -13,8 +13,6 @@ from .runtime_profile_backend import runtime_profile_backend_fixture
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
-_EXPORT_FORMATS = ("csv", "jsonl")
-
 _isolated_backend = runtime_profile_backend_fixture(
     settings_overrides={"cadrumo_output_language": "en"},
     profile_overrides={
@@ -56,16 +54,16 @@ def _add_manual_row(*, date: str, description: str, source_jurisdiction: str) ->
     return transaction_id
 
 
-def _export_rows(tmp_path: Path, export_format: str) -> list[dict[str, str]]:
-    output = tmp_path / f"ledger-source-jurisdiction.{export_format}"
+def _exported_jurisdictions(tmp_path: Path) -> dict[str, str]:
+    """Each exported movement's description and source jurisdiction, read under the English headings."""
+    output = tmp_path / "ledger-source-jurisdiction.csv"
     result = invoke_cached_cli(
-        ["app", "ledger", "export", "--output", str(output), "--export-format", export_format],
+        ["app", "ledger", "export", "--output", str(output), "--export-format", "csv"],
     )
     assert result.exit_code == 0, result.output
-    if export_format == "csv":
-        with output.open(encoding="utf-8", newline="") as handle:
-            return list(csv.DictReader(handle))
-    return [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines() if line.strip()]
+    with output.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter=";"))
+    return {row["Description"]: row["Source jurisdiction"] for row in rows}
 
 
 def test_non_resident_add_source_jurisdiction_reaches_canonical_exports(
@@ -84,10 +82,7 @@ def test_non_resident_add_source_jurisdiction_reaches_canonical_exports(
             source_jurisdiction=jurisdiction,
         )
 
-    for export_format in _EXPORT_FORMATS:
-        rows = _export_rows(tmp_path, export_format)
-        by_description = {row["description"]: row["source_jurisdiction"] for row in rows}
-        assert by_description == expected, export_format
+    assert _exported_jurisdictions(tmp_path) == expected
 
 
 def test_import_csv_source_jurisdiction_reaches_canonical_exports(
@@ -109,7 +104,4 @@ def test_import_csv_source_jurisdiction_reaches_canonical_exports(
         "Spanish consulting": "ES",
         "UK consulting": "GB",
     }
-    for export_format in _EXPORT_FORMATS:
-        rows = _export_rows(tmp_path, export_format)
-        by_description = {row["description"]: row["source_jurisdiction"] for row in rows}
-        assert by_description == expected, export_format
+    assert _exported_jurisdictions(tmp_path) == expected

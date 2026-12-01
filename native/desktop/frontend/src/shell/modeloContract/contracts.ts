@@ -23,8 +23,6 @@ import type {
   ModeloInvoiceWithholdingCaptureRequest,
 } from "./modeloAggregate";
 import type {
-  ModeloAuditExportProjection,
-  ModeloAuditExportRequest,
   ModeloAuditQueryProjection,
   ModeloAuditReadProjection,
   ModeloAuditReadRequest,
@@ -59,9 +57,16 @@ import type {
 import type {
   CalculationReviewXlsxRequest,
   CalculationReviewXlsxResult,
+  GoogleReviewProjection,
+  GoogleReviewRequest,
+  GoogleReviewResult,
   ModeloExportPublicResultV3,
   ModeloExportRequest,
 } from "./modeloExport";
+import type {
+  ModeloExportArchiveBuildPublicResultV1,
+  ModeloExportArchiveBuildRequest,
+} from "./modeloExportArchive";
 import type {
   ModeloFilingRecordImportProjection,
   ModeloFilingRecordImportRequest,
@@ -125,22 +130,6 @@ import type {
   ModeloRequiresProjection,
   ModeloRequiresRequest,
 } from "./modeloRequires";
-import type {
-  ModeloReviewPackageBuildPublicResultV1,
-  ModeloReviewPackageBuildRequest,
-  ModeloReviewPackageCounterSignProjection,
-  ModeloReviewPackageCounterSignRequest,
-  ModeloReviewPackageDecryptProjection,
-  ModeloReviewPackageDecryptRequest,
-  ModeloReviewPackageEncryptFeedbackProjection,
-  ModeloReviewPackageEncryptFeedbackRequest,
-  ModeloReviewPackageEncryptForRecipientProjection,
-  ModeloReviewPackageEncryptForRecipientRequest,
-  ModeloReviewPackageImportFeedbackProjection,
-  ModeloReviewPackageImportFeedbackRequest,
-  ModeloReviewPackageSignProjection,
-  ModeloReviewPackageSignRequest,
-} from "./modeloReviewPackage";
 import type {
   ModeloSpreadsheetExportOutcome,
   ModeloSpreadsheetExportRequest,
@@ -248,12 +237,12 @@ import type {
 /** The definitions the host admits, mirroring its closed list. */
 export const MODELO_DEFINITIONS = [
   "export.calculation-review-xlsx",
+  "export.google-review",
   "modelo.036.query",
   "modelo.036.read",
   "modelo.036.record",
   "modelo.aggregate",
   "modelo.aggregate.capture_received_invoice_retencion",
-  "modelo.audit.export",
   "modelo.audit.query",
   "modelo.audit.read",
   "modelo.bindings.list",
@@ -267,6 +256,7 @@ export const MODELO_DEFINITIONS = [
   "modelo.edit.preflight",
   "modelo.edit.renew",
   "modelo.export",
+  "modelo.export_archive.build",
   "modelo.filing_record.import",
   "modelo.filing_record.list",
   "modelo.filing_record.view",
@@ -292,13 +282,6 @@ export const MODELO_DEFINITIONS = [
   "modelo.reconcile.list",
   "modelo.reconcile.pull",
   "modelo.requires",
-  "modelo.review_package.build",
-  "modelo.review_package.counter_sign",
-  "modelo.review_package.decrypt",
-  "modelo.review_package.encrypt_feedback",
-  "modelo.review_package.encrypt_for_recipient",
-  "modelo.review_package.import_feedback",
-  "modelo.review_package.sign",
   "modelo.spreadsheet.export",
   "modelo.verification_report.list",
   "modelo.verification_report.view",
@@ -345,7 +328,7 @@ export const MODELO_EDIT_DEFINITIONS = [
  * the form it read. Every other definition takes no work unit. */
 export const MODELO_STORED_SUBJECT_DEFINITIONS = [
   "modelo.export",
-  "modelo.review_package.build",
+  "modelo.export_archive.build",
   "modelo.work.accept_disagreement",
   "modelo.work.amend",
   "modelo.work.disagreements",
@@ -379,10 +362,6 @@ type ModeloAggregateContracts = {
 
 /** The `modelo.audit` definitions' share of `ModeloContracts`. */
 type ModeloAuditContracts = {
-  "modelo.audit.export": {
-    request: ModeloAuditExportRequest;
-    result: ModeloAuditExportProjection;
-  };
   "modelo.audit.query": {
     request: ModeloAuditReadRequest;
     result: ModeloAuditQueryProjection;
@@ -455,9 +434,22 @@ type ModeloExportContracts = {
     request: CalculationReviewXlsxRequest;
     result: CalculationReviewXlsxResult;
   };
+  "export.google-review": {
+    request: GoogleReviewRequest;
+    result: GoogleReviewResult;
+    review: GoogleReviewProjection;
+  };
   "modelo.export": {
     request: ModeloExportRequest;
     result: ModeloExportPublicResultV3;
+  };
+};
+
+/** The `modelo.export_archive` definitions' share of `ModeloContracts`. */
+type ModeloExportArchiveContracts = {
+  "modelo.export_archive.build": {
+    request: ModeloExportArchiveBuildRequest;
+    result: ModeloExportArchiveBuildPublicResultV1;
   };
 };
 
@@ -602,38 +594,6 @@ type ModeloRequiresContracts = {
   "modelo.requires": {
     request: ModeloRequiresRequest;
     result: ModeloRequiresProjection;
-  };
-};
-
-/** The `modelo.review_package` definitions' share of `ModeloContracts`. */
-type ModeloReviewPackageContracts = {
-  "modelo.review_package.build": {
-    request: ModeloReviewPackageBuildRequest;
-    result: ModeloReviewPackageBuildPublicResultV1;
-  };
-  "modelo.review_package.counter_sign": {
-    request: ModeloReviewPackageCounterSignRequest;
-    result: ModeloReviewPackageCounterSignProjection;
-  };
-  "modelo.review_package.decrypt": {
-    request: ModeloReviewPackageDecryptRequest;
-    result: ModeloReviewPackageDecryptProjection;
-  };
-  "modelo.review_package.encrypt_feedback": {
-    request: ModeloReviewPackageEncryptFeedbackRequest;
-    result: ModeloReviewPackageEncryptFeedbackProjection;
-  };
-  "modelo.review_package.encrypt_for_recipient": {
-    request: ModeloReviewPackageEncryptForRecipientRequest;
-    result: ModeloReviewPackageEncryptForRecipientProjection;
-  };
-  "modelo.review_package.import_feedback": {
-    request: ModeloReviewPackageImportFeedbackRequest;
-    result: ModeloReviewPackageImportFeedbackProjection;
-  };
-  "modelo.review_package.sign": {
-    request: ModeloReviewPackageSignRequest;
-    result: ModeloReviewPackageSignProjection;
   };
 };
 
@@ -787,6 +747,7 @@ export type ModeloContracts = Modelo036Contracts &
   ModeloDeclarationsContracts &
   ModeloEditContracts &
   ModeloExportContracts &
+  ModeloExportArchiveContracts &
   ModeloFilingRecordContracts &
   ModeloHistoryContracts &
   ModeloIvaWalletContracts &
@@ -798,7 +759,6 @@ export type ModeloContracts = Modelo036Contracts &
   ModeloReadinessContracts &
   ModeloReconcileContracts &
   ModeloRequiresContracts &
-  ModeloReviewPackageContracts &
   ModeloSpreadsheetContracts &
   ModeloVerificationReportContracts &
   ModeloWorkContracts;

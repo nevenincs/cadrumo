@@ -24,6 +24,11 @@ const UNAVAILABLE: [&str; 1] = ["REFUSED_BROWSER_NOT_READY"];
 /// Why an item did not bring anything, as the window words it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncReason")
+)]
 pub(crate) enum Reason {
     SessionEnded,
     NoAccess,
@@ -289,7 +294,7 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
     }
 }
 
-/// The one-step whole-history pull: its declarations, VAT balance and
+/// The one-step whole-history pull: its declarations, IVA balance and
 /// notifications stages, each settled on its own. Something kept beside a
 /// failed stage or pair is partial; none where the result does not read as
 /// the pull's.
@@ -362,16 +367,35 @@ pub(crate) fn discovered(document: &Value) -> Option<BTreeMap<u16, BTreeSet<Stri
     Some(found)
 }
 
+/// How an item or an area settled, as the window words it. `not_available`
+/// is a read the backend served as not offered now, so nothing was asked of
+/// AEAT; `partial` kept something while another part of the read failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncOutcome")
+)]
+pub(crate) enum Word {
+    Brought,
+    Partial,
+    NothingFound,
+    Failed,
+    NotAvailable,
+    Unknown,
+}
+
 impl Outcome {
     /// The outcome as the window words it.
-    pub(crate) fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> Word {
         match self {
-            Self::Brought => "brought",
-            Self::Partial => "partial",
-            Self::NothingFound => "nothing_found",
-            Self::Failed(_) => "failed",
-            Self::NotAvailable(_) => "not_available",
-            Self::Unknown => "unknown",
+            Self::Brought => Word::Brought,
+            Self::Partial => Word::Partial,
+            Self::NothingFound => Word::NothingFound,
+            Self::Failed(_) => Word::Failed,
+            Self::NotAvailable(_) => Word::NotAvailable,
+            Self::Unknown => Word::Unknown,
         }
     }
 }

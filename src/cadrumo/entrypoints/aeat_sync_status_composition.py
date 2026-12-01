@@ -1,5 +1,7 @@
 """Bind the AEAT sync status read to one profile's encrypted stored captures.
 
+Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
+
 Capture readers share the exact profile's
 :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`,
 opened lazily when a stored capture is requested.

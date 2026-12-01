@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from datetime import date
 from pathlib import Path
 from typing import cast
 
@@ -15,6 +16,7 @@ from .....application.ledger.workspace import (
     LedgerWorkspaceAvailability,
     LedgerWorkspaceProjectionV1,
 )
+from .....application.modelo.value_presentation import date_words
 from .....application.operator_actions.catalogue import lookup_action
 from .....application.operator_actions.models import ActionReference
 from .....application.user_profile.language_resolver import adopt_profile_output_language, register_language_resolver
@@ -283,27 +285,27 @@ async def test_entry_rows_show_the_operator_their_own_facts_and_tables_are_each_
     two tables remain one tab stop each.
     """
     projection = ledger_projection()
-    screen = LedgerEntriesScreen(ledger_controller(projection))
-    app = ScreenHostApp[None](screen)
-    # The widest supported terminal, because the column SET is responsive: a
-    # narrow terminal drops the lowest-priority columns rather than overflowing
-    # the right edge. Full disclosure is therefore asserted where every column
-    # fits, and the sibling overflow gates own the narrow sizes.
-    async with app.run_test(size=TERMINAL_WIDE) as pilot:
-        await settle(pilot)
-        assert tuple(widget.id for widget in screen.focus_chain) == ("ledger-navigation", "ledger-entries")
-        copy = _all_copy(screen)
-        for field in (
-            "2026-03-14",
-            "1250.00",
-            "EUR",
-            "outgoing",
-            "Suministros Delta SL",
-            "Material de oficina",
-        ):
-            assert field in copy, f"the entry's own {field!r} is not shown to the operator"
-        assert "a" * 64 not in copy
-        assert "b" * 64 not in copy
+    entry = projection.entries[0]
+    with override_settings(cadrumo_output_language="es"):
+        screen = LedgerEntriesScreen(ledger_controller(projection))
+        app = ScreenHostApp[None](screen)
+        # The widest supported terminal, because the column SET is responsive: a
+        # narrow terminal drops the lowest-priority columns rather than overflowing
+        # the right edge. Full disclosure is therefore asserted where every column
+        # fits, and the sibling overflow gates own the narrow sizes.
+        async with app.run_test(size=TERMINAL_WIDE) as pilot:
+            await settle(pilot)
+            assert tuple(widget.id for widget in screen.focus_chain) == ("ledger-navigation", "ledger-entries")
+            copy = _all_copy(screen)
+            outgoing = tr("desktop.ledger.direction.outgoing", locale="es")
+    # The figure reads in Spanish marks beside its direction; the day reads as every screen writes a date.
+    day = date_words(date.fromisoformat(entry.date), OutputLanguage.ES)
+    for field in (day, "1.250,00 EUR", outgoing, entry.counterparty, entry.description):
+        assert field in copy, f"the entry's own {field!r} is not shown to the operator"
+    for raw in (entry.date, entry.amount, entry.direction):
+        assert raw not in copy, f"the stored token {raw!r} is painted instead of its words"
+    assert "a" * 64 not in copy
+    assert "b" * 64 not in copy
 
 
 @pytest.mark.asyncio

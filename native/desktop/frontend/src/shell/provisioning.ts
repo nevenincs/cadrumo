@@ -199,17 +199,16 @@ function localAiOf(rows: readonly SetupRow[]): SetupRow | null {
 }
 
 /**
- * The store over `control`, for `owner`'s profile. The panel opens once per
- * launch while the snapshot says setup is not complete, and on every
- * recovery; `onOpen` is told each time it opens, so a surface it would
- * cover can make way. While `held` -- another modal dialog owns the window --
- * the launch's own opening waits for it to close; a recovery opens at once.
+ * The store over `control`, for `owner`'s profile. The panel never opens on
+ * its own: it opens when the person asks for it, and on a recovery raised by
+ * something the person did. Setup not complete is a state the rail and
+ * Settings show, not a reason to cover the window. `onOpen` is told each
+ * time it opens, so a surface it would cover can make way.
  */
 export function useProvisioningStore(
   control: SetupControl,
   owner: string | null,
   onOpen?: () => void,
-  held = false,
 ): ProvisioningStore {
   const { offered, snapshot } = control;
   const rows = useMemo(() => snapshot?.rows ?? [], [snapshot]);
@@ -219,12 +218,8 @@ export function useProvisioningStore(
   const [ask, setAsk] = useState<Ask | null>(null);
   const opened = useRef(onOpen);
   opened.current = onOpen;
-  // The launch's opening, decided by the first status read and still owed
-  // while another dialog holds the window; any opening settles it.
-  const owed = useRef(false);
   const open = useCallback(
     (item: SetupItemId | null = null, options?: { takeFocus?: boolean }) => {
-      owed.current = false;
       opened.current?.();
       setPanel((held) => ({
         open: true,
@@ -286,23 +281,9 @@ export function useProvisioningStore(
     offer(action);
   }, [offered, rows, offer]);
 
-  // Setup incomplete is never treated as optional, but it never holds the
-  // window either: the panel opens once per launch and closes at any time.
-  // Whether it opens is decided by the first status read: a setup the person
-  // starts later from elsewhere -- a model's download in the agent's
-  // settings -- is answered where it was asked for.
+  // Setup not complete is a typed state with setup guidance, shown by the
+  // rail and Settings; the person opens the panel from there when they choose.
   const incomplete = offered && snapshot?.complete === false;
-  const decided = useRef(false);
-  useEffect(() => {
-    // A snapshot served before that read settles says nothing yet.
-    if (!offered || snapshot === null || snapshot.complete === null) return;
-    if (!decided.current) {
-      decided.current = true;
-      // A refusal waiting on this same read opens the panel on its own row.
-      owed.current = snapshot.complete === false && deferred.current === null;
-    }
-    if (owed.current && !held) open(null);
-  }, [offered, snapshot, held, open]);
 
   const localAiRow = useMemo(() => localAiOf(rows), [rows]);
   const live = anyLive(snapshot);

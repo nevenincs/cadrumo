@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import pytest
 
+from ....core.config import override_settings
 from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from ....core.json_contract import NoticeSeverity
 from ....core.register_scoping_signal import RegisterScopingSignal
@@ -101,6 +102,24 @@ def test_the_warning_fires_for_a_profile_expected_pair_with_no_rows() -> None:
     assert notice.context is not None
     assert notice.context["missing_count"] == "1"
     assert notice.context["pairs"] == "303/2025"
+
+
+@pytest.mark.parametrize(
+    ("modelos", "expected"),
+    (
+        (("303",), "Tu perfil declarado espera una declaración en 1 par modelo/ejercicio para el que"),
+        (("303", "130"), "Tu perfil declarado espera una declaración en 2 pares modelo/ejercicio para los que"),
+    ),
+)
+def test_the_warning_counts_its_pairs_in_the_singular_or_the_plural(modelos: tuple[str, ...], expected: str) -> None:
+    run = FiledHistoryOnboardingRun(pairs=tuple(_pair(modelo=modelo) for modelo in modelos))
+
+    with override_settings(cadrumo_output_language="es"):
+        notice = expected_but_not_found_notice(run)
+
+    assert notice is not None
+    assert notice.message.startswith(expected), notice.message
+    assert "(es)" not in notice.message
 
 
 def test_the_warning_never_fires_for_a_register_only_pair() -> None:

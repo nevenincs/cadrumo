@@ -64,11 +64,6 @@ def act_label(act: InstallationAct) -> str:
         InstallationAct.REPAIR_REPORT: tr("tui.installation.act.repair_report.label"),
         InstallationAct.REPAIR_LOGS: tr("tui.installation.act.repair_logs.label"),
         InstallationAct.REPAIR_PROFILE: tr("tui.installation.act.repair_profile.label"),
-        InstallationAct.REVIEW_PACKAGE_VERIFY: tr("tui.installation.act.review_package_verify.label"),
-        InstallationAct.REVIEW_PACKAGE_VERIFY_SIGNATURE: tr(
-            "tui.installation.act.review_package_verify_signature.label"
-        ),
-        InstallationAct.REVIEW_PACKAGE_VERIFY_RECEIPT: tr("tui.installation.act.review_package_verify_receipt.label"),
         InstallationAct.REPORT_VERIFY_DOCUMENT: tr("tui.installation.act.report_verify_document.label"),
     }
     return labels.get(act, act.value)
@@ -94,11 +89,6 @@ def act_summary(act: InstallationAct) -> str:
         InstallationAct.REPAIR_REPORT: tr("tui.installation.act.repair_report.summary"),
         InstallationAct.REPAIR_LOGS: tr("tui.installation.act.repair_logs.summary"),
         InstallationAct.REPAIR_PROFILE: tr("tui.installation.act.repair_profile.summary"),
-        InstallationAct.REVIEW_PACKAGE_VERIFY: tr("tui.installation.act.review_package_verify.summary"),
-        InstallationAct.REVIEW_PACKAGE_VERIFY_SIGNATURE: tr(
-            "tui.installation.act.review_package_verify_signature.summary"
-        ),
-        InstallationAct.REVIEW_PACKAGE_VERIFY_RECEIPT: tr("tui.installation.act.review_package_verify_receipt.summary"),
         InstallationAct.REPORT_VERIFY_DOCUMENT: tr("tui.installation.act.report_verify_document.summary"),
     }
     return summaries.get(act, "")

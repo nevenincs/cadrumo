@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from rich.cells import cell_len
 from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Static
 
@@ -122,7 +123,7 @@ async def test_home_agenda_rows_carry_one_filing_status_each(
     async with app.run_test(size=(120, 40)) as pilot:
         await settle(pilot)
         table = cast("DataTable[str]", screen.query_one("#home-agenda", DataTable))
-        rows = tuple(str(table.get_row_at(index)[0]) for index in range(table.row_count))
+        rows = tuple(_whole(table.get_row_at(index)[0]) for index in range(table.row_count))
         evidence = screen.query_one("#home-evidence", Static)
         text = "\n".join(str(widget.render()) for widget in screen.query(Static) if widget.display)
     statuses = {row.split(" · ")[1].split()[0]: row.split(" · ", 2)[2] for row in rows}
@@ -213,7 +214,7 @@ async def test_home_agenda_words_each_row_by_the_filing_status_the_projection_se
     async with app.run_test(size=(120, 40)) as pilot:
         await settle(pilot)
         table = cast("DataTable[str]", screen.query_one("#home-agenda", DataTable))
-        rows = tuple(str(table.get_row_at(index)[0]) for index in range(table.row_count))
+        rows = tuple(_whole(table.get_row_at(index)[0]) for index in range(table.row_count))
     assert len(rows) == len(projection.agenda)
     assert {row.split(" · ")[1].split()[0]: row.split(" · ", 2)[2] for row in rows} == {
         f"M{entry.modelo}": filing_status_words(entry.filing_status, OutputLanguage.EN) for entry in projection.agenda
@@ -229,7 +230,7 @@ async def test_home_agenda_says_the_served_date_and_period_words() -> None:
     async with app.run_test(size=(120, 40)) as pilot:
         await settle(pilot)
         table = cast("DataTable[str]", screen.query_one("#home-agenda", DataTable))
-        rows = tuple(str(table.get_row_at(index)[0]) for index in range(table.row_count))
+        rows = tuple(_whole(table.get_row_at(index)[0]) for index in range(table.row_count))
     assert rows == tuple(
         f"{entry.due_on_text} · M{entry.modelo} {entry.period_words} · "
         f"{filing_status_words(entry.filing_status, OutputLanguage.EN)}"
@@ -246,7 +247,7 @@ async def test_home_says_the_words_the_projection_served_for_every_code_it_carri
     async with app.run_test(size=(120, 40)) as pilot:
         await settle(pilot)
         declarations = cast("DataTable[str]", screen.query_one("#home-declarations", DataTable))
-        rows = tuple(str(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
+        rows = tuple(_whole(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
         contexts = str(screen.query_one("#home-action-contexts", Static).render())
         ledger = str(screen.query_one("#home-ledger", Static).render())
     assert rows == tuple(f"M{item.modelo} {item.period_words} · {item.state_words}" for item in projection.declarations)
@@ -307,9 +308,9 @@ async def test_home_meets_a_projection_with_no_served_words_in_its_own_generic_w
     async with app.run_test(size=(120, 40)) as pilot:
         await settle(pilot)
         actions = cast("DataTable[str]", screen.query_one("#home-actions", DataTable))
-        action_rows = tuple(str(actions.get_row_at(index)[0]) for index in range(actions.row_count))
+        action_rows = tuple(_whole(actions.get_row_at(index)[0]) for index in range(actions.row_count))
         declarations = cast("DataTable[str]", screen.query_one("#home-declarations", DataTable))
-        declaration_rows = tuple(str(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
+        declaration_rows = tuple(_whole(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
         contexts = str(screen.query_one("#home-action-contexts", Static).render())
         ledger = str(screen.query_one("#home-ledger", Static).render())
     assert action_rows == (tr("tui.search.action.unknown"),) * len(bare.actions)
@@ -347,9 +348,9 @@ async def test_home_says_dates_and_declarations_in_the_declarations_list_words_n
     async with app.run_test(size=(160, 40)) as pilot:
         await settle(pilot)
         declarations = cast("DataTable[str]", screen.query_one("#home-declarations", DataTable))
-        declaration_rows = tuple(str(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
+        declaration_rows = tuple(_whole(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
         agenda = cast("DataTable[str]", screen.query_one("#home-agenda", DataTable))
-        agenda_rows = tuple(str(agenda.get_row_at(index)[0]) for index in range(agenda.row_count))
+        agenda_rows = tuple(_whole(agenda.get_row_at(index)[0]) for index in range(agenda.row_count))
     assert declaration_rows == tuple(
         f"Listed title {item.modelo} {item.period_words} · Listed state" for item in listed.declarations
     )
@@ -375,6 +376,43 @@ def test_home_module_reads_no_filing_evidence_axis() -> None:
         "overview.filing_status.",
     ):
         assert axis not in source, axis
+
+
+def _whole(cell: object) -> str:
+    """A zone row as one line, however its list broke it between words to fit."""
+    return " ".join(str(cell).split("\n"))
+
+
+async def _zone_rows(size: tuple[int, int]) -> dict[str, tuple[tuple[str, int, int], ...]]:
+    """Each zone row's painted text, its height and the room its list gives it, at one terminal size."""
+    screen = HomeScreen(build_home_projection_fixture(HomeFixtureScenario.READY))
+    app = ScreenHostApp[None](screen)
+    async with app.run_test(size=size) as pilot:
+        await settle(pilot)
+        rows: dict[str, tuple[tuple[str, int, int], ...]] = {}
+        for table_id in ("home-actions", "home-declarations", "home-agenda"):
+            table = cast("DataTable[str]", screen.query_one(f"#{table_id}", DataTable))
+            room = table.size.width - 2 * table.cell_padding
+            rows[table_id] = tuple(
+                (str(table.get_row_at(index)[0]), table.ordered_rows[index].height, room)
+                for index in range(table.row_count)
+            )
+    return rows
+
+
+@pytest.mark.asyncio
+async def test_home_breaks_a_long_row_between_words_instead_of_cutting_it_at_the_edge() -> None:
+    narrow = await _zone_rows((60, 40))
+    wide = await _zone_rows((240, 40))
+
+    assert any("\n" in text for rows in narrow.values() for text, _height, _room in rows), "nothing was long enough"
+    for table_id, rows in narrow.items():
+        whole = tuple(_whole(text) for text, _height, _room in wide[table_id])
+        assert tuple(_whole(text) for text, _height, _room in rows) == whole
+        for text, height, room in rows:
+            lines = text.split("\n")
+            assert height == len(lines)
+            assert all(cell_len(line) <= room for line in lines), (table_id, lines, room)
 
 
 @pytest.mark.asyncio

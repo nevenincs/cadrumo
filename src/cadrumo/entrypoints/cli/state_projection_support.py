@@ -35,9 +35,6 @@ if TYPE_CHECKING:
     from ...application.modelo.history_ports import ModeloHistoryPortsFactory
     from ...application.modelo.iva_wallet_seed_ports import ModeloIvaWalletSeedPortsFactory
     from ...application.modelo.participation_index_rebuild_ports import ParticipationIndexRebuildPortsFactory
-    from ...application.modelo.recipient_encryption import RecipientEncryptionCapabilityFactory
-    from ...application.modelo.review_package_recipient_registry_ports import RecipientFingerprintRegistryPortsFactory
-    from ...application.modelo.review_package_signing_ports import ReviewPackageSigningKeypairCapabilityFactory
     from ...application.modelo.verification_repository_ports import VerificationRepositoryBundleFactory
     from ...application.modelo.work_lifecycle_ports import WorkLifecyclePortsFactory
     from ...application.prorrata_register.ports import ProrrataRegisterRepositoryFactory
@@ -235,23 +232,6 @@ def work_lifecycle_ports_factory(ctx: typer.Context) -> WorkLifecyclePortsFactor
     return _adapter_composition(ctx).work_lifecycle_ports_factory
 
 
-def recipient_fingerprint_registry_ports_factory(ctx: typer.Context) -> RecipientFingerprintRegistryPortsFactory:
-    """Return the trusted-recipient registry capability from the CLI root."""
-    return _adapter_composition(ctx).recipient_fingerprint_registry_ports_factory
-
-
-def recipient_encryption_capability_factory(ctx: typer.Context) -> RecipientEncryptionCapabilityFactory:
-    """Return the recipient-encryption capability factory composed by the CLI root."""
-    return _adapter_composition(ctx).recipient_encryption_capability_factory
-
-
-def review_package_signing_keypair_capability_factory(
-    ctx: typer.Context,
-) -> ReviewPackageSigningKeypairCapabilityFactory:
-    """Return the review-package signing-keypair capability from the CLI root."""
-    return _adapter_composition(ctx).review_package_signing_keypair_capability_factory
-
-
 __all__ = [
     "amendment_action_ports_factory",
     "attachment_store",
@@ -279,10 +259,7 @@ __all__ = [
     "participation_index_rebuild_ports_factory",
     "percepcion_observation_ports_factory",
     "prorrata_register_repository_factory",
-    "recipient_encryption_capability_factory",
-    "recipient_fingerprint_registry_ports_factory",
     "retencion_observation_ports_factory",
-    "review_package_signing_keypair_capability_factory",
     "state_projection_read_ports",
     "verification_repository_bundle_factory",
     "withholding_observation_service",

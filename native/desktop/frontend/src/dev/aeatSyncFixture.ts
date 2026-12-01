@@ -1,7 +1,6 @@
 import type {
   AeatSyncArea,
   AeatSyncPort,
-  AeatSyncScope,
   AeatSyncStart,
   AeatSyncStatus,
 } from "../shell/aeatSync";
@@ -10,6 +9,7 @@ import {
   SERVED_RENTA_PAGE,
 } from "./servedBorradorGuide";
 import { servedFilingYears } from "./servedYearAuthority";
+import type { AeatSyncScope } from "../shell/aeatSyncContract";
 
 /** What the scenario's AEAT data page is served. */
 export type AeatSyncMode =
@@ -87,7 +87,7 @@ function mixed(now: number): AeatSyncArea[] {
       update: "bring",
     },
     {
-      area: "vat",
+      area: "iva",
       state: "never_brought",
       captured_at: null,
       last_attempt: null,
@@ -117,7 +117,7 @@ function mixed(now: number): AeatSyncArea[] {
  * date. The page is told the state, never the number. */
 const HORIZON_DAYS = {
   notifications: 7,
-  vat: 30,
+  iva: 30,
   census: 90,
   filed: 90,
   expedientes: 90,
@@ -133,7 +133,7 @@ function horizon(now: number, beyond: boolean): AeatSyncArea[] {
       "filed",
       "expedientes",
       "notifications",
-      "vat",
+      "iva",
       "identity",
     ] as const
   ).map((area): AeatSyncArea => {
@@ -169,7 +169,7 @@ function never(): AeatSyncArea[] {
       "filed",
       "expedientes",
       "notifications",
-      "vat",
+      "iva",
       "borrador",
       "identity",
     ] as const
@@ -196,7 +196,7 @@ export function demoAeatSyncScope(): AeatSyncScope {
       "census",
       "identity",
       "notifications",
-      "vat",
+      "iva",
       "filed",
       "expedientes",
     ],

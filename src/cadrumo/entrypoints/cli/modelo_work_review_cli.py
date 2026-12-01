@@ -102,7 +102,9 @@ def work_review(
             )
         )
         lines = review_lines(result)
-        notices = verification_findings_notices(result.review.findings)
+        notices = verification_findings_notices(
+            result.review.findings, modelo=str(review.modelo), registry_revision_id=review.registry_revision_id
+        )
         emit_envelope(
             ctx,
             command="modelo.work.review",

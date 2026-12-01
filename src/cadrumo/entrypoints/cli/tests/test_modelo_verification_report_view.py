@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 import pytest
@@ -36,7 +37,7 @@ def _render_in_every_locale(locale_key: str, message_facts: dict[str, str | int]
         ModeloVerificationFindingKind,
         ModeloVerificationFindingSeverity,
     )
-    from ..modelo_rendering import render_verification_finding_message
+    from ..modelo_rendering import verification_finding_messages
 
     finding = ModeloVerificationFinding(
         kind=ModeloVerificationFindingKind.BLOCKING_RULE,
@@ -48,7 +49,11 @@ def _render_in_every_locale(locale_key: str, message_facts: dict[str, str | int]
     rendered: dict[str, str] = {}
     for locale in ("en", "es", "ca", "hu"):
         with override_settings(cadrumo_output_language=locale):
-            rendered[locale] = render_verification_finding_message(finding)
+            (rendered[locale],) = verification_finding_messages(
+                (finding,),
+                modelo=_REGISTRY_SNAPSHOT_REF.modelo,
+                registry_revision_id=_REGISTRY_SNAPSHOT_REF.revision_id,
+            )
 
     assert len(set(rendered.values())) == len(rendered)
     for message in rendered.values():
@@ -531,6 +536,73 @@ def test_reconciliation_public_report_roundtrip_renders_cli_findings(locale):
     assert all("application.modelo" not in line and "%{" not in line for line in messages)
     assert "349" in messages[2] and "303" in messages[2]
     assert "2" in messages[2] and "1" in messages[2]
-    assert "6000.25" in messages[0] and "7250.50" in messages[0]
-    assert "10000.25" in messages[1] and "8000.50" in messages[1]
+    # Amounts carry the language's marks, never their canonical spelling.
+    assert "600025" in re.sub(r"\D", "", messages[0]) and "725050" in re.sub(r"\D", "", messages[0])
+    assert "1000025" in re.sub(r"\D", "", messages[1]) and "800050" in re.sub(r"\D", "", messages[1])
+    assert "6000.25" not in messages[0] and "10000.25" not in messages[1]
     assert any(line.startswith("finding_source_refs\t") and "test-reconciliation-evidence" in line for line in lines)
+
+
+#: The carry of the compensation pending from earlier periods, which a 303 takes from the previous quarter.
+_STATED_CARRY = "modelo-303-compensacion-pendiente-anteriores"
+
+
+@pytest.mark.parametrize("locale", ["en", "es", "ca", "hu"])
+@pytest.mark.parametrize(
+    "stated_facts",
+    [{"stated_binding": _STATED_CARRY}, {}],
+    ids=["current-facts", "facts-stored-before-the-sentence-named-the-box"],
+)
+def test_the_cli_says_a_stated_carry_in_words_with_its_printed_box(
+    locale: str, stated_facts: dict[str, str | int]
+) -> None:
+    """The text lines, the payload and the notices all name the printed box, never an id, token or placeholder."""
+    from ....application.modelo.printed_boxes import revision_box_words
+    from ....core.config import override_settings
+    from ....domain.calculations.registry.authority import bundled_indexed_authority
+    from ....domain.modelos.verification_report import (
+        ModeloVerificationFinding,
+        ModeloVerificationFindingKind,
+        ModeloVerificationFindingSeverity,
+    )
+    from ..modelo_rendering import verification_report_lines, verification_report_notices, verification_report_payload
+
+    with bundled_indexed_authority().operation() as operation:
+        box = revision_box_words(operation, _REGISTRY_SNAPSHOT_REF.modelo, _REGISTRY_SNAPSHOT_REF.revision_id)[
+            _STATED_CARRY
+        ]
+    finding = ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        message_locale_key="application.modelo.findings.cross_period_dependency_operator_attested",
+        message_facts={
+            "source_modelo": "303",
+            "source_filing_year": _REGISTRY_SNAPSHOT_REF.modelo_year,
+            "source_period": "1T",
+            "binding_id": _STATED_CARRY,
+            "value": "1250.5",
+            "target_modelo": "303",
+            "target_filing_year": _REGISTRY_SNAPSHOT_REF.modelo_year,
+            "target_period": "2T",
+            **stated_facts,
+        },
+        legal_refs=("ley-37-1992:art-99",),
+        disclosed_limitation=True,
+    )
+    original = _blocked_report()
+    report = original.model_copy(update={"findings": (finding,)})
+
+    with override_settings(cadrumo_output_language=locale):
+        (line,) = [line for line in verification_report_lines(report) if line.startswith("finding	")]
+        (payload_finding,) = verification_report_payload(report).findings
+        (notice,) = verification_report_notices(report)
+
+    message = line.split("	")[4]
+    assert payload_finding.message == message == notice.message
+    assert f"[{box}]" in message
+    for token in (_STATED_CARRY, "1T", "2T", "1250.5", "%{", "[%", "application.modelo"):
+        assert token not in message, (token, message)
+    # The stable tokens stay machine-readable on the JSON notice context.
+    assert notice.context is not None
+    assert notice.context["binding_id"] == _STATED_CARRY
+    assert notice.context["source_period"] == "1T"

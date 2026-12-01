@@ -32,7 +32,7 @@ from .....application.modelo.calculation_summary_presentation import (
 from .....core.external_constants import OutputLanguage
 from ..structure_tagging import SummaryTagPlanMismatchError, tag_summary_pages
 from ..summary_layout import draw_summary_pages, lay_out_summary
-from .summary_report_support import render_summary, synthetic_keypair, synthetic_report
+from .summary_report_support import render_summary, synthetic_report
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
@@ -219,7 +219,5 @@ def test_an_untagged_heading_is_found_by_the_structure_check(summary: pikepdf.Pd
 def _presentation() -> CalculationSummaryPresentation:
     return build_calculation_summary_presentation(
         synthetic_report(OutputLanguage.ES),
-        csv_sha256="0" * 64,
-        signing_key_fingerprint=synthetic_keypair().public_key_hex,
         brand="CADRUMO",
     )

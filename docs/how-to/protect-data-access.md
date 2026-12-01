@@ -366,7 +366,7 @@ backup instructions.
 
 - [Import, export, and supporting
   documents](../reference/import-export-and-evidence.md): see where encrypted
-  custody ends and deliberate plaintext handoffs begin.
+  custody ends and deliberate plaintext exports begin.
 - [Set up your taxpayer profile](profile-setup.md): create, export, and
   import profiles.
 - [Diagnose and repair your local setup](troubleshooting.md): quarantine

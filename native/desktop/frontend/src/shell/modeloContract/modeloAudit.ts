@@ -83,27 +83,6 @@ export type ModeloAuditCheckReportSnapshot = {
 };
 
 /**
- * Existing human output receipt; no archive bytes or source payloads.
- */
-export type ModeloAuditExportProjection = {
-  profile_id: string;
-  bundle_id: ContentDigest;
-  output: string;
-  verification_state: BundleVerificationState;
-  records: number;
-};
-
-/**
- * Explicit local output authorization, never evidence bytes or credentials.
- */
-export type ModeloAuditExportRequest = {
-  profile_id: string;
-  bundle_id: string;
-  output: string;
-  force_incomplete?: boolean;
-};
-
-/**
  * Reviewed manifest identities and integrity facts, excluding raw operator
  * prose.
  */

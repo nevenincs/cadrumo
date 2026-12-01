@@ -409,7 +409,7 @@ test("a file made before a conflicting edit stays out of date until its export h
   for (const key of [
     "workspace.modelo.filing.export_again",
     "workspace.modelo.filing.record_as_filed",
-    "workspace.modelo.filing.copy.package.action",
+    "workspace.modelo.filing.copy.export_archive.action",
   ]) {
     const action = target.getByRole("button", {
       name: label(key),

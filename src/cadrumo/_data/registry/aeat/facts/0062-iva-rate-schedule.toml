@@ -2299,7 +2299,9 @@ entries = [
 ]
 
 # RDL 11/2022 art. 18 applies 5 % to electricity supplies from 2022-07-01; the
-# foodstuff track below takes the same rate from 2023-01-01.
+# foodstuff track below takes the same rate from 2023-01-01, and the electricity
+# supplies keep it through 2023-12-31 under the article's consolidated wording
+# (extended by RDL 20/2022 art. 3).
 [[fact.variants]]
 variant_id = "iva-rate.es.reduced.2022-07-01.coexisting-5"
 selectors = [
@@ -2330,7 +2332,7 @@ selectors = [
 date_axis = "devengo_date"
 valid_from = 2023-01-01
 valid_to = 2024-06-30
-legal_refs = ["real-decreto-ley-20-2022:art-72"]
+legal_refs = ["real-decreto-ley-20-2022:art-72", "real-decreto-ley-11-2022:art-18"]
 review_status = "agent_reviewed"
 ownership = "authored"
 [fact.variants.payload]

@@ -1,4 +1,4 @@
-"""Shared review-package test fixtures."""
+"""Shared review test fixtures."""
 
 from __future__ import annotations
 

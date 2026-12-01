@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 from textual.containers import VerticalScroll
-from textual.widgets import Button, DataTable, Input, Select
+from textual.widgets import Button, DataTable, Select
 from textual.worker import NoActiveWorker, get_current_worker
 
 from .....application.ledger.workspace import LedgerWorkspaceArea
@@ -32,6 +32,7 @@ from ..registers_prorrata import (
     LedgerProrrataRegisterScreen,
     prorrata_register_tool,
 )
+from ..served_periods import ServedYearSelect
 from ..tools import LedgerToolV1
 from ..workspace_injection import LedgerWorkspaceInjection
 from .registers_fixtures import (
@@ -40,6 +41,7 @@ from .registers_fixtures import (
     MemoryCapitalGoodsDoor,
     MemoryInventoryDoor,
     MemoryProrrataRegisterDoor,
+    registers_period_options,
     synthetic_capital_good,
     synthetic_inventory_row,
     synthetic_prorrata_entry,
@@ -55,7 +57,9 @@ def _controller(*, tools: tuple[LedgerToolV1, ...] = ()) -> LedgerWorkspaceContr
     return LedgerWorkspaceController(
         ledger_context(),
         ledger_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), tools=tools),
+        LedgerWorkspaceInjection(
+            link_options_door=registers_period_options(), review_action=ledger_review_action(), tools=tools
+        ),
     )
 
 
@@ -154,7 +158,7 @@ async def test_every_register_door_call_runs_in_a_worker() -> None:
             await settle(pilot)
             cast("Select[str]", screen.query_one("#prorrata-action", Select)).value = "seed"
             await settle(pilot)
-            screen.query_one("#prorrata-ejercicio", Input).value = str(INVENTORY_YEAR)
+            screen.query_one("#prorrata-ejercicio", ServedYearSelect).choose(INVENTORY_YEAR)
             for button_id in ("register-review", "register-confirm"):
                 screen.query_one(f"#{button_id}", Button).press()
                 await settle(pilot)
@@ -239,8 +243,13 @@ async def test_a_language_change_rewords_the_register_in_place_and_keeps_the_cho
                 header = str(table.columns[next(iter(table.columns))].label)
                 expected_header = tr("tui.ledger.registers.inventory.column.actividad")
                 chosen = str(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value)
+                year = screen.query_one("#inventory-year", ServedYearSelect)
+                year_prompt, expected_year_prompt = year.prompt, tr("tui.ledger.entry_tools.field.year")
         finally:
             adopt_profile_output_language(None)
+    # The served year choice keeps the chosen row's year and says its prompt in the new language.
+    assert year.chosen_year() == _EARLIER_YEAR
+    assert year_prompt == expected_year_prompt
     assert action.value == "valuation_preview"
     assert header == expected_header
     assert chosen == f"act-02|{_EARLIER_YEAR}"

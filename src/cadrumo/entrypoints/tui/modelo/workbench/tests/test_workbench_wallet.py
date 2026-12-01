@@ -26,6 +26,7 @@ from ......core.external_constants import OutputLanguage
 from ......core.i18n.render import tr
 from ......core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ....components.host import ScreenHostApp
+from ....ledger.tests.served_period_fixtures import ServedOptionsDoor
 from ....tests.settling import settle
 from ...wallet import IvaWalletEntryV1, IvaWalletReceiptV1
 from ...wallet_screen import ModeloIvaWalletScreen
@@ -52,6 +53,7 @@ def _form(*, offers: bool) -> ModeloWorkForm:
 class FakeDoor:
     read: list[int] = field(default_factory=list)
     recorded: list[IvaWalletEntryV1] = field(default_factory=list)
+    years: ServedOptionsDoor = field(default_factory=lambda: ServedOptionsDoor(_PROFILE))
 
     def read_balance(self, as_of_year: int) -> ModeloIvaWalletBalanceProjection:
         self.read.append(as_of_year)

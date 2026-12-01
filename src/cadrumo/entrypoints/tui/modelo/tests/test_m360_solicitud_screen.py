@@ -16,6 +16,8 @@ from .....core.config import override_settings
 from .....core.external_constants import UTF_8_ENCODING
 from .....core.i18n.render import tr
 from ...ledger.controller import LedgerWorkspaceController
+from ...ledger.served_periods import ServedYearSelect
+from ...ledger.tests.served_period_fixtures import ServedOptionsDoor
 from ...ledger.tests.workspace_fixtures import (
     WorkspaceHostApp,
     ledger_context,
@@ -43,7 +45,11 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.u
 
 def _screen(door: MemorySolicitudDoor) -> Modelo360SolicitudScreen:
     controller = LedgerWorkspaceController(
-        ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
+        ledger_context(),
+        ledger_projection(),
+        LedgerWorkspaceInjection(
+            review_action=ledger_review_action(), link_options_door=ServedOptionsDoor(SOLICITUD_PROFILE_ID)
+        ),
     )
     return Modelo360SolicitudScreen(controller, cast(Modelo360SolicitudDoorV1, door))
 
@@ -73,8 +79,12 @@ def _facts_file(directory: Path, holder: M360TitularEnCalidadDe) -> str:
 
 
 def _type(screen: Modelo360SolicitudScreen, **values: str) -> None:
+    """Type the text fields; the filing year is chosen from the served years, never typed."""
     for name, value in values.items():
-        screen.query_one(f"#{name.replace('_', '-')}", Input).value = value
+        if name == "m360_year":
+            screen.query_one("#m360-year", ServedYearSelect).choose(int(value))
+        else:
+            screen.query_one(f"#{name.replace('_', '-')}", Input).value = value
 
 
 def _screen_text(screen: Modelo360SolicitudScreen) -> str:

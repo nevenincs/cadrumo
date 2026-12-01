@@ -22,15 +22,16 @@ import {
   directionLabel,
 } from "../movements/movementWords";
 
+// The same rule as the backend's spreadsheet text owner: judge the text after
+// any leading apostrophes, so removing one mark always restores the original.
 const FORMULA = /^\s*[=+\-@\t\r]/;
-const PLAIN_NUMBER = /^[+-]?\d[\d.,]*$/;
+const PLAIN_NUMBER = /^[+-]?\d(?:[\d.,]*\d)?$/;
 
 /** One cell as a spreadsheet takes it literally. */
 export function tsvCell(value: string | null | undefined): string {
   const text = (value ?? "").replace(/[\t\r\n]+/g, " ");
-  return FORMULA.test(text) && !PLAIN_NUMBER.test(text.trim())
-    ? `'${text}`
-    : text;
+  const core = text.replace(/^'+/, "");
+  return FORMULA.test(core) && !PLAIN_NUMBER.test(core) ? `'${text}` : text;
 }
 
 export const tsvText = (header: readonly string[], rows: string[][]) =>

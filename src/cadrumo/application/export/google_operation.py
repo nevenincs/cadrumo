@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.capabilities import ServiceCapability
 from ...core.errors.hierarchy import CadrumoError, InternalInvariantError, pydantic_validation_boundary
+from ...core.external_constants import OutputLanguage
 from ...core.filing_year import FilingYear
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationEffect, OperationInteractionKind, profile_operation_subject
@@ -272,6 +273,7 @@ def prepare_google_review_plan(
     authorization: ReadableExportAuthorization,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    language: OutputLanguage,
     invoice_names: Mapping[str, str],
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Prepare a new review after runtime disclosure, without any provider access.
@@ -301,6 +303,7 @@ def prepare_google_review_plan(
         publication_id=publication.publication_id,
         exported_at=exported_at,
         label=label,
+        language=language,
         invoice_names=invoice_names,
     )
 
@@ -338,6 +341,7 @@ def publish_google_review(
     prepared: GoogleSheetsReviewPreparedPort,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    language: OutputLanguage,
     invoice_names: Mapping[str, str],
 ) -> PublicationReceipt:
     """Hand a new baseline to admitted transport inside the supervisor's effect guard.
@@ -353,6 +357,7 @@ def publish_google_review(
         authorization=authorization,
         exported_at=exported_at,
         label=label,
+        language=language,
         invoice_names=invoice_names,
     )
     result = prepared.execute(plan, publication)

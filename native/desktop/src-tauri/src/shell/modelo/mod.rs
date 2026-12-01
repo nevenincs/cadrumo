@@ -53,21 +53,12 @@ enum FilePurpose {
     Evidence,
     /// A calculation report whose signature is checked.
     Report,
-    /// A review package.
-    Package,
-    /// A review package's signature.
-    Signature,
-    /// A sealed review envelope.
-    Envelope,
 }
 impl FilePurpose {
     fn purpose(self) -> Purpose {
         match self {
             Self::Evidence => Purpose::ModeloEvidence,
             Self::Report => Purpose::ModeloReport,
-            Self::Package => Purpose::ModeloPackage,
-            Self::Signature => Purpose::ModeloSignature,
-            Self::Envelope => Purpose::ModeloEnvelope,
         }
     }
 }
@@ -83,8 +74,6 @@ enum Format {
     Pdf,
     Xlsx,
     Zip,
-    Sig,
-    Sealed,
 }
 impl Format {
     fn extension(self) -> &'static str {
@@ -95,8 +84,6 @@ impl Format {
             Self::Pdf => "pdf",
             Self::Xlsx => "xlsx",
             Self::Zip => "zip",
-            Self::Sig => "sig",
-            Self::Sealed => "sealed",
         }
     }
 }
@@ -150,15 +137,15 @@ const fn optional(field: PathField) -> PathField {
 /// An official filing file, as its export layout lays it out: the fichero
 /// BOE of a fixed-width design, or the XML of a dictionary one.
 const FILING_FILE: &[Format] = &[Format::Boe, Format::Xml];
-const PATH_FIELDS: [PathField; 23] = [
+const PATH_FIELDS: [PathField; 9] = [
     write(
         "export.calculation-review-xlsx",
         "output_path",
         &[Format::Xlsx],
     ),
-    write("modelo.audit.export", "output", &[Format::Zip]),
     // Written as the format of the artefact it names: see `export_formats`.
     write("modelo.export", "output_path", &[]),
+    write("modelo.export_archive.build", "output_path", &[Format::Zip]),
     optional(read(
         "modelo.filing_record.import",
         "source_path",
@@ -174,64 +161,6 @@ const PATH_FIELDS: [PathField; 23] = [
         "modelo.reconcile.import",
         "source_path",
         Purpose::ModeloEvidence,
-    ),
-    write("modelo.review_package.build", "output_path", &[Format::Zip]),
-    write(
-        "modelo.review_package.counter_sign",
-        "output",
-        &[Format::Sig],
-    ),
-    read(
-        "modelo.review_package.counter_sign",
-        "package",
-        Purpose::ModeloPackage,
-    ),
-    read(
-        "modelo.review_package.counter_sign",
-        "signature",
-        Purpose::ModeloSignature,
-    ),
-    read(
-        "modelo.review_package.decrypt",
-        "envelope_path",
-        Purpose::ModeloEnvelope,
-    ),
-    write("modelo.review_package.decrypt", "output", &[Format::Zip]),
-    write(
-        "modelo.review_package.encrypt_feedback",
-        "output",
-        &[Format::Sealed],
-    ),
-    optional(read(
-        "modelo.review_package.encrypt_feedback",
-        "receipt",
-        Purpose::ModeloEvidence,
-    )),
-    write(
-        "modelo.review_package.encrypt_for_recipient",
-        "output",
-        &[Format::Sealed],
-    ),
-    read(
-        "modelo.review_package.encrypt_for_recipient",
-        "package",
-        Purpose::ModeloPackage,
-    ),
-    read(
-        "modelo.review_package.import_feedback",
-        "envelope_path",
-        Purpose::ModeloEnvelope,
-    ),
-    read(
-        "modelo.review_package.import_feedback",
-        "package",
-        Purpose::ModeloPackage,
-    ),
-    write("modelo.review_package.sign", "output", &[Format::Sig]),
-    read(
-        "modelo.review_package.sign",
-        "package",
-        Purpose::ModeloPackage,
     ),
     write("modelo.spreadsheet.export", "output_path", &[Format::Xlsx]),
     read(

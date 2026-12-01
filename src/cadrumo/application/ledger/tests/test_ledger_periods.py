@@ -18,6 +18,7 @@ from ....core.external_constants import OutputLanguage
 from ....core.operations import profile_operation_subject
 from ....core.time.clock import frozen_clock
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operations.models import OperationIdentity, OperationRequest
 from ...operations.owner import OperationExecutorContext
 from ..entry_options_operation import (
@@ -106,16 +107,20 @@ _MONTHS = {
         "December",
     ],
 }
+#: The support envelope's years, as the entry-options read passes them in.
+_YEARS = filing_year_envelope().years
 _YEAR_WORD = {"en": "Year", "es": "Año", "ca": "Any", "hu": "Év"}
 
 
 def _periods(year: int, language: OutputLanguage = OutputLanguage.EN) -> dict[str, LedgerPeriodProjection]:
-    served = ledger_periods(LedgerPeriodsQuery(year=year), reference_day=date(year, 6, 15), language=language)
+    served = ledger_periods(
+        LedgerPeriodsQuery(year=year), filing_years=_YEARS, reference_day=date(year, 6, 15), language=language
+    )
     return {row.period.code: row for row in served.periods}
 
 
 def test_a_year_lists_the_year_its_quarters_and_its_months_in_that_order() -> None:
-    served = ledger_periods(LedgerPeriodsQuery(year=2026), reference_day=date(2026, 6, 15))
+    served = ledger_periods(LedgerPeriodsQuery(year=2026), filing_years=_YEARS, reference_day=date(2026, 6, 15))
 
     assert served.year == 2026
     assert served.annual_code == "0A"
@@ -132,8 +137,10 @@ def test_a_year_lists_the_year_its_quarters_and_its_months_in_that_order() -> No
 
 
 def test_the_year_listed_is_the_year_of_the_reference_day_unless_one_is_asked() -> None:
-    assert ledger_periods(LedgerPeriodsQuery(), reference_day=date(2031, 2, 3)).year == 2031
-    assert ledger_periods(LedgerPeriodsQuery(year=2019), reference_day=date(2031, 2, 3)).year == 2019
+    newest, oldest = _YEARS[-1], _YEARS[0]
+    day = date(newest, 2, 3)
+    assert ledger_periods(LedgerPeriodsQuery(), filing_years=_YEARS, reference_day=day).year == newest
+    assert ledger_periods(LedgerPeriodsQuery(year=oldest), filing_years=_YEARS, reference_day=day).year == oldest
 
 
 def test_each_quarter_and_the_year_span_the_days_the_calendar_gives_them() -> None:
@@ -224,7 +231,7 @@ def test_stepping_forward_and_back_returns_to_the_period_started_from() -> None:
 def test_the_periods_holding_a_day_follow_the_calendar_at_every_boundary(
     day: date, year: int, quarter: str, month: str
 ) -> None:
-    served = ledger_periods(LedgerPeriodsQuery(days=(day,)), reference_day=date(2026, 6, 15))
+    served = ledger_periods(LedgerPeriodsQuery(days=(day,)), filing_years=_YEARS, reference_day=date(2026, 6, 15))
 
     (found,) = served.days
     assert found.day == day
@@ -238,13 +245,13 @@ def test_the_periods_holding_a_day_follow_the_calendar_at_every_boundary(
 def test_the_days_asked_come_back_in_the_order_asked() -> None:
     asked = (date(2026, 12, 31), date(2026, 1, 1), date(2026, 6, 30))
 
-    served = ledger_periods(LedgerPeriodsQuery(days=asked), reference_day=date(2026, 6, 15))
+    served = ledger_periods(LedgerPeriodsQuery(days=asked), filing_years=_YEARS, reference_day=date(2026, 6, 15))
 
     assert tuple(found.day for found in served.days) == asked
 
 
 def test_the_reference_day_names_the_periods_that_hold_it() -> None:
-    served = ledger_periods(LedgerPeriodsQuery(), reference_day=date(2026, 11, 3))
+    served = ledger_periods(LedgerPeriodsQuery(), filing_years=_YEARS, reference_day=date(2026, 11, 3))
 
     assert [(p.filing_year, p.code) for p in (served.containing.annual, served.containing.quarterly)] == [
         (2026, "0A"),
@@ -269,7 +276,7 @@ def test_with_no_reference_day_the_default_period_holds_todays_date_in_spain(
     instant: datetime, year: int, quarter: str, month: str
 ) -> None:
     with frozen_clock(instant):
-        served = ledger_periods(LedgerPeriodsQuery())
+        served = ledger_periods(LedgerPeriodsQuery(), filing_years=_YEARS)
 
     assert served.year == year
     assert (served.containing.quarterly.filing_year, served.containing.quarterly.code) == (year, quarter)
@@ -294,6 +301,7 @@ def test_the_period_covering_a_span_is_the_shortest_one_that_holds_it(
 ) -> None:
     served = ledger_periods(
         LedgerPeriodsQuery(covering=LedgerPeriodSpanRequest(first_day=first, last_day=last)),
+        filing_years=_YEARS,
         reference_day=date(2026, 6, 15),
     )
 
@@ -304,7 +312,7 @@ def test_the_period_covering_a_span_is_the_shortest_one_that_holds_it(
 
 
 def test_no_covering_is_served_unless_a_span_is_asked() -> None:
-    assert ledger_periods(LedgerPeriodsQuery(), reference_day=date(2026, 6, 15)).covering is None
+    assert ledger_periods(LedgerPeriodsQuery(), filing_years=_YEARS, reference_day=date(2026, 6, 15)).covering is None
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage), ids=lambda language: language.value)
@@ -465,7 +473,19 @@ def test_the_entry_options_read_serves_the_periods_with_the_vocabularies(
     assert (day.quarterly.filing_year, day.quarterly.code) == (2025, "4T")
     assert {row.name_words_language for row in periods.periods} == {OutputLanguage.CA}
     assert next(row for row in periods.periods if row.period.code == "03").name_words == "Març"
+    # The year field offers the envelope's years, every one from its floor to its horizon, oldest first.
+    envelope = filing_year_envelope()
+    assert periods.filing_years == tuple(range(envelope.floor, envelope.horizon + 1))
     assert stored.result.families
+
+
+def test_a_periods_read_serves_the_years_it_was_given_sorted_and_refuses_none() -> None:
+    newest, oldest = _YEARS[-1], _YEARS[0]
+    served = ledger_periods(LedgerPeriodsQuery(), filing_years=(newest, oldest), reference_day=date(newest, 6, 15))
+
+    assert served.filing_years == (oldest, newest)
+    with pytest.raises(ValidationError):
+        ledger_periods(LedgerPeriodsQuery(), filing_years=(), reference_day=date(newest, 6, 15))
 
 
 def test_the_vocabularies_and_the_periods_are_one_projection_that_survives_the_wire(

@@ -31,6 +31,8 @@ def wallet_taxpayer_profile(
 ) -> TaxpayerProfile:
     """Project the profile's facts in force on ``as_of`` as the deadline engine reads them.
 
+    Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
+
     A claimed Modelo IVA block whose required facts are unanswered is left out
     of the projection instead of refused, so an incomplete profile serves no
     target rather than failing the read that asks for one.
@@ -46,6 +48,8 @@ def next_iva_wallet_target(
     profile: TaxpayerProfile, *, today: date, operation: PinnedAuthorityOperation
 ) -> Period | None:
     """Name the next Modelo 303 declaration the profile has to file, the one a wallet read serves.
+
+    Core type: :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
 
     A read takes the wallet for the declaration being prepared now: the
     profile's Modelo 303 obligation, under the registry's filing schedules and

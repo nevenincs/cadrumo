@@ -534,9 +534,9 @@ aggregation:
     errors:
       filing_year_out_of_range: A(z) %{filing_year} bevallási év a támogatott %{min_year}-%{max_year}
         tartományon kívül van.
-      m193_phase_allocation_collision: 'Modelo %{modelo}, %{filing_year}: a(z) %{source_allocations}
-        felosztás(ok) kézzel is rögzítve vannak, és a rögzített tőkejövedelem-visszatartásból
-        is származnak. Töröld a kézi sort.'
+      m193_phase_allocation_collision: 'Modelo %{modelo}, %{filing_year}: ezek a felosztások
+        kézzel is rögzítve vannak, és a rögzített tőkejövedelem-visszatartásból is
+        származnak: %{source_allocations}. Töröld a kézi sort.'
       perceptor_nif_blank: A kedvezményezett NIF-je nem lehet üres.
       withholding_annual_source_not_quarterly: 'Az éves összesítő nem készíthető el:
         a bevalló benyújtási ütemezése nem rendeli az időszakos forrásadó-levonási
@@ -1080,12 +1080,12 @@ desktop:
       identity:
         about: Felismeri-e az AEAT az adóazonosítódat és a neved.
         name: Adóazonosító ellenőrzése
+      iva:
+        about: Későbbi időszakra átvitt áfa-jóváírás.
+        name: Áfa-egyenleg
       notifications:
         about: Az AEAT által küldött üzenetek.
         name: Értesítések
-      vat:
-        about: Későbbi időszakra átvitt áfa-jóváírás.
-        name: Áfa-egyenleg
     areas: AEAT-adatok
     attempt:
       failed: 'Nem sikerült frissíteni: {date}.'
@@ -3067,9 +3067,9 @@ desktop:
       copy_selection: Másolás TSV-ként
       count_unknown: A tételek számát nem sikerült beolvasni.
       counting: Számolás…
-      description: 'Fájl neked vagy a könyvelődnek az időszak tételeivel, a könyv
-        oszlopaival és szavaival: a számla a számával és a partner adószáma, ha a
-        számla feltünteti, belső azonosítók nélkül. Semmi sem megy az AEAT-nek.'
+      description: 'Fájl az időszak tételeivel, a könyv oszlopaival és szavaival:
+        a számla a számával és a partner adószáma, ha a számla feltünteti, belső azonosítók
+        nélkül. Semmi sem megy az AEAT-nek.'
       done: A fájl elkészült
       done_note: 'Kiírt tételek ({name}): {count}.'
       file: Mentés másként
@@ -3078,11 +3078,9 @@ desktop:
       file_stem: napló
       filter:
         csv: CSV-fájl
-        jsonl: JSON Lines-fájl
         xlsx: Excel-munkafüzet
       format: Formátum
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: Mit exportálsz
       heading_done: Exportálva
@@ -6377,6 +6375,10 @@ filing:
     required_missing: Kötelező mező hiányzik.
     schema_mismatch: Eltérés a várt sémától.
 google_review:
+  account_required: Ehhez a profilhoz nincs Google-fiók csatlakoztatva, ezért nincs
+    Drive-mappa, ahová a felülvizsgálatot közzé lehetne tenni. Jelentkezz be a Google-be
+    (az alkalmazásban a Google-fiók résznél, terminálban a `cadrumo-runtime config
+    google login` paranccsal), és próbáld újra.
   cancel: Közzététel visszavonása
   category:
     calculation: Mentett számítás értékei
@@ -6413,6 +6415,8 @@ google_review:
     selection: Mentett kiválasztás
     snapshot_digest: Mentett pillanatkép lenyomata
     work_unit_id: Munka hivatkozása
+  next_step:
+    sign_in: Bejelentkezés a Google-be
   notice:
     calculation_required: Közzététel előtt válassz mentett számítást.
     evidence_index: A bizonyítékhivatkozások szerepelnek a másolatban; az eredeti
@@ -7182,16 +7186,27 @@ live:
       denominator_note_profile: A mérés alapja {expected} pár, amelyet az adózó saját
         bevallott adatai várnak. További {offered_only} pár kizárólag az AEAT felkínált
         választéklistájából származik, és nem támaszt alá lefedettségi állítást.
-      denominator_note_register_only: 'Nincs az adózóhoz kötött nevező: mind a(z)
-        {offered_only} bejárt pár az AEAT felkínált választéklistájából származik,
-        amelynek ehhez a NIF-hez való tartozása nem igazolt. Ez a futás semmit nem
-        mér.'
-      expected_but_not_found: 'A bevallott profil {count} nyomtatvány/év párra vár
-        benyújtást, amelyekre az AEAT nyilvántartása egyet sem adott vissza: {pairs}.
-        Ellenőrizd, benyújtották-e ezeket.'
-      recapture_divergence: 'A Modelo {modelo} {period} {ejercicio} ismételt lekérése
-        {count} korábban megfigyelt rovat-értéket változtatott meg: {casillas}. Az
-        AEAT helyesbített bevallást tarthat nyilván.'
+      denominator_note_register_only:
+        one: 'Nincs az adózóhoz kötött nevező: mind a(z) {offered_only} bejárt pár
+          az AEAT felkínált választéklistájából származik, amelynek ehhez a NIF-hez
+          való tartozása nem igazolt. Ez a futás semmit nem mér.'
+        other: 'Nincs az adózóhoz kötött nevező: mind a(z) {offered_only} bejárt pár
+          az AEAT felkínált választéklistájából származik, amelynek ehhez a NIF-hez
+          való tartozása nem igazolt. Ez a futás semmit nem mér.'
+      expected_but_not_found:
+        one: 'A bevallott profil {count} nyomtatvány/év párra vár benyújtást, amelyekre
+          az AEAT nyilvántartása egyet sem adott vissza: {pairs}. Ellenőrizd, benyújtották-e
+          ezeket.'
+        other: 'A bevallott profil {count} nyomtatvány/év párra vár benyújtást, amelyekre
+          az AEAT nyilvántartása egyet sem adott vissza: {pairs}. Ellenőrizd, benyújtották-e
+          ezeket.'
+      recapture_divergence:
+        one: 'A Modelo {modelo} {period} {ejercicio} ismételt lekérése {count} korábban
+          megfigyelt rovat-értéket változtatott meg: {casillas}. Az AEAT helyesbített
+          bevallást tarthat nyilván.'
+        other: 'A Modelo {modelo} {period} {ejercicio} ismételt lekérése {count} korábban
+          megfigyelt rovat-értéket változtatott meg: {casillas}. Az AEAT helyesbített
+          bevallást tarthat nyilván.'
 llm:
   evidence:
     consent:
@@ -8185,17 +8200,6 @@ tui:
       reset_status:
         label: Visszaállítás állapota
         summary: Megmutatja, meddig jutott egy visszaállítás, de nem folytatja.
-      review_package_verify:
-        label: Felülvizsgálati csomag ellenőrzése
-        summary: A felülvizsgálati csomag minden fájlját összeveti az ellenőrzőösszeg-listájával.
-      review_package_verify_receipt:
-        label: Ellenjegyzett átvételi igazolás ellenőrzése
-        summary: Ellenőrzi a felülvizsgálati csomag ellenjegyzett átvételi igazolásának
-          mindkét aláírását.
-      review_package_verify_signature:
-        label: Csomag aláírásának ellenőrzése
-        summary: A felülvizsgálati csomag aláírását egy általad megbízhatónak tartott
-          nyilvános kulccsal ellenőrzi.
       storage_check:
         label: Tárolás ellenőrzése
         summary: Összeveti a lemezen lévő tárolómappákat azzal, aminek lenniük kellene,
@@ -8288,9 +8292,7 @@ tui:
       unreachable: A helyi szolgáltatás nem fogadta el a kérést ({code}).
     title: Telepítés és javítás
     verdict:
-      invalid: Nem érvényes.
       outcome: 'Az ellenőrzés eredménye: {outcome}'
-      valid: Érvényes.
   ledger:
     activity_asset:
       acquisition_candidates: Lehetséges beszerzések
@@ -8328,7 +8330,6 @@ tui:
           üresen, ha csak az éves összegek kellenek.
         unexpected: A műveletet nem sikerült végrehajtani, és semmi sem változott.
           Próbáld újra.
-        year_invalid: Az évet négy számjeggyel add meg, például 2025.
       filing: Adónyomtatványra átvitel előkészítése
       forecast: Előrejelzés kiszámítása
       form_options: Űrlapbeállítások
@@ -8390,7 +8391,6 @@ tui:
         empty: Egyetlen tétel sem felel meg ezeknek a szűrőknek.
         failure: '%{row}. sor (%{entry}): %{reason}'
         filter_heading: Mely tételek
-        period: Időszak (1T–4T, 0A vagy 01–12; adóév is kell hozzá)
         prompt: Olvass be egy oldalnyi tételt az alábbi szűrőkkel, válassz besorolást,
           és megerősítés előtt nézd át az oldalt. Az oldal minden tételét elküldjük;
           az eredmény megmutatja, hány változott és hány egyezett már.
@@ -8405,20 +8405,10 @@ tui:
         target_heading: Besorolás mint
         text: A leírásban szereplő szöveg (nem kötelező)
         title: Tömeges besorolás
-        year: Adóév (négy számjegy, nem kötelező)
       cancel: Mégse
       cancelled: A módosítás visszavonva; semmi sem lett mentve.
       choose_entry: Előbb válassz egy tételt a Tételek vagy a Felülvizsgálat nézetben;
         ez az eszköz a kiválasztott tétellel dolgozik.
-      classification:
-        business: Üzleti
-        failed_validation: Nem ment át az ellenőrzésen
-        mixed: Vegyes
-        not_yet_processed: Még nincs feldolgozva
-        personal: Személyes
-        processed_unclassified: Feldolgozva, besorolás nélkül
-        reviewed_excluded: Ellenőrizve és kizárva
-        skipped_by_rule: Szabály miatt kihagyva
       column:
         classification: Besorolás
         description: Leírás
@@ -8482,27 +8472,35 @@ tui:
           cache_hits: Gyorsítótárból
           calls: Hívások
           classified: Besorolva
-          cost: Költség (USD)
+          cost: Becsült költség
           high: Magas
           low: Alacsony
           mean: Átlag
           medium: Közepes
           provider: Szolgáltató
-          tokens: Tokenek be / ki
+          tokens: Beolvasott / kiírt szövegrészek
           unpriced: Ár nélkül
         confidence_heading: Bizonyosság szolgáltatónként
-        confidence_totals: 'Besorolva %{classified} · %{threshold} alatt: %{low}'
         empty: Ebben az időszakban nem rögzítettünk javasolt besorolást.
         prompt: A javasolt besorolások használata, költsége és bizonyossága. Az ár
           nélküli hívásokat megszámoljuk, de sosem árazzuk nullára.
         read: Jelentés beolvasása
         since: Ettől (például 2026-01-01, nem kötelező)
-        threshold: Alacsony bizonyosság küszöbe (0–1)
+        threshold_invalid: A küszöböt 0 és 100 közötti százalékként add meg, például
+          50.
+        threshold_percent: Alacsony bizonyosság küszöbe (%)
         title: Besoroló diagnosztika
+        totals:
+          cache_hits: 'Gyorsítótárból megválaszolva: %{count}'
+          calls: 'Hívások: %{count}'
+          confidence: 'Javasolt besorolások: %{classified} · %{threshold} alatti bizonyossággal:
+            %{low}'
+          cost: 'Becsült költség: %{cost}'
+          cost_unknown: 'Becsült költség: nem ismert'
+          text: 'Beolvasott szövegrészek: %{input} · kiírt: %{output}'
+          unpriced: 'Ár nélküli hívások: %{count}'
         until: Eddig (például 2026-12-31, nem kötelező)
         usage_heading: Használat szolgáltatónként
-        usage_totals: Hívások %{calls} · gyorsítótárból %{cache_hits} · tokenek %{input_tokens}
-          be / %{output_tokens} ki · költség %{cost} USD · ár nélkül %{unpriced}
       entry: 'Tétel: %{entry}'
       failed: Nem történt meg.
       iva:
@@ -8578,8 +8576,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'Nincs beállított arány ezekhez: %{categories}'
         validation_no_profile: Még nincs mentett profil a használati arányokhoz.
-        year: Adóév (négy számjegy)
-        year_invalid: Az adóév négy számjegy, például 2026.
       review:
         ask: Javaslat kérése
         asking: Javaslat kérése…
@@ -8829,23 +8825,10 @@ tui:
         window_empty: Ezen az oldalon nincs tétel ({total} összesen)
       cancel: Mégse
       cancelled: Megszakítva. Semmi sem lett rögzítve.
-      classification:
-        business: Vállalkozási
-        failed_validation: Nem ment át az ellenőrzésen
-        mixed: Vegyes
-        not_yet_processed: Még nincs feldolgozva
-        personal: Magán
-        processed_unclassified: Feldolgozva, besorolás nélkül
-        reviewed_excluded: Átnézve és kizárva
-        skipped_by_rule: Szabály kihagyta
       column:
         lifecycle: Állapot
         marked: Összevonás
       confirm: Megerősítés és mentés
-      direction:
-        incoming: Bevétel
-        internal_transfer: Saját átvezetés
-        outgoing: Kiadás
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Új exportálás indítása
@@ -8854,7 +8837,6 @@ tui:
         failed: Az exportálást elutasították, vagy nem sikerült kiírni.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Excel-munkafüzet
         include_inactive: Archivált és félretett tételekkel együtt
         partial: 'Részleges: a(z) {path} fájl lehet, hogy elkészült, de a napló nem
@@ -8916,11 +8898,6 @@ tui:
         gap: Hiány a kivonatban
         original_file: Eredeti fájl hibája
         parser: Olvasási hiba
-      lifecycle:
-        active: Aktív
-        archived: Archivált
-        split: Felosztva
-        stashed: Félretéve
       order:
         asc: Növekvő
         desc: Csökkenő
@@ -8928,7 +8905,6 @@ tui:
         all: minden időszak
         any: Bármely időszak
         invalid: Ez az év és időszak nem bevallási időszak.
-        named: '{year} {code}'
         pair: Válassz adóévet és időszakot is, vagy egyiket se.
         required: Válassz adóévet és időszakot.
       reset:
@@ -9033,11 +9009,18 @@ tui:
         findings_heading: Ellenőrzési megállapítások
         identity: '{number} számla, kelte {date}'
         label_reading:
-          headroom_refused: 'Az automatikus olvasó nem futott le, mert ezen a gépen
-            nincs elég szabad memória hozzá. A címkék által nem lefedett {count} mező
-            még nem lett beolvasva, ezért üres marad: {fields}.'
-          reader_unavailable: 'Az automatikus olvasó nem indult el. A címkék által
-            nem lefedett {count} mező még nem lett beolvasva, ezért üres marad: {fields}.'
+          headroom_refused:
+            one: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+              szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+              lett beolvasva, ezért üres marad: {fields}.'
+            other: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+              szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+              lett beolvasva, ezért üres marad: {fields}.'
+          reader_unavailable:
+            one: 'Az automatikus olvasó nem indult el. A címkék által nem lefedett
+              {count} mező még nem lett beolvasva, ezért üres marad: {fields}.'
+            other: 'Az automatikus olvasó nem indult el. A címkék által nem lefedett
+              {count} mező még nem lett beolvasva, ezért üres marad: {fields}.'
         line: '{index}. {description} · mennyiség: {quantity} · egységár: {unit_price}
           · adóalap: {base} · adókulcs: {rate} · áfa: {iva} · áfapótlék kulcsa: {recargo_rate}
           · áfapótlék: {recargo}'
@@ -10249,7 +10232,6 @@ tui:
       és hogy mit döntenek el.
     status:
       choose_active: Előbb jelölj ki egy hatályos nyilvántartást.
-      ejercicio_invalid: Az évet négy számjeggyel írd be.
       empty: '%{ejercicio} évre nincs semmi rögzítve.'
       read_failed: A nyilvántartásokat nem sikerült beolvasni.
       read_first: Előbb olvass be egy évet.
@@ -10666,7 +10648,6 @@ tui:
     status:
       choose_active_absence: Előbb jelölj ki egy érvényes nyilatkozatot.
       choose_record: Előbb jelölj ki egy kifizetői nyilvántartást.
-      ejercicio_invalid: Az évet négy számjeggyel írd be.
       empty: '%{ejercicio} évre nincs semmi rögzítve.'
       read_failed: A nyilvántartásokat nem sikerült beolvasni.
       read_first: Előbb olvass be egy évet.
@@ -11350,12 +11331,11 @@ workspace:
         calculation_review_xlsx:
           action: Munkafüzet mentése
           detail: Minden rovat a képletével, táblázatfájlban.
-        package:
-          action: Csomag előkészítése
-          detail: 'Titkosítatlan ZIP: olvasható összefoglaló, a hivatalos fájl és
-            az adatok, amelyekkel a Cadrumo ellenőrzi. Benne van az adóazonosítód
-            és a számaid; csak megbízható csatornán oszd meg.'
-          title: Csomag a könyvelődnek
+        export_archive:
+          action: Archívum létrehozása
+          detail: ZIP fájl egy olvasható összefoglalóval és a bevallás hivatalos fájljával.
+            Benne van az adóazonosítód és a számaid.
+          title: Exportarchívum
       export_again: Újbóli exportálás
       export_again_warning: Az újbóli exportálás új fájlt hoz létre; csak helyesbítéshez
         tedd.

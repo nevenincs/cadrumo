@@ -130,12 +130,19 @@ cli:
         batch_items_refused_message: A rendszer néhány dokumentumot elutasított. A
           futtatás többi dokumentuma ettől függetlenül elkészült; az elutasított sorok
           megnevezik a tapasztaltakat.
-        batch_label_reading_degraded_message: '{count} tárolt piszkozatot csak a dokumentumok
-          címkéi alapján olvastunk be, mert az automatikus olvasó nem futott le. A
-          kitöltendő mezők ezekben a piszkozatokban üresek, mert még nem lettek beolvasva,
-          nem pedig azért, mert a dokumentumokból hiányoznának; minden sor megnevezi
-          az okot. A dokumentum megerősítése újra beolvassa azt, így ezek a mezők
-          akkor kitöltődnek, ha az ok már megszűnt, vagy te magad is kitöltheted őket.'
+        batch_label_reading_degraded_message:
+          one: '{count} tárolt piszkozatot csak a dokumentumok címkéi alapján olvastunk
+            be, mert az automatikus olvasó nem futott le. A kitöltendő mezők ezekben
+            a piszkozatokban üresek, mert még nem lettek beolvasva, nem pedig azért,
+            mert a dokumentumokból hiányoznának; minden sor megnevezi az okot. A dokumentum
+            megerősítése újra beolvassa azt, így ezek a mezők akkor kitöltődnek, ha
+            az ok már megszűnt, vagy te magad is kitöltheted őket.'
+          other: '{count} tárolt piszkozatot csak a dokumentumok címkéi alapján olvastunk
+            be, mert az automatikus olvasó nem futott le. A kitöltendő mezők ezekben
+            a piszkozatokban üresek, mert még nem lettek beolvasva, nem pedig azért,
+            mert a dokumentumokból hiányoznának; minden sor megnevezi az okot. A dokumentum
+            megerősítése újra beolvassa azt, így ezek a mezők akkor kitöltődnek, ha
+            az ok már megszűnt, vagy te magad is kitöltheted őket.'
         batch_paused_local_ai_unavailable: A kiválasztott modell nem tudta beolvasni
           a szüneteltetett dokumentumokat. Ellenőrizd, hogy elérhető-e.
         batch_pending_review_message: Néhány piszkozat olyan problémát hordoz, amelyet
@@ -291,10 +298,15 @@ cli:
         invoice_number_help: Szállítói számlaszám.
         iva_amount_help: Számla IVA-összege.
         iva_rate_help: Alkalmazott IVA-kulcs százalékban, például 21.
-        label_reading_headroom_refused: 'Az automatikus olvasó nem futott le, mert
-          ezen a gépen nincs elég szabad memória hozzá. A címkék által nem lefedett
-          {count} mező még nem lett beolvasva, ezért üres marad: {fields}. A dokumentumot
-          csak a címkék alapján olvastuk be; töltsd ki ezeket a mezőket te magad.'
+        label_reading_headroom_refused:
+          one: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+            szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+            lett beolvasva, ezért üres marad: {fields}. A dokumentumot csak a címkék
+            alapján olvastuk be; töltsd ki ezeket a mezőket te magad.'
+          other: 'Az automatikus olvasó nem futott le, mert ezen a gépen nincs elég
+            szabad memória hozzá. A címkék által nem lefedett {count} mező még nem
+            lett beolvasva, ezért üres marad: {fields}. A dokumentumot csak a címkék
+            alapján olvastuk be; töltsd ki ezeket a mezőket te magad.'
         list_help: Regisztrált, beszerzési számlához tartozó bizonyítékok listázása.
         notes_help: Belső megjegyzések a bizonyítékról.
         page_help: Egy tárolt dokumentum egy oldalát PNG-képként rajzolja meg, és
@@ -905,7 +917,9 @@ cli:
           az egyező tranzakciókat.
         apply_dry_run_help: Megjeleníti, mi kerülne osztályozásra, változtatások mentése
           nélkül.
-        apply_dry_run_summary: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
+        apply_dry_run_summary:
+          one: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
+          other: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
         apply_help: Tárolt osztályozási szabályok alkalmazása az osztályozatlan ACTIVE
           tranzakciókra.
         apply_reaffirm_help: A kézzel osztályozott tranzakciók újraosztályozása is.
@@ -975,9 +989,13 @@ cli:
         list_help: Mentett Modelo 100 borrador pillanatképek listázása.
         modelo_100_help: Modelo 100 borrador pillanatkép-parancsok.
         snapshot_id_help: Pillanatkép-azonosító (vagy egyértelmű előtag).
-        snapshot_schema_outdated: '%{count} borrador-pillanatkép ebben a profilban
-          korábbi formátumban van mentve, amelyet a Cadrumo már nem olvas. Ha újra
-          importálod a dokumentumot, új, aktuális pillanatkép jön létre.'
+        snapshot_schema_outdated:
+          one: '%{count} borrador-pillanatkép ebben a profilban korábbi formátumban
+            van mentve, amelyet a Cadrumo már nem olvas. Ha újra importálod a dokumentumot,
+            új, aktuális pillanatkép jön létre.'
+          other: '%{count} borrador-pillanatkép ebben a profilban korábbi formátumban
+            van mentve, amelyet a Cadrumo már nem olvas. Ha újra importálod a dokumentumot,
+            új, aktuális pillanatkép jön létre.'
         state_help: 'Pillanatkép-állapot szűrő: `active`, `superseded`, `discarded`
           vagy `all`.'
         view_help: Egyetlen Modelo 100 borrador pillanatkép megjelenítése.
@@ -991,9 +1009,13 @@ cli:
         snapshot_id_help: Pillanatkép-azonosító (vagy egyértelmű előtag).
         view_help: Expediente pillanatkép megjelenítése.
       filed:
-        casillas_not_enrolled: 'A rögzített bevallásokban {count} rovat értéke nem
-          összeg, ezért nem került be számítási bizonyítékként: {affected}. Az érintett
-          bevallások minden számszerű adata a szokásos módon bekerült.'
+        casillas_not_enrolled:
+          one: 'A rögzített bevallásokban {count} rovat értéke nem összeg, ezért nem
+            került be számítási bizonyítékként: {affected}. Az érintett bevallások
+            minden számszerű adata a szokásos módon bekerült.'
+          other: 'A rögzített bevallásokban {count} rovat értéke nem összeg, ezért
+            nem került be számítási bizonyítékként: {affected}. Az érintett bevallások
+            minden számszerű adata a szokásos módon bekerült.'
         discover_help: Megjeleníti, mely nyomtatvány- és adóév-párokat járná be egy
           előzményletöltés.
         discover_no_profile_denominator: 'Ez a jelentés nem tartalmaz adózóspecifikus
@@ -1004,18 +1026,26 @@ cli:
           e NIF-hez tartozó megerősített benyújtási előzmény. Nincs megerősítve, hogy
           a lista a hitelesített NIF-re szűkül, ezért csak szélesíti a bejárást: egy
           hiányzó pár nem bizonyítja, hogy semmit sem nyújtottak be.'
-        limit_reached_factual: A vizsgálat a(z) {limit} értékű --limit elérésekor,
-          {reached} bevallás után leállt; az ezután következő párokat nem járta be.
-          Egy pár hiánya nem bizonyítja, hogy nem nyújtottak be semmit.
+        limit_reached_factual:
+          one: A vizsgálat a(z) {limit} értékű --limit elérésekor, {reached} bevallás
+            után leállt; az ezután következő párokat nem járta be. Egy pár hiánya
+            nem bizonyítja, hogy nem nyújtottak be semmit.
+          other: A vizsgálat a(z) {limit} értékű --limit elérésekor, {reached} bevallás
+            után leállt; az ezután következő párokat nem járta be. Egy pár hiánya
+            nem bizonyítja, hogy nem nyújtottak be semmit.
         list_help: Az AEAT-nál benyújtott bevallások sorainak listázása fájlok letöltése
           nélkül.
         pull_all_help: Egyetlen menetben letölti az adózó AEAT-nál benyújtott bevallási
           előzményét, és jelenti a találtakat.
         pull_all_limit_help: A menetben bejárandó nyomtatvány- és adóévpárok legnagyobb
           száma.
-        pull_all_pairs_refused_factual: '{count} nyomtatvány/adóév pár nem volt olvasható,
-          és a rendszer NEM jelentette üresnek: {pairs}. Az elutasítás nem bizonyítja,
-          hogy nem nyújtottak be semmit.'
+        pull_all_pairs_refused_factual:
+          one: '{count} nyomtatvány/adóév pár nem volt olvasható, és a rendszer NEM
+            jelentette üresnek: {pairs}. Az elutasítás nem bizonyítja, hogy nem nyújtottak
+            be semmit.'
+          other: '{count} nyomtatvány/adóév pár nem volt olvasható, és a rendszer
+            NEM jelentette üresnek: {pairs}. Az elutasítás nem bizonyítja, hogy nem
+            nyújtottak be semmit.'
         pull_dry_run_help: Megmutatja, mit töltene le ez a tömeges letöltés, anélkül
           hogy bármit írna. Csak tömeges módban.
         pull_dry_run_single_mode_error: A --dry-run csak tömeges letöltésnél érvényes
@@ -1185,10 +1215,15 @@ cli:
         modelo_help: A háttéraggregálási szolgáltatás által támogatott nyomtatványkód
           (111, 115, 123, 180, 190, 193, 347, 349 vagy 720).
         period_help: 'Aggregációs időszaktoken: 0A éves, 1T-4T negyedévek, 01-12 hónapok.'
-        received_invoice_finding: 'Modelo {modelo} {period} {filing_year}: {invoice_count}
-          beérkezett számla olyan visszatartást (retención) tüntet fel, amelyet ez
-          az időszak nem tud bevallani ({reason}), ezért a számítása visszatartva
-          marad. Számold ki a modelót, hogy lásd az egyes számlákat, és javítsd őket.'
+        received_invoice_finding:
+          one: 'Modelo {modelo} {period} {filing_year}: {invoice_count} beérkezett
+            számla olyan visszatartást (retención) tüntet fel, amelyet ez az időszak
+            nem tud bevallani ({reason}), ezért a számítása visszatartva marad. Számold
+            ki a modelót, hogy lásd az egyes számlákat, és javítsd őket.'
+          other: 'Modelo {modelo} {period} {filing_year}: {invoice_count} beérkezett
+            számla olyan visszatartást (retención) tüntet fel, amelyet ez az időszak
+            nem tud bevallani ({reason}), ezért a számítása visszatartva marad. Számold
+            ki a modelót, hogy lásd az egyes számlákat, és javítsd őket.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           egy beérkezett számla egy levonás-felosztása, a fizetési vagy esedékességi
           bizonyítékával. Parancsonként egy felosztás; a `scheme` értéke a jövedelem
@@ -1204,12 +1239,7 @@ cli:
         bundle_id_help: Bizonyítékcsomag azonosítója (teljes SHA-256 vagy egyértelmű
           előtag).
         check_help: Bizonyítékcsomag újraellenőrzése a rekord-kivonatok újraszámításával.
-        export_help: A bizonyítékcsomag determinisztikus ZIP-archívumba írása (manifest.json
-          utolsóként kerül bele).
-        force_incomplete_help: Az exportálás engedélyezése akkor is, ha az ellenőrzés
-          hiányosként jelöli a csomagot.
-        group_help: Bizonyítékcsomag-audit parancsok (show/check/export).
-        output_help: A csomag ZIP-archívumának kimeneti útvonala.
+        group_help: Bizonyítékcsomag-audit parancsok (view/check).
         view_help: Megjeleníti egy bizonyítékcsomag manifesztjét és a rá hivatkozó
           rekordok listáját.
       bindings:
@@ -1263,7 +1293,7 @@ cli:
           kapcsolóval add meg a számítás előtt.
         resolve_help: Oldd fel az egyes rovatok forrását, és jelenítsd meg az értékeket
           opcionális ideiglenes felülbírálással, az állapot megváltoztatása nélkül.
-        unknown_keys: 'Ismeretlen --binding kulcs(ok): {keys}; ismert rovatforrások
+        unknown_keys: 'Ismeretlen --binding kulcsok: {keys}; ismert rovatforrások
           a(z) {code}@{revision} ({period}) számára: {suggestion}.'
         unscoped_revision_warning: A rovatforrások listája nincs %{missing_filters}
           szerint szűkítve; a hivatalos nyomtatvány olyan változatának forrásazonosítóit
@@ -1361,6 +1391,22 @@ cli:
           a bevallás jelenlegi számítása, amelynek ellenőrzöttnek és teljesnek vagy
           benyújtottként rögzítettnek kell lennie. Másikat a --select kapcsolóval
           adhatsz meg.'
+        work_unit_id_help: Bevallásazonosító (SHA-256 vagy egyértelmű előtag).
+      export_archive:
+        actor_help: A neved vagy címkéd, amelyet az exportálási esemény rögzít.
+        build_help: 'Az exportarchívum összeállítása: egy ZIP, benne egy olvasható
+          összefoglaló és a bevallás hivatalos fájlja. Csak helyi; soha nem kapcsolódik
+          az AEAT-hoz.'
+        errors:
+          output_required: Add meg a --output ÚTVONAL kapcsolót az exportarchívum
+            ZIP fájljához.
+        group_help: Egy bevallás exportarchívumának összeállítása.
+        notes_help: Szabad szöveges megjegyzés, amely az archívum összefoglalójába
+          kerül.
+        output_help: Az elérési út, ahová az exportarchívum ZIP fájlját írni kell.
+        revision_help: A belefoglalandó mentett számítás azonosítója; alapértelmezés
+          szerint a bevallás legutóbbi ellenőrzött és teljes, vagy benyújtottként
+          rögzített számítása.
         work_unit_id_help: Bevallásazonosító (SHA-256 vagy egyértelmű előtag).
       filing_record:
         app_help: Belső benyújtási rekordok vizsgálata.
@@ -1652,8 +1698,8 @@ cli:
           ellenőrzőlistáját: mely rovatokat kell kézzel kitölteni, melyek opcionálisak,
           melyeket tölt ki automatikusan a nyilvántartás, és melyek származnak az
           aktív profilból.'
-        missing_profile_coefficient: 'Az aktív profilban nincs beállítva a következő,
-          ehhez a nyomtatványhoz szükséges együttható(k): %{missing}.'
+        missing_profile_coefficient: 'Az aktív profilban nincsenek beállítva ezek
+          a nyomtatványhoz szükséges együtthatók: %{missing}.'
         modelo_help: Adóbevallási forma kódja (pl. 303, 130, 100).
         no_active_profile: Nincs aktív profil beállítva, ezért nem lehetett ellenőrizni
           a profiltól függő együtthatókat (pl. otthoni iroda használati arányát).
@@ -1667,119 +1713,6 @@ cli:
         unbucketed_binding_source: Néhány deklarált rovatforrás nem tartozik a modelo.requires
           adatleltár egyik kategóriájába sem. Javítási javaslat nélkül jelennek meg,
           mert felül kell vizsgálni, honnan származik az értékük.
-      review_package:
-        actor_help: A neved vagy címkéd, amelyet a csomag leírója és a mögöttes exportálási
-          esemény rögzít.
-        bucket_id_help: A tároló azonosítója, amelyen a felülvizsgálati csomag működik
-          (alapértelmezés szerint az aktív profil).
-        build_help: Megosztható, ellenőrző összeggel ellenőrizhető áttekintő csomag
-          (fichero-BOE tervezet, a mentett számítás forrása és a nyilvántartásodból
-          csatolt bizonylatok) összeállítása a könyvelőnek való átadáshoz. Csak helyi;
-          soha nem kapcsolódik az AEAT-hoz.
-        counter_sign_help: Ellenjegyezd az adózó által már aláírt felülvizsgálati
-          csomagot a fogadó könyvelő nevében, és a nyugta-borítékot a --output útvonalra
-          írd. Csak helyi; soha nem lép kapcsolatba az AEAT-tal.
-        counter_sign_note_help: Az ellenjegyző szabad szöveges megjegyzése vagy véleménye
-          (pl. 'ellenőrizve, nincs változás').
-        counter_sign_output_help: Az elérési út, ahová az ellenjegyzett nyugtát JSON
-          formátumban írod.
-        counter_signer_public_key_help: A könyvelő (ellenjegyző) nyilvános kulcsa,
-          64 kisbetűs hexadecimális karakterként.
-        decrypt_help: Egy címzett számára titkosított ellenőrző csomag megnyitása
-          ennek a bucket-nek az X25519 titkosítási kulcspárjával (első használatkor
-          létrehozva), és a visszaállított csomag ZIP kiírása a --output helyre. Csak
-          helyi; soha nem lép kapcsolatba az AEAT-tal.
-        decrypt_output_help: A visszaállított ellenőrző csomag ZIP kiírási útvonala.
-        encrypt_feedback_help: Zárd le egy címzett felülvizsgálati visszajelzését
-          (egy megjegyzést, opcionálisan egy ellenjegyzett elismervényt) vissza a
-          kibocsátónak, hogy csak a kibocsátó privát kulcsa nyithassa meg, és a borítékot
-          a --output helyre írd. Csak helyi; soha nem lép kapcsolatba az AEAT-tal.
-        encrypt_for_recipient_help: Egy ellenőrző csomag lezárása úgy, hogy csak a
-          regisztrált címzett privát kulcsa nyithassa meg, és a titkosított boríték
-          kiírása a --output helyre. Csak helyi; soha nem lép kapcsolatba az AEAT-tal.
-        encrypt_output_help: A címzett számára titkosított JSON boríték kiírási útvonala.
-        envelope_path_help: A(z) `encrypt-for-recipient` által létrehozott, címzett
-          számára titkosított JSON boríték útvonala.
-        errors:
-          envelope_not_found: 'Nem található címzett számára titkosított boríték itt:
-            {envelope_path}.'
-          feedback_envelope_not_found: 'A visszajelzési boríték nem található itt:
-            {envelope_path}.'
-          invalid_valid_for_days: A --valid-for-days értéknek szigorúan pozitív egész
-            számnak kell lennie.
-          output_required: Add meg a --output ÚTVONAL kapcsolót az áttekintő csomag
-            ZIP fájljához.
-          package_not_found: 'Nem található áttekintő csomag itt: {package_path}.'
-          receipt_not_found: 'A nyugta nem található itt: {receipt_path}.'
-          signature_not_found: 'Az aláírás-boríték nem található itt: {signature_path}.'
-        feedback_counter_signer_public_key_help: A felülvizsgáló Ed25519 aláíró nyilvános
-          kulcsa, amellyel szemben az ellenjegyzést ellenőrizni kell (kötelező, ha
-          a visszajelzés elismervényt tartalmaz).
-        feedback_envelope_path_help: Az `encrypt-feedback` által előállított, kibocsátónak
-          titkosított visszajelzési boríték JSON útvonala.
-        feedback_note_help: Szabad szöveges ítélet vagy megjegyzés (pl. `felülvizsgálva,
-          nincs változás`).
-        feedback_operator_public_key_help: A saját Ed25519 aláíró nyilvános kulcsa,
-          amellyel szemben az eredeti aláírást ellenőrizni kell.
-        feedback_output_help: Az az útvonal, ahová a kibocsátónak titkosított visszajelzési
-          boríték JSON-ját írod.
-        feedback_package_help: A helyben tárolt eredeti felülvizsgálati csomag ZIP
-          útvonala, amellyel szemben az ellenjegyzett elismervényt ellenőrzik.
-        feedback_receipt_help: Opcionális ellenjegyzett elismervény JSON (a `counter-sign`-ból)
-          formális jóváhagyásként való csatoláshoz.
-        feedback_revision_id_help: A számítási revízió azonosítója, amelyre a visszajelzés
-          vonatkozik (a felülvizsgált csomag leírójából).
-        feedback_submitted_by_help: A felülvizsgáló szereplő címkéje (pl. a könyvelő
-          megjelenítendő neve).
-        feedback_work_unit_id_help: A bevallás azonosítója, amelyre a visszajelzés
-          vonatkozik (a felülvizsgált csomag leírójából).
-        group_help: Megosztható áttekintő csomag összeállítása és integritásának ellenőrzése.
-        import_feedback_help: Nyiss meg egy visszajelzési borítékot ennek a bucketnek
-          az X25519 kulcspárjával, ellenőrizd az esetleges ellenjegyzett elismervényeket
-          a helyben tárolt felülvizsgálati csomagoddal szemben, és csatold az ellenőrzött
-          ellenjegyzést a jóváhagyási naplódhoz. Csak helyi; soha nem lép kapcsolatba
-          az AEAT-tal.
-        notes_help: A csomag leírójába ágyazott szabad szöveges megjegyzés (pl. a
-          megosztás oka).
-        operator_public_key_help: Az adózó (eredeti aláíró) nyilvános kulcsa, 64 kisbetűs
-          hexadecimális karakterként.
-        originator_id_help: Regisztrált kibocsátó-azonosító, amelynek nyilvános kulcsa
-          lezárja a visszajelzést (lásd `aeat config collab recipient add`).
-        output_help: Az elérési út, ahová az áttekintő csomag ZIP fájlját írni kell.
-        package_path_help: Az ellenőrizendő áttekintő csomag ZIP fájljának elérési
-          útja.
-        public_key_help: Az aláíró nyilvános kulcsa, 64 kisbetűs hexadecimális karakterként.
-        receipt_path_help: A `counter-sign` által létrehozott ellenjegyzett nyugta
-          JSON elérési útja.
-        recipient_id_help: Regisztrált címzett azonosítója (lásd `aeat config collab
-          recipient add`).
-        review_only_help: A lezárt csomag megjelölése úgy, hogy nem rendelkezik benyújtási
-          jogosultsággal (a címzett elolvashatja és ellenőrizheti, de ez nem bizonyíték
-          arra, hogy az alapul szolgáló mentett számítást benyújtották vagy be fogják
-          nyújtani).
-        revision_help: A csomagolandó mentett számítás azonosítója; alapértelmezés
-          szerint a bevallás legutóbbi ellenőrzött és teljes, vagy benyújtottként
-          rögzített számítása.
-        sign_help: Írd alá egy felülvizsgálati csomag ellenőrző manifesztjét a bucket
-          Ed25519 aláíró kulcspárjával (első használatkor generálva), és az aláírás-borítékot
-          a --output útvonalra írd. Csak helyi; soha nem lép kapcsolatba az AEAT-tal.
-        sign_output_help: Az elérési út, ahová az aláírás-borítékot JSON formátumban
-          írod.
-        signature_path_help: A `sign` által létrehozott aláírás-boríték JSON elérési
-          útja.
-        valid_for_days_help: Opcionális érvényességi ablak napokban; hagyd ki egy
-          soha le nem járó csomaghoz.
-        verify_help: Egy áttekintő csomag ellenőrzőösszeg-manifesztjének ellenőrzése
-          (csak integritás; nem igazolja, ki állította össze). Csak helyi; soha nem
-          kapcsolódik az AEAT-hoz.
-        verify_receipt_help: 'Ellenőrzi egy felülvizsgálati csomag ellenjegyzett nyugtájának
-          mindkét aláírási rétegét: az adózó eredeti aláírását és a könyvelő ellenjegyzését.
-          Csak helyi; soha nem lép kapcsolatba az AEAT-tal.'
-        verify_signature_help: Ellenőrzi egy felülvizsgálati csomag Ed25519 aláírását
-          az aláíró nyilvános kulcsával szemben (hitelesség-ellenőrzés; előbb megismétli
-          a manifeszt-integritás ellenőrzését). Csak helyi; soha nem lép kapcsolatba
-          az AEAT-tal.
-        work_unit_id_help: Bevallásazonosító (SHA-256 vagy egyértelmű előtag).
       spreadsheet:
         app_help: Táblázatok exportálása. A Google-másolatok kizárólag felülvizsgálatra
           szolgálnak; a távoli módosítások beolvasása, számítás és ellenőrzés nem
@@ -2633,18 +2566,6 @@ cli:
       test_help: Helyi hitelesítési készség ellenőrzése.
       unknown_provider: 'Ismeretlen hitelesítési szolgáltató: %{provider}. Futtasd:
         `cadrumo-runtime config auth --help` az érvényes azonosítókhoz.'
-    collab:
-      help: Bizalmi címzettek kezelése az ellenőrző csomag együttműködéshez.
-      recipient:
-        add_help: Egy bizalmi címzett X25519 nyilvános kulcsának rögzítése ujjlenyomat
-          alapján.
-        help: Bizalmi ellenőrzőcsomag-címzettek rögzítése, listázása és törlése.
-        label_help: Opcionális, szabad szöveges megjelenített név a címzetthez.
-        list_help: Az aktív profilon regisztrált összes bizalmi címzett listázása.
-        public_key_help: A címzett nyers X25519 nyilvános kulcsa, 64 kisbetűs hexadecimális
-          karakterként.
-        recipient_id_help: Stabil, általad választott címke (pl. 'a-konyvelom').
-        remove_help: Egy bizalmi címzett eltávolítása azonosító alapján az aktív profilból.
     custody:
       current_passphrase_prompt: 'A profil jelenlegi jelszava: '
       errors:
@@ -2898,17 +2819,31 @@ cli:
         push_limit_help: 'Feltolható fájlok maximális száma (alapértelmezés: korlátlan).'
         push_namespace_help: 'Feltolható névtér (ismételhető; alapértelmezés: minden
           névtér).'
-        push_unmanifested_object_warning: '{count} objektumot nem sikerült eltávolítani,
-          miután a névterük jegyzéke visszatartásra került; tartósan megmaradnak a
-          távoli szolgáltatónál olyan jegyzék nélkül, amely felsorolhatná vagy egyeztethetné
-          őket. Vizsgáld meg és távolítsd el őket manuálisan, vagy próbáld meg újra
-          a feltöltést, miután a mögöttes hiba megoldódott.'
-        reconcile_cleared_info: '{count} félbemaradt profilcsomag-export kitakarítva.
-          A visszamaradt titkosítatlan ideiglenes fájlok törölve lettek, a lemezre
-          már kiírt exportok pedig megkapták a hiányzó naplóbejegyzésüket.'
-        reconcile_failures_warning: '{count} félbemaradt profilcsomag-exportot nem
-          sikerült kitakarítani, ezért későbbi újrapróbálkozásra megmaradtak. Mindegyikhez
-          maradhat a lemezen egy titkosítatlan ideiglenes fájl.'
+        push_unmanifested_object_warning:
+          one: '{count} objektumot nem sikerült eltávolítani, miután a névterük jegyzéke
+            visszatartásra került; tartósan megmaradnak a távoli szolgáltatónál olyan
+            jegyzék nélkül, amely felsorolhatná vagy egyeztethetné őket. Vizsgáld
+            meg és távolítsd el őket manuálisan, vagy próbáld meg újra a feltöltést,
+            miután a mögöttes hiba megoldódott.'
+          other: '{count} objektumot nem sikerült eltávolítani, miután a névterük
+            jegyzéke visszatartásra került; tartósan megmaradnak a távoli szolgáltatónál
+            olyan jegyzék nélkül, amely felsorolhatná vagy egyeztethetné őket. Vizsgáld
+            meg és távolítsd el őket manuálisan, vagy próbáld meg újra a feltöltést,
+            miután a mögöttes hiba megoldódott.'
+        reconcile_cleared_info:
+          one: '{count} félbemaradt profilcsomag-export kitakarítva. A visszamaradt
+            titkosítatlan ideiglenes fájlok törölve lettek, a lemezre már kiírt exportok
+            pedig megkapták a hiányzó naplóbejegyzésüket.'
+          other: '{count} félbemaradt profilcsomag-export kitakarítva. A visszamaradt
+            titkosítatlan ideiglenes fájlok törölve lettek, a lemezre már kiírt exportok
+            pedig megkapták a hiányzó naplóbejegyzésüket.'
+        reconcile_failures_warning:
+          one: '{count} félbemaradt profilcsomag-exportot nem sikerült kitakarítani,
+            ezért későbbi újrapróbálkozásra megmaradtak. Mindegyikhez maradhat a lemezen
+            egy titkosítatlan ideiglenes fájl.'
+          other: '{count} félbemaradt profilcsomag-exportot nem sikerült kitakarítani,
+            ezért későbbi újrapróbálkozásra megmaradtak. Mindegyikhez maradhat a lemezen
+            egy titkosítatlan ideiglenes fájl.'
         reconcile_help: Kitakarítja az összeomlás miatt félbemaradt profilcsomag-exportokat,
           eltávolítva a visszamaradt titkosítatlan ideiglenes fájlokat és rögzítve
           az elmaradt naplóbejegyzéseket.
@@ -2955,8 +2890,11 @@ cli:
         edit_index_help: A módosítandó felmenő 0-tól kezdődő indexe, ahogy a `list`
           mutatja.
         help: A adózó felmenőinek megadása a 100-as modell családi szakaszához.
-        index_out_of_range: A(z) %{index} index tartományon kívül esik; a profilon
-          %{total} felmenő van.
+        index_out_of_range:
+          one: A(z) %{index} index tartományon kívül esik; a profilon %{total} felmenő
+            van.
+          other: A(z) %{index} index tartományon kívül esik; a profilon %{total} felmenő
+            van.
         invalid_row: Az --ascendiente sor nem olvasható. KULCS=ÉRTÉK párokat használj
           a NACIMIENTO, NIF, APELLIDOS_NOMBRE, FALLECIMIENTO, CONVIVIENTES, CONVIVENCIA_MITAD_PERIODO,
           RENTAS, DECLARACION_PROPIA, DISCAPACIDAD, DISCAPACIDAD_ASISTENCIA és INCAPACIDAD_JUDICIAL
@@ -3053,21 +2991,33 @@ cli:
           sosem ellenőrizte őket; a censal nyilvántartás nem hivatalos szinten marad.
         pull_apply_help: Egyszer olvas, majd alkalmazás előtt megnyitja a pontos ellenőrzött
           javaslatot.
-        pull_cleared_notice: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz
-          értéket {count}, általad törölt mezőhöz: {axes}. Üresen maradtak; az itt
-          végzett törlés nem módosítja a hatóság nyilvántartását.'
-        pull_divergences_notice: 'A népesség-nyilvántartó hatóság {count} mezőnél
-          eltérő értéket jelez az általad megadott válaszhoz képest: {axes}. A válaszod
-          változatlan marad; minden eltérést neked kell rendezned.'
+        pull_cleared_notice:
+          one: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz értéket {count},
+            általad törölt mezőhöz: {axes}. Üresen maradtak; az itt végzett törlés
+            nem módosítja a hatóság nyilvántartását.'
+          other: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz értéket {count},
+            általad törölt mezőhöz: {axes}. Üresen maradtak; az itt végzett törlés
+            nem módosítja a hatóság nyilvántartását.'
+        pull_divergences_notice:
+          one: 'A népesség-nyilvántartó hatóság {count} mezőnél eltérő értéket jelez
+            az általad megadott válaszhoz képest: {axes}. A válaszod változatlan marad;
+            minden eltérést neked kell rendezned.'
+          other: 'A népesség-nyilvántartó hatóság {count} mezőnél eltérő értéket jelez
+            az általad megadott válaszhoz képest: {axes}. A válaszod változatlan marad;
+            minden eltérést neked kell rendezned.'
         pull_help: Előnézetet ad az AEAT nyilvántartási személyazonosságáról és címéről,
           vagy a kanonikus folytatható művelettel ellenőriz és alkalmaz egy pontos
           javaslatot.
         pull_preview_notice: 'Csak előnézet: a profilba semmi nem került.'
         pull_verified_tier_notice: Ezeket a tényeket közvetlenül a népesség-nyilvántartó
           hatóságtól olvastuk, ezért a censo felvétele ellenőrzöttnek számít.
-        pull_withheld_notice: 'A(z) {count} mező értéke ki van takarva a kimenetben:
-          {axes}. Hasonlítsd össze őket a népesség-nyilvántartó hatóság adataival;
-          ez az eszköz nem írja ki őket.'
+        pull_withheld_notice:
+          one: 'A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd
+            össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem
+            írja ki őket.'
+          other: 'A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd
+            össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem
+            írja ki őket.'
         show_help: A teljes mentett nyilvántartási pillanatkép megjelenítése AEAT-kapcsolat
           nélkül.
       complete_setup:
@@ -3125,8 +3075,11 @@ cli:
         guarderia_spend_shapes_conflict: Egy leszármazottnál a GASTOS_GUARDERIA vagy
           a GASTOS_GUARDERIA_MENSUAL értéket add meg, ne mindkettőt.
         help: Leszármazottak megadása a LIRPF 58/61. cikk szerinti leszármazotti minimumhoz.
-        index_out_of_range: A(z) %{index} index tartományon kívül esik; a profilon
-          %{total} leszármazott van.
+        index_out_of_range:
+          one: A(z) %{index} index tartományon kívül esik; a profilon %{total} leszármazott
+            van.
+          other: A(z) %{index} index tartományon kívül esik; a profilon %{total} leszármazott
+            van.
         invalid_flag: A --descendiente értéke érvénytelen. Minden sornak tartalmaznia
           kell a NACIMIENTO=YYYY-MM-DD mezőt; a többi kulcs, például RELACION, DISCAPACIDAD
           vagy CONVIVENCIA, opcionális.
@@ -3314,7 +3267,9 @@ cli:
       sessions:
         help: A profil aktuális helyi futtatókörnyezeti munkameneteinek listázása.
       show:
-        summary_invalid: 'A profil rekordja érvénytelen: %{count} blokkoló probléma.'
+        summary_invalid:
+          one: 'A profil rekordja érvénytelen: %{count} blokkoló probléma.'
+          other: 'A profil rekordja érvénytelen: %{count} blokkoló probléma.'
         summary_valid: A profil rekordja érvényes.
       show_name_help: 'A megjelenítendő profil azonosítója (alapértelmezés: az aktív
         profil).'
@@ -3573,7 +3528,9 @@ cli:
       profile_keys_set: '%{present}/%{total} profilkulcs beállítva.'
       profile_locked: Nem vagy bejelentkezve. Futtasd az `aeat config login` parancsot
         a profilod feloldásához.
-      profile_missing_fields: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
+      profile_missing_fields:
+        one: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
+        other: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
       profile_none: Nincs beállított profil.
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
       profile_unreadable: 'A profil nem olvasható: %{status}'
@@ -3584,8 +3541,11 @@ cli:
         kihagyva.'
       registry_unavailable: A nyomtatványdefiníciók nem érhetők el.
       secure_objects_empty: A biztonságos objektumtár üres.
-      secure_objects_probe_failed: Nem sikerült ellenőrizni a biztonságos objektumok
-        épségét %{failed} névtérben. Ez nem jelenti azt, hogy üresek vagy épek.
+      secure_objects_probe_failed:
+        one: Nem sikerült ellenőrizni a biztonságos objektumok épségét %{failed} névtérben.
+          Ez nem jelenti azt, hogy üresek vagy épek.
+        other: Nem sikerült ellenőrizni a biztonságos objektumok épségét %{failed}
+          névtérben. Ez nem jelenti azt, hogy üresek vagy épek.
       secure_objects_probe_failed_detail: 'nem ellenőrzött: %{namespaces}'
       secure_objects_readable: '%{readable} olvasható biztonságos objektum-névtér:
         %{namespaces}.'
@@ -3767,8 +3727,11 @@ cli:
         sorok jelentése az összes érintett időszakra összesítve, valamint minden olyan
         számlakapcsolat jelentése, amelyben a számla- és a tranzakciókatalógus eltér.
         Csak helyi; soha nem lép kapcsolatba az AEAT-tal.
-      link_inconsistency_notice: '{link_count} számlakapcsolat eltér a számla- és
-        a tranzakciókatalógus között; az érintett számlatársítás nem megbízható.'
+      link_inconsistency_notice:
+        one: '{link_count} számlakapcsolat eltér a számla- és a tranzakciókatalógus
+          között; az érintett számlatársítás nem megbízható.'
+        other: '{link_count} számlakapcsolat eltér a számla- és a tranzakciókatalógus
+          között; az érintett számlatársítás nem megbízható.'
       period_help: 'Opcionális bevallási időszak AEAT-időszakkódként: 1T-4T (negyedévek),
         0A (éves), 01-12 (hónapok). A --year kapcsolóval használd, a aeat app ledger
         status paranccsal egyezően.'
@@ -4014,8 +3977,11 @@ cli:
     import:
       account_help: A saját bankszámla, amelyhez a kivonat tartozik (azonosítója,
         pl. acc-01). A más számlát megnevező kivonatot elutasítja.
-      all_rows_skipped: 'Nem importáltunk új tételt: mind a(z) {skipped} elemzett
-        sor már szerepel a nyilvántartásban (ismétlődő tranzakcióazonosítók).'
+      all_rows_skipped:
+        one: 'Nem importáltunk új tételt: mind a(z) {skipped} elemzett sor már szerepel
+          a nyilvántartásban (ismétlődő tranzakcióazonosítók).'
+        other: 'Nem importáltunk új tételt: mind a(z) {skipped} elemzett sor már szerepel
+          a nyilvántartásban (ismétlődő tranzakcióazonosítók).'
       dry_run_help: Az importálás futtatása próba módban (mentés nélkül).
       dry_run_preview: 'Próba futtatás: nem mentett sorok. A fenti számok azt mutatják,
         mi történne valódi importálásnál.'
@@ -4032,9 +3998,13 @@ cli:
       file_refused_statement_account_missing: 'Elutasított és kihagyott kivonat: a(z)
         {file} nem nevez meg érvényes számlát, amelyet a sajátodként regisztrálhatnál.'
       help: Bankszámlakivonatok vagy könyvelési fájlok importálása a nyilvántartásba.
-      likely_duplicates: '{count} importált sor dátuma és összege megegyezik egy,
-        a nyilvántartásban már szereplő vagy ebben a fájlban korábbi tranzakcióéval,
-        ezért ugyanaz a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
+      likely_duplicates:
+        one: '{count} importált sor dátuma és összege megegyezik egy, a nyilvántartásban
+          már szereplő vagy ebben a fájlban korábbi tranzakcióéval, ezért ugyanaz
+          a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
+        other: '{count} importált sor dátuma és összege megegyezik egy, a nyilvántartásban
+          már szereplő vagy ebben a fájlban korábbi tranzakcióéval, ezért ugyanaz
+          a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
       no_rows_imported: 'Nem importáltak bejegyzéseket: a fájl sikeresen elemzett,
         de nem tartalmazott adatsorokat. A banki CSV-nek fejlécsorral kell rendelkeznie
         (dátum, összeg, leírás oszlopokkal), amelyet legalább egy adatsor követ.'
@@ -4363,7 +4333,6 @@ cli:
         live_filed_pull_all: Egyetlen menetben letölti a teljes AEAT-nál benyújtott
           bevallási előzményt.
         modelo_audit_check: Ellenőrzi egy bevallásrevízió csomagolt bizonyítékait.
-        modelo_audit_export: Exportáld egy bevallásrevízió bizonyíték-auditját.
         modelo_audit_view: Megjeleníti egy bizonyítékcsomag manifesztjét egy bevallás-felülvizsgálathoz.
         modelo_bindings: Megmutatja, honnan származik egy nyomtatvány egyes rovatainak
           értéke.
@@ -4550,9 +4519,13 @@ cli:
       a határidőnaptárból származik, és egy folyamatban lévő piszkozatot még esedékesként
       túljelezhet, vagy régebbi folyamatban lévő piszkozatokat kihagyhat.
     notificacion:
-      rechazo_tacito_summary: '%{count} AEAT-értesítés hallgatólagos elutasítás útján
-        jogilag kézbesítettnek minősül (39/2015. sz. törvény 43.2. cikk): %{certificados}.
-        A határidők már telnek.'
+      rechazo_tacito_summary:
+        one: '%{count} AEAT-értesítés hallgatólagos elutasítás útján jogilag kézbesítettnek
+          minősül (39/2015. sz. törvény 43.2. cikk): %{certificados}. A határidők
+          már telnek.'
+        other: '%{count} AEAT-értesítés hallgatólagos elutasítás útján jogilag kézbesítettnek
+          minősül (39/2015. sz. törvény 43.2. cikk): %{certificados}. A határidők
+          már telnek.'
     period: Időszak
     period_help: 'Bevallási időszak AEAT tokenként: 1T-4T (negyedévek), 0A (éves),
       01-12 (hónapok). A --year kapcsolóval add meg az évet.'
@@ -4575,7 +4548,9 @@ cli:
         incompleto: 'Modelo %{modelo}: az ellenőrzés hiányos.'
       year_help: Bevallási év (pl. 2026).
     post_filing:
-      pending_summary: '%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.'
+      pending_summary:
+        one: '%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.'
+        other: '%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.'
     prepare:
       help: 'Végigvezet az adatelőkészítés lépésein egy nyomtatványhoz/időszakhoz
         sorban: tranzakciók importálása, besorolásuk, a beérkezett számlák bizonylatainak
@@ -4594,9 +4569,13 @@ cli:
       drafts_empty: Nincs mentett bevallástervezet.
       drafts_empty_with_work_units: Nincs mentett bevallástervezet; ez normális, és
         nem befolyásolja az alábbi nyomtatvány-bevallásokat.
-      drafts_present: '%{count} mentett bevallástervezet található a helyi tárban.
-        Egy üres munkaterületen ez általában 0, tehát ez a profil/adatbázis már tartalmaz
-        helyi tervezetállapotot.'
+      drafts_present:
+        one: '%{count} mentett bevallástervezet található a helyi tárban. Egy üres
+          munkaterületen ez általában 0, tehát ez a profil/adatbázis már tartalmaz
+          helyi tervezetállapotot.'
+        other: '%{count} mentett bevallástervezet található a helyi tárban. Egy üres
+          munkaterületen ez általában 0, tehát ez a profil/adatbázis már tartalmaz
+          helyi tervezetállapotot.'
       filing_obligation_multiple_pagadores: Ha a munkajövedelem több kifizetőtől származik,
         és a másodlagos kifizetőktől kapott összeg meghaladja az 1.500 €-t, az IRPF
         bevallási mentességi határ a 96.3 LIRPF szerinti csökkentett értékre csökken;
@@ -4606,8 +4585,11 @@ cli:
         Ez a banki nyilvántartásodtól különálló tár, a besorolt tranzakciókat nem
         számolja. Üres számlaregiszter normális, ha csak a banki nyilvántartásodat
         használod.
-      invoices_present: '%{count} kiállított/beérkezett számla található a számlaregiszterben
-        (ez külön tár a banki nyilvántartástól).'
+      invoices_present:
+        one: '%{count} kiállított/beérkezett számla található a számlaregiszterben
+          (ez külön tár a banki nyilvántartástól).'
+        other: '%{count} kiállított/beérkezett számla található a számlaregiszterben
+          (ez külön tár a banki nyilvántartástól).'
       next_heading: Mit írj be ezután
       next_step:
         command_guide: Térj vissza a parancsútmutatóhoz.
@@ -4627,17 +4609,29 @@ cli:
       profile_missing: Nincs beállítva aktív profil. Hozzon létre egyet az adatok
         importálása előtt.
       storage_ok: A helyi titkosított tár olvasható az aktuális főkulccsal.
-      storage_warning: Az aktuális főkulccsal nem olvasható %{count} titkosított rekord
-        a helyi tárolóból. Ezek nem a bankszámlakivonat sorai; importálhatsz új tranzakciókat,
-        de a régebbi helyi adatok használata előtt ellenőrizd a diagnosztikát.
+      storage_warning:
+        one: Az aktuális főkulccsal nem olvasható %{count} titkosított rekord a helyi
+          tárolóból. Ezek nem a bankszámlakivonat sorai; importálhatsz új tranzakciókat,
+          de a régebbi helyi adatok használata előtt ellenőrizd a diagnosztikát.
+        other: Az aktuális főkulccsal nem olvasható %{count} titkosított rekord a
+          helyi tárolóból. Ezek nem a bankszámlakivonat sorai; importálhatsz új tranzakciókat,
+          de a régebbi helyi adatok használata előtt ellenőrizd a diagnosztikát.
       title: Munkaterület állapota
       transactions_empty: Még nem importáltak banki tranzakciókat.
-      transactions_present: '%{count} banki tranzakció érhető el a nyilvántartásodban.'
+      transactions_present:
+        one: '%{count} banki tranzakció érhető el a nyilvántartásodban.'
+        other: '%{count} banki tranzakció érhető el a nyilvántartásodban.'
       work_units_empty: Még nem indult nyomtatvány-bevallás.
-      work_units_present: '%{count} nyomtatvány-bevallás van folyamatban ebben a helyi
-        tárolóban; a munkája mentve van és folytatható.'
-      work_units_present_with_discarded: '%{count} aktív nyomtatvány-bevallás (%{discarded}
-        elvetve) ebben a helyi tárolóban; az aktív munkája mentve van és folytatható.'
+      work_units_present:
+        one: '%{count} nyomtatvány-bevallás van folyamatban ebben a helyi tárolóban;
+          a munkája mentve van és folytatható.'
+        other: '%{count} nyomtatvány-bevallás van folyamatban ebben a helyi tárolóban;
+          a munkája mentve van és folytatható.'
+      work_units_present_with_discarded:
+        one: '%{count} aktív nyomtatvány-bevallás (%{discarded} elvetve) ebben a helyi
+          tárolóban; az aktív munkája mentve van és folytatható.'
+        other: '%{count} aktív nyomtatvány-bevallás (%{discarded} elvetve) ebben a
+          helyi tárolóban; az aktív munkája mentve van és folytatható.'
     status_help: Profil, nyilvántartás és nyomtatvány-készültség megjelenítése.
     taxpayer_model_undeclared: Az aktív profil nem tartalmaz adózói modellt; frissítsd
       a profilt, vagy futtasd újra a hiányos profil felülbírálásával.

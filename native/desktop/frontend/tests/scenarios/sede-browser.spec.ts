@@ -1234,10 +1234,10 @@ test("a view refused for want of the browser says so and offers the browser's se
   await target.goto(
     "/scenarios.html?scenario=sede-browser-missing&latency=0&bar=off",
   );
-  await target
-    .getByRole("dialog", { name: label("desktop.setup.title") })
-    .getByRole("button", { name: label("desktop.setup.not_now") })
-    .click();
+  // Setup not complete opens nothing on its own.
+  await expect(
+    target.getByRole("dialog", { name: label("desktop.setup.title") }),
+  ).toHaveCount(0);
   await browserButton(target).click();
   const ended = browserPage(target)
     .getByRole("status")

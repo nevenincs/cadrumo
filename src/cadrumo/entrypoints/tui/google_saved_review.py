@@ -1,7 +1,15 @@
-"""Publish one selected saved calculation through the registered human review door."""
+"""Publish one selected saved calculation through the registered human review door.
+
+Every way the publication stops before a verified link is said on the screen in
+the words the operation served, with the step it named for putting it right
+(signing the profile in with Google, which this terminal does not do itself, so
+the step is said rather than offered as a button), and is written to the log
+with its refusal code, so a press never ends without a visible or recorded cause.
+"""
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from time import monotonic
 from typing import ClassVar, override
@@ -36,6 +44,8 @@ from ...application.operations.frontend_requests import (
     OperationResponseRejectRequestV1,
 )
 from ...application.operations.interactions import OperationResponseIntentValue
+from ...application.operations.next_step import OperationNextStepV1
+from ...core.diagnostic_log import diagnostic_event
 from ...core.errors.error_codes import resolve_error_message
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import OutputLanguage
@@ -55,6 +65,9 @@ from ..review_publication_labels import GoogleReviewLabels
 from .components.language import refresh_localized_widgets
 from .operations.interactions import OperationModalReviewInteractionV1
 from .operations.modal import OperationModal, OperationModalSettledOutcomeV1
+
+_LOGGER = logging.getLogger(__name__)
+_STOPPED_EVENT = "tui_google_review_stopped"
 
 
 def _saved_review_matches_request(
@@ -220,6 +233,7 @@ class GoogleSavedReviewScreen(Screen[None]):
         yield Static(self._labels("google_review.offer.title"), id="saved-google-review-title", markup=False)
         yield Static(self._labels("google_review.notice.external_copy"), id="saved-google-review-copy", markup=False)
         yield Static("", id="saved-google-review-notice", markup=False)
+        yield Static("", id="saved-google-review-next-step", markup=False)
         yield Link(self._labels("google_review.open_document"), url="", id="saved-google-review-link", disabled=True)
         yield Button(self._labels("google_review.close"), id="saved-google-review-close")
 
@@ -235,6 +249,17 @@ class GoogleSavedReviewScreen(Screen[None]):
 
     def _notice(self, text: str) -> None:
         self.query_one("#saved-google-review-notice", Static).update(text)
+
+    def _stopped(self, text: str, *, cause: str, next_step: OperationNextStepV1 | None = None) -> None:
+        """Say why the publication stopped and the step the refusal named, and log the cause without its words."""
+        self._notice(text)
+        self.query_one("#saved-google-review-next-step", Static).update("" if next_step is None else next_step.words)
+        diagnostic_event(
+            _LOGGER,
+            _STOPPED_EVENT,
+            fields={"cause": cause, "next_step": "" if next_step is None else next_step.kind},
+            level=logging.WARNING,
+        )
 
     def _record_review(self, review: GoogleReviewProjection) -> None:
         self._require_session()
@@ -258,14 +283,14 @@ class GoogleSavedReviewScreen(Screen[None]):
                 raise RefusalError(RefusalCode.INVALID_FRAME)
             self._require_session()
         except CadrumoError as error:
-            self._notice(resolve_error_message(error))
+            self._stopped(resolve_error_message(error), cause=type(error).__name__)
             return
 
         def settled(outcome: object) -> None:
             if isinstance(outcome, OperationModalSettledOutcomeV1):
                 self.run_worker(self._read_result(controller, outcome), group="saved-google-review-result")
             else:
-                self._notice(self._labels("google_review.notice.submission_unresolved"))
+                self._stopped(self._labels("google_review.notice.submission_unresolved"), cause="detached")
 
         self.app.push_screen(GoogleSavedReviewModal(controller, self._request, self._record_review), settled)
 
@@ -350,8 +375,13 @@ class GoogleSavedReviewScreen(Screen[None]):
     async def _read_result(self, controller: OperationController, outcome: OperationModalSettledOutcomeV1) -> None:
         projection = outcome.view_model.projection
         if projection.terminal_condition is not OperationTerminalCondition.SUCCEEDED:
-            sentence = None if outcome.refusal is None else outcome.refusal.sentence
-            self._notice(sentence or self._labels("google_review.notice.receipt_unavailable"))
+            refusal = outcome.refusal
+            sentence = None if refusal is None else refusal.sentence
+            self._stopped(
+                sentence or self._labels("google_review.notice.receipt_unavailable"),
+                cause=projection.refusal_ref or str(projection.terminal_condition),
+                next_step=None if refusal is None else refusal.next_step,
+            )
             return
         try:
             self._require_session()
@@ -368,7 +398,7 @@ class GoogleSavedReviewScreen(Screen[None]):
             ):
                 raise RefusalError(RefusalCode.INVALID_FRAME)
         except CadrumoError as error:
-            self._notice(resolve_error_message(error))
+            self._stopped(resolve_error_message(error), cause=type(error).__name__)
             return
         self._notice(self._labels("google_review.publication.published"))
         link = self.query_one("#saved-google-review-link", Link)

@@ -7,6 +7,9 @@ modelo:
             label: Accrued VAT, general regime super-reduced 4% rate - Taxable base
           dr303-02:
             label: Accrued VAT, general regime super-reduced 4% rate - Rate percentage
+          dr303-02-tipo-operador:
+            label: Rate stated for box 02 when the 4% and 5% tax amounts are equal
+              (part of official box 02)
           dr303-03:
             label: Accrued VAT, general regime super-reduced 4% rate - Tax amount
           dr303-04:

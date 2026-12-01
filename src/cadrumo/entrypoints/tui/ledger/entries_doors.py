@@ -32,6 +32,7 @@ from ....application.ledger.remove_operation import LedgerRemoveOperationResult,
 from ....application.ledger.reset_operation import LedgerResetOperationResult, LedgerResetRequest
 from ....application.ledger.status_operation import LedgerStatusProjection, LedgerStatusRequest
 from ....application.ledger.track_operation import LedgerTrackProjection, LedgerTrackRequest
+from .link_picker import LedgerLinkOptionsDoorV1
 
 
 class _ProfileDoor(Protocol):
@@ -158,7 +159,11 @@ class LedgerExportDoorV1(_ProfileDoor, Protocol):
 
 @dataclass(frozen=True, slots=True)
 class LedgerEntriesDoorsV1:
-    """Every door the entry tools need, all bound to the same admitted profile."""
+    """Every door the entry tools need, all bound to the same admitted profile.
+
+    ``options`` reads the served entry options; it names no profile of its own, so
+    a screen checks the profile its answer names against :attr:`profile_id`.
+    """
 
     list_entries: LedgerListDoorV1
     add: LedgerAddDoorV1
@@ -176,6 +181,7 @@ class LedgerEntriesDoorsV1:
     preflight: LedgerPreflightDoorV1
     reset: LedgerResetDoorV1
     export: LedgerExportDoorV1
+    options: LedgerLinkOptionsDoorV1
 
     def __post_init__(self) -> None:
         """Refuse a bundle whose doors answer for different profiles."""

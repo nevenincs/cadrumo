@@ -10,7 +10,11 @@ the calculation reads.
 
 That design also files the 5 % electricity supplies in rows [01]-[03] beside
 the 4 % operations, and [02] then states the rate of the larger cuota. Equal
-cuotas leave [02] open with a typed reason rather than a chosen rate.
+cuotas take the rate the person states in a separate input; until it is stated
+[02] stays open with a typed reason and verification blocks on that input. The
+design has no recargo row for those supplies, so their recargo is reported as
+an undeclared amount rather than filed at another rate, and a reduced row with
+no stated rate is reported as in the next design.
 """
 
 from __future__ import annotations
@@ -33,31 +37,61 @@ from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....core.result_disposition import ResultDisposition
 from ....domain.bienes_inversion.tests.explicit_parameters import params_for
 from ....domain.calculations.export_field_kind import CasillaFieldKind
-from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from ....domain.calculations.registry.errors import (
+    CasillaConstraintViolationError,
+    FilingYearOutsideSupportEnvelopeError,
+)
 from ....domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
-from ....domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
+from ....domain.calculations.registry.formula_runtime_ops import (
+    OPERATOR_BOX_CONTEXT_KEY,
+    RegistryUnresolvedOutcomeReason,
+)
 from ....domain.calculations.registry.ids import BindingId, RelationId
+from ....domain.calculations.registry.ledger_iva_bindings import (
+    IvaLedgerObservation,
+    unrouted_ledger_iva_quantities,
+    unsupported_ledger_iva_observations,
+)
 from ....domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from ....domain.calculations.registry.m303_schema_vocabulary import m303_regime_composition_simplified_scope
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportLayoutDefinition
+from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.filing.protocols import ModeloInputValue
 from ....domain.filing.schema import ModeloDraft
 from ....domain.invoices.enums import IvaRate, iva_rate_percentage
+from ....domain.iva.flow import derive_flow_for_classification
 from ....domain.iva.lookup import lookup_rate
 from ....domain.iva.regimen_simplificado_rows import (
     M303RegimenSimplificadoScopeDecision,
     RegimenSimplificadoFilingRows,
 )
-from ....domain.iva.schema import EUMemberState, IvaRateKind
+from ....domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory, IvaLedgerObservationRole, IvaRateKind
+from ....domain.modelos.calculation_revision import (
+    CalculationRevision,
+    CalculationRevisionState,
+    derive_calculation_revision_id,
+)
 from ....domain.modelos.calculation_revision_m303_handoff import M303FilingInstanceEvidence
+from ....domain.modelos.codes import ModeloCode
+from ....domain.modelos.verification_report import ModeloVerificationFinding, ModeloVerificationFindingSeverity
+from ....domain.modelos.work_unit import derive_work_unit_id
 from ....domain.submission.models import ModeloDraftStatus
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ...aggregation.iva_ledger import IvaLedgerAggregationIssueReason
 from ...aggregation.iva_ledger_apportionment import resolve_iva_ledger_binding_values
 from ...aggregation.m303_arrivals import M303SupplierRegimeArrival, resolve_m303_prorrata_transition_arrival
+from ...aggregation.modelo_bindings_iva import selected_scope_iva_evidence_diagnostics
+from ...aggregation.source_resolution_operations import source_issue_diagnostics
 from ...aggregation.tests.iva_authority_support import aggregate_iva_ledger_observations
 from ...calculations.tests.filing_evidence import regimen_simplificado_filing_evidence
+from ...modelo.preconditions import ModeloPreconditionFailure
+from ...modelo.projection_words import casilla_reason_locale_key
+from ...modelo.verification_operator_stated_outcomes import (
+    STATED_BOX_ACTION_ID,
+    append_operator_stated_outcome_findings,
+)
 from ..draft_construction import build_draft, draft_input_channels, filing_period_date
 from ..export import render_filing_layout
 from ..export_producer import filing_producer_values
@@ -92,7 +126,12 @@ _ELECTRICITY_BASE: Final = "modelo-303-iva-repercutido-reducido-5-base"
 _ELECTRICITY_CUOTA: Final = "modelo-303-iva-repercutido-reducido-5-cuota"
 _ELECTRICITY_BINDINGS: Final = (_ELECTRICITY_BASE, _ELECTRICITY_CUOTA)
 #: The working figures those carriers bind, base then cuota.
-_ELECTRICITY_CARRIERS: Final = ("iva.repercutido.reducido.transitorio-electricidad.base", "iva.repercutido.reducido.transitorio-electricidad")
+_ELECTRICITY_CARRIERS: Final = (
+    "iva.repercutido.reducido.transitorio-electricidad.base",
+    "iva.repercutido.reducido.transitorio-electricidad",
+)
+#: The input in which the person states the rate of [02] when the two cuotas are equal.
+_TIE_RATE: Final = validated_casilla_id("iva.tipo-02.operador")
 
 
 def _provider(period: Period, operation: PinnedAuthorityOperation) -> RegistrySchemaAccessor:
@@ -428,11 +467,60 @@ def test_electricity_at_five_percent_shares_rows_01_to_03_and_box_02_states_the_
     assert payload[field_slice(layout, located[0], located[1].id)] == _wire(expected)
 
 
-def test_equal_four_and_five_percent_cuotas_leave_box_02_open_with_the_tie_reason(
-    *, operation: PinnedAuthorityOperation
-) -> None:
+_TIE_FOUR: Final = ("1250.00", "50.00")
+_TIE_FIVE: Final = ("1000.00", "50.00")
+
+
+def _tie_revision(
+    period: Period, result: RegistryCalculationResult, typed: Mapping[CasillaId, str]
+) -> CalculationRevision:
+    work_unit_id = derive_work_unit_id(
+        bucket_id="30230230-2302-4302-8302-302302302302",
+        modelo=ModeloCode(_MODELO),
+        filing_year=period.filing_year,
+        period=period,
+        revision_id="tie",
+    )
+    created_at = datetime.combine(period.end_date + timedelta(days=1), time(12), tzinfo=UTC)
+    return CalculationRevision(
+        calculation_revision_id=derive_calculation_revision_id(
+            work_unit_id=work_unit_id,
+            input_values_by_casilla_id=dict(typed),
+            binding_overrides={},
+            casilla_values=dict(result.values),
+            filing_instance_evidence=None,
+            source_provenance=(),
+        ),
+        work_unit_id=work_unit_id,
+        registry_snapshot_ref=RegistrySnapshotRef(
+            modelo=_MODELO, revision_id="tie", modelo_year=period.filing_year, period=period.registry_token
+        ),
+        state=CalculationRevisionState.BORRADOR,
+        input_values_by_casilla_id=dict(typed),
+        casilla_values=dict(result.values),
+        observations=tuple(result.observations),
+        unresolved_outcomes=result.unresolved_outcomes,
+        created_at=created_at,
+        updated_at=created_at,
+        filing_instance_evidence=None,
+        source_provenance=(),
+    )
+
+
+def _blocking_findings(
+    period: Period, result: RegistryCalculationResult, typed: Mapping[CasillaId, str]
+) -> tuple[list[ModeloVerificationFinding], dict[int, ModeloPreconditionFailure]]:
+    findings: list[ModeloVerificationFinding] = []
+    failures: dict[int, ModeloPreconditionFailure] = {}
+    append_operator_stated_outcome_findings(
+        target=_tie_revision(period, result, typed), findings=findings, failures_by_finding_id=failures
+    )
+    return [f for f in findings if f.severity is ModeloVerificationFindingSeverity.BLOCKING], failures
+
+
+def test_equal_cuotas_leave_box_02_open_and_block_on_the_tie_rate_input(*, operation: PinnedAuthorityOperation) -> None:
     period = _quarter_of(_electricity_track_start(operation))
-    inputs = _electricity_inputs(period, operation, four=("1250.00", "50.00"), five=("1000.00", "50.00"))
+    inputs = _electricity_inputs(period, operation, four=_TIE_FOUR, five=_TIE_FIVE)
 
     open_result = _calculated(period, operation, inputs)
     assert _BOX_02 not in open_result.values
@@ -440,11 +528,74 @@ def test_equal_four_and_five_percent_cuotas_leave_box_02_open_with_the_tie_reaso
     assert open_result.values[_BOX_03] == Decimal("100.00")
     (outcome,) = (item for item in open_result.unresolved_outcomes if item.casilla_id == _BOX_02)
     assert outcome.reason is RegistryUnresolvedOutcomeReason.M303_TIPO_02_CUOTA_TIE
+    assert outcome.context[OPERATOR_BOX_CONTEXT_KEY] == _TIE_RATE
     assert _values(_build(period, operation, inputs)).get(_BOX_02) is None
 
+    (finding,), failures = _blocking_findings(period, open_result, {})
+    assert finding.casilla_id == _TIE_RATE
+    assert finding.message_locale_key == casilla_reason_locale_key(outcome.reason.value)
+    verdict = failures[id(finding)].verdict.model_dump(mode="json")
+    assert verdict["action"]["action_id"] == STATED_BOX_ACTION_ID
+    bound = {item["argument_name"]: item for item in verdict["argument_bindings"]}
+    assert bound["casilla_id"]["value"] == _TIE_RATE
+    assert bound["value"]["status"] == "missing"
 
-def _sale(row_id: str, *, on_date: date, base: str, rate: str, cuota: str) -> Transaction:
+
+@pytest.mark.parametrize("stated", ["five", "four"])
+def test_the_rate_stated_for_equal_cuotas_is_box_02_and_its_filed_rate(
+    stated: str, *, operation: PinnedAuthorityOperation
+) -> None:
+    start = _electricity_track_start(operation)
+    period = _quarter_of(start)
+    rate = _electricity_rate(start) if stated == "five" else _ordinary_rate(_BOX_02, period, operation)
+    inputs = _electricity_inputs(period, operation, four=_TIE_FOUR, five=_TIE_FIVE)
+    inputs[_TIE_RATE] = rate
+
+    result = _calculated(period, operation, inputs)
+    assert result.values[_BOX_02] == rate
+    assert [item for item in result.unresolved_outcomes if item.casilla_id == _BOX_02] == []
+    assert _blocking_findings(period, result, {_TIE_RATE: str(rate)})[0] == []
+
+    draft = _build(period, operation, inputs)
+    assert _values(draft)[_BOX_02] == rate
+    payload, layout = _rendered(period, draft, operation)
+    located = _tipo_field(layout, _BOX_02)
+    assert located is not None
+    assert payload[field_slice(layout, located[0], located[1].id)] == _wire(rate)
+
+
+def test_a_tie_rate_that_is_neither_rate_is_refused(*, operation: PinnedAuthorityOperation) -> None:
+    start = _electricity_track_start(operation)
+    period = _quarter_of(start)
+    rates = (_electricity_rate(start), _ordinary_rate(_BOX_02, period, operation))
+    for outside in (min(rates) - 1, max(rates) + 1):
+        inputs = _electricity_inputs(period, operation, four=_TIE_FOUR, five=_TIE_FIVE)
+        inputs[_TIE_RATE] = outside
+        with pytest.raises(CasillaConstraintViolationError):
+            _calculated(period, operation, inputs)
+
+
+def test_the_tie_rate_input_is_not_read_when_one_cuota_is_larger(*, operation: PinnedAuthorityOperation) -> None:
+    start = _electricity_track_start(operation)
+    period = _quarter_of(start)
+    inputs = _electricity_inputs(period, operation, four=("2000.00", "80.00"), five=("1000.00", "50.00"))
+    inputs[_TIE_RATE] = _electricity_rate(start)
+
+    assert _calculated(period, operation, inputs).values[_BOX_02] == _ordinary_rate(_BOX_02, period, operation)
+
+
+def _sale(
+    row_id: str,
+    *,
+    on_date: date,
+    base: str,
+    rate: str | None,
+    cuota: str,
+    recargo: str | None = None,
+    category: IvaCategory | None = None,
+) -> Transaction:
     taxable_base, iva_amount = Decimal(base), Decimal(cuota)
+    recargo_amount = None if recargo is None else Decimal(recargo)
     recorded = datetime.combine(on_date, time(12), tzinfo=UTC)
     return Transaction.model_validate(
         {
@@ -452,7 +603,7 @@ def _sale(row_id: str, *, on_date: date, base: str, rate: str, cuota: str) -> Tr
                 provider_transaction_id=row_id,
                 booked_date=on_date,
                 value_date=on_date,
-                amount=taxable_base + iva_amount,
+                amount=taxable_base + iva_amount + (recargo_amount or Decimal("0")),
                 currency="EUR",
                 counterparty="Cliente",
                 description=f"suministro {row_id}",
@@ -472,9 +623,10 @@ def _sale(row_id: str, *, on_date: date, base: str, rate: str, cuota: str) -> Tr
             "business_classification": BusinessClassification.BUSINESS,
             "business_pct": None,
             "taxable_base": taxable_base,
-            "iva_rate": Decimal(rate),
+            "iva_rate": None if rate is None else Decimal(rate),
             "iva_amount": iva_amount,
-            "iva_category": None,
+            "recargo_amount": recargo_amount,
+            "iva_category": category,
             "exemption_article": None,
             "art_104_tres_exclusion": None,
             "prorrata_reference": None,
@@ -525,3 +677,115 @@ def test_a_design_with_its_own_five_percent_rows_keeps_rows_01_to_03_at_four_per
     for period in _fixed_box_quarters():
         bindings = {binding.id for binding in _provider(period, operation).get_snapshot(_MODELO).revision.bindings}
         assert not bindings & set(_ELECTRICITY_BINDINGS), period
+
+
+def test_a_five_percent_supply_charged_with_recargo_is_held_back_with_words(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    start = _electricity_track_start(operation)
+    period = _quarter_of(start)
+    row = _sale("five", on_date=start, base="1400.00", rate="0.05", cuota="70.00", recargo="8.68")
+    catalogue = TransactionCatalogue.model_validate({"transactions": {row.transaction_id: row}})
+    aggregation = aggregate_iva_ledger_observations(catalogue, period=period)
+
+    assert aggregation.observations == ()
+    (issue,) = aggregation.issues
+    assert (issue.reason, issue.transaction_id) == (
+        IvaLedgerAggregationIssueReason.RECARGO_RATE_UNMODELLED,
+        row.transaction_id,
+    )
+    (diagnostic,) = source_issue_diagnostics(
+        aggregation.issues, source_kind="ledger_iva_aggregation", resolver_id="test"
+    )
+    assert diagnostic.message == issue.detail
+    assert issue.detail.strip()
+
+
+def _five_percent_observation(period: Period, *, recargo: str) -> IvaLedgerObservation:
+    category = IvaCategory("domestic_reduced")
+    return IvaLedgerObservation(
+        ledger_id="five-with-recargo",
+        transaction_date=period.start_date,
+        category=category,
+        rate_kind=IvaRateKind("reduced"),
+        flow_direction=derive_flow_for_classification(
+            category=category, invoice_direction=InvoiceKind.ISSUED, effective_date=period.start_date
+        ),
+        base_amount=Decimal("1400.00"),
+        iva_amount=Decimal("70.00"),
+        recargo_amount=Decimal(recargo),
+        applied_rate=Decimal("0.05"),
+        observation_role=IvaLedgerObservationRole.SETTLEMENT,
+    )
+
+
+def test_no_recargo_row_draws_a_five_percent_supplys_recargo_which_is_reported_undeclared(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    period = _quarter_of(_electricity_track_start(operation))
+    observation = _five_percent_observation(period, recargo="8.68")
+    revision = _provider(period, operation).get_snapshot(_MODELO).revision
+    values = resolve_iva_ledger_binding_values(revision, (observation,), operation=operation)
+
+    assert values[_ELECTRICITY_CUOTA] == Decimal("70.00")
+    recargo_bindings = [
+        binding.id
+        for binding in revision.bindings
+        if getattr(binding.provider, "fact", None) == "recargo_amount_sum"
+        and IvaLedgerObservationRole.SETTLEMENT in getattr(binding.provider, "observation_roles", ())
+    ]
+    assert recargo_bindings
+    assert all(values[binding_id] == Decimal("0") for binding_id in recargo_bindings)
+    (unrouted,) = unrouted_ledger_iva_quantities(revision, (observation,))
+    assert (unrouted.fact, unrouted.total) == ("recargo_amount_sum", Decimal("8.68"))
+    assert unrouted.observations == (observation,)
+
+
+def _following_design_quarter(operation: PinnedAuthorityOperation) -> Period:
+    start = _electricity_track_start(operation)
+    return next(period for period in _fixed_box_quarters() if period.start_date > start)
+
+
+def test_a_reduced_row_with_no_stated_rate_is_reported_with_its_movement_as_in_the_next_design(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    for period in (_quarter_of(_electricity_track_start(operation)), _following_design_quarter(operation)):
+        row = _sale(
+            "unstated",
+            on_date=period.start_date,
+            base="1000.00",
+            rate=None,
+            cuota="100.00",
+            category=IvaCategory("domestic_reduced"),
+        )
+        catalogue = TransactionCatalogue.model_validate({"transactions": {row.transaction_id: row}})
+        aggregation = aggregate_iva_ledger_observations(catalogue, period=period)
+
+        assert aggregation.observations == (), period
+        assert [issue.reason for issue in aggregation.issues] == [IvaLedgerAggregationIssueReason.MISSING_IVA_RATE]
+        (diagnostic,) = selected_scope_iva_evidence_diagnostics(aggregation.issues, resolver_id="test")
+        assert diagnostic.reason == "iva_selected_scope_evidence_failure", period
+        assert diagnostic.source_ref == f"transaction:{row.transaction_id}", period
+
+
+def test_a_reduced_observation_with_no_rate_reaches_no_binding_in_either_design(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    category = IvaCategory("domestic_reduced")
+    for period in (_quarter_of(_electricity_track_start(operation)), _following_design_quarter(operation)):
+        observation = IvaLedgerObservation(
+            ledger_id="unstated-rate",
+            transaction_date=period.start_date,
+            category=category,
+            rate_kind=IvaRateKind("reduced"),
+            flow_direction=derive_flow_for_classification(
+                category=category, invoice_direction=InvoiceKind.ISSUED, effective_date=period.start_date
+            ),
+            base_amount=Decimal("1000.00"),
+            iva_amount=Decimal("100.00"),
+            applied_rate=None,
+            observation_role=IvaLedgerObservationRole.SETTLEMENT,
+        )
+        revision = _provider(period, operation).get_snapshot(_MODELO).revision
+
+        assert unsupported_ledger_iva_observations(revision, (observation,)) == (observation,), period

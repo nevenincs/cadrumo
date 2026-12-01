@@ -1,5 +1,7 @@
 """Read the local-only AEAT Sync workspace an installed session starts from.
 
+Core type: :class:`~cadrumo.domain.portals.codes.Portal`.
+
 Every fact this workspace shows is either observed AT the AEAT or derived from
 comparing local records against such an observation, and the decision that
 governs this surface is explicit: initial load is local-only, and reaching the

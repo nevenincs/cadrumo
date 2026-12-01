@@ -1,13 +1,13 @@
+import {
+  SERVED_BORRADOR_IMPORT_YEARS,
+  servedTaxIdMismatch,
+} from "./servedBorradorGuide";
 import type {
   BorradorGuideImport,
   BorradorGuidePort,
   BorradorImportedSnapshot,
   BorradorServedOutcome,
-} from "../shell/borradorGuide";
-import {
-  SERVED_BORRADOR_IMPORT_YEARS,
-  servedTaxIdMismatch,
-} from "./servedBorradorGuide";
+} from "../shell/borradorGuideContract";
 
 /** What the demo import comes to. */
 export type BorradorGuideMode =

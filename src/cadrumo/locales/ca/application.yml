@@ -240,13 +240,22 @@ application:
         registre.'
   calculations:
     bienes_inversion_regularizacion:
-      register_advisory: '%{count} bé(ns) d''inversió en període de regularització
-        (LIVA arts. 107-110) per a %{year}: %{computed} computat(s), %{pending} pendent(s)
-        de prorrata definitiva. Regularització proposada per a la casella %{casilla}:
-        %{value}. Confirma el valor abans de presentar.'
-      transmision_advisory: '%{count} bé(ns) d''inversió transmès(os) el %{year} requereixen
-        la regularització única d''entregues (LIVA art. 110). Regularització proposada
-        per a la casella %{casilla}: %{value}. Confirma el valor abans de presentar.'
+      register_advisory:
+        one: '%{count} bé d''inversió en període de regularització (LIVA arts. 107-110)
+          per a %{year} (computats: %{computed}; pendents de prorrata definitiva:
+          %{pending}). Regularització proposada per a la casella %{casilla}: %{value}.
+          Confirma el valor abans de presentar.'
+        other: '%{count} béns d''inversió en període de regularització (LIVA arts.
+          107-110) per a %{year} (computats: %{computed}; pendents de prorrata definitiva:
+          %{pending}). Regularització proposada per a la casella %{casilla}: %{value}.
+          Confirma el valor abans de presentar.'
+      transmision_advisory:
+        one: '%{count} bé d''inversió transmès el %{year} requereix la regularització
+          única d''entregues (LIVA art. 110). Regularització proposada per a la casella
+          %{casilla}: %{value}. Confirma el valor abans de presentar.'
+        other: '%{count} béns d''inversió transmesos el %{year} requereixen la regularització
+          única d''entregues (LIVA art. 110). Regularització proposada per a la casella
+          %{casilla}: %{value}. Confirma el valor abans de presentar.'
     binding_prefill:
       errors:
         observation_merge_key_conflict: 'No es poden fusionar observacions amb clau
@@ -638,9 +647,10 @@ application:
         verify_draft_snapshot_stale: La comprovació requereix un esborrany construït
           amb les definicions del model en ús.
         xml_amount_unreadable: 'No s''ha escrit res: un import d''una fila %{data_type}
-          no s''ha pogut llegir. Escriu-lo amb punt com a separador decimal, amb %{scale}
-          decimals com a màxim i sense separador de milers, per exemple 1234.56. Un
-          import com 1.000 es rebutja perquè es llegeix tant com un com mil.'
+          no s''ha pogut llegir. Escriu-lo amb punt com a separador decimal, sense
+          més decimals dels que admet el camp (%{scale}) i sense separador de milers,
+          per exemple 1234.56. Un import com 1.000 es rebutja perquè es llegeix tant
+          com un com mil.'
         xml_boxes_without_single_row: 'No s''ha escrit res: els valors de %{paths}
           no es poden col·locar, perquè %{element_path} no apareix exactament una
           vegada per rebre''ls.'
@@ -1159,7 +1169,7 @@ application:
     wizard:
       errors:
         build_failed: 'l''assistent de factures ha rebutjat: %{detail}'
-        field_errors: 'l''assistent de factures ha rebutjat %{field_count} camp(s):
+        field_errors: 'l''assistent de factures ha rebutjat camps (%{field_count}):
           %{detail}'
   iva_wallet:
     decision_reason:
@@ -1458,8 +1468,8 @@ application:
         requereix evidència de compra o identificadors d'adjunt.
       evidence_detachment_requires_ids: Separar un justificant dels teus registres
         requereix almenys un id d'adjunt.
-      evidence_detachment_unknown_attachment: La transacció dels teus registres no
-        porta els adjunts %{attachment_ids}.
+      evidence_detachment_unknown_attachment: 'La transacció dels teus registres no
+        porta aquests adjunts: %{attachment_ids}.'
       fx_value_inconsistent: El valor en euros %{value_in_eur} no coincideix amb l'import
         en %{currency} convertit al tipus %{fx_rate}, que dona %{expected_value_in_eur}.
         Corregeix el valor en euros o el tipus i torna-ho a provar.
@@ -1490,12 +1500,19 @@ application:
           i aquesta confirmació difereix en: %{divergent_fields}. Corregeix o elimina
           la factura emmagatzemada en lloc de confirmar dues vegades el mateix document.'
       label_reading:
-        no_model_selected: 'No has triat cap model per llegir, així que els %{count}
-          camps que les etiquetes no cobrien queden buits: %{fields}. Tria un model
-          i torna a llegir el document, o emplena''ls tu.'
-        reader_unavailable: 'El lector automàtic no ha pogut funcionar, així que els
-          %{count} camps que les etiquetes no cobrien queden buits: %{fields}. Emplena''ls
-          tu.'
+        no_model_selected:
+          one: 'No has triat cap model per llegir, així que %{count} camp que les
+            etiquetes no cobrien queda buit: %{fields}. Tria un model i torna a llegir
+            el document, o emplena''l tu.'
+          other: 'No has triat cap model per llegir, així que els %{count} camps que
+            les etiquetes no cobrien queden buits: %{fields}. Tria un model i torna
+            a llegir el document, o emplena''ls tu.'
+        reader_unavailable:
+          one: 'El lector automàtic no ha pogut funcionar, així que %{count} camp
+            que les etiquetes no cobrien queda buit: %{fields}. Emplena''l tu.'
+          other: 'El lector automàtic no ha pogut funcionar, així que els %{count}
+            camps que les etiquetes no cobrien queden buits: %{fields}. Emplena''ls
+            tu.'
       next_step:
         authorise_off_host: Permet que aquest document es llegeixi fora del teu equip
         authorise_off_host_unavailable: Encara no pots permetre lectures fora del
@@ -1535,8 +1552,6 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
-    export:
-      absent: sense dada
     periods:
       served:
         annual: Any
@@ -2152,12 +2167,12 @@ application:
       prorrata_especial_check_unavailable:
         what: Cadrumo no ha pogut comprovar si la prorrata especial d'IVA és obligatòria
           per a tu.
-        what_to_do: Comprova-ho tu amb les regles oficials o amb el teu assessor.
+        what_to_do: Comprova-ho amb les regles oficials.
       prorrata_especial_obligatoria:
         what: La prorrata especial d'IVA pot ser obligatòria per a tu, per la teva
           barreja d'activitat exempta i subjecta.
-        what_to_do: Consulta les regles de la prorrata de l'IVA o el teu assessor,
-          i aplica la prorrata especial si és obligatòria.
+        what_to_do: Consulta les regles de la prorrata de l'IVA i aplica la prorrata
+          especial si és obligatòria.
       prorrata_volume_check_unavailable:
         what: La comparació anual amb el llibre és incompleta.
         what_to_do: Classifica les operacions de sortida i revisa les exclusions de
@@ -2651,21 +2666,39 @@ application:
         oficial de presentació davant l''AEAT. L''evidència oficial l''emet l''AEAT
         després de la presentació: justificant; consulta de declaracions presentades;
         o acarament per CSV.'
+    calculation_sources:
+      direction_incoming: Cobrament
+      direction_internal_transfer: Traspàs entre els teus comptes
+      direction_outgoing: Pagament
+      invoice: Factura {number}
+      invoice_missing: factura que ja no és al teu catàleg
     calculation_summary:
+      column_accepted: Valor acceptat
       column_amount: Import
       column_casilla: Casella
       column_concept: Concepte
+      column_date: Data
+      column_detail: Detall
+      column_fact: Dada
+      column_fact_value: Valor
+      column_origin: Com s'ha obtingut
+      column_reason: Motiu
+      column_section: Apartat
+      column_sources_said: El que indiquen les fonts
+      exported_at_value: '{date}, {time} (hora peninsular)'
       fact_exported_at: Exportat
       fact_filing: Presentació
+      fact_modelo: Model
+      fact_notice: Avís
+      fact_period: Període
       fact_revision_state: Estat de la revisió
+      fact_software_identity: Identitat de programari
       fact_taxpayer: Contribuent
       fact_verification: Comprovació
       filing_none: No registrat com a presentat
       filing_recorded: Presentació registrada a Cadrumo; la prova oficial és el justificant
         de l'AEAT
       footer_notice: 'Càlcul local de Cadrumo: no és evidència oficial de l''AEAT'
-      grade_development_mock: desenvolupament (no presentable)
-      grade_reviewed: revisada
       identity_development_mock: 'Identitat de programari de desenvolupament: el fitxer
         de presentació d''aquest model no es pot presentar a l''AEAT.'
       identity_none: El disseny de registre d'aquest model no reserva cap identitat
@@ -2677,42 +2710,46 @@ application:
         · no aplicable» indica que les regles oficials mostren que la casella no s''aplica
         a aquest període.'
       notice_title: 'Càlcul local: no és un justificant de l''AEAT'
+      origin_computed: Calculat
+      origin_fixed_by_design: Fixat pel model oficial
+      origin_informational: Informatiu
+      origin_input: Dada d'entrada
+      origin_projection_only: Només figura al model
+      origin_result: Resultat de la declaració
+      origin_subtotal: Subtotal de la liquidació
       page_counter: Pàgina {page} de {pages}
-      resolution_label: Casella {box} · discrepància {finding}
+      resolution_label: Casella {number} · {label}
+      resolution_other: Una altra xifra del càlcul
       resolution_value: 'Acceptat {accepted}. Les fonts indiquen: {sources}. Motiu:
         {reason}'
       resolutions_heading: Discrepàncies entre fonts acceptades
+      section_off_form: Altres xifres del càlcul
       section_unnamed: Caselles
       signature_meaning: La signatura d'integritat de Cadrumo adjunta a aquest PDF
         acredita que la clau d'aquest perfil va declarar que, en l'instant d'exportació
         segons el rellotge d'aquesta instal·lació, el càlcul desat, l'informe de comprovació,
-        les definicions del model i la versió de les regles indicats van produir exactament
+        les definicions del model i la versió de les regles van produir exactament
         aquest informe, aquest CSV i aquestes pàgines. No acredita l'acceptació ni
         la presentació davant l'AEAT, la correcció jurídica, la veracitat de les dades,
         la identitat ni el consentiment del contribuent, una hora de confiança ni
-        que la clau pertanyi a una persona concreta. Compara l'empremta de la clau
-        amb una rebuda per un altre canal abans de confiar-hi.
+        que la clau pertanyi a una persona concreta. La comprovació de l'informe de
+        Cadrumo verifica aquest fitxer; qui el rebi et pot demanar la teva clau pública
+        per un altre canal per comprovar que la signatura és teva.
+      sources_heading: En què es basa el càlcul
+      sources_invoices: 'Factures en què es basa:'
+      sources_invoices_missing: 'Factures que el càlcul va llegir i que ja no són
+        al teu catàleg: {count}.'
+      sources_movements: 'Moviments dels teus registres en què es basa:'
+      sources_no_ledger: 'Aquest càlcul no es basa en moviments dels teus registres:
+        s''ha calculat a partir d''aquestes factures.'
+      sources_none: Aquest càlcul no es basa en moviments ni en factures dels teus
+        registres.
       state_borrador: Esborrany
       state_descartado: Descartat
       state_presentado: Registrat com a presentat
       state_presentado_supersedido: Registrat com a presentat i substituït
       state_verificado_completo: Comprovació completa
-      subtitle: Exercici {year} · Període {period} · Versió de les definicions del
-        model {registry_revision}
-      title: Resum del càlcul · Model {modelo}
-      trace_authority_generation: Generació de les regles
-      trace_calculation_revision: Revisió del càlcul
-      trace_csv_sha256: SHA-256 del CSV adjunt
-      trace_filing_record: Registre de presentació
-      trace_heading: Detalls tècnics
-      trace_ledger_snapshot: Empremta de la instantània dels teus registres
-      trace_none: cap
-      trace_registry_snapshot: Definicions del model (model · versió · any · període)
-      trace_report_sha256: SHA-256 de l'informe (JSON adjunt)
-      trace_signing_key: Empremta de la clau de signatura (SHA-256)
-      trace_software_identity: Grau d'identitat de programari
-      trace_verification_report: Informe de comprovació
-      trace_work_unit: Declaració
+      title: Resum del càlcul · {modelo}
       value_absent: sense dada
       value_false: 'No'
       value_not_applicable: n/a · no aplicable
@@ -2990,9 +3027,9 @@ application:
       computed_casilla_binding_conflict: 'Els valors presos dels teus registres apunten
         a caselles calculades i no es poden sobreescriure amb un valor extern. Caselles
         afectades: %{computed}.'
-      cross_period_clean_state_incomplete: La prova d'estat net entre períodes està
-        incompleta per al model {modelo} {period} {filing_year}; queden {finding_count}
-        incidència(es).
+      cross_period_clean_state_incomplete: 'La prova d''estat net entre períodes està
+        incompleta per al model {modelo} {period} {filing_year}; incidències pendents:
+        {finding_count}.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma les declaracions
         del seu exercici i encara li falten: %{sources}. Quan estiguin presentades,
         torna a calcular-lo.'
@@ -3089,6 +3126,10 @@ application:
         suport a la rectificació. Falta, apareix més d''una vegada o no coincideix
         amb el model, el període i el contribuent de la declaració. Decideix tu quin
         registre és erroni: revisa la presentació registrada i el seu justificant.'
+      export_archive_generic: S'ha produït un error en crear l'arxiu d'exportació.
+      export_archive_revision_state: 'La revisió de càlcul %{calculation_revision_id}
+        és en estat %{state} i no es pot incloure en un arxiu d''exportació; estats
+        admesos: %{eligible_states}.'
       export_cross_bucket_refused: La revisió indicada pertany a un bucket diferent
         del bucket del perfil actiu. Canvia de perfil abans d'exportar.
       export_draft_approval_failed: No s'ha pogut aprovar l'esborrany per a la revisió
@@ -3362,10 +3403,10 @@ application:
         al pagador, així que el registre de comunicació no es pot fer servir. És un
         defecte del registre: res del que facis no el repara.'
       m145_delivery_blocked_by_validation: El registre de comunicació del model 145
-        té %{issue_count} incidència(es) de validació, així que no es pot marcar com
+        té incidències de validació (%{issue_count}), així que no es pot marcar com
         a lliurat al pagador. Indica de nou el registre amb els valors corregits.
       m145_export_blocked_by_validation: El registre de comunicació del model 145
-        té %{issue_count} incidència(es) de validació, així que no es pot exportar.
+        té incidències de validació (%{issue_count}), així que no es pot exportar.
         Indica de nou el registre amb els valors corregits.
       m145_export_layout_format_unsupported: 'El disseny d''exportació %{export_layout_id}
         declarat per al model 145 fa servir el format %{format}, que l''exportació
@@ -3392,9 +3433,9 @@ application:
         model 145 es va desar amb una revisió del registre que ja no es pot confirmar
         com a vigent, així que no es pot fer servir. Indica de nou el registre amb
         el registre vigent.
-      m145_record_undeclared_casillas: El registre de comunicació anomena %{unknown_casilla_count}
-        casella(es) que la revisió del model 145 no declara. Indica de nou el registre
-        només amb caselles declarades.
+      m145_record_undeclared_casillas: El registre de comunicació anomena caselles
+        que la revisió del model 145 no declara (%{unknown_casilla_count}). Indica
+        de nou el registre només amb caselles declarades.
       m200_accounting_result_required: El Model 200 necessita el resultat comptable
         de l'exercici abans de calcular-se a partir del llibre.
       m200_page_002_none_refused_for_form: 'Model %{modelo} %{filing_year}, pàgina
@@ -3484,10 +3525,10 @@ application:
         al teu perfil.'
       m840_fact_units: 'Model %{modelo}: la dada del perfil %{profile_path} s''imprimeix
         com un nombre enter de com a màxim %{digits} dígits; corregeix-la al teu perfil.'
-      novel_source_kind_rejected: 'Tipus d''origen de càlcul no reconegut(s) %{novel_source_kinds}
-        a la versió %{revision_id}: les definicions del model declaren un origen de
-        valor que cap resolutor de càlcul gestiona. Afegeix un resolutor o marca''l
-        com a ajornat abans de calcular.'
+      novel_source_kind_rejected: 'Orígens de càlcul no reconeguts a la versió %{revision_id}:
+        %{novel_source_kinds}. Les definicions del model declaren un origen de valor
+        que cap resolutor de càlcul gestiona. Afegeix un resolutor o marca''l com
+        a ajornat abans de calcular.'
       previous_filing_unobserved: 'Encara no es pot calcular el Model %{modelo} %{period}
         %{filing_year}: la declaració del Model %{source_modelo} de %{source_filing_year}
         (%{source_period}) que tens desada no mostra les caselles %{source_boxes},
@@ -3583,6 +3624,8 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuració del perfil està
         incompleta; acaba l''assistent de configuració abans de treballar amb models.
         Camps pendents: %{profile_requirements}.'
+      profile_signing_key_generic: S'ha produït un error amb la clau de signatura
+        del teu perfil.
       readiness_registry_revision_mismatch: Les definicions del model %{modelo}, exercici
         %{filing_year}, període %{period} apliquen la revisió %{resolved_revision}
         i no la revisió demanada %{revision}, així que aquesta feina encara no és
@@ -3593,18 +3636,6 @@ application:
       readiness_registry_snapshot_unresolved_reason: 'No s''han pogut resoldre les
         definicions del model %{modelo}, exercici %{filing_year}, període %{period},
         així que aquesta feina encara no és a punt: %{reason}'
-      recipient_decryption_failed: No s'ha pogut desxifrar el paquet xifrat per al
-        destinatari; la clau no coincideix o el paquet ha estat manipulat.
-      recipient_encryption_invalid_key: La clau pública del destinatari no és una
-        clau pública X25519 vàlida.
-      recipient_registry_already_exists: El destinatari %{recipient_id} ja està registrat.
-      recipient_registry_generic: S'ha produït un error en la llista d'empremtes digitals
-        de destinataris.
-      recipient_registry_invalid_public_key: La clau pública proporcionada no és una
-        clau X25519 vàlida de 32 bytes (s'han rebut %{length} bytes).
-      recipient_registry_load_failed: No s'ha pogut carregar la llista d'empremtes
-        digitals de destinataris.
-      recipient_registry_not_found: No hi ha cap destinatari registrat amb l'id %{recipient_id}.
       reconcile_declaration_unsupported: La reconciliació per casella des de PDF de
         declaració encara no està habilitada per a aquest model; reconcilia un justificant
         descarregat amb aeat app modelo reconcile import, o espera que aquest model
@@ -3641,21 +3672,6 @@ application:
         una.'
       registry_revision_unreadable: El registre no pot llegir la revisió %{revision_id}
         del Modelo %{modelo}. Comprova el número de model i la revisió.
-      review_package_envelope_file_unreadable: El fitxer no és un sobre xifrat llegible
-        d'un paquet de revisió. Comprova que has indicat el fitxer de sobre que es
-        va generar en xifrar el paquet.
-      review_package_generic: S'ha produït un error en construir el paquet de revisió.
-      review_package_integrity: 'El paquet de revisió %{package_path} no ha superat
-        la comprovació de la suma de verificació: %{detail}.'
-      review_package_receipt_file_unreadable: El fitxer no és un rebut contrasignat
-        llegible d'un paquet de revisió. Comprova que has indicat el fitxer de rebut
-        que es va retornar per al paquet.
-      review_package_revision_state: 'La revisió de càlcul %{calculation_revision_id}
-        és en estat %{state} i no es pot empaquetar per a revisió; estats admesos:
-        %{eligible_states}.'
-      review_package_signature_file_unreadable: El fitxer no és un sobre de signatura
-        llegible d'un paquet de revisió. Comprova que has indicat el fitxer de signatura
-        que es va generar en signar el paquet.
       revision_pick_explicit_id_required: La selecció explícita de revisió requereix
         calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id només és
@@ -3740,6 +3756,28 @@ application:
         sigui oberta.'
       workflow_input_mismatch: La sol·licitud d'entrada del flux de treball no coincideix
         amb la revisió de càlcul.
+    export_archive_summary:
+      casilla_line: 'Casella {number} · {label}: {value}'
+      casillas_heading: Caselles de la declaració
+      casillas_none: Aquest càlcul no va registrar cap valor.
+      evidence_heading: Moviments en què es basa, per data
+      evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
+      file_name: 00 Resum.txt
+      files_filing: '«{file}»: el fitxer de la declaració en el disseny oficial de
+        l''AEAT. Cadrumo no el presenta; presentar-lo és decisió teva.'
+      files_heading: Contingut
+      filing_file_name: '{modelo} - {period} - fitxer per a l''AEAT'
+      invoices_heading: Factures en què es basa, per data
+      invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
+      manual_heading: Dades introduïdes a mà
+      manual_line: 'Casella {number}: {value}'
+      manual_line_note: 'Casella {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Període: {period}'
+      prepared: Preparat el {date} a les {time}
+      state: 'Estat: {state}'
+      taxpayer: 'Contribuent: {name} ({tax_id})'
+      title: Arxiu d'exportació · {modelo}
     export_disclosure:
       lead: Aquest càlcul indica límits i l'exportació els porta tal qual. Llegeix-los
         abans de refiar-te'n.
@@ -3894,9 +3932,9 @@ application:
         IVA, però els teus registres no en guarden el document. Obre la factura i
         adjunta'n el PDF o la factura electrònica.
       iva_compensation_annual_source_evidence_failure: El model 390 necessita les
-        dades dels teus models 303 de l'any, i encara hi ha %{source_issue_count}
-        incidència(es) pendent(s) amb aquestes dades, així que aquesta declaració
-        no es pot completar.
+        dades dels teus models 303 de l'any, i encara hi ha incidències pendents amb
+        aquestes dades (%{source_issue_count}), així que aquesta declaració no es
+        pot completar.
       iva_cuota_disagrees_with_rate: L'entrada d'IVA amb data %{transaction_date}
         registra una quota de %{recorded_cuota} EUR, però la seva base de %{base_amount}
         EUR al tipus del %{iva_rate_percent} % dona %{expected_cuota} EUR. Corregeix
@@ -3953,10 +3991,9 @@ application:
         la part que hi cap fins al mínim i deixa la resta pendent per als exercicis
         següents.
       m193_settled_row_amount_authority_unresolved: El model 193 de %{filing_year}
-        inclou %{settled_prior_accrual_rows} pagament(s) de rendiments meritats en
-        un exercici anterior. Les normes oficials no indiquen com declarar-ne la base
-        i la retenció, així que encara no pots registrar aquesta declaració com a
-        presentada ni exportar-la.
+        inclou pagaments de rendiments meritats en un exercici anterior (%{settled_prior_accrual_rows}).
+        Les normes oficials no indiquen com declarar-ne la base i la retenció, així
+        que encara no pots registrar aquesta declaració com a presentada ni exportar-la.
       m200_incn_periodo_anterior_disagrees: 'L''import net de la xifra de negocis
         del període impositiu anterior decideix el tipus de gravamen, però el Model
         %{modelo} %{source_filing_year} desat d''aquell període declara %{held_turnover}
@@ -3975,10 +4012,10 @@ application:
         %{filing_year}, el total intracomunitari del model 303 (%{m303_total} EUR)
         i el total del model 349 (%{m349_total} EUR) difereixen en %{gap} EUR.
       m390_prorrata_apartado_unrendered: 'El model 390 de %{filing_year}: el teu registre
-        de prorrata s''aplica a aquest exercici (%{registered_activity_rows} fila(es)
-        d''activitat), però l''edició del formulari encara no inclou l''apartat de
-        prorrates (apartat 12), de manera que s''exportaria amb aquest apartat en
-        blanc. Encara no pots verificar-lo ni exportar-lo.'
+        de prorrata s''aplica a aquest exercici (files d''activitat: %{registered_activity_rows}),
+        però l''edició del formulari encara no inclou l''apartat de prorrates (apartat
+        12), de manera que s''exportaria amb aquest apartat en blanc. Encara no pots
+        verificar-lo ni exportar-lo.'
       madrid_nacimiento_adopcion_eligibility_advisory: La casella [%{casilla_id}],
         amb un recompte ponderat de %{weighted_count}, et pot donar dret a la deducció
         de la Comunitat de Madrid per naixement o adopció.
@@ -4137,13 +4174,13 @@ application:
       transaction_evidence_missing_output: Una factura emesa amb IVA repercutit no
         té justificant. Adjunta'l a l'apunt dels teus registres.
       undetermined_mixed_use_contributor: El càlcul desat del model %{modelo} de %{filing_year},
-        període %{period}, va comptar %{rows} despesa(es) d'ús mixt sense categoria
-        de despesa per la part indicada. Si calcules ara, quedaran retingudes fins
+        període %{period}, va comptar despeses d'ús mixt sense categoria de despesa
+        per la part indicada (%{rows}). Si calcules ara, quedaran retingudes fins
         que els assignis la categoria. Els valors desats no han canviat.
       withholding_count_exceeds_summary_perceptors: El model %{source_modelo} del
-        %{period} de %{filing_year} compta %{declared_perceptors} perceptor(s) a la
-        casella %{casilla_id}, però el model %{modelo} només recull %{summary_perceptors}
-        perceptor(s) diferent(s) en tot l'any. Tota persona comptada en aquesta casella
+        %{period} de %{filing_year} compta més perceptors a la casella %{casilla_id}
+        (%{declared_perceptors}) que perceptors diferents recull el model %{modelo}
+        en tot l'any (%{summary_perceptors}). Tota persona comptada en aquesta casella
         ha de figurar al resum anual. Afegeix els perceptors que falten al detall
         d'aquest model o corregeix el recompte del model %{source_modelo}.
       withholding_count_not_cross_checked: 'No s''ha pogut comparar el model %{modelo}
@@ -4152,12 +4189,12 @@ application:
         Això no vol dir que no paguessis ningú en aquests períodes.'
       withholding_detail_absent_against_ledger_evidence: 'El model %{modelo} de %{filing_year}
         no declara cap percepció per a cap perceptor, però els teus registres recullen
-        rendes sotmeses a retenció pagades aquell any: %{contradicting_invoice_count}
-        factura(es) rebuda(es) amb una retenció que has d''ingressar com a retenidor
-        i %{contradicting_ledger_row_count} pagament(s) en una categoria de retenció
-        d''IRPF. El detall de retencions del model %{source_modelo} és buit, així
-        que res no les declara. Registra-les al detall per perceptor d''aquest model
-        abans de comprovar-lo.'
+        rendes sotmeses a retenció pagades aquell any (factures rebudes amb una retenció
+        que has d''ingressar com a retenidor: %{contradicting_invoice_count}; pagaments
+        en una categoria de retenció d''IRPF: %{contradicting_ledger_row_count}).
+        El detall de retencions del model %{source_modelo} és buit, així que res no
+        les declara. Registra-les al detall per perceptor d''aquest model abans de
+        comprovar-lo.'
       withholding_detail_absent_attested: 'El model %{modelo} de %{filing_year} no
         declara cap percepció per a cap perceptor, i el teu perfil indica que en els
         períodes que vas confirmar no vas pagar cap renda sotmesa a retenció. No cal
@@ -4317,7 +4354,9 @@ application:
           està disponible, així que no té valor.
         m303_tipo_02_cuota_tie: Les files 01 a 03 recullen operacions al 4 % i subministraments
           d'electricitat al 5 % amb quotes iguals, i les instruccions no diuen quin
-          tipus indica la casella 02 en aquest cas, així que la casella 02 queda oberta.
+          tipus indica la casella 02 en aquest cas. Indica tu mateix aquest tipus,
+          4 o 5, a la dada del tipus de la casella 02 amb quotes iguals. Fins aleshores
+          la casella 02 queda oberta i no es pot verificar la declaració.
         other: Aquesta casella no s'ha pogut calcular, així que no té valor. Mai es
           mostra com a zero.
         unresolved_operand: Aquesta casella suma o llegeix una xifra que encara no
@@ -4409,34 +4448,6 @@ application:
         row_attestation: La teva indicació del saldo pendent d'una fila
         value_attestation: La xifra que vas indicar per a una declaració anterior
           que l'aplicació no té
-    review_package_summary:
-      casilla_line: 'Casella {number} · {label}: {value}'
-      casillas_heading: Caselles de la declaració
-      casillas_none: Aquest càlcul no va registrar cap valor.
-      direction_incoming: Cobrament
-      direction_internal_transfer: Traspàs entre els teus comptes
-      direction_outgoing: Pagament
-      evidence_heading: Moviments en què es basa, per data
-      evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
-      file_name: 00 Resum.txt
-      files_draft: '«{file}»: el fitxer de la declaració en el disseny oficial de
-        l''AEAT. Cadrumo no el presenta; presentar-lo és decisió teva.'
-      files_heading: Fitxers del paquet
-      files_machine: Els fitxers .json permeten a Cadrumo comprovar que el paquet
-        ha arribat sense canvis; no cal que els obris.
-      invoice: Factura {number}
-      invoice_missing: factura vinculada que ja no és al teu catàleg
-      invoices_heading: Factures en què es basa, per data
-      invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
-      manual_heading: Dades introduïdes a mà
-      manual_line: 'Casella {number}: {value}'
-      manual_line_note: 'Casella {number}: {value} · {note}'
-      notes: 'Notes: {notes}'
-      period: 'Període: {period}'
-      prepared: Preparat el {date} a les {time}
-      state: 'Estat: {state}'
-      taxpayer: 'Contribuent: {name} ({tax_id})'
-      title: Paquet de revisió · {modelo}
     taxation_comparison_words:
       below_materiality: Els dos resultats difereixen en {difference}, menys de {threshold},
         així que tant se val quina de les dues modalitats triïs.
@@ -4943,6 +4954,10 @@ application:
           d’origen
         communication_guide: Canvia les dades a %{inputs_tab}. Modelo mostra la comunicació;
           no calcula retencions.
+        layout_note_generated: Aquest full mostra les caselles del model en l'ordre
+          del formulari oficial, sense reproduir-ne l'aspecte imprès. És un document
+          de treball; no serveix per presentar la declaració.
+        layout_note_reviewed: Document de treball; no serveix per presentar la declaració.
         reported_data_caption: Dades declarades · edita les entrades als fulls d’origen
       human:
         constraint:
@@ -5022,7 +5037,7 @@ application:
           aeat_confirmation_descartada: Descartada abans de la confirmació de l’AEAT
           aeat_confirmation_discrepante: Discrepància amb l’evidència de l’AEAT
           aeat_confirmation_pendiente: 'Pendent: sense acceptació observada de l’AEAT'
-          amount: Import (visualització numèrica)
+          amount: Import
           attribution_notice: Només l'atribució capturada connecta les fonts amb els
             resultats desats. La proximitat entre files no acredita una contribució.
           availability: Selecció i disponibilitat d'evidència
@@ -5053,7 +5068,7 @@ application:
           direction: Sentit del moviment registrat
           document: Document
           documents: Documents adjunts
-          eur_value: Valor en EUR (visualització numèrica)
+          eur_value: Import en euros
           evidence: Índex d'evidències
           evidence_count: Nombre d'evidències inventariades
           evidence_excluded: Exclosa de la selecció de fitxers
@@ -5061,10 +5076,6 @@ application:
           evidence_missing: Fitxer històric absent
           evidence_scope: Abast de les evidències
           evidence_unavailable: Fitxer històric no disponible
-          exact_decimal_notice: Les cel·les numèriques són valors de visualització.
-            El text decimal exacte conserva el valor desat i la seva escala; aquí
-            no s'arrodoneix ni es recalcula.
-          exact_value: Valor decimal exacte (text)
           exported_at: Data d'exportació
           external_notes_notice: Escriu aquí les teves troballes i escenaris. Cadrumo
             no importa mai els teus canvis. Les dades locals desades es mantenen a
@@ -5094,7 +5105,7 @@ application:
             seleccionats requereixen un paquet separat. Els fitxers històrics absents
             continuen absents.
           irpf_category: Categoria d'IRPF registrada
-          iva_amount: Quota d'IVA (visualització numèrica)
+          iva_amount: Quota d'IVA
           iva_category: Categoria d'IVA registrada
           iva_rate: Tipus d'IVA registrat
           ledger: Llibre capturat
@@ -5116,12 +5127,11 @@ application:
           not_captured_notice: No capturat vol dir que la instantània seleccionada
             no té un valor per a aquesta dada. No vol dir zero ni no aplicable.
           not_ledger_source: La font no és una fila del llibre
-          numeric_notice: Visualització numèrica
           overview: Resum de la revisió
           overview_hint: La pestanya Guía resumeix aquesta revisió.
           period: Any i període
           recargo_amount: Quota de recàrrec d'equivalència
-          reference: Referència de dades desades / coordenada de cel·la
+          reference: Casella, moviment o document
           result_count: Nombre de resultats desats
           results: Resultats desats
           review: Les teves notes de revisió
@@ -5133,7 +5143,6 @@ application:
           scenario: El teu escenari
           scope: Abast de la selecció
           size_kb: Mida (KB)
-          source_kind: Tipus de font
           source_kind_adjustment: Ajust
           source_kind_invoice: Factura
           source_kind_ledger_row: Fila del llibre
@@ -5143,9 +5152,8 @@ application:
           status_incomplete: Incomplet
           status_provisional: Provisional
           status_verified: Dades locals verificades
-          taxable_base: Base imposable (visualització numèrica)
+          taxable_base: Base imposable
           unattributed: Sense atribució de càlcul capturada
-          value: Valor desat / visualització numèrica
           value_date: Data valor
           'yes': Sí
       translator:
@@ -5357,8 +5365,11 @@ application:
     next_step:
       correct_profile_field: Corregeix %{field}
     notices:
-      censo_divergences_open: '{count} dada/es del perfil o del certificat encara
-        difereixen del Certificat de Situació Censal i resten sense resoldre: {axes}.'
+      censo_divergences_open:
+        one: '{count} dada del perfil o del certificat encara difereix del Certificat
+          de Situació Censal i resta sense resoldre: {axes}.'
+        other: '{count} dades del perfil o del certificat encara difereixen del Certificat
+          de Situació Censal i resten sense resoldre: {axes}.'
       entity_type_unstated: Indica la dada «{field}» per veure els apartats que et
         corresponen. Fins aleshores no es mostren els apartats propis d'un sol tipus
         de contribuent.

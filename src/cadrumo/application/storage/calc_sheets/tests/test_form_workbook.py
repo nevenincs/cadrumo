@@ -25,6 +25,8 @@ from cadrumo.domain.calculations.registry.schema_form_layouts import (
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....core.external_constants import OutputLanguage
+from .....core.i18n.render import tr
 from ..engine import build_export_plan
 from ..errors import CalcSheetsEngineError
 from ..export_tables import export_identity_stamps
@@ -148,7 +150,9 @@ def test_blank_inputs_remain_live_without_becoming_zero(form_source):
     assert [c for c in rendered.value_cells if c.role in ("operator_input", "parameter_value")] == [
         c for c in plan.value_cells if c.role in ("operator_input", "parameter_value")
     ]
-    assert any("pendiente de revisión" in str(c.value) for c in rendered.value_cells)
+    generated_note = tr("application.storage.calc_sheets.form.layout_note_generated", locale="es")
+    assert generated_note in [c.value for c in rendered.value_cells]
+    assert not any("registro" in str(c.value) for c in rendered.value_cells if c.address.tab is TabName.FORM)
 
 
 def _with_transport_control(snapshot):
@@ -598,6 +602,7 @@ def test_real_saved_review_is_refused_without_recalculation(form_source):
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
     assert not baseline.formula_cells
     original_values = baseline.value_cells

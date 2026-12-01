@@ -125,6 +125,7 @@ from .workspace_fixtures import (
     ledger_context,
     ledger_evidence_action,
     ledger_focused_context,
+    ledger_period_options,
     ledger_projection,
     ledger_reconciled_projection,
     ledger_review_action,
@@ -373,6 +374,7 @@ def _reconciliation(gate: Gate, _tmp_path: Path) -> _Flow:
         context,
         ledger_reconciled_projection(),
         LedgerWorkspaceInjection(
+            link_options_door=ledger_period_options(),
             review_action=ledger_review_action(),
             link_action=link_action(),
             link_submitter=door,

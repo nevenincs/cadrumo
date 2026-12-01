@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import cast
 
 import pytest
-from textual.widgets import Button, DataTable, Input
+from textual.widgets import Button, DataTable, Input, Select
 
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...tests.settling import settle
 from ..categorisation_counterparties import LedgerCounterpartiesScreen
 from ..categorisation_diagnostics import LedgerDiagnosticsScreen
 from ..categorisation_ratios import LedgerRatiosScreen
-from .categorisation_fixtures import CATEGORISATION_REFUSAL_KEY, MemoryDoor
+from .categorisation_fixtures import CATEGORISATION_PROFILE_ID, CATEGORISATION_REFUSAL_KEY, MemoryDoor
 from .categorisation_memory_doors import MemoryCategorisationProfile, categorisation_controller
 from .categorisation_pilot import keys, press, review_and_confirm, text, type_into
 from .categorisation_register_fixtures import (
@@ -24,6 +26,7 @@ from .categorisation_register_fixtures import (
     ratio_label,
     ratio_notes,
 )
+from .served_period_fixtures import served_entry_options
 from .workspace_fixtures import WorkspaceHostApp
 
 _YEAR = filing_year_envelope().horizon
@@ -118,7 +121,9 @@ async def test_usage_ratios_set_list_and_unset_round_trip() -> None:
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            year = int(screen.query_one("#categorisation-ratios-year", Input).value)
+            year = cast("Select[str]", screen.query_one("#categorisation-ratios-year", Select)).value
+            # The served current year is chosen and read first; no year is typed.
+            assert year == str(served_entry_options(CATEGORISATION_PROFILE_ID, None, OutputLanguage("en")).periods.year)
             assert keys(screen, "#categorisation-ratios-overrides") == []
             assert keys(screen, "#categorisation-ratios-eligible") == list(SYNTHETIC_RATIO_CATEGORIES)
             assert text(screen, "#categorisation-outcome") == tr(
@@ -171,7 +176,9 @@ async def test_ratios_refuse_an_out_of_range_ratio_and_say_a_census_mismatch() -
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            year = int(screen.query_one("#categorisation-ratios-year", Input).value)
+            year = cast("Select[str]", screen.query_one("#categorisation-ratios-year", Select)).value
+            # The served current year is chosen and read first; no year is typed.
+            assert year == str(served_entry_options(CATEGORISATION_PROFILE_ID, None, OutputLanguage("en")).periods.year)
             assert text(screen, "#categorisation-outcome") == tr(
                 "tui.ledger.categorisation.ratios.censo_mismatch", year=year
             )
@@ -180,9 +187,9 @@ async def test_ratios_refuse_an_out_of_range_ratio_and_say_a_census_mismatch() -
             await press(pilot, screen, "categorisation-ratios-set")
             assert screen.staged is None
             assert text(screen, "#ledger-refusal")
-            type_into(screen, "#categorisation-ratios-year", "20x6")
+            cast("Select[str]", screen.query_one("#categorisation-ratios-year", Select)).clear()
             await press(pilot, screen, "categorisation-ratios-read")
-            assert text(screen, "#ledger-refusal") == tr("tui.ledger.categorisation.ratios.year_invalid")
+            assert text(screen, "#ledger-refusal") == tr("desktop.ledger.period.choose_year")
 
 
 @pytest.mark.asyncio
@@ -220,17 +227,14 @@ async def test_diagnostics_read_the_report_for_the_typed_range() -> None:
             request = door.requests[-1]
             assert str(request.since) == _SINCE
             assert str(request.until) == _UNTIL
-            assert text(screen, "#categorisation-diagnostics-totals").startswith(
-                tr(
-                    "tui.ledger.categorisation.diagnostics.usage_totals",
-                    calls=42,
-                    cache_hits=10,
-                    input_tokens=12000,
-                    output_tokens=3000,
-                    cost="-",
-                    unpriced=42,
-                )
-            )
+            # The synthetic report's figures, written out by hand in English marks.
+            assert text(screen, "#categorisation-diagnostics-totals").splitlines()[:5] == [
+                "Calls: 42",
+                "Answered from the cache: 10",
+                "Text pieces read: 12,000 · written: 3,000",
+                "Estimated cost: not known",
+                "Calls without a price: 42",
+            ]
 
             type_into(screen, "#categorisation-diagnostics-since", _IMPOSSIBLE_DAY)
             await press(pilot, screen, "categorisation-diagnostics-read")

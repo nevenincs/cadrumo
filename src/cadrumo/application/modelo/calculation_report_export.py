@@ -72,7 +72,9 @@ from .calculation_report_document import (
     require_calculation_summary_pdf_available,
     serialize_calculation_report,
 )
+from .calculation_report_form import report_form_reading
 from .calculation_report_provenance_key import derive_calculation_report_provenance_key
+from .calculation_report_sources import calculation_report_sources
 from .credit_resolution import applied_credit_resolutions, load_credit_resolutions
 from .export import load_exportable_revision_target
 from .export_contracts import ModeloExportNoActiveBucketError
@@ -157,9 +159,9 @@ class ModeloCalculationReportResult(BaseModel):
     row_count: NonNegativeInt
     software_identity_grade: AeatSoftwareIdentityGrade | None
     local_calculation_notice: str = Field(min_length=1)
-    #: Fingerprint of the profile key the document is certified with -- the value
-    #: a recipient compares out of band before trusting its signature. ``None``
-    #: for a format that carries no signature.
+    #: Fingerprint of the profile key the document is certified with, for a
+    #: recipient's ``report-verify --trusted-key``; never printed in the
+    #: document. ``None`` for a format that carries no signature.
     signing_key_fingerprint: ContentDigest | None = None
 
 
@@ -312,6 +314,12 @@ def build_modelo_calculation_report_for_revision(
     return build_modelo_calculation_report(
         revision=revision,
         work_unit=work_unit,
+        form=report_form_reading(
+            snapshot,
+            operation.form_layout(str(work_unit.modelo), snapshot.revision.id),
+            language=report_language,
+            ejercicio=work_unit.period.filing_year,
+        ),
         review_casillas=build_modelo_work_review_casillas(
             snapshot=snapshot,
             revision=revision,
@@ -334,6 +342,9 @@ def build_modelo_calculation_report_for_revision(
         ),
         report_language=report_language,
         exported_at=exported_at,
+        sources=calculation_report_sources(
+            revision, invoices=export_ports.invoices.load().invoices, language=report_language
+        ),
         credit_resolutions=applied_report_resolutions(revision, work_unit, export_ports=export_ports),
     )
 

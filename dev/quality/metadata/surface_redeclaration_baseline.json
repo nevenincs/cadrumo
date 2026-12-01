@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "counts": {
-    "wire-type": 287,
+    "wire-type": 274,
     "tui-date-decision": 0,
     "tui-precedence": 0,
     "duplicated-helper": 3
@@ -143,9 +143,7 @@
       "wire-type:native/desktop/frontend/src/ipc/terminalFrames.ts:TerminalWriteLimit",
       "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncArea",
       "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncAreaId",
-      "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncBringArea",
       "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncCountKind",
-      "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncOutcome",
       "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncPort",
       "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncStart",
       "wire-type:native/desktop/frontend/src/shell/aeatSync.ts:AeatSyncState",
@@ -156,7 +154,6 @@
       "wire-type:native/desktop/frontend/src/shell/aeatSyncPrepare.ts:AeatSyncPreparePort",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncPrepare.ts:AeatSyncPrepared",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncFailedPart",
-      "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncReason",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncResult",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncResults",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncResultsPort",

@@ -3,13 +3,12 @@
 One evidence bundle is sealed through the production evidence service into
 the profile's encrypted store, bound to a real work unit. The operations
 supply no record loader, so every referenced record is unreachable: a check
-reports the bundle INCOMPLETE and an export needs ``force_incomplete``.
+reports the bundle INCOMPLETE.
 """
 
 from __future__ import annotations
 
 import hashlib
-from zipfile import ZipFile
 
 from ...application.evidence.models import (
     BundleVerificationState,
@@ -18,13 +17,10 @@ from ...application.evidence.models import (
 )
 from ...application.evidence.service import EvidenceBundleService
 from ...application.modelo.audit_operation import (
-    MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
     MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID,
     MODELO_AUDIT_READ_OPERATION_DEFINITION_ID,
     ModeloAuditCheckFindingSnapshot,
     ModeloAuditCheckReportSnapshot,
-    ModeloAuditExportProjection,
-    ModeloAuditExportRequest,
     ModeloAuditQueryBundle,
     ModeloAuditQueryProjection,
     ModeloAuditQueryRecord,
@@ -38,7 +34,6 @@ from . import modelo_operation_test_support
 from .conformance_family_contract import (
     ConformanceFamily,
     ConformanceFamilyContext,
-    ConformanceOutcome,
     ConformancePreparation,
     RegisteredExecutorConformanceCase,
 )
@@ -134,42 +129,12 @@ def _prepare_query(context: ConformanceFamilyContext) -> ConformancePreparation:
     )
 
 
-def _prepare_export(context: ConformanceFamilyContext) -> ConformancePreparation:
-    bundle = _seed_bundle(context)
-    output = context.input_root / "audit-export.zip"
-
-    def verify(_outcome: ConformanceOutcome) -> None:
-        # Unreachable records are skipped and manifest.json is written last.
-        with ZipFile(output) as archive:
-            assert archive.namelist() == ["manifest.json"]
-            manifest = archive.read("manifest.json")
-        assert EvidenceBundle.model_validate_json(manifest) == bundle
-
-    return ConformancePreparation(
-        subject_ref=profile_operation_subject(str(context.profile_id)),
-        request=ModeloAuditExportRequest(
-            profile_id=context.profile_id, bundle_id=bundle.bundle_id, output=output, force_incomplete=True
-        ),
-        # The receipt reports the stored manifest's state, not the check's.
-        expected_result=ModeloAuditExportProjection(
-            profile_id=context.profile_id,
-            bundle_id=bundle.bundle_id,
-            output=str(output),
-            verification_state=BundleVerificationState.PENDING,
-            records=1,
-        ),
-        verify=verify,
-    )
-
-
 def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
     definition_id = context.definition.definition_id
     if definition_id == MODELO_AUDIT_READ_OPERATION_DEFINITION_ID:
         return _prepare_read(context)
     if definition_id == MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID:
         return _prepare_query(context)
-    if definition_id == MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID:
-        return _prepare_export(context)
     raise AssertionError(f"no Modelo audit conformance scenario for {definition_id}")
 
 
@@ -186,12 +151,6 @@ MODELO_AUDIT_CONFORMANCE_FAMILY = ConformanceFamily(
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.NONE,
             (MODELO_AUDIT_QUERY_OPERATION_DEFINITION_ID,),
-        ),
-        RegisteredExecutorConformanceCase(
-            MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,
-            OperationTerminalCondition.SUCCEEDED,
-            OperationEffect.UPDATED,
-            (MODELO_AUDIT_EXPORT_OPERATION_DEFINITION_ID,),
         ),
     ),
     prepare=_prepare,

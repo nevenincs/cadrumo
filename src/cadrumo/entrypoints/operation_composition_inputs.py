@@ -29,7 +29,6 @@ if TYPE_CHECKING:
     from ..adapters.persistence.profile.verify_observations import VerifyObservationRepository
     from ..application.auth.operation_definitions import AuthOperationPorts, ProfileRotationFinalizer
     from ..application.auth.operator_scope_ports import OperatorScopePorts
-    from ..application.bucket_event_repository import BucketEventHistoryRepositoryFactory
     from ..application.connectivity_probe import ConnectivityProbePort
     from ..application.invoices.catalogue_creation_ports import CatalogueCreationPortsFactory
     from ..application.invoices.catalogue_lifecycle_ports import CatalogueLifecyclePortsFactory
@@ -62,7 +61,6 @@ if TYPE_CHECKING:
     from ..application.modelo.operation_shared import ModeloWorkVerifyProfileResolver
     from ..application.modelo.participation_index_rebuild_ports import ParticipationIndexRebuildPortsFactory
     from ..application.modelo.query_read_contracts import ModeloQueryReadPortsFactory
-    from ..application.modelo.review_package_recipient_registry_ports import RecipientFingerprintRegistryPortsFactory
     from ..application.modelo.verification_repository_ports import VerificationRepositoryBundleFactory
     from ..application.modelo.work_lifecycle_ports import ActiveWorkLifecyclePortsFactory
     from ..application.modelo.workbench_read import ModeloWorkbenchReadPorts, ModeloWorkbenchReadPortsFactory
@@ -283,8 +281,6 @@ class OperationCompositionInputs:
     google_export_definition: OperationDefinition | None = None
     evidence_followup_ports: LedgerEvidenceFollowupOperationPorts | None = None
     modelo_query_read_ports_factory: ModeloQueryReadPortsFactory | None = None
-    recipient_registry_ports_factory: RecipientFingerprintRegistryPortsFactory | None = None
-    recipient_event_repository_factory: BucketEventHistoryRepositoryFactory | None = None
     modelo_export_ports_factory: ModeloExportPortsFactory | None = None
     calculation_action_ports_factory: CalculationActionPortsFactory | None = None
     attachment_store_factory: Callable[[str], AttachmentStoreProtocol] | None = None
@@ -424,20 +420,6 @@ class OperationCompositionInputs:
         from ..application.modelo.operation_shared import resolve_active_workflow_profile
 
         return supplied(self.modelo_profile_resolver, resolve_active_workflow_profile)
-
-    def recipient_registry(self) -> RecipientFingerprintRegistryPortsFactory:
-        """The injected recipient fingerprint registry ports factory or the profile adapter."""
-        from ..adapters.persistence.profile.review_package_recipient_registry import (
-            build_recipient_fingerprint_registry_ports,
-        )
-
-        return supplied(self.recipient_registry_ports_factory, build_recipient_fingerprint_registry_ports)
-
-    def recipient_events(self) -> BucketEventHistoryRepositoryFactory:
-        """The injected bucket event repository factory or the profile adapter."""
-        from ..adapters.persistence.profile.buckets import build_bucket_event_history_repository
-
-        return supplied(self.recipient_event_repository_factory, build_bucket_event_history_repository)
 
     def ledger_actions(self) -> LedgerActionPortsFactory:
         """The injected ledger action ports factory or the production composition."""

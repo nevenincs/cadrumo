@@ -9,8 +9,13 @@ internal identifier: no profile, movement, invoice, attachment or evidence id,
 and nothing about which command or actor stored a row.
 
 A token the catalogue has no word for is written as the token itself, never as
-a guess, so an unworded value stays visible rather than blank. A movement that
-states no counterparty, and whose invoice names none, says so in words.
+a guess, so an unworded value stays visible rather than blank. A value the
+movement does not state, such as a counterparty its invoice does not name
+either, is a blank cell, as every missing value is.
+
+The EUR value column appears only when some movement is in another currency;
+it then holds every row's figure in euros, a euro movement's own amount
+included, so the column sums.
 
 A workbook takes figures as numbers and dates as dates, so a spreadsheet sums
 and sorts them; the workbook's spreadsheet shows them in its own language.
@@ -24,14 +29,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Final
 
-from ...core.external_constants import OutputLanguage
+from ...core.external_constants import DEFAULT_CURRENCY, OutputLanguage
 from ...core.i18n.render import lookup_translation, tr
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.enums import takes_business_share
 from ...domain.transactions.models import Transaction
 from ..export.tabular import TabularCell
 from ..modelo.edit_value_grammar import ModeloEditRatioUnit
-from ..modelo.value_presentation import date_words, format_casilla_value, group_decimal_text
+from ..modelo.value_presentation import date_words, format_casilla_value, money_figure
 
 #: Each column and the catalogue key of its heading, in file order. The
 #: headings are the grid's own column and field names, so the file and the
@@ -43,6 +48,7 @@ _COLUMNS: Final[tuple[tuple[str, str], ...]] = (
     ("counterparty", "desktop.ledger.column.counterparty"),
     ("tax_id", "desktop.ledger.export.tsv.tax_id"),
     ("counterparty_country", "desktop.ledger.field.counterparty_country"),
+    ("source_jurisdiction", "desktop.ledger.inspector.source_jurisdiction"),
     ("direction", "desktop.ledger.column.direction"),
     ("amount", "desktop.ledger.column.amount"),
     ("currency", "desktop.ledger.export.tsv.currency"),
@@ -63,10 +69,10 @@ _COLUMNS: Final[tuple[tuple[str, str], ...]] = (
 #: Only an export that takes archived, set-aside or split movements says each
 #: row's state; otherwise every row is active and the column says nothing.
 _LIFECYCLE_COLUMN: Final[str] = "lifecycle"
+#: Only an export with a movement in another currency has a figure to convert.
+_EUR_COLUMN: Final[str] = "eur"
 _MIXED_SHARE_LOCALE_KEY: Final[str] = "desktop.ledger.classification.mixed_share"
-_ABSENT_LOCALE_KEY: Final[str] = "application.ledger.export.absent"
 _SHEET_LOCALE_KEY: Final[str] = "desktop.ledger.section.movements"
-_MONEY_PLACES: Final[int] = 2
 
 
 def readable_export_table(
@@ -84,7 +90,12 @@ def readable_export_table(
     as numbers and dates as dates, for a workbook; otherwise both are written
     in ``language``.
     """
-    columns = tuple((column, key) for column, key in _COLUMNS if include_inactive or column != _LIFECYCLE_COLUMN)
+    converts = any(transaction.raw.currency != DEFAULT_CURRENCY for transaction in transactions)
+    columns = tuple(
+        (column, key)
+        for column, key in _COLUMNS
+        if (include_inactive or column != _LIFECYCLE_COLUMN) and (converts or column != _EUR_COLUMN)
+    )
     headings = tuple(tr(key, locale=language.value) for _, key in columns)
     rows = tuple(
         {heading: cells[column] for (column, _), heading in zip(columns, headings, strict=True)}
@@ -110,7 +121,7 @@ def _cells(
     def money(value: Decimal | None) -> TabularCell:
         if typed and value is not None:
             return value
-        return _money(value, language)
+        return "" if value is None else money_figure(value, language)
 
     def day(value: date | None) -> TabularCell:
         if value is None:
@@ -120,13 +131,14 @@ def _cells(
     return {
         "date": day(raw.value_date or raw.booked_date),
         "description": raw.description,
-        "counterparty": counterparty or tr(_ABSENT_LOCALE_KEY, locale=language.value),
+        "counterparty": counterparty,
         "tax_id": (invoice.counterparty_tax_id or "") if invoice is not None else "",
         "counterparty_country": transaction.counterparty_country or "",
+        "source_jurisdiction": transaction.source_jurisdiction or "",
         "direction": _word("desktop.ledger.direction.", transaction.direction.value.lower(), language),
         "amount": money(raw.amount),
         "currency": raw.currency,
-        "eur": money(transaction.value_in_eur),
+        "eur": money(raw.amount if raw.currency == DEFAULT_CURRENCY else transaction.value_in_eur),
         "classification": _classification(transaction, language),
         "category": _word("desktop.ledger.category.", transaction.category_id, language),
         "irpf_category": _word("desktop.ledger.irpf_category.", transaction.irpf_category, language),
@@ -160,16 +172,6 @@ def _classification(transaction: Transaction, language: OutputLanguage) -> str:
     if takes_business_share(classification) and share is not None:
         return tr(_MIXED_SHARE_LOCALE_KEY, locale=language.value, share=_fraction_as_percent(share, language))
     return _word("desktop.ledger.classification.", classification.value.lower(), language)
-
-
-def _money(value: Decimal | None, language: OutputLanguage) -> str:
-    """A figure with at least two places in the language's marks; padding adds no precision and nothing rounds."""
-    if value is None:
-        return ""
-    exponent = value.as_tuple().exponent
-    places = max(-exponent, _MONEY_PLACES) if isinstance(exponent, int) else _MONEY_PLACES
-    text = f"{value:.{places}f}"
-    return group_decimal_text(text, language) or text
 
 
 def _fraction_as_percent(value: Decimal | None, language: OutputLanguage) -> str:

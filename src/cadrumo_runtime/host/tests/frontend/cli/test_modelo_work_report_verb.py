@@ -20,14 +20,13 @@ from click.testing import Result
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.application.modelo.calculation_report import local_calculation_report_notice
-from cadrumo.application.modelo.calculation_report_document import CALCULATION_REPORT_CSV_PREAMBLE_PREFIX
 from cadrumo.core.calculation_report_format import CalculationReportDocumentFormat
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.modelos.repository import upsert_work_unit
-from cadrumo.entrypoints.cli.tests.modelo_review_package_support import seed_exportable_modelo_revision
+from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_envelope_notices, unwrap_schema_envelope
 
 from .cli_runner import invoke_cached_cli
@@ -78,11 +77,15 @@ def _report(work_unit_id: str, output: Path, *extra: str) -> Result:
     )
 
 
-def _table_rows(payload: str) -> tuple[dict[str, str], ...]:
-    table = "\n".join(
-        line for line in payload.splitlines() if not line.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX)
-    )
-    return tuple({str(column): str(cell) for column, cell in row.items()} for row in csv.DictReader(io.StringIO(table)))
+def _table_rows(payload: str) -> tuple[list[str], ...]:
+    """The casilla block's rows, the second blank-line separated block after the facts, header dropped."""
+    blocks: list[list[list[str]]] = [[]]
+    for cells in csv.reader(io.StringIO(payload.removeprefix("\ufeff")), delimiter=";"):
+        if cells:
+            blocks[-1].append(cells)
+        else:
+            blocks.append([])
+    return tuple(blocks[1][1:])
 
 
 def test_the_report_lands_at_the_chosen_path_described_by_its_own_facts(

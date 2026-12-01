@@ -7,7 +7,6 @@ import { formatDecimal, formatPercent } from "../../shared/numbers";
 import {
   rowActionFailure,
   type AeatSyncResultsPort,
-  type FiledRowActionSettled,
 } from "../../shell/aeatSyncResults";
 import type {
   NotificationParseRefusal,
@@ -15,6 +14,7 @@ import type {
   NotificationDocumentViewPublicResultV1 as Stored,
 } from "../../shell/notificationDocumentContract";
 import { useStrings, type Translate } from "../../shell/strings";
+import type { FiledRowActionSettled } from "../../shell/aeatSyncContract";
 
 type DocumentPort = Required<
   Pick<AeatSyncResultsPort, "openDocument" | "captureDocument">

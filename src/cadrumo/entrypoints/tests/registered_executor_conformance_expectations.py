@@ -121,15 +121,6 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
         ),
         *(
             RegisteredExecutorConformanceCase(
-                f"config.collab.recipient.{action}",
-                OperationTerminalCondition.SUCCEEDED,
-                OperationEffect.NONE if action == "list" else OperationEffect.UPDATED,
-                (f"config.collab.recipient.{action}",),
-            )
-            for action in ("add", "list", "remove")
-        ),
-        *(
-            RegisteredExecutorConformanceCase(
                 definition.definition_id,
                 OperationTerminalCondition.REFUSED,
                 OperationEffect.NONE,
@@ -623,10 +614,10 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             expected_refusal_ref="REFUSED_TAXATION_COMPARISON",
         ),
         RegisteredExecutorConformanceCase(
-            "modelo.review_package.build",
+            "modelo.export_archive.build",
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.UPDATED,
-            ("modelo.review_package.build.preconditions",),
+            ("modelo.export_archive.build.preconditions",),
         ),
         RegisteredExecutorConformanceCase(
             "modelo.work.m303_attestation",

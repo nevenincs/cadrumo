@@ -36,6 +36,7 @@ from ...core.iva_deduction_fact import IvaDeductionFactKind
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.codes import (
     IsoCurrencyCode,
+    IsoCurrencyCodeText,
     normalise_iso_3166_alpha2_jurisdiction,
     normalise_iso_4217_currency,
 )
@@ -750,7 +751,7 @@ class LedgerImportPreviewRow(BaseModel):
     booked_date: date
     value_date: date | None = None
     amount: str
-    currency: str = Field(min_length=3, max_length=3)
+    currency: IsoCurrencyCodeText
     direction: TransactionDirection
     description: str = Field(min_length=1)
     counterparty: str | None = None
@@ -969,8 +970,8 @@ class LedgerExportCommand(BaseModel):
     output_path: Path | None = None
     # Optional period filter, carried as a typed :class:`Period` date span built
     # from the ``(--year, AEAT token)`` pair: restrict the export to rows whose
-    # effective date falls in the period, so an operator can hand a gestor just
-    # the quarter/year. None exports the whole bucket.
+    # effective date falls in the period, so an export can hold just the
+    # quarter/year. None exports the whole bucket.
     period: Period | None = None
     actor: str = Field(default="operator", min_length=1, max_length=BUCKET_ACTOR_LABEL_MAX_LENGTH)
     source_command: str = Field(default="aeat app ledger export", min_length=1, max_length=128)

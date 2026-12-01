@@ -22,7 +22,6 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.application.modelo.calculation_report_document import CALCULATION_REPORT_CSV_PREAMBLE_PREFIX
 from cadrumo.application.modelo.operation_shared import MODELO_EXPORT_OPERATION_DEFINITION_ID
 from cadrumo.application.modelo.work_export_contracts import ModeloExportRequest
 from cadrumo.application.operations.frontend_requests import (
@@ -130,16 +129,13 @@ def test_a_modelo_303_revision_exports_identical_bytes_on_both_surfaces(tmp_path
 
 
 def _report_table(path: Path) -> str:
-    """Return the report's row table, without the preamble that carries the stamp."""
-    return "\n".join(
-        line
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if not line.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX)
-    )
+    """Return the report's casillas and sources, without the facts block that carries the export time."""
+    text = path.read_text(encoding="utf-8")
+    return text[text.index("\n\n") + 2 :]
 
 
 def test_a_modelo_303_calculation_report_carries_the_same_rows_on_both_surfaces(tmp_path: Path) -> None:
-    """One revision reported from either surface yields the same rows and the same content digest."""
+    """One revision reported from either surface yields the same rows, and neither shows the content digest."""
     with runtime_cli_profile(tmp_path=tmp_path), bundled_indexed_authority().operation() as operation:
         _taxpayer_nif, _bucket_id, verified, *_repositories = build_verified_modelo_303_revision(operation=operation)
         cli_out = tmp_path / "cli-303-report.csv"
@@ -173,4 +169,4 @@ def test_a_modelo_303_calculation_report_carries_the_same_rows_on_both_surfaces(
         "calculation_report_"
     )
     assert _report_table(cli_out) == _report_table(operation_out)
-    assert cli_payload["report_sha256"] in cli_out.read_text(encoding="utf-8")
+    assert cli_payload["report_sha256"] not in cli_out.read_text(encoding="utf-8")

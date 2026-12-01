@@ -633,7 +633,9 @@ class FiledHistoryOnboardingRun(BaseModel):
         offered_only = len(self.pairs) - expected
         if not expected:
             return tr(
-                "live.filed.pull_all.denominator_note_register_only",
+                "live.filed.pull_all.denominator_note_register_only.one"
+                if offered_only == 1
+                else "live.filed.pull_all.denominator_note_register_only.other",
                 offered_only=offered_only,
             )
         return tr(
@@ -667,7 +669,9 @@ def expected_but_not_found_notice(run: FiledHistoryOnboardingRun) -> Notice | No
         severity=NoticeSeverity.WARNING,
         code="live.filed.pull_all.expected_but_not_found",
         message=tr(
-            "live.filed.pull_all.expected_but_not_found",
+            "live.filed.pull_all.expected_but_not_found.one"
+            if len(missing) == 1
+            else "live.filed.pull_all.expected_but_not_found.other",
             count=len(missing),
             pairs=named,
         ),
@@ -727,7 +731,9 @@ def recapture_divergence_notices(
                 severity=NoticeSeverity.WARNING,
                 code="live.filed.pull_all.recapture_divergence",
                 message=tr(
-                    "live.filed.pull_all.recapture_divergence",
+                    "live.filed.pull_all.recapture_divergence.one"
+                    if len(changed) == 1
+                    else "live.filed.pull_all.recapture_divergence.other",
                     modelo=observation.modelo,
                     period=observation.period.registry_token,
                     ejercicio=observation.ejercicio,

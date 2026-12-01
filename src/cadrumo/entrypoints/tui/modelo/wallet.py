@@ -34,6 +34,7 @@ from ....application.operations.next_step import (
 from ....application.operations.public_scalar import PublicDecimal
 from ....core.errors.hierarchy import CadrumoError
 from ....core.operator_action_enums import ActionArgumentStatus
+from ..ledger.link_picker import LedgerLinkOptionsDoorV1
 from ..refusal.served import ServedRefusalV1, refusal_ways
 
 type IvaWalletReceiptV1 = (
@@ -106,6 +107,11 @@ class ModeloIvaWalletDoorV1(Protocol):
     a request the application's validation rejects raises :class:`IvaWalletNotSentError`,
     and any other failure of a recording means it may have been stored.
     """
+
+    @property
+    def years(self) -> LedgerLinkOptionsDoorV1:
+        """The entry-options read that serves the filing years a balance and a recording may name."""
+        ...
 
     def read_balance(self, as_of_year: int) -> ModeloIvaWalletBalanceProjection:
         """Read the balance facts the application releases for the profile as of one year."""

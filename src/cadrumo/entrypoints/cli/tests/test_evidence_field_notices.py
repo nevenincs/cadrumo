@@ -551,6 +551,30 @@ def test_an_unavailable_reader_fill_is_a_warning_naming_the_failure_and_the_unre
     assert "set it up" not in notice.message.lower()
 
 
+@pytest.mark.parametrize(
+    ("unread", "expected"),
+    [
+        (("currency",), "The 1 field the labels did not cover has not been read yet and stays empty: currency."),
+        (
+            ("currency", "supplier_name"),
+            "The 2 fields the labels did not cover have not been read yet and stay empty: currency, supplier_name.",
+        ),
+    ],
+)
+def test_a_headroom_refused_fill_counts_its_unread_fields_in_the_singular_or_the_plural(
+    unread: tuple[str, ...], expected: str
+) -> None:
+    fallback = LabelReadingFallback(
+        cause=LabelReadingFallbackCause.LOAD_HEADROOM_REFUSED,
+        unread_fields=unread,
+        reader_error_type="ReaderFailureForTest",
+    )
+    (notice,) = label_reading_fallback_notices(fallback)
+
+    assert expected in notice.message, notice.message
+    assert "(s)" not in notice.message
+
+
 def test_each_cause_asks_for_its_own_remedy_under_its_own_code() -> None:
     """Two causes sharing a code would send an operator to restart a runtime to free memory."""
     codes = {cause: label_reading_fallback_notices(_fallback(cause))[0].code for cause in LabelReadingFallbackCause}

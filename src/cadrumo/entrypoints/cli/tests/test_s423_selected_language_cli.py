@@ -302,6 +302,7 @@ def _create_modelo_revision(
             "--no-iva-cash-accounting-regime-enrolled",
             "--no-iva-voluntary-sii-enrolled",
             "--no-iva-hydrocarbon-deposit-advance-payment-deduction-entitled",
+            "--no-enrollment-large-company",
             "--irpf-income-categories",
             "actividad_economica",
             "--irpf-estimation-regime",
@@ -416,7 +417,7 @@ def test_selected_languages_render_parser_refusals_without_keychain(
             "Valor no vàlid per a '--year': 'abc' no és un enter vàlid.",
             "Esborrany",
             ("resta(", "màxim(", "percentatge(", "condicional(", "mínim("),
-            f"El model 100 de {_PRIOR_YEAR}, període 0A, no es fa servir aquí",
+            f"El model 100 de {_PRIOR_YEAR}, període anual, no es fa servir aquí",
             "ja està comprovat",
         ),
         (
@@ -425,7 +426,7 @@ def test_selected_languages_render_parser_refusals_without_keychain(
             "Érvénytelen érték ehhez: '--year': 'abc' nem érvényes egész szám.",
             "Piszkozat",
             ("kivonás(", "maximum(", "százalék(", "feltételes(", "minimum("),
-            f"A Modelo 100 ({_PRIOR_YEAR}, 0A időszak) itt nincs felhasználva",
+            f"A Modelo 100 ({_PRIOR_YEAR}, éves időszak) itt nincs felhasználva",
             "már ellenőrzött",
         ),
     ],
@@ -514,6 +515,7 @@ def test_selected_languages_cover_parser_calculation_and_verification_without_s1
             "--no-iva-cash-accounting-regime-enrolled",
             "--no-iva-voluntary-sii-enrolled",
             "--no-iva-hydrocarbon-deposit-advance-payment-deduction-entitled",
+            "--no-enrollment-large-company",
             "--irpf-income-categories",
             "actividad_economica",
             "--irpf-estimation-regime",
@@ -644,8 +646,8 @@ def test_cross_locale_verify_reuses_one_persisted_report_and_localizes_its_proje
     )
     hungarian_output = _combined_output(hungarian)
     assert hungarian.returncode == 0, hungarian_output
-    assert f"El model 100 de {_PRIOR_YEAR}, període 0A, no es fa servir aquí" in catalan_output, catalan_output
-    assert f"A Modelo 100 ({_PRIOR_YEAR}, 0A időszak) itt nincs felhasználva" in hungarian_output, hungarian_output
+    assert f"El model 100 de {_PRIOR_YEAR}, període anual, no es fa servir aquí" in catalan_output, catalan_output
+    assert f"A Modelo 100 ({_PRIOR_YEAR}, éves időszak) itt nincs felhasználva" in hungarian_output, hungarian_output
     assert "cross-period dependency scoped out" not in catalan_output
     assert "cross-period dependency scoped out" not in hungarian_output
 
@@ -725,11 +727,11 @@ def test_cross_locale_non_granted_verify_reuses_one_report_for_one_draft(
     assert hungarian.returncode == 1, hungarian_output
     assert "granted_verificado_completo\tfalse" in catalan_output
     assert "granted_verificado_completo\tfalse" in hungarian_output
-    assert f"Aquesta declaració fa servir dades del model 100 de {_PRIOR_YEAR}, període 0A" in catalan_output, (
+    assert f"Aquesta declaració fa servir dades del model 100 de {_PRIOR_YEAR}, període anual" in catalan_output, (
         catalan_output
     )
     assert "Resol-les allà primer." in catalan_output, catalan_output
-    assert f"Ez a bevallás a Modelo 100 ({_PRIOR_YEAR}, 0A időszak) adatait használja" in hungarian_output, (
+    assert f"Ez a bevallás a Modelo 100 ({_PRIOR_YEAR}, éves időszak) adatait használja" in hungarian_output, (
         hungarian_output
     )
     assert "Előbb ott oldd meg őket." in hungarian_output, hungarian_output

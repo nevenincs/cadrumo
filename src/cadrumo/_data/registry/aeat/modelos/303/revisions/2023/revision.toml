@@ -1422,9 +1422,8 @@ sequence_order = {source_refs = [2, 0, 1]}
 family = "bindings"
 selector = {revision = "2022", id = "modelo-303-recargo-equivalencia-reducido-cuota"}
 # Rung [19]/[20]/[21] (Tipo constant "00140"; AEAT instructions: "Los recargos del 1,4 se
-# consignarán en las casillas 19, 20 y 21") takes only the 10 % population from 2023: the
+# consignarán en las casillas 19, 20 y 21") keeps the 10 % population it takes in 2022: the
 # 5 % and 7,5 % transitional reducido recargo belongs in [18] (see super-reducido above).
-fields = { provider = { applied_rates = ["0.10"] } }
 sequence_additions = {source_refs = ["aeat-dr-303-2023"]}
 sequence_removals = {source_refs = [0]}
 sequence_order = {source_refs = [2, 0, 1]}
@@ -1551,7 +1550,7 @@ family = "completeness_manifest"
 selector = {revision = "2022", id = "aeat-dr-303-2022"}
 replacement_id = "aeat-dr-303-2023"
 sequence_additions = {casillas = [{casilla_id = "109", number = "109"}, {casilla_id = "158", number = "158"}, {casilla_id = "153", number = "153"}, {casilla_id = "154", number = "154"}, {casilla_id = "155", number = "155"}, {casilla_id = "iva.repercutido.reducido.transitorio", number = "iva.repercutido.reducido.transitorio"}, {casilla_id = "152", number = "152"}, {casilla_id = "recargo.super-reducido", number = "recargo.super-reducido"}, {casilla_id = "recargo.reducido.transitorio", number = "recargo.reducido.transitorio"}], source_refs = ["aeat-dr-303-2023"]}
-sequence_removals = {casillas = [124, 125, 126, 127, 128], source_refs = [0]}
+sequence_removals = {casillas = [124, 125, 126, 127, 128, 129], source_refs = [0]}
 sequence_order = {casillas = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 124, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 86, 82, 83, 84, 85, 125, 126, 127, 128, 129, 130, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 131, 132, 116, 117, 118, 119, 120, 121, 122, 123], source_refs = [2, 0, 1]}
 [[revisions.2023.family_overrides]]
 family = "formulas"
@@ -1987,3 +1986,12 @@ selector = {revision = "2022", id = "modelo-303-iva-repercutido-reducido-5-cuota
 [[revisions."2023".family_removals]]
 family = "parameters"
 selector = {revision = "2022", id = "m303-dr303-02-tipo-porcentaje-electricidad"}
+
+[[revisions."2023".casilla_removals]]
+selector = { revision = "2022", id = "iva.tipo-02.operador" }
+
+# The Tipo % boxes return to operator entry in this design, so the expectation
+# that reconciles their computed rates is dropped.
+[[revisions."2023".family_removals]]
+family = "verification_expectations"
+selector = {revision = "2022", id = "modelo-303-tipo-reconcile-when-present"}

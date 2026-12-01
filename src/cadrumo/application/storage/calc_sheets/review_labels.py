@@ -9,6 +9,12 @@ from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import MissingTranslationError, lookup_translation
 from ....core.i18n.translatable import Translatable as tr
 from ...modelo.calculation_notes import DERIVED_GATE_REASONS, GATE_REFUSED_REASONS, what_locale_key
+from ...modelo.calculation_summary_presentation import (
+    COLUMN_AMOUNT_LOCALE_KEY,
+    COLUMN_FACT_VALUE_LOCALE_KEY,
+    COLUMN_ORIGIN_LOCALE_KEY,
+    COLUMN_SECTION_LOCALE_KEY,
+)
 from ...modelo.credit_resolution import CREDIT_RESOLUTION_APPLIED_REASON
 
 _NOTE_LABEL_PREFIX: Final = "note_"
@@ -26,7 +32,6 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "not_captured_notice": tr("application.storage.calc_sheets.review.labels.not_captured_notice"),
     "no_captured_rows": tr("application.storage.calc_sheets.review.labels.no_captured_rows"),
     "not_ledger_source": tr("application.storage.calc_sheets.review.labels.not_ledger_source"),
-    "exact_decimal_notice": tr("application.storage.calc_sheets.review.labels.exact_decimal_notice"),
     "calculation_state": tr("application.storage.calc_sheets.review.labels.calculation_state"),
     "current_calculation": tr("application.storage.calc_sheets.review.labels.current_calculation"),
     "current_filing": tr("application.storage.calc_sheets.review.labels.current_filing"),
@@ -55,7 +60,6 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "status_incomplete": tr("application.storage.calc_sheets.review.labels.status_incomplete"),
     "exported_at": tr("application.storage.calc_sheets.review.labels.exported_at"),
     "evidence_scope": tr("application.storage.calc_sheets.review.labels.evidence_scope"),
-    "numeric_notice": tr("application.storage.calc_sheets.review.labels.numeric_notice"),
     "missing_data": tr("application.storage.calc_sheets.review.labels.missing_data"),
     "modelo": tr("application.storage.calc_sheets.review.labels.modelo"),
     "period": tr("application.storage.calc_sheets.review.labels.period"),
@@ -67,14 +71,18 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "review": tr("application.storage.calc_sheets.review.labels.review"),
     "results": tr("application.storage.calc_sheets.review.labels.results"),
     "field": tr("application.storage.calc_sheets.review.labels.field"),
-    "value": tr("application.storage.calc_sheets.review.labels.value"),
+    # The calculation table's headings are the calculation report's, so both say the same.
+    "value": tr(COLUMN_FACT_VALUE_LOCALE_KEY),
+    "section": tr(COLUMN_SECTION_LOCALE_KEY),
+    "result_amount": tr(COLUMN_AMOUNT_LOCALE_KEY),
+    "source_kind": tr(COLUMN_ORIGIN_LOCALE_KEY),
+    "unnumbered": tr("application.modelo.finding_fact.box_unnumbered"),
     "result_count": tr("application.storage.calc_sheets.review.labels.result_count"),
     "ledger_row_count": tr("application.storage.calc_sheets.review.labels.ledger_row_count"),
     "contribution_count": tr("application.storage.calc_sheets.review.labels.contribution_count"),
     "evidence_count": tr("application.storage.calc_sheets.review.labels.evidence_count"),
     "finding_count": tr("application.storage.calc_sheets.review.labels.finding_count"),
     "casilla": tr("application.storage.calc_sheets.review.labels.casilla"),
-    "exact_value": tr("application.storage.calc_sheets.review.labels.exact_value"),
     "currency": tr("application.storage.calc_sheets.review.labels.currency"),
     "booked_date": tr("application.storage.calc_sheets.review.labels.booked_date"),
     "value_date": tr("application.storage.calc_sheets.review.labels.value_date"),
@@ -95,7 +103,6 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "description": tr("application.storage.calc_sheets.review.labels.description"),
     "deduction_fact_kind": tr("application.storage.calc_sheets.review.labels.deduction_fact_kind"),
     "counterparty_country": tr("application.storage.calc_sheets.review.labels.counterparty_country"),
-    "source_kind": tr("application.storage.calc_sheets.review.labels.source_kind"),
     "source_kind_ledger_row": tr("application.storage.calc_sheets.review.labels.source_kind_ledger_row"),
     "source_kind_invoice": tr("application.storage.calc_sheets.review.labels.source_kind_invoice"),
     "source_kind_manual_input": tr("application.storage.calc_sheets.review.labels.source_kind_manual_input"),

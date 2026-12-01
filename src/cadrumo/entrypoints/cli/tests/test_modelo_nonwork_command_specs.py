@@ -35,6 +35,7 @@ from ..modelo_nonwork_discovery_command_specs import (
     MODELO_NONWORK_DISCOVERY_COMMAND_SPECS,
     REGISTRY_YEAR_OPTION,
 )
+from ..modelo_nonwork_export_archive_command_specs import MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS
 from ..modelo_nonwork_m036_command_specs import (
     M036_DECLARATION_PARAMETERS,
     MODELO_NONWORK_M036_COMMAND_SPECS,
@@ -48,12 +49,6 @@ from ..modelo_nonwork_m145_command_specs import (
 from ..modelo_nonwork_reconcile_command_specs import (
     MODELO_NONWORK_RECONCILE_COMMAND_SPECS,
     RECONCILE_TARGET_PARAMETERS,
-)
-from ..modelo_nonwork_review_package_command_specs import (
-    MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS,
-    REVIEW_PACKAGE_BUCKET_ID_OPTION,
-    REVIEW_PACKAGE_INPUT,
-    SIGNATURE_INPUT,
 )
 from ..modelo_nonwork_work_amend_command_specs import MODELO_NONWORK_WORK_AMEND_COMMAND_SPECS
 from ..modelo_work_command_specs import ADDRESS, LANGUAGE, a, o
@@ -69,6 +64,8 @@ _EXPECTED_KEYS = {
     "app_modelo_casillas",
     "app_modelo_describe",
     "app_modelo_export",
+    "app_modelo_export_archive",
+    "app_modelo_export_archive_build",
     "app_modelo_filing_record",
     "app_modelo_filing_record_export",
     "app_modelo_filing_record_import",
@@ -104,17 +101,6 @@ _EXPECTED_KEYS = {
     "app_modelo_reconcile_list",
     "app_modelo_reconcile_pull",
     "app_modelo_requires",
-    "app_modelo_review_package",
-    "app_modelo_review_package_build",
-    "app_modelo_review_package_counter_sign",
-    "app_modelo_review_package_decrypt",
-    "app_modelo_review_package_encrypt_feedback",
-    "app_modelo_review_package_encrypt_for_recipient",
-    "app_modelo_review_package_import_feedback",
-    "app_modelo_review_package_sign",
-    "app_modelo_review_package_verify",
-    "app_modelo_review_package_verify_receipt",
-    "app_modelo_review_package_verify_signature",
     "app_modelo_support_matrix",
     "app_modelo_verification_report",
     "app_modelo_verification_report_list",
@@ -386,10 +372,10 @@ def test_m145_record_action_parameters_keep_adjudicated_order_and_identity() -> 
     assert all(parameter is not M145_COMMUNICATION_RECORD_ID_PARAMETER for parameter in create_parameters)
 
 
-def test_review_package_shared_inputs_keep_exact_order_and_identity() -> None:
-    specs = {spec.key: spec for spec in MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS}
+def test_export_archive_shared_inputs_keep_exact_order_and_identity() -> None:
+    specs = {spec.key: spec for spec in MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS}
     expected_orders = {
-        "app_modelo_review_package_build": (
+        "app_modelo_export_archive_build": (
             "work_unit_id",
             "modelo",
             "year",
@@ -405,83 +391,18 @@ def test_review_package_shared_inputs_keep_exact_order_and_identity() -> None:
             "prior_domiciliation_election",
             "notes",
         ),
-        "app_modelo_review_package_verify": ("package",),
-        "app_modelo_review_package_sign": ("package", "output", "bucket_id"),
-        "app_modelo_review_package_verify_signature": ("package", "signature", "public_key"),
-        "app_modelo_review_package_counter_sign": ("package", "signature", "output", "note", "bucket_id"),
-        "app_modelo_review_package_verify_receipt": (
-            "package",
-            "receipt_path",
-            "operator_public_key",
-            "counter_signer_public_key",
-        ),
-        "app_modelo_review_package_encrypt_for_recipient": (
-            "package",
-            "recipient_id",
-            "output",
-            "review_only",
-            "valid_for_days",
-            "bucket_id",
-        ),
-        "app_modelo_review_package_decrypt": ("envelope_path", "output", "bucket_id"),
-        "app_modelo_review_package_encrypt_feedback": (
-            "originator_id",
-            "work_unit_id",
-            "calculation_revision_id",
-            "submitted_by",
-            "output",
-            "note",
-            "receipt",
-            "bucket_id",
-        ),
-        "app_modelo_review_package_import_feedback": (
-            "envelope_path",
-            "package",
-            "operator_public_key_hex",
-            "counter_signer_public_key_hex",
-            "bucket_id",
-        ),
     }
     assert {
         key: tuple(parameter.name for parameter in spec.parameters) for key, spec in specs.items()
     } == expected_orders
 
-    for key in (
-        "app_modelo_review_package_verify",
-        "app_modelo_review_package_sign",
-        "app_modelo_review_package_verify_signature",
-        "app_modelo_review_package_counter_sign",
-        "app_modelo_review_package_verify_receipt",
-        "app_modelo_review_package_encrypt_for_recipient",
-    ):
-        assert specs[key].parameters[0] is REVIEW_PACKAGE_INPUT
-    for key in (
-        "app_modelo_review_package_verify_signature",
-        "app_modelo_review_package_counter_sign",
-    ):
-        assert specs[key].parameters[1] is SIGNATURE_INPUT
-    for key in (
-        "app_modelo_review_package_sign",
-        "app_modelo_review_package_counter_sign",
-        "app_modelo_review_package_encrypt_for_recipient",
-        "app_modelo_review_package_decrypt",
-        "app_modelo_review_package_encrypt_feedback",
-        "app_modelo_review_package_import_feedback",
-    ):
-        assert specs[key].parameters[-1] is REVIEW_PACKAGE_BUCKET_ID_OPTION
-
-    build = specs["app_modelo_review_package_build"]
-    assert build.parameters[5].name == "bucket_id"
-    assert build.parameters[5] is not REVIEW_PACKAGE_BUCKET_ID_OPTION
-    imported = specs["app_modelo_review_package_import_feedback"]
-    assert imported.parameters[1].name == "package"
-    assert imported.parameters[1] is not REVIEW_PACKAGE_INPUT
+    assert specs["app_modelo_export_archive_build"].parameters[5].name == "bucket_id"
 
 
 def test_calculation_and_filing_common_parameters_keep_exact_order_and_identity() -> None:
     calculation_specs = {spec.key: spec for spec in MODELO_NONWORK_CALCULATION_COMMAND_SPECS}
     export = calculation_specs["app_modelo_export"]
-    build = {spec.key: spec for spec in MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS}["app_modelo_review_package_build"]
+    build = {spec.key: spec for spec in MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS}["app_modelo_export_archive_build"]
 
     assert type(CALCULATION_REVISION_SELECTOR_OPTIONS) is tuple
     assert tuple(parameter.name for parameter in CALCULATION_REVISION_SELECTOR_OPTIONS) == (
@@ -560,12 +481,11 @@ def test_calculation_and_filing_common_parameters_keep_exact_order_and_identity(
         )
 
     assert build.parameters[5] is CALCULATION_REVISION_SELECTOR_OPTIONS[4]
-    assert build.parameters[5] is not REVIEW_PACKAGE_BUCKET_ID_OPTION
 
 
 def test_every_nonwork_target_is_public_resolvable_and_runtime_materializable() -> None:
     executable = tuple(spec for spec in MODELO_NONWORK_COMMAND_SPECS if spec.handler is not None)
-    assert len(executable) == 51
+    assert len(executable) == 42
     for spec in executable:
         assert spec.handler is not None and spec.handler.target is not None
         target = spec.handler.target

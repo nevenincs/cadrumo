@@ -23,7 +23,9 @@ from ....application.aeat_sync.workspace import (
     AeatSyncWorkspaceSource,
     AeatSyncWorkspaceZone,
 )
-from ....core.i18n.render import tr
+from ....application.modelo.finding_message_text import FindingFactKind, fact_text
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import output_language, tr
 from ..components.cell_text import ellipsize
 from .screen_rows import DeclarationRow
 
@@ -135,5 +137,8 @@ def declaration_address(row: DeclarationRow) -> str:
         "tui.aeat_sync.address.declaration",
         modelo=row.modelo,
         filing_year=row.filing_year,
-        period=row.period.registry_token,
+        period=fact_text(
+            FindingFactKind.PERIOD, row.period.registry_token, OutputLanguage(output_language()), box_words={}
+        )
+        or row.period.registry_token,
     )

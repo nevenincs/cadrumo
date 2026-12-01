@@ -60,20 +60,20 @@ def test_generated_command_group_title_is_a_literal_with_the_same_visible_title_
 ) -> None:
     family_nodes = tuple(node for node in COMMAND_GRAPH.nodes() if len(node.path) > 3 and node.path[1] == "config")
     rendered: dict[str, str] = {}
-    render_group_reference("config", "collab", family_nodes, language, tmp_path, rendered, [])
-    page = tmp_path / "config" / "collab.rst"
+    render_group_reference("config", "google", family_nodes, language, tmp_path, rendered, [])
+    page = tmp_path / "config" / "google.rst"
     document = publish_doctree(
         page.read_text(encoding="utf-8"), settings_overrides={"report_level": 5, "halt_level": 6}
     )
     title = next(document.findall(nodes.title))
-    reference = publish_doctree("config collab\n=============\n")
-    assert title.astext() == next(reference.findall(nodes.title)).astext() == "config collab"
+    reference = publish_doctree("config google\n=============\n")
+    assert title.astext() == next(reference.findall(nodes.title)).astext() == "config google"
     assert title.parent["ids"] == next(reference.findall(nodes.title)).parent["ids"]
-    assert [node.astext() for node in title.findall(nodes.literal)] == ["config collab"]
+    assert [node.astext() for node in title.findall(nodes.literal)] == ["config google"]
     heading = "\n".join(page.read_text(encoding="utf-8").splitlines()[:2])
     page.write_text(f"{heading}\n\nNearby misspeling.\n", encoding="utf-8")
     prose = " ".join(text for _line, text in visible_document_prose(page))
-    assert "collab" not in prose
+    assert "google" not in prose
     assert "misspeling" in prose
 
 

@@ -7,7 +7,7 @@ use crate::{
     terminal::{self, TerminalState},
 };
 use cadrumo_application::{
-    diagnostics::{Diagnostics, EventKind, HostStage},
+    diagnostics::{Diagnostics, EventKind, ExitPath, HostStage},
     error::application::{ApplicationError, ErrorCode, Operation, Result},
 };
 use std::{
@@ -188,6 +188,8 @@ pub fn run(
         script.clone(),
         origins.clone(),
     ));
+    #[cfg(windows)]
+    let session_diagnostics = diagnostics.clone();
     let builder = tauri::Builder::default();
     // The ordinary host does not compile this plugin. Even the isolated test
     // host starts no listener until its launcher explicitly supplies a port.
@@ -248,6 +250,21 @@ pub fn run(
             sharpen_icon(loading.as_ref().window(), None)?;
             #[cfg(not(windows))]
             drop(loading);
+            // The end of the session ends the process from inside the event
+            // loop, before the window's close could finish, so the last record is
+            // written when Windows announces it.
+            #[cfg(windows)]
+            {
+                let ending = session_diagnostics.clone();
+                if let Err(error) = cadrumo_platform::process_ending::on_session_end(move || {
+                    ending.host_ending(ExitPath::SessionEnding, 0);
+                }) {
+                    session_diagnostics.failure(
+                        ApplicationError::new(ErrorCode::EnvironmentFailed, Operation::Launch)
+                            .caused_by(error),
+                    );
+                }
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -268,6 +285,7 @@ pub fn run(
                     startup.cancel();
                     let host = window.app_handle().clone();
                     let diagnostics = startup.diagnostics();
+                    diagnostics.exit_by(ExitPath::StartupClosed);
                     if let Err(error) = window.hide() {
                         diagnostics.failure(webview_failure(error));
                     }
@@ -297,6 +315,7 @@ pub fn run(
                         .launch
                         .diagnostics
                         .host_event(EventKind::WindowCloseRequested, HostStage::Shutdown);
+                    state.launch.diagnostics.exit_by(ExitPath::WindowClosed);
                 }
                 // An open view publishes the person's session before sign-in
                 // ends it; the window goes away meanwhile instead of freezing.
@@ -309,6 +328,7 @@ pub fn run(
                 if let Err(error) = close_clients_and_supervision(window.app_handle()) {
                     api.prevent_close();
                     state.launch.diagnostics.failure(error);
+                    state.launch.diagnostics.exit_by(ExitPath::CloseFailed);
                     window.app_handle().exit(1);
                 }
             } else if matches!(event, tauri::WindowEvent::Destroyed)
@@ -406,11 +426,18 @@ fn quit_on_signal<R: Runtime>(
 ) -> Result<()> {
     let host = handle.clone();
     let deadline = CloseDeadline::default();
+    let signalled = diagnostics.clone();
     let requests = on_signal(kind, move || {
+        signalled.exit_by(ExitPath::TerminationSignal);
         host.exit(0);
-        deadline.arm(cadrumo_application::shutdown::RELAUNCH_PATIENCE, || {
-            std::process::exit(TERMINATED_EXIT_CODE)
-        });
+        let expired = signalled.clone();
+        deadline.arm(
+            cadrumo_application::shutdown::RELAUNCH_PATIENCE,
+            move || {
+                expired.host_ending(ExitPath::CloseDeadlineExpired, TERMINATED_EXIT_CODE);
+                std::process::exit(TERMINATED_EXIT_CODE)
+            },
+        );
     })
     .map_err(|cause| {
         ApplicationError::new(ErrorCode::EnvironmentFailed, Operation::Launch).caused_by(cause)
@@ -490,6 +517,7 @@ fn close_behind<R: Runtime>(
         move || {
             if let Err(error) = closing.close() {
                 continuing.failure(webview_failure(error));
+                continuing.exit_by(ExitPath::WindowFailed);
                 closing.app_handle().exit(1);
             }
         },
@@ -763,6 +791,7 @@ pub(crate) async fn assemble<R: Runtime>(
                     ) {
                         manager.report_failure(error.clone());
                         diagnostics.failure(error);
+                        diagnostics.exit_by(ExitPath::SupervisionLost);
                         host.exit(1);
                         break;
                     }
@@ -823,6 +852,7 @@ fn spawn_detached<R: Runtime>(
     tauri::async_runtime::spawn(async move {
         if task.await.is_err() {
             diagnostics.contained_panic(Some(stage), Operation::Webview);
+            diagnostics.exit_by(ExitPath::TaskPanicked);
             host.exit(1);
         }
     });
@@ -849,7 +879,7 @@ pub(crate) fn supervision_continues(
 
 #[cfg(test)]
 mod tests {
-    use cadrumo_application::diagnostics::Diagnostics;
+    use cadrumo_application::diagnostics::{Diagnostics, ExitPath};
 
     #[test]
     fn every_exit_path_leaves_one_durable_request_and_stop_record() {
@@ -869,6 +899,105 @@ mod tests {
         assert_eq!(text.matches("host_exit_requested").count(), 1, "{text}");
         assert_eq!(text.matches("host_stopped").count(), 1, "{text}");
         assert!(text.contains("\"hostExitCode\":0"), "{text}");
+    }
+
+    /// A log directory of its own for one test, removed when the test ends.
+    struct Scratch(std::path::PathBuf);
+    impl Scratch {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    fn scratch(name: &str) -> Scratch {
+        let directory = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        Scratch(directory)
+    }
+
+    /// The host's final records in `diagnostics`' file, as written.
+    fn final_records(diagnostics: &Diagnostics) -> Vec<serde_json::Value> {
+        let current = diagnostics.snapshot(u64::MAX).paths.unwrap().current;
+        std::fs::read_to_string(current)
+            .unwrap()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|record| {
+                record["kind"] == "host_stopped" || record["kind"] == "host_exit_requested"
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_window_close_names_its_path_on_the_request_and_the_stop() {
+        let directory = scratch("exit-window-close");
+        let diagnostics = Diagnostics::default();
+        diagnostics.configure(directory.path(), 1 << 20, 1).unwrap();
+        diagnostics.exit_by(ExitPath::WindowClosed);
+        diagnostics.host_exit_requested();
+        super::finish_exit(Ok(()), 0, &diagnostics);
+        let records = final_records(&diagnostics);
+        assert_eq!(records.len(), 2, "{records:?}");
+        assert!(
+            records
+                .iter()
+                .all(|record| record["exitPath"] == "window_closed")
+        );
+    }
+
+    #[test]
+    fn a_session_end_leaves_its_own_stop_record_before_the_close_that_follows_it() {
+        let directory = scratch("exit-session-end");
+        let diagnostics = Diagnostics::default();
+        diagnostics.configure(directory.path(), 1 << 20, 1).unwrap();
+        // What the session end watch does, before the event loop's exit runs.
+        diagnostics.host_ending(ExitPath::SessionEnding, 0);
+        let written = final_records(&diagnostics);
+        assert_eq!(written.len(), 1, "{written:?}");
+        assert_eq!(written[0]["exitPath"], "session_ending");
+        // The exit the event loop then reports adds a request, never a second stop.
+        diagnostics.host_exit_requested();
+        super::finish_exit(Ok(()), 0, &diagnostics);
+        let records = final_records(&diagnostics);
+        assert_eq!(
+            records
+                .iter()
+                .filter(|record| record["kind"] == "host_stopped")
+                .count(),
+            1
+        );
+        assert!(
+            records
+                .iter()
+                .all(|record| record["exitPath"] == "session_ending")
+        );
+    }
+
+    #[test]
+    fn a_failed_close_after_a_window_close_keeps_the_window_close_and_its_code() {
+        let directory = scratch("exit-close-failed");
+        let diagnostics = Diagnostics::default();
+        diagnostics.configure(directory.path(), 1 << 20, 1).unwrap();
+        diagnostics.exit_by(ExitPath::WindowClosed);
+        diagnostics.exit_by(ExitPath::CloseFailed);
+        super::finish_exit(
+            Err(
+                cadrumo_application::error::application::ApplicationError::new(
+                    cadrumo_application::error::application::ErrorCode::EnvironmentFailed,
+                    cadrumo_application::error::application::Operation::Launch,
+                ),
+            ),
+            0,
+            &diagnostics,
+        );
+        let records = final_records(&diagnostics);
+        assert_eq!(records.len(), 1, "{records:?}");
+        assert_eq!(records[0]["exitPath"], "window_closed");
+        assert_eq!(records[0]["hostExitCode"], 1);
     }
 
     #[test]

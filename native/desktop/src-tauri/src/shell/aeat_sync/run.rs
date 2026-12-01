@@ -8,7 +8,7 @@
 //! The run keeps item addresses and closed states only. Which operation an
 //! item submits, and how its settlement reads, belong to the driver.
 use super::admitted::Area;
-use super::outcome::{self, Counts, Outcome, Reason};
+use super::outcome::{self, Counts, Outcome, Reason, Word};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -25,8 +25,8 @@ pub(crate) enum Step {
     /// The document of one read notification the backend served as not yet
     /// held, by its AEAT reference; the window only sees the item's address.
     Document(String),
-    /// The VAT balance carried forward over every year the backend serves.
-    Vat,
+    /// The IVA balance carried forward over every year the backend serves.
+    Iva,
     /// The compensations AEAT holds pending for the declaration period the
     /// backend serves as the wallet's target.
     Wallet,
@@ -39,7 +39,7 @@ pub(crate) enum Step {
         year: u16,
         forms: Vec<String>,
     },
-    /// The whole filed history, VAT balance and notifications in one
+    /// The whole filed history, IVA balance and notifications in one
     /// operation, with no stop point inside it.
     History,
 }
@@ -86,6 +86,11 @@ pub(crate) enum ItemState {
 /// window can name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncRunPart")
+)]
 pub(crate) enum Part {
     NifIva,
     Tgvi,
@@ -195,7 +200,7 @@ pub(crate) struct AreaView {
     pub(crate) area: Area,
     pub(crate) state: AreaState,
     /// The worst of the items settled so far, in the window's words.
-    pub(crate) outcome: Option<&'static str>,
+    pub(crate) outcome: Option<Word>,
     pub(crate) items: Vec<ItemView>,
 }
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -265,8 +270,8 @@ impl Run {
                     (Step::Verify("live.verify.tgvi"), Some(Part::Tgvi), false),
                 ],
                 Area::Notifications => vec![(Step::Notifications, Some(Part::List), false)],
-                Area::Vat => vec![
-                    (Step::Vat, Some(Part::History), false),
+                Area::Iva => vec![
+                    (Step::Iva, Some(Part::History), false),
                     (Step::Wallet, Some(Part::Wallet), false),
                 ],
                 Area::Filed => vec![(Step::Discover, None, true)],

@@ -10,11 +10,16 @@ CSV, statement and signature; proves the signature over the statement; proves th
 statement binds the report and CSV actually embedded, the page layer actually
 shown and the identifiers the report header carries; proves the CSV is exactly
 the one the report derives and the metadata mirrors the statement; and checks
-that every figure and the taxpayer's identity can be read off the page. A file
+that every figure and the taxpayer's identity can be read off the page. The page
+carries no identifier or digest of its own -- those live only inside the file --
+so the page check reads words and figures, never a fingerprint. A file
 that passes is internally consistent -- which a forger holding their own key can
 also achieve. So without a trusted key or the store the verdict is
 ``valid_unpinned``, never ``verified``: only a key pinned from an out-of-band
-fingerprint, or this profile's own key, turns consistency into provenance.
+key, or this profile's own key, turns consistency into provenance.
+
+Only the current report version is verified: a summary produced before it names
+an older report schema or render profile and is refused as unsupported.
 
 The STORE layer runs when the active profile is available. It pins the key to
 this profile's own, finds the :class:`CalculationRevision` the statement names, compares
@@ -50,9 +55,15 @@ from ...core.product_identity import PRODUCT_IDENTITY
 from ...core.type_guards import is_str_keyed_dict
 from ...domain.modelos.calculation_revision import CalculationRevision
 from .action_errors import CalculationRevisionNotFoundError, CalculationRevisionStateError
-from .calculation_report import CALCULATION_REPORT_CONTENT_VERSION, ModeloCalculationReport
+from .calculation_report import (
+    CALCULATION_REPORT_CONTENT_VERSION,
+    CalculationSummaryChromeUnavailableError,
+    ModeloCalculationReport,
+)
 from .calculation_report_certification import (
     CALCULATION_REPORT_CERTIFICATION_SCHEMA,
+    CALCULATION_REPORT_SCHEMA,
+    CALCULATION_SUMMARY_PDF_RENDER_PROFILE,
     CalculationReportCertificationStatement,
     calculation_report_signature_is_valid,
     certification_xmp_properties,
@@ -68,11 +79,7 @@ from .calculation_summary_pdf_ports import (
     CalculationSummaryPdfReader,
     CalculationSummaryPdfUnreadableError,
 )
-from .calculation_summary_presentation import (
-    CalculationSummaryChromeUnavailableError,
-    CalculationSummaryPresentation,
-    build_calculation_summary_presentation,
-)
+from .calculation_summary_presentation import CalculationSummaryPresentation, build_calculation_summary_presentation
 from .refusal_door_verdicts import safety_stop_verdict
 from .review_package_signing import ReviewPackageSigningError, ReviewPackageSigningKeypair
 
@@ -352,29 +359,22 @@ def _text_layer_gaps(
     contents: CalculationSummaryPdfContents,
     *,
     report: ModeloCalculationReport,
-    statement: CalculationReportCertificationStatement,
 ) -> tuple[str, ...]:
     """Return what the page text fails to show, in reading order.
 
     Rebuilds the strings a genuine summary shows from the embedded report and
     walks the extracted page text in order: from the first section heading on,
     each casilla's number must be followed by its value before the next casilla
-    starts, and the taxpayer's identity and the report, CSV and key digests must
-    be present. Whitespace is ignored on both sides, because wrapping a line and
-    extracting a no-break space both change it. Returns the casilla numbers and
-    fact names the page does not show.
+    starts, and the taxpayer's identity must be present. Whitespace is ignored on
+    both sides, because wrapping a line and extracting a no-break space both
+    change it. Returns the casilla numbers and fact names the page does not show.
     """
     try:
-        presentation = build_calculation_summary_presentation(
-            report,
-            csv_sha256=statement.csv_sha256,
-            signing_key_fingerprint=statement.signing_key.fingerprint_sha256,
-            brand=PRODUCT_IDENTITY.display_name,
-        )
+        presentation = build_calculation_summary_presentation(report, brand=PRODUCT_IDENTITY.display_name)
     except CalculationSummaryChromeUnavailableError:
         return ("chrome",)
     page = _compact(contents.page_text)
-    gaps = _identity_gaps(page, report=report, statement=statement)
+    gaps = _identity_gaps(page, report=report)
     gaps.extend(
         f"resolution {fact.label}"
         for fact in presentation.resolutions
@@ -387,18 +387,13 @@ def _text_layer_gaps(
     return tuple(gaps)
 
 
-def _identity_gaps(
-    page: str, *, report: ModeloCalculationReport, statement: CalculationReportCertificationStatement
-) -> list[str]:
-    """The identity and digest labels whose value the compacted page text does not show."""
+def _identity_gaps(page: str, *, report: ModeloCalculationReport) -> list[str]:
+    """The taxpayer identity facts the compacted page text does not show."""
     return [
         label
         for label, value in (
             ("taxpayer_tax_id", report.header.taxpayer_tax_id),
             ("taxpayer_name", report.header.taxpayer_name),
-            ("report_sha256", report.report_sha256),
-            ("csv_sha256", statement.csv_sha256),
-            ("signing_key_fingerprint", statement.signing_key.fingerprint_sha256),
         )
         if _compact(value) not in page
     ]
@@ -414,7 +409,7 @@ def _casilla_gaps(page: str, presentation: CalculationSummaryPresentation, curso
             number_at = page.find(number, cursor)
             value_at = -1 if number_at < 0 else page.find(value, number_at + len(number))
             if value_at < 0:
-                gaps.append(f"casilla {row.casilla_number}")
+                gaps.append(f"casilla {row.casilla_number}" if row.casilla_number else row.label)
                 continue
             cursor = value_at + len(value)
     return gaps
@@ -432,7 +427,11 @@ def _check_statement(
     if not is_str_keyed_dict(decoded):
         checks.failed(CalculationSummaryCheckName.STATEMENT, CalculationSummaryVerificationReason.STATEMENT_UNREADABLE)
         return None
-    if decoded.get("statement_schema") != CALCULATION_REPORT_CERTIFICATION_SCHEMA:
+    if (
+        decoded.get("statement_schema") != CALCULATION_REPORT_CERTIFICATION_SCHEMA
+        or decoded.get("report_schema") != CALCULATION_REPORT_SCHEMA
+        or decoded.get("render_profile") != CALCULATION_SUMMARY_PDF_RENDER_PROFILE
+    ):
         checks.failed(
             CalculationSummaryCheckName.STATEMENT, CalculationSummaryVerificationReason.UNSUPPORTED_STATEMENT_SCHEMA
         )
@@ -802,7 +801,7 @@ def _check_report_derivation(
         serialize_calculation_report_csv(report) == csv_bytes,
         CalculationSummaryVerificationReason.CSV_NOT_DERIVED_FROM_REPORT,
     )
-    gaps = _text_layer_gaps(contents, report=report, statement=statement)
+    gaps = _text_layer_gaps(contents, report=report)
     for gap in gaps:
         checks.failed(
             CalculationSummaryCheckName.TEXT_LAYER, CalculationSummaryVerificationReason.TEXT_LAYER_MISMATCH, detail=gap

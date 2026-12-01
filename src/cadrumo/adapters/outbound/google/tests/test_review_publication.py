@@ -20,6 +20,7 @@ from .....application.export.review_snapshot import ReviewSnapshotContent, seal_
 from .....application.storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....application.storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
+from .....core.external_constants import OutputLanguage
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...storage.errors import OutboundStorageConflictError, OutboundStorageNetworkError
@@ -91,6 +92,7 @@ def _publication_world(tmp_path: Path, failure_case: str) -> Generator[_Publicat
             publication_id=publication.publication_id,
             exported_at=datetime(_YEAR, 10, 5, tzinfo=UTC),
             label=review_label,
+            language=OutputLanguage.ES,
         )
         sheets.fail_values = failure_case == "population"
         sheets.corrupt_baseline = failure_case == "baseline"
@@ -184,8 +186,8 @@ def test_publication_is_receipted_literal_and_a_republish_preserves_external_not
         assert tuple(world.sheets.tabs[identifier]) == tuple(tab.value for tab in world.plan.tabs)
         assert world.sheets.value_bodies[0]["valueInputOption"] == "RAW"
         assert world.sheets.cells[identifier][("Detalle", 5, 4)] == '=IMPORTXML("https://example.invalid", "x")'
-        assert world.sheets.cells[identifier][("Cálculos", 5, 4)] == 99.75
-        assert world.sheets.cells[identifier][("Cálculos", 5, 5)] == "99.75"
+        assert world.sheets.cells[identifier][("Cálculos", 5, 2)] == "29"
+        assert world.sheets.cells[identifier][("Cálculos", 5, 5)] == 99.75
         assert world.sheets.read_ranges
         assert all(":" not in address and not address.startswith("'Entradas'") for address in world.sheets.read_ranges)
         world.sheets.cells[identifier][("Entradas", 5, 2)] = "User review note"

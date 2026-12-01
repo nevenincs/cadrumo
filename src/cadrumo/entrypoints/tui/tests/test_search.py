@@ -282,6 +282,18 @@ def test_search_copy_is_available_and_human_facing_in_every_locale(locale: str) 
     assert "operator." not in action
 
 
+@pytest.mark.parametrize("locale", SUPPORTED_OUTPUT_LANGUAGES)
+def test_a_declaration_result_names_its_period_in_words_never_the_registry_code(locale: str) -> None:
+    result = WorkbenchSearchService([_document()]).search(WorkbenchSearchRequest(query="declaration")).results[0]
+    address = result.address
+    assert address is not None
+
+    rendered = result_text(result, locale=locale)
+
+    assert address.period.registry_token not in rendered.split()
+    assert tr("application.modelo.finding_fact.period.quarter_1", locale=locale) in rendered
+
+
 def test_search_copy_changes_with_locale_without_changing_stable_result_identity() -> None:
     """Language changes affect presentation only, never application identity."""
     result = WorkbenchSearchService([_document()]).search(WorkbenchSearchRequest(query="declaration")).results[0]

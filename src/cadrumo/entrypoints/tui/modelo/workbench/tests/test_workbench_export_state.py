@@ -219,3 +219,32 @@ def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workb
     assert loaded.filed is recorded
     assert read is not None and read.current and read.calculation_revision_id == revision_id
     assert shown == expected
+
+
+@pytest.mark.unit
+@pytest.mark.hex_entrypoint
+@pytest.mark.asyncio
+@pytest.mark.parametrize("width", [60, 80, 100])
+async def test_a_next_step_longer_than_its_room_breaks_between_words_and_is_never_cut(width: int) -> None:
+    with override_settings(cadrumo_output_language="es"):
+        day = day_text(_EXPORTED_AT, OutputLanguage.ES)
+        whole = tr(
+            "tui.modelo.next_line",
+            action=tr("workspace.modelo.next.record_after_file", date=day),
+            key="F8",
+        )
+        screen = ModeloWorkbenchScreen(FakeReader(form=_exported(current=True), verified=True), actions=FakeActions())
+        app = ScreenHostApp(screen)
+        async with app.run_test(size=(width, 40)) as pilot:
+            await settle(pilot)
+            next_step = screen.query_one("#wb-next", Static)
+            lines = _text(screen, "#wb-next").splitlines()
+            region = next_step.region
+            app.exit(None)
+
+    assert len(whole) > width, "the served words are longer than the room, as on the reported screen"
+    assert "…" not in "".join(lines)
+    assert " ".join(lines) == whole, "every word and the key are said, in order"
+    assert lines[-1].endswith("[F8]")
+    assert len(lines) > 1 and region.height == len(lines)
+    assert all(len(line) <= region.width for line in lines)

@@ -281,6 +281,7 @@ def _workbook_texts(snapshot: ReviewSnapshot) -> list[str]:
         publication_id=UUID(int=7),
         exported_at=datetime(2026, 3, 10, 12, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.EN),
+        language=OutputLanguage.EN,
     )
     return [str(value) for block in plan_value_blocks(plan) for _address, value in block.addressed_values()]
 

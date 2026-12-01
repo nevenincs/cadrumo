@@ -66,10 +66,19 @@ const NOT_SET_UP = "Not set up yet.";
 /** The fixture browser's download. */
 const BROWSER_SIZE = "180 MB";
 
+/** Loads the window; setup never opens on its own, whatever its state. */
 async function open(target: Page, setup: string, scenario = "signed-in") {
   await target.goto(
     `/scenarios.html?scenario=${scenario}&latency=0&bar=off&setup=${setup}`,
   );
+}
+
+/** Loads the window and opens setup through its door, as a person does. */
+async function openPanel(target: Page, setup: string, scenario = "signed-in") {
+  await open(target, setup, scenario);
+  await expect(panel(target)).toHaveCount(0);
+  await (await palette(target, label("desktop.setup.palette_open"))).click();
+  await expect(panel(target)).toBeVisible();
 }
 
 const panel = (target: Page) =>
@@ -188,10 +197,19 @@ async function startBrowser(target: Page) {
   );
 }
 
-test("an unfinished setup opens the panel once, one row per element, each status said once", async ({
+test("an unfinished setup opens nothing on its own: the rail says so, and its door opens one row per element, each status said once", async ({
   page: target,
 }) => {
   await open(target, "fresh");
+  const rail = target.locator("[data-rail=settings]");
+  await expect(rail.locator("[data-pin=attention]")).toHaveCount(1);
+  await expect(rail).toHaveAccessibleName(
+    new RegExp(label("desktop.setup.rail_incomplete")),
+  );
+  // The status is read and says setup is not complete; nothing covers the
+  // window.
+  await expect(target.getByRole("dialog")).toHaveCount(0);
+  await (await palette(target, label("desktop.setup.palette_open"))).click();
   await expect(panel(target)).toBeVisible();
   await expect(browserRow(target)).toContainText(BROWSER);
   await expect(localAi(target)).toContainText(LOCAL_AI);
@@ -209,11 +227,7 @@ test("an unfinished setup opens the panel once, one row per element, each status
   ).toHaveCount(1);
   await noInternalWords(target);
   await closePanel(target);
-  const rail = target.locator("[data-rail=settings]");
   await expect(rail.locator("[data-pin=attention]")).toHaveCount(1);
-  await expect(rail).toHaveAccessibleName(
-    new RegExp(label("desktop.setup.rail_incomplete")),
-  );
   // Not opened again by itself; the palette leads back to it.
   await target.locator("[data-rail=docs]").click();
   await expect(panel(target)).toBeHidden();
@@ -240,7 +254,7 @@ test("unsupported agent setup does not read the catalog or local models", async 
 test("the local AI is a dropdown holding its program and the model list", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   const toggle = localAi(target).getByRole("button", { name: LOCAL_AI });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await openLocalAi(target);
@@ -271,7 +285,7 @@ test("the local AI is a dropdown holding its program and the model list", async 
 test("the local AI's plan names the folder of its program and of its model, each once", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await openLocalAi(target);
   await localAi(target)
     .locator('[data-slot="local-models"] li[data-model]')
@@ -307,7 +321,7 @@ test("the local AI's plan names the folder of its program and of its model, each
 test("an element's plan is reviewed inside its own row", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await setUpButton(browserRow(target)).click();
   const row = browserRow(target);
   await expect(row).toContainText(label("desktop.setup.lead_review"));
@@ -330,7 +344,7 @@ test("an element's plan is reviewed inside its own row", async ({
 test("an approved setup shows its own progress, spins the rail, and settles ready", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await startBrowser(target);
   const rail = target.locator("[data-rail=settings]");
   await expect(rail.locator("[data-pin=busy]")).toHaveCount(1);
@@ -369,7 +383,7 @@ test("an approved setup shows its own progress, spins the rail, and settles read
 test("the browser and the local AI set up at the same time, each on its own", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await startBrowser(target);
   await openLocalAi(target);
   await setUpButton(programRow(target)).click();
@@ -415,7 +429,7 @@ test("the browser and the local AI set up at the same time, each on its own", as
 test("closing the panel leaves a setup running, and the panel shows it again", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await startBrowser(target);
   await panel(target)
     .getByRole("button", { name: label("desktop.setup.close") })
@@ -433,7 +447,7 @@ test("closing the panel leaves a setup running, and the panel shows it again", a
 });
 
 test("a plan turned down downloads nothing", async ({ page: target }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await setUpButton(browserRow(target)).click();
   await browserRow(target)
     .getByRole("button", { name: label("desktop.setup.reject") })
@@ -449,7 +463,7 @@ test("a plan turned down downloads nothing", async ({ page: target }) => {
 test("a running setup can be cancelled and keeps what it downloaded", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await startBrowser(target);
   await steps(target, 1, "browser");
   await browserRow(target)
@@ -472,7 +486,7 @@ test("a running setup can be cancelled and keeps what it downloaded", async ({
 test("a plan that changed before its approval is shown again for a new approval", async ({
   page: target,
 }) => {
-  await open(target, "plan_changes");
+  await openPanel(target, "plan_changes");
   await setUpButton(browserRow(target)).click();
   await approveBrowser(target).click();
   await expect(panel(target)).toContainText(
@@ -492,7 +506,7 @@ test("a plan that changed before its approval is shown again for a new approval"
 test("too little free space is said before anything is downloaded", async ({
   page: target,
 }) => {
-  await open(target, "low_space");
+  await openPanel(target, "low_space");
   await setUpButton(browserRow(target)).click();
   await expect(browserRow(target).getByRole("alert")).toContainText(
     label("desktop.setup.space_short"),
@@ -504,7 +518,7 @@ test("too little free space is said before anything is downloaded", async ({
 test("offline, the elements that need the network say so and offer a check", async ({
   page: target,
 }) => {
-  await open(target, "offline");
+  await openPanel(target, "offline");
   await expect(browserRow(target)).toContainText(
     label("desktop.setup.blocked.offline"),
   );
@@ -518,7 +532,7 @@ test("offline, the elements that need the network say so and offer a check", asy
 test("a setup its network check refuses says why in its row and offers its setup again", async ({
   page: target,
 }) => {
-  await open(target, "unreachable");
+  await openPanel(target, "unreachable");
   await openLocalAi(target);
   await setUpButton(programRow(target)).click();
   // The refusal changed nothing, so the row's own sentence would still say it
@@ -536,7 +550,7 @@ test("a setup its network check refuses says why in its row and offers its setup
 test("a setup whose download server answers with errors says to try again later and offers its setup again", async ({
   page: target,
 }) => {
-  await open(target, "server_error");
+  await openPanel(target, "server_error");
   await openLocalAi(target);
   await setUpButton(programRow(target)).click();
   await expect(programRow(target).getByRole("alert")).toHaveText(
@@ -554,7 +568,7 @@ test("a setup whose download server answers with errors says to try again later 
 test("builds no current receipt records are checked again, with no download, and the check reads them ready", async ({
   page: target,
 }) => {
-  await open(target, "unrecorded");
+  await openPanel(target, "unrecorded");
   const row = browserRow(target);
   await once(row, label("desktop.setup.state.unknown"));
   await expect(row).not.toContainText(NOT_SET_UP);
@@ -574,7 +588,7 @@ test("builds no current receipt records are checked again, with no download, and
 test("an interrupted setup resumes without a second approval while its plan is unchanged", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await startBrowser(target);
   await steps(target, 3, "browser");
   await act(target, "interrupt", "browser");
@@ -594,7 +608,7 @@ test("an interrupted setup resumes without a second approval while its plan is u
 test("a program the system refused offers the served reinstall, which starts a reinstall", async ({
   page: target,
 }) => {
-  await open(target, "engine_unusable");
+  await openPanel(target, "engine_unusable");
   await openLocalAi(target);
   await expect(programRow(target)).toContainText(
     label("desktop.setup.failure.engine_program_unusable"),
@@ -638,7 +652,7 @@ test("a local AI whose server sleeps until a document is read reads ready and st
 test("a local AI whose demanded start failed reads not running and offers to try again", async ({
   page: target,
 }) => {
-  await open(target, "start_failed");
+  await openPanel(target, "start_failed");
   await openLocalAi(target);
   const sentence = label("desktop.setup.failure.program_not_running");
   await expect(programRow(target)).toContainText(sentence);
@@ -657,7 +671,7 @@ test("a local AI whose demanded start failed reads not running and offers to try
 test("a damaged program that came with Cadrumo says so and offers no action", async ({
   page: target,
 }) => {
-  await open(target, "package_damaged");
+  await openPanel(target, "package_damaged");
   await openLocalAi(target);
   const sentence = label("desktop.setup.failure.engine_package_damaged");
   await expect(programRow(target)).toContainText(sentence);
@@ -675,7 +689,7 @@ test("a damaged program that came with Cadrumo says so and offers no action", as
 test("an interrupted setup whose plan changed asks for approval again", async ({
   page: target,
 }) => {
-  await open(target, "resume_changes");
+  await openPanel(target, "resume_changes");
   await startBrowser(target);
   await steps(target, 1, "browser");
   await act(target, "interrupt", "browser");
@@ -784,7 +798,7 @@ test("the palette has a way to each element, which opens the panel on it", async
   page: target,
 }) => {
   await open(target, "partial");
-  await closePanel(target);
+  await expect(panel(target)).toHaveCount(0);
   await expect(
     await palette(target, label("desktop.setup.palette_cancel")),
   ).toHaveCount(0);
@@ -809,20 +823,20 @@ test("the palette has a way to each element, which opens the panel on it", async
   await expect(retry).toHaveCount(1);
 });
 
-test("signed out, the sign-in owns the window first and the panel follows it, once", async ({
+test("signed out, the sign-in is the one dialog, and no setup panel follows it", async ({
   page: target,
 }) => {
   await open(target, "fresh", "signed-out");
   await expect(signInDialog(target)).toBeVisible();
-  // One modal at a time: the panel waits for the sign-in to close.
   await expect(panel(target)).toBeHidden();
   await expect(target.getByRole("dialog")).toHaveCount(1);
   await putSignInAway(target);
-  await expect(panel(target)).toBeVisible();
-  await expect(target.getByRole("dialog")).toHaveCount(1);
-  await closePanel(target);
-  // Once per launch: closed, it does not come back by itself, and asking
-  // for the sign-in again does not reopen it.
+  // Setup not complete is said on the rail; nothing opens by itself.
+  await expect(
+    target.locator("[data-rail=settings] [data-pin=attention]"),
+  ).toHaveCount(1);
+  await expect(target.getByRole("dialog")).toHaveCount(0);
+  // Asking for the sign-in again does not open it either.
   await target
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
@@ -834,26 +848,28 @@ test("signed out, the sign-in owns the window first and the panel follows it, on
   await expect(panel(target)).toBeVisible();
 });
 
-test("signed out, the panel follows the sign-in when the status is read after the window opens", async ({
+test("signed out, a status read after the window opens opens no panel", async ({
   page: target,
 }) => {
   scenarioOnly("the scenario host holds the first status read");
-  // The host serves a snapshot before its first status read settles; that
-  // snapshot does not decide whether the launch opens the panel.
   await open(target, "unread", "signed-out");
   await expect(signInDialog(target)).toBeVisible();
   await act(target, "readRows");
   await expect(panel(target)).toBeHidden();
   await putSignInAway(target);
-  await expect(panel(target)).toBeVisible();
-  await expect(target.getByRole("dialog")).toHaveCount(1);
+  await expect(
+    target.locator("[data-rail=settings] [data-pin=attention]"),
+  ).toHaveCount(1);
+  await expect(target.getByRole("dialog")).toHaveCount(0);
 });
 
-test("signed out, a fresh install opens the panel and sets the browser up", async ({
+test("signed out, a fresh install sets the browser up from the panel the person opens", async ({
   page: target,
 }) => {
   await open(target, "fresh", "signed-out");
   await putSignInAway(target);
+  await expect(panel(target)).toHaveCount(0);
+  await (await palette(target, label("desktop.setup.palette_open"))).click();
   await expect(panel(target)).toBeVisible();
   await expect(browserRow(target)).toContainText(BROWSER);
   await once(browserRow(target), NOT_SET_UP);
@@ -882,12 +898,12 @@ test("signed out, Settings keeps its setup section and shows no Google account",
   page: target,
 }) => {
   await open(target, "fresh", "signed-out");
-  // The sign-in owns the window first; put away, the panel follows it.
+  // The sign-in owns the window; put away, nothing else opens.
   const signIn = signInDialog(target);
   await expect(signIn).toBeVisible();
   await target.keyboard.press("Escape");
   await expect(signIn).toBeHidden();
-  await closePanel(target);
+  await expect(panel(target)).toHaveCount(0);
   const rail = target.locator("[data-rail=settings]");
   await expect(rail.locator("[data-pin=attention]")).toHaveCount(1);
   await rail.click();
@@ -908,6 +924,7 @@ test("a sign-in keeps a setup started signed out running", async ({
 }) => {
   await open(target, "fresh", "signed-out");
   await putSignInAway(target);
+  await (await palette(target, label("desktop.setup.palette_open"))).click();
   await startBrowser(target);
   await steps(target, 2, "browser");
   await closePanel(target);
@@ -939,7 +956,7 @@ test("a sign-in keeps a setup started signed out running", async ({
 test("Copy details puts the report on the clipboard", async ({
   page: target,
 }) => {
-  await open(target, "partial");
+  await openPanel(target, "partial");
   await panel(target)
     .getByRole("button", { name: label("desktop.setup.copy_details") })
     .click();
@@ -954,7 +971,7 @@ test("a local AI this computer cannot run says so once, offers no setup, and kee
   page: target,
 }) => {
   await open(target, "hardware");
-  await closePanel(target);
+  await expect(panel(target)).toHaveCount(0);
   await (await palette(target, paletteItem(LOCAL_AI))).click();
   const sentence = label("desktop.setup.blocked.hardware");
   await expect(programRow(target)).toContainText(sentence);
@@ -973,7 +990,7 @@ test("a local AI this computer cannot run says so once, offers no setup, and kee
 async function refusedTool(target: Page, message: string) {
   scenarioOnly("the scenario host refuses a tool when it is asked to");
   await open(target, "fresh");
-  await closePanel(target);
+  await expect(panel(target)).toHaveCount(0);
   await send(target, message);
   await settled(target);
 }
@@ -1048,8 +1065,7 @@ test("a refusal that arrives before the setup status is read opens the panel onc
   await act(target, "readRows");
   await expect(panel(target)).toBeVisible();
   await expect(browserRow(target)).toContainText(NOT_SET_UP);
-  // The panel the refusal opened stands in for the one opened once per
-  // launch: there is one panel, not two.
+  // Only the refusal opened it: there is one panel.
   await expect(target.getByRole("dialog")).toHaveCount(1);
 });
 
@@ -1084,7 +1100,7 @@ test("a Censo pull that stops for the missing browser opens the panel, each pull
 
 test("the palette sets up the browser alone", async ({ page: target }) => {
   await open(target, "fresh");
-  await closePanel(target);
+  await expect(panel(target)).toHaveCount(0);
   await (await palette(target, paletteItem(BROWSER))).click();
   await expect(browserRow(target)).toContainText(
     label("desktop.setup.lead_review"),
@@ -1265,7 +1281,7 @@ test("removing the whole local AI asks for a second confirmation and names the m
 test("a browser that is not on this computer offers no removal", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await expect(panel(target)).toBeVisible();
   await expect(
     browserRow(target).getByRole("button", {
@@ -1411,7 +1427,7 @@ const runtime = (target: Page, answers: boolean) =>
 test("signed in, a runtime that stops answering keeps setup shown and its run going", async ({
   page: target,
 }) => {
-  await open(target, "fresh");
+  await openPanel(target, "fresh");
   await expect(panel(target)).toBeVisible();
   await startBrowser(target);
   await steps(target, 1, "browser");

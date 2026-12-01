@@ -33,6 +33,7 @@ from cadrumo.application.storage.calc_sheets.records import (
     SheetReviewMetadata,
 )
 from cadrumo.application.storage.calc_sheets.review_workbook import ReviewLabelResolver
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
 from cadrumo.entrypoints import google_export_operation_composition as export_composition
 from cadrumo.entrypoints import google_review_operation_composition as review_composition
@@ -246,9 +247,11 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
         prepared: GoogleSheetsReviewPreparedPort,
         exported_at: datetime,
         label: ReviewLabelResolver,
+        language: OutputLanguage,
         invoice_names: Mapping[str, str],
     ) -> PublicationReceipt:
         assert actual_snapshot is snapshot
+        assert language is OutputLanguage.HU
         assert selection is snapshot.selection
         assert invoice_names == {"invoice-captured": "named invoice-captured"}
         assert authorization is authorization_marker
@@ -269,6 +272,7 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
     monkeypatch.setattr(review_composition, "build_google_credentials", lambda **kwargs: credentials)
     monkeypatch.setattr(review_composition, "secure_object_repository_for_bucket", lambda profile: repository)
     monkeypatch.setattr(review_composition, "now", lambda: EXPORTED_AT)
+    monkeypatch.setattr(review_composition, "output_language", lambda: "hu")
     monkeypatch.setattr(api, "drive_v3_service", lambda *args, **kwargs: drive)
     monkeypatch.setattr(api, "sheets_v4_service", lambda *args, **kwargs: sheets)
     monkeypatch.setattr(calc_sheets_apply, "publish_review_plan", publish_plan)

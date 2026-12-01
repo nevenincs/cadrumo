@@ -1,4 +1,4 @@
-"""Locale coverage for the `aeat config google ...` error refusal helper.
+"""Locale coverage for the `config google` error refusal helper of `aeat` and `cadrumo-runtime`.
 
 The projection delegates message ownership to the central exception registry;
 the config package neither repeats a class-name map nor leaks adapter prose.

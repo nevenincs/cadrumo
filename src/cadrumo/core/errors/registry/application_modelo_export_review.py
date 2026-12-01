@@ -1,4 +1,4 @@
-"""Modelo export, review-package, producer-capture and workspace-manifest error-code registrations."""
+"""Modelo export, export-archive, producer-capture and workspace-manifest error-code registrations."""
 
 from ..error_codes import ErrorCategory, ErrorCode
 
@@ -9,6 +9,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
             code="REFUSED_GOOGLE_SHEETS_EXPORT_CAPABILITY_DISABLED",
             category=ErrorCategory.REFUSED,
             message_key="cli.app.modelo.spreadsheet.push.capability_disabled",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.export.google_review_operation_contracts.GoogleReviewAccountRequiredError",
+        ErrorCode(
+            code="REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED",
+            category=ErrorCategory.REFUSED,
+            message_key="google_review.account_required",
             retryable=False,
             runbook_id=None,
         ),
@@ -104,31 +114,21 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.application.modelo.review_package.ReviewPackageError",
+        "cadrumo.application.modelo.export_archive.ExportArchiveError",
         ErrorCode(
-            code="ERROR_MODELO_REVIEW_PACKAGE",
+            code="ERROR_MODELO_EXPORT_ARCHIVE",
             category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.review_package_generic",
+            message_key="application.modelo.errors.export_archive_generic",
             retryable=False,
             runbook_id=None,
         ),
     ),
     (
-        "cadrumo.application.modelo.review_package.ReviewPackageRevisionStateError",
+        "cadrumo.application.modelo.export_archive.ExportArchiveRevisionStateError",
         ErrorCode(
-            code="REFUSED_MODELO_REVIEW_PACKAGE_REVISION_STATE",
+            code="REFUSED_MODELO_EXPORT_ARCHIVE_REVISION_STATE",
             category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.review_package_revision_state",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package.ReviewPackageIntegrityError",
-        ErrorCode(
-            code="REFUSED_MODELO_REVIEW_PACKAGE_INTEGRITY",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.review_package_integrity",
+            message_key="application.modelo.errors.export_archive_revision_state",
             retryable=False,
             runbook_id=None,
         ),
@@ -138,97 +138,7 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ErrorCode(
             code="ERROR_MODELO_REVIEW_PACKAGE_SIGNING",
             category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.review_package_generic",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_counter_sign.ReviewPackageCounterSigningError",
-        ErrorCode(
-            code="ERROR_MODELO_REVIEW_PACKAGE_COUNTER_SIGNING",
-            category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.review_package_generic",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_recipient_registry.RecipientFingerprintRegistryError",
-        ErrorCode(
-            code="ERROR_MODELO_RECIPIENT_FINGERPRINT_REGISTRY",
-            category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.recipient_registry_generic",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_recipient_registry.RecipientAlreadyRegisteredError",
-        ErrorCode(
-            code="REFUSED_MODELO_RECIPIENT_ALREADY_REGISTERED",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.recipient_registry_already_exists",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_recipient_registry.RecipientNotRegisteredError",
-        ErrorCode(
-            code="REFUSED_MODELO_RECIPIENT_NOT_REGISTERED",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.recipient_registry_not_found",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_recipient_encryption.RecipientEncryptionError",
-        ErrorCode(
-            code="ERROR_MODELO_RECIPIENT_ENCRYPTION",
-            category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.recipient_encryption_invalid_key",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_recipient_encryption.RecipientDecryptionError",
-        ErrorCode(
-            code="REFUSED_MODELO_RECIPIENT_DECRYPTION",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.recipient_decryption_failed",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_recipient_encryption.RecipientPackageExpiredError",
-        ErrorCode(
-            code="REFUSED_MODELO_RECIPIENT_PACKAGE_EXPIRED",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.recipient_decryption_failed",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_feedback.ReviewPackageFeedbackError",
-        ErrorCode(
-            code="ERROR_MODELO_REVIEW_PACKAGE_FEEDBACK",
-            category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.review_package_generic",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package_feedback.FeedbackCounterSignatureInvalidError",
-        ErrorCode(
-            code="REFUSED_MODELO_REVIEW_PACKAGE_FEEDBACK_COUNTERSIGN_INVALID",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.review_package_generic",
+            message_key="application.modelo.errors.profile_signing_key_generic",
             retryable=False,
             runbook_id=None,
         ),

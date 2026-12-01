@@ -39,19 +39,18 @@ from cadrumo.application.modelo.calculation_notes import (
     FILED_BEFORE_GRADE_CAP_REASON,
 )
 from cadrumo.application.modelo.calculation_report import (
+    VALUE_NOT_APPLICABLE_LOCALE_KEY,
     CalculationReportRowRole,
     CalculationReportValueState,
     ModeloCalculationReport,
     ModeloCalculationReportResolution,
     ModeloCalculationReportResolutionSource,
     local_calculation_report_notice,
+    report_catalogue_text,
 )
 from cadrumo.application.modelo.calculation_report_document import (
-    CALCULATION_REPORT_CSV_FIELDNAMES,
-    CALCULATION_REPORT_CSV_PREAMBLE_PREFIX,
     DOCUMENT_SERIALIZERS,
     CalculationSummaryPdfRendering,
-    calculation_report_csv_row,
     serialize_calculation_report,
 )
 from cadrumo.application.modelo.calculation_report_export import (
@@ -66,6 +65,12 @@ from cadrumo.application.modelo.calculation_report_verification import (
     verify_calculation_summary,
 )
 from cadrumo.application.modelo.calculation_screen import calculation_screen_outdated_message_key
+from cadrumo.application.modelo.calculation_summary_presentation import (
+    FIXED_BY_DESIGN_LOCALE_KEY,
+    ROW_ORIGIN_LOCALE_KEYS,
+    calculation_summary_document_facts,
+    calculation_summary_row_origin,
+)
 from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.modelo.export_sink import ModeloExportOutputPathError
 from cadrumo.application.modelo.review_package_signing import ensure_review_package_signing_keypair
@@ -236,12 +241,26 @@ def _publish_csv(
     )
 
 
-def _table_rows(payload: str) -> tuple[dict[str, str], ...]:
-    """Parse the CSV table back, dropping the commented header-fact preamble."""
-    table = "\n".join(
-        line for line in payload.splitlines() if not line.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX)
-    )
-    return tuple({str(column): str(cell) for column, cell in row.items()} for row in csv.DictReader(io.StringIO(table)))
+def _csv_blocks(payload: str) -> list[list[list[str]]]:
+    """Split the published CSV into its blank-line separated blocks of cells."""
+    blocks: list[list[list[str]]] = [[]]
+    for cells in csv.reader(io.StringIO(payload.removeprefix("\ufeff")), delimiter=";"):
+        if cells:
+            blocks[-1].append(cells)
+        else:
+            blocks.append([])
+    return [block for block in blocks if block]
+
+
+def _table_rows(payload: str) -> tuple[list[str], ...]:
+    """The casilla block's rows (part, casilla, concept, value, origin), header dropped."""
+    return tuple(_csv_blocks(payload)[1][1:])
+
+
+def _origin_words(language: OutputLanguage) -> set[str]:
+    return {
+        report_catalogue_text(key, language) for key in (*ROW_ORIGIN_LOCALE_KEYS.values(), FIXED_BY_DESIGN_LOCALE_KEY)
+    }
 
 
 def test_report_header_carries_every_traceability_coordinate(repos: Repos) -> None:
@@ -412,8 +431,8 @@ def test_the_review_workbook_does_not_flag_a_proven_zero_or_a_stamped_filed_revi
     assert FILED_BEFORE_GRADE_CAP_REASON not in _review_finding_reasons(work_unit, revision, _capping_operation())
 
 
-def test_report_rows_follow_the_registry_order_of_the_pinned_snapshot(repos: Repos) -> None:
-    """Row order is the registry's section order and casilla numbering, unaltered."""
+def test_report_rows_follow_the_printed_order_of_the_pinned_snapshot(repos: Repos) -> None:
+    """Every casilla appears once, the printed ones first in the official form's order."""
     work_unit, revision = _verified_130(repos)
     report = _report(repos, work_unit, revision)
 
@@ -430,8 +449,14 @@ def test_report_rows_follow_the_registry_order_of_the_pinned_snapshot(repos: Rep
         revision_id=selected.id,
         grade=selected.effective_authority_grade,
     )
+    layout = operation.form_layout(str(work_unit.modelo), selected.id)
+    assert layout is not None
+    printed = tuple(layout.casilla_sections())
+    placed = [row.casilla_id for row in report.rows if row.casilla_id in printed]
     assert report.rows
-    assert tuple(row.casilla_id for row in report.rows) == tuple(casilla.id for casilla in snapshot.revision.casillas)
+    assert sorted(row.casilla_id for row in report.rows) == sorted(casilla.id for casilla in snapshot.revision.casillas)
+    assert placed == [casilla_id for casilla_id in printed if casilla_id in set(placed)]
+    assert [row.casilla_id for row in report.rows[: len(placed)]] == placed
     assert report.header.row_count == len(report.rows)
 
 
@@ -496,15 +521,25 @@ def test_csv_rows_parse_back_to_the_builder_rows(repos: Repos) -> None:
     document = serialize_calculation_report(report, document_format=CalculationReportDocumentFormat.CSV)
 
     text = document.payload.decode("utf-8")
-    preamble = [line for line in text.splitlines() if line.startswith(CALCULATION_REPORT_CSV_PREAMBLE_PREFIX)]
+    language = report.header.report_language
     parsed = _table_rows(text)
 
-    assert parsed[0].keys() == set(CALCULATION_REPORT_CSV_FIELDNAMES)
-    assert parsed == tuple(calculation_report_csv_row(row) for row in report.rows)
+    assert parsed == tuple(
+        [
+            row.section_heading,
+            row.printed_number or "",
+            row.label,
+            row.value_text,
+            calculation_summary_row_origin(row, language),
+        ]
+        for row in report.rows
+    )
+    # A working figure the form does not print shows its label, never a registry key, in the number column.
+    assert {cells[1] for cells in parsed} - {row.printed_number for row in report.rows} == {""}
     assert document.row_count == len(report.rows)
-    assert any(report.header.local_calculation_notice in line for line in preamble)
-    assert any(report.report_sha256 in line for line in preamble)
-    assert any(report.header.calculation_revision_id in line for line in preamble)
+    assert _csv_blocks(text)[0][1:] == [[fact.label, fact.value] for fact in calculation_summary_document_facts(report)]
+    for token in (report.report_sha256, report.header.calculation_revision_id, report.header.work_unit_id):
+        assert token not in text
 
 
 def test_csv_distinguishes_absent_from_zero_in_the_published_bytes(repos: Repos, tmp_path: Path) -> None:
@@ -513,19 +548,15 @@ def test_csv_distinguishes_absent_from_zero_in_the_published_bytes(repos: Repos,
     output_path = tmp_path / "modelo-130-report.csv"
     result = _publish_csv(repos, work_unit, revision, output_path)
 
-    rows = {row["casilla_id"]: row for row in _table_rows(output_path.read_text(encoding="utf-8"))}
-    prior_quarter_carry = rows[_PRIOR_QUARTER_CARRY_CASILLA]
-    assert prior_quarter_carry["value_state"] == CalculationReportValueState.NOT_APPLICABLE.value
-    assert prior_quarter_carry["value"] == ""
+    parsed = _table_rows(output_path.read_text(encoding="utf-8"))
+    rows = {cells[1]: cells for cells in parsed if cells[1]}
+    not_applicable = report_catalogue_text(VALUE_NOT_APPLICABLE_LOCALE_KEY, OutputLanguage.ES)
+    assert rows[_PRIOR_QUARTER_CARRY_CASILLA][3] == not_applicable
 
-    zero_rows = [
-        row
-        for row in rows.values()
-        if row["value_state"] == CalculationReportValueState.VALUE.value and Decimal(row["value"]) == Decimal("0")
-    ]
+    zero_rows = [cells for cells in rows.values() if cells[3] == "0,00\u00a0€"]
     assert zero_rows
-    assert all(row["value"] != "" for row in zero_rows)
-    assert result.row_count == len(rows)
+    assert not_applicable not in {cells[3] for cells in zero_rows}
+    assert result.row_count == len(parsed)
 
 
 def test_publication_reports_the_landed_file_and_the_report_identity(repos: Repos, tmp_path: Path) -> None:
@@ -692,15 +723,14 @@ def test_verified_modelo_303_reports_its_own_casillas_and_publishes_them(
 
     rows = _table_rows(output_path.read_text(encoding="utf-8"))
     assert len(rows) == result.row_count
-    assert {row["value_state"] for row in rows} <= {state.value for state in CalculationReportValueState}
-    assert any(Decimal(row["value"]) != Decimal("0") for row in rows if row["value"])
+    assert any(any(digit in cells[3] for digit in "123456789") and "€" in cells[3] for cells in rows)
 
     # The report names the filer in full and gives every row a role, on a second
     # modelo family and through the real encrypted store rather than a fixture key.
     assert result.report_language is OutputLanguage.ES
     assert taxpayer_nif.encode("utf-8") in output_path.read_bytes()
-    assert {row["row_role"] for row in rows} <= {role.value for role in CalculationReportRowRole}
-    assert all(row["row_role"] for row in rows)
+    assert {cells[4] for cells in rows} <= _origin_words(OutputLanguage.ES)
+    assert not {cells[4] for cells in rows} & {role.value for role in CalculationReportRowRole}
 
 
 def test_a_report_of_a_revision_with_no_disagreement_lists_no_acceptance_and_keeps_its_legacy_payload(
@@ -727,6 +757,9 @@ def test_a_signed_summary_listing_an_acceptance_stays_verified_whatever_the_stor
         accepted_role="value_source",
         reason="Synthetic reason: the payer's own copy states this amount.",
         resolved_at=_EXPORTED_AT,
+        subject="Casilla 27 · Synthetic box",
+        accepted_text="1.400,00 €",
+        sources_text="Cálculo: 1.400,00 €; borrador: 1.399,99 €",
     )
     keypair = ensure_review_package_signing_keypair(
         bucket_id=work_unit.bucket_id,
@@ -750,7 +783,9 @@ def test_a_signed_summary_listing_an_acceptance_stays_verified_whatever_the_stor
         ),
     )
 
-    assert "0123456789abcdef" in read_calculation_summary_pdf(payload).page_text.replace(" ", "")
+    page = "".join(read_calculation_summary_pdf(payload).page_text.split())
+    assert "0123456789abcdef" not in page
+    assert "".join(listed.subject.split()) in page
     assert verification.store_checked is True
     assert verification.outcome is CalculationSummaryVerificationOutcome.VERIFIED
     assert verification.reasons == ()

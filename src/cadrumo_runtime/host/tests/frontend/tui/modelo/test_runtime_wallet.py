@@ -65,6 +65,7 @@ from cadrumo.core.operations import (
     profile_operation_subject,
 )
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
+from cadrumo.entrypoints.tui.ledger.tests.served_period_fixtures import ServedOptionsDoor
 from cadrumo.entrypoints.tui.modelo.wallet import (
     IvaWalletActionKind,
     IvaWalletEntryV1,
@@ -209,7 +210,7 @@ def _bind(
 
 
 def _door(client: _Client) -> RuntimeModeloIvaWallet:
-    return RuntimeModeloIvaWallet(cast(FrontendClient, client))
+    return RuntimeModeloIvaWallet(cast(FrontendClient, client), years=ServedOptionsDoor(client.profile_id))
 
 
 def _balance(client: _Client, *, year: int = _YEAR) -> ModeloIvaWalletBalanceProjection:

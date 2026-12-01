@@ -22,7 +22,6 @@ from cadrumo.application.diagnostics_repair_documents import (
     RepairSecureObjectsDocument,
 )
 from cadrumo.application.operations.error_detail import build_operation_error_detail
-from cadrumo.application.operations.public_period import PublicPeriod
 from cadrumo.application.storage_management.documents import (
     ConfigStorageCheckResult,
     ConfigStorageInitResult,
@@ -81,9 +80,6 @@ from ..installation_requests import (
     ResetStartReply,
     ResetStartRequest,
     ResetStatusReply,
-    ReviewPackageVerifyReceiptReply,
-    ReviewPackageVerifyReply,
-    ReviewPackageVerifySignatureReply,
     StorageCheckReply,
     StorageInitReply,
     StorageInventoryReply,
@@ -304,41 +300,6 @@ def _completed_replies() -> dict[InstallationAct, InstallationCompleted]:
             before=_health("dangling_pointer"),
             after=RepairProfileHealthDocument(active_profile=None, source="none", status="none"),
         ),
-        InstallationAct.REVIEW_PACKAGE_VERIFY: _reply(
-            ReviewPackageVerifyReply,
-            operation="modelo.review_package.verify",
-            package_path=_HOST_FILE,
-            is_clean=False,
-            missing=[],
-            unexpected=[],
-            mismatched=["fichero.txt"],
-            work_unit_id=_DIGEST,
-            calculation_revision_id=_DIGEST,
-            modelo="303",
-            filing_year=2026,
-            period=PublicPeriod(filing_year=2026, code="1T"),
-            revision_state="BORRADOR",
-            has_ledger_evidence=True,
-            built_by="operator",
-            built_at=_INSTANT,
-        ),
-        InstallationAct.REVIEW_PACKAGE_VERIFY_SIGNATURE: _reply(
-            ReviewPackageVerifySignatureReply,
-            operation="modelo.review_package.verify_signature",
-            package_path=_HOST_FILE,
-            signature_path=_HOST_FILE,
-            signer_public_key_hex=_DIGEST,
-            is_valid=True,
-        ),
-        InstallationAct.REVIEW_PACKAGE_VERIFY_RECEIPT: _reply(
-            ReviewPackageVerifyReceiptReply,
-            operation="modelo.review_package.verify_receipt",
-            package_path=_HOST_FILE,
-            receipt_path=_HOST_FILE,
-            operator_public_key_hex=_DIGEST,
-            counter_signer_public_key_hex=_DIGEST,
-            is_valid=False,
-        ),
         InstallationAct.REPORT_VERIFY_DOCUMENT: _reply(
             ReportVerifyDocumentReply,
             operation="modelo.work.report_verify",
@@ -375,18 +336,6 @@ def _requests() -> dict[InstallationAct, BaseModel]:
         InstallationAct.RECOVERY_DISABLE: {"profile_id": UUID(_PROFILE)},
         InstallationAct.REPAIR_LOGS: {"lines": 40},
         InstallationAct.REPAIR_PROFILE: {"profile": "Synthetic profile", "clear_active": True, "confirmed": True},
-        InstallationAct.REVIEW_PACKAGE_VERIFY: {"package": _HOST_FILE},
-        InstallationAct.REVIEW_PACKAGE_VERIFY_SIGNATURE: {
-            "package": _HOST_FILE,
-            "signature": _HOST_FILE,
-            "public_key": _DIGEST,
-        },
-        InstallationAct.REVIEW_PACKAGE_VERIFY_RECEIPT: {
-            "package": _HOST_FILE,
-            "receipt": _HOST_FILE,
-            "operator_public_key": _DIGEST,
-            "counter_signer_public_key": _DIGEST,
-        },
         InstallationAct.REPORT_VERIFY_DOCUMENT: {"path": _HOST_FILE, "trusted_key": _DIGEST},
     }
     return {

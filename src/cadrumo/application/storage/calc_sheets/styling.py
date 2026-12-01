@@ -97,6 +97,17 @@ _EVIDENCIA_COLUMNS = 16
 # cells is harmless; the window keeps note / ref columns readable once rows land.
 _EVIDENCIA_BODY_ROWS = 250
 
+#: A fitted column is as wide as its longest heading or value, in characters,
+#: within these bounds; a longer value wraps to the column rather than widening it.
+_FITTED_COLUMN_MIN_WIDTH = 8
+_FITTED_COLUMN_MAX_WIDTH = 60
+_FITTED_COLUMN_PADDING = 2
+
+
+def fitted_column_width(longest: int) -> int:
+    """Return the width of a column whose widest heading or value shows ``longest`` characters."""
+    return min(max(longest + _FITTED_COLUMN_PADDING, _FITTED_COLUMN_MIN_WIDTH), _FITTED_COLUMN_MAX_WIDTH)
+
 
 def _widths(tab: TabName, pairs: tuple[tuple[int, int], ...]) -> list[SheetColumnWidth]:
     return [SheetColumnWidth(tab=tab, column=column, width=width) for column, width in pairs]

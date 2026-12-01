@@ -407,7 +407,12 @@ def ledger_entry_options(
         link_fields=served_link_fields(language),
         classifications=_classification_rules(),
         limits=ledger_entry_limits(),
-        periods=ledger_periods(periods or LedgerPeriodsQuery(), reference_day=on_date, language=language),
+        periods=ledger_periods(
+            periods or LedgerPeriodsQuery(),
+            filing_years=operation.supported_filing_years().years,
+            reference_day=on_date,
+            language=language,
+        ),
     )
 
 

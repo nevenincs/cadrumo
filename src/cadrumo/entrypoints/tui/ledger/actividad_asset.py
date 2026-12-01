@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, replace
-from typing import override
+from typing import Final, override
 
 from pydantic import TypeAdapter, ValidationError
 from textual.app import ComposeResult
@@ -18,7 +18,6 @@ from ....application.actividad_asset.operation_dtos import ActivityAssetDisposal
 from ....application.operations.error_detail import build_operation_error_detail
 from ....core.errors.error_codes import resolve_error_message
 from ....core.errors.hierarchy import CadrumoError, InternalInvariantError
-from ....core.filing_year import FilingYear
 from ....core.i18n.render import tr
 from ....core.logging import get_logger
 from ....core.period import Period, PeriodError
@@ -56,6 +55,7 @@ from .models_actividad_asset import (
     ActivityAssetForecastRequestV1,
     ActivityAssetInspectionV1,
 )
+from .served_periods import ServedYearSelect, served_options
 from .workspace_screen import LedgerWorkspaceScreen
 
 #: The actions that change records; an unknown outcome withholds them until the asset is read again.
@@ -63,7 +63,7 @@ _WRITE_BUTTONS = ("#asset-create", "#asset-correct", "#asset-claim", "#asset-des
 
 _SUPERSEDING_CLAIMS = TypeAdapter(tuple[ActivityAssetSupersedingClaim, ...])
 
-_FILING_YEAR = TypeAdapter(FilingYear)
+_FILING_YEAR_ID: Final = "asset-filing-tax-year"
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,8 +101,15 @@ class ActivityAssetScreen(LedgerWorkspaceScreen):
         """What the screen put in an input from a served default, so a later read renews it and a typed value stays."""
 
     def _fill(self, fills: tuple[tuple[str, str], ...]) -> None:
-        """Put served defaults in the inputs they are for, leaving anything the operator typed."""
+        """Put served defaults in the inputs they are for, leaving anything the operator typed or chose."""
         for input_id, text in fills:
+            if input_id == _FILING_YEAR_ID:
+                year = self.query_one(f"#{_FILING_YEAR_ID}", ServedYearSelect)
+                chosen = year.chosen_year()
+                if chosen is None or str(chosen) == self._filled.get(input_id):
+                    year.choose(int(text))
+                    self._filled[input_id] = text
+                continue
             field = self.query_one(f"#{input_id}", Input)
             if not field.value or field.value == self._filled.get(input_id):
                 field.value = text
@@ -117,7 +124,17 @@ class ActivityAssetScreen(LedgerWorkspaceScreen):
     @override
     def compose(self) -> ComposeResult:
         """Render the activity-asset controls."""
-        yield from compose_activity_asset()
+        yield from compose_activity_asset(
+            filing_year=ServedYearSelect(
+                served_options(self.controller),
+                prompt_key="desktop.ledger.assets.year",
+                refused=self._say_years_refused,
+                id=_FILING_YEAR_ID,
+            )
+        )
+
+    def _say_years_refused(self, text: str) -> None:
+        self.query_one("#asset-result", Static).update(f"refused\t{text}")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Dispatch every mutation through the injected shared operations, one action at a time."""
@@ -243,12 +260,13 @@ class ActivityAssetScreen(LedgerWorkspaceScreen):
             "#asset-serial",
             "#asset-superseding-claims",
             "#asset-options-kind",
-            "#asset-filing-tax-year",
             "#asset-filing-m130-period",
             *(f"#{input_id}" for input_id in DISPOSAL_INPUT_LOCALE_KEYS),
             *(f"#{input_id}" for input_id in FACT_INPUT_LOCALE_KEYS),
         ):
             self.query_one(selector, Input).value = ""
+        self.query_one(f"#{_FILING_YEAR_ID}", ServedYearSelect).clear()
+        self._filled.pop(_FILING_YEAR_ID, None)
         self.query_one("#asset-current-revision-id", Static).update("")
         self.query_one("#asset-recovery", RefusalSlot).show(None)
 
@@ -457,14 +475,11 @@ class ActivityAssetScreen(LedgerWorkspaceScreen):
         raise ValueError("unknown activity-asset action")
 
     def _stated_filing_year(self) -> int:
-        """Read the year the operator chose, or say that one is to be chosen."""
-        text = self.query_one("#asset-filing-tax-year", Input).value.strip()
-        if not text:
+        """Read the served year the operator chose, or say that one is to be chosen."""
+        year = self.query_one(f"#{_FILING_YEAR_ID}", ServedYearSelect).chosen_year()
+        if year is None:
             raise InputRefusedError(tr("desktop.ledger.assets.filing.choose_year"))
-        try:
-            return _FILING_YEAR.validate_python(int(text))
-        except (ValueError, ValidationError):
-            raise InputRefusedError(tr("tui.ledger.activity_asset.errors.year_invalid")) from None
+        return year
 
     def _stated_quarter(self, tax_year: int) -> Period | None:
         """Read the quarter the operator chose, or none when the annual figures alone are asked for.
