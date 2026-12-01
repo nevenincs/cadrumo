@@ -74,7 +74,9 @@ export function probedDocument(name: string) {
  * `mask` is the masked number of an account the statement names that no own
  * account has until the import registers it; `installed` is whether this
  * installation carries the reader of the file's format; `stops` is the
- * refusal code that stops the whole read. */
+ * refusal code that stops the whole read; `unrecognisedColumns` is a table
+ * whose columns no built-in reader recognises, which only the local AI
+ * names. */
 type Statement = {
   names: string | null;
   rows: number;
@@ -84,11 +86,14 @@ type Statement = {
   mask?: string;
   installed?: boolean;
   stops?: string;
+  unrecognisedColumns?: boolean;
 };
 /** A statement that names an account no own account has yet. */
 export const UNREGISTERED_STATEMENT = "extracto-bbva-2026-10.csv";
 /** A statement of a format whose reader this installation does not carry. */
 export const UNINSTALLED_STATEMENT = "extracto-antiguo-2026-10.xls";
+/** A table that is not a bank statement the built-in readers recognise. */
+export const UNRECOGNISED_TABLE = "facturas-emitidas.csv";
 /** A statement whose read the ledger stops with a refusal. */
 export const STOPPED_STATEMENT = "extracto-roto-2026-10.csv";
 export const STATEMENTS: Record<string, Statement> = {
@@ -128,6 +133,14 @@ export const STATEMENTS: Record<string, Statement> = {
     gap: false,
     readable: true,
     installed: false,
+  },
+  [UNRECOGNISED_TABLE]: {
+    names: null,
+    rows: 3,
+    duplicates: 0,
+    gap: false,
+    readable: true,
+    unrecognisedColumns: true,
   },
   [STOPPED_STATEMENT]: {
     names: null,

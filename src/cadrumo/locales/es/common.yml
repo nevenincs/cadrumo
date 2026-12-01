@@ -3416,19 +3416,23 @@ desktop:
       reading_start: Leyendo…
       reason: Motivo
       refusal:
+        columns_unrecognised: 'No se ha leído: los lectores integrados no lo reconocen
+          como extracto bancario. Un extracto necesita columnas de fecha, importe
+          y concepto. Si quieres, la IA local puede leerlo cuando esté lista.'
+        columns_unrecognised_here: 'No se ha leído: los lectores integrados no lo
+          reconocen como extracto bancario. Un extracto necesita columnas de fecha,
+          importe y concepto. El modelo que elegiste para leerlo no está disponible
+          ahora mismo; revísalo en el selector de modelos del agente.'
         empty_directory: La carpeta no contiene ningún extracto.
         file_limit: Más de 128 archivos a la vez.
         format_not_installed: 'No se ha leído: esta instalación no puede leer este
           formato.'
         other: No importado. Revisa el archivo y vuelve a intentarlo.
         own_account_mismatch: Sus filas indican otra cuenta.
-        reader_unavailable: 'No se ha leído: los lectores integrados no lo reconocen
-          como extracto bancario. Un extracto necesita columnas de fecha, importe
-          y concepto. Si quieres, la IA local puede leerlo cuando esté lista.'
-        reader_unavailable_here: 'No se ha leído: los lectores integrados no lo reconocen
-          como extracto bancario. Un extracto necesita columnas de fecha, importe
-          y concepto. El modelo que elegiste para leerlo no está disponible ahora
-          mismo; revísalo en el selector de modelos del agente.'
+        reader_unavailable: 'No se ha leído: la IA local, que lee este archivo, no
+          está lista.'
+        reader_unavailable_here: 'No se ha leído: el modelo que elegiste no está disponible
+          ahora mismo. Revísalo en el selector de modelos del agente.'
         result_limit: 'Más de 4.096 filas: impórtalo por partes.'
         source_changed: El fichero ha cambiado desde la vista previa; vuelve a generarla.
         statement_account_missing: 'No importado: el archivo no indica ninguna cuenta

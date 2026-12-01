@@ -192,6 +192,7 @@ def test_a_folder_imports_its_readable_statement_and_refuses_the_export_it_needs
     (refusal,) = result.refused_files
     assert refusal.file_name == "b_expenses_export.csv"
     _assert_names_no_action(refusal, ModelRole.COLUMN_ROLE_MAPPING)
+    assert refusal.columns_unrecognised, "no built-in reader recognised the export's columns"
     assert service.runs == [], "a run was sent although the lookup refused"
 
     exit_code, text = _cli_import_text(monkeypatch, result, effect, folder)
@@ -221,6 +222,7 @@ def test_a_pdf_statement_whose_reader_model_is_not_installed_settles_with_its_re
     (refusal,) = result.refused_files
     assert refusal.file_name == _PDF_STATEMENT.name
     _assert_names_no_action(refusal, ModelRole.TEXT_EXTRACTION)
+    assert not refusal.columns_unrecognised, "a PDF statement is not a table of unrecognised columns"
     assert service.runs == [], "a run was sent although the lookup refused"
 
     exit_code, text = _cli_import_text(monkeypatch, result, effect, _PDF_STATEMENT)

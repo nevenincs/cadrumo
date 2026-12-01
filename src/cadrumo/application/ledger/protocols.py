@@ -83,6 +83,11 @@ class ProviderValidationProtocol(Protocol):
         """Why the model this provider reads with could not be asked, when it could not."""
         ...
 
+    @property
+    def columns_unrecognised(self) -> bool:
+        """Whether no built-in statement reader recognises the table's columns, so only a model names them."""
+        ...
+
 
 @runtime_checkable
 class FinancialProviderProtocol(Protocol):

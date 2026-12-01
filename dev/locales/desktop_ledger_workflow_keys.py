@@ -214,6 +214,8 @@ DESKTOP_LEDGER_WORKFLOW_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.import.reading",
         "desktop.ledger.import.reading_start",
         "desktop.ledger.import.reason",
+        "desktop.ledger.import.refusal.columns_unrecognised",
+        "desktop.ledger.import.refusal.columns_unrecognised_here",
         "desktop.ledger.import.refusal.empty_directory",
         "desktop.ledger.import.refusal.file_limit",
         "desktop.ledger.import.refusal.format_not_installed",

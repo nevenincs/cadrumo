@@ -175,6 +175,7 @@ class MappedTabularProvider(FinancialProvider):
                 detected_encoding=table.dialect.encoding,
                 detected_dialect=dialect_note,
                 reader_unavailable_verdict=mapping.precondition_verdict,
+                columns_unrecognised=True,
             )
         if mapping is None:
             return ProviderValidation(

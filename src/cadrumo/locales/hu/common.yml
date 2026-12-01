@@ -3396,19 +3396,23 @@ desktop:
       reading_start: Beolvasás…
       reason: Ok
       refusal:
+        columns_unrecognised: 'Nincs beolvasva: a beépített olvasók nem ismerik fel
+          bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
+          kell. Ha szeretnéd, a helyi MI beolvashatja, amint készen áll.'
+        columns_unrecognised_here: 'Nincs beolvasva: a beépített olvasók nem ismerik
+          fel bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
+          kell. A beolvasásra kiválasztott modell jelenleg nem érhető el; ellenőrizd
+          az ügynök modellválasztójában.'
         empty_directory: A mappában nincs kivonat.
         file_limit: Egyszerre több mint 128 fájl.
         format_not_installed: 'Nincs beolvasva: ez a telepítés nem tudja beolvasni
           ezt a formátumot.'
         other: Nincs importálva. Ellenőrizd a fájlt, és próbáld újra.
         own_account_mismatch: A sorai másik számlát neveznek meg.
-        reader_unavailable: 'Nincs beolvasva: a beépített olvasók nem ismerik fel
-          bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
-          kell. Ha szeretnéd, a helyi MI beolvashatja, amint készen áll.'
-        reader_unavailable_here: 'Nincs beolvasva: a beépített olvasók nem ismerik
-          fel bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
-          kell. A beolvasásra kiválasztott modell jelenleg nem érhető el; ellenőrizd
-          az ügynök modellválasztójában.'
+        reader_unavailable: 'Nincs beolvasva: a helyi MI, amely ezt a fájlt olvassa,
+          nem áll készen.'
+        reader_unavailable_here: 'Nincs beolvasva: a kiválasztott modell jelenleg
+          nem érhető el. Ellenőrizd az ügynök modellválasztójában.'
         result_limit: 'Több mint 4096 sor: importáld részletekben.'
         source_changed: 'Az előnézet óta megváltozott: nézd meg újra.'
         statement_account_missing: 'Nincs importálva: a fájl nem nevez meg felvehető

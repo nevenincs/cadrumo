@@ -50,6 +50,7 @@ class LedgerProviderValidation:
     detected_dialect: str | None = None
     unavailable_optional_extra: Mapping[str, str | bool] | None = None
     reader_unavailable_verdict: PreconditionVerdict | None = None
+    columns_unrecognised: bool = False
 
 
 class LedgerImportReaderUnavailableError(LedgerPreconditionErrorMixin, TransactionValidationError):
@@ -60,7 +61,26 @@ class LedgerImportReaderUnavailableError(LedgerPreconditionErrorMixin, Transacti
     cannot run one. The carried verdict says which and, when setup can supply
     it, names the setup action. A subclass, so every caller that handles an
     import validation refusal keeps handling this one.
+
+    ``columns_unrecognised`` states that the source is a table whose columns no
+    built-in statement reader recognises, so the reading lane is the one that
+    names columns with a model.
     """
+
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        context: Mapping[str, object] | None = None,
+        translated_message: str | None = None,
+        precondition_verdict: PreconditionVerdict | None = None,
+        columns_unrecognised: bool = False,
+    ) -> None:
+        """Retain the verdict and whether the table's columns went unrecognised."""
+        super().__init__(
+            message, context=context, translated_message=translated_message, precondition_verdict=precondition_verdict
+        )
+        self.columns_unrecognised = columns_unrecognised
 
 
 @runtime_checkable

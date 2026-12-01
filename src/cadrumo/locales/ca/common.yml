@@ -3413,19 +3413,23 @@ desktop:
       reading_start: S'està llegint…
       reason: Motiu
       refusal:
+        columns_unrecognised: 'No s''ha llegit: els lectors integrats no el reconeixen
+          com a extracte bancari. Un extracte necessita columnes de data, import i
+          concepte. Si vols, la IA local el pot llegir quan estigui a punt.'
+        columns_unrecognised_here: 'No s''ha llegit: els lectors integrats no el reconeixen
+          com a extracte bancari. Un extracte necessita columnes de data, import i
+          concepte. El model que has triat per llegir-lo no està disponible ara mateix;
+          revisa''l al selector de models de l''agent.'
         empty_directory: La carpeta no conté cap extracte.
         file_limit: Més de 128 fitxers alhora.
         format_not_installed: 'No s''ha llegit: aquesta instal·lació no pot llegir
           aquest format.'
         other: No importat. Revisa el fitxer i torna-ho a provar.
         own_account_mismatch: Les seves files indiquen un altre compte.
-        reader_unavailable: 'No s''ha llegit: els lectors integrats no el reconeixen
-          com a extracte bancari. Un extracte necessita columnes de data, import i
-          concepte. Si vols, la IA local el pot llegir quan estigui a punt.'
-        reader_unavailable_here: 'No s''ha llegit: els lectors integrats no el reconeixen
-          com a extracte bancari. Un extracte necessita columnes de data, import i
-          concepte. El model que has triat per llegir-lo no està disponible ara mateix;
-          revisa''l al selector de models de l''agent.'
+        reader_unavailable: 'No s''ha llegit: la IA local, que llegeix aquest fitxer,
+          no està a punt.'
+        reader_unavailable_here: 'No s''ha llegit: el model que has triat no està
+          disponible ara mateix. Revisa''l al selector de models de l''agent.'
         result_limit: 'Més de 4.096 files: importa''l per parts.'
         source_changed: 'Ha canviat després de la previsualització: torna a previsualitzar-lo.'
         statement_account_missing: 'No importat: el fitxer no indica cap compte per

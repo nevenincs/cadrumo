@@ -407,6 +407,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "reader_unavailable",
             "format_not_installed",
             "statement_account_missing",
+            "columns_unrecognised",
         ),
         "desktop.ledger.import.diagnostic.": (
             "no_rows",

@@ -172,10 +172,17 @@ export function importOperations(
       // Where the local AI is not set up, or no model is picked to read
       // with, a PDF statement, which only the local AI reads, is refused for
       // it; a missing choice serves the step that leads to it.
-      if ((readerMissing || readingStep) && file.name.endsWith(".pdf")) {
+      // A table no built-in reader recognises is refused the same way, and
+      // says so.
+      const unrecognised = spec.unrecognisedColumns === true;
+      if (
+        (readerMissing || readingStep) &&
+        (unrecognised || file.name.endsWith(".pdf"))
+      ) {
         refused.push({
           file_name: file.name,
           reason_code: "reader_unavailable",
+          columns_unrecognised: unrecognised,
           ...(readingStep && !readerMissing ? { next_step: readingStep } : {}),
         });
         return;

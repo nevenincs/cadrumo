@@ -20,21 +20,28 @@ const IMPORT_REFUSALS = new Set([
   "reader_unavailable",
   "format_not_installed",
   "statement_account_missing",
+  "columns_unrecognised",
 ]);
 
 /** Why a file was not imported, in plain words; a code the page does not
  * know is named as it came, after a general sentence. A file only the local
  * AI reads says the local AI is not ready where `setup` names its setup or
  * the backend served a `step` that lets it read, and that the picked model
- * is not available where neither does. */
+ * is not available where neither does. A table whose columns no built-in
+ * reader recognised says so first, with what a statement needs, and names
+ * the local AI only as a way to read it. */
 export function importRefusal(
   t: Translate,
   reason: string,
   setup: string | null = null,
   step: OperationNextStepV1 | null = null,
 ): string {
-  if (reason === "reader_unavailable" && setup === null && step === null)
-    return t("desktop.ledger.import.refusal.reader_unavailable_here");
+  if (
+    (reason === "reader_unavailable" || reason === "columns_unrecognised") &&
+    setup === null &&
+    step === null
+  )
+    return t(`desktop.ledger.import.refusal.${reason}_here`);
   return IMPORT_REFUSALS.has(reason)
     ? t(`desktop.ledger.import.refusal.${reason}`)
     : t("desktop.ledger.import.refusal.other");

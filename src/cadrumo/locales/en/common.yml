@@ -3346,18 +3346,21 @@ desktop:
       reading_start: Reading…
       reason: Reason
       refusal:
+        columns_unrecognised: 'Not read: the built-in readers do not recognise it
+          as a bank statement. A statement needs date, amount and description columns.
+          If you want, Local AI can read it once it is ready.'
+        columns_unrecognised_here: 'Not read: the built-in readers do not recognise
+          it as a bank statement. A statement needs date, amount and description columns.
+          The model you picked to read it is not available right now; check it in
+          the agent''s model picker.'
         empty_directory: The folder holds no statement.
         file_limit: More than 128 files at once.
         format_not_installed: 'Not read: this installation can''t read this format.'
         other: Not imported. Check the file and try again.
         own_account_mismatch: Its rows name a different account.
-        reader_unavailable: 'Not read: the built-in readers do not recognise it as
-          a bank statement. A statement needs date, amount and description columns.
-          If you want, Local AI can read it once it is ready.'
-        reader_unavailable_here: 'Not read: the built-in readers do not recognise
-          it as a bank statement. A statement needs date, amount and description columns.
-          The model you picked to read it is not available right now; check it in
-          the agent''s model picker.'
+        reader_unavailable: 'Not read: Local AI, which reads this file, is not ready.'
+        reader_unavailable_here: 'Not read: the model you picked is not available
+          right now. Check it in the agent''s model picker.'
         result_limit: 'More than 4,096 rows: import it in parts.'
         source_changed: 'Changed after the preview: preview it again.'
         statement_account_missing: 'Not imported: the file names no account to register.'
