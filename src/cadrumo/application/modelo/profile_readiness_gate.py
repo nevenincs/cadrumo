@@ -22,10 +22,10 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, nullcontext
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from ...core.errors.severity import BaseSeverity
 from ...core.external_constants import OutputLanguage
@@ -173,7 +173,7 @@ _OPEN_PROFILE_FIELD_LOCALE_KEY = "application.modelo.profile_readiness.next_step
 _COMPLETE_PROFILE_SETUP_LOCALE_KEY = "application.modelo.profile_readiness.next_step.complete_profile_setup"
 
 
-def open_profile_field_step(*, path: str, label: str) -> OperationNextStepWording:
+def open_profile_field_step(*, path: str, label: str) -> Callable[[OutputLanguage], OperationOpenProfileFieldStepV1]:
     """Offer filling in the profile detail at ``path``, named by its schema ``label``."""
 
     def worded(language: OutputLanguage) -> OperationOpenProfileFieldStepV1:
@@ -185,7 +185,7 @@ def open_profile_field_step(*, path: str, label: str) -> OperationNextStepWordin
     return worded
 
 
-def open_profile_path_step(path: str) -> OperationNextStepWording:
+def open_profile_path_step(path: str) -> Callable[[OutputLanguage], OperationOpenProfileFieldStepV1]:
     """Offer filling in the profile detail at ``path``, its label worded in the step's own language."""
     section_key, _, field_key = path.partition(".")
 
@@ -210,18 +210,30 @@ def complete_profile_setup_step() -> OperationNextStepWording:
     return worded
 
 
-def _first_missing_field_step(
+class _FieldSteps(TypedDict):
+    """The steps a readiness refusal is raised with."""
+
+    next_step: OperationNextStepWording | None
+    further_steps: tuple[OperationNextStepWording, ...]
+
+
+def _missing_field_steps(
     missing: tuple[ProfilePreflightRequirement, ...] | list[ProfilePreflightRequirement],
-) -> OperationNextStepWording | None:
-    """Offer the first detail a readiness refusal names, or nothing where it names none."""
-    for requirement in missing:
-        path = f"{requirement.section_key}.{requirement.field_key}"
+) -> _FieldSteps:
+    """The steps a readiness refusal serves: one for each detail it names, the first as its next step.
+
+    The person fills in every detail the refusal names from it, rather than
+    asking again after each one to learn the next.
+    """
+    steps = tuple(
+        open_profile_field_step(path=path, label=requirement.label)
+        for requirement in missing
         # A requirement whose selector is not a profile fact's own address has
         # no row for a profile surface to open; the refusal's words still name
         # it, and offering an address nothing can show would be worse.
-        if is_profile_field_path(path):
-            return open_profile_field_step(path=path, label=requirement.label)
-    return None
+        if is_profile_field_path(path := f"{requirement.section_key}.{requirement.field_key}")
+    )
+    return _FieldSteps(next_step=steps[0] if steps else None, further_steps=steps[1:])
 
 
 def _requirements_context(
@@ -615,7 +627,7 @@ def profile_paths_missing_refusal(
             ),
         },
         profile_precondition_verdict=_missing_facts_verdict(modelo, requirements),
-        next_step=_first_missing_field_step(requirements),
+        **_missing_field_steps(requirements),
     )
 
 
@@ -790,7 +802,7 @@ def _require_profile_filing_ready(
             **_requirements_context(missing),
         },
         profile_precondition_verdict=_missing_facts_verdict(modelo, missing),
-        next_step=_first_missing_field_step(missing),
+        **_missing_field_steps(missing),
     )
 
 
@@ -860,7 +872,7 @@ def _require_profile_setup_complete(
             ),
             # A setup still missing facts is put right by filling them in, not
             # by declaring it complete: that door refuses while any is blank.
-            next_step=_first_missing_field_step(requirements),
+            **_missing_field_steps(requirements),
         )
     raise ModeloProfileReadinessError(
         translated_message="application.modelo.errors.profile_readiness_setup_incomplete",
@@ -891,7 +903,7 @@ def _raise_if_profile_preflight_missing(
             **_requirements_context(report.missing),
         },
         profile_precondition_verdict=_missing_facts_verdict(modelo, report.missing),
-        next_step=_first_missing_field_step(report.missing),
+        **_missing_field_steps(report.missing),
     )
 
 

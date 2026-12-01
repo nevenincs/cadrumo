@@ -126,7 +126,12 @@ export function NoticeDoors({
 }) {
   return (
     <>
-      {notice.profileStep && <ServedStep step={notice.profileStep} />}
+      {notice.profileSteps?.map((step) => (
+        <ServedStep
+          key={step.kind === "open_profile_field" ? step.path : step.kind}
+          step={step}
+        />
+      ))}
       {notice.statement && (
         <StatementDoor statement={notice.statement} onOpenForm={onOpenForm} />
       )}

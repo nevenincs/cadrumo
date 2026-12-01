@@ -3533,6 +3533,7 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
 
     year = declarations_year()
     activity_description = "Descripción de la actividad"
+    iva_regime = "Régimen de IVA"
     return (
         (
             "report-outdated",
@@ -3563,8 +3564,8 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
             ),
         ),
         # The two profile-readiness refusals that stop a creation, each with the
-        # door it serves: the first names the profile fact it wants, the second
-        # the setup declaration that is its only door.
+        # doors it serves: the first names the profile facts it wants, a door
+        # for each, the second the setup declaration that is its only door.
         (
             "profile-field",
             ModeloProfileReadinessError(
@@ -3573,12 +3574,13 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
                     "modelo": "303",
                     "filing_year": str(year),
                     "period": "1T",
-                    "profile_requirements": activity_description,
+                    "profile_requirements": f"{activity_description}, {iva_regime}",
                 },
                 next_step=open_profile_field_step(
                     path="activities.description",
                     label=activity_description,
                 ),
+                further_steps=(open_profile_field_step(path="iva.regime", label=iva_regime),),
             ),
         ),
         (

@@ -1,4 +1,8 @@
-import { isProfileStep, type LedgerErrorDetail } from "../../../shell/ledger";
+import {
+  isProfileStep,
+  servedFurtherSteps,
+  type LedgerErrorDetail,
+} from "../../../shell/ledger";
 import { refusalWays, servedVerdictFromJson } from "../../../shell/refusal";
 import type { Translate } from "../../../shell/strings";
 import type { OperationRun } from "../dialogs/operationRun";
@@ -46,6 +50,11 @@ export function runNotice(
       // movement or profile detail it names one step away, and a further way
       // out it serves on this declaration's form.
       const statement = onTheForm(run.detail);
+      // A refusal naming several profile details serves a door for each.
+      const profileSteps = [
+        ...(run.step ? [run.step] : []),
+        ...servedFurtherSteps(run.detail),
+      ].filter(isProfileStep);
       return {
         tone: "warning",
         words: run.words ?? t("workspace.modelo.outcome.refused"),
@@ -76,9 +85,7 @@ export function runNotice(
               },
             }
           : {}),
-        ...(run.step && isProfileStep(run.step)
-          ? { profileStep: run.step }
-          : {}),
+        ...(profileSteps.length > 0 ? { profileSteps } : {}),
         ...(statement ? { statement } : {}),
       };
     }

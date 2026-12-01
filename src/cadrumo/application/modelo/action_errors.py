@@ -553,10 +553,11 @@ class ModeloProfileReadinessError(OperationNextStepErrorMixin, ModeloPreconditio
     ``profile_precondition_verdict`` instead: the gate that raises it does not
     know which leaf called it, so it cannot honestly name a leaf scenario.
 
-    ``next_step`` is the one operation the refusal offers for putting it right -
+    ``next_step`` is the first operation the refusal offers for putting it right -
     filling in the first profile detail it names, or declaring the setup
     complete - chosen where the refusal is raised, because that is the only
-    place that knows which of the two stopped the work.
+    place that knows which of the two stopped the work. ``further_steps`` fill
+    in each other detail it names.
     """
 
     def __init__(
@@ -568,6 +569,7 @@ class ModeloProfileReadinessError(OperationNextStepErrorMixin, ModeloPreconditio
         precondition_failure: ModeloPreconditionFailure | None = None,
         profile_precondition_verdict: PreconditionVerdict | None = None,
         next_step: OperationNextStepWording | None = None,
+        further_steps: tuple[OperationNextStepWording, ...] = (),
     ) -> None:
         """Initialize the refusal with at most one leaf-scoped or profile-scoped decision."""
         if precondition_failure is not None and profile_precondition_verdict is not None:
@@ -578,6 +580,7 @@ class ModeloProfileReadinessError(OperationNextStepErrorMixin, ModeloPreconditio
             translated_message=translated_message,
             precondition_failure=precondition_failure,
             next_step=next_step,
+            further_steps=further_steps,
         )
         self._profile_precondition_verdict = profile_precondition_verdict
 

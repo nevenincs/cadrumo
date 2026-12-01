@@ -249,15 +249,31 @@ class OperationNextStepErrorMixin:
     that detail's own sentence.
     """
 
-    def __init__(self, *args: object, next_step: OperationNextStepWording | None = None, **kwargs: object) -> None:
-        """Initialize the parent error and retain the step's wording."""
+    def __init__(
+        self,
+        *args: object,
+        next_step: OperationNextStepWording | None = None,
+        further_steps: tuple[OperationNextStepWording, ...] = (),
+        **kwargs: object,
+    ) -> None:
+        """Initialize the parent error and retain the steps' wording.
+
+        ``further_steps`` are the steps after ``next_step`` for the other things
+        the refusal names, such as each further profile detail it lacks; they
+        are served only beside a first step.
+        """
         parent_init: Callable[..., None] = super().__init__
         parent_init(*args, **kwargs)
         self._operation_next_step = next_step
+        self._operation_further_steps = further_steps if next_step is not None else ()
 
     def operation_next_step(self, language: OutputLanguage) -> OperationNextStepV1 | None:
         """The step the refusal serves worded in ``language``, or ``None`` when it names none."""
         return None if self._operation_next_step is None else self._operation_next_step(language)
+
+    def operation_further_steps(self, language: OutputLanguage) -> tuple[OperationNextStepV1, ...]:
+        """The steps the refusal serves after its first, worded in ``language``."""
+        return tuple(step(language) for step in self._operation_further_steps)
 
 
 def error_next_step(error: BaseException, language: OutputLanguage) -> OperationNextStepV1 | None:
@@ -265,6 +281,13 @@ def error_next_step(error: BaseException, language: OutputLanguage) -> Operation
     if isinstance(error, OperationNextStepErrorMixin):
         return error.operation_next_step(language)
     return None
+
+
+def error_further_steps(error: BaseException, language: OutputLanguage) -> tuple[OperationNextStepV1, ...]:
+    """The steps ``error`` serves after its first, worded in ``language``; empty for one that serves none."""
+    if isinstance(error, OperationNextStepErrorMixin):
+        return error.operation_further_steps(language)
+    return ()
 
 
 __all__ = [
@@ -285,6 +308,7 @@ __all__ = [
     "OperationOpenWorkStepV1",
     "OperationResolveOffHostConsentStepV1",
     "OperationVerifyWorkStepV1",
+    "error_further_steps",
     "error_next_step",
     "is_profile_field_path",
 ]

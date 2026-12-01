@@ -57,9 +57,9 @@ export type HistoryNotice = {
   /** The work unit whose IVA balance a refusal names, and the words that
    * offer opening it. */
   ivaWallet?: { workUnitId: string; words: string };
-  /** The profile detail a refusal names, opened at its field, with the words
-   * that offer filling it in. */
-  profileStep?: LedgerProfileStep;
+  /** Each profile detail a refusal names, opened at its field, with the
+   * words that offer filling it in. */
+  profileSteps?: LedgerProfileStep[];
   /** A further way out the refusal serves on this declaration's form, such
    * as stating an earlier return's figure, with the words that offer it and
    * the input it names. */

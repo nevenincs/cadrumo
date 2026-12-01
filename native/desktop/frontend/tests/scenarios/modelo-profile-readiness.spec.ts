@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { LedgerErrorDetail } from "../../src/shell/ledger";
-import { servedNextStep, servedRefusalWords } from "../../src/shell/ledger";
+import {
+  servedFurtherSteps,
+  servedNextStep,
+  servedRefusalWords,
+} from "../../src/shell/ledger";
 import { label } from "../support/strings";
 import {
   profileFieldLabel,
@@ -78,6 +82,23 @@ test("a creation refused for a profile fact opens where that fact is filled in",
       exact: true,
     }),
   ).toBeVisible();
+});
+
+test("a creation refused for several profile facts offers a door for each", async ({
+  page: target,
+}) => {
+  const detail = recorded("profile-field");
+  const steps = [servedNextStep(detail), ...servedFurtherSteps(detail)];
+  expect(steps.length).toBeGreaterThan(1);
+
+  const alert = await refuseCreation(target, "profile-field");
+  for (const step of steps)
+    await expect(
+      alert.getByRole("button", { name: step!.words, exact: true }),
+    ).toBeVisible();
+  await expect(alert.locator(".new-declaration-refusal-step")).toHaveCount(
+    steps.length,
+  );
 });
 
 test("the profile offers the way back to the declaration being made", async ({

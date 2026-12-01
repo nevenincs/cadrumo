@@ -492,6 +492,8 @@ export type LedgerErrorDetail = {
   /** The registered operation the refusal names for putting it right, where
    * it names one. */
   next_step?: OperationNextStepV1 | null;
+  /** The steps after `next_step`, one for each further thing it names. */
+  further_steps?: OperationNextStepV1[];
 };
 
 /** The steps the profile page answers, the two a readiness refusal serves. */
@@ -529,7 +531,25 @@ export const isProfileStep = (
  * none, or one of a kind this window does not run. */
 export function servedNextStep(detail: unknown): OperationNextStepV1 | null {
   if (typeof detail !== "object" || detail === null) return null;
-  const step = (detail as { next_step?: unknown }).next_step;
+  return servedStep((detail as { next_step?: unknown }).next_step);
+}
+
+/** The steps the backend served after a refusal's first, one for each
+ * further thing it names, such as every other profile detail it lacks;
+ * empty when it served none, and without any of a kind this window does
+ * not run. */
+export function servedFurtherSteps(detail: unknown): OperationNextStepV1[] {
+  if (typeof detail !== "object" || detail === null) return [];
+  const steps = (detail as { further_steps?: unknown }).further_steps;
+  return Array.isArray(steps)
+    ? steps.flatMap((step: unknown) => {
+        const served = servedStep(step);
+        return served === null ? [] : [served];
+      })
+    : [];
+}
+
+function servedStep(step: unknown): OperationNextStepV1 | null {
   if (typeof step !== "object" || step === null) return null;
   const served = step as Record<string, unknown>;
   const text = (key: string) =>
