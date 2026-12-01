@@ -181,4 +181,4 @@ def log_admission_timing(
     for stage in ("recheck", "guard_wait", "commit"):
         spent = stages.get(stage)
         fields[f"{stage}_ms"] = None if spent is None else round(spent * 1000)
-    diagnostic_event(_LOGGER, "service_admission_timing", fields=fields, level=logging.INFO)
+    diagnostic_event(_LOGGER, "service_admission_timing", fields=fields, level=logging.DEBUG)

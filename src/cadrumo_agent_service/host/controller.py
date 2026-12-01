@@ -414,7 +414,7 @@ class AgentHostController:
         if self._cancelled.is_set():
             raise AgentHostError(AgentHostRefusal.CANCELLED)
         ready = _ready_from_line(line, resolved.generations)
-        _LOGGER.info(
+        _LOGGER.debug(
             "agent gateway timing process_spawn_seconds=%.3f access_setup_seconds=%.3f frame_build_seconds=%.3f "
             "frame_write_seconds=%.3f ready_wait_seconds=%.3f total_seconds=%.3f",
             spawned - started,

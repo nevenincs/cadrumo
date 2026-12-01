@@ -609,7 +609,7 @@ def test_service_record_verification_allows_profile_status_and_lock_without_stal
 def test_a_service_admission_logs_how_long_it_waited_for_the_profile_and_each_stage(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.INFO, logger="cadrumo_runtime.host.service_connection_records")
+    caplog.set_level(logging.DEBUG, logger="cadrumo_runtime.host.service_connection_records")
     with service_record_runtime(tmp_path) as runtime:
         service = runtime.connect_service()
         assert service.connected is not None
@@ -638,6 +638,7 @@ def test_a_service_admission_logs_how_long_it_waited_for_the_profile_and_each_st
     (record,) = [record for record in caplog.records if record.getMessage() == "service_admission_timing"]
     # Read the fields as the diagnostic log file writes them, after its field allowlist.
     logged = json.loads(DiagnosticFormatter(LOG_FILE_FORMAT).format(record).split(" | ", 1)[1])
+    assert record.levelno == logging.DEBUG
     assert logged["outcome"] == "admitted", logged
     assert logged["guard_wait_ms"] >= held_seconds * 1000 * 0.9, logged
     assert all(isinstance(logged[name], int) for name in ("queued_ms", "recheck_ms", "commit_ms", "total_ms")), logged

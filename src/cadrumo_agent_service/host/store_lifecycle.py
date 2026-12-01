@@ -345,7 +345,7 @@ class AgentStoreLifecycle:
             raise _refused(step, StoreOutcome.RUN_FAILED, cause=error) from error
         # Each invocation starts the agent's interpreter afresh; on a loaded host
         # that is seconds of every agent start.
-        _LOGGER.info("agent store step=%s took_seconds=%.3f", step.value, monotonic() - started)
+        _LOGGER.debug("agent store step=%s took_seconds=%.3f", step.value, monotonic() - started)
         if result.status is None:
             raise _refused(step, StoreOutcome.TIMED_OUT, AgentHostRefusal.TIMEOUT)
         self._checkpoint()
