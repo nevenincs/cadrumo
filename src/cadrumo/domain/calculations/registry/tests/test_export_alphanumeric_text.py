@@ -170,3 +170,67 @@ def test_the_rule_must_cite_a_design_the_layout_is_built_from() -> None:
     assert _layout(_declared(), source_refs=(_DR347,)).records[0].alphanumeric_text_source_ref == _DR347
     with pytest.raises(ValidationError, match="must be included in source_refs"):
         _layout(_declared(), source_refs=("aeat-dr-347-2011",))
+
+
+_DR303 = "aeat-dr-303-2026"
+
+
+def _letters_digits_blanks() -> ExportRecordDefinition:
+    """DR303 Nota 2: alphanumeric fields "sólo admiten letras, números y blancos"."""
+    return _record(alphanumeric_text="letters_digits_blanks", alphanumeric_text_source_ref=_DR303)
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        pytest.param("Ana Maria Lopez 2 SL", id="letters-digits-blanks"),
+        pytest.param("Peña Muñoz José", id="accented-letters-and-enye-as-given"),
+        pytest.param("Françoise Ibáñez", id="cedilla-as-given"),
+        pytest.param("ana lopez", id="lower-case-as-given"),
+    ],
+)
+def test_letters_digits_blanks_writes_the_text_as_given(given: str) -> None:
+    rendered = render_fixed_width_export_field(_name_field(), given, record=_letters_digits_blanks())
+
+    assert rendered == given.ljust(40)
+
+
+@pytest.mark.parametrize(
+    ("given", "refused"),
+    [
+        pytest.param("Garcia, Ana", ",", id="comma"),
+        pytest.param("Garcia Ana S.L.", ".", id="full-stop"),
+        pytest.param("Ana-Maria", "-", id="hyphen"),
+        pytest.param("Lopez & Hijos", "&", id="ampersand"),
+        pytest.param("O'Brien", "'", id="apostrophe"),
+        pytest.param("Taller (norte)", "(", id="parenthesis"),
+        pytest.param("Taller 3 €", "€", id="outside-the-encoding"),
+        pytest.param("Nombre	Apellido", "	", id="control-character"),
+    ],
+)
+def test_letters_digits_blanks_refuses_any_other_character_by_name(given: str, refused: str) -> None:
+    with pytest.raises(FixedWidthUnrepresentableCharacterError) as excinfo:
+        render_fixed_width_export_field(_name_field(), given, record=_letters_digits_blanks())
+
+    assert (excinfo.value.field_id, excinfo.value.character) == ("m347.declarado.nombre", refused)
+
+
+def test_letters_digits_blanks_leaves_a_designs_own_literal_constant_alone() -> None:
+    tag = ExportFieldDefinition.model_validate(
+        {
+            "id": "m303.tag",
+            "offset": 1,
+            "length": 2,
+            "kind": "literal",
+            "literal": "<T",
+            "data_type": "text",
+            "required": True,
+            "padding": "none",
+            "justification": "none",
+            "signed": False,
+            "legal_refs": ("orden-eha-3786-2008:art-1",),
+            "source_refs": (_DR303,),
+        }
+    )
+
+    assert render_fixed_width_export_field(tag, "<T", record=_letters_digits_blanks()) == "<T"

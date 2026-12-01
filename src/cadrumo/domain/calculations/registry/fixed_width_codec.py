@@ -67,6 +67,10 @@ class ExportAlphanumericText(StrEnum):
     #: the language's own letters Ñ and Ç kept and written in the record's
     #: encoding.
     UPPER_UNACCENTED = "upper_unaccented"
+    #: "sólo admiten letras, números y blancos": the text is written as given
+    #: and any character that is not a letter, a digit or a blank is refused.
+    #: The design states no case or accent rule, so none is applied.
+    LETTERS_DIGITS_BLANKS = "letters_digits_blanks"
 
 
 class ExportSignPosition(StrEnum):
@@ -588,15 +592,25 @@ def conform_record_text(field: ExportField, text: str, *, record: ExportTextReco
     written file and its verification read the same characters. Under
     ``upper_unaccented`` the text is upper-cased and the accent is removed from
     each vowel; Ñ and Ç are the language's own letters the design names, so they
-    stay. What the rule then leaves must be writable in the record's encoding
-    and must not be a control character, which would break the record; any
-    other character is refused by name rather than dropped or replaced.
+    stay. Under ``letters_digits_blanks`` the text stays as given and only
+    letters, digits and blanks pass. What the rule then leaves must be writable
+    in the record's encoding and must not be a control character, which would
+    break the record; any other character is refused by name rather than
+    dropped or replaced.
     """
     text = unicodedata.normalize("NFC", text)
     if record.alphanumeric_text is ExportAlphanumericText.UPPER_UNACCENTED:
         text = "".join(_unaccented_vowel(character) for character in text.upper())
+    letters_digits_blanks = record.alphanumeric_text is ExportAlphanumericText.LETTERS_DIGITS_BLANKS
+    if letters_digits_blanks and str(getattr(field.kind, "value", field.kind)) == "literal":
+        # A literal is the design's own constant (tags such as "<T"), not operator text.
+        return text
     for character in text:
-        if unicodedata.category(character) == "Cc" or not _encodable(character, record.encoding):
+        if (
+            unicodedata.category(character) == "Cc"
+            or not _encodable(character, record.encoding)
+            or (letters_digits_blanks and not (character.isalnum() or character == " "))
+        ):
             raise FixedWidthUnrepresentableCharacterError(rendered=text, character=character, field_id=field.id)
     return text
 
