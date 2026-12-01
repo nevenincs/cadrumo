@@ -49,7 +49,6 @@ from ...domain.categories.spending_category import (
 )
 from ...domain.categories.spending_category_catalogue import require_spending_category
 from ...domain.invoices.rectification_modification import RectificationModification
-from ...domain.transactions.classification_effects import takes_expense_category
 from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.enums import (
     BusinessClassification,
@@ -80,6 +79,7 @@ from ..aggregation.iva_ledger_classification import (
 )
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from ..user_profile.censo_sync import raw_afectacion_ratio_for_record
+from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .transaction_repository import transaction_catalogue_repository
 from .usage_ratio_repository import UsageRatioProfileLoader, usage_ratio_profile_with_censo_guard
 
@@ -376,6 +376,7 @@ def preflight_transaction_catalogue(
     )
     issues: list[LedgerPreflightIssue] = []
     checked = 0
+    linked_invoices = {invoice.invoice_id: invoice for invoice in invoices}
     for transaction in _period_transactions(period=resolved_period, transactions=transactions):
         checked += 1
         issues.extend(
@@ -385,6 +386,7 @@ def preflight_transaction_catalogue(
                 operation=operation,
                 censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
                 missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+                linked_invoices=linked_invoices,
                 paid_by_invoice=transaction.transaction_id in invoice_side.payments.paid_transaction_ids,
             ),
         )
@@ -731,13 +733,11 @@ def _catalogue_uses_home_office_usage_ratio(*, period: Period, transactions: Tra
     )
 
 
-def _transaction_needs_expense_category(transaction: Transaction) -> bool:
+def _transaction_needs_expense_category(transaction: Transaction, linked_invoices: InvoiceLookup) -> bool:
     # A rental expense is routed to its casilla by its property and expense concept, never by a category.
     if transaction.inmueble_ref is not None and transaction.gasto_capital_inmobiliario is not None:
         return False
-    return takes_expense_category(
-        transaction.direction, has_purchase_evidence=transaction.purchase_invoice_evidence_id is not None
-    )
+    return movement_takes_expense_category(transaction, linked_invoices)
 
 
 def _preflight_issue(
@@ -811,9 +811,11 @@ def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPrefligh
     )
 
 
-def _ordinary_preflight_issues(transaction: Transaction) -> tuple[LedgerPreflightIssue, ...]:
+def _ordinary_preflight_issues(
+    transaction: Transaction, linked_invoices: InvoiceLookup
+) -> tuple[LedgerPreflightIssue, ...]:
     issues: list[LedgerPreflightIssue] = []
-    if _transaction_needs_expense_category(transaction) and transaction.category_id is None:
+    if _transaction_needs_expense_category(transaction, linked_invoices) and transaction.category_id is None:
         issues.append(
             _preflight_issue(
                 transaction,
@@ -926,12 +928,15 @@ def issues_for_transaction(
     operation: PinnedAuthorityOperation,
     censo_ratio_mismatch_detail: str | None = None,
     missing_home_office_afectacion_detail: str | None = None,
+    linked_invoices: InvoiceLookup,
     paid_by_invoice: bool = False,
 ) -> tuple[LedgerPreflightIssue, ...]:
     """Return the preflight issues found on one transaction for a period.
 
     A movement an invoice names is that invoice's payment: the invoice carries
     the IVA, so the movement's own IVA facts and their currency are not asked for.
+    ``linked_invoices`` finds the invoice the movement is linked to, whose kind
+    decides whether the document it holds makes it a purchase.
     """
     if transaction.direction not in {
         TransactionDirection.INCOMING,
@@ -954,7 +959,7 @@ def issues_for_transaction(
         if currency_issues:
             return currency_issues
 
-    issues = list(_ordinary_preflight_issues(transaction))
+    issues = list(_ordinary_preflight_issues(transaction, linked_invoices))
     issues.extend(
         _home_office_preflight_issues(
             transaction,

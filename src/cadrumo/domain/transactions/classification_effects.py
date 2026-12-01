@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Final, Literal
 
+from ..iva.schema import InvoiceKind
 from .enums import (
     BUSINESS_BEARING_STATES,
     CHANGEABLE_LIFECYCLE_STATES,
@@ -80,17 +81,44 @@ def takes_usage_ratio(classification: BusinessClassification) -> bool:
     return "usage_ratio_id" not in fields_cleared_by_classification(classification)
 
 
-def takes_expense_category(direction: TransactionDirection, *, has_purchase_evidence: bool) -> bool:
+def holds_purchase_evidence(
+    direction: TransactionDirection,
+    *,
+    has_evidence_reference: bool,
+    linked_invoice_kind: InvoiceKind | None,
+) -> bool:
+    """Return whether the invoice document a row holds is the evidence of a purchase.
+
+    A row's evidence reference names the invoice document attached to it. Money
+    in that collects an issued invoice is a sale: the document it holds is that
+    sale's invoice, never a purchase, so it does not make the row a supplier's
+    refund. ``linked_invoice_kind`` is the kind of the catalogue invoice the
+    row is linked to, ``None`` when it is linked to none.
+    """
+    if not has_evidence_reference:
+        return False
+    return not (direction is TransactionDirection.INCOMING and linked_invoice_kind is InvoiceKind.ISSUED)
+
+
+def takes_expense_category(
+    direction: TransactionDirection,
+    *,
+    has_evidence_reference: bool,
+    linked_invoice_kind: InvoiceKind | None,
+) -> bool:
     """Return whether a row feeds the deductible-expense pipeline and so reads a spending category.
 
     ``category_id`` is a deductible-expense taxonomy. The Renta expense
     aggregation that consumes it admits only OUTGOING rows (expenses) and
-    INCOMING rows carrying purchase-invoice evidence (expense refunds). Pure
-    income is classified by its direction alone.
+    INCOMING rows holding purchase-invoice evidence (expense refunds). Pure
+    income, including money in that collects an issued invoice whatever
+    document is attached to it, never reads one.
     """
     if direction is TransactionDirection.OUTGOING:
         return True
-    return direction is TransactionDirection.INCOMING and has_purchase_evidence
+    return direction is TransactionDirection.INCOMING and holds_purchase_evidence(
+        direction, has_evidence_reference=has_evidence_reference, linked_invoice_kind=linked_invoice_kind
+    )
 
 
 def takes_changes(lifecycle: TransactionLifecycleState) -> bool:
@@ -180,6 +208,7 @@ __all__ = [
     "awaits_invoice",
     "fields_cleared_by_classification",
     "fields_refused_by_classification",
+    "holds_purchase_evidence",
     "keeps_category",
     "lifecycle_actions_taken",
     "takes_capital_good_acquisition",

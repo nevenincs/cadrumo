@@ -302,8 +302,7 @@ def compose_ledger_staged_check_operation(inputs: OperationCompositionInputs) ->
         build_ledger_staged_check_registration,
     )
 
-    del inputs
-    definition = build_ledger_staged_check_definition()
+    definition = build_ledger_staged_check_definition(inputs.ledger_reads())
     return built((definition,), (build_ledger_staged_check_registration(definition),))
 
 

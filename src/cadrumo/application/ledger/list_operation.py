@@ -15,7 +15,8 @@ from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.i18n.render import tr
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ...domain.transactions.classification_effects import takes_expense_category
+from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction
 from ..aggregation.received_invoice_withholding import (
     MovementWithholding,
@@ -36,6 +37,7 @@ from ..review.filter import LedgerReviewFilterSpec
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_common import display_decimal
 from .entry_options_operation import ENTRY_OPTION_LABEL_PREFIX
+from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from .manual_read import ledger_transaction_payload
 from .read_access import resolve_ledger_read_access
@@ -74,12 +76,16 @@ def ledger_list_row(
     transaction: Transaction,
     *,
     withholding: tuple[MovementWithholding, ...] = (),
+    invoices: InvoiceLookup | None = None,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
 ) -> LedgerTransactionReviewProjection:
     """One listed row: the canonical payload plus the list's own facts, its reason's words said in ``language``.
 
     ``withholding`` is what the invoices this movement pays leave on it, as the
     declarations read it; empty when it pays none that states a retención.
+    ``invoices`` finds the catalogue invoice the movement is linked to, whose
+    kind decides whether its document makes it a purchase; omitted, the
+    movement is read as linked to none.
     """
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)
@@ -89,8 +95,8 @@ def ledger_list_row(
             ledger_transaction_payload(transaction), language=language
         ),
         review_status=ledger_transaction_review_status(transaction),
-        takes_expense_category=takes_expense_category(
-            transaction.direction, has_purchase_evidence=transaction.purchase_invoice_evidence_id is not None
+        takes_expense_category=movement_takes_expense_category(
+            transaction, invoices if invoices is not None else dict[str, Invoice]()
         ),
         group_label=transaction.group_label,
         own_account_id=transaction.own_account_id,
@@ -104,7 +110,7 @@ def ledger_list_row(
 
 
 def listed_movement_withholding(
-    transactions: tuple[Transaction, ...], *, bucket_id: str, ports: LedgerReadPorts
+    transactions: tuple[Transaction, ...], *, bucket_id: str, ports: LedgerReadPorts, invoices: InvoiceCatalogue
 ) -> Mapping[str, tuple[MovementWithholding, ...]]:
     """Read, for the listed ``transactions``, the retención each carries through the declarations' own reading.
 
@@ -112,7 +118,6 @@ def listed_movement_withholding(
     a retención, because an invoice's retención is shared among all its payments
     and a payment outside the listed window changes each one's share.
     """
-    invoices = ports.invoice_repository.load()
     if not states_received_retencion(invoices, bucket_id=bucket_id):
         return dict[str, tuple[MovementWithholding, ...]]()
     listed = {transaction.transaction_id for transaction in transactions}
@@ -218,8 +223,9 @@ class LedgerListExecutor:
             )
             if page.bucket_id != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+            invoices = ports.invoice_repository.load()
             withholding = listed_movement_withholding(
-                tuple(item.transaction for item in page.results), bucket_id=bucket_id, ports=ports
+                tuple(item.transaction for item in page.results), bucket_id=bucket_id, ports=ports, invoices=invoices
             )
             return LedgerListProjection(
                 profile_id=payload.profile_id,
@@ -227,6 +233,7 @@ class LedgerListExecutor:
                     ledger_list_row(
                         item.transaction,
                         withholding=withholding.get(item.transaction.transaction_id, ()),
+                        invoices=invoices,
                         language=payload.output_language,
                     )
                     for item in page.results

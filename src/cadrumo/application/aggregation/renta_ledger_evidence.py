@@ -70,7 +70,7 @@ def refund_left_to_correction_netting(transaction: Transaction, invoices: Invoic
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
     invoice_id = received_invoice_reference(transaction)
-    if not is_supplier_refund(transaction) or invoice_id is None:
+    if not is_supplier_refund(transaction, invoices) or invoice_id is None:
         return False
     invoice = invoices.get(invoice_id)
     return invoice is not None and is_rectificativa(invoice)

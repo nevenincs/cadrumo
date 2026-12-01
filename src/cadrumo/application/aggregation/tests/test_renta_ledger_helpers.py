@@ -61,22 +61,28 @@ def test_resolve_annual_period_rejects_already_validated_quarterly_period() -> N
 
 def test_renta_direction_for_outgoing_maps_to_outgoing_expense() -> None:
     """OUTGOING flows out — always an expense."""
-    assert renta_direction_for(TransactionDirection.OUTGOING, None) is RentaExpenseDirection.OUTGOING_EXPENSE
     assert (
-        renta_direction_for(TransactionDirection.OUTGOING, "invoice-id-here") is RentaExpenseDirection.OUTGOING_EXPENSE
+        renta_direction_for(TransactionDirection.OUTGOING, holds_purchase_evidence=False)
+        is RentaExpenseDirection.OUTGOING_EXPENSE
+    )
+    assert (
+        renta_direction_for(TransactionDirection.OUTGOING, holds_purchase_evidence=True)
+        is RentaExpenseDirection.OUTGOING_EXPENSE
     )
 
 
 def test_renta_direction_for_incoming_with_invoice_is_a_refund() -> None:
     """An INCOMING row attached to an outbound invoice is a refund."""
-    assert renta_direction_for(TransactionDirection.INCOMING, "invoice-id-here") is RentaExpenseDirection.REFUND
+    assert (
+        renta_direction_for(TransactionDirection.INCOMING, holds_purchase_evidence=True) is RentaExpenseDirection.REFUND
+    )
 
 
 def test_renta_direction_for_incoming_without_invoice_is_unsupported() -> None:
     """An INCOMING row with no invoice anchor cannot map to a Renta
     expense direction — the helper must return None so the caller can
     flag the row as unsupported."""
-    assert renta_direction_for(TransactionDirection.INCOMING, None) is None
+    assert renta_direction_for(TransactionDirection.INCOMING, holds_purchase_evidence=False) is None
 
 
 # ---------------------------------------------------------------------------

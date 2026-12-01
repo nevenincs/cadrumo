@@ -136,7 +136,9 @@ def test_preflight_surfaces_non_declarable_iva_anomalies() -> None:
         for label, transaction, expected_reason, present_detail, absent_detail in cases:
             _assert_single_issue(
                 label,
-                issues_for_transaction(transaction, period=_PERIOD, operation=_authority_operation_for_test),
+                issues_for_transaction(
+                    transaction, period=_PERIOD, operation=_authority_operation_for_test, linked_invoices={}
+                ),
                 expected_reason,
                 present_detail=present_detail,
                 absent_detail=absent_detail,
@@ -163,7 +165,9 @@ def test_foreign_currency_preflight_separates_converted_and_unconverted_rows() -
         for label, transaction, expected_reason, present_detail in cases:
             _assert_single_issue(
                 label,
-                issues_for_transaction(transaction, period=_PERIOD, operation=_authority_operation_for_test),
+                issues_for_transaction(
+                    transaction, period=_PERIOD, operation=_authority_operation_for_test, linked_invoices={}
+                ),
                 expected_reason,
                 present_detail=present_detail,
             )

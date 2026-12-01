@@ -33,6 +33,7 @@ from ...domain.renta.ledger_expenses import (
 )
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.models import Transaction
+from ..ledger.linked_invoice_kind import movement_holds_purchase_evidence
 from . import shared_issue_reasons
 from .currency_predicates import (
     effective_eur_amount,
@@ -152,7 +153,9 @@ def classify_renta_transaction(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    direction = renta_direction_for(transaction.direction, transaction.purchase_invoice_evidence_id)
+    direction = renta_direction_for(
+        transaction.direction, holds_purchase_evidence=movement_holds_purchase_evidence(transaction, invoices)
+    )
     if direction is None:
         return _renta_transaction_issue(
             transaction,
@@ -394,12 +397,13 @@ def _renta_transaction_issue(
 
 def renta_direction_for(
     direction: TransactionDirection,
-    purchase_invoice_evidence_id: str | None,
+    *,
+    holds_purchase_evidence: bool,
 ) -> RentaExpenseDirection | None:
-    """Map a ledger direction, with its purchase invoice evidence, to the Renta expense direction."""
+    """Map a ledger direction, with whether it holds purchase invoice evidence, to the Renta expense direction."""
     if direction is TransactionDirection.OUTGOING:
         return RentaExpenseDirection.OUTGOING_EXPENSE
-    if direction is TransactionDirection.INCOMING and purchase_invoice_evidence_id is not None:
+    if direction is TransactionDirection.INCOMING and holds_purchase_evidence:
         return RentaExpenseDirection.REFUND
     return None
 

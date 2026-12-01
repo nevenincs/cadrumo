@@ -161,7 +161,8 @@ def synthetic_entry(
         review_status=status,
         takes_expense_category=takes_expense_category(
             TransactionDirection(transaction.direction),
-            has_purchase_evidence=transaction.purchase_invoice_evidence_id is not None,
+            has_evidence_reference=transaction.purchase_invoice_evidence_id is not None,
+            linked_invoice_kind=None,
         ),
         group_label=None,
         own_account_id=None,

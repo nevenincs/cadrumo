@@ -45,6 +45,7 @@ from ...domain.categories.proportionality import ProportionalityRule
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.irpf_categories import has_activity_irpf_category
 from ...domain.transactions.models import Transaction
+from ..ledger.linked_invoice_kind import InvoiceLookup, movement_holds_purchase_evidence
 from .business_proportion import business_proportion
 
 __all__ = [
@@ -77,14 +78,16 @@ class RentaExpenseAdvisory(BaseModel):
     detail: IssueDetail
 
 
-def is_supplier_refund(transaction: Transaction) -> bool:
+def is_supplier_refund(transaction: Transaction, invoices: InvoiceLookup) -> bool:
     """Return whether the row is money a supplier returned on a received invoice.
 
     It undoes an acquisition, so the expense pipelines own it and it is never income
     (LIRPF art. 28.1; Manual Renta, ch. 7, "Partidas negativas", lists only sales-side reductions).
+    Money in that collects an issued invoice is a sale whatever document it holds;
+    ``invoices`` finds the invoice the row is linked to.
     """
-    return (
-        transaction.direction is TransactionDirection.INCOMING and transaction.purchase_invoice_evidence_id is not None
+    return transaction.direction is TransactionDirection.INCOMING and movement_holds_purchase_evidence(
+        transaction, invoices
     )
 
 

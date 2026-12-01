@@ -206,7 +206,12 @@ def test_who_takes_a_spending_category(
 ) -> None:
     answer = check_stored_row(_row(evidence_staged=evidence_staged), _stored(direction=direction, evidence=evidence))
     assert answer.takes_expense_category is expected
-    assert takes_expense_category(direction, has_purchase_evidence=bool(evidence) or evidence_staged) is expected
+    assert (
+        takes_expense_category(
+            direction, has_evidence_reference=bool(evidence) or evidence_staged, linked_invoice_kind=None
+        )
+        is expected
+    )
 
 
 def test_a_staged_direction_decides_who_takes_a_category() -> None:

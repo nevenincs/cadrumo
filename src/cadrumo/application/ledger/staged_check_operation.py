@@ -14,7 +14,8 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
-from ...domain.transactions.models import TransactionCatalogue
+from ...domain.invoices.models import Invoice
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_succeeded_terminal_receipt
@@ -23,7 +24,9 @@ from ..operations.owner import OperationExecutorContext
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .linked_invoice_kind import InvoiceLookup
 from .read_access import resolve_ledger_request_read_access
+from .read_ports import LedgerReadPortsFactory
 from .staged_check import check_staged_work
 from .staged_check_contracts import (
     LEDGER_STAGED_CHECK_OPERATION_DEFINITION_ID,
@@ -44,6 +47,10 @@ def _named_rows(request: LedgerStagedCheckRequest, *, bucket_id: str) -> Transac
 
 class LedgerStagedCheckExecutor:
     """Answer staged work inside the exact profile's worker."""
+
+    def __init__(self, ports: LedgerReadPortsFactory) -> None:
+        """Retain the exact-profile port factory the invoice catalogue is read through."""
+        self._ports = ports
 
     async def execute(
         self,
@@ -66,15 +73,29 @@ class LedgerStagedCheckExecutor:
 
         def answer() -> LedgerStagedCheckResult:
             catalogue = _named_rows(payload, bucket_id=bucket_id)
+            transactions = dict(catalogue.transactions) if catalogue is not None else {}
             return check_staged_work(
                 payload,
-                dict(catalogue.transactions) if catalogue is not None else {},
+                transactions,
+                invoices=self._linked_invoices(transactions, bucket_id=bucket_id, context=context),
                 operation=context.authority_operation,
                 profile_id=payload.profile_id,
             )
 
         result = await asyncio.to_thread(answer)
         return await context.operands.put(LedgerStagedCheckExecutionResult(result=result), written_at=now())
+
+    def _linked_invoices(
+        self, transactions: dict[str, Transaction], *, bucket_id: str, context: OperationExecutorContext
+    ) -> InvoiceLookup:
+        """Read the invoice catalogue only when a named row is linked to an invoice."""
+        if not any(transaction.invoice_id is not None for transaction in transactions.values()):
+            return dict[str, Invoice]()
+        operation = context.authority_operation
+        ports = self._ports(bucket_id=bucket_id, operation=operation)
+        if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
+            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+        return ports.invoice_repository.load()
 
 
 def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
@@ -90,7 +111,7 @@ def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> 
     return result.result
 
 
-def build_ledger_staged_check_definition() -> OperationDefinition:
+def build_ledger_staged_check_definition(ports: LedgerReadPortsFactory) -> OperationDefinition:
     """Declare the exact-profile read of staged ledger work."""
     return build_single_phase_definition(
         definition_id=LEDGER_STAGED_CHECK_OPERATION_DEFINITION_ID,
@@ -98,7 +119,7 @@ def build_ledger_staged_check_definition() -> OperationDefinition:
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=LedgerStagedCheckExecutionResult,
         executor_type=LedgerStagedCheckExecutor,
-        build=LedgerStagedCheckExecutor,
+        build=lambda: LedgerStagedCheckExecutor(ports),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
     )
 
