@@ -19,6 +19,7 @@ from .....application.ledger.workspace import (
 from .....application.operator_actions.catalogue import lookup_action
 from .....application.operator_actions.models import ActionReference
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....domain.attachments.enums import AttachmentSource
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -33,12 +34,14 @@ from ..reconciliation import LedgerReconciliationScreen
 from ..routes import LedgerUnavailableScreen, resolve_ledger_screen
 from ..workspace_injection import LedgerWorkspaceInjection
 from .review_door_fixtures import MemoryEvidenceReviewListDoor, synthetic_draft
+from .served_period_fixtures import served_entry_options
 from .test_ledger_flows import ImportDoor
 from .workspace_fixtures import (
     LEDGER_SUGGESTED_INVOICE,
     ClassificationDoor,
     ledger_classify_action,
     ledger_evidence_action,
+    ledger_period_options,
     ledger_projection,
     ledger_reconciled_projection,
     ledger_review_action,
@@ -169,7 +172,12 @@ async def test_local_reconciliation_renders_distinct_source_and_submits_exact_vi
     controller = LedgerWorkspaceController(
         TuiScreenContextV1(destination="workbench.ledger"),
         ledger_reconciled_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), link_action=link_action(), link_submitter=door),
+        LedgerWorkspaceInjection(
+            link_options_door=ledger_period_options(),
+            review_action=ledger_review_action(),
+            link_action=link_action(),
+            link_submitter=door,
+        ),
     )
     screen = LedgerReconciliationScreen(controller)
     app = ScreenHostApp[None](screen)
@@ -191,8 +199,10 @@ async def test_local_reconciliation_renders_distinct_source_and_submits_exact_vi
             assert len(door.calls) == 1
             affected = screen.query_one("#ledger-affected", DataTable)
             affected_row = tuple(str(value) for value in affected.get_row_at(0))
-    # The period reads in words with its year, never as the registry's "2T".
-    assert affected_row[:2] == ("303", f"2.º trimestre de {filing_year_envelope().horizon}")
+    # The period reads in the words the entry-options read serves for it, with its year.
+    year = filing_year_envelope().horizon
+    served = served_entry_options(ledger_period_options().profile_id, year, OutputLanguage("es")).periods.periods
+    assert affected_row[:2] == ("303", next(item.label_words for item in served if item.period.code == "2T"))
     assert affected_row[2].startswith("2/1/")
 
 
@@ -202,7 +212,12 @@ async def test_reordered_table_selection_resolves_exact_semantic_pair_not_cursor
     controller = LedgerWorkspaceController(
         TuiScreenContextV1(destination="workbench.ledger"),
         _two_suggestion_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), link_action=link_action(), link_submitter=door),
+        LedgerWorkspaceInjection(
+            link_options_door=ledger_period_options(),
+            review_action=ledger_review_action(),
+            link_action=link_action(),
+            link_submitter=door,
+        ),
     )
     screen = LedgerReconciliationScreen(controller)
     app = ScreenHostApp[None](screen)
@@ -235,7 +250,12 @@ async def test_reconciliation_restores_semantic_transaction_and_refuses_escape_i
     controller = LedgerWorkspaceController(
         context,
         ledger_reconciled_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), link_action=link_action(), link_submitter=door),
+        LedgerWorkspaceInjection(
+            link_options_door=ledger_period_options(),
+            review_action=ledger_review_action(),
+            link_action=link_action(),
+            link_submitter=door,
+        ),
     )
     screen = LedgerReconciliationScreen(controller)
     app = ScreenHostApp[None](screen)
@@ -265,7 +285,10 @@ async def test_reconciliation_failure_copy_is_generic_and_sensitive_exception_is
         TuiScreenContextV1(destination="workbench.ledger"),
         ledger_reconciled_projection(),
         LedgerWorkspaceInjection(
-            review_action=ledger_review_action(), link_action=link_action(), link_submitter=_FailingLinkDoor()
+            link_options_door=ledger_period_options(),
+            review_action=ledger_review_action(),
+            link_action=link_action(),
+            link_submitter=_FailingLinkDoor(),
         ),
     )
     with override_settings(cadrumo_output_language="en"):
@@ -304,7 +327,10 @@ async def test_slice3_compositor_has_one_scroll_owner_and_no_80_column_overflow(
             TuiScreenContextV1(destination="workbench.ledger"),
             projection,
             LedgerWorkspaceInjection(
-                review_action=ledger_review_action(), link_action=link_action(), link_submitter=LinkDoor()
+                link_options_door=ledger_period_options(),
+                review_action=ledger_review_action(),
+                link_action=link_action(),
+                link_submitter=LinkDoor(),
             ),
         )
     screen = LedgerEvidenceScreen(controller) if screen_kind == "evidence" else LedgerReconciliationScreen(controller)
@@ -358,7 +384,7 @@ async def test_reconciliation_without_mutation_door_preserves_read_only_drift_an
         controller = LedgerWorkspaceController(
             TuiScreenContextV1(destination="workbench.ledger"),
             ledger_reconciled_projection(),
-            LedgerWorkspaceInjection(review_action=ledger_review_action()),
+            LedgerWorkspaceInjection(link_options_door=ledger_period_options(), review_action=ledger_review_action()),
         )
         screen = LedgerReconciliationScreen(controller)
         app = ScreenHostApp[None](screen)
@@ -394,6 +420,7 @@ def _all_routes_controller() -> LedgerWorkspaceController:
         ),
         projection,
         LedgerWorkspaceInjection(
+            link_options_door=ledger_period_options(),
             review_action=ledger_review_action(),
             review_door=ledger_review_door(projection),
             classify_action=ledger_classify_action(),
@@ -443,7 +470,12 @@ async def test_link_door_is_not_called_for_a_pair_absent_from_visible_projection
     controller = LedgerWorkspaceController(
         TuiScreenContextV1(destination="workbench.ledger"),
         ledger_reconciled_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), link_action=link_action(), link_submitter=door),
+        LedgerWorkspaceInjection(
+            link_options_door=ledger_period_options(),
+            review_action=ledger_review_action(),
+            link_action=link_action(),
+            link_submitter=door,
+        ),
     )
     with pytest.raises(ValueError, match="absent from the visible reconciliation projection"):
         await controller.submit_link(TX, "f" * 64)
@@ -527,7 +559,10 @@ async def test_reconciliation_copy_pins_local_source_and_canonical_semantics(
             TuiScreenContextV1(destination="workbench.ledger"),
             ledger_reconciled_projection(),
             LedgerWorkspaceInjection(
-                review_action=ledger_review_action(), link_action=link_action(), link_submitter=LinkDoor()
+                link_options_door=ledger_period_options(),
+                review_action=ledger_review_action(),
+                link_action=link_action(),
+                link_submitter=LinkDoor(),
             ),
         )
         screen = LedgerReconciliationScreen(controller)
@@ -575,7 +610,10 @@ async def test_a_suggested_link_shows_the_values_it_was_suggested_on() -> None:
         TuiScreenContextV1(destination="workbench.ledger"),
         _two_suggestion_projection(),
         LedgerWorkspaceInjection(
-            review_action=ledger_review_action(), link_action=link_action(), link_submitter=LinkDoor()
+            link_options_door=ledger_period_options(),
+            review_action=ledger_review_action(),
+            link_action=link_action(),
+            link_submitter=LinkDoor(),
         ),
     )
     screen = LedgerReconciliationScreen(controller)

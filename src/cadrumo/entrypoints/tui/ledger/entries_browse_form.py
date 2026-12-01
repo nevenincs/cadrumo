@@ -9,16 +9,19 @@ from pydantic import ValidationError
 from textual.widgets import Checkbox, Input, Select
 
 from ....application.ledger.list_operation import LedgerListRequest
+from ....application.operations.public_period import PublicPeriod
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import output_language, tr
 from ....core.ledger_sort import LedgerSortField, LedgerSortOrder
+from ....core.period import Period, PeriodError
 from .entries_browse_model import BROWSE_PAGE_SIZE
-from .entries_common import read_period, selected_value
+from .entries_common import selected_value
 
 
 def form_request(
     *,
     profile_id: UUID,
+    period: PublicPeriod | None,
     select: Callable[[str], Select[str]],
     text: Callable[[str], str],
     checkbox: Callable[[str], bool],
@@ -34,7 +37,6 @@ def form_request(
         value = selected_value(select(selector))
         if value is not None:
             filters.append(f"{key}={value}")
-    period = read_period(text("#entries-browse-year"), selected_value(select("#entries-browse-period")))
     if period is not None:
         filters.extend((f"period={period.code}", f"year={period.filing_year}"))
     for key, selector in (
@@ -64,9 +66,22 @@ def form_request(
         raise ValueError(tr("tui.ledger.entry_tools.browse.filters_invalid")) from None
 
 
+def requested_period(request: LedgerListRequest) -> PublicPeriod | None:
+    """The period a list request's ``period`` and ``year`` clauses name, or ``None`` when they name none."""
+    clauses = dict(clause.partition("=")[::2] for clause in request.filters)
+    code, year = clauses.get("period"), clauses.get("year")
+    if code is None or year is None or not year.isdigit():
+        return None
+    try:
+        return PublicPeriod.from_period(Period.from_year_and_code(int(year), code))
+    except (PeriodError, ValueError):
+        return None
+
+
 def show_request(
     request: LedgerListRequest,
     *,
+    choose_period: Callable[[PublicPeriod | None], None],
     select: Callable[[str], Select[str]],
     input_field: Callable[[str], Input],
     checkbox: Callable[[str], Checkbox],
@@ -81,12 +96,11 @@ def show_request(
         ("direction", "#entries-browse-direction"),
         ("classification", "#entries-browse-classification"),
         ("issue", "#entries-browse-issue"),
-        ("period", "#entries-browse-period"),
     ):
         if key in clauses:
             select(selector).value = clauses[key]
+    choose_period(requested_period(request))
     for key, selector in (
-        ("year", "#entries-browse-year"),
         ("text", "#entries-browse-text"),
         ("import", "#entries-browse-import"),
         ("account", "#entries-browse-account"),

@@ -21,6 +21,7 @@ from ....application.ledger.history_operation import (
     LedgerHistoryTypedProjection,
 )
 from ....application.ledger.track_operation import LedgerTrackProjection, LedgerTrackRequest
+from ....application.operations.public_period import PublicPeriod
 from ....core.errors.hierarchy import CadrumoError
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import output_language, tr
@@ -30,13 +31,14 @@ from ..components.theme import tokenised
 from ..components.widgets import ContentDataTable
 from ..components.workspace_host import replace_workspace_body
 from .controller import LedgerWorkspaceController
-from .entries_common import joined, lifecycle_label, period_code_words
+from .entries_common import joined, lifecycle_label
 from .entries_doors import LedgerEntriesDoorsV1
+from .served_periods import ServedPeriodWords
 from .workspace_presentation import door_refusal_text, ledger_workspace_page
 from .workspace_screen import LedgerWorkspaceScreen
 
 
-def track_lines(track: LedgerTrackProjection) -> tuple[str, ...]:
+def track_lines(track: LedgerTrackProjection, words: ServedPeriodWords) -> tuple[str, ...]:
     """Say where one entry came from, how it changed and which declarations used it."""
     tracking = track.tracking
     provenance = track.imported_provenance
@@ -74,7 +76,7 @@ def track_lines(track: LedgerTrackProjection) -> tuple[str, ...]:
                 "tui.ledger.entry_tools.trace.participation",
                 modelo=item.modelo,
                 year=item.filing_year,
-                period=period_code_words(item.period.code),
+                period=words.name(item.period),
                 state=item.revision_state,
             )
             for item in track.participated_in
@@ -105,6 +107,7 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
         """Keep the entry this screen traces and the screen Back returns to."""
         super().__init__(controller, id="ledger-entry-trace-screen")
         self.doors = doors
+        self._words = ServedPeriodWords(doors.options, profile_id=doors.profile_id)
         self.transaction_id = transaction_id
         self.label = label
         self._back_to = back_to
@@ -155,7 +158,17 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
         """Reword the lineage and history in place."""
         await super().refresh_language()
         self.query_one("#entries-trace-siblings", Checkbox).label = tr("tui.ledger.entry_tools.trace.siblings")
+        try:
+            await self._words.fetch(self._participation_periods(self.track))
+        except CadrumoError as error:
+            self.query_one("#ledger-refusal", Static).update(door_refusal_text(error))
         repaint_tables(self, self._repaint)
+
+    @staticmethod
+    def _participation_periods(track: LedgerTrackProjection | None) -> tuple[PublicPeriod, ...]:
+        if track is None or track.participated_in is None:
+            return ()
+        return tuple(item.period for item in track.participated_in)
 
     def _history_request(self) -> LedgerHistoryRequest:
         return LedgerHistoryRequest(
@@ -189,6 +202,7 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
         try:
             track = await self.doors.track(track_request)
             typed = await self.doors.history_typed(history_request)
+            await self._words.fetch(self._participation_periods(track))
         except AccountSessionExpiredError as error:
             self._clear_private_view()
             self._settle(error)
@@ -222,7 +236,9 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
 
     def _paint(self) -> None:
         self.query_one("#entries-trace-track", Static).update(
-            "" if self.track is None else joined(track_lines(self.track))
+            ""
+            if self.track is None or not self._words.holds(self._participation_periods(self.track))
+            else joined(track_lines(self.track, self._words))
         )
         table = cast("ContentDataTable[str]", self.query_one("#entries-trace-history", ContentDataTable))
         table.clear(columns=True)

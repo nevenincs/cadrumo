@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import TYPE_CHECKING, cast
+from uuid import UUID
 
 from .....application.ledger.models import ManualLedgerTransactionResult
 from .....application.ledger.workspace import (
@@ -36,6 +37,7 @@ from ..controller import LEDGER_TRANSACTION_FOCUS, LedgerWorkspaceController
 from ..models import LedgerClassificationSubmissionV1
 from ..workspace_injection import LedgerWorkspaceInjection
 from .review_door_fixtures import MemoryLedgerReviewDoor, projection_review_rows
+from .served_period_fixtures import ServedOptionsDoor
 
 _YEAR = filing_year_envelope().horizon
 
@@ -160,6 +162,11 @@ def ledger_controller(
         projection,
         LedgerWorkspaceInjection(review_action=ledger_review_action(), review_door=ledger_review_door(projection)),
     )
+
+
+def ledger_period_options() -> ServedOptionsDoor:
+    """The workspace's entry-options read, serving period words from the bundled authority."""
+    return ServedOptionsDoor(UUID("7dd00000-0000-4000-8000-0000000000ee"))
 
 
 def ledger_reconciled_projection() -> LedgerWorkspaceProjectionV1:

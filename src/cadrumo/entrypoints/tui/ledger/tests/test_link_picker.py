@@ -21,6 +21,7 @@ from .....application.ledger.classify_requests import LedgerClassifyPatch
 from .....application.ledger.entry_options_operation import LedgerEntryOptionsProjection, ledger_entry_options
 from .....application.ledger.ledger_add_contracts import LedgerAddRequest
 from .....application.ledger.manual_read import ledger_transaction_payload
+from .....application.ledger.period_options import LedgerPeriodsQuery
 from .....application.ledger.transaction_projection import LedgerTransactionProjection
 from .....application.ledger.update_contracts import LedgerUpdatePatch, LedgerUpdatePatchField
 from .....application.operator_actions.catalogue import lookup_action
@@ -76,7 +77,8 @@ class _Door:
     def __init__(self, options: LedgerEntryOptionsProjection | None) -> None:
         self._options = options
 
-    async def __call__(self) -> LedgerEntryOptionsProjection:
+    async def __call__(self, periods: LedgerPeriodsQuery | None = None) -> LedgerEntryOptionsProjection:
+        del periods
         if self._options is None:
             raise ConnectionError("the read could not be completed")
         return self._options

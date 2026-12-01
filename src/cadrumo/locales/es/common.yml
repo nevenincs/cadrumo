@@ -8368,7 +8368,6 @@ tui:
           para pedir solo las cifras anuales.
         unexpected: No se pudo completar la acción y no se ha cambiado nada. Inténtalo
           de nuevo.
-        year_invalid: Escribe el año con cuatro cifras, por ejemplo 2025.
       filing: Preparar traslado a modelos
       forecast: Calcular previsión
       form_options: Opciones del formulario
@@ -8432,7 +8431,6 @@ tui:
         empty: Ningún apunte coincide con estos filtros.
         failure: 'Fila %{row} (%{entry}): %{reason}'
         filter_heading: Qué apuntes
-        period: Periodo (1T a 4T, 0A o 01 a 12; requiere el ejercicio)
         prompt: Lee una página de apuntes con los filtros de abajo, elige una clasificación
           y revisa la página antes de confirmar. Se envían todos los apuntes de la
           página; el resultado indica cuántos han cambiado y cuántos ya coincidían.
@@ -8446,7 +8444,6 @@ tui:
         target_heading: Clasificar como
         text: Texto que contiene la descripción (opcional)
         title: Clasificación masiva
-        year: Ejercicio (AAAA, opcional)
       cancel: Cancelar
       cancelled: Cambio cancelado; no se ha escrito nada.
       choose_entry: Primero elige un apunte en Apuntes o Revisión; esta herramienta
@@ -8618,8 +8615,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'Sin proporción fijada para: %{categories}'
         validation_no_profile: Aún no hay ningún perfil de proporciones de uso guardado.
-        year: Ejercicio (AAAA)
-        year_invalid: El ejercicio tiene cuatro cifras, como 2026.
       review:
         ask: Pedir una sugerencia
         asking: Pidiendo una sugerencia…
@@ -8955,7 +8950,6 @@ tui:
         all: todos los periodos
         any: Cualquier periodo
         invalid: Ese ejercicio y periodo no corresponden a ningún periodo de declaración.
-        named: '{period} de {year}'
         pair: Elige un ejercicio y un periodo, o ninguno de los dos.
         required: Elige un ejercicio y un periodo.
       reset:
@@ -10284,7 +10278,6 @@ tui:
       que deciden.
     status:
       choose_active: Selecciona primero un registro vigente.
-      ejercicio_invalid: Escribe el ejercicio con cuatro cifras.
       empty: No hay nada declarado para %{ejercicio}.
       read_failed: No se han podido leer los registros.
       read_first: Lee primero un ejercicio.
@@ -10705,7 +10698,6 @@ tui:
     status:
       choose_active_absence: Selecciona primero una declaración activa.
       choose_record: Selecciona primero un registro de pagador.
-      ejercicio_invalid: Escribe el ejercicio con cuatro cifras.
       empty: No hay nada registrado para %{ejercicio}.
       read_failed: No se han podido leer los registros.
       read_first: Lee primero un ejercicio.

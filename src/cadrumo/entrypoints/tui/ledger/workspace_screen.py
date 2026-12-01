@@ -35,6 +35,7 @@ from .models import (
     LedgerRouteRefusalV1,
     LedgerRouteTargetV1,
 )
+from .served_periods import ServedYearSelect
 
 
 class LedgerRouteRequested(Message):
@@ -281,8 +282,10 @@ class LedgerWorkspaceScreen(AccountChromeScreen):
 
     @override
     async def refresh_language(self) -> None:
-        """Reword navigation without replacing forms or restarting their workers."""
+        """Reword navigation and every served year choice without replacing forms or restarting their workers."""
         await super().refresh_language()
+        for year in self.query(ServedYearSelect):
+            year.reword()
         reword_navigation(self, "#ledger-navigation", self.populate_navigation)
         # After the body's own repaint, which clears every table on the screen.
         self.call_after_refresh(reword_navigation, self, "#ledger-tools", self._populate_tools)

@@ -16,12 +16,14 @@ from textual.widgets import DataTable, Static
 from ....application.ledger.participation_operation import LedgerParticipationRequest
 from ....application.ledger.participation_rebuild_operation import LedgerParticipationRebuildRequest
 from ....application.ledger.tracking_projection import LedgerParticipationProjection
+from ....core.errors.hierarchy import CadrumoError
 from ....core.i18n.render import tr
 from ..components.widgets import ContentDataTable
 from .categorisation_common import CategorisationScreen, StagedChangeV1, action, action_row, heading, line
 from .categorisation_doors import LedgerParticipationDoorV1, LedgerParticipationRebuildDoorV1
 from .controller import LedgerWorkspaceController
-from .entries_common import period_label
+from .served_periods import ServedPeriodWords, served_options
+from .workspace_presentation import door_refusal_text
 
 
 class LedgerParticipationScreen(CategorisationScreen):
@@ -49,6 +51,28 @@ class LedgerParticipationScreen(CategorisationScreen):
         self.read_door = read_door
         self.rebuild_door = rebuild_door
         self.participations: tuple[LedgerParticipationProjection, ...] = ()
+        self._words: ServedPeriodWords | None = None
+
+    async def _fetch_words(self) -> None:
+        """Hold the served words of every listed declaration's period in the current language.
+
+        Raises:
+            CadrumoError: When the entry-options read refuses.
+        """
+        if not self.participations:
+            return
+        if self._words is None:
+            self._words = ServedPeriodWords(served_options(self.controller), profile_id=self.read_door.profile_id)
+        await self._words.fetch(item.period for item in self.participations)
+
+    @override
+    async def refresh_language(self) -> None:
+        """Read the periods' words in the new language, then reword the screen."""
+        try:
+            await self._fetch_words()
+        except CadrumoError as error:
+            self.refuse(door_refusal_text(error))
+        await super().refresh_language()
 
     @override
     def compose_body(self) -> Iterator[Widget]:
@@ -78,10 +102,13 @@ class LedgerParticipationScreen(CategorisationScreen):
                 tr("tui.ledger.categorisation.participation.column.receipt"),
             )
         table.clear()
+        words = self._words
+        if words is None or not words.holds(item.period for item in self.participations):
+            return
         for item in self.participations:
             table.add_row(
                 item.modelo,
-                period_label(item.period),
+                words.label(item.period),
                 item.revision_state,
                 item.justificante_reference or "-",
                 key=item.calculation_revision_id,
@@ -92,6 +119,7 @@ class LedgerParticipationScreen(CategorisationScreen):
             LedgerParticipationRequest(profile_id=self.read_door.profile_id, transaction_prefix=self.target)
         )
         self.participations = result.participations
+        await self._fetch_words()
         self.paint_tables()
         if not self.participations:
             self.show_outcome(lambda: tr("tui.ledger.categorisation.participation.empty"))
@@ -129,6 +157,7 @@ class LedgerParticipationScreen(CategorisationScreen):
             LedgerParticipationRequest(profile_id=self.read_door.profile_id, transaction_prefix=self.target)
         )
         self.participations = result.participations
+        await self._fetch_words()
         self.paint_tables()
 
     @override

@@ -30,6 +30,7 @@ from ....application.ledger.entry_options_operation import (
     LedgerEntryOptionProjection,
     LedgerEntryOptionsProjection,
 )
+from ....application.ledger.period_options import LedgerPeriodsQuery
 from ....application.ledger.transaction_projection import LedgerTransactionProjection
 from ....core.i18n.render import tr
 from ..components.language import localized
@@ -73,8 +74,8 @@ _HELD_UNAVAILABLE_LOCALE_KEY: Final = "tui.ledger.link_picker.held_unavailable"
 class LedgerLinkOptionsDoorV1(Protocol):
     """Read the entry options of the exact profile, in the current output language."""
 
-    async def __call__(self) -> LedgerEntryOptionsProjection:
-        """Return the served entry options."""
+    async def __call__(self, periods: LedgerPeriodsQuery | None = None) -> LedgerEntryOptionsProjection:
+        """Return the served entry options; ``periods`` asks for one year's periods, else the current year's."""
         ...
 
 

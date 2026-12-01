@@ -25,7 +25,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
                 "errors.entry_unreadable",
                 "errors.unexpected",
                 "errors.forecast_first",
-                "errors.year_invalid",
                 "errors.quarter_invalid",
                 "errors.asset_id_required",
                 "errors.json_invalid",

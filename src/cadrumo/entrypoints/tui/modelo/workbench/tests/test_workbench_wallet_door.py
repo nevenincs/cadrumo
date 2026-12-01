@@ -44,6 +44,8 @@ from ......domain.calculations.registry.tests.published_authority import (
     published_supported_filing_years,
 )
 from ....components.host import ScreenHostApp
+from ....ledger.served_periods import ServedYearSelect
+from ....ledger.tests.served_period_fixtures import ServedOptionsDoor
 from ....refusal.served import ServedRefusalV1, served_refusal
 from ....tests.settling import settle
 from ...wallet import IvaWalletActionKind, IvaWalletEntryV1, IvaWalletReceiptV1
@@ -129,6 +131,7 @@ class FakeDoor:
     read: list[int] = field(default_factory=list)
     recorded: list[IvaWalletEntryV1] = field(default_factory=list)
     answer: IvaWalletReceiptV1 | Exception | None = None
+    years: ServedOptionsDoor = field(default_factory=lambda: ServedOptionsDoor(_PROFILE))
 
     def read_balance(self, as_of_year: int) -> ModeloIvaWalletBalanceProjection:
         self.read.append(as_of_year)
@@ -171,6 +174,9 @@ def _highlighted(dialog: ModeloIvaWalletScreen) -> IvaWalletActionKind:
 
 
 def _typed(dialog: ModeloIvaWalletScreen, name: str) -> str:
+    """What a field holds: the text typed, or for the recording year the served year chosen."""
+    if name == "period-year":
+        return str(dialog.query_one("#wallet-period-year", ServedYearSelect).chosen_year())
     return dialog.query_one(f"#wallet-{name}", Input).value
 
 
@@ -364,7 +370,7 @@ async def test_a_recording_sent_from_the_door_whose_outcome_is_unknown_is_kept_u
 
 
 @pytest.mark.asyncio
-async def test_a_year_that_is_no_number_is_named_as_typed_and_nothing_is_read() -> None:
+async def test_with_no_year_chosen_the_dialog_asks_for_one_and_nothing_is_read() -> None:
     door = FakeDoor()
     _screen, app, _reader = _workbench(door, _form())
     async with app.run_test(size=_WIDE) as pilot:
@@ -373,12 +379,12 @@ async def test_a_year_that_is_no_number_is_named_as_typed_and_nothing_is_read() 
         await settle(pilot)
         dialog = app.screen
         assert isinstance(dialog, ModeloIvaWalletScreen)
-        dialog.query_one("#wallet-as-of", Input).value = "20x6"
+        dialog.query_one("#wallet-as-of", ServedYearSelect).clear()
         await settle(pilot)
         dialog.query_one("#wallet-reload", Button).press()
         await settle(pilot)
         status = str(dialog.query_one("#wallet-status", Static).render())
         reads = list(door.read)
 
-    assert status == tr("desktop.ledger.edit.refusal.year_not_a_number", raw="20x6")
+    assert status == tr("desktop.ledger.period.choose_year")
     assert reads == [_form().filing_year]

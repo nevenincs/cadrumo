@@ -29,6 +29,7 @@ from ...tests.settling import settle
 from ..controller import LedgerWorkspaceController
 from ..registers_inventory import INVENTORY_TOOL_KEY, LedgerInventoryDoorV1, LedgerInventoryScreen, inventory_tool
 from ..registers_presentation import REGISTER_PAGE_SIZE
+from ..served_periods import ServedYearSelect
 from ..workspace_injection import LedgerWorkspaceInjection
 from .registers_fixtures import (
     INVENTORY_YEAR,
@@ -37,6 +38,7 @@ from .registers_fixtures import (
     SYNTHETIC_CLOSING_FACTS_PATH,
     SYNTHETIC_PURCHASE_PATH,
     MemoryInventoryDoor,
+    registers_period_options,
     synthetic_acquisition_cost,
     synthetic_closing_authority,
     synthetic_closing_value_facts,
@@ -52,7 +54,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 def _screen(door: MemoryInventoryDoor) -> LedgerInventoryScreen:
     controller = LedgerWorkspaceController(
-        ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
+        ledger_context(),
+        ledger_projection(),
+        LedgerWorkspaceInjection(link_options_door=registers_period_options(), review_action=ledger_review_action()),
     )
     return LedgerInventoryScreen(controller, cast(LedgerInventoryDoorV1, door))
 
@@ -76,8 +80,12 @@ async def _choose(pilot: Pilot[None], screen: LedgerInventoryScreen, select_id: 
 
 
 def _fill(screen: LedgerInventoryScreen, **values: str) -> None:
+    """Type the text fields; the year is chosen from the served filing years, never typed."""
     for name, value in values.items():
-        screen.query_one(f"#inventory-{name.replace('_', '-')}", Input).value = value
+        if name == "year":
+            screen.query_one("#inventory-year", ServedYearSelect).choose(int(value))
+        else:
+            screen.query_one(f"#inventory-{name.replace('_', '-')}", Input).value = value
 
 
 async def _review_and_confirm(pilot: Pilot[None], screen: LedgerInventoryScreen) -> None:
@@ -238,7 +246,7 @@ async def test_a_second_inventory_for_the_same_activity_and_year_is_refused() ->
             await pilot.press("enter")
             await settle(pilot)
             assert screen.query_one("#inventory-actividad", Input).value == "act-01"
-            assert screen.query_one("#inventory-year", Input).value == str(INVENTORY_YEAR)
+            assert screen.query_one("#inventory-year", ServedYearSelect).chosen_year() == INVENTORY_YEAR
             await _review_and_confirm(pilot, screen)
             assert tr("application.inventory.service.errors.activity_conflict", year=str(INVENTORY_YEAR)) in _text(
                 screen, "#ledger-refusal"
@@ -310,7 +318,9 @@ def test_the_inventory_tool_attaches_to_the_overview() -> None:
     controller = LedgerWorkspaceController(
         ledger_context(),
         ledger_projection(),
-        LedgerWorkspaceInjection(review_action=ledger_review_action(), tools=(tool,)),
+        LedgerWorkspaceInjection(
+            link_options_door=registers_period_options(), review_action=ledger_review_action(), tools=(tool,)
+        ),
     )
     assert tool.key == INVENTORY_TOOL_KEY
     assert isinstance(tool.build(controller), LedgerInventoryScreen)

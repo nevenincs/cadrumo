@@ -8177,7 +8177,6 @@ tui:
           to ask for the annual figures alone.
         unexpected: The action could not be completed and nothing was changed. Try
           again.
-        year_invalid: Write the year with four digits, for example 2025.
       filing: Prepare tax form transfer
       forecast: Calculate forecast
       form_options: Form options
@@ -8239,7 +8238,6 @@ tui:
         empty: No entries match these filters.
         failure: 'Row %{row} (%{entry}): %{reason}'
         filter_heading: Which entries
-        period: Period (1T to 4T, 0A or 01 to 12; needs the year)
         prompt: Read a page of entries with the filters below, choose a classification,
           and review the page before you confirm. Every entry on the page is sent;
           the result says how many changed and how many already matched.
@@ -8253,7 +8251,6 @@ tui:
         target_heading: Classify as
         text: Text the description contains (optional)
         title: Bulk classify
-        year: Filing year (YYYY, optional)
       cancel: Cancel
       cancelled: Change cancelled; nothing was written.
       choose_entry: Choose an entry in Entries or Review first; this tool acts on
@@ -8423,8 +8420,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'No ratio set for: %{categories}'
         validation_no_profile: No usage ratio profile is stored yet.
-        year: Filing year (YYYY)
-        year_invalid: The filing year is four digits, such as 2026.
       review:
         ask: Ask for a suggestion
         asking: Asking for a suggestion…
@@ -8755,7 +8750,6 @@ tui:
         all: every period
         any: Any period
         invalid: That year and period do not name a filing period.
-        named: '{period} {year}'
         pair: Choose both a filing year and a period, or neither.
         required: Choose a filing year and a period.
       reset:
@@ -10058,7 +10052,6 @@ tui:
     prompt: Enter a year and read it to see its Modelo 232 records and what they decide.
     status:
       choose_active: Select a record in force first.
-      ejercicio_invalid: Enter the year as four digits.
       empty: Nothing is stated for %{ejercicio}.
       read_failed: The records could not be read.
       read_first: Read a year first.
@@ -10472,7 +10465,6 @@ tui:
     status:
       choose_active_absence: Select an active statement first.
       choose_record: Select a payer record first.
-      ejercicio_invalid: Enter the year as four digits.
       empty: Nothing is recorded for %{ejercicio}.
       read_failed: The records could not be read.
       read_first: Read a year first.

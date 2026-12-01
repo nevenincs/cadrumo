@@ -151,7 +151,7 @@ async def _drive_forms(ledger: _Reached, export_path: str) -> None:
     health = LedgerHealthScreen(entries_controller(), doors)
     async with WorkspaceHostApp(health).run_test(size=(120, 40)) as pilot:
         await settle(pilot)
-        health.query_one("#entries-health-year", Input).value = str(_YEAR)
+        cast("Select[str]", health.query_one("#entries-health-year", Select)).value = str(_YEAR)
         cast("Select[str]", health.query_one("#entries-health-period", Select)).value = "1T"
         await _press(pilot, health, "entries-health-read")
     reset = LedgerResetScreen(entries_controller(), doors)
@@ -212,7 +212,7 @@ async def _fill(pilot: Pilot[None], screen: LedgerWorkspaceScreen) -> None:
     if isinstance(screen, LedgerEntryAddScreen):
         screen.query_one("#entries-add-optional", Collapsible).collapsed = False
     elif isinstance(screen, LedgerHealthScreen):
-        screen.query_one("#entries-health-year", Input).value = str(_YEAR)
+        cast("Select[str]", screen.query_one("#entries-health-year", Select)).value = str(_YEAR)
         cast("Select[str]", screen.query_one("#entries-health-period", Select)).value = "1T"
         await _press(pilot, screen, "entries-health-read")
     elif isinstance(screen, LedgerResetScreen):

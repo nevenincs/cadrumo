@@ -88,9 +88,9 @@ from .registers_input import (
     parse_date,
     parse_optional_public_decimal,
     parse_public_decimal,
-    parse_whole_number,
     request_summary,
     require_text,
+    require_year,
 )
 from .registers_presentation import (
     LedgerRegisterScreen,
@@ -100,8 +100,10 @@ from .registers_presentation import (
     RegisterRow,
     labelled_input,
     labelled_select,
+    labelled_year,
     show_fields,
 )
+from .served_periods import ServedYearSelect, served_options
 from .tools import LedgerToolV1
 from .workspace_presentation import door_refusal_text
 from .workspace_screen import LedgerWorkspaceScreen
@@ -564,7 +566,16 @@ class LedgerInventoryScreen(LedgerRegisterScreen):
         options = self.choice_options()
         yield from labelled_select(_FIELD_LOCALE_KEYS["action"], "inventory-action", options["inventory-action"])
         yield from labelled_input(_FIELD_LOCALE_KEYS["actividad_id"], "inventory-actividad")
-        yield from labelled_input(_FIELD_LOCALE_KEYS["year"], "inventory-year")
+        yield from labelled_year(
+            _FIELD_LOCALE_KEYS["year"],
+            ServedYearSelect(
+                served_options(self.controller),
+                prompt_key="tui.ledger.entry_tools.field.year",
+                refused=self.say_refusal,
+                profile_id=self.door.profile_id,
+                id="inventory-year",
+            ),
+        )
         yield from labelled_select(
             _FIELD_LOCALE_KEYS["valuation_method"], "inventory-method", options["inventory-method"]
         )
@@ -621,13 +632,15 @@ class LedgerInventoryScreen(LedgerRegisterScreen):
     def form_mounted(self) -> None:
         self._show_action_fields()
 
-    def on_select_changed(self) -> None:
-        """Show only the fields the chosen request takes."""
+    def on_select_changed(self, event: Select.Changed) -> None:
+        """Show only the fields the chosen request takes; another year names another purchase."""
         self._show_action_fields()
+        if event.select.id == "inventory-year":
+            self._forget_candidates()
 
     def on_input_changed(self, event: Input.Changed) -> None:
         """Forget the offered transactions once the purchase they were read for is no longer the one named."""
-        if event.input.id in {"inventory-actividad", "inventory-year", "inventory-movement-id"}:
+        if event.input.id in {"inventory-actividad", "inventory-movement-id"}:
             self._forget_candidates()
 
     def _forget_candidates(self) -> None:
@@ -652,7 +665,7 @@ class LedgerInventoryScreen(LedgerRegisterScreen):
                 actividad_id=require_text(
                     self.input_value("#inventory-actividad"), field_key=_FIELD_LOCALE_KEYS["actividad_id"]
                 ),
-                year=parse_whole_number(self.input_value("#inventory-year"), field_key=_FIELD_LOCALE_KEYS["year"]),
+                year=self._year(),
                 movement_id=require_text(
                     self.input_value("#inventory-movement-id"), field_key=_FIELD_LOCALE_KEYS["movement_id"]
                 ),
@@ -676,6 +689,11 @@ class LedgerInventoryScreen(LedgerRegisterScreen):
         )
         if not listed.candidates:
             self.query_one("#inventory-claim-status", Static).update(tr(_CLAIM_LOCALE_KEYS["none_offered"]))
+
+    def _year(self) -> int:
+        return require_year(
+            self.query_one("#inventory-year", ServedYearSelect).chosen_year(), field_key=_FIELD_LOCALE_KEYS["year"]
+        )
 
     def _evidence_request(self) -> InventoryEvidenceAddRequest:
         return InventoryEvidenceAddRequest(
@@ -706,7 +724,7 @@ class LedgerInventoryScreen(LedgerRegisterScreen):
     def choose_row(self, table_id: str, key: str) -> None:
         row = next(item for item in self.inventories if inventory_key(item.actividad_id, item.year) == key)
         self.set_input("#inventory-actividad", row.actividad_id)
-        self.set_input("#inventory-year", str(row.year))
+        self.query_one("#inventory-year", ServedYearSelect).choose(row.year)
         self.query_one("#register-detail", Static).update(
             tr(
                 "tui.ledger.registers.inventory.detail",
@@ -722,7 +740,7 @@ class LedgerInventoryScreen(LedgerRegisterScreen):
         """Build the chosen request from the visible fields; a named source file is read by the door."""
         profile_id = self.door.profile_id
         actividad = require_text(self.input_value("#inventory-actividad"), field_key=_FIELD_LOCALE_KEYS["actividad_id"])
-        year = parse_whole_number(self.input_value("#inventory-year"), field_key=_FIELD_LOCALE_KEYS["year"])
+        year = self._year()
         if action == "create":
             opening = parse_optional_public_decimal(
                 self.input_value("#inventory-opening"), field_key=_FIELD_LOCALE_KEYS["opening_stock"]

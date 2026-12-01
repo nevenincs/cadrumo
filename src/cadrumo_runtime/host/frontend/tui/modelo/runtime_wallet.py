@@ -45,6 +45,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from cadrumo.entrypoints.tui.ledger.link_picker import LedgerLinkOptionsDoorV1
 from cadrumo.entrypoints.tui.modelo.wallet import (
     IvaWalletActionKind,
     IvaWalletEntryV1,
@@ -64,12 +65,18 @@ SETTLEMENT_SECONDS = 120.0
 class RuntimeModeloIvaWallet:
     """Bind the IVA balance operations to one TUI runtime session and its profile."""
 
-    def __init__(self, client: FrontendClient) -> None:
-        """Pin the TUI session and the profile this workbench shows."""
+    def __init__(self, client: FrontendClient, *, years: LedgerLinkOptionsDoorV1) -> None:
+        """Pin the TUI session and the profile this workbench shows, and the read that serves its filing years."""
         if client.frontend is not OperationFrontendProjection.TUI:
             raise RefusalError(RefusalCode.INVALID_FRAME)
         self._client = client
+        self._years = years
         self._profile_id, self._session_id = client.profile_id, client.session_id
+
+    @property
+    def years(self) -> LedgerLinkOptionsDoorV1:
+        """The entry-options read that serves the filing years a balance and a recording may name."""
+        return self._years
 
     def _require_session(self) -> None:
         if self._client.session_id != self._session_id or self._client.profile_id != self._profile_id:

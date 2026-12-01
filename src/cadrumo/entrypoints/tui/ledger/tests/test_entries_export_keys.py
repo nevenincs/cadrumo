@@ -8,6 +8,7 @@ from typing import cast
 import pytest
 from textual.widgets import Button, DirectoryTree, Input, Select, Static
 
+from .....application.ledger.period_options import LedgerPeriodsQuery
 from .....application.operations.public_period import PublicPeriod
 from .....core.config import override_settings
 from .....core.i18n.render import tr
@@ -111,7 +112,7 @@ async def test_the_year_choice_offers_the_served_envelope_years_newest_first_and
         staged = screen.staged
 
     assert offered == [str(served) for served in range(envelope.horizon, envelope.floor - 1, -1)]
-    assert ledger.requested("options") == [None]
+    assert ledger.requested("options") == [None, LedgerPeriodsQuery(year=envelope.floor)]
     assert staged is not None
     assert staged.period == PublicPeriod(filing_year=envelope.floor, code="0A")
 

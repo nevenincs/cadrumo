@@ -74,7 +74,12 @@ from .invoices_fixtures import (
 )
 from .invoices_fixtures import transaction_projection as synthetic_transaction
 from .own_account_fixtures import MemoryOwnAccountDoor
-from .registers_fixtures import MemoryCapitalGoodsDoor, MemoryInventoryDoor, MemoryProrrataRegisterDoor
+from .registers_fixtures import (
+    MemoryCapitalGoodsDoor,
+    MemoryInventoryDoor,
+    MemoryProrrataRegisterDoor,
+    registers_period_options,
+)
 from .review_door_fixtures import MemoryEvidenceReviewListDoor
 from .test_ledger_flows import ImportDoor
 from .test_ledger_ingestion_surfaces import InvoiceDoor
@@ -268,10 +273,20 @@ def _builders() -> dict[type[LedgerWorkspaceScreen], _Build]:
             _area_controller(), cast(LedgerCapitalGoodsDoorV1, MemoryCapitalGoodsDoor())
         ),
         LedgerInventoryScreen: lambda: LedgerInventoryScreen(
-            _area_controller(), cast(LedgerInventoryDoorV1, MemoryInventoryDoor())
+            _area_controller(
+                LedgerWorkspaceInjection(
+                    review_action=ledger_review_action(), link_options_door=registers_period_options()
+                )
+            ),
+            cast(LedgerInventoryDoorV1, MemoryInventoryDoor()),
         ),
         LedgerProrrataRegisterScreen: lambda: LedgerProrrataRegisterScreen(
-            _area_controller(), cast(LedgerProrrataRegisterDoorV1, MemoryProrrataRegisterDoor())
+            _area_controller(
+                LedgerWorkspaceInjection(
+                    review_action=ledger_review_action(), link_options_door=registers_period_options()
+                )
+            ),
+            cast(LedgerProrrataRegisterDoorV1, MemoryProrrataRegisterDoor()),
         ),
     }
     builders.update(_tool_builders())

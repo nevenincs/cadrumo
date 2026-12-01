@@ -26,6 +26,7 @@ from ..components.theme import tokenised
 from ..components.widgets import ContentDataTable
 from ..operations.outcome import OperationOutcomeUnknownError
 from .controller import LedgerWorkspaceController
+from .served_periods import ServedYearSelect
 from .workspace_presentation import door_refusal_text, ledger_workspace_page
 from .workspace_screen import LedgerWorkspaceScreen
 
@@ -410,6 +411,8 @@ class LedgerRegisterScreen(LedgerWorkspaceScreen):
             control = self.query_one(selector)
             if isinstance(control, Input):
                 control.value = ""
+            elif isinstance(control, ServedYearSelect):
+                control.clear()
         for selector in ("#register-staged", "#register-detail", "#register-result"):
             self.query_one(selector, Static).update("")
         for spec in self.register_lists():
@@ -420,6 +423,10 @@ class LedgerRegisterScreen(LedgerWorkspaceScreen):
     def select_value(self, selector: str) -> str:
         """The chosen value of one select control."""
         return str(cast("Select[str]", self.query_one(selector, Select)).value)
+
+    def say_refusal(self, text: str) -> None:
+        """Say why a read the form relies on was refused."""
+        self.query_one("#ledger-refusal", Static).update(text)
 
     def input_value(self, selector: str) -> str:
         """The typed text of one input."""
@@ -435,6 +442,13 @@ def labelled_input(field_key: str, input_id: str, *, placeholder: str = "") -> C
     with Vertical(id=f"{input_id}-field", classes="register-field"):
         yield localized(Static(tr(field_key), markup=False), field_key)
         yield Input(placeholder=placeholder, id=input_id)
+
+
+def labelled_year(field_key: str, year: ServedYearSelect) -> ComposeResult:
+    """One named choice of the served filing years inside its own field; no year is typed."""
+    with Vertical(id=f"{year.id}-field", classes="register-field"):
+        yield localized(Static(tr(field_key), markup=False), field_key)
+        yield year
 
 
 def labelled_select(field_key: str, select_id: str, options: tuple[tuple[str, str], ...]) -> ComposeResult:
@@ -460,5 +474,6 @@ __all__ = [
     "RegisterRow",
     "labelled_input",
     "labelled_select",
+    "labelled_year",
     "show_fields",
 ]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from threading import Condition, Lock, Thread
 from typing import TYPE_CHECKING
 
@@ -198,7 +199,10 @@ class _DeclarationDestination:
             own_accounts=compose_runtime_own_account_door(client=self._root._client, profile_label=self._root._label),
             native_review=lambda revision_id: GoogleSavedReviewScreen(self._root._client, revision_id),
             disagreements=lambda selected: RuntimeModeloDisagreements(self._root._client, selected),
-            wallet=lambda _selected: RuntimeModeloIvaWallet(self._root._client),
+            wallet=lambda _selected: RuntimeModeloIvaWallet(
+                self._root._client,
+                years=RuntimeLedgerEntryOptionsTuiDoorV1(self._root._client, profile_label=self._root._label),
+            ),
         )(declaration)
 
     def calendar_declaration(
@@ -422,7 +426,10 @@ class RuntimeWorkbenchRoot(RuntimeProfileLanguage):
             factories,
             "workbench.operaciones_vinculadas",
             compose_runtime_operaciones_vinculadas_door(self._client, profile_label=self._label),
-            operaciones_vinculadas_screen_factory,
+            partial(
+                operaciones_vinculadas_screen_factory,
+                years=RuntimeLedgerEntryOptionsTuiDoorV1(self._client, profile_label=self._label),
+            ),
         )
         ledger = self._ledger_factory(generation)
         # The ways out a Ledger tool performs are admitted where the Ledger is,
@@ -440,7 +447,9 @@ class RuntimeWorkbenchRoot(RuntimeProfileLanguage):
         if aeat_sync is not None:
             factories["workbench.aeat_sync"] = aeat_sync
         if withholding is not None:
-            factories["workbench.withholding"] = withholding_screen_factory(withholding)
+            factories["workbench.withholding"] = withholding_screen_factory(
+                withholding, years=RuntimeLedgerEntryOptionsTuiDoorV1(self._client, profile_label=self._label)
+            )
         if censo is not None:
             factories["workbench.censo"] = censo_screen_factory(censo)
         return build_destination_catalogue(

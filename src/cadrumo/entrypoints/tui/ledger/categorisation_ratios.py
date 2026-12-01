@@ -26,9 +26,7 @@ from ....application.ledger.ratios_contracts import (
     LedgerRatiosValidateRequest,
 )
 from ....core.external_constants import OutputLanguage
-from ....core.filing_year import four_digit_year_in
 from ....core.i18n.render import output_language, tr
-from ....core.time.clock import today_madrid
 from ..components.widgets import ContentDataTable
 from .categorisation_common import CategorisationScreen, StagedChangeV1, action, action_row, field, heading, line
 from .categorisation_doors import (
@@ -39,6 +37,7 @@ from .categorisation_doors import (
     LedgerRatiosValidateDoorV1,
 )
 from .controller import LedgerWorkspaceController
+from .served_periods import ServedYearSelect, served_options
 
 
 def validation_text(report: LedgerRatiosValidateProjection) -> str:
@@ -113,7 +112,15 @@ class LedgerRatiosScreen(CategorisationScreen):
 
     @override
     def compose_body(self) -> Iterator[Widget]:
-        yield field("tui.ledger.categorisation.ratios.year", id="categorisation-ratios-year", max_length=4)
+        yield ServedYearSelect(
+            served_options(self.controller),
+            prompt_key="tui.ledger.entry_tools.field.year",
+            refused=self.refuse,
+            profile_id=self.list_door.profile_id,
+            id="categorisation-ratios-year",
+            starts_at_served_year=True,
+            offered=self._years_offered,
+        )
         yield action_row(
             action("tui.ledger.categorisation.ratios.read", id="categorisation-ratios-read"),
             action("tui.ledger.categorisation.ratios.validate", id="categorisation-ratios-validate"),
@@ -142,10 +149,10 @@ class LedgerRatiosScreen(CategorisationScreen):
             "#categorisation-ratios-unset",
         )
 
-    @override
-    def mount_body(self) -> None:
-        self.query_one("#categorisation-ratios-year", Input).value = str(today_madrid().year)
-        self.run_read(self._read)
+    def _years_offered(self) -> None:
+        """Read the chosen year's ratios the first time the served years arrive."""
+        if self.year is None and not self.busy:
+            self.run_read(self._read)
 
     @override
     def paint_tables(self) -> None:
@@ -183,14 +190,14 @@ class LedgerRatiosScreen(CategorisationScreen):
         served = next((row for row in self.eligible if row.category == category), None)
         return category if served is None else f"{served.label} ({category})"
 
-    def _typed_year(self) -> int:
-        year = four_digit_year_in(self.query_one("#categorisation-ratios-year", Input).value)
+    def _chosen_year(self) -> int:
+        year = self.query_one("#categorisation-ratios-year", ServedYearSelect).chosen_year()
         if year is None:
-            raise ValueError(tr("tui.ledger.categorisation.ratios.year_invalid"))
+            raise ValueError(tr("desktop.ledger.period.choose_year"))
         return year
 
     async def _read(self) -> None:
-        year = self._typed_year()
+        year = self._chosen_year()
         listed = await self.list_door(LedgerRatiosListRequest(profile_id=self.list_door.profile_id, year=year))
         eligible = await self.eligible_door(eligible_request(self.eligible_door.profile_id, year))
         self.year = year
@@ -212,7 +219,7 @@ class LedgerRatiosScreen(CategorisationScreen):
     def on_tool_button(self, button_id: str) -> None:
         if button_id == "categorisation-ratios-read":
             try:
-                self._typed_year()
+                self._chosen_year()
             except ValueError as error:
                 self.refuse_error(error)
                 return
@@ -253,7 +260,7 @@ class LedgerRatiosScreen(CategorisationScreen):
             profile_id=self.set_door.profile_id,
             category=self._category(),
             ratio=self.query_one("#categorisation-ratios-ratio", Input).value.strip(),
-            year=self._typed_year(),
+            year=self._chosen_year(),
         )
 
         async def write() -> bool:

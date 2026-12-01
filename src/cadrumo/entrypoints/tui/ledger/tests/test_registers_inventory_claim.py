@@ -27,8 +27,15 @@ from ...refusal.panel import RefusalSlot
 from ...tests.settling import settle
 from ..controller import LedgerWorkspaceController
 from ..registers_inventory import LedgerInventoryDoorV1, LedgerInventoryScreen
+from ..served_periods import ServedYearSelect
 from ..workspace_injection import LedgerWorkspaceInjection
-from .registers_fixtures import INVENTORY_YEAR, REGISTERS_PROFILE_ID, MemoryInventoryDoor, synthetic_inventory_row
+from .registers_fixtures import (
+    INVENTORY_YEAR,
+    REGISTERS_PROFILE_ID,
+    MemoryInventoryDoor,
+    registers_period_options,
+    synthetic_inventory_row,
+)
 from .workspace_fixtures import WorkspaceHostApp, ledger_context, ledger_projection, ledger_review_action
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -39,7 +46,9 @@ _OTHER_TRANSACTION = "cd" * 32
 
 def _screen(door: MemoryInventoryDoor) -> LedgerInventoryScreen:
     controller = LedgerWorkspaceController(
-        ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
+        ledger_context(),
+        ledger_projection(),
+        LedgerWorkspaceInjection(link_options_door=registers_period_options(), review_action=ledger_review_action()),
     )
     return LedgerInventoryScreen(controller, cast(LedgerInventoryDoorV1, door))
 
@@ -75,7 +84,7 @@ async def _prepare(pilot: Pilot[None], screen: LedgerInventoryScreen, ledger_row
     await settle(pilot)
     cast("Select[str]", screen.query_one("#inventory-ledger-row", Select)).value = ledger_row
     screen.query_one("#inventory-actividad", Input).value = "act-01"
-    screen.query_one("#inventory-year", Input).value = str(INVENTORY_YEAR)
+    screen.query_one("#inventory-year", ServedYearSelect).choose(INVENTORY_YEAR)
     screen.query_one("#inventory-movement-id", Input).value = "mv-01"
 
 
@@ -260,7 +269,7 @@ async def test_inspecting_an_inventory_states_each_purchase_claim_in_the_served_
             cast("Select[str]", screen.query_one("#inventory-action", Select)).value = "inspect"
             await settle(pilot)
             screen.query_one("#inventory-actividad", Input).value = "act-01"
-            screen.query_one("#inventory-year", Input).value = str(INVENTORY_YEAR)
+            screen.query_one("#inventory-year", ServedYearSelect).choose(INVENTORY_YEAR)
             await _review(pilot, screen)
             screen.query_one("#register-confirm", Button).press()
             await settle(pilot)

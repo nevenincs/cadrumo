@@ -53,9 +53,10 @@ from ..models import LedgerClassificationResultV1, LedgerClassificationSubmissio
 from ..tools import LedgerToolV1
 from ..workspace_injection import LedgerWorkspaceInjection
 from .categorisation_entry_fixtures import MemoryLedger, synthetic_transaction
-from .categorisation_fixtures import MemoryDoor, MemoryRuleBook
+from .categorisation_fixtures import CATEGORISATION_PROFILE_ID, MemoryDoor, MemoryRuleBook
 from .categorisation_register_fixtures import MemoryCounterparties, MemoryRatios, diagnostics_report
 from .categorisation_review_fixtures import MemoryReviewDoor
+from .served_period_fixtures import ServedOptionsDoor
 from .workspace_fixtures import (
     LEDGER_TX_A,
     LEDGER_TX_B,
@@ -183,6 +184,7 @@ def categorisation_controller(
             review_action=ledger_review_action(),
             classify_action=ActionReference(action_id=lookup_action("operator.ledger.classify").action_id),
             classification_submitter=_UnusedClassificationDoor(),
+            link_options_door=ServedOptionsDoor(CATEGORISATION_PROFILE_ID),
             tools=tools,
         ),
     )

@@ -14,6 +14,7 @@ from .....application.ledger.bulk_classify_operation import LedgerBulkClassifyPr
 from .....application.ledger.list_operation import LedgerListProjection, LedgerListRequest
 from .....application.ledger.models import BulkClassifyFailure, BulkClassifyResult
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....domain.transactions.enums import BusinessClassification
 from ...tests.settling import settle
@@ -21,9 +22,10 @@ from ..categorisation_bulk import BULK_PAGE_SIZE, LedgerBulkClassifyScreen
 from ..categorisation_common import short_id
 from ..categorisation_doors import LedgerBulkClassifyDoorV1, LedgerSelectionDoorV1
 from .categorisation_entry_fixtures import MemoryLedger
-from .categorisation_fixtures import CATEGORISATION_REFUSAL_KEY, MemoryDoor, synthetic_id
+from .categorisation_fixtures import CATEGORISATION_PROFILE_ID, CATEGORISATION_REFUSAL_KEY, MemoryDoor, synthetic_id
 from .categorisation_memory_doors import categorisation_controller
 from .categorisation_pilot import keys, press, text, type_into
+from .served_period_fixtures import served_entry_options
 from .workspace_fixtures import WorkspaceHostApp
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("operation")]
@@ -64,6 +66,32 @@ def _sent_ids(request: LedgerBulkClassifyRequest) -> list[str]:
 
 def _classifications(ledger: MemoryLedger) -> dict[str, str]:
     return {key: entry.business_classification for key, entry in ledger.entries.items()}
+
+
+@pytest.mark.asyncio
+async def test_the_period_filter_is_a_served_year_and_period_never_typed_text() -> None:
+    ledger = MemoryLedger.with_entries(2)
+    screen, selection, _bulk = _screen(ledger)
+    served = served_entry_options(CATEGORISATION_PROFILE_ID, None, OutputLanguage("en")).periods
+    with override_settings(cadrumo_output_language="en"):
+        async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
+            await settle(pilot)
+            year = cast("Select[str]", screen.query_one("#categorisation-bulk-year", Select))
+            period = cast("Select[str]", screen.query_one("#categorisation-bulk-period", Select))
+            offered_years = [value for _words, value in year._options if isinstance(value, str)]
+            offered_periods = [(str(words), value) for words, value in period._options if isinstance(value, str)]
+            year.value = str(served.year)
+            await press(pilot, screen, "categorisation-bulk-read")
+            refusal = text(screen, "#ledger-refusal")
+            pair = tr("tui.ledger.entry_tools.period.pair")
+            period.value = "2T"
+            await press(pilot, screen, "categorisation-bulk-read")
+
+    assert offered_years == [str(served_year) for served_year in reversed(served.filing_years)]
+    assert offered_periods == [(item.name_words, item.period.code) for item in served.periods]
+    # A year without its period is refused before any read, as the list filter pairs them.
+    assert refusal == pair
+    assert selection.requests[-1].filters == ("period=2T", f"year={served.year}")
 
 
 @pytest.mark.asyncio

@@ -31,8 +31,13 @@ from ..actividad_asset import ActivityAssetScreen
 from ..controller import LedgerWorkspaceController
 from ..models_actividad_asset import ActivityAssetFilingRequestV1
 from ..workspace_injection import LedgerWorkspaceInjection
-from .actividad_asset_fixtures import REGISTER_YEAR, ActivityAssetActionStub, activity_asset_revision
-from .workspace_fixtures import ledger_context, ledger_projection, ledger_review_action
+from .actividad_asset_fixtures import (
+    REGISTER_YEAR,
+    ActivityAssetActionStub,
+    activity_asset_revision,
+    choose_asset_filing_year,
+)
+from .workspace_fixtures import ledger_context, ledger_period_options, ledger_projection, ledger_review_action
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -85,7 +90,11 @@ async def _handoff(quarter: str) -> tuple[str, _AdmittingDoor]:
         LedgerWorkspaceController(
             ledger_context(),
             ledger_projection(),
-            LedgerWorkspaceInjection(review_action=ledger_review_action(), activity_asset_actions=door),
+            LedgerWorkspaceInjection(
+                review_action=ledger_review_action(),
+                activity_asset_actions=door,
+                link_options_door=ledger_period_options(),
+            ),
         )
     )
     shown = ""
@@ -97,7 +106,7 @@ async def _handoff(quarter: str) -> tuple[str, _AdmittingDoor]:
 
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp[None](screen).run_test(size=(100, 60)) as pilot:
-            screen.query_one("#asset-filing-tax-year", Input).value = str(REGISTER_YEAR)
+            await choose_asset_filing_year(pilot, screen, REGISTER_YEAR)
             screen.query_one("#asset-filing-m130-period", Input).value = quarter
             screen.query_one("#asset-filing-handoff", Button).focus()
             await pilot.press("enter")

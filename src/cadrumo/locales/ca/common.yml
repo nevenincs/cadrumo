@@ -8354,7 +8354,6 @@ tui:
           demanar només les xifres anuals.
         unexpected: No s'ha pogut completar l'acció i no s'ha canviat res. Torna-ho
           a provar.
-        year_invalid: Escriu l'any amb quatre xifres, per exemple 2025.
       filing: Preparar trasllat a models
       forecast: Calcular previsió
       form_options: Opcions del formulari
@@ -8418,7 +8417,6 @@ tui:
         empty: Cap apunt no coincideix amb aquests filtres.
         failure: 'Fila %{row} (%{entry}): %{reason}'
         filter_heading: Quins apunts
-        period: Període (1T a 4T, 0A o 01 a 12; requereix l'exercici)
         prompt: Llegeix una pàgina d'apunts amb els filtres de sota, tria una classificació
           i revisa la pàgina abans de confirmar. S'envien tots els apunts de la pàgina;
           el resultat indica quants han canviat i quants ja coincidien.
@@ -8432,7 +8430,6 @@ tui:
         target_heading: Classifica com a
         text: Text que conté la descripció (opcional)
         title: Classificació massiva
-        year: Exercici (AAAA, opcional)
       cancel: Cancel·la
       cancelled: Canvi cancel·lat; no s'ha escrit res.
       choose_entry: Primer tria un apunt a Apunts o Revisió; aquesta eina actua sobre
@@ -8603,8 +8600,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'Sense proporció fixada per a: %{categories}'
         validation_no_profile: Encara no hi ha cap perfil de proporcions d'ús desat.
-        year: Exercici (AAAA)
-        year_invalid: L'exercici té quatre xifres, com ara 2026.
       review:
         ask: Demana un suggeriment
         asking: Demanant un suggeriment…
@@ -8935,7 +8930,6 @@ tui:
         all: tots els períodes
         any: Qualsevol període
         invalid: Aquest exercici i període no corresponen a cap període de declaració.
-        named: '{period} de {year}'
         pair: Tria un exercici i un període, o cap dels dos.
         required: Tria un exercici i un període.
       reset:
@@ -10261,7 +10255,6 @@ tui:
       i què decideixen.
     status:
       choose_active: Selecciona primer un registre vigent.
-      ejercicio_invalid: Escriu l'exercici amb quatre xifres.
       empty: No hi ha res declarat per a %{ejercicio}.
       read_failed: No s'han pogut llegir els registres.
       read_first: Llegeix primer un exercici.
@@ -10681,7 +10674,6 @@ tui:
     status:
       choose_active_absence: Selecciona primer una declaració activa.
       choose_record: Selecciona primer un registre de pagador.
-      ejercicio_invalid: Escriu l'exercici amb quatre xifres.
       empty: No hi ha res registrat per a %{ejercicio}.
       read_failed: No s'han pogut llegir els registres.
       read_first: Llegeix primer un exercici.

@@ -19,12 +19,12 @@ from enum import StrEnum
 from typing import ClassVar, Final, Protocol, override
 from uuid import UUID
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.screen import Screen
-from textual.widgets import Button, DataTable, Input, Static
+from textual.widgets import Button, DataTable, Static
 
 from ....application.m232_related_party.contracts import (
     M232_RELATED_PARTY_NONE_STATE_OPERATION_DEFINITION_ID,
@@ -52,6 +52,8 @@ from ..components.account_chrome import AccountChromeScreen
 from ..components.language import localized
 from ..components.theme import BASE_CSS, tokenised
 from ..components.widgets import ContentDataTable, ContentScroll
+from ..ledger.link_picker import LedgerLinkOptionsDoorV1
+from ..ledger.served_periods import ServedYearSelect
 from ..navigation import TuiScreenContextV1, TuiScreenFactoryV1
 from ..operations.run_screen import OperationRunScreen
 from ..operations.run_wording import failure_text
@@ -189,10 +191,11 @@ class OperacionesVinculadasScreen(AccountChromeScreen):
     #ov-verdict { height: auto; margin-bottom: $cadrumo-stack; }
     """)
 
-    def __init__(self, door: OperacionesVinculadasDoorV1) -> None:
-        """Keep the profile-bound door every read and change goes through."""
+    def __init__(self, door: OperacionesVinculadasDoorV1, *, years: LedgerLinkOptionsDoorV1) -> None:
+        """Keep the profile-bound door every read and change goes through, and the read that serves the years."""
         super().__init__(id="operaciones-vinculadas-screen")
         self.door = door
+        self._years = years
         self.ejercicio: int | None = None
         self.listing: Modelo232YearProjection | None = None
         self._busy = False
@@ -203,9 +206,12 @@ class OperacionesVinculadasScreen(AccountChromeScreen):
         with ContentScroll(id="ov-page"):
             yield _text("tui.operaciones_vinculadas.prompt")
             with Horizontal(classes="ov-actions"):
-                yield localized(
-                    Input(placeholder=tr("tui.operaciones_vinculadas.ejercicio"), type="integer", id="ov-ejercicio"),
-                    "tui.operaciones_vinculadas.ejercicio",
+                yield ServedYearSelect(
+                    self._years,
+                    prompt_key="tui.operaciones_vinculadas.ejercicio",
+                    refused=self._refusal,
+                    profile_id=self.door.profile_id,
+                    id="ov-ejercicio",
                 )
                 yield _button("tui.operaciones_vinculadas.action.read", "ov-read", primary=True)
             yield Static("", id="ov-status", markup=False)
@@ -219,7 +225,7 @@ class OperacionesVinculadasScreen(AccountChromeScreen):
     def on_mount(self) -> None:
         """Head every table in the language now on screen."""
         self._draw()
-        self.query_one("#ov-ejercicio", Input).focus()
+        self.query_one("#ov-ejercicio", ServedYearSelect).focus()
 
     def _table(self, table_id: str) -> DataTable[str]:
         return self.query_one(f"#{table_id}", DataTable)
@@ -315,9 +321,9 @@ class OperacionesVinculadasScreen(AccountChromeScreen):
     def _refusal(self, text: str) -> None:
         self.query_one("#ov-refusal", Static).update(text)
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        """Read the ejercicio typed in once Enter is pressed."""
-        if event.input.id == "ov-ejercicio":
+    def on_select_changed(self, event: ServedYearSelect.Changed) -> None:
+        """Read the ejercicio once one of the served years is chosen."""
+        if event.select.id == "ov-ejercicio" and not event.select.is_blank():
             self._start_read()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -339,18 +345,12 @@ class OperacionesVinculadasScreen(AccountChromeScreen):
         """Leave the destination."""
         self.dismiss(None)
 
-    def _typed_ejercicio(self) -> int | None:
-        try:
-            return int(self.query_one("#ov-ejercicio", Input).value.strip())
-        except ValueError:
-            return None
-
     def _start_read(self) -> None:
         if self._busy:
             return
-        ejercicio = self._typed_ejercicio()
+        ejercicio = self.query_one("#ov-ejercicio", ServedYearSelect).chosen_year()
         if ejercicio is None:
-            self._status(tr("tui.operaciones_vinculadas.status.ejercicio_invalid"))
+            self._status(tr("desktop.ledger.period.choose_year"))
             return
         self._busy = True
         self._refusal("")
@@ -361,9 +361,6 @@ class OperacionesVinculadasScreen(AccountChromeScreen):
         """Read the listing of ``ejercicio`` and draw it once it was read."""
         try:
             listing = await self.door.year(ejercicio)
-        except ValidationError:
-            self._status(tr("tui.operaciones_vinculadas.status.ejercicio_invalid"))
-            return
         except CadrumoError as error:
             if isinstance(error, AccountSessionExpiredError):
                 self._forget()
@@ -466,18 +463,21 @@ class OperacionesVinculadasScreen(AccountChromeScreen):
 
     @override
     async def refresh_language(self) -> None:
-        """Reword the chrome and re-head every table, keeping the rows read and the year typed."""
+        """Reword the chrome and re-head every table, keeping the rows read and the year chosen."""
         await super().refresh_language()
+        self.query_one("#ov-ejercicio", ServedYearSelect).reword()
         self._draw()
 
 
-def operaciones_vinculadas_screen_factory(door: OperacionesVinculadasDoorV1) -> TuiScreenFactoryV1:
-    """Bind the destination to one profile-bound door."""
+def operaciones_vinculadas_screen_factory(
+    door: OperacionesVinculadasDoorV1, *, years: LedgerLinkOptionsDoorV1
+) -> TuiScreenFactoryV1:
+    """Bind the destination to one profile-bound door and the read that serves its years."""
 
     def create(context: TuiScreenContextV1) -> Screen[None]:
         if context.destination != OPERACIONES_VINCULADAS_DESTINATION:
             raise ValueError("the related-party operations factory requires its exact destination")
-        return OperacionesVinculadasScreen(door)
+        return OperacionesVinculadasScreen(door, years=years)
 
     return create
 

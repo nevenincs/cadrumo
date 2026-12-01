@@ -65,6 +65,8 @@ from .....domain.renta.retencion_soportada import RetencionSoportadaOrigen
 from .....domain.renta.retencion_soportada_absence import RetencionSoportadaAbsence, RetencionSoportadaAbsenceState
 from ...account import AccountSessionExpiredError
 from ...components.host import ScreenHostApp
+from ...ledger.served_periods import ServedYearSelect, year_choices
+from ...ledger.tests.served_period_fixtures import ServedOptionsDoor, choose_served_year, served_entry_options
 from ...operations.catalogue import OperationCatalogueEntryV1, served_operation_entry
 from ...operations.request_form import request_fields
 from ...operations.run_screen import OperationRunScreen
@@ -243,10 +245,9 @@ def _form_texts(form: OperationRunScreen, entry: OperationCatalogueEntryV1) -> d
     return texts
 
 
-async def _read_year(pilot: Pilot[None], screen: WithholdingScreen, text: str) -> None:
-    """Type the year while none are on offer; read again the one on offer once the list has served them."""
-    if screen.query_one("#withholding-ejercicio", Input).display:
-        screen.query_one("#withholding-ejercicio", Input).value = text
+async def _read_year(pilot: Pilot[None], screen: WithholdingScreen, year: int) -> None:
+    """Choose ``year`` from the served filing years and read it."""
+    await choose_served_year(pilot, screen.query_one("#withholding-ejercicio", ServedYearSelect), year)
     screen.query_one("#withholding-read", Button).press()
     await settle(pilot)
 
@@ -265,11 +266,11 @@ async def test_the_destination_lists_the_served_words_of_both_lists_of_the_year_
     record = _record(RetencionSoportadaClase.TRABAJO, "Synthetic Payer SL")
     absence = _absence(RetencionSoportadaClase.CAPITAL_MOBILIARIO, RetencionSoportadaAbsenceState.ACTIVE)
     door = _MemoryDoor(records=(record,), absences=(absence,))
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
 
             assert door.reads == [_YEAR]
             records = cast("DataTable[str]", screen.query_one("#withholding-records", DataTable))
@@ -310,32 +311,32 @@ async def test_the_destination_lists_the_served_words_of_both_lists_of_the_year_
 @pytest.mark.asyncio
 async def test_a_payer_without_a_name_shows_the_served_words_for_it_and_an_empty_year_says_so() -> None:
     door = _MemoryDoor(records=(_record(RetencionSoportadaClase.CAPITAL_MOBILIARIO, None),))
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             records = cast("DataTable[str]", screen.query_one("#withholding-records", DataTable))
             assert _cells(records)[0][1] == door.rows[0].payer_display_name
             # An amount the record does not state is left blank, not shown as zero.
             assert _cells(records)[0][3:] == ["1000.00", "0", "150.00", "0", "0", "", "", "150.00"]
 
             door.rows = ()
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             assert records.row_count == 0
             assert _status(screen) == tr("tui.withholding.status.empty", ejercicio=_YEAR)
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", ["", "twenty", "99"])
-async def test_a_year_that_is_not_four_digits_reads_nothing(text: str) -> None:
+async def test_no_year_chosen_reads_nothing() -> None:
     door = _MemoryDoor()
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, text)
-            assert _status(screen) == tr("tui.withholding.status.ejercicio_invalid")
+            await _press(pilot, screen, "withholding-read")
+            assert _status(screen) == tr("desktop.ledger.period.choose_year")
+            assert door.reads == []
             assert screen.ejercicio is None
             await _press(pilot, screen, "withholding-record")
             assert door.forms == []
@@ -345,11 +346,11 @@ async def test_a_year_that_is_not_four_digits_reads_nothing(text: str) -> None:
 @pytest.mark.asyncio
 async def test_record_opens_the_served_form_with_the_year_and_every_field_the_schema_requires() -> None:
     door = _MemoryDoor()
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(140, 80)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             await _press(pilot, screen, "withholding-record")
             form = pilot.app.screen
             assert isinstance(form, OperationRunScreen)
@@ -377,11 +378,11 @@ async def test_remove_prefills_the_selected_record_and_shows_the_served_refusal_
             refusal_words_language=OutputLanguage.EN,
         ),
     )
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(140, 80)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             await _press(pilot, screen, "withholding-remove")
             form = pilot.app.screen
             assert isinstance(form, OperationRunScreen)
@@ -407,11 +408,11 @@ async def test_absence_changes_prefill_the_selected_statement_and_withdraw_needs
             _absence(RetencionSoportadaClase.CAPITAL_MOBILIARIO, RetencionSoportadaAbsenceState.ACTIVE),
         )
     )
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(140, 80)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             absences = cast("DataTable[str]", screen.query_one("#withholding-absences", DataTable))
 
             absences.move_cursor(row=0)
@@ -448,15 +449,15 @@ async def test_absence_changes_prefill_the_selected_statement_and_withdraw_needs
 @pytest.mark.asyncio
 async def test_a_lapsed_session_drops_every_row_read_under_it() -> None:
     door = _MemoryDoor(records=(_record(RetencionSoportadaClase.TRABAJO, "Synthetic Payer SL"),))
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             assert screen.query_one("#withholding-records", DataTable).row_count == 1
 
             door.expired = True
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             assert screen.query_one("#withholding-records", DataTable).row_count == 0
             assert screen.ejercicio is None
             assert _status(screen) == tr("tui.withholding.status.read_failed")
@@ -470,51 +471,32 @@ async def test_the_amount_columns_are_the_served_ones_in_their_served_order_with
     # A shorter, reordered list proves the screen holds no column list of its own.
     served = {column.field.value: column for column in door.columns}
     door.columns = (served["pago_a_cuenta"], served["retencion"], served["gastos_deducibles"])
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
+            await _read_year(pilot, screen, _YEAR)
             records = cast("DataTable[str]", screen.query_one("#withholding-records", DataTable))
             assert _headers(records)[3:] == [column.label for column in door.columns]
             assert _cells(records)[0][3:] == ["150.00", "150.00", "0"]
 
 
 @pytest.mark.asyncio
-async def test_after_a_read_the_year_is_picked_from_the_served_ejercicios_and_picking_one_reads_it() -> None:
+async def test_the_served_filing_years_are_offered_and_choosing_one_reads_it() -> None:
     door = _MemoryDoor()
-    screen = WithholdingScreen(door)
+    screen = WithholdingScreen(door, years=ServedOptionsDoor(_PROFILE_ID))
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp(screen).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
-            typed = screen.query_one("#withholding-ejercicio", Input)
-            picker = cast("Select[int]", screen.query_one("#withholding-ejercicio-select", Select))
-            assert typed.display and not picker.display
-
-            await _read_year(pilot, screen, str(_YEAR))
-            assert picker.display and not typed.display
-            assert [value for _label, value in picker._options if value is not Select.NULL] == list(door.years)
-            assert picker.value == _YEAR
-
-            other = door.years[0]
-            assert other != _YEAR
-            picker.value = other
-            await settle_until(pilot, lambda: door.reads == [_YEAR, other], "the picked ejercicio was read")
-            assert screen.ejercicio == other
-
-
-@pytest.mark.asyncio
-async def test_a_lapsed_session_takes_back_the_offered_ejercicios_for_a_typed_year() -> None:
-    door = _MemoryDoor()
-    screen = WithholdingScreen(door)
-    with override_settings(cadrumo_output_language="en"):
-        async with ScreenHostApp(screen).run_test(size=(120, 60)) as pilot:
-            await settle(pilot)
-            await _read_year(pilot, screen, str(_YEAR))
-            door.expired = True
-            await _read_year(pilot, screen, str(_YEAR))
-            assert screen.query_one("#withholding-ejercicio", Input).display
-            assert not screen.query_one("#withholding-ejercicio-select", Select).display
+            choice = screen.query_one("#withholding-ejercicio", ServedYearSelect)
+            await _read_year(pilot, screen, _YEAR)
+            offered = tuple(choice._options[1:])
+            other = filing_year_envelope().floor
+            choice.choose(other)
+            await settle_until(pilot, lambda: door.reads == [_YEAR, other], "the chosen ejercicio was read")
+            read = screen.ejercicio
+    assert offered == year_choices(served_entry_options(_PROFILE_ID, None, OutputLanguage.EN).periods)
+    assert read == other
 
 
 def test_refusal_words_are_the_served_ones_and_a_success_has_none() -> None:

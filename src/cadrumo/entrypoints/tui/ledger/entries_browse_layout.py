@@ -25,8 +25,8 @@ from .entries_common import (
     entry_amount_words,
     entry_date_words,
     lifecycle_label,
-    period_options,
 )
+from .served_periods import ServedPeriodPicker
 from .workspace_presentation import ledger_workspace_page
 
 _ISSUE_LOCALE_KEYS: Final[dict[LedgerImportDiagnosticKind, str]] = {
@@ -135,6 +135,7 @@ def compose_browse(
     *,
     mark_label: Callable[[], str],
     merge_label: Callable[[], str],
+    period_picker: ServedPeriodPicker,
 ) -> ComposeResult:
     """Build the browser controls in their established order."""
     yield localized(
@@ -165,13 +166,7 @@ def compose_browse(
             yield Select[str](
                 issue_options(), prompt=tr("tui.ledger.entry_tools.browse.any_issue"), id="entries-browse-issue"
             )
-            yield localized(
-                Input(placeholder=tr("tui.ledger.entry_tools.field.year"), max_length=4, id="entries-browse-year"),
-                "tui.ledger.entry_tools.field.year",
-            )
-            yield Select[str](
-                period_options(), prompt=tr("tui.ledger.entry_tools.period.any"), id="entries-browse-period"
-            )
+            yield period_picker
         with Horizontal(classes="entries-browse-row"):
             yield localized(
                 Input(placeholder=tr("tui.ledger.entry_tools.browse.text"), id="entries-browse-text"),

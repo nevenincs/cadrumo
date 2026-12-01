@@ -8330,7 +8330,6 @@ tui:
           üresen, ha csak az éves összegek kellenek.
         unexpected: A műveletet nem sikerült végrehajtani, és semmi sem változott.
           Próbáld újra.
-        year_invalid: Az évet négy számjeggyel add meg, például 2025.
       filing: Adónyomtatványra átvitel előkészítése
       forecast: Előrejelzés kiszámítása
       form_options: Űrlapbeállítások
@@ -8392,7 +8391,6 @@ tui:
         empty: Egyetlen tétel sem felel meg ezeknek a szűrőknek.
         failure: '%{row}. sor (%{entry}): %{reason}'
         filter_heading: Mely tételek
-        period: Időszak (1T–4T, 0A vagy 01–12; adóév is kell hozzá)
         prompt: Olvass be egy oldalnyi tételt az alábbi szűrőkkel, válassz besorolást,
           és megerősítés előtt nézd át az oldalt. Az oldal minden tételét elküldjük;
           az eredmény megmutatja, hány változott és hány egyezett már.
@@ -8407,7 +8405,6 @@ tui:
         target_heading: Besorolás mint
         text: A leírásban szereplő szöveg (nem kötelező)
         title: Tömeges besorolás
-        year: Adóév (négy számjegy, nem kötelező)
       cancel: Mégse
       cancelled: A módosítás visszavonva; semmi sem lett mentve.
       choose_entry: Előbb válassz egy tételt a Tételek vagy a Felülvizsgálat nézetben;
@@ -8579,8 +8576,6 @@ tui:
         validation_finding: '%{category}: %{kind} · %{detail}'
         validation_missing: 'Nincs beállított arány ezekhez: %{categories}'
         validation_no_profile: Még nincs mentett profil a használati arányokhoz.
-        year: Adóév (négy számjegy)
-        year_invalid: Az adóév négy számjegy, például 2026.
       review:
         ask: Javaslat kérése
         asking: Javaslat kérése…
@@ -8910,7 +8905,6 @@ tui:
         all: minden időszak
         any: Bármely időszak
         invalid: Ez az év és időszak nem bevallási időszak.
-        named: '{year}. {period} időszak'
         pair: Válassz adóévet és időszakot is, vagy egyiket se.
         required: Válassz adóévet és időszakot.
       reset:
@@ -10238,7 +10232,6 @@ tui:
       és hogy mit döntenek el.
     status:
       choose_active: Előbb jelölj ki egy hatályos nyilvántartást.
-      ejercicio_invalid: Az évet négy számjeggyel írd be.
       empty: '%{ejercicio} évre nincs semmi rögzítve.'
       read_failed: A nyilvántartásokat nem sikerült beolvasni.
       read_first: Előbb olvass be egy évet.
@@ -10655,7 +10648,6 @@ tui:
     status:
       choose_active_absence: Előbb jelölj ki egy érvényes nyilatkozatot.
       choose_record: Előbb jelölj ki egy kifizetői nyilvántartást.
-      ejercicio_invalid: Az évet négy számjeggyel írd be.
       empty: '%{ejercicio} évre nincs semmi rögzítve.'
       read_failed: A nyilvántartásokat nem sikerült beolvasni.
       read_first: Előbb olvass be egy évet.

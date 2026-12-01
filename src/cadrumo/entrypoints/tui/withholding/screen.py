@@ -2,7 +2,7 @@
 
 The screen reads both lists through an injected door and draws only what they
 serve: the income class's label, the payer's name and the statement's note are
-the backend's words, and so are the amount columns and the ejercicios on offer.
+the backend's words, and so are the amount columns and the filing years on offer.
 A change is never assembled here. Each one opens the
 registered operation's own request form, built from the request schema the
 runtime serves, prefilled with the coordinates of the row it acts on, so
@@ -17,12 +17,12 @@ from enum import StrEnum
 from typing import ClassVar, Final, Protocol, override
 from uuid import UUID
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.screen import Screen
-from textual.widgets import Button, DataTable, Input, Select, Static
+from textual.widgets import Button, DataTable, Static
 
 from ....application.operations.public_scalar import PublicDecimal
 from ....application.retencion_soportada_absence.contracts import (
@@ -52,6 +52,8 @@ from ..components.account_chrome import AccountChromeScreen
 from ..components.language import localized
 from ..components.theme import BASE_CSS, tokenised
 from ..components.widgets import ContentDataTable, ContentScroll
+from ..ledger.link_picker import LedgerLinkOptionsDoorV1
+from ..ledger.served_periods import ServedYearSelect
 from ..navigation import TuiScreenContextV1, TuiScreenFactoryV1
 from ..operations.run_screen import OperationRunScreen
 from ..operations.run_wording import failure_text
@@ -117,17 +119,16 @@ class WithholdingScreen(AccountChromeScreen):
     .withholding-actions { height: auto; margin-bottom: $cadrumo-stack; }
     .withholding-actions Button { margin-right: $cadrumo-space-1; }
     #withholding-ejercicio { width: $cadrumo-control-min-width; }
-    #withholding-ejercicio-select { width: $cadrumo-control-min-width; display: none; }
     #withholding-refusal { color: $warning; height: auto; }
     #withholding-status { height: auto; }
     """)
 
-    def __init__(self, door: WithholdingDoorV1) -> None:
-        """Keep the profile-bound door every read and change goes through."""
+    def __init__(self, door: WithholdingDoorV1, *, years: LedgerLinkOptionsDoorV1) -> None:
+        """Keep the profile-bound door every read and change goes through, and the read that serves the years."""
         super().__init__(id="withholding-screen")
         self.door = door
+        self._years = years
         self.ejercicio: int | None = None
-        self.ejercicios: tuple[int, ...] = ()
         self.amount_columns: tuple[RetencionSoportadaAmountColumnProjection, ...] = ()
         self.records: tuple[RetencionSoportadaRowProjection, ...] = ()
         self.absences: tuple[RetencionSoportadaAbsenceRowProjection, ...] = ()
@@ -142,12 +143,13 @@ class WithholdingScreen(AccountChromeScreen):
         with ContentScroll(id="withholding-page"):
             yield localized(Static(tr("tui.withholding.prompt"), markup=False), "tui.withholding.prompt")
             with Horizontal(classes="withholding-actions"):
-                # The first read needs a year typed; every read after it offers the ejercicios the list served.
-                yield localized(
-                    Input(placeholder=tr("tui.withholding.ejercicio"), type="integer", id="withholding-ejercicio"),
-                    "tui.withholding.ejercicio",
+                yield ServedYearSelect(
+                    self._years,
+                    prompt_key="tui.withholding.ejercicio",
+                    refused=self._refusal,
+                    profile_id=self.door.profile_id,
+                    id="withholding-ejercicio",
                 )
-                yield Select[int]((), allow_blank=True, id="withholding-ejercicio-select")
                 yield localized(
                     Button(tr("tui.withholding.action.read"), id="withholding-read", variant="primary"),
                     "tui.withholding.action.read",
@@ -186,7 +188,7 @@ class WithholdingScreen(AccountChromeScreen):
     def on_mount(self) -> None:
         """Head both tables in the language now on screen."""
         self._draw()
-        self.query_one("#withholding-ejercicio", Input).focus()
+        self.query_one("#withholding-ejercicio", ServedYearSelect).focus()
 
     def _records_table(self) -> DataTable[str]:
         return self.query_one("#withholding-records", DataTable)
@@ -235,11 +237,6 @@ class WithholdingScreen(AccountChromeScreen):
     def _refusal(self, text: str) -> None:
         self.query_one("#withholding-refusal", Static).update(text)
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        """Read the ejercicio typed in once Enter is pressed."""
-        if event.input.id == "withholding-ejercicio":
-            self._start_read()
-
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Dispatch the destination's own controls."""
         button_id = event.button.id
@@ -258,30 +255,9 @@ class WithholdingScreen(AccountChromeScreen):
         """Leave the destination."""
         self.dismiss(None)
 
-    def _chosen_ejercicio(self) -> int | None:
-        """The ejercicio picked from the served ones, or typed in while none have been served yet."""
-        picker = self.query_one("#withholding-ejercicio-select", Select)
-        if picker.display:
-            return None if picker.is_blank() else int(str(picker.value))
-        try:
-            return int(self.query_one("#withholding-ejercicio", Input).value.strip())
-        except ValueError:
-            return None
-
-    def _offer_ejercicios(self) -> None:
-        """Offer the served ejercicios in place of the typed field, with the one read chosen."""
-        typed = self.query_one("#withholding-ejercicio", Input)
-        picker = self.query_one("#withholding-ejercicio-select", Select)
-        offered = self.ejercicio is not None and self.ejercicio in self.ejercicios
-        typed.display = not offered
-        picker.display = offered
-        if offered:
-            picker.set_options((str(year), year) for year in self.ejercicios)
-            picker.value = self.ejercicio
-
-    def on_select_changed(self, event: Select.Changed) -> None:
-        """Read the ejercicio picked, unless it is the one already read."""
-        if event.select.id != "withholding-ejercicio-select" or event.value is Select.NULL:
+    def on_select_changed(self, event: ServedYearSelect.Changed) -> None:
+        """Read the served year chosen, unless it is the one already read."""
+        if event.select.id != "withholding-ejercicio" or event.select.is_blank():
             return
         if int(str(event.value)) != self.ejercicio:
             self._start_read()
@@ -289,9 +265,9 @@ class WithholdingScreen(AccountChromeScreen):
     def _start_read(self) -> None:
         if self._busy:
             return
-        ejercicio = self._chosen_ejercicio()
+        ejercicio = self.query_one("#withholding-ejercicio", ServedYearSelect).chosen_year()
         if ejercicio is None:
-            self._status(tr("tui.withholding.status.ejercicio_invalid"))
+            self._status(tr("desktop.ledger.period.choose_year"))
             return
         self._busy = True
         self._refusal("")
@@ -303,9 +279,6 @@ class WithholdingScreen(AccountChromeScreen):
         try:
             records = await self.door.records(ejercicio)
             absences = await self.door.absences(ejercicio)
-        except ValidationError:
-            self._status(tr("tui.withholding.status.ejercicio_invalid"))
-            return
         except CadrumoError as error:
             if isinstance(error, AccountSessionExpiredError):
                 self._forget()
@@ -315,11 +288,9 @@ class WithholdingScreen(AccountChromeScreen):
         finally:
             self._busy = False
         self.ejercicio = ejercicio
-        self.ejercicios = tuple(records.ejercicios)
         self.amount_columns = records.amount_columns
         self.records = records.rows
         self.absences = absences.attestations
-        self._offer_ejercicios()
         self._draw()
         empty = not self.records and not self.absences
         self._status(tr("tui.withholding.status.empty", ejercicio=ejercicio) if empty else "")
@@ -327,11 +298,9 @@ class WithholdingScreen(AccountChromeScreen):
     def _forget(self) -> None:
         """Drop every row read under a session that has since lapsed."""
         self.ejercicio = None
-        self.ejercicios = ()
         self.amount_columns = ()
         self.records = ()
         self.absences = ()
-        self._offer_ejercicios()
         self._draw()
 
     def _selected[RowT](self, table: DataTable[str], rows: tuple[RowT, ...]) -> RowT | None:
@@ -421,18 +390,19 @@ class WithholdingScreen(AccountChromeScreen):
 
     @override
     async def refresh_language(self) -> None:
-        """Reword the chrome and re-head both tables, keeping the rows read and the year typed."""
+        """Reword the chrome and re-head both tables, keeping the rows read and the year chosen."""
         await super().refresh_language()
+        self.query_one("#withholding-ejercicio", ServedYearSelect).reword()
         self._draw()
 
 
-def withholding_screen_factory(door: WithholdingDoorV1) -> TuiScreenFactoryV1:
-    """Bind the destination to one profile-bound door."""
+def withholding_screen_factory(door: WithholdingDoorV1, *, years: LedgerLinkOptionsDoorV1) -> TuiScreenFactoryV1:
+    """Bind the destination to one profile-bound door and the read that serves its years."""
 
     def create(context: TuiScreenContextV1) -> Screen[None]:
         if context.destination != WITHHOLDING_DESTINATION:
             raise ValueError("the withholding factory requires its exact destination")
-        return WithholdingScreen(door)
+        return WithholdingScreen(door, years=years)
 
     return create
 

@@ -181,7 +181,8 @@ async def test_a_declined_confirmation_writes_nothing() -> None:
                 await _press(pilot, screen, button_id)
                 await _answer(pilot, accept=False)
             assert _text(screen, "#ledger-flow-status") == tr("tui.ledger.entry_tools.browse.cancelled")
-    assert [name for name, _ in ledger.requests] == ["list"]
+    # Besides the page, only the no-effect read of the served years and periods reached a door.
+    assert sorted(name for name, _ in ledger.requests) == ["list", "options"]
 
 
 @pytest.mark.asyncio
@@ -200,7 +201,7 @@ async def test_restore_and_exclude_submit_through_their_own_operations() -> None
             await _answer(pilot, accept=True)
             assert screen.page is not None
             assert screen.page.rows[0].transaction.business_classification == "REVIEWED_EXCLUDED"
-    assert [name for name, _ in ledger.requests if name != "list"] == [
+    assert [name for name, _ in ledger.requests if name not in {"list", "options"}] == [
         "ledger.stash",
         "ledger.restore",
         "ledger.exclude",
@@ -308,7 +309,7 @@ async def test_the_filters_build_the_operations_own_request() -> None:
             cast("Select[str]", screen.query_one("#entries-browse-status", Select)).value = "pending"
             cast("Select[str]", screen.query_one("#entries-browse-direction", Select)).value = "outgoing"
             cast("Select[str]", screen.query_one("#entries-browse-period", Select)).value = "2T"
-            screen.query_one("#entries-browse-year", Input).value = str(_YEAR)
+            cast("Select[str]", screen.query_one("#entries-browse-year", Select)).value = str(_YEAR)
             screen.query_one("#entries-browse-text", Input).value = "office"
             cast("Select[str]", screen.query_one("#entries-browse-sort", Select)).value = "amount"
             cast("Select[str]", screen.query_one("#entries-browse-order", Select)).value = "desc"

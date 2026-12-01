@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from functools import cache
 from typing import Literal, cast
 from uuid import UUID
 
@@ -21,7 +20,7 @@ from .....application.ledger.check_operation import (
     LedgerCheckProjection,
     LedgerCheckRequest,
 )
-from .....application.ledger.entry_options_operation import LedgerEntryOptionsProjection, ledger_entry_options
+from .....application.ledger.entry_options_operation import LedgerEntryOptionsProjection
 from .....application.ledger.export_operation import LedgerExportProjection, LedgerExportRequest
 from .....application.ledger.history_operation import (
     LedgerHistoryProjection,
@@ -40,6 +39,7 @@ from .....application.ledger.lifecycle_contracts import (
 )
 from .....application.ledger.list_operation import LedgerListProjection, LedgerListRequest
 from .....application.ledger.merge_operation import LedgerMergeOperationResult, LedgerMergeRequest
+from .....application.ledger.period_options import LedgerPeriodsQuery
 from .....application.ledger.preflight import LedgerPreflightIssueReason
 from .....application.ledger.preflight_operation import LedgerPreflightProjection, LedgerPreflightRequest
 from .....application.ledger.remove_operation import (
@@ -64,11 +64,11 @@ from .....application.ledger.transaction_projection import (
 )
 from .....application.review.filter import LedgerReviewStatus
 from .....core.errors.hierarchy import CadrumoError, RecordedRegisteredError
-from .....core.external_constants import DEFAULT_OUTPUT_LANGUAGE
+from .....core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
+from .....core.i18n.render import output_language
 from .....core.operations import OperationEffect
 from .....domain.buckets.event import BucketEventObjectType, BucketEventType
 from .....domain.buckets.event_repository import build_bucket_event
-from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.transactions.classification_effects import takes_expense_category
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -78,6 +78,7 @@ from ..controller import LedgerWorkspaceController
 from ..entries_add_form import LedgerAddFormV1, read_served_form
 from ..entries_doors import LedgerEntriesDoorsV1
 from ..workspace_injection import LedgerWorkspaceInjection
+from .served_period_fixtures import served_entry_options
 from .workspace_fixtures import ledger_context, ledger_projection, ledger_review_action
 
 ENTRIES_PROFILE_ID = UUID("7dd00000-0000-4000-8000-0000000000dd")
@@ -203,20 +204,14 @@ class _LifecycleDoor(_Door[LedgerLifecycleMutationRequest, LedgerLifecycleOperat
         return self._operation_id
 
 
-@cache
-def _served_entry_options() -> LedgerEntryOptionsProjection:
-    with bundled_indexed_authority().operation() as operation:
-        return ledger_entry_options(ENTRIES_PROFILE_ID, operation=operation)
-
-
 class _OptionsDoor:
     """The entry-options read over the shared memory ledger, recorded like every other door."""
 
     def __init__(self, ledger: MemoryEntriesLedger) -> None:
         self._ledger = ledger
 
-    async def __call__(self) -> LedgerEntryOptionsProjection:
-        return self._ledger.entry_options()
+    async def __call__(self, periods: LedgerPeriodsQuery | None = None) -> LedgerEntryOptionsProjection:
+        return self._ledger.entry_options(periods)
 
 
 class MemoryEntriesLedger:
@@ -255,11 +250,12 @@ class MemoryEntriesLedger:
         """Every request one door received, in order."""
         return [request for door, request in self.requests if door == name]
 
-    def entry_options(self) -> LedgerEntryOptionsProjection:
-        """Answer the entry-options read from the bundled authority, as the worker would."""
-        self.requests.append(("options", None))
+    def entry_options(self, periods: LedgerPeriodsQuery | None = None) -> LedgerEntryOptionsProjection:
+        """Answer the entry-options read from the bundled authority, as the worker would; the query is recorded."""
+        self.requests.append(("options", periods))
         self.raise_if_configured("options")
-        return _served_entry_options()
+        year = None if periods is None else periods.year
+        return served_entry_options(ENTRIES_PROFILE_ID, year, OutputLanguage(output_language()))
 
     def doors(self) -> LedgerEntriesDoorsV1:
         """Every entry door, bound to this ledger."""
