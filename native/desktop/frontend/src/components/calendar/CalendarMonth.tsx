@@ -69,7 +69,7 @@ export function CalendarMonth({
       : formats.short.formatRange(day(span.from), day(span.to));
     return t("desktop.calendar.window_label", {
       modelo: t("desktop.calendar.modelo", { modelo: bar.entry.modelo }),
-      period: bar.entry.period,
+      period: bar.entry.period_words,
       days,
       state: stateWords(t, bar.entry),
     });
@@ -78,9 +78,6 @@ export function CalendarMonth({
   const toggle = t(
     whole ? "desktop.calendar.show_fewer" : "desktop.calendar.show_all",
   );
-  // A window is named in full once in a month, where it is first drawn; the
-  // weeks it goes on across carry its Modelo alone, quietly.
-  const named = new Set<string>();
   return (
     <div
       // A group, not a region: the list names its months as regions, and
@@ -193,18 +190,16 @@ export function CalendarMonth({
             {(drawn.get(week)?.bars ?? []).map(({ bar, lane, stop }) => {
               const key = entryKey(bar.entry);
               const said = describe(bar);
-              const lead = !named.has(key);
-              named.add(key);
               return (
                 <button
                   key={key}
                   type="button"
                   data-entry={key}
                   data-state={bar.entry.user_state}
-                  // An obligation crosses many weeks and is one thing: the
-                  // first of it drawn is what the keyboard reaches and what
-                  // is read aloud; the rest of it is there for the eye and
-                  // the pointer.
+                  // An obligation crosses many weeks and is one deadline: the
+                  // part that ends on its closing day is what is named, what
+                  // the keyboard reaches and what is read aloud; the rest of
+                  // it is a bare span there for the eye and the pointer.
                   aria-label={stop ? said : undefined}
                   aria-pressed={stop ? selected === key : undefined}
                   aria-hidden={stop ? undefined : true}
@@ -245,25 +240,22 @@ export function CalendarMonth({
                         ?.focus({ preventScroll: true });
                   }}
                 >
-                  {STATE_MARK[bar.entry.user_state] && (
-                    <Icon
-                      name={STATE_MARK[bar.entry.user_state] ?? "info"}
-                      size="xs"
-                      className="mr-1 shrink-0"
-                    />
+                  {stop && (
+                    <>
+                      {STATE_MARK[bar.entry.user_state] && (
+                        <Icon
+                          name={STATE_MARK[bar.entry.user_state] ?? "info"}
+                          size="xs"
+                          className="mr-1 shrink-0"
+                        />
+                      )}
+                      {/* The Modelo is what a window too short for more keeps. */}
+                      <span className="shrink-0">{bar.entry.modelo}</span>{" "}
+                      <span className="ml-1 min-w-0 truncate font-normal @max-calendar-bar:hidden">
+                        {bar.entry.period_words}
+                      </span>
+                    </>
                   )}
-                  {/* The Modelo is what a window too short for more keeps. */}
-                  <span className={cn("shrink-0", !lead && "font-normal")}>
-                    {bar.entry.modelo}
-                  </span>{" "}
-                  <span
-                    className={cn(
-                      "ml-1 min-w-0 truncate font-normal @max-calendar-bar:hidden",
-                      !lead && "hidden",
-                    )}
-                  >
-                    {bar.entry.period}
-                  </span>
                 </button>
               );
             })}
@@ -280,7 +272,7 @@ export function CalendarMonth({
                 title={listed(
                   t,
                   (drawn.get(week)?.hidden ?? []).map(
-                    (bar) => `${bar.entry.modelo} ${bar.entry.period}`,
+                    (bar) => `${bar.entry.modelo} ${bar.entry.period_words}`,
                   ),
                   "plain",
                 )}

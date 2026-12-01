@@ -176,8 +176,10 @@ export const crowded = (month: GridMonth, cap: number = LANES_SHOWN) =>
 /** A week as it is drawn. */
 export type DrawnWeek = {
   /** The windows drawn, each in its row. `stop` marks the one part of its
-   * obligation that the keyboard reaches and that is read aloud: one
-   * obligation crosses many weeks, and is one thing to reach and to hear. */
+   * obligation that is named, that the keyboard reaches and that is read
+   * aloud: one obligation crosses many weeks, and is one deadline to see, to
+   * reach and to hear. It is the last part drawn, the one that ends on the
+   * day the window closes. */
   bars: { bar: GridBar; lane: number; stop: boolean }[];
   /** The windows left out, for the row that counts them. */
   hidden: GridBar[];
@@ -251,7 +253,7 @@ export function drawnWeeks(
   const take = (month: GridMonth, week: GridWeek, key: string | null) =>
     open(month) || week.lanes <= cap ? all(week) : kept(week, cap, key);
   // The parts of the chosen obligation that are drawn whether or not it is
-  // chosen. Where it has any, the first of them is its stop, so choosing it
+  // chosen. Where it has any, the last of them is its stop, so choosing it
   // does not move the keyboard's place to a part drawn only for the choice.
   const anyway = new Set<GridBar>();
   if (chosen !== null)
@@ -259,24 +261,29 @@ export function drawnWeeks(
       for (const week of month.weeks)
         for (const { bar } of take(month, week, null).shown)
           if (entryKey(bar.entry) === chosen) anyway.add(bar);
-  const reached = new Set<FilingCalendarServed["entries"][number]>();
+  const taken = months.flatMap((month) =>
+    month.weeks.map((week) => ({ week, ...take(month, week, chosen) })),
+  );
+  // Each obligation's stop: the last of its parts drawn, where it closes.
+  const stops = new Map<FilingCalendarServed["entries"][number], GridBar>();
+  for (const { shown } of taken)
+    for (const { bar } of shown)
+      if (
+        entryKey(bar.entry) !== chosen ||
+        anyway.size === 0 ||
+        anyway.has(bar)
+      )
+        stops.set(bar.entry, bar);
   const drawn = new Map<GridWeek, DrawnWeek>();
-  for (const month of months)
-    for (const week of month.weeks) {
-      const { shown, hidden } = take(month, week, chosen);
-      drawn.set(week, {
-        bars: shown.map(({ bar, lane }) => {
-          const stop =
-            !reached.has(bar.entry) &&
-            (entryKey(bar.entry) !== chosen ||
-              anyway.size === 0 ||
-              anyway.has(bar));
-          if (stop) reached.add(bar.entry);
-          return { bar, lane, stop };
-        }),
-        hidden,
-      });
-    }
+  for (const { week, shown, hidden } of taken)
+    drawn.set(week, {
+      bars: shown.map(({ bar, lane }) => ({
+        bar,
+        lane,
+        stop: stops.get(bar.entry) === bar,
+      })),
+      hidden,
+    });
   return drawn;
 }
 

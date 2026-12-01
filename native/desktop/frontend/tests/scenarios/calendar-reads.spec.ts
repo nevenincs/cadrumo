@@ -190,8 +190,10 @@ test("a calendar read again after a sign-out opens on the current month, as the 
   expect(first).toBeGreaterThan(100);
   // Something is chosen, and then the profile is signed out.
   const chosen = page
-    .locator(`.calendar-bar[data-entry="303:${fixtureYear}-3T"]`)
-    .first();
+    // The part that says the deadline, where it closes, is what is pressed.
+    .locator(
+      `.calendar-bar[data-entry="303:${fixtureYear}-3T"]:not([tabindex="-1"])`,
+    );
   await chosen.click();
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   // Signed out from the page, and in again from it.

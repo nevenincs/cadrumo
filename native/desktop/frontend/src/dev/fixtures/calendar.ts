@@ -162,6 +162,9 @@ export function calendarEntry(
     local_work_unit_revision_id: null,
     profile_confirmation_required: false,
     missing_profile_information: [],
+    // SYNTHETIC: the product serves the period in its locale's words; the
+    // fixture serves the period's own token unless a row names its words.
+    period_words: period,
     ...row,
     filing_evidence: {
       modelo,

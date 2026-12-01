@@ -105,7 +105,7 @@ export const CalendarEntryRow = memo(function CalendarEntryRow({
           onClick={() => onSelect(entryKey(entry))}
         >
           <span className="font-medium">{name}</span>
-          <span className="text-muted-foreground">{entry.period}</span>
+          <span className="text-muted-foreground">{entry.period_words}</span>
         </button>
         <span className="text-sm text-muted-foreground">{facts(t, notes)}</span>
         {/* In a narrow pane the distance moves under the notes: it is what
@@ -133,7 +133,7 @@ export const CalendarEntryRow = memo(function CalendarEntryRow({
             accessibleName={labelled(
               t,
               t("desktop.calendar.open_tui"),
-              `${name} ${entry.period}`,
+              `${name} ${entry.period_words}`,
             )}
             side="left"
             onClick={() => onOpen(entry)}

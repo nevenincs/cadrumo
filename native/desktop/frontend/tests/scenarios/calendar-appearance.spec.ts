@@ -6,6 +6,15 @@ import { calendarButton } from "../support/scenarioRail";
 import { BUSY_DAY, calendarReads } from "../support/scenarioCalendar";
 import { fixtureMonth, fixtureYear } from "../../src/dev/fixtureDates";
 
+// The Modelo of each window drawn in a week, in its order: only the part of
+// a window that ends on its closing day carries text.
+const modelos = (week: Locator) =>
+  week
+    .locator(".calendar-bar")
+    .evaluateAll((bars) =>
+      bars.map((bar) => bar.getAttribute("data-entry")?.split(":")[0]),
+    );
+
 // The filing calendar's look: pill colours, head height, forced system colours and crowded months.
 
 test.beforeEach(async ({ page: target }) => {
@@ -200,10 +209,14 @@ test("with the system's colours forced, the calendar still shows its day, its st
   expect(await style(message, "background-color")).not.toBe(
     await style(filing, "background-color"),
   );
-  // State icons remain visible when forced colours remove the hues.
-  const late = page.locator('.calendar-bar[data-state="late"]').first();
-  const unknown = page.locator('.calendar-bar[data-state="unknown"]').first();
-  const due = page.locator('.calendar-bar[data-state="due"]').first();
+  // State icons remain visible when forced colours remove the hues. They
+  // stand on the part that names the deadline, where it closes.
+  const named = ':not([tabindex="-1"])';
+  const late = page.locator(`.calendar-bar[data-state="late"]${named}`).first();
+  const unknown = page
+    .locator(`.calendar-bar[data-state="unknown"]${named}`)
+    .first();
+  const due = page.locator(`.calendar-bar[data-state="due"]${named}`).first();
   expect(await style(late, "border-top-width")).toBe("0px");
   expect(await style(late, "background-color")).not.toBe(canvas);
   expect(await style(due, "border-top-width")).toBe("0px");
@@ -215,7 +228,9 @@ test("with the system's colours forced, the calendar still shows its day, its st
       `.calendar-month[data-month="${fixtureMonth(1, 1)}"] .calendar-whole`,
     )
     .click();
-  const filed = page.locator('.calendar-bar[data-state="filed"]').first();
+  const filed = page
+    .locator(`.calendar-bar[data-state="filed"]${named}`)
+    .first();
   await expect(filed.locator("[data-slot=icon]")).toBeVisible();
   expect(await style(filed, "border-top-width")).toBe("0px");
   expect(await style(filed, "background-color")).not.toBe(canvas);
@@ -290,11 +305,7 @@ test("a crowded month shows each week's nearest deadlines and counts the rest, a
   // any: the fourth row counts five. No week is more than four rows.
   const week = january.locator(":scope > div:last-child > div").nth(2);
   await expect(week.locator(".calendar-bar")).toHaveCount(3);
-  await expect(week.locator(".calendar-bar")).toHaveText([
-    /^111/,
-    /^123/,
-    /^130/,
-  ]);
+  expect(await modelos(week)).toEqual(["111", "123", "130"]);
   await expect(week.locator('[data-state="filed"]')).toHaveCount(0);
   await expect(week.locator(".calendar-more")).toHaveText(
     label("desktop.calendar.more", { count: 5 }),
@@ -384,19 +395,15 @@ test("a crowded month shows each week's nearest deadlines and counts the rest, a
   await view
     .getByRole("radio", { name: label("desktop.calendar.view_months") })
     .click();
-  const chosen = page
-    .locator(`.calendar-bar[data-entry="390:${fixtureYear}"]`)
-    .first();
+  const chosen = page.locator(
+    `.calendar-bar[data-entry="390:${fixtureYear}"]:not([tabindex="-1"])`,
+  );
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   await expect(chosen).toBeInViewport();
   await expect(whole).toHaveAttribute("aria-expanded", "false");
   expect(await rows(january)).toBe(4);
   expect((await january.boundingBox())!.height).toBe(collapsed);
-  await expect(week.locator(".calendar-bar")).toHaveText([
-    /^111/,
-    /^123/,
-    /^390/,
-  ]);
+  expect(await modelos(week)).toEqual(["111", "123", "390"]);
   // Choosing one that is drawn does not redraw the month under the hand:
   // the window pressed stays under the pointer, and stays the stop.
   const drawnOne = january.locator(
