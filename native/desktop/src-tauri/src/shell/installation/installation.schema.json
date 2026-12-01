@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "InstallationActAnswer": {
+      "description": "What one act answered: how it settled, or the code the person must copy\nand type back before it settles.",
+      "oneOf": [
+        {
+          "description": "The served outcome of `config installation act`, as the command line answered it.",
+          "properties": {
+            "kind": {
+              "const": "settled",
+              "type": "string"
+            },
+            "outcome": true
+          },
+          "required": [
+            "kind",
+            "outcome"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The one-time code the act delivered: shown once, then typed back.",
+          "properties": {
+            "kind": {
+              "const": "handover",
+              "type": "string"
+            },
+            "recoveryCode": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "recoveryCode"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "roots": [],
+  "x-cadrumo-commands": {
+    "commands": [
+      {
+        "args": [
+          {
+            "name": "language",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "command": "installation_catalogue",
+        "description": "Every act the runtime serves, with its form and wording, in `language`.",
+        "result": true
+      },
+      {
+        "args": null,
+        "command": "installation_act",
+        "description": "Runs one act from its form and answers how it settled, or the code it hands out.",
+        "result": {
+          "$ref": "#/$defs/InstallationActAnswer"
+        }
+      },
+      {
+        "args": null,
+        "command": "installation_recovery_read_back",
+        "description": "Writes the person's copy of the handed-out code back, or declines it with an empty body, and answers how the act settled.",
+        "result": {
+          "$ref": "#/$defs/InstallationActAnswer"
+        }
+      }
+    ],
+    "description": "The installation commands as the host declares them. An act and its read-back take the exact document the command line reads as a raw body; the act, its confirmation, its language and whether it hands out a code travel as headers.",
+    "name": "InstallationCommands"
+  }
+}
