@@ -390,10 +390,25 @@ def test_a_heading_word_that_names_its_party_and_identifier_on_one_line_reads_bo
     envelopes = {envelope.field: envelope for envelope in draft.provenance}
 
     assert draft.supplier_tax_id == "A00010041"
-    assert draft.supplier_name == "Suministros Iberia SA"
+    # No colon sets the word apart, so it may open the name: the name keeps it.
+    assert draft.supplier_name == "Proveedor Suministros Iberia SA"
     assert envelopes["supplier_tax_id"].grounding is FieldGroundingOutcome.ANCHORED
     assert envelopes["supplier_tax_id"].origin is FieldOrigin.TEXT_RULES
     assert not [finding for finding in draft.discrepancies if finding.field == "supplier_tax_id"]
+
+
+def test_a_party_word_set_apart_by_a_colon_stays_out_of_the_name(operation: PinnedAuthorityOperation) -> None:
+    text = (
+        "FACTURA SW-8790\n"
+        "Proveedor: Suministros Iberia SA  NIF A00010041\n"
+        "Base imponible: 100,00 EUR\n"
+        "TOTAL FACTURA: 100,00 EUR"
+    )
+
+    draft = _read(text, operation).draft
+
+    assert draft.supplier_tax_id == "A00010041"
+    assert draft.supplier_name == "Suministros Iberia SA"
 
 
 def test_two_party_words_on_one_colon_free_line_read_no_identity(operation: PinnedAuthorityOperation) -> None:
