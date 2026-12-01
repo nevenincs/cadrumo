@@ -8094,21 +8094,15 @@ tui:
         period has not ended
       area: Storage area
       clear_active: Clear the active-profile setting
-      counter_signer_public_key: The countersigner's public key
       label: Profile name
       lines: Number of lines
       operation_id: Reset identifier
-      operator_public_key: Your public key
-      package: Review package file
       path: File or folder
       profile: Profile name or identifier
       profile_id: Profile identifier
-      public_key: Public key
-      receipt: Receipt file
       retention_override_reason: Reason for removing them early
-      signature: Signature file
       source_digest: Digest of the backup
-      trusted_key: Key you trust
+      trusted_key: Public key you trust
     hint:
       json: A JSON value.
       optional: Optional.

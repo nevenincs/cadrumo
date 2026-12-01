@@ -108,12 +108,6 @@ def field_label(name: str) -> str:
         "lines": tr("tui.installation.field.lines"),
         "profile": tr("tui.installation.field.profile"),
         "clear_active": tr("tui.installation.field.clear_active"),
-        "package": tr("tui.installation.field.package"),
-        "signature": tr("tui.installation.field.signature"),
-        "public_key": tr("tui.installation.field.public_key"),
-        "receipt": tr("tui.installation.field.receipt"),
-        "operator_public_key": tr("tui.installation.field.operator_public_key"),
-        "counter_signer_public_key": tr("tui.installation.field.counter_signer_public_key"),
         "trusted_key": tr("tui.installation.field.trusted_key"),
     }
     return labels.get(name, name)
