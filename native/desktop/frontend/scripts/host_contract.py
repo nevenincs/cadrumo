@@ -57,6 +57,11 @@ HOST_CONTRACTS: Final[Mapping[str, HostContract]] = {
         _SHELL / "aeat_sync" / "borrador_guide.schema.json", "src/shell/borradorGuideContract.ts"
     ),
     "setup": HostContract(_SHELL / "setup" / "setup.schema.json", "src/ipc/componentSetup.ts"),
+    "installation": HostContract(
+        _SHELL / "installation" / "installation.schema.json",
+        "src/shell/installationHostContract.ts",
+        ('import type { Authorized } from "../ipc/contract";',),
+    ),
 }
 
 _PARAMETER: Final = "x-cadrumo-parameter"
@@ -86,9 +91,9 @@ class HostWriter(TypeScriptWriter):
         return name in self._instances
 
     @override
-    def type_of(self, node: Mapping[str, Any]) -> str:
+    def type_of(self, node: Mapping[str, Any] | bool) -> str:
         """Also an inline object, a list of types, a parameter, and any JSON value (``true``)."""
-        if not node:
+        if isinstance(node, bool) or not node:
             return "unknown"
         if _PARAMETER in node:
             return cast(str, node[_PARAMETER])

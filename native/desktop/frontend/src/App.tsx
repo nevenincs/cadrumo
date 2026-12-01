@@ -483,6 +483,7 @@ export function App({ host }: { host: Host }) {
       setAeatAsked: pageAsks.setAeatAsked,
       showTui,
       openTab,
+      openInstallation: () => overlays.setInstallationOpen(true),
     }),
     askSignIn: signIn.askSignIn,
   });

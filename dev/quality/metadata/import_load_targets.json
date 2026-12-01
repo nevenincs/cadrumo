@@ -4924,6 +4924,7 @@
         "dev.desktop_borrador_guide_fixture",
         "dev.desktop_household_fixture",
         "dev.desktop_imputation_election_fixture",
+        "dev.desktop_installation_fixture",
         "dev.desktop_persona_world",
         "dev.desktop_profile_fixture",
         "dev.desktop_withholding_refusal_words_fixture",

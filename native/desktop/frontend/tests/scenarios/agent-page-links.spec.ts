@@ -234,6 +234,8 @@ function shownBy(page: Page, id: string): Locator {
       return page.locator(".pane-agent");
     case "terminal":
       return page.locator('[data-terminal="tui"]');
+    case "installation":
+      return page.locator("[data-installation]");
     case "panel":
       return view.tab === null
         ? page
@@ -251,7 +253,10 @@ for (const id of [...idsFor(register, "gui")]) {
   test(`an agent's link to ${id} opens it with no refusal`, async ({
     page,
   }) => {
-    await page.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
+    // A host that runs the installation acts, as the desktop host does.
+    await page.goto(
+      "/scenarios.html?scenario=signed-in&latency=0&bar=off&installation=ready",
+    );
     await ask(page, `enlaza cadrumo://view/${id}`);
     await settled(page);
     await link(page, "el enlace").click();

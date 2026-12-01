@@ -19,6 +19,7 @@ export function windowViewApplication({
   setAeatAsked,
   showTui,
   openTab,
+  openInstallation,
 }: {
   tab: Layout["tab"];
   agentFits: boolean;
@@ -30,6 +31,8 @@ export function windowViewApplication({
   setAeatAsked: (asked: boolean) => void;
   showTui: Columns["showTui"];
   openTab: Columns["openTab"];
+  /** Opens the Instalación dialog. */
+  openInstallation: () => void;
 }) {
   return (_id: string, entry: WindowViewEntry) => {
     const view = entry.view;
@@ -46,6 +49,7 @@ export function windowViewApplication({
       else setMaximized(mainOccupied ? "agent" : null);
       patch({ agentShown: true });
     } else if (view.kind === "terminal") showTui();
+    else if (view.kind === "installation") openInstallation();
     else openTab(view.tab ?? tab, { toggle: false });
   };
 }

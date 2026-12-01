@@ -1,0 +1,144 @@
+"""Record what the command line serves the desktop's Instalación dialog, for the browser fixtures.
+
+``config installation catalogue`` serves every act of the runtime's table with its form and
+wording; ``config installation act`` serves how one act settled. This reads both through the
+served layer's own functions, in every language: the catalogue as it is served, and one
+outcome of each kind the dialog draws (a settled read, a settled change, a refused preview, a
+failed act whose end another act reads, and a form that made no request), presented from
+synthetic replies. The browser fixture holds no act, field or text of its own. Run after
+changing the act table, its wording or its presentation:
+
+    uv run --no-sync python -m dev.desktop_installation_fixture [--check | --output DIR]
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from dev.fixture_projections.location import family_directory
+from dev.fixture_projections.producer_output import emit, producer_arguments
+from dev.prettier_json import dump_json
+
+if TYPE_CHECKING:
+    from cadrumo.entrypoints.installation.served import InstallationActOutcomeV1
+
+_REQUEST = UUID("11111111-1111-4111-8111-111111111111")
+_BOOT = UUID("22222222-2222-4222-8222-222222222222")
+_CONNECTION = UUID("33333333-3333-4333-8333-333333333333")
+_PROFILE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+
+
+def _outcomes() -> dict[str, InstallationActOutcomeV1]:
+    """Present one outcome of each kind through the served layer."""
+    from cadrumo.application.operations.error_detail import OperationErrorDetailKind, OperationErrorDetailV1
+    from cadrumo.entrypoints.installation.acts import ActInputError
+    from cadrumo.entrypoints.installation.door import ActCompleted, ActFailed, ActOutcome, ActRefused
+    from cadrumo.entrypoints.installation.presentation import present_outcome
+    from cadrumo.entrypoints.installation.served import invalid_outcome, served_outcome
+    from cadrumo_client.contracts.installation_requests import (
+        INSTALLATION_ACT_CONTRACTS,
+        InstallationAct,
+        InstallationFailed,
+        InstallationRefused,
+        ProfileListReply,
+        RecoveryEnrollReply,
+    )
+
+    def served(
+        act: InstallationAct, outcome: ActOutcome, *, preview: bool = False, changed: bool = False
+    ) -> InstallationActOutcomeV1:
+        contract = INSTALLATION_ACT_CONTRACTS[act]
+        return served_outcome(
+            present_outcome(outcome, contract, preview=preview),
+            act,
+            preview=preview,
+            may_have_changed_records=changed,
+        )
+
+    refusal = OperationErrorDetailV1(
+        kind=OperationErrorDetailKind.REGISTERED_ERROR,
+        error_code="REFUSED_STORAGE_RECLAIM_UNCONFIRMED",
+        message_key=None,
+        context=(),
+        precondition_verdict_json=None,
+        refusal_words=None,
+        refusal_words_language=None,
+    )
+    return {
+        "listed": served(
+            InstallationAct.PROFILE_LIST,
+            ActCompleted(ProfileListReply(request_id=_REQUEST, runtime_boot_id=_BOOT, connection_id=_CONNECTION)),
+        ),
+        "enrolled": served(
+            InstallationAct.RECOVERY_ENROLL,
+            ActCompleted(
+                RecoveryEnrollReply(
+                    request_id=_REQUEST,
+                    runtime_boot_id=_BOOT,
+                    connection_id=_CONNECTION,
+                    profile_id=_PROFILE,
+                    enrolled=True,
+                    changed=True,
+                )
+            ),
+            changed=True,
+        ),
+        "refused_preview": served(
+            InstallationAct.STORAGE_RECLAIM,
+            ActRefused(
+                InstallationRefused(
+                    request_id=_REQUEST,
+                    runtime_boot_id=_BOOT,
+                    connection_id=_CONNECTION,
+                    act=InstallationAct.STORAGE_RECLAIM,
+                    detail=refusal,
+                )
+            ),
+            preview=True,
+        ),
+        "failed": served(
+            InstallationAct.RESET_START,
+            ActFailed(
+                InstallationFailed(
+                    request_id=_REQUEST,
+                    runtime_boot_id=_BOOT,
+                    connection_id=_CONNECTION,
+                    act=InstallationAct.RESET_START,
+                ),
+                may_have_changed_records=True,
+            ),
+            changed=True,
+        ),
+        "invalid": invalid_outcome(InstallationAct.REPAIR_LOGS, ActInputError(("lines",))),
+    }
+
+
+def render_fixture() -> str:
+    """Serve the catalogue and the outcomes in every language."""
+    from cadrumo.core.external_constants import OutputLanguage
+    from cadrumo.entrypoints.installation.served import installation_catalogue
+    from cadrumo.entrypoints.installation.texts import worded_in
+
+    languages: dict[str, object] = {}
+    for language in OutputLanguage:
+        with worded_in(language.value):
+            languages[language.value] = {
+                "catalogue": installation_catalogue().model_dump(mode="json"),
+                "outcomes": {name: outcome.model_dump(mode="json") for name, outcome in _outcomes().items()},
+            }
+    return dump_json(languages)
+
+
+def main() -> None:
+    """Write, verify or redirect the browser fixture."""
+    arguments = producer_arguments(__doc__)
+    emit(
+        {family_directory("desktop-installation") / "installation.json": render_fixture()},
+        arguments,
+        remedy="uv run --no-sync python -m dev.desktop_installation_fixture",
+    )
+
+
+if __name__ == "__main__":
+    main()

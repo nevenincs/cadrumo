@@ -199,13 +199,13 @@ def test_the_nearest_ancestor_opens_when_the_element_is_not_implemented(tmp_path
     )
 
 
-def test_installation_is_declared_and_intentionally_drawn_by_no_surface() -> None:
-    # Its acts are the runtime's sessionless installation administration, which the window keeps out.
+def test_installation_is_drawn_by_the_window_signed_in_or_not() -> None:
+    # The window opens the runtime's sessionless installation acts, as the command line serves them.
     register = load_navigation_register()
     element = register.element("installation")
     assert element is not None
-    assert element.surfaces == ()
-    assert "installation" not in register.ids_for(NavigationSurface.GUI)
+    assert element.surfaces == (NavigationSurface.GUI,)
+    assert "installation" in register.ids_for(NavigationSurface.GUI)
 
 
 def test_the_shipped_register_declares_the_initial_elements() -> None:
@@ -224,7 +224,7 @@ def test_the_shipped_register_declares_the_initial_elements() -> None:
         "declarations": {gui},
         "aeat-sync": {gui},
         "operations": {gui},
-        "installation": set(),
+        "installation": {gui},
         "reference": {gui},
         "profile": {gui},
         "profile/aeat-access": {gui},

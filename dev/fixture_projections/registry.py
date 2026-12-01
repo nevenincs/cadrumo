@@ -277,6 +277,12 @@ FAMILIES: Final[tuple[FixtureFamily, ...]] = (
         "The withholding refusal sentences the backend serves, in every language.",
     ),
     _desktop_fixture(
+        "desktop-installation",
+        "desktop_installation_fixture",
+        "installation.json",
+        "The installation catalogue and one outcome of each kind the command line serves, in every language.",
+    ),
+    _desktop_fixture(
         "desktop-borrador-guide",
         "desktop_borrador_guide_fixture",
         "borradorGuide.json",

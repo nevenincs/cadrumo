@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,7 +11,9 @@ from cadrumo.application.auth.setup_handoff import auth_setup_handoff
 from cadrumo.application.auth.sync_readiness import AuthSyncReadiness
 from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
 from cadrumo.application.operations.operation_pages import operation_destination
+from cadrumo_client.contracts import navigation
 from cadrumo_client.contracts.navigation import (
+    NavigationRegister,
     NavigationSurface,
     ViewLinkRefused,
     ViewOpened,
@@ -20,6 +23,7 @@ from cadrumo_client.contracts.navigation import (
     view_link,
 )
 
+from .. import view_register
 from ..record_links import RECORD_VIEWS, record_link
 from ..view_register import VIEW_PAGE_MAX, view_register_query
 
@@ -28,12 +32,12 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 _ID = "0123456789abcdef" * 4
 
 
-def _opens_on_the_window(link: str) -> bool:
+def _opens_on_the_window(link: str, register: NavigationRegister | None = None) -> bool:
     """Whether the link parses and the declared implementation opens exactly the element it names."""
-    parsed = parse_view_link(link)
+    parsed = parse_view_link(link, register=register)
     if isinstance(parsed, ViewLinkRefused):
         return False
-    outcome = resolve_view(parsed)
+    outcome = resolve_view(parsed, register=register)
     return isinstance(outcome, ViewOpened) and outcome.surface is NavigationSurface.GUI and outcome.fallback == "none"
 
 
@@ -95,9 +99,21 @@ def test_the_aeat_setup_handoff_link_opens_on_the_window() -> None:
     assert _opens_on_the_window(url)
 
 
-@pytest.mark.parametrize("view_id", ["installation"])
-def test_the_gate_detects_a_link_to_an_element_no_surface_implements(view_id: str) -> None:
+def test_the_gate_detects_a_link_to_an_element_no_surface_implements(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The shipped register with one element drawn by no surface, served as the packaged one.
+    view_id = "installation"
+    source = Path(navigation.__file__).with_name("navigation.toml").read_text(encoding="utf-8")
+    start = source.index(f'id = "{view_id}"\n')
+    drawn = source.index("surfaces = ", start)
+    end = source.index("\n", drawn)
+    fixture = tmp_path / "navigation.toml"
+    fixture.write_text(source[:drawn] + "surfaces = []" + source[end:], encoding="utf-8")
+    register = load_navigation_register(fixture)
+    monkeypatch.setattr(view_register, "load_navigation_register", lambda: register)
     link = f"cadrumo://view/{view_id}"
-    assert not _opens_on_the_window(link)
-    assert view_link(view_id) == link
+    assert _opens_on_the_window(link)
+    assert not _opens_on_the_window(link, register)
+    assert view_link(view_id, register=register) == link
     assert link not in {row["link"] for row in _register_rows()}
