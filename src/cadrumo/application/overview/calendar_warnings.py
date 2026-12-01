@@ -36,6 +36,7 @@ from ...domain.calculations.registry.applicability_models import ModeloApplicabi
 from ...domain.calculations.registry.applicability_payer_facts import payer_fact_profile_keys
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.iva_regime_vocabulary import iva_regime_simplificado_token
+from ...domain.deadlines.engine import DECLARED_YES_NO_PROFILE_FACTS
 from ...domain.deadlines.models import IVARegime, UndeterminedObligation
 from ..operator_actions.models import DeclaredNextAction
 from .calendar_models import (
@@ -590,12 +591,15 @@ def calendar_iva_block_unanswered_warnings(
     self-assessment, so it names that modelo. An enrolment fact outside the
     block, such as the large-company condition that switches the cadence to
     monthly, is named only while it leaves a window undecided. A path another
-    warning already names is not repeated.
+    warning already names is not repeated, and a yes/no fact of the profile
+    itself is left to the profile-completeness warnings, which name it from
+    the answers the profile holds.
     """
     deciding: dict[str, set[str]] = {}
     for item in undetermined:
         for path in item.deciding_paths:
-            deciding.setdefault(path, set()).add(str(item.modelo))
+            if path not in DECLARED_YES_NO_PROFILE_FACTS:
+                deciding.setdefault(path, set()).add(str(item.modelo))
     periodic = str(form_for_role(_PERIODIC_IVA_ROLE, authority=operation))
     skipped = set(already_warned)
     schema = operation.profile_schema()

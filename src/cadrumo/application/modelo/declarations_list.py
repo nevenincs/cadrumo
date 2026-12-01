@@ -187,9 +187,20 @@ def declaration_list_rows(
                 f"advice:{item.modelo}", item.modelo, None, "maybe", DeclarationListGroup.MAYBE, advice=item.reason
             )
             for item in calendar.coverage.advised
-            if not any(address[0] == item.modelo for address in local_addresses)
+            if _advice_still_open(item.modelo, item.reason, local_addresses)
         )
     return tuple(rows)
+
+
+def _advice_still_open(modelo: str, reason: CoverageAdviceReason, local_addresses: set[tuple[str, int, str]]) -> bool:
+    """Whether a modelo the coverage advises still needs its own row beside the filer's local work.
+
+    An undetermined modelo stays listed: a declaration started by hand for one
+    period answers nothing for the others, which still wait on the profile.
+    """
+    return reason is CoverageAdviceReason.APPLICABILITY_UNDETERMINED or not any(
+        address[0] == modelo for address in local_addresses
+    )
 
 
 def _local_declaration_row(

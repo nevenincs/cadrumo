@@ -292,6 +292,25 @@ def test_undetermined_and_window_missing_modelos_remain_visible_as_advice() -> N
     assert {row.advice for row in rows} == {item.reason for item in advice}
 
 
+def test_an_undetermined_modelo_stays_advised_beside_a_period_started_by_hand() -> None:
+    advice = (AdvisedObligation(modelo="303", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),)
+
+    rows = declaration_list_rows(_workspace(_local(DeclarationSummaryState.DRAFT)), _calendar(advised=advice))
+
+    assert {(row.modelo, row.group) for row in rows} == {
+        ("303", DeclarationListGroup.IN_PROGRESS),
+        ("303", DeclarationListGroup.MAYBE),
+    }
+
+
+def test_a_window_missing_modelo_with_local_work_is_not_advised_again() -> None:
+    advice = (AdvisedObligation(modelo="303", reason=CoverageAdviceReason.APPLICABLE_WINDOW_MISSING),)
+
+    rows = declaration_list_rows(_workspace(_local(DeclarationSummaryState.DRAFT)), _calendar(advised=advice))
+
+    assert [row.group for row in rows] == [DeclarationListGroup.IN_PROGRESS]
+
+
 def test_each_row_names_its_step_and_keeps_the_aeats_facts_beside_its_own() -> None:
     blocked = _local(DeclarationSummaryState.BLOCKED).model_copy(
         update={"summary": DeclarationSummary(state=DeclarationSummaryState.BLOCKED, blocking_count=2)}
