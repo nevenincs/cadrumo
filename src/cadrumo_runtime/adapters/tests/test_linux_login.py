@@ -256,6 +256,7 @@ def _properties() -> list[tuple[bytes, bytes, object]]:
         (b"Class", b"s", b"user"),
         (b"Type", b"s", b"wayland"),
         (b"State", b"s", b"online"),
+        (b"Remote", b"b", 0),
         (b"LockedHint", b"b", 0),
     ]
 
@@ -315,18 +316,31 @@ class _AllocatedLoginFixture:
         ctypes.cast(cast(ctypes.c_void_p, output), ctypes.POINTER(ctypes.c_uint32))[0] = 1000
         return self.owner_result
 
+    def sd_pidfd_get_unit(self, descriptor: int, _output: object) -> int:
+        self.descriptors.append(descriptor)
+        return -errno.ENODATA
+
+    def sd_pidfd_get_user_unit(self, descriptor: int, _output: object) -> int:
+        self.descriptors.append(descriptor)
+        return -errno.ENODATA
+
     def free(self, pointer: ctypes.c_void_p) -> None:
         self.freed.append(pointer.value)
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("defect", ["none", "session_error", "owner_error", "invalid_id", "invalid_encoding"])
-def test_pidfd_native_session_allocation_is_freed_on_success_and_all_errors(defect: str) -> None:
+def test_pidfd_native_session_allocation_is_freed_on_success_and_all_errors(
+    defect: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     library = _AllocatedLoginFixture(
         raw=b"../other" if defect == "invalid_id" else b"\xff" if defect == "invalid_encoding" else b"c42",
         session_result=-errno.ENODATA if defect == "session_error" else 0,
         owner_result=-errno.ESRCH if defect == "owner_error" else 0,
     )
+    monkeypatch.setattr(linux_logind_native, "boot_id", lambda: _BOOT)
+    monkeypatch.setattr(linux_logind_native, "ensure_pidfd_alive", lambda _: None)
+    monkeypatch.setattr(linux_logind_native, "posix_owner_uid", lambda: 1000)
     native = linux_logind_native.NativeLogin.__new__(linux_logind_native.NativeLogin)
     native.library = cast(ctypes.CDLL, library)
     native.libc = cast(ctypes.CDLL, library)
@@ -336,7 +350,9 @@ def test_pidfd_native_session_allocation_is_freed_on_success_and_all_errors(defe
     else:
         with pytest.raises((RefusalError, UnicodeError)):
             native.peer_session(17)
-    assert library.freed == [ctypes.addressof(library.buffer)]
+    # The session text is allocated by logind only where the lookup answered.
+    expected = [] if defect == "owner_error" else [ctypes.addressof(library.buffer)]
+    assert library.freed == expected
 
 
 class _CallFixture:
@@ -751,7 +767,7 @@ class _InventoryPort:
         )
         self.tables: deque[tuple[linux_login_models.SessionReference, ...]] = deque()
         self.records = {
-            "c42": linux_login_models.SessionRecord("c42", 1000, 500_000, "user", "wayland", "online", False)
+            "c42": linux_login_models.SessionRecord("c42", 1000, 500_000, "user", "wayland", "online", False, False)
         }
         self.later: dict[str, linux_login_models.SessionRecord] = {}
         self.calls: list[str] = []

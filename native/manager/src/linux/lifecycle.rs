@@ -84,6 +84,11 @@ impl SessionActivity for Activity {
     }
 }
 
+/// The session activity the supervision core consults, read afresh on every question.
+pub fn activity() -> Box<dyn SessionActivity> {
+    Box::new(Activity)
+}
+
 /// Admission reports absence/refusal; no environment-only session fallback exists.
 pub fn require_current() -> io::Result<super::login::Session> {
     let process = Process::open(std::process::id())?;

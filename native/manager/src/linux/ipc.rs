@@ -259,45 +259,73 @@ pub struct Server {
     owner: Peer,
 }
 
+/// The package's exact canonical manager image, and every image the package runs a
+/// manager core in: the manager itself and each present desktop host.
+fn package_images(package: &Path) -> io::Result<(PathBuf, Vec<PathBuf>)> {
+    let contract: cadrumo_application::installation::DiscoveryContract =
+        serde_json::from_str(crate::contract::INSTALLATION_CONTRACT).map_err(io::Error::other)?;
+    let manager = fs::canonicalize(
+        contract
+            .manager_member()
+            .map_err(io::Error::other)?
+            .under(package),
+    )?;
+    let mut images = vec![manager.clone()];
+    for image in contract
+        .layout
+        .application_images
+        .iter()
+        .filter(|image| image.target == "desktop-host-build")
+    {
+        if image.placement != "." {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        let member = cadrumo_application::value::RelativePath::new(format!(
+            "{}{}",
+            image.name, contract.layout.entrypoint_suffix
+        ))
+        .map_err(io::Error::other)?;
+        let path = member.under(package);
+        if path.is_file() {
+            images.push(fs::canonicalize(path)?);
+        }
+    }
+    Ok((manager, images))
+}
+
 impl Server {
-    /// Package admission and the session lock precede this call.
+    /// Package admission and the session lock precede this call. Only the
+    /// package's manager image binds here.
     pub fn bind_installed(
-        directory: &Path,
         package: &Path,
-        _session_lock: &crate::session::instance::SessionLock,
+        session_lock: &crate::session::instance::SessionLock,
     ) -> io::Result<Self> {
-        let contract: cadrumo_application::installation::DiscoveryContract =
-            serde_json::from_str(crate::contract::INSTALLATION_CONTRACT)
-                .map_err(io::Error::other)?;
-        let manager = fs::canonicalize(
-            contract
-                .manager_member()
-                .map_err(io::Error::other)?
-                .under(package),
-        )?;
+        let (manager, images) = package_images(package)?;
         if manager != fs::canonicalize(std::env::current_exe()?)? {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        let mut images = vec![manager.clone()];
-        for image in contract
-            .layout
-            .application_images
-            .iter()
-            .filter(|image| image.target == "desktop-host-build")
-        {
-            if image.placement != "." {
-                return Err(io::ErrorKind::InvalidData.into());
-            }
-            let member = cadrumo_application::value::RelativePath::new(format!(
-                "{}{}",
-                image.name, contract.layout.entrypoint_suffix
-            ))
-            .map_err(io::Error::other)?;
-            let path = member.under(package);
-            if path.is_file() {
-                images.push(fs::canonicalize(path)?);
-            }
+        Self::bind(manager, images, session_lock)
+    }
+
+    /// Binds for a desktop that hosts the manager core itself: this process must
+    /// run one of the package's own desktop host images, by exact canonical path.
+    pub fn bind_embedded(
+        package: &Path,
+        session_lock: &crate::session::instance::SessionLock,
+    ) -> io::Result<Self> {
+        let (manager, images) = package_images(package)?;
+        let current = fs::canonicalize(std::env::current_exe()?)?;
+        if current == manager || !images.contains(&current) {
+            return Err(io::ErrorKind::PermissionDenied.into());
         }
+        Self::bind(manager, images, session_lock)
+    }
+
+    fn bind(
+        manager: PathBuf,
+        images: Vec<PathBuf>,
+        _session_lock: &crate::session::instance::SessionLock,
+    ) -> io::Result<Self> {
         let session = ManagerSession::current()?;
         let process = Process::open(std::process::id())?;
         let owner = Peer {
@@ -305,7 +333,8 @@ impl Server {
             process,
         };
         owner.revalidate(&session)?;
-        let socket = Socket::bind(&endpoint(directory, &session)?)?;
+        let directory = crate::session::runtime_directory()?;
+        let socket = Socket::bind(&endpoint(&directory, &session)?)?;
         Ok(Self {
             socket,
             state: None,
@@ -482,8 +511,15 @@ fn connect_now(path: &Path) -> io::Result<UnixStream> {
     Ok(UnixStream::from(descriptor))
 }
 
-/// Bounded client exchange; authenticate the manager before transmitting a request.
-pub fn request(directory: &Path, manager: &Path, request: &Request) -> io::Result<Response> {
+/// Ask the session's owner, which may be the package's manager or one of its desktop
+/// hosts; the owner is authenticated as one of those exact images before any request.
+pub fn request_host(package: &Path, request: &Request) -> io::Result<Response> {
+    let (_, images) = package_images(package)?;
+    exchange(&crate::session::runtime_directory()?, &images, request)
+}
+
+/// Bounded client exchange; authenticate the owner before transmitting a request.
+fn exchange(directory: &Path, images: &[PathBuf], request: &Request) -> io::Result<Response> {
     let session = ManagerSession::current()?;
     let path = endpoint(directory, &session)?;
     let directory = Directory::open(directory)?;
@@ -507,7 +543,7 @@ pub fn request(directory: &Path, manager: &Path, request: &Request) -> io::Resul
     if directory.socket(name)? != identity {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
-    let peer = Peer::inspect(&stream, &session, &[fs::canonicalize(manager)?])?;
+    let peer = Peer::inspect(&stream, &session, images)?;
     let bytes = serde_json::to_vec(request).map_err(io::Error::other)?;
     decode(&bytes)?;
     let bytes = encode(&bytes)?;

@@ -20,6 +20,12 @@ mod windows;
 
 use std::io;
 
+/// The user's private runtime directory, which holds the session lock and the manager socket.
+#[cfg(target_os = "linux")]
+pub fn runtime_directory() -> io::Result<std::path::PathBuf> {
+    linux::runtime_directory()
+}
+
 /// The signed-in user and logon session a manager runs in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManagerSession {
@@ -44,10 +50,12 @@ impl ManagerSession {
     /// The user and session of this process.
     #[cfg(target_os = "linux")]
     pub fn current() -> io::Result<Self> {
+        // The binding's own error is kept: a refusal of the shared rule says why.
+        let process = crate::linux::process::Process::open(std::process::id())?;
+        let session = crate::linux::login::Login::open()?.session(&process)?;
         Ok(Self {
             user: crate::custody::effective_uid().to_string(),
-            session: crate::supervision::process::current_session()
-                .ok_or(io::ErrorKind::PermissionDenied)?,
+            session: session.id,
         })
     }
 

@@ -29,6 +29,7 @@ pub mod process_job;
 #[cfg(windows)]
 pub mod service_windows;
 pub mod session;
+pub mod session_binding;
 pub mod startup;
 pub mod strings;
 pub mod supervision;
@@ -40,6 +41,8 @@ pub mod windows_tray;
 
 #[cfg(target_os = "linux")]
 pub mod linux;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod posix_desktop_host;
 
 #[cfg(any(target_os = "macos", test))]
 pub mod macos;

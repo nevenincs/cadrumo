@@ -72,6 +72,11 @@ tokio = { version = "1", features = ["signal"] }
 # Every role the binary runs is hosted by the platform's linked interpreter host.
 cadrumo-interpreter-host = { path = "../../interpreter_host" }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The shared manager core the window hosts, and the login session binding the
+# runtime applies to the window, read here to say why sign-in is unavailable.
+cadrumo-manager = { path = "../../manager" }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 # The graphical login session the window and its instance lock belong to,
 # admitted as the manager admits its own process.

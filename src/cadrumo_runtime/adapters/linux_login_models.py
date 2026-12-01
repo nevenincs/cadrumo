@@ -70,9 +70,10 @@ class SessionRecord:
     session_type: str
     state: str
     locked_hint: bool
+    remote: bool
 
     def __post_init__(self) -> None:
-        """Refuse a record whose identifiers, generation, labels or lock hint are not valid."""
+        """Refuse a record whose identifiers, generation, labels or flags are not valid."""
         if not _valid_session_identifier(self.session_id):
             raise unavailable()
         if not _valid_owner_id(self.uid):
@@ -81,7 +82,7 @@ class SessionRecord:
             raise unavailable()
         if not all(_valid_native_label(value) for value in (self.session_class, self.session_type, self.state)):
             raise unavailable()
-        if type(self.locked_hint) is not bool:
+        if type(self.locked_hint) is not bool or type(self.remote) is not bool:
             raise unavailable()
 
     def desktop(self) -> LinuxSessionObservation:

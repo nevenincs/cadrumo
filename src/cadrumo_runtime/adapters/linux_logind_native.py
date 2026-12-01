@@ -3,13 +3,25 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
 import select
 import sys
 from uuid import UUID
 
+from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
+from cadrumo_client.transport.posix import posix_owner_uid
+
 from . import linux_login_models, linux_logind_bus
 from .linux_login_models import SESSION_ID, unavailable
+from .linux_session_binding import (
+    BindingFacts,
+    BindingRefusal,
+    ScopeKind,
+    SessionBindingRefusedError,
+    SessionFacts,
+    bind_session,
+)
 
 
 def boot_id() -> UUID:
@@ -56,6 +68,8 @@ class NativeLogin:
         signatures = {
             "sd_pidfd_get_session": ((ctypes.c_int, output), ctypes.c_int),
             "sd_pidfd_get_owner_uid": ((ctypes.c_int, ctypes.POINTER(ctypes.c_uint32)), ctypes.c_int),
+            "sd_pidfd_get_unit": ((ctypes.c_int, output), ctypes.c_int),
+            "sd_pidfd_get_user_unit": ((ctypes.c_int, output), ctypes.c_int),
             "sd_bus_new": ((output,), ctypes.c_int),
             "sd_bus_set_fd": ((pointer, ctypes.c_int, ctypes.c_int), ctypes.c_int),
             "sd_bus_set_bus_client": ((pointer, ctypes.c_int), ctypes.c_int),
@@ -87,26 +101,111 @@ class NativeLogin:
             function.restype = result
 
     def peer_session(self, pidfd: int) -> tuple[str, int]:
-        """Return the logind session id and user id of the process behind a pidfd."""
-        session = ctypes.c_void_p()
-        uid = ctypes.c_uint32()
+        """Return the login session and user id the process behind a pidfd is bound to.
+
+        The facts are read around the held pidfd and decided by the shared binding rule,
+        the one the manager applies too; each call reads them again.
+        """
+        facts = self.binding_facts(pidfd, expected_uid=posix_owner_uid())
         try:
-            linux_logind_bus.check(self.library.sd_pidfd_get_session(pidfd, ctypes.byref(session)))
-            if not (session.value is not None and session.value):
-                raise unavailable()
-            raw = ctypes.cast(session, ctypes.c_char_p).value
-            if raw is None or len(raw) > 64:
-                raise unavailable()
-            identity = raw.decode("ascii")
-            if not SESSION_ID.fullmatch(identity):
-                raise unavailable()
-            linux_logind_bus.check(self.library.sd_pidfd_get_owner_uid(pidfd, ctypes.byref(uid)))
-            if uid.value == 0xFFFFFFFF:
-                raise unavailable()
-            return identity, uid.value
+            binding = bind_session(facts)
+        except SessionBindingRefusedError as refused:
+            code = (
+                RefusalCode.PEER_UNTRUSTED
+                if refused.reason is BindingRefusal.OWNER_MISMATCH
+                else RefusalCode.UNAVAILABLE
+            )
+            raise RefusalError(code, check=f"linux_session_{refused.reason.value}") from None
+        if not SESSION_ID.fullmatch(binding.session_id):
+            raise unavailable()
+        return binding.session_id, facts.owner_uid
+
+    def binding_facts(self, pidfd: int, *, expected_uid: int) -> BindingFacts:
+        """Read every native fact the binding rule decides on, while the pidfd is held."""
+        boot_before = _boot_text()
+        uid = ctypes.c_uint32()
+        linux_logind_bus.check(self.library.sd_pidfd_get_owner_uid(pidfd, ctypes.byref(uid)))
+        if uid.value == 0xFFFFFFFF:
+            raise unavailable()
+        owner_uid = uid.value
+        result, scope_session = self._pidfd_text("sd_pidfd_get_session", pidfd)
+        if result >= 0 and scope_session is not None:
+            scope = ScopeKind.SESSION
+        elif result == -errno.ENODATA:
+            scope = ScopeKind.NO_SESSION
+        else:
+            scope = ScopeKind.FAILED
+        system_unit = user_unit = None
+        sessions: tuple[SessionFacts, ...] | None = None
+        if scope is ScopeKind.NO_SESSION:
+            system_unit = self._pidfd_text("sd_pidfd_get_unit", pidfd)[1]
+            user_unit = self._pidfd_text("sd_pidfd_get_user_unit", pidfd)[1]
+            sessions = self._sessions_of(owner_uid)
+        ensure_pidfd_alive(pidfd)
+        return BindingFacts(
+            expected_uid=expected_uid,
+            owner_uid=owner_uid,
+            scope=scope,
+            scope_session=scope_session,
+            system_unit=system_unit,
+            user_unit=user_unit,
+            sessions=sessions,
+            boot_before=boot_before,
+            boot_after=_boot_text(),
+        )
+
+    def _pidfd_text(self, name: str, pidfd: int) -> tuple[int, str | None]:
+        """Call one pidfd text query; the text is None unless it is short printable ASCII."""
+        value = ctypes.c_void_p()
+        try:
+            result = int(getattr(self.library, name)(pidfd, ctypes.byref(value)))
+            if result < 0 or value.value is None or value.value == 0:
+                return result, None
+            raw = ctypes.cast(value, ctypes.c_char_p).value
+            if raw is None or not 0 < len(raw) <= 256 or not raw.isascii() or not raw.decode("ascii").isprintable():
+                return -errno.EINVAL, None
+            return result, raw.decode("ascii")
         finally:
-            if session.value is not None and session.value:
-                self.libc.free(session)
+            if value.value is not None and value.value != 0:
+                self.libc.free(value)
+
+    def _sessions_of(self, uid: int) -> tuple[SessionFacts, ...] | None:
+        """Every session the login service lists for ``uid``, or None when any is unreadable."""
+        try:
+            with linux_logind_bus.SessionBus(self.library) as bus:
+                owner = bus.login_owner()
+                with bus.call(
+                    linux_logind_bus.BUS_DESTINATION,
+                    linux_logind_bus.BUS_PATH,
+                    linux_logind_bus.BUS_DESTINATION,
+                    b"GetConnectionUnixUser",
+                    owner,
+                ) as reply:
+                    if bus.read_integer(reply, b"u") != 0:
+                        return None
+                    bus.require_end(reply)
+                listed = bus.sessions(owner)
+                facts: list[SessionFacts] = []
+                for row in listed:
+                    if row.uid != uid:
+                        continue
+                    record = bus.session_record(owner, row.session_id, expected_path=row.object_path)
+                    facts.append(
+                        SessionFacts(
+                            record.session_id,
+                            record.uid,
+                            record.session_class,
+                            record.session_type,
+                            record.remote,
+                            record.state,
+                        )
+                    )
+                if bus.sessions(owner) != listed or bus.login_owner() != owner:
+                    return None
+                bus.remaining_usec()
+                return tuple(facts)
+        except (RefusalError, OSError, AttributeError, ValueError, TypeError, OverflowError):
+            return None
 
     def session(self, session_id: str) -> linux_login_models.LinuxSessionObservation:
         """Observe a logind session by id through the login service over the bus."""
@@ -129,3 +228,11 @@ class NativeLogin:
                 raise unavailable()
             bus.remaining_usec()
             return observation
+
+
+def _boot_text() -> str:
+    """The boot id as text, or empty when it cannot be read."""
+    try:
+        return str(boot_id())
+    except (RefusalError, OSError, ValueError):
+        return ""
