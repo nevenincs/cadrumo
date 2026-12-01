@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
-from rich.cells import cell_len
 from textual.content import Content
 
 from .....application.modelo.work_form_journey import ModeloFormStep, ModeloFormStepState, ModeloFormStepStatus
@@ -27,7 +26,7 @@ from .....application.modelo.work_form_service import ModeloWorkFormLoadV1
 from .....application.modelo.work_form_wording import date_text, day_text
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
-from ...components.cell_text import ellipsize
+from ...components.cell_text import wrap_words
 from .issue_scale import blocks_marked
 from .vocabulary import BLOCKS_MARK, DONE_MARK, HERE_MARK, WorkbenchMark
 
@@ -122,18 +121,13 @@ def next_action_text(progress: WorkbenchProgress, language: OutputLanguage) -> s
 
 
 def fit_next_line(action: str, key: str, width: int) -> str:
-    """The next-action line in at most ``width`` cells: the one action and its key.
+    """The next-action line, the one action and its key, broken between words into lines of at most ``width`` cells.
 
-    The key is never dropped; the action's words are shortened, ending in an
-    ellipsis, before the line is allowed to wrap.
+    Nothing is cut: a line too long for the room continues on the next one,
+    and the key is always the last thing said.
     """
-    if not key:
-        return action if cell_len(action) <= width else ellipsize(action, width)
-    line = tr(_NEXT_LINE_LOCALE_KEY, action=action, key=key)
-    if cell_len(line) <= width:
-        return line
-    frame = cell_len(tr(_NEXT_LINE_LOCALE_KEY, action="", key=key))
-    return tr(_NEXT_LINE_LOCALE_KEY, action=ellipsize(action, max(width - frame, 1)), key=key)
+    line = tr(_NEXT_LINE_LOCALE_KEY, action=action, key=key) if key else action
+    return "\n".join(wrap_words(line, width))
 
 
 __all__ = [

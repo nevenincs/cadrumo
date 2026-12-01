@@ -208,15 +208,13 @@ async def test_the_next_step_never_takes_more_than_one_line(width: int) -> None:
 
 
 @pytest.mark.parametrize("width", [8, 20, 30, 60])
-def test_a_next_step_too_long_for_its_line_keeps_its_key_and_shortens_its_words(width: int) -> None:
+def test_a_next_step_too_long_for_its_line_breaks_between_words_and_keeps_every_word(width: int) -> None:
     with override_settings(cadrumo_output_language="en"):
-        line = fit_next_line("Confirm the assumed values (to confirm: 4)", "n", width)
+        lines = fit_next_line("Confirm the assumed values (to confirm: 4)", "n", width).splitlines()
 
-    assert cell_len(line) <= max(width, cell_len("Next: … [n]"))
-    assert line.endswith("[n]")
-    assert line.startswith("Next: ")
-    if width < 60:
-        assert "…" in line
+    assert all(cell_len(line) <= width for line in lines)
+    assert " ".join(lines) == "Next: Confirm the assumed values (to confirm: 4) [n]"
+    assert "…" not in "".join(lines)
 
 
 @pytest.mark.parametrize("width", [10, 16, 24, 40])
