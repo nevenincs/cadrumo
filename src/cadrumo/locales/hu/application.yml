@@ -2133,13 +2133,12 @@ application:
       prorrata_especial_check_unavailable:
         what: A Cadrumo nem tudta ellenőrizni, hogy a különleges áfa-arányosítás kötelező-e
           neked.
-        what_to_do: Ellenőrizd te magad a hivatalos szabályok alapján, vagy kérdezd
-          meg a tanácsadódat.
+        what_to_do: Ellenőrizd a hivatalos szabályok alapján.
       prorrata_especial_obligatoria:
         what: A különleges áfa-arányosítás kötelező lehet neked, mert mentes és adóköteles
           tevékenységed is van.
-        what_to_do: Nézd meg az áfa-arányosítás szabályait, vagy kérdezd meg a tanácsadódat,
-          és ha kötelező, alkalmazd a különleges arányosítást.
+        what_to_do: Nézd meg az áfa-arányosítás szabályait, és ha kötelező, alkalmazd
+          a különleges arányosítást.
       prorrata_volume_check_unavailable:
         what: Az éves főkönyvi összehasonlítás hiányos.
         what_to_do: Osztályozd az értékesítéseket, és ellenőrizd a prorrata kizárásait.

@@ -216,7 +216,7 @@ def test_autonoma_closes_the_first_quarter_end_to_end(tmp_path: Path) -> None:
     # Preflight runs for the quarter to see what's still missing.
     _run_readiness_gates(exercise)
     # --- Export the quarter -----------------------------------------------
-    # The whole ledger exports for the gestor. TESTIMONIAL: `export` has
-    # no --period flag, so the operator cannot hand their gestor *just* the
-    # quarter; the export is the entire bucket and the gestor must filter downstream.
+    # The whole ledger exports. TESTIMONIAL: `export` has no --period flag,
+    # so the operator cannot export *just* the quarter; the export is the
+    # entire bucket and its reader must filter downstream.
     _export_and_assert_quarter(tmp_path, exercise)

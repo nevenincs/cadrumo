@@ -969,8 +969,8 @@ class LedgerExportCommand(BaseModel):
     output_path: Path | None = None
     # Optional period filter, carried as a typed :class:`Period` date span built
     # from the ``(--year, AEAT token)`` pair: restrict the export to rows whose
-    # effective date falls in the period, so an operator can hand a gestor just
-    # the quarter/year. None exports the whole bucket.
+    # effective date falls in the period, so an export can hold just the
+    # quarter/year. None exports the whole bucket.
     period: Period | None = None
     actor: str = Field(default="operator", min_length=1, max_length=BUCKET_ACTOR_LABEL_MAX_LENGTH)
     source_command: str = Field(default="aeat app ledger export", min_length=1, max_length=128)

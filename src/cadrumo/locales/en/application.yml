@@ -2070,12 +2070,12 @@ application:
       prorrata_especial_check_unavailable:
         what: Cadrumo could not check whether the special VAT prorrata is compulsory
           for you.
-        what_to_do: Check it yourself with the official rules or with your advisor.
+        what_to_do: Check it with the official rules.
       prorrata_especial_obligatoria:
         what: The special VAT prorrata may be compulsory for you, because of your
           mix of exempt and taxable activity.
-        what_to_do: Check the VAT prorrata rules or ask your advisor, and apply the
-          special prorrata if it is compulsory.
+        what_to_do: Check the VAT prorrata rules, and apply the special prorrata if
+          it is compulsory.
       prorrata_volume_check_unavailable:
         what: The annual ledger comparison is incomplete.
         what_to_do: Classify the output operations and review the prorrata exclusions.

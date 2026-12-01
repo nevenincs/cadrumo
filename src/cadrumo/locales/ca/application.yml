@@ -2167,12 +2167,12 @@ application:
       prorrata_especial_check_unavailable:
         what: Cadrumo no ha pogut comprovar si la prorrata especial d'IVA és obligatòria
           per a tu.
-        what_to_do: Comprova-ho tu amb les regles oficials o amb el teu assessor.
+        what_to_do: Comprova-ho amb les regles oficials.
       prorrata_especial_obligatoria:
         what: La prorrata especial d'IVA pot ser obligatòria per a tu, per la teva
           barreja d'activitat exempta i subjecta.
-        what_to_do: Consulta les regles de la prorrata de l'IVA o el teu assessor,
-          i aplica la prorrata especial si és obligatòria.
+        what_to_do: Consulta les regles de la prorrata de l'IVA i aplica la prorrata
+          especial si és obligatòria.
       prorrata_volume_check_unavailable:
         what: La comparació anual amb el llibre és incompleta.
         what_to_do: Classifica les operacions de sortida i revisa les exclusions de

@@ -3019,10 +3019,9 @@ desktop:
       copy_selection: Copy as TSV
       count_unknown: The number of movements couldn't be read.
       counting: Counting…
-      description: 'A file for you or your tax adviser with the period''s movements,
-        in the ledger''s columns and words: the invoice by its number and the counterparty''s
-        NIF where the invoice states it, with no internal identifiers. Nothing is
-        sent to the AEAT.'
+      description: 'A file with the period''s movements, in the ledger''s columns
+        and words: the invoice by its number and the counterparty''s NIF where the
+        invoice states it, with no internal identifiers. Nothing is sent to the AEAT.'
       done: The file is written
       done_note: 'Movements written to {name}: {count}.'
       file: Save as
