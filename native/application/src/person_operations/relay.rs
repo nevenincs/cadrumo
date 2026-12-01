@@ -56,6 +56,20 @@ pub const RELAY_ACTION_KEYS: [(&str, &[&str]); 8] = [
     ),
     ("operation_cancel", &["operation_id", "expected_revision"]),
 ];
+/// How long a stopped operation's detail is waited for while the worker cannot release it yet.
+const DETAIL_PATIENCE: Duration = Duration::from_secs(5);
+const DETAIL_FIRST_PAUSE: Duration = Duration::from_millis(100);
+const DETAIL_LONGEST_PAUSE: Duration = Duration::from_millis(800);
+/// The detail read's answers that mean the detail is recorded but not yet released.
+const DETAIL_STILL_ARRIVING: [&str; 2] = ["operation_not_terminal", "stale_operation_revision"];
+
+/// One read of a settled operation's result.
+enum Read {
+    Done(Map<String, Value>),
+    /// The stop's detail is recorded but its read came before the worker could release it.
+    Arriving,
+}
+
 /// The registered operations one held person session submitted and still follows.
 #[derive(Debug, Default)]
 pub struct OperationRelay {
@@ -290,12 +304,37 @@ impl OperationRelay {
         Ok(*observation)
     }
 
+    /// The settled operation's result, or a stopped one's recorded detail.
+    ///
+    /// The worker records a stop's detail before its terminal receipt, so the
+    /// detail read can only be early: answered as not terminal yet, or for an
+    /// older revision than the one observed. Those two answers are read again,
+    /// observing afresh each time, until the detail arrives or the patience
+    /// runs out; every other answer is final at once.
     fn result(
         &mut self,
         held: &Held,
         operation_id: &str,
         deadline: Instant,
     ) -> Outcome<Map<String, Value>> {
+        let patience = deadline.min(Instant::now() + DETAIL_PATIENCE);
+        let mut pause = DETAIL_FIRST_PAUSE;
+        loop {
+            match self.result_once(held, operation_id, deadline)? {
+                Read::Done(result) => return Ok(result),
+                Read::Arriving => {
+                    let left = patience.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
+                        return Err(Failure::code("no_result"));
+                    }
+                    std::thread::sleep(pause.min(left));
+                    pause = (pause * 2).min(DETAIL_LONGEST_PAUSE);
+                }
+            }
+        }
+    }
+
+    fn result_once(&mut self, held: &Held, operation_id: &str, deadline: Instant) -> Outcome<Read> {
         let projection = self.observe(held, operation_id, 0, deadline)?.projection;
         let contract = &projection.contract;
         // A refusal its definition declares carries a detail document, read the same way as a result.
@@ -317,6 +356,9 @@ impl OperationRelay {
         };
         let document = read_result_document(held, &result_request(&projection, &schema), deadline)?;
         if text(&document, "outcome") == Some("refused") && schema == error_detail_schema() {
+            if text(&document, "code").is_some_and(|code| DETAIL_STILL_ARRIVING.contains(&code)) {
+                return Ok(Read::Arriving);
+            }
             return Err(Failure::code("no_result"));
         }
         if document.get("result_schema") != Some(&schema)
@@ -324,12 +366,12 @@ impl OperationRelay {
         {
             return Err(Failure::code("unavailable"));
         }
-        Ok(members(json!({
+        Ok(Read::Done(members(json!({
             "kind": "operation_result",
             "operation_id": operation_id,
             "definition_id": projection.definition_id,
             "document": Value::Object(document),
-        })))
+        }))))
     }
 
     fn review(
