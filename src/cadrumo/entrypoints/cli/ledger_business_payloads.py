@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import AfterValidator, NonNegativeInt, field_validator
 
+from ...application.ledger.evidence_draft import UnreadConfirmField
 from ...application.ledger.evidence_followup_contracts import EvidenceReviewReasonWordsWire
 from ...application.ledger.invoice_draft_payloads import (
     EvidenceDraftDiscrepancyPayload,
@@ -657,6 +658,9 @@ class EvidenceReviewRowPayload(OutputSchema):
     # channel carrying the operator's instruction about it is still `notices`.
     advisory_count: int = 0
     advisories: list[str] = []
+    # The fields a confirm needs that the reading left empty; a row naming none and
+    # carrying no blocker is the only one ready to confirm.
+    unread_fields: list[UnreadConfirmField] = []
 
 
 class EvidenceReviewListResult(OutputSchema):

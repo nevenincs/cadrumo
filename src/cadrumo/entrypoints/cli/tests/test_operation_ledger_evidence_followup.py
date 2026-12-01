@@ -296,6 +296,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
         reason_words_language=language,
         advisory_count=1,
         advisories=(ReviewAdvisoryKind.PARTY_ATTRIBUTION,),
+        unread_fields=("currency", "supplier_name"),
     )
     projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, filters=("blocking_only",), rows=(row,))
     submitted: list[BaseModel] = []
@@ -318,6 +319,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
     assert result.rows[0].reason_words == list(words)
     assert result.rows[0].reason_words_language == language.value
     assert result.rows[0].advisories == [ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
+    assert result.rows[0].unread_fields == ["currency", "supplier_name"]
 
 
 def _review_row_wire(**changes: object) -> dict[str, object]:
