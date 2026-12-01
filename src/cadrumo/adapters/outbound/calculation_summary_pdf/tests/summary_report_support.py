@@ -42,7 +42,7 @@ from .....application.modelo.calculation_report_document import (
     serialize_calculation_report,
 )
 from .....application.modelo.profile_signing_key import ProfileSigningKeypair
-from .....application.modelo.value_presentation import VALUE_ABSENT_LOCALE_KEY, format_casilla_value
+from .....application.modelo.value_presentation import format_casilla_value
 from .....core.calculation_report_format import CalculationReportDocumentFormat
 from .....core.external_constants import OutputLanguage
 from .....core.period import Period
@@ -113,7 +113,7 @@ def _row(
     if state is CalculationReportValueState.NOT_APPLICABLE:
         value_text = report_catalogue_text(VALUE_NOT_APPLICABLE_LOCALE_KEY, language)
     elif value is None:
-        value_text = report_catalogue_text(VALUE_ABSENT_LOCALE_KEY, language)
+        value_text = ""
     else:
         data_type = "boolean" if isinstance(value, bool) else "integer" if isinstance(value, int) else "money"
         value_text = format_casilla_value(value, data_type=data_type, language=language)

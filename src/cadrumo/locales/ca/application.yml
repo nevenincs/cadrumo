@@ -2689,8 +2689,8 @@ application:
         de programari.
       identity_reviewed: 'Identitat de programari revisada: el fitxer de presentació
         d''aquest model porta una identitat de programari registrada.'
-      legend: 'Valors: una xifra, inclòs un zero, és un valor calculat; «sense dada»
-        indica que aquest càlcul no va registrar cap valor per a la casella; «n/a
+      legend: 'Valors: una xifra, inclòs un zero, és un valor calculat; una casella
+        en blanc indica que aquest càlcul no va registrar cap valor per a ella; «n/a
         · no aplicable» indica que les regles oficials mostren que la casella no s''aplica
         a aquest període.'
       notice_title: 'Càlcul local: no és un justificant de l''AEAT'

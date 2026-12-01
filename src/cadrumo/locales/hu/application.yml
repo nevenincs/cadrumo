@@ -2654,10 +2654,10 @@ application:
       identity_none: A nyomtatvány rekordterve nem tartalmaz helyet szoftverazonosítónak.
       identity_reviewed: 'Ellenőrzött szoftverazonosító: a nyomtatvány benyújtási
         fájlja regisztrált szoftverazonosítót tartalmaz.'
-      legend: 'Értékek: a szám (a nullát is beleértve) számított érték; a „nincs adat”
-        azt jelenti, hogy ez a számítás nem rögzített értéket a rovathoz; az „n/a
-        · nem alkalmazandó” azt jelenti, hogy a hivatalos szabályok szerint a rovat
-        erre az időszakra nem vonatkozik.'
+      legend: 'Értékek: a szám (a nullát is beleértve) számított érték; az üres rovat
+        azt jelenti, hogy ez a számítás nem rögzített hozzá értéket; az „n/a · nem
+        alkalmazandó” azt jelenti, hogy a hivatalos szabályok szerint a rovat erre
+        az időszakra nem vonatkozik.'
       notice_title: 'Helyi számítás: nem AEAT-bizonylat'
       origin_computed: Számított
       origin_fixed_by_design: A hivatalos nyomtatvány rögzíti

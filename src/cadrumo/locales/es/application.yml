@@ -2694,8 +2694,8 @@ application:
         software.
       identity_reviewed: 'Identidad de software revisada: el fichero de presentación
         de este modelo lleva una identidad de software registrada.'
-      legend: 'Valores: una cifra, incluido un cero, es un valor calculado; «sin dato»
-        indica que este cálculo no registró valor para la casilla; «n/a · no aplicable»
+      legend: 'Valores: una cifra, incluido un cero, es un valor calculado; una casilla
+        en blanco indica que este cálculo no registró valor para ella; «n/a · no aplicable»
         indica que las reglas oficiales muestran que la casilla no aplica a este periodo.'
       notice_title: 'Cálculo local: no es un justificante de la AEAT'
       origin_computed: Calculado

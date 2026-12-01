@@ -52,7 +52,8 @@ See Also:
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
@@ -93,7 +94,7 @@ from .disagreement_words import disagreement_value_text, sources_words, value_wo
 from .edit_value_grammar import ratio_unit
 from .refusal_door_verdicts import registry_defect_verdict
 from .settlement_casilla import DECLARATION_RESULT_SEMANTIC_ROLES, SETTLEMENT_SEMANTIC_ROLES
-from .value_presentation import VALUE_ABSENT_LOCALE_KEY, format_casilla_value
+from .value_presentation import format_casilla_value
 from .work_review import ModeloWorkReviewCasilla
 
 if TYPE_CHECKING:
@@ -287,8 +288,9 @@ class ModeloCalculationReportRow(BaseModel):
     #: The label the workbench serves for the box, in the report's language.
     label: str
     #: The row's value as a person reads it: a figure with the language's marks
-    #: and unit, or the words for an absent or not-applicable value.
-    value_text: str = Field(min_length=1)
+    #: and unit, the words for a not-applicable value, or empty when the
+    #: calculation holds none, as every export leaves a missing cell.
+    value_text: str
     #: The official design fixes this box's value, as a printed tipo; ``value``
     #: is then the design's figure, not the engine's.
     fixed_by_design: bool = False
@@ -608,11 +610,13 @@ def _value_text(
     if state is CalculationReportValueState.NOT_APPLICABLE:
         return report_catalogue_text(VALUE_NOT_APPLICABLE_LOCALE_KEY, language)
     if state is CalculationReportValueState.ABSENT or value is None:
-        return report_catalogue_text(VALUE_ABSENT_LOCALE_KEY, language)
+        return ""
     return casilla_value_words(value, row, language=language)
 
 
-def casilla_value_words(value: ModeloScalar, row: ModeloWorkReviewCasilla, *, language: OutputLanguage) -> str:
+def casilla_value_words(
+    value: Decimal | int | str | bool | date, row: ModeloWorkReviewCasilla, *, language: OutputLanguage
+) -> str:
     """A box's figure as every export writes it: money as money, and a rate with its unit, such as ``4 %``."""
     maximum = None if row.constraints is None else row.constraints.max_value
     return format_casilla_value(

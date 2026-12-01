@@ -2568,8 +2568,8 @@ application:
       identity_none: This modelo's record design reserves no software identity.
       identity_reviewed: 'Reviewed software identity: the filing file for this modelo
         carries a registered software identity.'
-      legend: 'Values: a figure, zero included, is a calculated value; “no data” means
-        this calculation recorded no value for the box; “n/a · not applicable” means
+      legend: 'Values: a figure, zero included, is a calculated value; a blank box
+        means this calculation recorded no value for it; “n/a · not applicable” means
         the official rules show the box does not apply to this period.'
       notice_title: 'Local calculation: not an AEAT receipt'
       origin_computed: Calculated
