@@ -85,7 +85,18 @@ DEPENDENCY_INPUTS = {
     # identical before and after for both x86_64- and aarch64-unknown-linux-gnu: no package,
     # feature or native provider enters the distributed Linux graph. Source/feature evidence
     # only, as above; Linux artifact and minimum-host proof remain separate.
-    "native/desktop/src-tauri/Cargo.lock": "af3ee99249af90a202106ec481979c3a92b8a505f519b67960b26c3866dc904b",
+    # The lock later took four patch releases into the Linux graph: url 2.5.8 -> 2.5.9,
+    # form_urlencoded 1.2.2 -> 1.2.3, cookie 0.18.2 -> 0.18.3 and rustix 1.1.5 -> 1.1.6.
+    # windows-sys 0.61.2 gave way to 0.52.0/0.60.2 (with windows-targets) and
+    # cssparser-macros moved from syn 3.0.9 to 2.0.119; in the Linux trees these sit only
+    # under build-dependencies or the tauri-macros proc-macro, so they compile for the build
+    # host, not the target. Locked offline `cargo tree --target <triple> -e
+    # normal,build,features` for x86_64- and aarch64-unknown-linux-gnu, run on the 65f879803a
+    # tree and on the refreshed tree, gives 1189 target-side entries each, identical apart
+    # from those version numbers: no package, feature or native provider enters, and the
+    # GTK/GLib/GIO/WebKit2GTK/soup sys-crates are unchanged. Source/feature evidence only;
+    # Linux artifact and minimum-host proof remain separate.
+    "native/desktop/src-tauri/Cargo.lock": "4d8db67687e5ec85d2c3f67b88e7c1aa6df875cc8a3bd3c87f8c8e152e331985",
     "native/desktop/src-tauri/Cargo.toml": "e5fd5ff6c7407545cb41f353adc6cff231af43423309f18f7dab713a8cfe85ce",
     # The application manifest later gained only a [[test]] target (service_diagnostics,
     # required-features diagnostics-test-support, an existing feature): no dependency,
