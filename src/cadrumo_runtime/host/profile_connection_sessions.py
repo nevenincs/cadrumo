@@ -280,6 +280,8 @@ class ProfileConnectionSessionMixin:
             )
         # The kept profile's fresh session stays through its receipt; the sign-outs above left keys no record names.
         self.prune_credentials()
+        if signed_out:
+            self.lifecycle_changed()
         return tuple(signed_out)
 
     def admit_human_login(
@@ -457,6 +459,8 @@ class ProfileConnectionSessionMixin:
             # A profile that never published automation control has issued no key; any other failure is unknown.
             automation_access_remains = False if error.reason is AutomationCustodyCode.MISSING else None
         self._retired(retired)
+        # The next lifecycle pass ends the signed-out worker once nothing holds it.
+        self.lifecycle_changed()
         return HumanSignedOut(
             request_id=request.request_id,
             runtime_boot_id=self.boot,

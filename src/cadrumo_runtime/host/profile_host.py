@@ -199,6 +199,10 @@ class RuntimeProfileHost:
         Approval proof of the lost worker is fenced: work in flight at the
         loss never resumes under the replacement.
         """
+        return self._succeed_owner()
+
+    def _succeed_owner(self) -> ProfileWorkerSessionOwner:
+        """Keep the current owner until it settles and publish an empty successor; the caller holds the guard."""
         self._lost_owners.append(self._owner)
         self._owner = self._new_owner()
         lost_approvals, self.approvals = (
@@ -207,6 +211,50 @@ class RuntimeProfileHost:
         )
         lost_approvals.close()
         return self._owner
+
+    def retire_unheld_worker(self, *, deadline: float) -> bool | None:
+        """End the worker of a profile that was signed in and now holds no access, so no key outlives sign-out.
+
+        Sign-out, expiry and every other retirement end leases, not the
+        worker: it kept its process, its KDF child and whatever it held. Once
+        an incarnation a person signed in to holds no lease, is admitting none and
+        reports no operation in flight, it is drained and contained, and an
+        empty successor owner takes its place; the next sign-in starts a fresh
+        worker. A worker still running an operation is left to settle it, so
+        no outcome is cut short. ``True`` means the worker was retired,
+        ``False`` that there is nothing to retire, and ``None`` that it must
+        be looked at again: an operation is in flight, its activity is
+        unknown, or the guard was held.
+        """
+        owner = self._owner
+        if not owner.signed_in or not self.authority.holds_no_access():
+            return False
+        # Probe without the guard: worker callbacks may need it to finish their operation.
+        in_flight = owner.in_flight_operation_count(deadline=min(deadline, time.monotonic() + 2))
+        if in_flight != 0:
+            return None
+        if not self.guard.acquire(blocking=False):
+            return None
+        try:
+            # A lease or admission between the probe and the guard keeps the worker.
+            if owner is not self._owner or owner.lost or not self.authority.holds_no_access():
+                return None
+            worker = owner.begin_drain()
+            self.authority.owner = self._succeed_owner()
+        finally:
+            self.guard.release()
+        if worker is not None:
+            with suppress(RefusalError, AutomationCustodyError, ProfileAccessRefusedError):
+                worker.drain(deadline=deadline)
+        # Containment that cannot be proved now stays owned: the lifecycle pass settles kept owners later.
+        if owner.wait_construction(deadline=deadline):
+            try:
+                owner.settle(deadline=deadline)
+            except ExceptionGroup:
+                return True
+            with self.guard:
+                self._lost_owners.remove(owner)
+        return True
 
     def settle_lost_owners(self, *, deadline: float) -> None:
         """Prove containment of lost worker incarnations; one that cannot settle yet is kept for a later pass."""

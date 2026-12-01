@@ -72,6 +72,7 @@ class ProfileWorkerSessionOwner:
         self._lost = False
         self._worker_lost = False
         self._drained = False
+        self._signed_in = False
         self._authorization = authorization
         self._worker_script = worker_script
         self._wall_clock = wall_clock
@@ -135,6 +136,11 @@ class ProfileWorkerSessionOwner:
     def lost(self) -> bool:
         """Whether this worker incarnation has irreversibly lost its authority."""
         return self._lost
+
+    @property
+    def signed_in(self) -> bool:
+        """Whether a person's sign-in bound this incarnation's worker, so it is no longer a key-free preparation."""
+        return self._signed_in
 
     @property
     def worker_lost(self) -> bool:
@@ -445,6 +451,7 @@ class ProfileWorkerSessionOwner:
             ):
                 raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE)
         bound = worker.bind_human(session, persist_receipt=self._persist_human_receipt)
+        self._signed_in = True
         self._human_receipts[session.session_id] = bound.receipt
         if bound.receipt_pending:
             self._pending_human_receipts[session.session_id] = worker
