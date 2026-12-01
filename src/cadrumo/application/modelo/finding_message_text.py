@@ -37,6 +37,8 @@ from .value_presentation import format_casilla_value
 NO_PERIODS_FACT: Final = "none"
 PERIOD_LIST_SEPARATOR: Final = "|"
 BOX_LIST_SEPARATOR: Final = ","
+#: How a finding stored before each stated carry had its own finding joined the bindings it stated.
+BINDING_LIST_SEPARATOR: Final = "|"
 PROFILE_FIELD_SEPARATOR: Final = ","
 
 
@@ -237,6 +239,14 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
 )
 """The one kind of every fact a finding producer supplies, which decides how it is written."""
 
+_EARLIER_FACT_NAMES: Final[Mapping[str, str]] = MappingProxyType({"stated_binding": "binding_id"})
+"""A fact a sentence names, keyed to the fact that carried the same value in findings stored before it existed.
+
+A verification report keeps the facts its run produced, so a sentence whose
+fact was added later reads that fact from the earlier one rather than show its
+placeholder.
+"""
+
 _PERIOD_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "1T": "application.modelo.finding_fact.period.quarter_1",
@@ -330,7 +340,16 @@ def _box(value: FindingFactValue, box_words: Mapping[str, str], language: Output
 def _binding(
     value: FindingFactValue, box_words: Mapping[str, str], modelo: str | None, language: OutputLanguage
 ) -> str:
-    """The box the form fills from a binding, else the label the binding declares, never its identifier."""
+    """The box the form fills from a binding, else the label the binding declares, never its identifier.
+
+    Several bindings joined by ``|`` are each written so, in turn.
+    """
+    if BINDING_LIST_SEPARATOR in str(value):
+        return ", ".join(
+            dict.fromkeys(
+                _binding(token, box_words, modelo, language) for token in str(value).split(BINDING_LIST_SEPARATOR)
+            )
+        )
     text = str(value)
     words = box_words.get(text)
     if words is not None and words:
@@ -466,8 +485,12 @@ def finding_message_text(
     own_box = None if finding.casilla_id is None else words.get(finding.casilla_id)
     target_modelo = finding.message_facts.get("target_modelo")
     modelo = None if target_modelo is None else str(target_modelo)
+    stated = dict(finding.message_facts)
+    for name, earlier in _EARLIER_FACT_NAMES.items():
+        if name not in stated and earlier in stated:
+            stated[name] = stated[earlier]
     facts: dict[str, str] = {}
-    for name, value in finding.message_facts.items():
+    for name, value in stated.items():
         text = fact_text(
             FINDING_FACT_KINDS.get(name, FindingFactKind.TECHNICAL),
             value,
@@ -485,6 +508,7 @@ def finding_message_text(
 
 __all__ = [
     "BELOW_FILING_GRADE_NOTICE_LOCALE_KEY",
+    "BINDING_LIST_SEPARATOR",
     "BOX_LIST_SEPARATOR",
     "FINDING_FACT_KINDS",
     "NO_PERIODS_FACT",

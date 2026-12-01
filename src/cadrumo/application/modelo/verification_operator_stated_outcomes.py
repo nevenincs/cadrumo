@@ -48,11 +48,6 @@ _CUOTA_LIQUIDA_MINIMA_MESSAGE_KEY: Final = (
 )
 _TIPO_02_CUOTA_TIE_MESSAGE_KEY: Final = "application.modelo.projection_words.casilla_reason.m303_tipo_02_cuota_tie"
 _OTHER_REASON_MESSAGE_KEY: Final = "application.modelo.projection_words.casilla_reason.other"
-_MESSAGE_KEY_BY_REASON: Final = {
-    RegistryUnresolvedOutcomeReason.M200_EXTINCION_ENTIDAD_UNSUPPORTED: _EXTINCION_ENTIDAD_MESSAGE_KEY,
-    RegistryUnresolvedOutcomeReason.M200_CUOTA_LIQUIDA_MINIMA_UNSTATED: _CUOTA_LIQUIDA_MINIMA_MESSAGE_KEY,
-    RegistryUnresolvedOutcomeReason.M303_TIPO_02_CUOTA_TIE: _TIPO_02_CUOTA_TIE_MESSAGE_KEY,
-}
 
 
 def _operator_box(outcome: RegistryCalculationUnresolvedOutcome) -> CasillaId | None:
@@ -109,7 +104,15 @@ def append_operator_stated_outcome_findings(
             kind=ModeloVerificationFindingKind.BLOCKING_RULE,
             severity=ModeloVerificationFindingSeverity.BLOCKING,
             casilla_id=box,
-            message_locale_key=_MESSAGE_KEY_BY_REASON.get(outcome.reason, _OTHER_REASON_MESSAGE_KEY),
+            message_locale_key=(
+                _EXTINCION_ENTIDAD_MESSAGE_KEY
+                if outcome.reason is RegistryUnresolvedOutcomeReason.M200_EXTINCION_ENTIDAD_UNSUPPORTED
+                else _CUOTA_LIQUIDA_MINIMA_MESSAGE_KEY
+                if outcome.reason is RegistryUnresolvedOutcomeReason.M200_CUOTA_LIQUIDA_MINIMA_UNSTATED
+                else _TIPO_02_CUOTA_TIE_MESSAGE_KEY
+                if outcome.reason is RegistryUnresolvedOutcomeReason.M303_TIPO_02_CUOTA_TIE
+                else _OTHER_REASON_MESSAGE_KEY
+            ),
             message_facts={"reason": outcome.reason.value, "casilla_id": box, "open_casilla_id": outcome.casilla_id},
             legal_refs=outcome.legal_refs,
             source_refs=outcome.source_refs,
