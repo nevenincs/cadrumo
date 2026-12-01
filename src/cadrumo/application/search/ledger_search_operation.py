@@ -31,6 +31,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
 from ...core.external_constants import OutputLanguage
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...core.parsing.codes import IsoCurrencyCodeText
 from ...core.period import Period, PeriodError, PeriodKind
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction
@@ -120,7 +121,7 @@ class LedgerSearchHitV1(BaseModel):
     day: date | None = None
     #: The amount as stored, without a sign: direction is a fact of its own.
     amount: str | None = None
-    currency: str | None = None
+    currency: IsoCurrencyCodeText | None = None
     #: The quarter holding ``day``, which the Ledger shows the record in.
     period: PublicPeriod | None = None
 
@@ -148,7 +149,7 @@ class _Shown:
     detail: str | None
     day: date | None
     amount: str | None
-    currency: str | None
+    currency: IsoCurrencyCodeText | None
 
 
 @dataclass(frozen=True, slots=True)

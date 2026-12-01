@@ -36,6 +36,7 @@ from ...core.iva_deduction_fact import IvaDeductionFactKind
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.codes import (
     IsoCurrencyCode,
+    IsoCurrencyCodeText,
     normalise_iso_3166_alpha2_jurisdiction,
     normalise_iso_4217_currency,
 )
@@ -750,7 +751,7 @@ class LedgerImportPreviewRow(BaseModel):
     booked_date: date
     value_date: date | None = None
     amount: str
-    currency: str = Field(min_length=3, max_length=3)
+    currency: IsoCurrencyCodeText
     direction: TransactionDirection
     description: str = Field(min_length=1)
     counterparty: str | None = None
