@@ -2746,6 +2746,8 @@ desktop:
       in_review: In review
       iva_by_rate: IVA by rate
       keep: Keep it
+      known_party_name_use: Use “{name}” as the name
+      known_party_names: 'Your catalogue already has this tax ID as:'
       left_out: 'Left out, not a document: {count}'
       link_offer: Link it to its movement?
       link_offer_note: '{description} · {date} · {amount} settles it.'

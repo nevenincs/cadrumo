@@ -103,6 +103,7 @@ import { OffHostDialog } from "./OffHostDialog";
 import { useLedgerRead } from "./useLedgerRead";
 import { ConfirmedReading } from "./ConfirmedReading";
 import { DuplicateNotice } from "./DuplicateNotice";
+import { KnownPartyNames } from "./KnownPartyNames";
 import { Provenance, type Question } from "./ReadingProvenance";
 import { ReadingTable, shownReadingValue } from "./ReadingTable";
 import { ReviewColumns } from "./ReviewColumns";
@@ -834,6 +835,19 @@ export function DraftReview({
                     <FieldError id={`${countryId}-${row.field}-error`}>
                       {problemText(t, { kind: "grammar", refusal: refused })}
                     </FieldError>
+                  )}
+                  {row.field === "counterparty_name" && (
+                    <KnownPartyNames
+                      known={view?.known_party_names}
+                      readField={facts.readField}
+                      shown={facts.typed ?? facts.read ?? ""}
+                      onUse={(name) =>
+                        setCorrections((held) => ({
+                          ...held,
+                          counterparty_name: name,
+                        }))
+                      }
+                    />
                   )}
                 </td>
               </tr>

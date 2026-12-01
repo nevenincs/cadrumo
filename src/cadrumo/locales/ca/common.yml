@@ -2811,6 +2811,8 @@ desktop:
       in_review: En revisió
       iva_by_rate: IVA per tipus
       keep: Conserva'l
+      known_party_name_use: Fes servir «{name}» com a nom
+      known_party_names: 'El teu catàleg ja té aquest NIF com a:'
       left_out: 'Omesos per no ser documents: {count}'
       link_offer: La vincules al seu moviment?
       link_offer_note: '{description} · {date} · {amount} la liquida.'

@@ -2811,6 +2811,8 @@ desktop:
       in_review: En revisión
       iva_by_rate: IVA por tipo
       keep: Conservarlo
+      known_party_name_use: Usa «{name}» como nombre
+      known_party_names: 'Tu catálogo ya tiene este NIF como:'
       left_out: 'Omitidos por no ser documentos: {count}'
       link_offer: ¿Vincularla a su movimiento?
       link_offer_note: '{description} · {date} · {amount} la liquida.'

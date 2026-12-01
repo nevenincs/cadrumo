@@ -23,6 +23,7 @@ from ..core.config import Settings
 from ..core.identity.bucket import canonical_bucket_id
 from ..domain.attachments.protocols import AttachmentStoreProtocol
 from ..domain.evidence_consent.record import EvidenceConsentRecordKind
+from ..domain.invoices.catalogue import InvoiceCatalogue
 from ..domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from .adapter_composition_ports import build_attachment_store
 from .adapter_composition_work_ports import build_ledger_evidence_ports, transaction_catalogue_repository
@@ -86,6 +87,12 @@ def _evidence_records(bucket_id: str, /) -> tuple[PurchaseInvoiceEvidence, ...]:
     )
 
 
+def _invoice_catalogue(bucket_id: str, /) -> InvoiceCatalogue:
+    from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+
+    return InvoiceCatalogueRepository(bucket_id=_require_profile(bucket_id)).load()
+
+
 def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> LedgerEvidenceFollowupOperationPorts:
     """Provide guarded factories; construction opens no profile stores."""
     return LedgerEvidenceFollowupOperationPorts(
@@ -97,6 +104,7 @@ def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> Led
         off_host_read_askable=_off_host_read_askable(settings),
         ledger_transactions_factory=_ledger_transactions,
         evidence_records_factory=_evidence_records,
+        invoice_catalogue_factory=_invoice_catalogue,
     )
 
 

@@ -2791,6 +2791,8 @@ desktop:
       in_review: Ellenőrzés alatt
       iva_by_rate: Áfa kulcsonként
       keep: Megtartás
+      known_party_name_use: 'Használd névként: „{name}”'
+      known_party_names: 'A katalógusodban ez az adószám már így szerepel:'
       left_out: 'Kihagyva, nem dokumentum: {count}'
       link_offer: Összekapcsolod a tételével?
       link_offer_note: '{description} · {date} · {amount} kiegyenlíti.'

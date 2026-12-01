@@ -75,6 +75,7 @@ from .evidence_review_advisories import (
     PartyAttributionAdvisoryProjection,
     PartyAttributionWarningProjection,
 )
+from .evidence_review_known_parties import known_party_names
 from .evidence_review_summaries import LedgerEvidenceReviewSummaryProjection
 from .extraction_draft_repository import bind_extraction_draft_repository_factory
 from .extraction_draft_store import ExtractionDraftDocument, StoredExtractionDraft, load_extraction_drafts
@@ -551,7 +552,8 @@ def _read_review_view(
     )
     if result.evidence_reference != payload.evidence_reference:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    return result
+    known = known_party_names(ports.invoice_catalogue_factory(bucket_id), draft)
+    return result if known is None else result.model_copy(update={"known_party_names": known})
 
 
 class LedgerEvidenceConsentListExecutor:

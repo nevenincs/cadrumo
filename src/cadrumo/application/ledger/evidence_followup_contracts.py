@@ -24,6 +24,8 @@ from ...core.hex import Hex16Str
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import validate_utc_aware
 from ...domain.attachments.protocols import AttachmentStoreProtocol
+from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.party_limits import INVOICE_COUNTERPARTY_NAME_MAX_LENGTH
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..operations.error_detail import MAX_OPERATION_ERROR_WORDS_LENGTH
@@ -124,6 +126,14 @@ class EvidenceRecordsFactory(Protocol):
         ...
 
 
+class InvoiceCatalogueFactory(Protocol):
+    """Read the invoice catalogue of one active profile, for the parties it already names."""
+
+    def __call__(self, bucket_id: str, /) -> InvoiceCatalogue:
+        """Return the invoice catalogue kept for ``bucket_id``."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class LedgerEvidenceFollowupOperationPorts:
     """Explicit capabilities needed by the evidence follow-up reads."""
@@ -136,6 +146,7 @@ class LedgerEvidenceFollowupOperationPorts:
     off_host_read_askable: OffHostReadAskable
     ledger_transactions_factory: LedgerTransactionsFactory
     evidence_records_factory: EvidenceRecordsFactory
+    invoice_catalogue_factory: InvoiceCatalogueFactory
 
 
 class LedgerEvidenceAttachmentQueueRequest(BaseModel):
@@ -453,6 +464,31 @@ class EvidenceReviewNifIvaPrefixCountryProjection(BaseModel):
         return self
 
 
+_KnownPartyName = Annotated[str, Field(min_length=1, max_length=INVOICE_COUNTERPARTY_NAME_MAX_LENGTH)]
+_KnownPartyNames = Annotated[tuple[_KnownPartyName, ...], Field(max_length=4)]
+
+
+class EvidenceReviewKnownPartyNamesProjection(BaseModel):
+    """The names the invoice catalogue already holds for each party's read identifier.
+
+    A proposal for the person to accept as the party's name in review, newest
+    invoice first. It is never written to the draft: the reading's own name
+    stays what the document printed, and a name the person accepts is a
+    correction they confirm like any other. A side is empty when the catalogue
+    holds no invoice with that party's identifier.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    supplier: _KnownPartyNames = ()
+    customer: _KnownPartyNames = ()
+
+    @model_validator(mode="after")
+    def _names_something(self) -> EvidenceReviewKnownPartyNamesProjection:
+        if not self.supplier and not self.customer:
+            raise ValueError("a known-party proposal names at least one party")
+        return self
+
+
 _UnreadFieldRows = Annotated[tuple[UnreadConfirmField, ...], Field(max_length=16)]
 
 
@@ -501,6 +537,9 @@ class LedgerEvidenceReviewViewProjection(BaseModel):
     gestor mode is off and the profile is eligible. It never stands for the
     acknowledgement, which each read asks for again, and it is ``False`` unless
     the backend found every bar open.
+
+    ``known_party_names`` proposes the names the invoice catalogue holds for a
+    party whose identifier the reading read; it is a suggestion to review.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -517,6 +556,7 @@ class LedgerEvidenceReviewViewProjection(BaseModel):
     counterparty_nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | None = None
     off_host_read_offered: bool = False
     unread_fields: EvidenceReviewUnreadFieldsProjection = EvidenceReviewUnreadFieldsProjection()
+    known_party_names: EvidenceReviewKnownPartyNamesProjection | None = None
 
     @field_validator("drafted_at")
     @classmethod
@@ -632,10 +672,12 @@ __all__ = [
     "EvidenceConsentEntriesFactory",
     "EvidenceRecordsFactory",
     "EvidenceReviewDirectionProjection",
+    "EvidenceReviewKnownPartyNamesProjection",
     "EvidenceReviewNifIvaPrefixCountryProjection",
     "EvidenceReviewQueueRowProjection",
     "EvidenceReviewReasonWordsWire",
     "EvidenceReviewUnreadFieldsProjection",
+    "InvoiceCatalogueFactory",
     "LedgerEvidenceAttachmentQueueExecutionResult",
     "LedgerEvidenceAttachmentQueueProjection",
     "LedgerEvidenceAttachmentQueueRequest",

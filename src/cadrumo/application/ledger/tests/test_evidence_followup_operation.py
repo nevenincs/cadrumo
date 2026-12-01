@@ -31,6 +31,7 @@ from ....application.ledger.evidence_followup_contracts import (
     EvidenceConsentEntriesFactory,
     EvidenceRecordsFactory,
     EvidenceReviewQueueRowProjection,
+    InvoiceCatalogueFactory,
     LedgerEvidenceAttachmentQueueExecutionResult,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
@@ -250,6 +251,7 @@ def _unopened_ports() -> LedgerEvidenceFollowupOperationPorts:
         off_host_read_askable=_unused_off_host_read_askable,
         ledger_transactions_factory=cast(LedgerTransactionsFactory, _unused_attachment_store),
         evidence_records_factory=cast(EvidenceRecordsFactory, _unused_attachment_store),
+        invoice_catalogue_factory=cast(InvoiceCatalogueFactory, _unused_attachment_store),
     )
 
 

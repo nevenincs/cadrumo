@@ -60,6 +60,7 @@ import {
 import { InvoiceRequestInvalid, InvoiceStopped } from "./ledgerInvoiceFixture";
 import { probedDocument } from "./ledgerFileFixture";
 import { unreadBySide, unreadFields } from "./ledgerEvidenceUnread";
+import { knownPartyNames } from "./ledgerEvidenceKnownParties";
 import { attachDocument, heldReferences } from "./ledgerEvidenceHeld";
 import { fixtureDay, fixtureInstant } from "@/dev/fixtureDates";
 
@@ -895,6 +896,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       counterparty_nif_iva_prefix_country: null,
       off_host_read_offered: offHostOpen,
       unread_fields: unreadBySide(current(reading!), reading!.fallback),
+      known_party_names: knownPartyNames(current(reading!), ledger.invoices),
     };
   }
 
