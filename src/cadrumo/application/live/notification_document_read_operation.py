@@ -36,7 +36,8 @@ from .live_operation_execution import (
     require_live_executor_identity,
 )
 from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
-from .notification_documents import NotificationDocumentRecord, NotificationDocumentService, NotificationParseRefusal
+from .notification_documents import NotificationDocumentRecord, NotificationDocumentService
+from .notification_ports import NotificationParseRefusal
 
 NOTIFICATION_DOCUMENT_VIEW_DEFINITION_ID = "live.notifications.document.view"
 NOTIFICATION_DOCUMENT_HISTORY_DEFINITION_ID = "live.notifications.document.history"

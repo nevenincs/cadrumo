@@ -1348,11 +1348,20 @@ desktop:
           reduccion_conformidad: Reducción por conformidad
           reduccion_pronto_pago: Reducción por pronto pago
           referencia: Referencia
+          refusal:
+            document_unreadable: El PDF no se puede abrir o no contiene texto que
+              leer.
+            figures_ambiguous: Una misma etiqueta aparece con cifras distintas.
+            figures_inconsistent: Las cifras impresas no cuadran entre sí.
+            figures_malformed: Una cifra impresa no tiene forma de importe ni de porcentaje.
+            figures_missing: Falta en el documento una de las cifras necesarias.
+            not_recorded: El motivo no se guardó cuando se trajo el documento.
+            reduction_rules_unavailable: No se han podido consultar las reducciones
+              de la sanción para esta fecha.
           sancion_resultante: Sanción resultante
           title: Documento de la notificación
           unavailable: No se ha podido leer el documento guardado. Inténtalo de nuevo.
           unparsed: Cadrumo guarda el documento, pero no ha podido leer sus cifras.
-          unparsed_reason: 'Motivo: {reason}'
         empty: Sin notificaciones.
         group:
           read: Leídas ({count})

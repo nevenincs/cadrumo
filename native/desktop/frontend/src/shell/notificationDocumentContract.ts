@@ -36,9 +36,25 @@ export type NotificationDocumentViewPublicResultV1 = {
   fetched_at: string;
   sancion_parsed: boolean;
   sancion: NotificationDocumentSancionPublicV1 | null;
-  parse_refusal: string | null;
+  parse_refusal: NotificationParseRefusal | null;
   mode: "read";
 };
+
+/**
+ * Why a fetched notification document yielded no reading, as a closed code.
+ *
+ * The code names the failing step and never the document's own text, so a
+ * record, a result or a log line that carries it repeats nothing the document
+ * printed. Words for a person are served per code by the surface.
+ */
+export type NotificationParseRefusal =
+  | "document_unreadable"
+  | "figures_missing"
+  | "figures_malformed"
+  | "figures_ambiguous"
+  | "figures_inconsistent"
+  | "reduction_rules_unavailable"
+  | "not_recorded";
 
 /** Each notification document definition's registered result, as the runtime's contract
  * names it; the host passes it on unchanged. */

@@ -33,6 +33,7 @@ from ...application.live.notification_document_read_operation import (
     NotificationDocumentSancionPublicV1,
     NotificationDocumentViewPublicResultV1,
 )
+from ...application.live.notification_ports import NotificationParseRefusal
 from ...application.operator_output.text_transport import notice_lines
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
@@ -246,7 +247,7 @@ class _NotificationDocumentPayloadFields(TypedDict):
     fetched_at: datetime
     sancion_parsed: bool
     sancion: SancionReadingPayload | None
-    parse_refusal: str | None
+    parse_refusal: NotificationParseRefusal | None
     mode: Literal["read"]
 
 
@@ -350,7 +351,7 @@ def _unparsed_document_notice(result: NotificationDocumentPayload) -> Notice | N
         message=tr(
             "cli.app.live.notifications.document.unparsed_notice",
         ),
-        context={"certificado_id": str(result.certificado_id), "parse_refusal": result.parse_refusal},
+        context={"certificado_id": str(result.certificado_id), "parse_refusal": result.parse_refusal.value},
     )
 
 

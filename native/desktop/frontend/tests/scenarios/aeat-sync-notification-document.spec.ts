@@ -113,8 +113,10 @@ test("a document not yet held is brought on the person's word, then shows the re
   await expect(shown).toContainText(
     label("desktop.aeat_sync.results.notifications.document.unparsed"),
   );
-  await expect(shown.locator(".notification-document-refusal")).toContainText(
-    "SancionParseError",
+  await expect(shown.locator(".notification-document-refusal")).toHaveText(
+    label(
+      "desktop.aeat_sync.results.notifications.document.refusal.figures_missing",
+    ),
   );
   expect(await calls(target, "aeatSyncResults.captureDocument")).toEqual([
     "aeatSyncResults.captureDocument DEMO0100",

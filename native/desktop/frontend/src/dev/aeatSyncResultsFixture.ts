@@ -242,8 +242,7 @@ function storedDocument(
         ...base,
         sancion_parsed: false,
         sancion: null,
-        parse_refusal:
-          "SancionParseError: AEAT sanción document could not be read completely; refusing to return a partial record.",
+        parse_refusal: "figures_missing",
       };
 }
 

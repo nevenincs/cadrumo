@@ -25,6 +25,7 @@ from ....application.live.notification_document_read_operation import (
     NotificationDocumentViewPublicResultV1,
     NotificationDocumentViewRequest,
 )
+from ....application.live.notification_ports import NotificationParseRefusal
 from ....core.json_contract import Notice
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .. import app_live_notifications_commands as handler
@@ -77,7 +78,7 @@ def _view_projection(*, parsed: bool = True) -> NotificationDocumentViewPublicRe
         fetched_at=_FETCHED_AT,
         sancion_parsed=parsed,
         sancion=sancion,
-        parse_refusal=None if parsed else "No extractable text layer",
+        parse_refusal=None if parsed else NotificationParseRefusal.DOCUMENT_UNREADABLE,
         mode="read",
     )
 
@@ -224,7 +225,7 @@ def test_document_view_preserves_unparsed_payload_notice_and_text(monkeypatch: p
     assert result.attachment_id == result.document_sha256 == _DIGEST
     assert result.sancion is None
     assert result.sancion_parsed is False
-    assert result.parse_refusal == "No extractable text layer"
+    assert result.parse_refusal == NotificationParseRefusal.DOCUMENT_UNREADABLE
     notices = cast(list[Notice], envelope["notices"])
     assert len(notices) == 1
     assert notices[0].code == "live.notifications.document.unparsed"

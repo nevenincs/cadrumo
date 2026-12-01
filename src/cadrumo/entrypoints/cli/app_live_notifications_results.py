@@ -14,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from ...application.live.notification_documents import NotificationParseRefusal
+from ...application.live.notification_ports import NotificationParseRefusal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.aeat_certificado import AeatCertificadoId
 from ...core.identity.aeat_clave_liquidacion import AeatClaveLiquidacion

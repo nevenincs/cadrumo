@@ -46,6 +46,7 @@ from cadrumo.application.live.errors import LiveApplicationInputError
 from cadrumo.application.live.notification_documents import (
     NotificationDocumentRecord,
 )
+from cadrumo.application.live.notification_ports import NotificationParseRefusal
 from cadrumo.core.hex import Hex64Str
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.identity.aeat_certificado import AeatCertificadoId
@@ -267,7 +268,7 @@ def test_a_record_carrying_both_a_reading_and_a_refusal_is_refused() -> None:
         NotificationDocumentRecord(
             **_record_fields(),
             sancion=_a_real_reading(),
-            parse_refusal="SancionParseError: no text layer",
+            parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
         )
 
 
@@ -285,7 +286,7 @@ def test_a_record_carrying_neither_a_reading_nor_a_refusal_is_refused() -> None:
 def test_a_record_carrying_exactly_one_of_the_two_is_accepted() -> None:
     """Anti-vacuity: the validator refuses the two states, not the field pair."""
     reading = NotificationDocumentRecord(**_record_fields(), sancion=_a_real_reading())
-    refused = NotificationDocumentRecord(**_record_fields(), parse_refusal="SancionParseError: no text layer")
+    refused = NotificationDocumentRecord(**_record_fields(), parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE)
 
     assert reading.parse_refusal is None
     assert refused.sancion is None

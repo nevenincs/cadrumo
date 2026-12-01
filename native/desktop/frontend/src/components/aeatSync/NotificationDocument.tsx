@@ -10,7 +10,10 @@ import {
   type FiledRowActionSettled,
   type NotificationDocument as Served,
 } from "../../shell/aeatSyncResults";
-import type { NotificationDocumentSancionPublicV1 as Reading } from "../../shell/notificationDocumentContract";
+import type {
+  NotificationParseRefusal,
+  NotificationDocumentSancionPublicV1 as Reading,
+} from "../../shell/notificationDocumentContract";
 import { useStrings, type Translate } from "../../shell/strings";
 
 type DocumentPort = Required<
@@ -21,6 +24,24 @@ type Shown =
   | { state: "loading" }
   | { state: "failed"; busy: boolean }
   | { state: "served"; served: Served };
+
+/** The served words for each coded reason the reader gave no reading. */
+const REFUSALS: Record<NotificationParseRefusal, string> = {
+  document_unreadable:
+    "desktop.aeat_sync.results.notifications.document.refusal.document_unreadable",
+  figures_missing:
+    "desktop.aeat_sync.results.notifications.document.refusal.figures_missing",
+  figures_malformed:
+    "desktop.aeat_sync.results.notifications.document.refusal.figures_malformed",
+  figures_ambiguous:
+    "desktop.aeat_sync.results.notifications.document.refusal.figures_ambiguous",
+  figures_inconsistent:
+    "desktop.aeat_sync.results.notifications.document.refusal.figures_inconsistent",
+  reduction_rules_unavailable:
+    "desktop.aeat_sync.results.notifications.document.refusal.reduction_rules_unavailable",
+  not_recorded:
+    "desktop.aeat_sync.results.notifications.document.refusal.not_recorded",
+};
 
 /** The reading's figures in the order the document prints them, each under
  * its own words; a figure the document does not carry is left out. */
@@ -257,12 +278,7 @@ export function NotificationDocument({
             </p>
             {view.parse_refusal && (
               <p className="notification-document-refusal text-sm text-muted-foreground break-words">
-                {t(
-                  "desktop.aeat_sync.results.notifications.document.unparsed_reason",
-                  {
-                    reason: view.parse_refusal,
-                  },
-                )}
+                {t(REFUSALS[view.parse_refusal])}
               </p>
             )}
           </>

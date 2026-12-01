@@ -1339,11 +1339,19 @@ desktop:
           reduccion_conformidad: Reducció per conformitat
           reduccion_pronto_pago: Reducció per pagament immediat
           referencia: Referència
+          refusal:
+            document_unreadable: El PDF no es pot obrir o no conté text per llegir.
+            figures_ambiguous: Una mateixa etiqueta apareix amb xifres diferents.
+            figures_inconsistent: Les xifres impreses no quadren entre elles.
+            figures_malformed: Una xifra impresa no té forma d'import ni de percentatge.
+            figures_missing: Al document hi falta una de les xifres necessàries.
+            not_recorded: El motiu no es va desar quan es va portar el document.
+            reduction_rules_unavailable: No s'han pogut consultar les reduccions de
+              la sanció per a aquesta data.
           sancion_resultante: Sanció resultant
           title: Document de la notificació
           unavailable: No s'ha pogut llegir el document desat. Torna-ho a provar.
           unparsed: Cadrumo desa el document, però no n'ha pogut llegir les xifres.
-          unparsed_reason: 'Motiu: {reason}'
         empty: Sense notificacions.
         group:
           read: Llegides ({count})

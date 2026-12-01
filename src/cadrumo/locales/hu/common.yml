@@ -1321,11 +1321,20 @@ desktop:
           reduccion_conformidad: Csökkentés egyetértés esetén
           reduccion_pronto_pago: Csökkentés azonnali fizetés esetén
           referencia: Hivatkozási szám
+          refusal:
+            document_unreadable: A PDF nem nyitható meg, vagy nincs benne olvasható
+              szöveg.
+            figures_ambiguous: Ugyanaz a felirat különböző számokkal szerepel.
+            figures_inconsistent: A nyomtatott összegek nem egyeznek egymással.
+            figures_malformed: Egy nyomtatott szám nem összeg vagy százalék alakú.
+            figures_missing: A dokumentumból hiányzik egy szükséges összeg.
+            not_recorded: Az ok nem lett megőrizve, amikor a dokumentum letöltődött.
+            reduction_rules_unavailable: A bírság erre a dátumra vonatkozó csökkentéseit
+              nem sikerült lekérdezni.
           sancion_resultante: Kiszabott bírság
           title: Az értesítés dokumentuma
           unavailable: A tárolt dokumentumot nem sikerült beolvasni. Próbáld újra.
           unparsed: A Cadrumo megőrzi a dokumentumot, de az összegeit nem tudta beolvasni.
-          unparsed_reason: 'Ok: {reason}'
         empty: Nincs értesítés.
         group:
           read: Olvasott ({count})

@@ -1295,11 +1295,20 @@ desktop:
           reduccion_conformidad: Reduction for agreement
           reduccion_pronto_pago: Reduction for prompt payment
           referencia: Reference
+          refusal:
+            document_unreadable: The PDF cannot be opened or has no text to read.
+            figures_ambiguous: One label appears with different figures.
+            figures_inconsistent: The printed figures do not add up.
+            figures_malformed: A printed figure is not shaped like an amount or a
+              percentage.
+            figures_missing: One of the figures needed is not printed in the document.
+            not_recorded: The reason was not kept when the document was brought in.
+            reduction_rules_unavailable: The sanction reductions for this date could
+              not be looked up.
           sancion_resultante: Resulting penalty
           title: Notification document
           unavailable: The stored document could not be read. Try again.
           unparsed: Cadrumo keeps the document but could not read its figures.
-          unparsed_reason: 'Reason: {reason}'
         empty: No notifications.
         group:
           read: Read ({count})

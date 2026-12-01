@@ -40,9 +40,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
-from typing import Annotated, Final, Literal
+from typing import Final, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.config import Settings
 from ...core.errors.hierarchy import pydantic_validation_boundary
@@ -68,6 +68,7 @@ from .notification_ports import (
     NotificationDocumentFetcher,
     NotificationDocumentProtocol,
     NotificationDocumentReaderProtocol,
+    NotificationParseRefusal,
     NotificationRowProtocol,
 )
 from .snapshot_base import SnapshotNotFoundError, SnapshotRepository
@@ -84,9 +85,6 @@ _SOURCE_COMMAND = "app.live.notifications.document.pull"
 _CALLER_SUPPLIED_FIELDS: Final[frozenset[str]] = frozenset(
     {"certificado_id", "bucket_id", "document_sha256", "byte_size", "source_url"},
 )
-
-NotificationParseRefusal = Annotated[str, StringConstraints(min_length=1, max_length=512)]
-"""Why a sede notification document could not be parsed."""
 
 
 class NotificationDocumentNotFoundError(SnapshotNotFoundError):
@@ -137,6 +135,22 @@ class NotificationDocumentRecord(BaseModel):
     sancion: SancionLiquidacion | None = None
     parse_refusal: NotificationParseRefusal | None = None
     mode: Literal["read"] = "read"
+
+    @field_validator("parse_refusal", mode="before")
+    @classmethod
+    def _a_stored_free_text_refusal_reads_as_not_recorded(cls, value: object) -> object:
+        """Read a record stored before refusals were coded without repeating its text.
+
+        Such a record holds the parser's own message, which can quote printed
+        tokens of the document. The code says only that the reason was not
+        kept, so the text never leaves custody through a reading of the record.
+        """
+        if isinstance(value, NotificationParseRefusal) or not isinstance(value, str) or not value:
+            return value
+        try:
+            return NotificationParseRefusal(value)
+        except ValueError:
+            return NotificationParseRefusal.NOT_RECORDED
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
