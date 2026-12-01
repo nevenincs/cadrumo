@@ -109,4 +109,6 @@ def test_the_declaration_is_actually_reaching_the_live_graph() -> None:
         for parameter in node.spec.parameters
         if parameter.transport_locus is not TransportLocus.NONE
     )
-    assert declared >= 40, f"transport locus declarations collapsed to {declared}"
+    # Lowered after the review package and evidence bundle verbs were deleted; still
+    # far enough under the live count to detect a collapse rather than a deletion.
+    assert declared >= 30, f"transport locus declarations collapsed to {declared}"

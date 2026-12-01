@@ -165,4 +165,6 @@ def test_every_exemption_still_names_a_live_parameter() -> None:
 
 def test_the_gate_is_reading_a_populated_graph() -> None:
     """Anti-vacuity: every assertion above greens on an empty local-parameter set."""
-    assert len(_local_parameters()) >= 40, f"declared local parameters collapsed to {len(_local_parameters())}"
+    # The floor sits a little under the live count, which fell when the review package
+    # and evidence bundle verbs were deleted; it detects a collapse, not today's total.
+    assert len(_local_parameters()) >= 30, f"declared local parameters collapsed to {len(_local_parameters())}"
