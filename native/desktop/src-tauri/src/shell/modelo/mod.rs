@@ -350,7 +350,9 @@ fn refused_read(reason: Option<String>, detail: Option<Value>) -> Failure {
     refused.reason = reason;
     if let Some(detail) = detail {
         refused.refusal_words = relay::refusal_words(&detail);
-        refused.next_step = Some(detail["next_step"].clone()).filter(Value::is_object);
+        refused.next_step = Some(detail["next_step"].clone())
+            .filter(Value::is_object)
+            .map(Box::new);
     }
     refused
 }

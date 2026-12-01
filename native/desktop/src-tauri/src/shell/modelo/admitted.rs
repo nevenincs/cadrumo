@@ -78,11 +78,6 @@ const SESSION: bool = false;
 /// operand, never in a plain payload.
 pub(super) const FINANCIAL: [&str; 2] = ["modelo.edit.apply", "modelo.edit.preflight"];
 
-/// The definitions outside the `modelo.*` family the window submits: the
-/// spreadsheet for review, which the export offers beside its own copies,
-/// and the same review published to the profile's Google Drive folder.
-const BESIDE_FAMILY: [&str; 2] = ["export.calculation-review-xlsx", "export.google-review"];
-
 const ADMITTED: &[(&str, Kind, Subject, bool)] = &[
     ("export.calculation-review-xlsx", Write, Profile, NAMED),
     ("export.google-review", Review, Profile, NAMED),
@@ -212,6 +207,11 @@ pub(super) fn admitted(id: &str) -> Option<Definition> {
 pub(super) mod tests {
     use super::*;
     use serde_json::Value;
+
+    /// The definitions outside the `modelo.*` family the window submits: the
+    /// spreadsheet for review, which the export offers beside its own copies,
+    /// and the same review published to the profile's Google Drive folder.
+    const BESIDE_FAMILY: [&str; 2] = ["export.calculation-review-xlsx", "export.google-review"];
 
     /// The shipped manifest's Modelo family and its request fields, produced
     /// by `relay_contracts.py` and checked against their sources by its
