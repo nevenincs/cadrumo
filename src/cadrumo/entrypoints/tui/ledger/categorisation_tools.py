@@ -116,6 +116,7 @@ def categorisation_tools(doors: LedgerCategorisationDoorsV1) -> tuple[LedgerTool
             label_key="tui.ledger.categorisation.tool.diagnostics",
             area=entry_list,
             build=lambda controller: LedgerDiagnosticsScreen(controller, door=doors.llm_diagnostics),
+            in_palette=True,
         ),
     )
 

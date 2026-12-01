@@ -18,7 +18,7 @@ from ..controller import LedgerWorkspaceController
 from ..entries import LedgerEntriesScreen
 from ..overview import LedgerOverviewScreen
 from ..routes import resolve_ledger_screen
-from ..tools import LedgerToolV1, tool_action_ids, tool_for_action
+from ..tools import LedgerToolV1, tool_for_action, tool_palette_entries
 from ..workspace_injection import LedgerWorkspaceInjection
 from ..workspace_presentation import ledger_workspace_page
 from ..workspace_screen import LedgerWorkspaceScreen
@@ -108,7 +108,25 @@ def test_the_tool_for_an_action_is_the_one_that_performs_it() -> None:
     assert tool_for_action(tools, "operator.test.other") is tools[1]
     assert tool_for_action(tools, "operator.test.absent") is None
     assert tool_for_action(tools, None) is None
-    assert tool_action_ids(tools) == ("operator.test.act", "operator.test.other")
+    assert tool_palette_entries(tools) == (
+        ("operator.test.act", "tui.ledger.area.review"),
+        ("operator.test.other", "tui.ledger.area.review"),
+    )
+
+
+def test_a_tool_the_palette_lists_opens_by_its_own_key_and_no_other_tool_does() -> None:
+    listed = LedgerToolV1(
+        key="ledger.tool.test.listed",
+        label_key="tui.ledger.area.entries",
+        area=LedgerWorkspaceArea.ENTRIES,
+        build=_open,
+        in_palette=True,
+    )
+    tools = (_performing("plain"), listed)
+
+    assert tool_palette_entries(tools) == (("ledger.tool.test.listed", "tui.ledger.area.entries"),)
+    assert tool_for_action(tools, "ledger.tool.test.listed") is listed
+    assert tool_for_action(tools, "ledger.tool.test.plain") is None
 
 
 @pytest.mark.asyncio

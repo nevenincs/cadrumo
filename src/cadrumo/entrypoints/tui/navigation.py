@@ -222,6 +222,8 @@ class TuiActionCandidateV1(BaseModel):
 
     action_candidate_id: NamespacedId
     destination: TuiDestinationIdV1
+    #: The locale key of the name the palette lists the candidate under, when the destination names it.
+    label_key: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

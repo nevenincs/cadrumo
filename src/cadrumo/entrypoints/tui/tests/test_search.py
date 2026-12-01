@@ -256,6 +256,39 @@ async def test_command_provider_discovers_admitted_destinations_and_action_ident
     ]
 
 
+@pytest.mark.asyncio
+async def test_the_palette_names_a_ledger_tool_by_its_own_name_and_finds_the_classifier_diagnostics() -> None:
+    """A tool the Ledger admits is listed under the tool's name, never as an unrecognised action."""
+    diagnostics = TuiActionCandidateV1(
+        action_candidate_id="ledger.tool.categorisation.diagnostics",
+        destination="workbench.ledger",
+        label_key="tui.ledger.categorisation.tool.diagnostics",
+    )
+    party_name = TuiActionCandidateV1(
+        action_candidate_id="operator.ledger.counterparty.filing_name",
+        destination="workbench.ledger",
+        label_key="tui.ledger.categorisation.tool.counterparties",
+    )
+    with override_settings(cadrumo_output_language="es"):
+        app = SearchHostApp(
+            service=WorkbenchSearchService([_document()]), catalogue=_catalogue(actions=(diagnostics, party_name))
+        )
+        async with app.run_test() as pilot:
+            provider = WorkbenchCommandProviderV1(app.screen)
+            listed = [hit.text for hit in await _discover(provider)]
+            name = tr("tui.ledger.categorisation.tool.diagnostics")
+            found = await _hits(provider, name.split()[0])
+            hit = next(hit for hit in found if hit.text == name)
+            hit.command()
+            await settle(pilot)
+            unknown = tr("tui.search.action.unknown")
+
+    assert unknown not in listed
+    assert tr("tui.ledger.categorisation.tool.counterparties", locale="es") in listed
+    assert app.targets[-1].action_candidate_id == diagnostics.action_candidate_id
+    assert app.targets[-1].destination == "workbench.ledger"
+
+
 @pytest.mark.parametrize("locale", SUPPORTED_OUTPUT_LANGUAGES)
 def test_search_copy_is_available_and_human_facing_in_every_locale(locale: str) -> None:
     """Every palette key resolves while safe IDs stay out of visible copy."""

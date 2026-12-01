@@ -36,6 +36,8 @@ class LedgerToolV1:
     """Build the tool's screen over the workspace as it stands when chosen."""
     action_ids: tuple[str, ...] = ()
     """The operator actions whose served way out the tool performs, so the Ledger opens on it for them."""
+    in_palette: bool = False
+    """Whether the command palette lists the tool by its own name, opening the Ledger straight onto it."""
 
     def __post_init__(self) -> None:
         """Refuse a key outside the tool namespace or an empty label key."""
@@ -56,15 +58,25 @@ def require_unique_tool_keys(tools: tuple[LedgerToolV1, ...]) -> None:
 
 
 def tool_for_action(tools: tuple[LedgerToolV1, ...], action_id: str | None) -> LedgerToolV1 | None:
-    """Return the tool that performs ``action_id``, or ``None`` when none does."""
+    """Return the tool that performs ``action_id``, or that the palette lists under that key; else ``None``."""
     if action_id is None:
         return None
-    return next((tool for tool in tools if action_id in tool.action_ids), None)
+    return next(
+        (tool for tool in tools if action_id in tool.action_ids or (tool.in_palette and tool.key == action_id)),
+        None,
+    )
 
 
-def tool_action_ids(tools: tuple[LedgerToolV1, ...]) -> tuple[str, ...]:
-    """Every operator action the tools perform, in the order the tools are given."""
-    return tuple(action_id for tool in tools for action_id in tool.action_ids)
+def tool_palette_entries(tools: tuple[LedgerToolV1, ...]) -> tuple[tuple[str, str], ...]:
+    """Each way into a tool from outside the Ledger, with the locale key of the tool's name.
+
+    Every operator action a tool performs comes first, named by the tool that
+    performs it, then each tool the palette lists under its own key.
+    """
+    return (
+        *((action_id, tool.label_key) for tool in tools for action_id in tool.action_ids),
+        *((tool.key, tool.label_key) for tool in tools if tool.in_palette),
+    )
 
 
-__all__ = ["LedgerToolV1", "require_unique_tool_keys", "tool_action_ids", "tool_for_action"]
+__all__ = ["LedgerToolV1", "require_unique_tool_keys", "tool_for_action", "tool_palette_entries"]
