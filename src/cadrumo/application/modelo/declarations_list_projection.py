@@ -15,7 +15,6 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
-from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -172,10 +171,9 @@ def _step_details(
 
 
 def _profile_question(path: str, language: OutputLanguage) -> ModeloDeclarationProfileQuestionV1:
-    step = open_profile_path_step(path)(language)
-    if not isinstance(step, OperationOpenProfileFieldStepV1):
-        raise InternalInvariantError("a profile path step opens a profile field")
-    return ModeloDeclarationProfileQuestionV1(label=_profile_field_words(path, language), next_step=step)
+    return ModeloDeclarationProfileQuestionV1(
+        label=_profile_field_words(path, language), next_step=open_profile_path_step(path)(language)
+    )
 
 
 def _advice_words(
