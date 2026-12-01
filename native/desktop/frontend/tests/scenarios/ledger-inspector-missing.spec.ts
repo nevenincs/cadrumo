@@ -262,3 +262,31 @@ test("a movement's Por corregir status opens what it misses, with the IVA worked
     label("desktop.ledger.inspector.derive.title"),
   );
 });
+
+test("the review names a staged calculation beside the movement it works on", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await choosePeriod(target, fixtureYear, "3T");
+  await inspect(target, UNFIGURED);
+  await body(target)
+    .locator(".ledger-missing")
+    .getByRole("button", {
+      name: label("desktop.ledger.inspector.fix.derive_from_category"),
+    })
+    .click();
+  await tray(target).locator(".ledger-tray-review").click();
+  const review = target.locator(".ledger-review");
+  const actions = review.locator(".ledger-review-actions");
+  await expect(actions).toContainText(
+    label("desktop.ledger.apply.actions_heading"),
+  );
+  const derive = actions.locator("[data-action=iva_derive]");
+  await expect(derive).toHaveCount(1);
+  await expect(derive).toContainText(UNFIGURED);
+  await expect(derive).toContainText(
+    label("desktop.ledger.apply.action.iva_derive", {
+      category: label("desktop.ledger.iva_category.domestic_general"),
+    }),
+  );
+});

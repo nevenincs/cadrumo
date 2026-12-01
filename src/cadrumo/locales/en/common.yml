@@ -1817,6 +1817,7 @@ desktop:
         stash: Set aside
         suggestion: Model approval
         unlink: Remove invoice link
+      actions_heading: Actions saved one by one
       approvals: Model approvals
       approve: approved by you
       back: Back
@@ -5257,16 +5258,11 @@ desktop:
       switch_profile: change another user account choose switch profile
     kind_casilla: Casilla
     kind_cli: Command
-    kind_document: Document
-    kind_invoice: Invoice
-    kind_movement: Movement
     kind_term: Term
     label: Search
-    ledger_failed: Your movements, invoices and documents couldn't be searched ({code}).
-      The other results are shown. Type again to retry.
-    no_results: Nothing matches “{query}”.
+    no_results: No pages match “{query}”.
     open_link: Open {view}
-    placeholder: Search your movements, invoices and documents, the docs or an action
+    placeholder: Search the docs or run an action
     searching: Searching…
     show_view: Show {view}
     type_to_search: Type to search.
@@ -10348,7 +10344,6 @@ tui:
         declaration: Declaration
         filing: Filing
         history: Filing history
-        invoice: Invoice
         ledger_entry: Entry
         ledger_evidence: Supporting document
         modelo: Modelo
@@ -10359,7 +10354,6 @@ tui:
         declaration: Declarations
         filing: Filings
         history: Filing history
-        invoice: Invoices
         ledger_entry: Records
         ledger_evidence: Supporting documents
         modelo: Modelo catalogue
@@ -10377,7 +10371,6 @@ tui:
         filing_submitted: Submission observed
         history_not_observed: Not observed
         history_observed: Observed
-        invoice_recorded: Recorded
         ledger_entry_classified: Classified
         ledger_entry_needs_review: Needs review
         ledger_entry_ready: Ready
@@ -10655,11 +10648,6 @@ workspace:
         create: Create and open
         create_declaration: Create declaration
         creating: Creating the declaration…
-        deadline_missing:
-          calendar_unread: 'No deadline shown: your profile''s calendar could not
-            be read.'
-          not_listed: No deadline in your calendar, which lists deadlines from {from_date}
-            to {to_date} only.
         exists: This declaration already exists. Open it?
         expected: Expected for you
         failed: The declaration could not be created.
