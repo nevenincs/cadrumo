@@ -48,8 +48,6 @@ export type WindowView =
     }
   /** The agent column, beside the rail. */
   | { readonly kind: "agent" }
-  /** The terminal workspace pane. */
-  | { readonly kind: "terminal" }
   /** The Instalación dialog, over whatever is shown. */
   | { readonly kind: "installation" }
   /** The bottom panel, on a tab; null keeps the tab saved. */
@@ -126,12 +124,6 @@ export const WINDOW_VIEWS: Readonly<Record<string, WindowViewEntry>> = {
     view: { kind: "installation" },
     signedIn: false,
     port: "installation",
-    honours: [],
-  },
-  terminal: {
-    view: { kind: "terminal" },
-    signedIn: false,
-    port: null,
     honours: [],
   },
   panel: panel(null),

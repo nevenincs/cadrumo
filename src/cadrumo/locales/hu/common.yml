@@ -7325,9 +7325,6 @@ navigation:
     reference:
       keywords: kézikönyv jogszabályok jogforrások források normativa boe
       label: Kézikönyv
-    terminal:
-      keywords: terminál munkaterület tui
-      label: Munkaterület
     withholding:
       keywords: levonások adóelőleg forrásadó retenciones irpf
       label: Levonások

@@ -44,6 +44,7 @@ const LINKS_REPLY = [
   "- [las operaciones](cadrumo://view/operations)",
   "- [la instalación](cadrumo://view/installation)",
   "- [los datos de la AEAT](cadrumo://view/aeat-sync)",
+  "- [la consola](cadrumo://view/panel/console)",
   "- [el espacio de trabajo](cadrumo://view/terminal)",
   "- [una vista que no existe](cadrumo://view/nowhere)",
   "- [un enlace antiguo](cadrumo://profiles/5aa00000-0000-4000-8000-0000000000aa/ledger)",

@@ -21,6 +21,8 @@ from ..navigation import (
     SurfaceImplementation,
     ValueKind,
     ViewLink,
+    ViewLinkRefusal,
+    ViewLinkRefused,
     ViewOpened,
     ViewRefused,
     load_navigation_register,
@@ -199,6 +201,16 @@ def test_the_nearest_ancestor_opens_when_the_element_is_not_implemented(tmp_path
     )
 
 
+def test_the_workspace_terminal_is_retired_so_an_old_link_to_it_is_refused() -> None:
+    # The window no longer embeds the TUI, so nothing opens the old terminal element.
+    register = load_navigation_register()
+    assert register.element("terminal") is None
+    assert "terminal" in register.retired
+    refused = parse_view_link("cadrumo://view/terminal")
+    assert isinstance(refused, ViewLinkRefused)
+    assert refused.reason is ViewLinkRefusal.UNKNOWN_VIEW
+
+
 def test_installation_is_drawn_by_the_window_signed_in_or_not() -> None:
     # The window opens the runtime's sessionless installation acts, as the command line serves them.
     register = load_navigation_register()
@@ -232,7 +244,6 @@ def test_the_shipped_register_declares_the_initial_elements() -> None:
         "browser": {gui},
         "docs": {gui},
         "agent": {gui},
-        "terminal": {gui},
         "panel": {gui},
         "panel/console": {gui},
         "panel/python": {gui},

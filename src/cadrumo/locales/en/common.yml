@@ -7189,9 +7189,6 @@ navigation:
     reference:
       keywords: reference law legislation sources corpus normativa boe
       label: Reference
-    terminal:
-      keywords: terminal workspace workbench tui
-      label: Workspace
     withholding:
       keywords: withholding tax withheld retenciones irpf
       label: Withholding

@@ -17,7 +17,6 @@ export function windowViewApplication({
   showPage,
   changeLedgerView,
   setAeatAsked,
-  showTui,
   openTab,
   openInstallation,
 }: {
@@ -29,7 +28,6 @@ export function windowViewApplication({
   showPage: (page: Layout["page"]) => void;
   changeLedgerView: (update: (current: LedgerView) => LedgerView) => void;
   setAeatAsked: (asked: boolean) => void;
-  showTui: Columns["showTui"];
   openTab: Columns["openTab"];
   /** Opens the Instalación dialog. */
   openInstallation: () => void;
@@ -48,8 +46,7 @@ export function windowViewApplication({
       if (agentFits) setMaximized((area) => (area === "agent" ? area : null));
       else setMaximized(mainOccupied ? "agent" : null);
       patch({ agentShown: true });
-    } else if (view.kind === "terminal") showTui();
-    else if (view.kind === "installation") openInstallation();
+    } else if (view.kind === "installation") openInstallation();
     else openTab(view.tab ?? tab, { toggle: false });
   };
 }

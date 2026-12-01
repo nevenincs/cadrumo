@@ -351,7 +351,7 @@ export function App({ host }: { host: Host }) {
     mainOccupied: visibility.mainOccupied,
     wantsAgent: navigation.wantsAgent,
   });
-  const { showTui, openTab, toggleMaximize } = columns;
+  const { openTab, toggleMaximize } = columns;
   const cycleFocus = useFocusCycle({
     agentVisible,
     firstPaneShown,
@@ -481,7 +481,6 @@ export function App({ host }: { host: Host }) {
       showPage,
       changeLedgerView,
       setAeatAsked: pageAsks.setAeatAsked,
-      showTui,
       openTab,
       openInstallation: () => overlays.setInstallationOpen(true),
     }),

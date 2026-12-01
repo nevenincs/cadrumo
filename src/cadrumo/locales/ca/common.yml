@@ -7345,9 +7345,6 @@ navigation:
     reference:
       keywords: referència normativa legislació fonts boe
       label: Referència
-    terminal:
-      keywords: terminal espai de treball tui
-      label: Espai de treball
     withholding:
       keywords: retencions ingressos a compte retenciones irpf
       label: Retencions

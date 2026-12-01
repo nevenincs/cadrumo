@@ -171,8 +171,6 @@ function expectedView(id) {
       };
     case "agent":
       return { kind: "agent", selector: ".pane-agent" };
-    case "terminal":
-      return { kind: "terminal", selector: '[data-terminal="tui"]' };
     case "panel":
       return {
         kind: "panel",

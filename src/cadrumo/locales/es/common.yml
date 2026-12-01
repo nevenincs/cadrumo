@@ -7358,9 +7358,6 @@ navigation:
     reference:
       keywords: referencia normativa legislación fuentes boe
       label: Referencia
-    terminal:
-      keywords: terminal espacio de trabajo tui
-      label: Espacio de trabajo
     withholding:
       keywords: retenciones irpf ingresos a cuenta
       label: Retenciones
