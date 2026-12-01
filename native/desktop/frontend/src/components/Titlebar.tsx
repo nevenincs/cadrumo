@@ -110,7 +110,10 @@ export function Titlebar({
       {tasks && <div className="titlebar-tasks">{tasks}</div>}
       <div className="titlebar-account">{children}</div>
       {chrome === "custom" && (
-        <div className="window-controls">
+        // A modal dialog hides every other part of the page from assistive
+        // technology except what carries `aria-live`. The dialog does not
+        // cover the window's controls, so they stay reachable.
+        <div className="window-controls" aria-live="off">
           <Button
             variant="ghost"
             size="icon-lg"
