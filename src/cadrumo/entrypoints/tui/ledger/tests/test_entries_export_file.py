@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import csv
-from datetime import UTC, datetime
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
@@ -70,8 +69,8 @@ def _hand_entered(subject: Subject) -> Transaction:
             "business_classification": BusinessClassification.BUSINESS,
             "source_jurisdiction": "ES",
             "group_label": None,
-            "created_at": datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
-            "modified_at": datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
+            "created_at": subject.transaction.created_at,
+            "modified_at": subject.transaction.modified_at,
         }
     )
 
