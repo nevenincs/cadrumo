@@ -88,7 +88,9 @@ def _human_admission_cancelled(
 def _log_person_activity(outcome: AccessSession | AccessDenied) -> None:
     """Record whether the person's input report renewed their session, and how long it now has.
 
-    At INFO, because whether a person's session outlived their input is a question a field log must answer.
+    A denial is logged at INFO, because why a person's session did not outlive their input is a
+    question a field log must answer. A renewal arrives every few seconds of ordinary use, so it
+    is logged at DEBUG, where it answers the same question without flooding the field log.
     """
     if isinstance(outcome, AccessDenied):
         diagnostic_event(
@@ -102,7 +104,7 @@ def _log_person_activity(outcome: AccessSession | AccessDenied) -> None:
             "session_ref": outcome.session_id.hex[:8],
             "idle_seconds_left": round((outcome.expires_at - wall_now()).total_seconds()),
         },
-        level=logging.INFO,
+        level=logging.DEBUG,
     )
 
 
