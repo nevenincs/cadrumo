@@ -118,9 +118,8 @@ stock inventory for the year, calculation warns and the boxes stay 0.
 | --- | --- | --- |
 | AEAT file or XML export | Produces the local payload where the selected Modelo revision has a complete export layout in the tax rules: fixed-width fichero-BOE for most modelos, XML for Modelo 100. Files for modelos whose record design reserves a software identity, such as Modelo 303 and 390, carry a development identity that AEAT does not accept; key their values into the portal form | It does not prove submission or acceptance |
 | Google Sheet export | Human review, reconciliation, parity checking, and what-if editing | It is not a file for filing or an authoritative calculation record |
-| Accountant review package | Shares the draft, saved calculation, where each value came from, and supporting documents when present, in a ZIP you can check against its checksums | Checksums alone do not identify who created or approved it |
-| Evidence bundle | Forensic package containing referenced record bytes and a content-addressed manifest | It is not itself AEAT-issued proof |
-| Sealed custody archive | Backup and full recovery of the secured profile | It is not the same thing as an audit or accountant package |
+| Export archive | A plain ZIP with a readable summary of the calculation in your language and the official filing file for the AEAT | It is not AEAT-issued proof and does not prove submission |
+| Sealed custody archive | Backup and full recovery of the secured profile | It is not a readable copy of your records and not an export archive |
 
 The filing exporter explicitly writes a local file and never contacts AEAT. It
 refuses to overwrite an existing file unless you pass `--replace`, and refuses
@@ -135,17 +134,15 @@ The application labels local exports as
 from AEAT as an AEAT receipt (justificante), filed-declaration history,
 verification record, or a filed copy read from AEAT.
 
-The base accountant review ZIP is plaintext and checksum-verifiable. Separate
-operations can add an Ed25519 signature envelope or encrypt the package for a
-registered recipient. Verify signatures against a trusted public key. Signing,
-counter-signing, receipt verification, and recipient encryption are distinct
-operations. A review-only handoff carries no filing authority.
-
-Signing and counter-signing leave the ZIP plaintext. Creating a
-counter-signature does not verify the original signature or archive; receipt
-verification performs those checks. Recipient encryption encrypts the bytes
-supplied to it, but does not first require checksum or signature verification.
-After decryption, verify the recovered package and signatures separately.
+An export archive is a plain ZIP, written with `aeat app modelo export-archive
+build`; in the desktop app, use **Archivo de exportación** in the filing view.
+It holds two things. The first is a summary text file in your language: the
+modelo, the period and the state of the work in words, the taxpayer, when the
+archive was prepared, every box with a value, and the movements or invoices
+those values rest on. The second is the official filing file for the AEAT. It
+carries no checksum manifest, no internal identifiers and no signature. The
+archive is not encrypted and not signed. It is yours to keep, to open, or to
+send wherever you decide; Cadrumo makes no assumption about where it goes.
 
 No command writes a portable profile bundle or a data-subject right-of-access
 response in this version. The commands that produced them were withdrawn when
@@ -172,51 +169,17 @@ process-local state, and derived files that can be recreated. Restore it with th
 passphrase. A restored profile starts without a recovery code; enable one
 again afterwards if you want it.
 
-## What an audit export is for
+## Reading the audit trail
 
-When an audit or professional review is requested, the audit evidence bundle is
-intended to let the recipient establish:
+`aeat app modelo audit view` shows the records behind a filing, and `aeat app
+modelo audit check` reruns the checks on them. Neither contacts AEAT or
+recalculates the tax result, and neither writes a file. To keep a readable copy
+of a calculation, write an export archive.
 
-- Which original records supported the return.
-- Whether those bytes still match their recorded SHA-256 digests.
-- Which entries in your records contributed to which boxes (casillas).
-- Which tax rules and legal references governed the calculation.
-- Which calculation revision and filing record were involved.
-- Whether later revisions superseded the original position.
-
-The audit evidence bundle ZIP file contains reachable record bytes followed by `manifest.json`.
-The command line resolves a relative `--output` path from the directory you run
-it in. The same export from the terminal interface or MCP needs the absolute
-path of the file.
-Failed verification prevents export; incomplete packages require an explicit
-override. `audit check` reruns the bundle checks but never contacts AEAT or
-recalculates the tax result. Through the current command-line interface,
-`check` cannot verify referenced record bytes because no payload loader is
-supplied.
-
-The current audit commands do not yet provide a complete one-command audit
-handoff. The command-line audit surface has no payload-loader catalogue or
-bundle-build command. Every
-non-empty audit evidence bundle therefore appears incomplete through the command-line
-interface. A forced incomplete export may omit records and may contain only the
-manifest. Do not treat that output as a complete evidence package.
-
-## What a complete audit handoff means
-
-A genuinely complete audit handoff would normally combine:
-
-1. Official AEAT receipt proving submission.
-2. The exact submitted-file digest or captured filed copy.
-3. A verified audit evidence bundle containing every referenced supporting record.
-4. The calculation or review package explaining how those records produced the
-   declared boxes.
-
-That combination supports both halves of the audit question: “Was this actually
-filed?” and “What facts, rules, and calculations produced it?”
-
-The audit evidence bundle does not currently include every item in that combination.
-Assemble and verify the missing items separately; a bundle is complete only
-when every referenced supporting record and payload is present.
+To show that a return was actually filed, you need the official AEAT receipt
+(justificante) or the captured filed copy. To show what facts, rules and
+calculations produced it, use the export archive and your supporting documents.
+The archive does not replace the receipt.
 
 ## Important limitations
 
@@ -226,20 +189,13 @@ authoritative layouts and real evidence. Consequently:
 - Import and export support must not be described as universal across all
   Modelos and periods.
 - Filed return-PDF extraction requires an exact registered profile.
-- A local observation you supplied, local export, checksum, Google Sheet, or
-  review ZIP cannot prove AEAT acceptance. A locally held AEAT receipt
+- A local observation you supplied, local export, Google Sheet, or
+  export archive cannot prove AEAT acceptance. A locally held AEAT receipt
   (justificante) can become official proof. Import it through the workflow for
   AEAT receipts.
-- Integrity proves that bytes have not changed; it does not establish signer
-  identity or independent legal authenticity. Use the separate review-package
-  signing workflow when author identity matters.
-- Supporting documents are encrypted in normal custody. Base review and audit
-  ZIPs are deliberate plaintext exports, so secure delivery becomes your
-  responsibility.
-- A forced incomplete audit evidence bundle export is not a complete handoff.
-- `audit check` reruns bundle checks. Through the current command-line
-  interface, it cannot verify referenced bytes, and it does not reproduce or
-  recalculate the tax decision.
+- Supporting documents are encrypted in normal custody. An export archive is a
+  deliberate plaintext export; where it goes afterwards is your choice.
+- `audit check` does not reproduce or recalculate the tax decision.
 
 For storage, recovery, and external-access boundaries, see
 [Protect access to taxpayer data](../how-to/protect-data-access.md) and

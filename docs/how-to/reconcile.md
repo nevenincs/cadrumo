@@ -195,8 +195,8 @@ profile, so the list reads back what happened at the time.
 ## Next steps
 
 - [Import, export, and supporting documents](../reference/import-export-and-evidence.md) -
-  understand what the AEAT receipt proves and what a complete audit handoff
-  still requires.
+  understand what the AEAT receipt proves and what an export archive does
+  not.
 - [File your modelo at the AEAT portal](file-at-aeat.md) - the filing handoff that produces the AEAT receipt.
 - [Quickstart](quickstart.md) - the end-to-end filing workflow.
 - [Review and supply calculation inputs](review-calculation-values.md) - correct

@@ -2,7 +2,7 @@
 # Share and check a calculation summary
 
 This page covers the calculation summary: a PDF of a calculation that has
-passed the check or been recorded as filed, which an accountant can read, that carries its own data, and that
+passed the check or been recorded as filed, which a person can read, that carries its own data, and that
 anyone can check for changes. You write it with one command, hand it on, and
 later confirm that a copy still matches what your encrypted store holds. The
 same command writes a plain CSV table instead when you choose `--document-format
@@ -100,8 +100,7 @@ digests. The filing file and your supporting documents are not embedded.
 
 ## What the signature means
 
-The summary is signed with your profile's key, the same key that signs your
-review packages. A valid signature means that this key declared that, at the
+The summary is signed with your profile's key. A valid signature means that this key declared that, at the
 export instant by this computer's clock, the named calculation, check and official rules data produced exactly this report, CSV and pages.
 
 It does not mean that AEAT accepted or received a filing, that the calculation

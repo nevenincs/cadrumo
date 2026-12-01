@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.5.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-31 22:16+0100\n"
+"POT-Creation-Date: 2026-12-01 14:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -26,20 +26,20 @@ msgstr "Compartir y comprobar un resumen del cálculo"
 #: ../../how-to/calculation-summary.md:4
 msgid ""
 "This page covers the calculation summary: a PDF of a calculation that has"
-" passed the check or been recorded as filed, which an accountant can "
-"read, that carries its own data, and that anyone can check for changes. "
-"You write it with one command, hand it on, and later confirm that a copy "
+" passed the check or been recorded as filed, which a person can read, "
+"that carries its own data, and that anyone can check for changes. You "
+"write it with one command, hand it on, and later confirm that a copy "
 "still matches what your encrypted store holds. The same command writes a "
 "plain CSV table instead when you choose `--document-format csv`."
 msgstr ""
 "Esta página trata del resumen del cálculo: un PDF de un cálculo que ha "
-"superado la comprobación o que se ha registrado como presentado, que un "
-"asesor puede leer, que lleva sus propios datos y en el que cualquiera "
-"puede comprobar si ha habido cambios. Lo generas con un solo comando, se "
-"lo entregas a quien corresponda y, más tarde, confirmas que una copia "
-"sigue coincidiendo con lo que guarda tu almacén cifrado. El mismo comando"
-" escribe en su lugar una tabla CSV sencilla cuando eliges `--document-"
-"format csv`."
+"superado la comprobación o que se ha registrado como presentado, que "
+"cualquier persona puede leer, que lleva sus propios datos y en el que "
+"cualquiera puede comprobar si ha habido cambios. Lo generas con un solo "
+"comando, se lo entregas a quien corresponda y, más tarde, confirmas que "
+"una copia sigue coincidiendo con lo que guarda tu almacén cifrado. El "
+"mismo comando escribe en su lugar una tabla CSV sencilla cuando eliges "
+"`--document-format csv`."
 
 #: ../../how-to/calculation-summary.md:11
 msgid ""
@@ -265,19 +265,18 @@ msgstr "Qué significa la firma"
 
 #: ../../how-to/calculation-summary.md:98
 msgid ""
-"The summary is signed with your profile's key, the same key that signs "
-"your review packages. A valid signature means that this key declared "
-"that, at the export instant by this computer's clock, the named "
-"calculation, check and official rules data produced exactly this report, "
-"CSV and pages."
+"The summary is signed with your profile's key. A valid signature means "
+"that this key declared that, at the export instant by this computer's "
+"clock, the named calculation, check and official rules data produced "
+"exactly this report, CSV and pages."
 msgstr ""
-"El resumen se firma con la clave de tu perfil, la misma que firma tus "
-"paquetes de revisión. Una firma válida significa que esta clave declaró "
-"que, en el instante de exportación según el reloj de este ordenador, el "
-"cálculo, la comprobación y los datos de normas oficiales indicados "
-"produjeron exactamente este informe, este CSV y estas páginas."
+"El resumen se firma con la clave de tu perfil. Una firma válida significa"
+" que esta clave declaró que, en el instante de exportación según el reloj"
+" de este ordenador, el cálculo, la comprobación y los datos de normas "
+"oficiales indicados produjeron exactamente este informe, este CSV y estas"
+" páginas."
 
-#: ../../how-to/calculation-summary.md:102
+#: ../../how-to/calculation-summary.md:101
 msgid ""
 "It does not mean that AEAT accepted or received a filing, that the "
 "calculation is legally correct, that the inputs were true, or that the "
@@ -294,11 +293,11 @@ msgstr ""
 " en la clave al comparar su huella, impresa en la última página, con una "
 "que haya recibido de ti por otro canal."
 
-#: ../../how-to/calculation-summary.md:110
+#: ../../how-to/calculation-summary.md:109
 msgid "Check a summary with Cadrumo"
 msgstr "Comprueba un resumen con Cadrumo"
 
-#: ../../how-to/calculation-summary.md:112
+#: ../../how-to/calculation-summary.md:111
 msgid ""
 "On the computer holding the profile that wrote it, check a summary "
 "against your encrypted store:"
@@ -306,7 +305,7 @@ msgstr ""
 "En el ordenador que guarda el perfil que lo escribió, comprueba un "
 "resumen contra tu almacén cifrado:"
 
-#: ../../how-to/calculation-summary.md:119
+#: ../../how-to/calculation-summary.md:118
 msgid ""
 "Cadrumo checks the signature, the embedded data, the metadata and the "
 "pages, then rebuilds the report from the store and compares it. The "
@@ -316,11 +315,11 @@ msgstr ""
 "páginas; después reconstruye el informe a partir del almacén y lo "
 "compara. El resultado es uno de estos:"
 
-#: ../../how-to/calculation-summary.md:122
+#: ../../how-to/calculation-summary.md:121
 msgid "`verified`: the file is intact and still matches the store;"
 msgstr "`verified`: el fichero está intacto y sigue coincidiendo con el almacén;"
 
-#: ../../how-to/calculation-summary.md:123
+#: ../../how-to/calculation-summary.md:122
 msgid ""
 "`verified_with_later_changes`: it matches the store as it was at export, "
 "and the calculation has since moved on, for example it was filed;"
@@ -329,7 +328,7 @@ msgstr ""
 " la exportación, y desde entonces el cálculo ha avanzado; por ejemplo, se"
 " ha presentado;"
 
-#: ../../how-to/calculation-summary.md:125
+#: ../../how-to/calculation-summary.md:124
 msgid ""
 "`valid_unpinned`: the file is internally consistent, but no key was "
 "trusted and the store was not consulted;"
@@ -337,17 +336,17 @@ msgstr ""
 "`valid_unpinned`: el fichero es coherente internamente, pero no se ha "
 "indicado ninguna clave de confianza ni se ha consultado el almacén;"
 
-#: ../../how-to/calculation-summary.md:127
+#: ../../how-to/calculation-summary.md:126
 msgid "`refused`: a check failed; each check row names its reason."
 msgstr ""
 "`refused`: una comprobación ha fallado; cada fila de comprobación indica "
 "su motivo."
 
-#: ../../how-to/calculation-summary.md:129
+#: ../../how-to/calculation-summary.md:128
 msgid "The command exits with status 1 when the outcome is `refused`."
 msgstr "El comando termina con el estado 1 cuando el resultado es `refused`."
 
-#: ../../how-to/calculation-summary.md:131
+#: ../../how-to/calculation-summary.md:130
 msgid ""
 "To check only the document, without opening your store, add `--document-"
 "only`. Anyone can forge a consistent document with their own key, so a "
@@ -359,11 +358,11 @@ msgstr ""
 " su propia clave, así que una comprobación solo del documento da "
 "`valid_unpinned` salvo que también indiques la clave en la que confías:"
 
-#: ../../how-to/calculation-summary.md:140
+#: ../../how-to/calculation-summary.md:139
 msgid "Check a summary without Cadrumo"
 msgstr "Comprueba un resumen sin Cadrumo"
 
-#: ../../how-to/calculation-summary.md:142
+#: ../../how-to/calculation-summary.md:141
 msgid ""
 "A recipient with OpenSSL 3 can check the signature. First save the four "
 "embedded files into one folder, from the attachments panel of a PDF "
@@ -383,15 +382,15 @@ msgstr ""
 "compara su SHA-256 con la huella que te han dado antes de confiar en "
 "ella. Sustituye `PUBLIC_KEY_HEX` más abajo por ese valor."
 
-#: ../../how-to/calculation-summary.md:150
+#: ../../how-to/calculation-summary.md:149
 msgid "On Linux or macOS:"
 msgstr "En Linux o macOS:"
 
-#: ../../how-to/calculation-summary.md:160
+#: ../../how-to/calculation-summary.md:159
 msgid "In PowerShell 7:"
 msgstr "En PowerShell 7:"
 
-#: ../../how-to/calculation-summary.md:171
+#: ../../how-to/calculation-summary.md:170
 msgid ""
 "OpenSSL prints `Signature Verified Successfully` for an intact statement "
 "and `Signature Verification Failure` otherwise. The statement also lists "

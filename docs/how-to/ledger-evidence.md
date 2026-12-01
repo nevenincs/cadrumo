@@ -93,7 +93,7 @@ Exports of your records include the link to the supporting document with each tr
 
 Read [Import, export, and supporting documents](../reference/import-export-and-evidence.md)
 for the difference between linked supporting documents, an AEAT upload file,
-official filing proof, and an audit bundle.
+official filing proof, and an export archive.
 
 ## Where to get help
 

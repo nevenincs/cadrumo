@@ -219,7 +219,7 @@ Export the checked calculation or the one recorded as filed. Export needs the fo
 ```{cli-sequence} modelo-390-export-file
 ```
 
-Enter the calculated figures through AEAT's official channel; the full checklist is in [File your modelo at the AEAT portal](file-at-aeat.md). Review the filings you recorded with `filing-record list` and `filing-record view`. `work file` only records the filing in Cadrumo; it does not submit anything to AEAT. The following example lists a profile that recorded nothing, so it reports no records; your own listing has one row per filing you recorded. If the annual return was filed outside Cadrumo, import an external filing record only from an official AEAT receipt. That import needs the official receipt, and reading a stored proof bundle addresses it by id, so both stay examples that are not run:
+Enter the calculated figures through AEAT's official channel; the full checklist is in [File your modelo at the AEAT portal](file-at-aeat.md). Review the filings you recorded with `filing-record list` and `filing-record view`. `work file` only records the filing in Cadrumo; it does not submit anything to AEAT. The following example lists a profile that recorded nothing, so it reports no records; your own listing has one row per filing you recorded. If the annual return was filed outside Cadrumo, import an external filing record only from an official AEAT receipt. That import needs the official receipt, so it stays an example that is not run:
 
 ```{cli-sequence} modelo-390-records-audit
 :verify: Confirm the local filing records read back.

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-12-01 14:39+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo Localization <docs@cadrumo.example>\n"
 "Language: es\n"
@@ -498,40 +498,20 @@ msgid "It is not a file for filing or an authoritative calculation record"
 msgstr "No es un fichero para presentar ni un registro de cálculo con autoridad"
 
 #: ../../reference/import-export-and-evidence.md
-msgid "Accountant review package"
-msgstr "Paquete de revisión para el asesor"
+msgid "Export archive"
+msgstr "Archivo de exportación"
 
 #: ../../reference/import-export-and-evidence.md
 msgid ""
-"Shares the draft, saved calculation, where each value came from, and "
-"supporting documents when present, in a ZIP you can check against its "
-"checksums"
+"A plain ZIP with a readable summary of the calculation in your language "
+"and the official filing file for the AEAT"
 msgstr ""
-"Comparte el borrador, el cálculo guardado, el origen de cada valor y los "
-"justificantes cuando los hay, en un ZIP que puedes comprobar con sus "
-"sumas de comprobación"
+"Un ZIP sencillo con un resumen legible del cálculo en tu idioma y el "
+"fichero oficial de presentación para la AEAT"
 
 #: ../../reference/import-export-and-evidence.md
-msgid "Checksums alone do not identify who created or approved it"
-msgstr ""
-"Las sumas de comprobación por sí solas no identifican quién lo creó ni lo"
-" aprobó"
-
-#: ../../reference/import-export-and-evidence.md
-msgid "Evidence bundle"
-msgstr "Paquete de evidencia"
-
-#: ../../reference/import-export-and-evidence.md
-msgid ""
-"Forensic package containing referenced record bytes and a content-"
-"addressed manifest"
-msgstr ""
-"Paquete forense que contiene los bytes de los registros referenciados y "
-"un manifiesto direccionado por contenido"
-
-#: ../../reference/import-export-and-evidence.md
-msgid "It is not itself AEAT-issued proof"
-msgstr "En sí mismo no es una prueba emitida por la AEAT"
+msgid "It is not AEAT-issued proof and does not prove submission"
+msgstr "No es una prueba emitida por la AEAT ni demuestra la presentación"
 
 #: ../../reference/import-export-and-evidence.md
 msgid "Sealed custody archive"
@@ -542,10 +522,10 @@ msgid "Backup and full recovery of the secured profile"
 msgstr "Copia de seguridad y recuperación completa del perfil asegurado"
 
 #: ../../reference/import-export-and-evidence.md
-msgid "It is not the same thing as an audit or accountant package"
-msgstr "No es lo mismo que un paquete de auditoría o para el asesor"
+msgid "It is not a readable copy of your records and not an export archive"
+msgstr "No es una copia legible de tus registros ni un archivo de exportación"
 
-#: ../../reference/import-export-and-evidence.md:125
+#: ../../reference/import-export-and-evidence.md:124
 msgid ""
 "The filing exporter explicitly writes a local file and never contacts "
 "AEAT. It refuses to overwrite an existing file unless you pass "
@@ -566,7 +546,7 @@ msgstr ""
 "[Presentar tu modelo en el portal de la AEAT](../how-to/file-at-aeat.md) "
 "para completar los pasos de presentación, que controlas tú."
 
-#: ../../reference/import-export-and-evidence.md:133
+#: ../../reference/import-export-and-evidence.md:132
 msgid ""
 "The application labels local exports as "
 "`local_export_not_official_aeat_filing_evidence`. Official proof must "
@@ -579,40 +559,32 @@ msgstr ""
 "declaración presentada, un registro de verificación o una copia "
 "presentada leída de la AEAT."
 
-#: ../../reference/import-export-and-evidence.md:138
+#: ../../reference/import-export-and-evidence.md:137
 msgid ""
-"The base accountant review ZIP is plaintext and checksum-verifiable. "
-"Separate operations can add an Ed25519 signature envelope or encrypt the "
-"package for a registered recipient. Verify signatures against a trusted "
-"public key. Signing, counter-signing, receipt verification, and recipient"
-" encryption are distinct operations. A review-only handoff carries no "
-"filing authority."
+"An export archive is a plain ZIP, written with `aeat app modelo export-"
+"archive build`; in the desktop app, use **Archivo de exportación** in the"
+" filing view. It holds two things. The first is a summary text file in "
+"your language: the modelo, the period and the state of the work in words,"
+" the taxpayer, when the archive was prepared, every box with a value, and"
+" the movements or invoices those values rest on. The second is the "
+"official filing file for the AEAT. It carries no checksum manifest, no "
+"internal identifiers and no signature. The archive is not encrypted and "
+"not signed. It is yours to keep, to open, or to send wherever you decide;"
+" Cadrumo makes no assumption about where it goes."
 msgstr ""
-"El ZIP base de revisión para el asesor es texto plano y verificable por "
-"suma de comprobación. Operaciones aparte pueden añadir un sobre de firma "
-"Ed25519 o cifrar el paquete para un destinatario registrado. Verifica las"
-" firmas frente a una clave pública de confianza. Firmar, contrafirmar, "
-"verificar el justificante y cifrar para el destinatario son operaciones "
-"distintas. Una entrega solo para revisión no confiere ninguna autoridad "
-"de presentación."
+"Un archivo de exportación es un ZIP sencillo, que se escribe con `aeat "
+"app modelo export-archive build`; en la aplicación de escritorio, usa "
+"**Archivo de exportación** en la vista de presentación. Contiene dos "
+"cosas. La primera es un archivo de texto con el resumen en tu idioma: el "
+"modelo, el periodo y el estado del trabajo en palabras, el contribuyente,"
+" cuándo se preparó el archivo, cada casilla con valor y los movimientos o"
+" facturas en los que se apoyan esos valores. La segunda es el fichero "
+"oficial de presentación para la AEAT. No lleva manifiesto de sumas de "
+"comprobación, identificadores internos ni firma. El archivo ni está "
+"cifrado ni firmado. Es tuyo para guardarlo, abrirlo o enviarlo adonde "
+"decidas; Cadrumo no presupone adónde va."
 
-#: ../../reference/import-export-and-evidence.md:144
-msgid ""
-"Signing and counter-signing leave the ZIP plaintext. Creating a counter-"
-"signature does not verify the original signature or archive; receipt "
-"verification performs those checks. Recipient encryption encrypts the "
-"bytes supplied to it, but does not first require checksum or signature "
-"verification. After decryption, verify the recovered package and "
-"signatures separately."
-msgstr ""
-"Firmar y contrafirmar dejan el ZIP en texto plano. Crear una contrafirma "
-"no verifica la firma original ni el fichero; la verificación del "
-"justificante realiza esas comprobaciones. El cifrado para el destinatario"
-" cifra los bytes que se le suministran, pero no exige primero la "
-"verificación de la suma de comprobación ni de la firma. Tras el "
-"descifrado, verifica por separado el paquete recuperado y las firmas."
-
-#: ../../reference/import-export-and-evidence.md:150
+#: ../../reference/import-export-and-evidence.md:147
 msgid ""
 "No command writes a portable profile bundle or a data-subject right-of-"
 "access response in this version. The commands that produced them were "
@@ -623,7 +595,7 @@ msgstr ""
 "producían se retiraron cuando el almacenamiento del perfil pasó a la "
 "cápsula sellada."
 
-#: ../../reference/import-export-and-evidence.md:154
+#: ../../reference/import-export-and-evidence.md:151
 msgid ""
 "The profile manager can still write a portable bundle: run `aeat config "
 "profile edit` with no other arguments to open it, then choose the export "
@@ -642,7 +614,7 @@ msgstr ""
 "en esta versión. Trata el fichero como opaco hasta que vuelva una "
 "superficie de importación."
 
-#: ../../reference/import-export-and-evidence.md:161
+#: ../../reference/import-export-and-evidence.md:158
 msgid ""
 "This is a portability gap, not a recovery one. Backup and recovery are "
 "unaffected and run through `aeat config profile archive export` and `aeat"
@@ -662,7 +634,7 @@ msgstr ""
 "absoluta. Un agente conectado por MCP nunca importa un archivo: requiere "
 "la frase de paso del perfil y trabaja fuera de cualquier perfil."
 
-#: ../../reference/import-export-and-evidence.md:169
+#: ../../reference/import-export-and-evidence.md:166
 msgid ""
 "The sealed custody archive is an encrypted profile backup, not a "
 "structured, readable copy of one profile's records. It excludes recovery "
@@ -677,144 +649,40 @@ msgstr ""
 "contraseña del perfil. Un perfil restaurado empieza sin código de "
 "recuperación; actívalo de nuevo después si lo deseas."
 
-#: ../../reference/import-export-and-evidence.md:175
-msgid "What an audit export is for"
-msgstr "Para qué sirve una exportación de auditoría"
+#: ../../reference/import-export-and-evidence.md:172
+msgid "Reading the audit trail"
+msgstr "Consultar el rastro de auditoría"
 
-#: ../../reference/import-export-and-evidence.md:177
+#: ../../reference/import-export-and-evidence.md:174
 msgid ""
-"When an audit or professional review is requested, the audit evidence "
-"bundle is intended to let the recipient establish:"
+"`aeat app modelo audit view` shows the records behind a filing, and `aeat"
+" app modelo audit check` reruns the checks on them. Neither contacts AEAT"
+" or recalculates the tax result, and neither writes a file. To keep a "
+"readable copy of a calculation, write an export archive."
 msgstr ""
-"Cuando se solicita una auditoría o una revisión profesional, el paquete "
-"de evidencia de auditoría está pensado para permitir al destinatario "
-"establecer:"
+"`aeat app modelo audit view` muestra los registros que hay detrás de una "
+"presentación, y `aeat app modelo audit check` vuelve a ejecutar las "
+"comprobaciones sobre ellos. Ninguno contacta con la AEAT ni recalcula el "
+"resultado fiscal, y ninguno escribe un fichero. Para conservar una copia "
+"legible de un cálculo, escribe un archivo de exportación."
 
-#: ../../reference/import-export-and-evidence.md:180
-msgid "Which original records supported the return."
-msgstr "Qué registros originales respaldaron la declaración."
-
-#: ../../reference/import-export-and-evidence.md:181
-msgid "Whether those bytes still match their recorded SHA-256 digests."
-msgstr "Si esos bytes siguen coincidiendo con sus resúmenes SHA-256 registrados."
-
-#: ../../reference/import-export-and-evidence.md:182
-msgid "Which entries in your records contributed to which boxes (casillas)."
-msgstr "Qué apuntes de tus registros contribuyeron a qué casillas."
-
-#: ../../reference/import-export-and-evidence.md:183
-msgid "Which tax rules and legal references governed the calculation."
-msgstr "Qué reglas fiscales y referencias legales rigieron el cálculo."
+#: ../../reference/import-export-and-evidence.md:179
+msgid ""
+"To show that a return was actually filed, you need the official AEAT "
+"receipt (justificante) or the captured filed copy. To show what facts, "
+"rules and calculations produced it, use the export archive and your "
+"supporting documents. The archive does not replace the receipt."
+msgstr ""
+"Para demostrar que una declaración se presentó de verdad, necesitas el "
+"justificante oficial de la AEAT o la copia presentada capturada. Para "
+"mostrar qué hechos, normas y cálculos la produjeron, usa el archivo de "
+"exportación y tus justificantes. El archivo no sustituye al justificante."
 
 #: ../../reference/import-export-and-evidence.md:184
-msgid "Which calculation revision and filing record were involved."
-msgstr "Qué revisión de cálculo y qué registro de presentación intervinieron."
-
-#: ../../reference/import-export-and-evidence.md:185
-msgid "Whether later revisions superseded the original position."
-msgstr "Si revisiones posteriores sustituyeron la posición original."
-
-#: ../../reference/import-export-and-evidence.md:187
-msgid ""
-"The audit evidence bundle ZIP file contains reachable record bytes "
-"followed by `manifest.json`. The command line resolves a relative "
-"`--output` path from the directory you run it in. The same export from "
-"the terminal interface or MCP needs the absolute path of the file. Failed"
-" verification prevents export; incomplete packages require an explicit "
-"override. `audit check` reruns the bundle checks but never contacts AEAT "
-"or recalculates the tax result. Through the current command-line "
-"interface, `check` cannot verify referenced record bytes because no "
-"payload loader is supplied."
-msgstr ""
-"El fichero ZIP del paquete de evidencia de auditoría contiene los bytes "
-"de los registros accesibles seguidos de `manifest.json`. La línea de "
-"comandos resuelve una ruta `--output` relativa a partir del directorio "
-"desde el que la ejecutas. La misma exportación desde la interfaz de "
-"terminal o MCP necesita la ruta absoluta del fichero. Una comprobación "
-"fallida impide la exportación; los paquetes incompletos requieren una "
-"anulación explícita. `audit check` vuelve a ejecutar las comprobaciones "
-"del paquete, pero nunca contacta con la AEAT ni recalcula el resultado "
-"fiscal. A través de la interfaz de línea de comandos actual, `check` no "
-"puede comprobar los bytes de los registros referenciados porque no se "
-"suministra ningún cargador de carga útil."
-
-#: ../../reference/import-export-and-evidence.md:197
-msgid ""
-"The current audit commands do not yet provide a complete one-command "
-"audit handoff. The command-line audit surface has no payload-loader "
-"catalogue or bundle-build command. Every non-empty audit evidence bundle "
-"therefore appears incomplete through the command-line interface. A forced"
-" incomplete export may omit records and may contain only the manifest. Do"
-" not treat that output as a complete evidence package."
-msgstr ""
-"Los comandos de auditoría actuales todavía no ofrecen una entrega de "
-"auditoría completa en un solo comando. La superficie de auditoría de la "
-"línea de comandos no tiene un catálogo de cargadores de carga útil ni un "
-"comando de construcción de paquetes. Por tanto, todo paquete de evidencia"
-" de auditoría no vacío aparece como incompleto a través de la interfaz de"
-" línea de comandos. Una exportación incompleta forzada puede omitir "
-"registros y puede contener solo el manifiesto. No trates esa salida como "
-"un paquete de evidencia completo."
-
-#: ../../reference/import-export-and-evidence.md:204
-msgid "What a complete audit handoff means"
-msgstr "Qué significa una entrega de auditoría completa"
-
-#: ../../reference/import-export-and-evidence.md:206
-msgid "A genuinely complete audit handoff would normally combine:"
-msgstr "Una entrega de auditoría genuinamente completa combinaría normalmente:"
-
-#: ../../reference/import-export-and-evidence.md:208
-msgid "Official AEAT receipt proving submission."
-msgstr "Justificante oficial de la AEAT que prueba la presentación."
-
-#: ../../reference/import-export-and-evidence.md:209
-msgid "The exact submitted-file digest or captured filed copy."
-msgstr "El resumen exacto del fichero presentado o la copia presentada capturada."
-
-#: ../../reference/import-export-and-evidence.md:210
-msgid ""
-"A verified audit evidence bundle containing every referenced supporting "
-"record."
-msgstr ""
-"Un paquete de evidencia de auditoría comprobado que contenga todos los "
-"registros de respaldo referenciados."
-
-#: ../../reference/import-export-and-evidence.md:211
-msgid ""
-"The calculation or review package explaining how those records produced "
-"the declared boxes."
-msgstr ""
-"El paquete de cálculo o de revisión que explica cómo esos registros "
-"produjeron las casillas declaradas."
-
-#: ../../reference/import-export-and-evidence.md:214
-msgid ""
-"That combination supports both halves of the audit question: “Was this "
-"actually filed?” and “What facts, rules, and calculations produced it?”"
-msgstr ""
-"Esa combinación respalda las dos mitades de la pregunta de auditoría: "
-"«¿Se presentó esto realmente?» y «¿Qué hechos, reglas y cálculos lo "
-"produjeron?»"
-
-#: ../../reference/import-export-and-evidence.md:217
-msgid ""
-"The audit evidence bundle does not currently include every item in that "
-"combination. Assemble and verify the missing items separately; a bundle "
-"is complete only when every referenced supporting record and payload is "
-"present."
-msgstr ""
-"El paquete de evidencia de auditoría no incluye actualmente todos los "
-"elementos de esa combinación. Ensambla y comprueba por separado los "
-"elementos que faltan; un paquete solo está completo cuando están "
-"presentes todos los registros de respaldo y las cargas útiles "
-"referenciados."
-
-#: ../../reference/import-export-and-evidence.md:221
 msgid "Important limitations"
 msgstr "Limitaciones importantes"
 
-#: ../../reference/import-export-and-evidence.md:223
+#: ../../reference/import-export-and-evidence.md:186
 msgid ""
 "Support is limited to Modelo and revision combinations backed by "
 "registered, authoritative layouts and real evidence. Consequently:"
@@ -823,7 +691,7 @@ msgstr ""
 " por disposiciones registradas y con autoridad y por pruebas reales. En "
 "consecuencia:"
 
-#: ../../reference/import-export-and-evidence.md:226
+#: ../../reference/import-export-and-evidence.md:189
 msgid ""
 "Import and export support must not be described as universal across all "
 "Modelos and periods."
@@ -831,65 +699,40 @@ msgstr ""
 "El soporte de importación y exportación no debe describirse como "
 "universal para todos los modelos y periodos."
 
-#: ../../reference/import-export-and-evidence.md:228
+#: ../../reference/import-export-and-evidence.md:191
 msgid "Filed return-PDF extraction requires an exact registered profile."
 msgstr ""
 "La extracción del PDF de una declaración presentada requiere un perfil "
 "registrado exacto."
 
-#: ../../reference/import-export-and-evidence.md:229
+#: ../../reference/import-export-and-evidence.md:192
 msgid ""
-"A local observation you supplied, local export, checksum, Google Sheet, "
-"or review ZIP cannot prove AEAT acceptance. A locally held AEAT receipt "
+"A local observation you supplied, local export, Google Sheet, or export "
+"archive cannot prove AEAT acceptance. A locally held AEAT receipt "
 "(justificante) can become official proof. Import it through the workflow "
 "for AEAT receipts."
 msgstr ""
-"Una observación local aportada por ti, una exportación local, una suma de"
-" comprobación, una Google Sheet o un ZIP de revisión no pueden probar la "
-"aceptación de la AEAT. Un justificante de la AEAT que tengas en local "
-"puede convertirse en prueba oficial. Impórtalo a través del flujo de "
-"justificantes de la AEAT."
+"Una observación local aportada por ti, una exportación local, una Google "
+"Sheet o un archivo de exportación no pueden probar la aceptación de la "
+"AEAT. Un justificante de la AEAT que tengas en local puede convertirse en"
+" prueba oficial. Impórtalo a través del flujo de justificantes de la "
+"AEAT."
 
-#: ../../reference/import-export-and-evidence.md:233
+#: ../../reference/import-export-and-evidence.md:196
 msgid ""
-"Integrity proves that bytes have not changed; it does not establish "
-"signer identity or independent legal authenticity. Use the separate "
-"review-package signing workflow when author identity matters."
+"Supporting documents are encrypted in normal custody. An export archive "
+"is a deliberate plaintext export; where it goes afterwards is your "
+"choice."
 msgstr ""
-"La integridad prueba que los bytes no han cambiado; no establece la "
-"identidad del firmante ni una autenticidad legal independiente. Usa el "
-"flujo aparte de firma del paquete de revisión cuando importe la identidad"
-" del autor."
+"Los justificantes se cifran en custodia normal. Un archivo de exportación"
+" es una exportación en texto plano deliberada; adónde va después es "
+"decisión tuya."
 
-#: ../../reference/import-export-and-evidence.md:236
-msgid ""
-"Supporting documents are encrypted in normal custody. Base review and "
-"audit ZIPs are deliberate plaintext exports, so secure delivery becomes "
-"your responsibility."
-msgstr ""
-"Los justificantes se cifran en custodia normal. Los ZIP base de revisión "
-"y de auditoría son exportaciones en texto plano deliberadas, así que la "
-"entrega segura pasa a ser tu responsabilidad."
+#: ../../reference/import-export-and-evidence.md:198
+msgid "`audit check` does not reproduce or recalculate the tax decision."
+msgstr "`audit check` no reproduce ni recalcula la decisión fiscal."
 
-#: ../../reference/import-export-and-evidence.md:239
-msgid ""
-"A forced incomplete audit evidence bundle export is not a complete "
-"handoff."
-msgstr ""
-"Una exportación forzada e incompleta de un paquete de evidencia de "
-"auditoría no es una entrega completa."
-
-#: ../../reference/import-export-and-evidence.md:240
-msgid ""
-"`audit check` reruns bundle checks. Through the current command-line "
-"interface, it cannot verify referenced bytes, and it does not reproduce "
-"or recalculate the tax decision."
-msgstr ""
-"`audit check` vuelve a ejecutar las comprobaciones del paquete. A través "
-"de la interfaz de línea de comandos actual, no puede verificar los bytes "
-"referenciados y no reproduce ni recalcula la decisión fiscal."
-
-#: ../../reference/import-export-and-evidence.md:244
+#: ../../reference/import-export-and-evidence.md:200
 msgid ""
 "For storage, recovery, and external-access boundaries, see [Protect "
 "access to taxpayer data](../how-to/protect-data-access.md) and "
