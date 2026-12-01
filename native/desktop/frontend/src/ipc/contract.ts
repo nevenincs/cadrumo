@@ -516,7 +516,7 @@ export interface HostCommands extends AeatAccessCommands {
    * null when it is closed without a choice. Never a path. */
   aeat_sync_borrador_pick: {
     args: Record<never, never>;
-    result: import("../shell/borradorGuide").BorradorFile | null;
+    result: import("../shell/borradorGuideContract").BorradorFile | null;
   };
   /** Imports the picked Borrador PDF into the profile for the filing `year`
    * the person chose from the years the host served; without one the host
@@ -524,7 +524,7 @@ export interface HostCommands extends AeatAccessCommands {
    * been kept. */
   aeat_sync_borrador_import: {
     args: { profile: string; file: string; year?: number };
-    result: import("../shell/borradorGuide").BorradorGuideImport;
+    result: import("../shell/borradorGuideContract").BorradorGuideImport;
   };
   /** The Borrador 100 drafts the profile holds, as the full human read
    * serves them. It reaches no network. */

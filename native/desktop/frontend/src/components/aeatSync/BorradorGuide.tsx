@@ -7,13 +7,13 @@ import { Icon } from "@/components/ui/icon";
 import { NativeSelect } from "@/components/ui/native-select";
 import { formatInstantDay } from "../../shared/dateFormats";
 import { aeatSyncFailure } from "../../shell/aeatSync";
+import { useStrings, type Translate } from "../../shell/strings";
 import type {
   BorradorFile,
   BorradorGuideImport,
   BorradorGuidePort,
   BorradorImportedSnapshot,
-} from "../../shell/borradorGuide";
-import { useStrings, type Translate } from "../../shell/strings";
+} from "../../shell/borradorGuideContract";
 
 // Two steps to the Renta draft, with no AEAT contact from Cadrumo: the person
 // opens the official Renta page in their own browser and saves the draft

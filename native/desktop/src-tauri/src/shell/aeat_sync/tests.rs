@@ -1689,13 +1689,13 @@ fn served_snapshot(state: &str, bindings: u64, printed: u64) -> Value {
         "source_url": format!("file-import:sha256:{}", "b".repeat(64))})
 }
 
-fn stored(state: &'static str, bindings: u64, printed: u64) -> BorradorStored {
+fn stored(state: &str, bindings: u64, printed: u64) -> BorradorStored {
     BorradorStored {
         filing_year: 2025,
         captured_at: "2026-10-01T10:00:00Z".to_owned(),
         binding_count: bindings,
         printed_observation_count: printed,
-        state,
+        state: serde_json::from_value(json!(state)).unwrap(),
     }
 }
 
@@ -1714,7 +1714,7 @@ fn a_borrador_import_passes_the_served_outcome_and_snapshot_through() {
         assert_eq!(
             reply,
             BorradorImported::Stored {
-                outcome: token,
+                outcome: serde_json::from_value(json!(token)).unwrap(),
                 unowned: 2,
                 snapshot: stored(state, 4, 2)
             }
@@ -1741,7 +1741,7 @@ fn a_borrador_import_passes_the_served_outcome_and_snapshot_through() {
     assert_eq!(
         borrador_import_reply(&printed_only).unwrap(),
         BorradorImported::Stored {
-            outcome: "captured",
+            outcome: BorradorServedOutcome::Captured,
             unowned: 0,
             snapshot: stored("active", 0, 5)
         }

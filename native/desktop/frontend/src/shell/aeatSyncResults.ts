@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AeatSyncAreaId } from "./aeatSync";
-import type { BorradorGuidePort } from "./borradorGuide";
 import type { NotificationDocumentViewPublicResultV1 } from "./notificationDocumentContract";
 import type {
   AeatSyncOutcome,
@@ -10,6 +9,7 @@ import type {
   FiledRowActionSettled,
   FiledRowActionView,
 } from "./aeatSyncContract";
+import type { BorradorGuidePort } from "./borradorGuideContract";
 
 // What the AEAT data window shows after data was read from AEAT: a summary
 // for each kind of data, the filed declarations set against the profile's own
