@@ -50,6 +50,7 @@ ACCEPTED_ROOTS: tuple[RootSurface, ...] = (
             "storage",
             "google",
             "reset",
+            "installation",
         ),
     ),
     RootSurface(
