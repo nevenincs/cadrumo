@@ -5,6 +5,7 @@ wording and whether it previews, asks for a passphrase or hands out a secret.
 An outcome says how one act settled in the same words the terminal interface
 shows. Both are derived from :mod:`.acts` and :mod:`.presentation`, so a
 frontend that renders them holds no installation logic or wording of its own.
+Both documents are :class:`~cadrumo.core.json_contract.OutputSchema` results.
 """
 
 from __future__ import annotations
