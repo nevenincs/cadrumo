@@ -23,7 +23,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 @pytest.mark.parametrize(
     "code,condition",
     [
-        ("REFUSED_EVIDENCE_BUNDLE_NOT_FOUND", OperationTerminalCondition.REFUSED),
+        ("REFUSED_GOOGLE_CONFIGURATION", OperationTerminalCondition.REFUSED),
         ("FAIL_PROFILE_EXPORT", OperationTerminalCondition.FAILED),
     ],
 )
