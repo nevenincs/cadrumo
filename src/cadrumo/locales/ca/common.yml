@@ -4038,6 +4038,9 @@ desktop:
       not_stated: Sense indicar
       open_duplicate: Obre-la
       operation_key: Clau {key}
+      outside_period: La factura {number} és de {period}, que no és el període que
+        veus.
+      outside_period_go: Ves a {period}
       party: Contrapart
       payment:
         cancelled: Anul·lada

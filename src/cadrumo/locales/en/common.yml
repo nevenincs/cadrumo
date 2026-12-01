@@ -3962,6 +3962,9 @@ desktop:
       not_stated: Not stated
       open_duplicate: Open it
       operation_key: Key {key}
+      outside_period: Invoice {number} is dated in {period}, which is not the period
+        shown.
+      outside_period_go: Go to {period}
       party: Counterparty
       payment:
         cancelled: Cancelled

@@ -4043,6 +4043,9 @@ desktop:
       not_stated: Sin indicar
       open_duplicate: Abrirla
       operation_key: Clave {key}
+      outside_period: La factura {number} es de {period}, que no es el periodo que
+        ves.
+      outside_period_go: Ir a {period}
       party: Contraparte
       payment:
         cancelled: Anulada

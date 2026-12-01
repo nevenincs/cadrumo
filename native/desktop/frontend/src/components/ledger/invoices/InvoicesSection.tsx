@@ -1,5 +1,6 @@
 import settings from "virtual:operational-settings";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DataGrid } from "@/components/ui/data-grid";
 import { DataGridText } from "@/components/ui/data-grid-text";
@@ -27,13 +28,20 @@ import { formatDay } from "../../../shared/dateFormats";
 import { formatAmount } from "../../../shared/numbers";
 import { RowRevealNotice, useRowReveal, type LinkedRow } from "../RowReveal";
 import { PAYMENT_STATUSES } from "../../../shell/ledgerContract";
-import { periodBounds, usePeriods } from "../../../shell/ledgerPeriods";
+import {
+  periodBounds,
+  periodsHolding,
+  readPeriodsHolding,
+  servedPeriod,
+  usePeriods,
+} from "../../../shell/ledgerPeriods";
 import { ServedOptions } from "../suggestions/ServedOptions";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { INVOICE_TSV_COLUMNS, invoicesTsv } from "../transfer/tsv";
 import { periodText } from "../ledgerWords";
 import { InvoiceEditor, type EditorTarget } from "./InvoiceEditor";
 import {
+  NO_FILTER,
   filterCatalogue,
   hiddenByPeriod,
   seriesAndNumber,
@@ -293,6 +301,14 @@ export function InvoicesSection({
     direction: "desc",
   });
   const [toast, setToast] = useState<string | null>(null);
+  // A saved invoice the period shown leaves out, with the period the backend
+  // serves for its day, in the period's own kind.
+  const [outside, setOutside] = useState<{
+    number: string;
+    to: LedgerPeriod;
+  } | null>(null);
+  const shownKey = period ? `${period.year}/${period.code}` : "";
+  useEffect(() => setOutside(null), [shownKey]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(
@@ -305,7 +321,12 @@ export function InvoicesSection({
   const invoices = read.invoices;
   // The period's days are the backend's; until they are served the period
   // keeps no invoice, and the grid is not drawn as if it held none.
-  usePeriods({ years: period ? [period.year] : [] });
+  usePeriods({
+    years: [
+      ...(period ? [period.year] : []),
+      ...(outside ? [outside.to.year] : []),
+    ],
+  });
   const periodUnknown = period !== null && periodBounds(period) === null;
   const rows = useMemo(
     () =>
@@ -392,6 +413,17 @@ export function InvoicesSection({
     key: K,
     value: (typeof filter)[K],
   ) => setFilter((held) => ({ ...held, [key]: value }));
+  const noteOutside = async (invoice: CatalogueInvoiceSnapshot | null) => {
+    setOutside(null);
+    if (!invoice || !period || !onPeriod) return;
+    if (!invoiceHiding(invoice, NO_FILTER, period)?.period) return;
+    const kind = servedPeriod(period)?.kind;
+    const holding =
+      periodsHolding(invoice.issued_at) ??
+      (await readPeriodsHolding(invoice.issued_at));
+    const to = kind && holding ? holding[kind] : null;
+    if (to) setOutside({ number: seriesAndNumber(invoice), to });
+  };
   // What the period alone hides, so an empty list can say so and offer every
   // period instead of reading as an empty catalogue.
   const hiddenElsewhere =
@@ -641,6 +673,36 @@ export function InvoicesSection({
         hidden={t("desktop.ledger.reveal.invoice_hidden")}
         missing={t("desktop.ledger.reveal.invoice_missing")}
       />
+      {outside && (
+        <div className="ledger-reveal-notice flex flex-wrap items-center gap-2">
+          <Alert
+            tone="warning"
+            icon={<Icon name="alert" />}
+            className="flex-1 ledger-invoice-outside-period"
+          >
+            {t("desktop.ledger.invoices.outside_period", {
+              number: outside.number,
+              period: periodText(t, locale, outside.to),
+            })}
+          </Alert>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ledger-invoice-outside-go"
+            onClick={() => {
+              onPeriod?.(outside.to);
+              setOutside(null);
+            }}
+          >
+            {t("desktop.ledger.invoices.outside_period_go", {
+              period: periodText(t, locale, outside.to),
+            })}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setOutside(null)}>
+            {t("desktop.ledger.reveal.dismiss")}
+          </Button>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       {editor && invoices !== null && (
         <InvoiceEditor
@@ -654,6 +716,7 @@ export function InvoicesSection({
             settle(invoice, removed);
             reread();
             onCatalogueChange?.();
+            void noteOutside(invoice);
           }}
           onOpenInvoice={(invoiceId) => onEditor({ kind: "open", invoiceId })}
           say={setToast}

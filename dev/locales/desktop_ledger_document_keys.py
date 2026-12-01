@@ -772,5 +772,7 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.documents.viewer.zoom_out",
         "desktop.ledger.documents.worked_out",
         "desktop.ledger.invoices.empty_period",
+        "desktop.ledger.invoices.outside_period",
+        "desktop.ledger.invoices.outside_period_go",
     }
 )

@@ -4019,6 +4019,9 @@ desktop:
       not_stated: Nincs megadva
       open_duplicate: Megnyitás
       operation_key: '{key} kulcs'
+      outside_period: A(z) {number} számla a(z) {period} időszakhoz tartozik, nem
+        a megjelenítetthez.
+      outside_period_go: 'Ugrás ide: {period}'
       party: Partner
       payment:
         cancelled: Érvénytelenítve
