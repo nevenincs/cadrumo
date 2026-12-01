@@ -35,8 +35,9 @@ from .....core.classification.policies import SensitivityClass
 from .....core.config import override_settings
 from .....core.operator_action_enums import ActionConditionality, ActionEvidenceProvenance, NoRecoveryOutcome
 from .....tests.log_records import delivered_text
+from ..diagnostic_failures import store_closed_to_process, stored_record_corrupt
 from ..errors import StorageValidationError
-from ..master_key.active_session import NoActiveBucketSessionError, activate_session, has_active_bucket_session
+from ..master_key.active_session import activate_session, has_active_bucket_session
 from ..master_key.bucket_session import BucketSession
 from ..master_key.tests.session_scope import suspend_active_session
 from ..runtime_repository import (
@@ -81,24 +82,11 @@ class _StorageDiagnosticsPort:
 
 
 def _diagnostics_ports() -> DiagnosticsPorts:
-    """Provide an outward adapter fake for the application diagnostics port."""
-
-    def classify_session_failure(error: BaseException) -> bool:
-        seen: set[int] = set()
-        pending: list[BaseException] = [error]
-        while pending:
-            current = pending.pop()
-            if id(current) in seen:
-                continue
-            seen.add(id(current))
-            if isinstance(current, NoActiveBucketSessionError):
-                return True
-            pending.extend(link for link in (current.__cause__, current.__context__) if link is not None)
-        return False
-
+    """Bind the real storage repository and the storage layer's own failure classifiers."""
     return DiagnosticsPorts(
         secure_object_repository=_StorageDiagnosticsPort(),
-        session_failure_classifier=classify_session_failure,
+        session_failure_classifier=store_closed_to_process,
+        stored_state_corruption_classifier=stored_record_corrupt,
     )
 
 
@@ -288,23 +276,85 @@ def test_profile_readiness_reports_no_profile_configured_when_genuinely_absent()
     assert profile_readiness.summary == tr("cli.diagnostics.summary.profile_none", default="No profile configured")
 
 
-def test_profile_readiness_reports_the_lock_rather_than_no_profile_configured(tmp_path: Path) -> None:
-    """A locked profile must not fall through to the "no profile configured" row."""
+_RESET_PROGRESS_ACTION = "operator.diagnostics.workflow.reset_progress"
+
+
+def _offered_actions(report: ConfigRepairReport) -> set[str]:
+    return {
+        check.precondition_verdict.action.action_id
+        for check in report.checks
+        if check.precondition_verdict is not None and check.precondition_verdict.action is not None
+    }
+
+
+def test_a_locked_profile_is_not_checked_rather_than_failed(tmp_path: Path) -> None:
+    """A store no session serves was never read, so the report asserts nothing about it.
+
+    The rows that need the profile's stored data are not checked, the report
+    does not fail, and nothing is offered: least of all discarding the saved
+    progress, which would destroy data the check never looked at.
+    """
     from .....core.i18n.render import tr
 
     with isolated_runtime_profile(tmp_path=tmp_path), suspend_active_session():
         assert not has_active_bucket_session()
         report = build_config_repair_report(ports=_diagnostics_ports())
 
-    profile_readiness = next(check for check in report.checks if check.name == "profile.readiness")
+    rows = {check.name: check for check in report.checks}
+    closed = tr("cli.diagnostics.summary.profile_closed_to_check")
+    for name in ("secure_state.load", "profile.storage", "profile.readiness", "auth.readiness"):
+        assert (rows[name].status, rows[name].summary, rows[name].precondition_verdict) == (
+            "not_checked",
+            closed,
+            None,
+        ), name
+    assert rows["profile.readiness"].summary != tr("cli.diagnostics.summary.profile_none")
+    assert rows["secure_state.load"].detail is None
+    assert report.overall != "fail"
+    assert _RESET_PROGRESS_ACTION not in _offered_actions(report)
 
-    assert profile_readiness.status == "warn"
-    assert profile_readiness.summary == tr("cli.diagnostics.summary.profile_locked")
-    assert profile_readiness.summary != tr("cli.diagnostics.summary.profile_none", default="No profile configured")
-    verdict = profile_readiness.precondition_verdict
-    assert verdict is not None
-    assert verdict.action is not None
-    assert verdict.action.action_id == "operator.profile.login"
+
+def test_a_corrupt_workflow_state_fails_and_offers_the_progress_reset(tmp_path: Path) -> None:
+    """A record that was read and does not decode is a fault, and discarding it is the fitting remedy."""
+    from .....core.i18n.render import tr
+    from ..secure_object_namespaces import WORKFLOW_STATE_NAMESPACE
+
+    with isolated_runtime_profile(tmp_path=tmp_path):
+        secure_object_repository_for_active_bucket().save(
+            namespace=WORKFLOW_STATE_NAMESPACE.namespace,
+            object_key=SECURE_OBJECT_WORKFLOW_STATE_KEY,
+            classification=WORKFLOW_STATE_NAMESPACE.sensitivity,
+            schema_version=WORKFLOW_STATE_NAMESPACE.schema_version,
+            written_at=datetime.now(UTC),
+            payload=b"{not a workflow state envelope",
+        )
+        report = build_config_repair_report(ports=_diagnostics_ports())
+
+    row = next(check for check in report.checks if check.name == "secure_state.load")
+    assert row.status == "fail"
+    assert row.summary == tr("cli.diagnostics.summary.state_backend_unreadable")
+    assert row.precondition_verdict is not None
+    assert row.precondition_verdict.action is not None
+    assert row.precondition_verdict.action.action_id == _RESET_PROGRESS_ACTION
+    assert report.overall == "fail"
+
+
+def test_a_healthy_open_workflow_state_is_ok(tmp_path: Path) -> None:
+    """With the profile open and its state sound, the store rows read ok."""
+    from .....core.i18n.render import tr
+
+    with isolated_runtime_profile(tmp_path=tmp_path):
+        assert has_active_bucket_session()
+        report = build_config_repair_report(ports=_diagnostics_ports())
+
+    rows = {check.name: check for check in report.checks}
+    assert (rows["secure_state.load"].status, rows["secure_state.load"].summary) == (
+        "ok",
+        tr("cli.diagnostics.summary.state_backend_readable"),
+    )
+    assert rows["secure_objects.integrity"].status == "ok"
+    assert "not_checked" not in {check.status for check in report.checks}
+    assert _RESET_PROGRESS_ACTION not in _offered_actions(report)
 
 
 def test_config_repair_report_contains_setup_checks(config_repair_report: ConfigRepairReport) -> None:
@@ -317,7 +367,15 @@ def test_config_repair_report_contains_setup_checks(config_repair_report: Config
         "auth.readiness",
     }
     statuses = {check.status for check in report.checks}
-    expected_overall = "fail" if "fail" in statuses else "warn" if "warn" in statuses else "ok"
+    expected_overall = (
+        "fail"
+        if "fail" in statuses
+        else "warn"
+        if "warn" in statuses
+        else "not_checked"
+        if "not_checked" in statuses
+        else "ok"
+    )
     assert report.overall == expected_overall
 
 
@@ -1074,7 +1132,8 @@ def _integrity_row(
 ):
     ports = DiagnosticsPorts(
         secure_object_repository=_ScriptedIntegrityRepository(namespaces=namespaces, counts=counts),
-        session_failure_classifier=_diagnostics_ports().session_failure_classifier,
+        session_failure_classifier=store_closed_to_process,
+        stored_state_corruption_classifier=stored_record_corrupt,
     )
     with isolated_runtime_profile(tmp_path=tmp_path):
         report = build_config_repair_report(ports=ports)

@@ -47,11 +47,21 @@ class DiagnosticStatus(StrEnum):
     FAIL = "fail"
     """The check found a condition that blocks the operation it guards."""
 
+    NOT_CHECKED = "not_checked"
+    """The check could not look, because what it reads is closed to this process.
+
+    A profile store that no open session serves is the ordinary case: the
+    store is not known to be healthy or faulty, so the row is neither ``ok``
+    nor a finding, and it carries no recovery action. It ranks above ``ok``
+    and below ``warn`` in an overall status.
+    """
+
 
 DiagnosticStatusValue = Literal[
     DiagnosticStatus.OK,
     DiagnosticStatus.WARN,
     DiagnosticStatus.FAIL,
+    DiagnosticStatus.NOT_CHECKED,
 ]
 """The same vocabulary for a strict model field or CLI payload surface.
 
@@ -124,7 +134,9 @@ class DiagnosticCheck(BaseModel):
                     "silent failing rows are forbidden",
                 )
         elif self.precondition_verdict is not None:
-            raise DiagnosticModelError("DiagnosticCheck(status='ok') must not carry a recovery outcome")
+            raise DiagnosticModelError(
+                f"DiagnosticCheck(status={self.status!r}) must not carry a recovery outcome",
+            )
         return self
 
 

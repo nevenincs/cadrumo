@@ -3566,9 +3566,9 @@ cli:
       auth_session_ready: Sesión de autenticación lista para %{provider}
       auth_state_unreadable: No se puede comprobar la autenticación hasta que los
         datos locales de sesión guardados sean legibles.
+      profile_closed_to_check: 'Sin comprobar: esta comprobación no puede abrir los
+        datos guardados del perfil. Inicia sesión en el perfil para incluirlos.'
       profile_keys_set: '%{present}/%{total} claves de perfil configuradas.'
-      profile_locked: No has iniciado sesión. Ejecuta `aeat config login` para desbloquear
-        tu perfil.
       profile_missing_fields:
         one: 'Al perfil le falta %{count} campo obligatorio: %{fields}'
         other: 'Al perfil le faltan %{count} campos obligatorios: %{fields}'

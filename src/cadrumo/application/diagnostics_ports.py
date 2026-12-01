@@ -1,7 +1,8 @@
 """Application-owned capabilities for secure-object diagnostics.
 
 Diagnostic reports need a small read/mutation surface over secure objects and
-one way to classify the expected cold-start session failure.  The application
+two ways to classify a failed read: the profile store closed to this process,
+and a stored record read but found undecodable.  The application
 owns these contracts; the storage adapter translates its records and errors
 before binding them at an executable composition root.
 """
@@ -46,7 +47,20 @@ class DiagnosticSessionFailureClassifier(Protocol):
     """Classify storage failures without exposing adapter exception types."""
 
     def __call__(self, error: BaseException) -> bool:
-        """Return whether ``error`` represents a missing active session."""
+        """Return whether ``error`` means no open session serves the profile store.
+
+        True for a store that is locked, signed out, lapsed or not yet ready
+        for this process: the store was never read, so nothing about its
+        content is known.
+        """
+        ...
+
+
+class DiagnosticStoredStateCorruptionClassifier(Protocol):
+    """Recognise a stored record that was read and does not decode."""
+
+    def __call__(self, error: BaseException) -> bool:
+        """Return whether ``error`` shows a stored record read but undecodable or inconsistent."""
         ...
 
 
@@ -56,11 +70,13 @@ class DiagnosticsPorts:
 
     secure_object_repository: DiagnosticSecureObjectRepository
     session_failure_classifier: DiagnosticSessionFailureClassifier
+    stored_state_corruption_classifier: DiagnosticStoredStateCorruptionClassifier
 
 
 __all__ = [
     "DiagnosticSecureObjectNamespace",
     "DiagnosticSecureObjectRepository",
     "DiagnosticSessionFailureClassifier",
+    "DiagnosticStoredStateCorruptionClassifier",
     "DiagnosticsPorts",
 ]

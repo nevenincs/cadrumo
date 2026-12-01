@@ -290,15 +290,16 @@ def _write_log() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "storage", "readiness_action"),
+    ("kind", "storage", "readiness", "readiness_action"),
     [
-        ("fresh", "ok", "operator.profile.create"),
-        ("healthy", "warn", "operator.profile.login"),
-        ("torn", "warn", "operator.profile.repair_active_pointer"),
+        ("fresh", "ok", "warn", "operator.profile.create"),
+        # The act opens no profile, so a healthy profile's store is closed to it: not checked, nothing offered.
+        ("healthy", "not_checked", "not_checked", None),
+        ("torn", "warn", "warn", "operator.profile.repair_active_pointer"),
     ],
 )
 def test_the_report_act_replies_with_the_diagnosis_the_command_prints(
-    tmp_path: Path, kind: _RootKind, storage: str, readiness_action: str
+    tmp_path: Path, kind: _RootKind, storage: str, readiness: str, readiness_action: str | None
 ) -> None:
     with _installed(tmp_path, kind) as (endpoint, root), _client(endpoint) as client:
         reply = _report(client)
@@ -315,9 +316,14 @@ def test_the_report_act_replies_with_the_diagnosis_the_command_prints(
         "secure_objects.integrity",
     }
     assert _check(reply, "profile.storage").status == storage
-    readiness = _check(reply, "profile.readiness")
-    assert (readiness.status, _recommended(readiness.precondition_action)) == ("warn", readiness_action)
-    assert reply.overall == ("fail" if any(check.status == "fail" for check in reply.checks) else "warn")
+    readiness_check = _check(reply, "profile.readiness")
+    assert (readiness_check.status, _recommended(readiness_check.precondition_action)) == (readiness, readiness_action)
+    statuses = {check.status for check in reply.checks}
+    assert reply.overall == next(status for status in ("fail", "warn", "not_checked", "ok") if status in statuses)
+    assert reply.overall != "fail"
+    assert "operator.diagnostics.workflow.reset_progress" not in {
+        _recommended(check.precondition_action) for check in reply.checks
+    }
     # No profile is open in the process that serves the act, so it reads no profile's rows.
     assert (reply.setup, reply.secure_objects.namespaces) == (None, ())
     assert Path(reply.log_file).is_relative_to(root)
@@ -536,7 +542,9 @@ def test_the_installed_registration_names_the_recovery_commands_the_command_line
         for reference in (check.precondition_action["action"],)
         if isinstance(reference, dict)
     ]
-    assert paths and all(paths)
+    # A healthy profile's store is closed to the act, so its rows are not checked and recommend nothing.
+    assert bool(paths) == (kind != "healthy")
+    assert all(paths)
     _assert_prints(report, commanded_report)
     _assert_prints(profile, commanded_profile)
 

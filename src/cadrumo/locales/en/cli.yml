@@ -3323,9 +3323,9 @@ cli:
       auth_session_ready: Authentication session ready for %{provider}
       auth_state_unreadable: Authentication readiness cannot be checked until saved
         local session data is readable.
+      profile_closed_to_check: 'Not checked: this check cannot open the profile''s
+        stored data. Sign in to the profile to include it.'
       profile_keys_set: '%{present}/%{total} profile keys set.'
-      profile_locked: You are not logged in. Run `aeat config login` to unlock your
-        profile.
       profile_missing_fields:
         one: 'Profile is missing %{count} required field: %{fields}'
         other: 'Profile is missing %{count} required fields: %{fields}'

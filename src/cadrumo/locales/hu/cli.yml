@@ -3525,9 +3525,9 @@ cli:
       auth_session_ready: 'A hitelesítési munkamenet kész: %{provider}.'
       auth_state_unreadable: A hitelesítési készültség nem ellenőrizhető, amíg a mentett
         helyi munkamenetadatok nem olvashatók.
+      profile_closed_to_check: 'Nincs ellenőrizve: ez az ellenőrzés nem tudja megnyitni
+        a profil tárolt adatait. Jelentkezz be a profilba, hogy bekerüljenek.'
       profile_keys_set: '%{present}/%{total} profilkulcs beállítva.'
-      profile_locked: Nem vagy bejelentkezve. Futtasd az `aeat config login` parancsot
-        a profilod feloldásához.
       profile_missing_fields:
         one: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
         other: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
