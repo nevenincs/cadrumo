@@ -18,6 +18,7 @@ import type { useReference } from "../shell/reference";
 import type { Host } from "../shell/host";
 import type { LedgerProfileStep } from "../shell/ledger";
 import type { ProfileReturn } from "../shell/useProfilePageAsks";
+import { useAeatSyncAsk } from "../shell/useAeatSyncAsk";
 import type {
   Layout,
   LedgerView,
@@ -264,6 +265,7 @@ export function MainPane({
     () => toggleMaximize("docs"),
     [toggleMaximize],
   );
+  const aeatSyncAsk = useAeatSyncAsk({ page: layout.page, openView });
   return (
     <>
       {declarationsOn && host.modelo ? (
@@ -288,6 +290,13 @@ export function MainPane({
             // The one census flow, as the palette offers it.
             onCensus={
               signedIn && host.censo && host.userProfile ? askCenso : undefined
+            }
+            // The AEAT sync page's own update of the AEAT's record of what
+            // was filed, asked there first, with its checks and its run.
+            onAeatSync={
+              signedIn && host.aeatSync
+                ? () => aeatSyncAsk.ask(["filed", "expedientes"])
+                : undefined
             }
             // The door a readiness refusal here names; only the window that has
             // a profile page can offer it.
@@ -582,6 +591,8 @@ export function MainPane({
             onOpenAeat={() => openView("browser")}
             onOpenExternal={openLink}
             onReviewCensus={askCenso}
+            asked={aeatSyncAsk.asked}
+            onAskedHandled={aeatSyncAsk.handled}
           />
         ) : (
           <SignedOut

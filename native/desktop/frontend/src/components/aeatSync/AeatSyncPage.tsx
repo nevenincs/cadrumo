@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -41,6 +42,7 @@ import {
   type AeatSyncRunPort,
 } from "../../shell/aeatSyncRun";
 import { formatInstantDay } from "../../shared/dateFormats";
+import { listOf } from "../../shared/lists";
 import { useStrings, type Translate } from "../../shell/strings";
 import { AeatSyncFlow } from "./AeatSyncFlow";
 import { AeatSyncRunView } from "./AeatSyncProgress";
@@ -149,6 +151,8 @@ export const AeatSyncPage = memo(function AeatSyncPage({
   onOpenAeat,
   onOpenExternal,
   onReviewCensus,
+  asked = null,
+  onAskedHandled,
 }: {
   port: AeatSyncPort;
   reader: string;
@@ -172,6 +176,11 @@ export const AeatSyncPage = memo(function AeatSyncPage({
   onOpenExternal(url: string): void;
   /** Goes to the one review of the census against the profile. */
   onReviewCensus(): void;
+  /** Areas another page asked to update; the page asks the person first,
+   * as its own Update does, then runs its checks and the update. */
+  asked?: readonly AeatSyncBringArea[] | null;
+  /** Told once the asked update is taken over or cannot be offered. */
+  onAskedHandled?: () => void;
 }) {
   const t = useStrings();
   const status = useAeatSync(port, reader, language, shown);
@@ -288,6 +297,28 @@ export const AeatSyncPage = memo(function AeatSyncPage({
     .map((area) => area.area)
     .filter((area): area is AeatSyncBringArea => area !== "borrador");
 
+  // An update asked from another page waits for the served areas and the
+  // run's standing; an update already going is followed instead. Only the
+  // asked areas the host serves as brought from AEAT are offered.
+  const servedAreas = status.data?.areas;
+  useEffect(() => {
+    if (asked === null || !servedAreas || runUncertain) return;
+    const areas = asked.filter((area) =>
+      servedAreas.some((held) => held.area === area && held.update === "bring"),
+    );
+    if (!going && areas.length > 0)
+      setAsking({
+        areas,
+        title: t("desktop.aeat_sync.update_area", {
+          area: listOf(
+            language,
+            areas.map((area) => t(`desktop.aeat_sync.area.${area}.name`)),
+          ),
+        }),
+        choose: false,
+      });
+    onAskedHandled?.();
+  }, [asked, servedAreas, runUncertain, going, t, language, onAskedHandled]);
   const title = t("desktop.aeat_sync.title");
   // The page's one action sits in the header, so it stays in view while the
   // body scrolls.

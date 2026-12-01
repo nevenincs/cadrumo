@@ -1127,8 +1127,8 @@ desktop:
       none: Choose at least one of each.
       unavailable: Couldn't load what you can choose, so everything is updated.
       years: Years of filed declarations
-    confirm: Cadrumo will sign in to the AEAT with your configured access and read
-      this data. Nothing is filed or changed at the AEAT.
+    confirm: Cadrumo will check your AEAT access, sign in and read this data. Nothing
+      is filed or changed at the AEAT.
     count:
       borrador_refused: '{count} can''t be used'
       expediente_declarations: '{count} in the register'
@@ -1626,6 +1626,7 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
+    aeat_sync: Sync with the AEAT
     close: Close declarations
     loading: Reading your declarations…
     maximize: Maximize declarations

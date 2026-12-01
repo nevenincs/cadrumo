@@ -29,6 +29,7 @@ export function DeclarationsPane({
   onOpen,
   onOpenWork,
   onCensus,
+  onAeatSync,
   onProfileStep,
   onOpenMovement,
   onOpenInvoice,
@@ -63,6 +64,9 @@ export function DeclarationsPane({
   onOpenWork?: (workUnitId: string) => void;
   /** Asks for the window's one census flow, where it has one. */
   onCensus?: () => void;
+  /** Asks the window's AEAT sync page to update what the AEAT has as
+   * filed, where it has one. */
+  onAeatSync?: () => void;
   /** Takes the profile step a refusal here served to the profile page, where
    * the window has one. */
   onProfileStep?: (step: LedgerProfileStep, back?: DeclarationReturn) => void;
@@ -116,6 +120,7 @@ export function DeclarationsPane({
         memory={memory}
         onOpen={onOpen}
         onCensus={onCensus}
+        onAeatSync={onAeatSync}
         onProfileStep={onProfileStep}
       />
     );

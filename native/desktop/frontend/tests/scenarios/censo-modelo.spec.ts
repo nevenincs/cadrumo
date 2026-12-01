@@ -49,7 +49,7 @@ test("the Modelo page's census entry starts the one Censo flow on the profile pa
 }) => {
   await openDeclarations(page);
   await expect(page.locator(".declarations-census")).toHaveText(
-    label("desktop.profile.censo.title"),
+    label("desktop.profile.censo.pull"),
   );
   await page.locator(".declarations-census").click();
   await confirmPull(page);

@@ -336,6 +336,7 @@ export function DeclarationsPage({
   memory,
   onOpen,
   onCensus,
+  onAeatSync,
   onProfileStep,
 }: {
   port: ModeloPort;
@@ -360,6 +361,9 @@ export function DeclarationsPage({
   /** Asks for the window's one census flow; absent where the window has
    * none to offer. */
   onCensus?: () => void;
+  /** Asks the window's AEAT sync page to update what the AEAT has as filed;
+   * absent where the window has no such page. */
+  onAeatSync?: () => void;
   /** Takes the profile step a refusal served here to the profile page, with
    * the declaration being made when one was; absent where the window has no
    * profile page to take it to. */
@@ -592,14 +596,24 @@ export function DeclarationsPage({
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
+          {onAeatSync && (
+            <Button
+              variant="outline"
+              className="declarations-aeat-sync"
+              onClick={onAeatSync}
+            >
+              <Icon name="sync" size="xs" />
+              {t("desktop.declarations.aeat_sync")}
+            </Button>
+          )}
           {onCensus && (
             <Button
               variant="outline"
               className="declarations-census"
               onClick={onCensus}
             >
-              <Icon name="sync" size="xs" />
-              {t("desktop.profile.censo.title")}
+              <Icon name="user" size="xs" />
+              {t("desktop.profile.censo.pull")}
             </Button>
           )}
           <Button

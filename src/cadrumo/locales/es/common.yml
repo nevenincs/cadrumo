@@ -1178,8 +1178,8 @@ desktop:
       none: Elige al menos uno de cada.
       unavailable: No se pudo cargar qué puedes elegir, así que se actualiza todo.
       years: Años de las declaraciones presentadas
-    confirm: Cadrumo iniciará sesión en la AEAT con tu acceso configurado y leerá
-      estos datos. No se presenta ni se cambia nada en la AEAT.
+    confirm: Cadrumo comprobará tu acceso a la AEAT, iniciará sesión y leerá estos
+      datos. No se presenta ni se cambia nada en la AEAT.
     count:
       borrador_refused: '{count} no se pueden usar'
       expediente_declarations: '{count} en el registro'
@@ -1694,6 +1694,7 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
+    aeat_sync: Sincronizar con la AEAT
     close: Cerrar declaraciones
     loading: Leyendo tus declaraciones…
     maximize: Maximizar declaraciones

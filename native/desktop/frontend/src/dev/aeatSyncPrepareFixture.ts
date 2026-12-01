@@ -13,6 +13,8 @@ export type AeatSyncPrepareMode =
   | "browser_attention"
   /** The profile has no AEAT access yet. */
   | "access_missing"
+  /** Neither AEAT access nor the browser is set up yet. */
+  | "nothing_set_up"
   /** Sign-in waits for approval on the phone. */
   | "phone"
   /** The sign-in is refused. */
@@ -42,7 +44,9 @@ export function aeatSyncPrepareFixture(
   return {
     prepare: (): Promise<AeatSyncPrepared> => {
       const installed =
-        (mode !== "browser_missing" && mode !== "browser_attention") ||
+        (mode !== "browser_missing" &&
+          mode !== "browser_attention" &&
+          mode !== "nothing_set_up") ||
         options.browserReady?.() === true;
       return Promise.resolve({
         browser: installed
@@ -50,7 +54,10 @@ export function aeatSyncPrepareFixture(
           : mode === "browser_attention"
             ? { state: "attention" }
             : { state: "missing", bytes: 180 * MB },
-        access: mode === "access_missing" ? "needs_access" : "ready",
+        access:
+          mode === "access_missing" || mode === "nothing_set_up"
+            ? "needs_access"
+            : "ready",
       });
     },
     signIn: (stage) =>

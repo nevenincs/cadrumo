@@ -201,6 +201,7 @@ WORKSPACE_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = _workspace_families()
 #: with every family member.
 WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
     {
+        "desktop.declarations.aeat_sync",
         "desktop.declarations.close",
         "desktop.declarations.loading",
         "desktop.declarations.maximize",
