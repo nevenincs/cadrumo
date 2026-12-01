@@ -8515,29 +8515,35 @@ tui:
           cache_hits: En caché
           calls: Llamadas
           classified: Clasificados
-          cost: Coste (USD)
+          cost: Coste estimado
           high: Alta
           low: Baja
           mean: Media aritmética
           medium: Media
           provider: Proveedor
-          tokens: Unidades de texto entrada / salida
+          tokens: Fragmentos leídos / escritos
           unpriced: Sin precio
         confidence_heading: Confianza por proveedor
-        confidence_totals: 'Clasificados %{classified} · por debajo de %{threshold}:
-          %{low}'
         empty: No se registraron clasificaciones sugeridas en este intervalo.
         prompt: Uso, coste y confianza de las clasificaciones sugeridas. Las llamadas
           sin precio se cuentan, nunca se valoran a cero.
         read: Leer informe
         since: Desde (AAAA-MM-DD, opcional)
-        threshold: Umbral de confianza baja (0 a 1)
+        threshold_invalid: Escribe el umbral como un porcentaje entre 0 y 100, por
+          ejemplo 50.
+        threshold_percent: Umbral de confianza baja (%)
         title: Diagnóstico del clasificador
+        totals:
+          cache_hits: 'Respondidas desde la caché: %{count}'
+          calls: 'Llamadas: %{count}'
+          confidence: 'Clasificaciones sugeridas: %{classified} · con confianza inferior
+            al %{threshold}: %{low}'
+          cost: 'Coste estimado: %{cost}'
+          cost_unknown: 'Coste estimado: desconocido'
+          text: 'Fragmentos de texto leídos: %{input} · escritos: %{output}'
+          unpriced: 'Llamadas sin precio: %{count}'
         until: Hasta (AAAA-MM-DD, opcional)
         usage_heading: Uso por proveedor
-        usage_totals: Llamadas %{calls} · en caché %{cache_hits} · unidades de texto
-          %{input_tokens} entrada / %{output_tokens} salida · coste %{cost} USD ·
-          sin precio %{unpriced}
       entry: 'Apunte: %{entry}'
       failed: No se ha hecho.
       iva:

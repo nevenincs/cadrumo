@@ -8323,27 +8323,35 @@ tui:
           cache_hits: Cached
           calls: Calls
           classified: Classified
-          cost: Cost (USD)
+          cost: Estimated cost
           high: High
           low: Low
           mean: Mean
           medium: Medium
           provider: Provider
-          tokens: Tokens in / out
+          tokens: Text pieces read / written
           unpriced: No price
         confidence_heading: Confidence by provider
-        confidence_totals: 'Classified %{classified} · below %{threshold}: %{low}'
         empty: No suggested classifications were recorded in this range.
         prompt: Usage, cost and confidence of suggested classifications. Calls without
           a price are counted, never priced at zero.
         read: Read report
         since: From (YYYY-MM-DD, optional)
-        threshold: Low-confidence threshold (0 to 1)
+        threshold_invalid: Write the threshold as a percentage from 0 to 100, for
+          example 50.
+        threshold_percent: Low-confidence threshold (%)
         title: Classifier diagnostics
+        totals:
+          cache_hits: 'Answered from the cache: %{count}'
+          calls: 'Calls: %{count}'
+          confidence: 'Suggested classifications: %{classified} · with confidence
+            below %{threshold}: %{low}'
+          cost: 'Estimated cost: %{cost}'
+          cost_unknown: 'Estimated cost: not known'
+          text: 'Text pieces read: %{input} · written: %{output}'
+          unpriced: 'Calls without a price: %{count}'
         until: To (YYYY-MM-DD, optional)
         usage_heading: Usage by provider
-        usage_totals: Calls %{calls} · cached %{cache_hits} · tokens %{input_tokens}
-          in / %{output_tokens} out · cost %{cost} USD · no price %{unpriced}
       entry: 'Entry: %{entry}'
       failed: Not done.
       iva:

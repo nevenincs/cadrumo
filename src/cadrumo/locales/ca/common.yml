@@ -8502,28 +8502,35 @@ tui:
           cache_hits: A la memòria cau
           calls: Crides
           classified: Classificats
-          cost: Cost (USD)
+          cost: Cost estimat
           high: Alta
           low: Baixa
           mean: Mitjana aritmètica
           medium: Mitjana
           provider: Proveïdor
-          tokens: Tokens entrada / sortida
+          tokens: Fragments llegits / escrits
           unpriced: Sense preu
         confidence_heading: Confiança per proveïdor
-        confidence_totals: 'Classificats %{classified} · per sota de %{threshold}:
-          %{low}'
         empty: No es van registrar classificacions suggerides en aquest interval.
         prompt: Ús, cost i confiança de les classificacions suggerides. Les crides
           sense preu es compten, mai no es valoren a zero.
         read: Llegeix l'informe
         since: Des de (AAAA-MM-DD, opcional)
-        threshold: Llindar de confiança baixa (0 a 1)
+        threshold_invalid: Escriu el llindar com un percentatge entre 0 i 100, per
+          exemple 50.
+        threshold_percent: Llindar de confiança baixa (%)
         title: Diagnòstic del classificador
+        totals:
+          cache_hits: 'Respostes des de la memòria cau: %{count}'
+          calls: 'Crides: %{count}'
+          confidence: 'Classificacions suggerides: %{classified} · amb confiança inferior
+            al %{threshold}: %{low}'
+          cost: 'Cost estimat: %{cost}'
+          cost_unknown: 'Cost estimat: desconegut'
+          text: 'Fragments de text llegits: %{input} · escrits: %{output}'
+          unpriced: 'Crides sense preu: %{count}'
         until: Fins a (AAAA-MM-DD, opcional)
         usage_heading: Ús per proveïdor
-        usage_totals: Crides %{calls} · a la memòria cau %{cache_hits} · tokens %{input_tokens}
-          entrada / %{output_tokens} sortida · cost %{cost} USD · sense preu %{unpriced}
       entry: 'Apunt: %{entry}'
       failed: No s'ha fet.
       iva:

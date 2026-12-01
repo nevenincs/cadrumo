@@ -8477,27 +8477,35 @@ tui:
           cache_hits: Gyorsítótárból
           calls: Hívások
           classified: Besorolva
-          cost: Költség (USD)
+          cost: Becsült költség
           high: Magas
           low: Alacsony
           mean: Átlag
           medium: Közepes
           provider: Szolgáltató
-          tokens: Tokenek be / ki
+          tokens: Beolvasott / kiírt szövegrészek
           unpriced: Ár nélkül
         confidence_heading: Bizonyosság szolgáltatónként
-        confidence_totals: 'Besorolva %{classified} · %{threshold} alatt: %{low}'
         empty: Ebben az időszakban nem rögzítettünk javasolt besorolást.
         prompt: A javasolt besorolások használata, költsége és bizonyossága. Az ár
           nélküli hívásokat megszámoljuk, de sosem árazzuk nullára.
         read: Jelentés beolvasása
         since: Ettől (például 2026-01-01, nem kötelező)
-        threshold: Alacsony bizonyosság küszöbe (0–1)
+        threshold_invalid: A küszöböt 0 és 100 közötti százalékként add meg, például
+          50.
+        threshold_percent: Alacsony bizonyosság küszöbe (%)
         title: Besoroló diagnosztika
+        totals:
+          cache_hits: 'Gyorsítótárból megválaszolva: %{count}'
+          calls: 'Hívások: %{count}'
+          confidence: 'Javasolt besorolások: %{classified} · %{threshold} alatti bizonyossággal:
+            %{low}'
+          cost: 'Becsült költség: %{cost}'
+          cost_unknown: 'Becsült költség: nem ismert'
+          text: 'Beolvasott szövegrészek: %{input} · kiírt: %{output}'
+          unpriced: 'Ár nélküli hívások: %{count}'
         until: Eddig (például 2026-12-31, nem kötelező)
         usage_heading: Használat szolgáltatónként
-        usage_totals: Hívások %{calls} · gyorsítótárból %{cache_hits} · tokenek %{input_tokens}
-          be / %{output_tokens} ki · költség %{cost} USD · ár nélkül %{unpriced}
       entry: 'Tétel: %{entry}'
       failed: Nem történt meg.
       iva:

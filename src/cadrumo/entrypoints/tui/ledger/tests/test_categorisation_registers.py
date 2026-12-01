@@ -220,17 +220,14 @@ async def test_diagnostics_read_the_report_for_the_typed_range() -> None:
             request = door.requests[-1]
             assert str(request.since) == _SINCE
             assert str(request.until) == _UNTIL
-            assert text(screen, "#categorisation-diagnostics-totals").startswith(
-                tr(
-                    "tui.ledger.categorisation.diagnostics.usage_totals",
-                    calls=42,
-                    cache_hits=10,
-                    input_tokens=12000,
-                    output_tokens=3000,
-                    cost="-",
-                    unpriced=42,
-                )
-            )
+            # The synthetic report's figures, written out by hand in English marks.
+            assert text(screen, "#categorisation-diagnostics-totals").splitlines()[:5] == [
+                "Calls: 42",
+                "Answered from the cache: 10",
+                "Text pieces read: 12,000 · written: 3,000",
+                "Estimated cost: not known",
+                "Calls without a price: 42",
+            ]
 
             type_into(screen, "#categorisation-diagnostics-since", _IMPOSSIBLE_DAY)
             await press(pilot, screen, "categorisation-diagnostics-read")
