@@ -1077,6 +1077,18 @@ def compose_ledger_list_operation(inputs: OperationCompositionInputs) -> Operati
     return built((definition,), (build_ledger_list_registration(definition),))
 
 
+def compose_ledger_search_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the ledger records search the desktop palette submits."""
+    from ..application.search.ledger_search_operation import (
+        build_ledger_search_definition,
+        build_ledger_search_registration,
+    )
+    from .adapter_composition_work_ports import build_ledger_evidence_ports
+
+    definition = build_ledger_search_definition(inputs.ledger_reads(), build_ledger_evidence_ports)
+    return built((definition,), (build_ledger_search_registration(definition),))
+
+
 def compose_ledger_known_values_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose the ledger known-values read."""
     from ..adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository

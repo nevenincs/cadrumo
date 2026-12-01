@@ -5257,11 +5257,16 @@ desktop:
       switch_profile: change another user account choose switch profile
     kind_casilla: Casilla
     kind_cli: Command
+    kind_document: Document
+    kind_invoice: Invoice
+    kind_movement: Movement
     kind_term: Term
     label: Search
-    no_results: No pages match “{query}”.
+    ledger_failed: Your movements, invoices and documents couldn't be searched ({code}).
+      The other results are shown. Type again to retry.
+    no_results: Nothing matches “{query}”.
     open_link: Open {view}
-    placeholder: Search the docs or run an action
+    placeholder: Search your movements, invoices and documents, the docs or an action
     searching: Searching…
     show_view: Show {view}
     type_to_search: Type to search.
@@ -10343,6 +10348,7 @@ tui:
         declaration: Declaration
         filing: Filing
         history: Filing history
+        invoice: Invoice
         ledger_entry: Entry
         ledger_evidence: Supporting document
         modelo: Modelo
@@ -10353,6 +10359,7 @@ tui:
         declaration: Declarations
         filing: Filings
         history: Filing history
+        invoice: Invoices
         ledger_entry: Records
         ledger_evidence: Supporting documents
         modelo: Modelo catalogue
@@ -10370,6 +10377,7 @@ tui:
         filing_submitted: Submission observed
         history_not_observed: Not observed
         history_observed: Observed
+        invoice_recorded: Recorded
         ledger_entry_classified: Classified
         ledger_entry_needs_review: Needs review
         ledger_entry_ready: Ready

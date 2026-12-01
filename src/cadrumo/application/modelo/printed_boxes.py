@@ -95,7 +95,19 @@ def first_printed_dependent(snapshot: RegistrySnapshot, binding_id: BindingId) -
 
     ``snapshot`` is the :class:`RegistrySnapshot`, the pinned registry snapshot.
     """
-    return _first_printed_reader(snapshot.revision.formulas, printed_boxes(snapshot.revision, None), binding_id)
+    printed = printed_boxes(snapshot.revision, None)
+    formulas = snapshot.revision.formulas
+    frontier = sorted(
+        {formula.target_casilla_id for formula in formulas if binding_id in expression_binding_refs(formula.expression)}
+    )
+    seen: set[CasillaId] = set()
+    while frontier:
+        reached = [casilla_id for casilla_id in frontier if printed.prints(casilla_id)]
+        if reached:
+            return reached[0]
+        seen.update(frontier)
+        frontier = _next_dependents(formulas, seen)
+    return None
 
 
 def first_printed_box_from(revision: ModeloRevision, casilla_id: CasillaId) -> str | None:
@@ -119,49 +131,6 @@ def first_printed_box_from(revision: ModeloRevision, casilla_id: CasillaId) -> s
     return None
 
 
-def box_words_by_casilla_and_binding(revision: ModeloRevision, layout: FormLayoutDefinition | None) -> dict[str, str]:
-    """The printed number a sentence names each box by, keyed by casilla id and by the id of the binding that fills it.
-
-    A binding a box owns is named by that box; a binding that feeds a formula is
-    named by the nearest printed box that waits on it. A binding no printed box
-    reads is left out, so its sentence falls back to the words it declares.
-
-    ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
-    """
-    printed = printed_boxes(revision, layout)
-    words: dict[str, str] = dict(printed.numbers)
-    for casilla in revision.casillas:
-        number = printed.number(casilla.id)
-        for binding_id in (casilla.binding, *casilla.alternate_bindings):
-            if binding_id is not None and number is not None:
-                words.setdefault(binding_id, number)
-    for binding in revision.bindings:
-        if binding.id in words:
-            continue
-        reached = _first_printed_reader(revision.formulas, printed, binding.id)
-        number = printed.number(reached)
-        if number is not None:
-            words[binding.id] = number
-    return words
-
-
-def _first_printed_reader(
-    formulas: Sequence[FormulaDefinition], printed: PrintedBoxes, binding_id: str
-) -> CasillaId | None:
-    """The nearest printed box whose formula reads ``binding_id``, directly or through working figures."""
-    frontier = sorted(
-        {formula.target_casilla_id for formula in formulas if binding_id in expression_binding_refs(formula.expression)}
-    )
-    seen: set[CasillaId] = set()
-    while frontier:
-        reached = [casilla_id for casilla_id in frontier if printed.prints(casilla_id)]
-        if reached:
-            return reached[0]
-        seen.update(frontier)
-        frontier = _next_dependents(formulas, seen)
-    return None
-
-
 def _next_dependents(formulas: Sequence[FormulaDefinition], seen: set[CasillaId]) -> list[CasillaId]:
     """The unseen formula targets that read any casilla already reached, in casilla id order."""
     return sorted(
@@ -176,7 +145,6 @@ def _next_dependents(formulas: Sequence[FormulaDefinition], seen: set[CasillaId]
 
 __all__ = [
     "PrintedBoxes",
-    "box_words_by_casilla_and_binding",
     "first_printed_box_from",
     "first_printed_dependent",
     "printed_box_number",

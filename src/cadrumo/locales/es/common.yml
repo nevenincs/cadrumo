@@ -5365,11 +5365,17 @@ desktop:
       switch_profile: cambiar otro usuario cuenta elegir perfil
     kind_casilla: Casilla
     kind_cli: Comando
+    kind_document: Documento
+    kind_invoice: Factura
+    kind_movement: Movimiento
     kind_term: Término
     label: Buscar
-    no_results: Ninguna página coincide con «{query}».
+    ledger_failed: No se pudieron buscar tus movimientos, facturas y documentos ({code}).
+      Se muestran los demás resultados. Escribe de nuevo para reintentar.
+    no_results: Nada coincide con «{query}».
     open_link: Abrir {view}
-    placeholder: Busca en la documentación o ejecuta una acción
+    placeholder: Busca tus movimientos, facturas y documentos, la documentación o
+      una acción
     searching: Buscando…
     show_view: Mostrar {view}
     type_to_search: Escribe para buscar.
@@ -10576,6 +10582,7 @@ tui:
         declaration: Declaración
         filing: Presentación
         history: Historial de presentaciones
+        invoice: Factura
         ledger_entry: Apunte
         ledger_evidence: Justificante
         modelo: Modelo
@@ -10586,6 +10593,7 @@ tui:
         declaration: Declaraciones
         filing: Presentaciones
         history: Historial de presentaciones
+        invoice: Facturas
         ledger_entry: Registros
         ledger_evidence: Justificantes
         modelo: Catálogo de modelos
@@ -10603,6 +10611,7 @@ tui:
         filing_submitted: Presentación observada
         history_not_observed: No observada
         history_observed: Observada
+        invoice_recorded: Registrada
         ledger_entry_classified: Clasificado
         ledger_entry_needs_review: Requiere revisión
         ledger_entry_ready: Listo

@@ -28,7 +28,6 @@ from typing import Final
 
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
-from ...domain.calculations.registry.modelo_localization import binding_label_text
 from ...domain.modelos.verification_report import ModeloVerificationFinding
 from ...domain.user_profile.labels import profile_field_label_key
 from .value_presentation import format_casilla_value
@@ -55,8 +54,6 @@ class FindingFactKind(StrEnum):
     BOXES = "boxes"
     #: The printed number of the finding's own box, written as the form prints it.
     BOX_NUMBER = "box_number"
-    #: A binding of the finding's declaration, written as the box the form fills from it or the label it declares.
-    BINDING = "binding"
     #: A modelo number, kept as its three digits.
     MODELO = "modelo"
     #: A tax year, kept as its four digits.
@@ -100,8 +97,6 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "contribution_casilla_id": FindingFactKind.BOX,
         "boxes": FindingFactKind.BOXES,
         "casilla_number": FindingFactKind.BOX_NUMBER,
-        # The carry a stated prior-period figure fills, by the box the form shows it in.
-        "stated_binding": FindingFactKind.BINDING,
         # Modelos and years.
         "modelo": FindingFactKind.MODELO,
         "modelo_code": FindingFactKind.MODELO,
@@ -327,21 +322,6 @@ def _box(value: FindingFactValue, box_words: Mapping[str, str], language: Output
     return _in_words(_UNNUMBERED_BOX_LOCALE_KEY, language)
 
 
-def _binding(
-    value: FindingFactValue, box_words: Mapping[str, str], modelo: str | None, language: OutputLanguage
-) -> str:
-    """The box the form fills from a binding, else the label the binding declares, never its identifier."""
-    text = str(value)
-    words = box_words.get(text)
-    if words is not None and words:
-        return words
-    if modelo is not None:
-        label = binding_label_text(modelo, text, locale=language.value)
-        if label != text:
-            return label
-    return _in_words(_UNNUMBERED_BOX_LOCALE_KEY, language)
-
-
 def _boxes(value: FindingFactValue, box_words: Mapping[str, str], language: OutputLanguage) -> str:
     return ", ".join(_box(token, box_words, language) for token in str(value).split(BOX_LIST_SEPARATOR))
 
@@ -409,16 +389,13 @@ def fact_text(
     *,
     box_words: Mapping[str, str],
     own_box: str | None = None,
-    modelo: str | None = None,
 ) -> str | None:
     """Write one fact of ``kind`` the way the filer reads it, or ``None`` for an identifier.
 
     ``box_words`` names a box by its casilla id, as the form shows it: its
-    printed number, or the words the form gives a box that has none; it names
-    the box a binding fills by the binding's id the same way. ``own_box`` is
-    those words for the finding's own casilla, which a printed number fact
-    prefers. ``modelo`` is the declaration whose binding labels a binding fact
-    falls back to.
+    printed number, or the words the form gives a box that has none.
+    ``own_box`` is those words for the finding's own casilla, which a printed
+    number fact prefers.
     """
     if kind is FindingFactKind.TECHNICAL:
         return None
@@ -428,8 +405,6 @@ def fact_text(
         return _boxes(value, box_words, language)
     if kind is FindingFactKind.BOX_NUMBER:
         return own_box or _box(value, {}, language)
-    if kind is FindingFactKind.BINDING:
-        return _binding(value, box_words, modelo, language)
     writer = _VALUE_WRITERS.get(kind)
     return writer(value, language) if writer is not None else _figure_text(value, kind, language)
 
@@ -464,8 +439,6 @@ def finding_message_text(
     """
     words = box_words or {}
     own_box = None if finding.casilla_id is None else words.get(finding.casilla_id)
-    target_modelo = finding.message_facts.get("target_modelo")
-    modelo = None if target_modelo is None else str(target_modelo)
     facts: dict[str, str] = {}
     for name, value in finding.message_facts.items():
         text = fact_text(
@@ -474,7 +447,6 @@ def finding_message_text(
             language,
             box_words=words,
             own_box=own_box,
-            modelo=modelo,
         )
         if text is not None:
             facts[name] = text

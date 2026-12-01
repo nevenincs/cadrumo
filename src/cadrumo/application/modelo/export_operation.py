@@ -246,7 +246,6 @@ class ModeloExportExecutor:
                     ),
                     calculation_revision_id=payload.calculation_revision_id,
                     language=payload.report_language,
-                    operation=context.authority_operation,
                 )
                 if payload.artefact is ModeloExportArtefact.FICHERO_BOE:
                     return ModeloExportSettledResult(
