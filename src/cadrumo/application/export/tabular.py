@@ -29,10 +29,11 @@ from zipfile import BadZipFile
 
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
 
-from ...core.errors.hierarchy import pydantic_validation_boundary
+from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
 from ...core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, UTF_8_ENCODING, XLSX_MIME_TYPE
 from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
+from ..storage.calc_sheets.number_formats import DATE_FORMAT, XLSX_NUMBER_LOCALE, numeric_format
 from ..storage.calc_sheets.spreadsheet_text import is_formula_like
 from .errors import ExportFieldError, ExportFormatError
 
@@ -68,10 +69,6 @@ _FORMAT_WIRE_NAMES: Mapping[ExportSerializationFormat, tuple[str, str]] = Mappin
 )
 
 _DEFAULT_SHEET_TITLE = "ledger"
-#: Excel's built-in short date (number format 14), shown in the reader's own
-#: date order.
-_XLSX_DATE_FORMAT = "mm-dd-yy"
-_XLSX_MONEY_PLACES = 2
 
 _REFUSED_EXPORT_FIELD_MESSAGE = "errors.refused.refused_export_field"
 _REFUSED_EXPORT_FORMAT_MESSAGE = "errors.refused.refused_export_format"
@@ -418,6 +415,14 @@ def _xlsx_string_cell(worksheet: Worksheet, *, row: int, column: int, value: str
     return cell
 
 
+def _money_pattern() -> str:
+    """The shared money pattern, without a currency mark: the row names its currency in words."""
+    selected = numeric_format("money", currency=None)
+    if selected is None:
+        raise InternalInvariantError("the shared number formats name no money pattern")
+    return selected[1]
+
+
 def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCell) -> Cell:
     if isinstance(value, str):
         return _xlsx_string_cell(worksheet, row=row, column=column, value=value)
@@ -425,11 +430,9 @@ def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCel
 
     cell = Cell(worksheet, row=row, column=column, value=value)
     if isinstance(value, Decimal):
-        exponent = value.as_tuple().exponent
-        places = max(-exponent, _XLSX_MONEY_PLACES) if isinstance(exponent, int) else _XLSX_MONEY_PLACES
-        cell.number_format = "#,##0." + "0" * places
+        cell.number_format = XLSX_NUMBER_LOCALE + _money_pattern()
     else:
-        cell.number_format = _XLSX_DATE_FORMAT
+        cell.number_format = DATE_FORMAT
     return cell
 
 

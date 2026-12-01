@@ -270,8 +270,20 @@ def format_casilla_value(
     return _format_quantity_or_identity(value, kind, language, mask_iban)
 
 
+def money_figure(value: Decimal | int, language: OutputLanguage) -> str:
+    """A money amount's figure in ``language``'s marks, two places at least, without a currency mark.
+
+    Padding adds no precision and nothing rounds. A caller naming the currency
+    elsewhere (a column, a workbook cell) writes the bare figure.
+    """
+    text = _decimal_text(value, minimum_places=2)
+    return group_decimal_text(text, language, minus=SCREEN_MINUS_SIGN) or text
+
+
 def _format_quantity(value: object, *, kind: ValuePresentationKind, language: OutputLanguage) -> str:
     """Format a money, ratio or decimal quantity, or show an unreadable spelling as stored."""
+    if kind is ValuePresentationKind.MONEY and isinstance(value, (Decimal, int)):
+        return f"{money_figure(value, language)}{_EURO_SUFFIX}"
     if isinstance(value, (Decimal, int)):
         text = _decimal_text(value, minimum_places=2 if kind is ValuePresentationKind.MONEY else 0)
     else:

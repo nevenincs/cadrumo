@@ -238,9 +238,10 @@ def test_the_exported_workbook_keeps_figures_as_numbers_and_dates_as_dates(
 
     assert cell("Importe").data_type == "n"
     assert Decimal(str(cell("Importe").value)) == Decimal("1234.5")
-    assert cell("Importe").number_format == "#,##0.00"
+    assert cell("Importe").number_format == "[$-C0A]#,##0.00"
     assert Decimal(str(cell("Cuota de IVA").value)) == Decimal("214.25")
     assert cell("Fecha").is_date
+    assert cell("Fecha").number_format == "yyyy-mm-dd"
     assert cell("Fecha").value.date() == latest_period_end() - timedelta(days=40)
     assert cell("Sentido").value == "Salida"
     assert cell("Valor en EUR").value is None

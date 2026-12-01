@@ -31,7 +31,7 @@ from ...domain.transactions.enums import takes_business_share
 from ...domain.transactions.models import Transaction
 from ..export.tabular import TabularCell
 from ..modelo.edit_value_grammar import ModeloEditRatioUnit
-from ..modelo.value_presentation import date_words, format_casilla_value, group_decimal_text
+from ..modelo.value_presentation import date_words, format_casilla_value, money_figure
 
 #: Each column and the catalogue key of its heading, in file order. The
 #: headings are the grid's own column and field names, so the file and the
@@ -66,7 +66,6 @@ _LIFECYCLE_COLUMN: Final[str] = "lifecycle"
 _MIXED_SHARE_LOCALE_KEY: Final[str] = "desktop.ledger.classification.mixed_share"
 _ABSENT_LOCALE_KEY: Final[str] = "application.ledger.export.absent"
 _SHEET_LOCALE_KEY: Final[str] = "desktop.ledger.section.movements"
-_MONEY_PLACES: Final[int] = 2
 
 
 def readable_export_table(
@@ -110,7 +109,7 @@ def _cells(
     def money(value: Decimal | None) -> TabularCell:
         if typed and value is not None:
             return value
-        return _money(value, language)
+        return "" if value is None else money_figure(value, language)
 
     def day(value: date | None) -> TabularCell:
         if value is None:
@@ -160,16 +159,6 @@ def _classification(transaction: Transaction, language: OutputLanguage) -> str:
     if takes_business_share(classification) and share is not None:
         return tr(_MIXED_SHARE_LOCALE_KEY, locale=language.value, share=_fraction_as_percent(share, language))
     return _word("desktop.ledger.classification.", classification.value.lower(), language)
-
-
-def _money(value: Decimal | None, language: OutputLanguage) -> str:
-    """A figure with at least two places in the language's marks; padding adds no precision and nothing rounds."""
-    if value is None:
-        return ""
-    exponent = value.as_tuple().exponent
-    places = max(-exponent, _MONEY_PLACES) if isinstance(exponent, int) else _MONEY_PLACES
-    text = f"{value:.{places}f}"
-    return group_decimal_text(text, language) or text
 
 
 def _fraction_as_percent(value: Decimal | None, language: OutputLanguage) -> str:
