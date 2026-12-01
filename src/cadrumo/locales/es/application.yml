@@ -239,13 +239,22 @@ application:
         del registro.'
   calculations:
     bienes_inversion_regularizacion:
-      register_advisory: '%{count} bien(es) de inversión en periodo de regularización
-        (LIVA arts. 107-110) para %{year}: %{computed} computado(s), %{pending} pendiente(s)
-        de prorrata definitiva. Regularización propuesta para casilla %{casilla}:
-        %{value}. Confirma el valor antes de presentar.'
-      transmision_advisory: '%{count} bien(es) de inversión transmitido(s) en %{year}
-        requieren la regularización única de entregas (LIVA art. 110). Regularización
-        propuesta para casilla %{casilla}: %{value}. Confirma el valor antes de presentar.'
+      register_advisory:
+        one: '%{count} bien de inversión en periodo de regularización (LIVA arts.
+          107-110) para %{year} (computados: %{computed}; pendientes de prorrata definitiva:
+          %{pending}). Regularización propuesta para casilla %{casilla}: %{value}.
+          Confirma el valor antes de presentar.'
+        other: '%{count} bienes de inversión en periodo de regularización (LIVA arts.
+          107-110) para %{year} (computados: %{computed}; pendientes de prorrata definitiva:
+          %{pending}). Regularización propuesta para casilla %{casilla}: %{value}.
+          Confirma el valor antes de presentar.'
+      transmision_advisory:
+        one: '%{count} bien de inversión transmitido en %{year} requiere la regularización
+          única de entregas (LIVA art. 110). Regularización propuesta para casilla
+          %{casilla}: %{value}. Confirma el valor antes de presentar.'
+        other: '%{count} bienes de inversión transmitidos en %{year} requieren la
+          regularización única de entregas (LIVA art. 110). Regularización propuesta
+          para casilla %{casilla}: %{value}. Confirma el valor antes de presentar.'
     binding_prefill:
       errors:
         observation_merge_key_conflict: 'No se pueden fusionar observaciones con distinta
@@ -641,9 +650,10 @@ application:
         verify_draft_snapshot_stale: La comprobación requiere un borrador construido
           con las definiciones del modelo en uso.
         xml_amount_unreadable: 'No se ha escrito nada: un importe de una fila %{data_type}
-          no se ha podido leer. Escríbelo con punto como separador decimal, con %{scale}
-          decimales como máximo y sin separador de millares, por ejemplo 1234.56.
-          Un importe como 1.000 se rechaza porque se lee tanto como uno como mil.'
+          no se ha podido leer. Escríbelo con punto como separador decimal, sin más
+          decimales de los que admite el campo (%{scale}) y sin separador de millares,
+          por ejemplo 1234.56. Un importe como 1.000 se rechaza porque se lee tanto
+          como uno como mil.'
         xml_boxes_without_single_row: 'No se ha escrito nada: los valores de %{paths}
           no se pueden colocar, porque %{element_path} no aparece exactamente una
           vez para recibirlos.'
@@ -3021,9 +3031,9 @@ application:
       computed_casilla_binding_conflict: 'Los valores tomados de tus registros tienen
         como destino casillas calculadas; no se pueden sobrescribir con un valor externo.
         Casillas afectadas: %{computed}.'
-      cross_period_clean_state_incomplete: La prueba de estado limpio entre periodos
-        está incompleta para el modelo {modelo} {period} {filing_year}; quedan {finding_count}
-        incidencia(s).
+      cross_period_clean_state_incomplete: 'La prueba de estado limpio entre periodos
+        está incompleta para el modelo {modelo} {period} {filing_year}; incidencias
+        pendientes: {finding_count}.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma las declaraciones
         de su ejercicio y aún le faltan: %{sources}. Cuando estén presentadas, vuelve
         a calcularlo.'
@@ -3396,10 +3406,10 @@ application:
         al pagador, así que el registro de comunicación no puede usarse. Es un defecto
         del registro: nada de lo que hagas lo repara.'
       m145_delivery_blocked_by_validation: El registro de comunicación del modelo
-        145 tiene %{issue_count} incidencia(s) de validación, así que no puede marcarse
+        145 tiene incidencias de validación (%{issue_count}), así que no puede marcarse
         como entregado al pagador. Indica de nuevo el registro con los valores corregidos.
       m145_export_blocked_by_validation: El registro de comunicación del modelo 145
-        tiene %{issue_count} incidencia(s) de validación, así que no puede exportarse.
+        tiene incidencias de validación (%{issue_count}), así que no puede exportarse.
         Indica de nuevo el registro con los valores corregidos.
       m145_export_layout_format_unsupported: 'El diseño de exportación %{export_layout_id}
         declarado para el modelo 145 usa el formato %{format}, que la exportación
@@ -3426,9 +3436,9 @@ application:
         modelo 145 se guardó con una revisión del registro que ya no puede confirmarse
         como vigente, así que no puede usarse. Indica de nuevo el registro con el
         registro vigente.
-      m145_record_undeclared_casillas: El registro de comunicación nombra %{unknown_casilla_count}
-        casilla(s) que la revisión del modelo 145 no declara. Indica de nuevo el registro
-        solo con casillas declaradas.
+      m145_record_undeclared_casillas: El registro de comunicación nombra casillas
+        que la revisión del modelo 145 no declara (%{unknown_casilla_count}). Indica
+        de nuevo el registro solo con casillas declaradas.
       m200_accounting_result_required: El Modelo 200 necesita el resultado contable
         del ejercicio antes de calcularse a partir del libro.
       m200_page_002_none_refused_for_form: 'Modelo %{modelo} %{filing_year}, página
@@ -3517,10 +3527,10 @@ application:
         caracteres en tu perfil.'
       m840_fact_units: 'Modelo %{modelo}: el dato del perfil %{profile_path} se imprime
         como un número entero de como máximo %{digits} dígitos; corrígelo en tu perfil.'
-      novel_source_kind_rejected: 'Tipo(s) de origen de cálculo no reconocido(s) %{novel_source_kinds}
-        en la versión %{revision_id}: las definiciones del modelo declaran un origen
-        de valor que ningún resolutor de cálculo gestiona. Añade un resolutor o márcalo
-        como diferido antes de calcular.'
+      novel_source_kind_rejected: 'Orígenes de cálculo no reconocidos en la versión
+        %{revision_id}: %{novel_source_kinds}. Las definiciones del modelo declaran
+        un origen de valor que ningún resolutor de cálculo gestiona. Añade un resolutor
+        o márcalo como diferido antes de calcular.'
       previous_filing_unobserved: 'Todavía no se puede calcular el Modelo %{modelo}
         %{period} %{filing_year}: la declaración del Modelo %{source_modelo} de %{source_filing_year}
         (%{source_period}) que tienes guardada no muestra las casillas %{source_boxes},
@@ -3908,8 +3918,8 @@ application:
         IVA, pero tus registros no guardan su documento. Abre la factura y adjunta
         el PDF o la factura electrónica.
       iva_compensation_annual_source_evidence_failure: El modelo 390 necesita los
-        datos de tus modelos 303 del año, y aún hay %{source_issue_count} incidencia(s)
-        pendiente(s) con ellos, así que esta declaración no se puede completar.
+        datos de tus modelos 303 del año, y aún hay incidencias pendientes con ellos
+        (%{source_issue_count}), así que esta declaración no se puede completar.
       iva_cuota_disagrees_with_rate: La entrada de IVA con fecha %{transaction_date}
         registra una cuota de %{recorded_cuota} EUR, pero su base de %{base_amount}
         EUR al tipo del %{iva_rate_percent} % da %{expected_cuota} EUR. Corrige la
@@ -3965,10 +3975,9 @@ application:
         la parte que cabe hasta el mínimo y deja el resto pendiente para los ejercicios
         siguientes.
       m193_settled_row_amount_authority_unresolved: El modelo 193 de %{filing_year}
-        incluye %{settled_prior_accrual_rows} pago(s) de rendimientos devengados en
-        un ejercicio anterior. Las normas oficiales no indican cómo declarar su base
-        y su retención, así que aún no puedes registrar esta declaración como presentada
-        ni exportarla.
+        incluye pagos de rendimientos devengados en un ejercicio anterior (%{settled_prior_accrual_rows}).
+        Las normas oficiales no indican cómo declarar su base y su retención, así
+        que aún no puedes registrar esta declaración como presentada ni exportarla.
       m200_incn_periodo_anterior_disagrees: 'El importe neto de la cifra de negocios
         del período impositivo anterior decide el tipo de gravamen, pero el Modelo
         %{modelo} %{source_filing_year} guardado de ese período declara %{held_turnover}
@@ -3987,10 +3996,10 @@ application:
         %{filing_year}, el total intracomunitario del modelo 303 (%{m303_total} EUR)
         y el total del modelo 349 (%{m349_total} EUR) difieren en %{gap} EUR.
       m390_prorrata_apartado_unrendered: 'El modelo 390 de %{filing_year}: tu registro
-        de prorrata se aplica a este ejercicio (%{registered_activity_rows} fila(s)
-        de actividad), pero la edición del formulario aún no incluye el apartado de
-        prorratas (apartado 12), así que se exportaría con ese apartado en blanco.
-        Aún no puedes verificarlo ni exportarlo.'
+        de prorrata se aplica a este ejercicio (filas de actividad: %{registered_activity_rows}),
+        pero la edición del formulario aún no incluye el apartado de prorratas (apartado
+        12), así que se exportaría con ese apartado en blanco. Aún no puedes verificarlo
+        ni exportarlo.'
       madrid_nacimiento_adopcion_eligibility_advisory: La casilla [%{casilla_id}],
         con un recuento ponderado de %{weighted_count}, puede darte derecho a la deducción
         de la Comunidad de Madrid por nacimiento o adopción.
@@ -4149,14 +4158,13 @@ application:
       transaction_evidence_missing_output: Una factura emitida con IVA repercutido
         no tiene justificante. Adjúntalo al apunte de tus registros.
       undetermined_mixed_use_contributor: El cálculo guardado del modelo %{modelo}
-        de %{filing_year}, periodo %{period}, contó %{rows} gasto(s) de uso mixto
-        sin categoría de gasto por la parte indicada. Si calculas ahora, quedarán
-        retenidos hasta que les asignes la categoría. Los valores guardados no han
-        cambiado.
+        de %{filing_year}, periodo %{period}, contó gastos de uso mixto sin categoría
+        de gasto por la parte indicada (%{rows}). Si calculas ahora, quedarán retenidos
+        hasta que les asignes la categoría. Los valores guardados no han cambiado.
       withholding_count_exceeds_summary_perceptors: El modelo %{source_modelo} del
-        %{period} de %{filing_year} cuenta %{declared_perceptors} perceptor(es) en
-        la casilla %{casilla_id}, pero el modelo %{modelo} solo recoge %{summary_perceptors}
-        perceptor(es) distinto(s) en todo el año. Toda persona contada en esa casilla
+        %{period} de %{filing_year} cuenta más perceptores en la casilla %{casilla_id}
+        (%{declared_perceptors}) que perceptores distintos recoge el modelo %{modelo}
+        en todo el año (%{summary_perceptors}). Toda persona contada en esa casilla
         debe figurar en el resumen anual. Añade los perceptores que faltan al detalle
         de este modelo o corrige el recuento del modelo %{source_modelo}.
       withholding_count_not_cross_checked: 'No se ha podido comparar el modelo %{modelo}
@@ -4165,12 +4173,12 @@ application:
         %{checked_periods}. Esto no significa que no pagaras a nadie en ellos.'
       withholding_detail_absent_against_ledger_evidence: 'El modelo %{modelo} de %{filing_year}
         no declara ninguna percepción para ningún perceptor, pero tus registros recogen
-        rentas sometidas a retención pagadas ese año: %{contradicting_invoice_count}
-        factura(s) recibida(s) con una retención que debes ingresar como retenedor
-        y %{contradicting_ledger_row_count} pago(s) en una categoría de retención
-        de IRPF. El detalle de retenciones del modelo %{source_modelo} está vacío,
-        así que nada las declara. Regístralas en el detalle por perceptor de este
-        modelo antes de comprobarlo.'
+        rentas sometidas a retención pagadas ese año (facturas recibidas con una retención
+        que debes ingresar como retenedor: %{contradicting_invoice_count}; pagos en
+        una categoría de retención de IRPF: %{contradicting_ledger_row_count}). El
+        detalle de retenciones del modelo %{source_modelo} está vacío, así que nada
+        las declara. Regístralas en el detalle por perceptor de este modelo antes
+        de comprobarlo.'
       withholding_detail_absent_attested: 'El modelo %{modelo} de %{filing_year} no
         declara ninguna percepción para ningún perceptor, y tu perfil indica que en
         los periodos que confirmaste no pagaste ninguna renta sometida a retención.

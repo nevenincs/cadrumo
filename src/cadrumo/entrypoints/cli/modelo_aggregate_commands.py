@@ -168,7 +168,9 @@ def _received_invoice_finding_notices(projection: ModeloAggregateProjection) -> 
             severity=NoticeSeverity.WARNING,
             code="modelo.aggregate.received_invoice_finding",
             message=tr(
-                "cli.app.modelo.aggregate.received_invoice_finding",
+                "cli.app.modelo.aggregate.received_invoice_finding.one"
+                if finding.invoice_count == 1
+                else "cli.app.modelo.aggregate.received_invoice_finding.other",
                 modelo=projection.modelo,
                 filing_year=period.filing_year,
                 period=period.registry_token,

@@ -94,15 +94,14 @@ errors:
     empty_expression: Empty formula expression.
     enum_binding_value_missing: Enum binding {binding_id} has no supplied value (required
       by op {op}).
-    formula_override_target_invalid: Formula casilla(s) {casilla_ids} cannot take
-      a retained or overridden value because they are not formula targets of this
-      revision.
+    formula_override_target_invalid: 'These formula casillas cannot take a retained
+      or overridden value because they are not formula targets of this revision: {casilla_ids}.'
     formula_recalculation_binding_unrecorded: The amendment recalculation reaches
-      formula casilla(s) {casilla_ids}, which depend on {binding_ids}. The filing
-      never recorded it; state it on the amendment with --binding BINDING_ID=VALUE
-      (aeat app modelo work amend).
+      formula casillas ({casilla_ids}) that depend on {binding_ids}. The filing never
+      recorded it; state it on the amendment with --binding BINDING_ID=VALUE (aeat
+      app modelo work amend).
     formula_recalculation_unresolved: 'The amendment recalculation left required formula
-      casilla(s) unresolved: {casilla_ids}.'
+      casillas unresolved: {casilla_ids}.'
     lookup_dispatch_arg_count: Formula op {op} expects {expected} arguments.
     lookup_dispatch_arg_kind: Formula op {op} requires {position} to be a {expected_kind}
       leaf.
@@ -1870,9 +1869,10 @@ errors:
     refused_modelo_applicability_filter: An unknown applicability filter name was
       encountered in the registry. This is a registry-authoring error; update the
       filter dispatch table.
-    refused_modelo_assumed_value_unconfirmed: 'This declaration still holds %{unconfirmed_assumed_values}
-      value(s) nobody entered, so it cannot be verified, recorded as filed or exported
-      yet. Confirm each one by stating it, or enter the right value: %{boxes}.'
+    refused_modelo_assumed_value_unconfirmed: 'This declaration still holds values
+      nobody entered (%{unconfirmed_assumed_values}), so it cannot be verified, recorded
+      as filed or exported yet. Confirm each one by stating it, or enter the right
+      value: %{boxes}.'
     refused_modelo_charge_account_missing: A direct-debit filing was selected but
       no charge account is recorded.
     refused_modelo_domiciliation_past_cutoff: Direct debit for this filing closed
@@ -2040,8 +2040,8 @@ errors:
       EU state-aid clearance has not been granted as of 2024/2025. AEAT confirms non-applicability
       in official 2024 guidance. Activate only after EU clearance is granted (Ley
       35/2006 DA 41 BOE-A-2006-20764, added by Ley 26/2014 BOE-A-2014-12327).'
-    refused_retention_floor: 'Erase refused: %{retained_record_count} filed tax record(s)
-      are still within the legal retention period (Ley 58/2003, LGT art. 66 and 70).
+    refused_retention_floor: 'Erase refused: filed tax records are still within the
+      legal retention period (Ley 58/2003, LGT art. 66 and 70): %{retained_record_count}.
       The earliest safe erase date is %{earliest_safe_erase_date}. Wait until then,
       or re-run with --override-retention and --reason to override.'
     refused_review_drafts_unattributed: Your profile has no tax ID, so none of the
@@ -2116,8 +2116,8 @@ errors:
       (status={status}).
     submission_preflight_draft_stale: Draft approval is stale; review and approve
       the draft again.
-    submission_preflight_error_findings: Draft has {finding_count} ERROR-severity
-      finding(s); resolve them before submission.
+    submission_preflight_error_findings: Draft has ERROR-severity findings ({finding_count});
+      resolve them before submission.
     transaction_figures_without_business: A Personal movement has no business part,
       so it cannot carry business figures such as a spending category, taxable base
       or IVA. Classify it as Business or Mixed to record them.

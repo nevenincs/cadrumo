@@ -225,13 +225,22 @@ application:
         validation.'
   calculations:
     bienes_inversion_regularizacion:
-      register_advisory: '%{count} capital good(s) in the regularisation period (LIVA
-        arts. 107-110) for %{year}: %{computed} computed, %{pending} awaiting the
-        definitive prorrata. Regularisation proposed for box %{casilla}: %{value}.
-        Confirm the value before filing.'
-      transmision_advisory: '%{count} capital good(s) transferred in %{year} require
-        the single transfer regularisation (LIVA art. 110). Regularisation proposed
-        for box %{casilla}: %{value}. Confirm the value before filing.'
+      register_advisory:
+        one: '%{count} capital good in the regularisation period (LIVA arts. 107-110)
+          for %{year}: %{computed} computed, %{pending} awaiting the definitive prorrata.
+          Regularisation proposed for box %{casilla}: %{value}. Confirm the value
+          before filing.'
+        other: '%{count} capital goods in the regularisation period (LIVA arts. 107-110)
+          for %{year}: %{computed} computed, %{pending} awaiting the definitive prorrata.
+          Regularisation proposed for box %{casilla}: %{value}. Confirm the value
+          before filing.'
+      transmision_advisory:
+        one: '%{count} capital good transferred in %{year} requires the single transfer
+          regularisation (LIVA art. 110). Regularisation proposed for box %{casilla}:
+          %{value}. Confirm the value before filing.'
+        other: '%{count} capital goods transferred in %{year} require the single transfer
+          regularisation (LIVA art. 110). Regularisation proposed for box %{casilla}:
+          %{value}. Confirm the value before filing.'
     binding_prefill:
       errors:
         observation_merge_key_conflict: 'Observations for different modelo, year or
@@ -597,10 +606,10 @@ application:
         verify_draft_snapshot_stale: The check requires a draft built from the modelo
           definitions currently in use.
         xml_amount_unreadable: 'Nothing was written: an amount in a %{data_type} row
-          could not be read. Write it with a dot as the decimal separator, at most
-          %{scale} decimal digit(s) and no thousands separator, for example 1234.56.
-          An amount such as 1.000 is refused because it reads as both one and one
-          thousand.'
+          could not be read. Write it with a dot as the decimal separator, no more
+          decimal digits than the field allows (%{scale}) and no thousands separator,
+          for example 1234.56. An amount such as 1.000 is refused because it reads
+          as both one and one thousand.'
         xml_boxes_without_single_row: 'Nothing was written: the values for %{paths}
           cannot be placed, because %{element_path} does not occur exactly once to
           take them.'
@@ -2887,8 +2896,8 @@ application:
         caused it. Choose another output language.
       computed_casilla_binding_conflict: 'Values taken from your records target calculated
         boxes and cannot be overridden by an external value. Affected boxes: %{computed}.'
-      cross_period_clean_state_incomplete: Cross-period clean-state proof is incomplete
-        for modelo {modelo} {period} {filing_year}; {finding_count} issue(s) remain.
+      cross_period_clean_state_incomplete: 'Cross-period clean-state proof is incomplete
+        for modelo {modelo} {period} {filing_year}; open issues: {finding_count}.'
       cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the declarations
         of its year, and these are not filed yet: %{sources}. Once they are filed,
         calculate it again.'
@@ -3242,11 +3251,11 @@ application:
         cannot be used. This is a registry defect; nothing you can change repairs
         it.
       m145_delivery_blocked_by_validation: The Modelo 145 communication record has
-        %{issue_count} validation issue(s), so it cannot be marked as delivered to
+        validation issues (%{issue_count}), so it cannot be marked as delivered to
         the payer. State the record again with corrected values.
-      m145_export_blocked_by_validation: The Modelo 145 communication record has %{issue_count}
-        validation issue(s), so it cannot be exported. State the record again with
-        corrected values.
+      m145_export_blocked_by_validation: The Modelo 145 communication record has validation
+        issues (%{issue_count}), so it cannot be exported. State the record again
+        with corrected values.
       m145_export_layout_format_unsupported: The export layout %{export_layout_id}
         declared for Modelo 145 uses the format %{format}, which the communication
         export cannot write. This is a registry defect; nothing you can change repairs
@@ -3270,9 +3279,9 @@ application:
       m145_record_registry_coordinate_not_current: The Modelo 145 communication record
         was stored under a registry revision that can no longer be confirmed as current,
         so it cannot be used. State the record again under the current registry.
-      m145_record_undeclared_casillas: The communication record names %{unknown_casilla_count}
-        box(es) that the Modelo 145 revision does not declare. State the record again
-        with declared boxes only.
+      m145_record_undeclared_casillas: The communication record names boxes that the
+        Modelo 145 revision does not declare (%{unknown_casilla_count}). State the
+        record again with declared boxes only.
       m200_accounting_result_required: Modelo 200 needs the year's accounting result
         before it can be calculated from the ledger.
       m200_page_002_none_refused_for_form: 'Modelo %{modelo} %{filing_year} page 002:
@@ -3358,10 +3367,10 @@ application:
         in your profile.'
       m840_fact_units: 'Modelo %{modelo}: the profile detail %{profile_path} prints
         as a whole number of at most %{digits} digits; correct it in your profile.'
-      novel_source_kind_rejected: 'Unrecognized calculation source kind(s) %{novel_source_kinds}
-        on version %{revision_id}: the modelo definitions declare a value source that
-        no calculation resolver handles. Add a resolver or mark it as deferred before
-        calculating.'
+      novel_source_kind_rejected: 'Unrecognized calculation source kinds on version
+        %{revision_id}: %{novel_source_kinds}. The modelo definitions declare a value
+        source that no calculation resolver handles. Add a resolver or mark it as
+        deferred before calculating.'
       previous_filing_unobserved: 'Modelo %{modelo} %{period} %{filing_year} cannot
         be calculated yet: your stored Modelo %{source_modelo} for %{source_filing_year}
         (%{source_period}) does not show boxes %{source_boxes}, which box %{boxes}
@@ -3717,8 +3726,8 @@ application:
         IVA, but your records do not hold its document. Open the invoice and attach
         its PDF or e-invoice.
       iva_compensation_annual_source_evidence_failure: Modelo 390 needs figures from
-        your modelo 303 returns for the year, and %{source_issue_count} issue(s) with
-        them are still open, so this declaration cannot be completed.
+        your modelo 303 returns for the year, and issues with them are still open
+        (%{source_issue_count}), so this declaration cannot be completed.
       iva_cuota_disagrees_with_rate: The VAT entry dated %{transaction_date} records
         a cuota of %{recorded_cuota} EUR, but its base of %{base_amount} EUR at a
         rate of %{iva_rate_percent}% gives %{expected_cuota} EUR. Correct the cuota,
@@ -3770,9 +3779,9 @@ application:
         and leave %{after_limited}, below that minimum. Enter only the part that fits
         down to the minimum and carry the rest forward to later years.
       m193_settled_row_amount_authority_unresolved: Modelo 193 for %{filing_year}
-        includes %{settled_prior_accrual_rows} payment(s) of income earned in an earlier
-        year. The official rules do not say how to report their base and withholding,
-        so you cannot record this declaration as filed or export it yet.
+        includes payments of income earned in an earlier year (%{settled_prior_accrual_rows}).
+        The official rules do not say how to report their base and withholding, so
+        you cannot record this declaration as filed or export it yet.
       m200_incn_periodo_anterior_disagrees: 'The turnover of the período impositivo
         before this one decides the tipo de gravamen, but the Modelo %{modelo} %{source_filing_year}
         held for that período declares %{held_turnover} and your profile states a
@@ -3790,7 +3799,7 @@ application:
         the intra-community total in modelo 303 (%{m303_total} EUR) and the total
         in modelo 349 (%{m349_total} EUR) differ by %{gap} EUR.
       m390_prorrata_apartado_unrendered: 'Modelo 390 for %{filing_year}: your prorrata
-        register applies to this year (%{registered_activity_rows} activity row(s)),
+        register applies to this year (activity rows: %{registered_activity_rows}),
         but the form edition does not yet include the prorrata section (apartado 12),
         so it would be exported with that section blank. You cannot verify or export
         it yet.'
@@ -3943,26 +3952,25 @@ application:
       transaction_evidence_missing_output: An issued invoice on which you charge VAT
         has no supporting document. Attach it to the entry in your records.
       undetermined_mixed_use_contributor: The stored %{modelo} calculation for %{filing_year},
-        period %{period}, counted %{rows} mixed-use expense(s) with no spending category
-        at their stated share. Calculating now would hold them back until you assign
-        the category. The stored values have not changed.
+        period %{period}, counted mixed-use expenses with no spending category at
+        their stated share (%{rows}). Calculating now would hold them back until you
+        assign the category. The stored values have not changed.
       withholding_count_exceeds_summary_perceptors: Modelo %{source_modelo} %{period}
-        %{filing_year} counts %{declared_perceptors} payee(s) in box %{casilla_id},
-        but modelo %{modelo} names only %{summary_perceptors} different payee(s) for
-        the whole year. Everyone counted in that box must appear on the annual summary.
-        Add the missing payees to this modelo's detail, or correct the count on modelo
-        %{source_modelo}.
+        %{filing_year} counts more payees in box %{casilla_id} (%{declared_perceptors})
+        than modelo %{modelo} names as different payees for the whole year (%{summary_perceptors}).
+        Everyone counted in that box must appear on the annual summary. Add the missing
+        payees to this modelo's detail, or correct the count on modelo %{source_modelo}.
       withholding_count_not_cross_checked: 'Modelo %{modelo} %{filing_year} could
         not be compared with modelo %{source_modelo} for %{unchecked_periods}, because
         no declaration is recorded for those periods. Compared periods: %{checked_periods}.
         This does not mean nobody was paid in them.'
       withholding_detail_absent_against_ledger_evidence: 'Modelo %{modelo} %{filing_year}
         declares no payments to anyone, but your records show payments subject to
-        withholding made that year: %{contradicting_invoice_count} received invoice(s)
-        with withholding you must pay in as the payer, and %{contradicting_ledger_row_count}
-        outgoing payment(s) in an IRPF withholding category. The withholding detail
-        for modelo %{source_modelo} is empty, so nothing declares them. Enter them
-        in this modelo''s per-payee detail before you check it.'
+        withholding made that year (received invoices with withholding you must pay
+        in as the payer: %{contradicting_invoice_count}; outgoing payments in an IRPF
+        withholding category: %{contradicting_ledger_row_count}). The withholding
+        detail for modelo %{source_modelo} is empty, so nothing declares them. Enter
+        them in this modelo''s per-payee detail before you check it.'
       withholding_detail_absent_attested: 'Modelo %{modelo} %{filing_year} declares
         no payments to anyone, and your profile records that you paid no income subject
         to withholding in the periods you confirmed. No annual summary is due for

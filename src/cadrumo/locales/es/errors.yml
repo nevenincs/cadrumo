@@ -2023,10 +2023,10 @@ errors:
     refused_modelo_applicability_filter: Se encontró un nombre de filtro de aplicabilidad
       desconocido en el registro. Se trata de un error de autoría del registro; actualiza
       la tabla de despacho de filtros.
-    refused_modelo_assumed_value_unconfirmed: 'Esta declaración aún tiene %{unconfirmed_assumed_values}
-      valor(es) que nadie ha introducido, así que todavía no se puede verificar, registrar
-      como presentada ni exportar. Confirma cada uno indicándolo, o introduce el valor
-      correcto: %{boxes}.'
+    refused_modelo_assumed_value_unconfirmed: 'Esta declaración aún tiene valores
+      que nadie ha introducido (%{unconfirmed_assumed_values}), así que todavía no
+      se puede verificar, registrar como presentada ni exportar. Confirma cada uno
+      indicándolo, o introduce el valor correcto: %{boxes}.'
     refused_modelo_charge_account_missing: Se ha elegido una domiciliación pero no
       hay una cuenta de cargo registrada.
     refused_modelo_domiciliation_past_cutoff: La domiciliación de esta declaración
@@ -2205,11 +2205,11 @@ errors:
       UE para 2024/2025. La AEAT confirma su no aplicabilidad. Activa esta exención
       solo tras la concesión de la autorización europea (Ley 35/2006 DA 41 BOE-A-2006-20764,
       añadida por Ley 26/2014 BOE-A-2014-12327).'
-    refused_retention_floor: 'Borrado rechazado: %{retained_record_count} registro(s)
-      tributario(s) presentado(s) siguen dentro del plazo legal de conservación (Ley
-      58/2003, LGT art. 66 y 70). La fecha más temprana de borrado seguro es %{earliest_safe_erase_date}.
-      Espera hasta esa fecha o vuelve a ejecutar con --override-retention y --reason
-      para forzarlo.'
+    refused_retention_floor: 'Borrado rechazado: hay registros tributarios presentados
+      que siguen dentro del plazo legal de conservación (Ley 58/2003, LGT art. 66
+      y 70): %{retained_record_count}. La fecha más temprana de borrado seguro es
+      %{earliest_safe_erase_date}. Espera hasta esa fecha o vuelve a ejecutar con
+      --override-retention y --reason para forzarlo.'
     refused_review_drafts_unattributed: Tu perfil no tiene NIF, así que ninguno de
       los %{draft_count} borradores guardados puede mostrarse como tuyo. Añade tu
       NIF a tu perfil y vuelve a revisar.
@@ -2283,8 +2283,8 @@ errors:
       (estado={status}).
     submission_preflight_draft_stale: La aprobación del borrador está caducada; revisa
       y aprueba el borrador de nuevo.
-    submission_preflight_error_findings: El borrador tiene {finding_count} incidencia(s)
-      de severidad ERROR; resuélvelas antes de presentar.
+    submission_preflight_error_findings: El borrador tiene incidencias de severidad
+      ERROR ({finding_count}); resuélvelas antes de presentar.
     transaction_figures_without_business: Un movimiento Personal no tiene parte profesional,
       así que no puede llevar datos de la actividad como una categoría de gasto, una
       base imponible o el IVA. Clasifícalo como Profesional o Mixto para registrarlos.

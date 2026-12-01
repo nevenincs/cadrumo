@@ -534,9 +534,9 @@ aggregation:
     errors:
       filing_year_out_of_range: A(z) %{filing_year} bevallási év a támogatott %{min_year}-%{max_year}
         tartományon kívül van.
-      m193_phase_allocation_collision: 'Modelo %{modelo}, %{filing_year}: a(z) %{source_allocations}
-        felosztás(ok) kézzel is rögzítve vannak, és a rögzített tőkejövedelem-visszatartásból
-        is származnak. Töröld a kézi sort.'
+      m193_phase_allocation_collision: 'Modelo %{modelo}, %{filing_year}: ezek a felosztások
+        kézzel is rögzítve vannak, és a rögzített tőkejövedelem-visszatartásból is
+        származnak: %{source_allocations}. Töröld a kézi sort.'
       perceptor_nif_blank: A kedvezményezett NIF-je nem lehet üres.
       withholding_annual_source_not_quarterly: 'Az éves összesítő nem készíthető el:
         a bevalló benyújtási ütemezése nem rendeli az időszakos forrásadó-levonási

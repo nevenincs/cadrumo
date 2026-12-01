@@ -541,9 +541,9 @@ aggregation:
     errors:
       filing_year_out_of_range: El exercici %{filing_year} queda fora del rang admès
         %{min_year}-%{max_year}.
-      m193_phase_allocation_collision: 'Model %{modelo} %{filing_year}: les assignacions
-        %{source_allocations} consten declarades manualment i també provenen de les
-        retencions de capital capturades. Elimina la fila manual.'
+      m193_phase_allocation_collision: 'Model %{modelo} %{filing_year}: aquestes assignacions
+        consten declarades manualment i també provenen de les retencions de capital
+        capturades: %{source_allocations}. Elimina la fila manual.'
       perceptor_nif_blank: El NIF del perceptor no pot estar buit.
       withholding_annual_source_not_quarterly: 'No es pot elaborar el resum anual:
         el calendari de presentació del declarant no assigna el seu model periòdic

@@ -1236,10 +1236,15 @@ cli:
           (111, 115, 123, 180, 190, 193, 347, 349 o 720).
         period_help: 'Token de periodo de agregación: 0A anual, 1T-4T trimestres,
           01-12 meses.'
-        received_invoice_finding: 'Modelo {modelo} {period} {filing_year}: {invoice_count}
-          factura(s) recibida(s) declaran una retención que este periodo no puede
-          declarar ({reason}), así que su cálculo queda retenido. Calcula el modelo
-          para ver cada factura y corrígela.'
+        received_invoice_finding:
+          one: 'Modelo {modelo} {period} {filing_year}: {invoice_count} factura recibida
+            declara una retención que este periodo no puede declarar ({reason}), así
+            que su cálculo queda retenido. Calcula el modelo para ver la factura y
+            corrígela.'
+          other: 'Modelo {modelo} {period} {filing_year}: {invoice_count} facturas
+            recibidas declaran una retención que este periodo no puede declarar ({reason}),
+            así que su cálculo queda retenido. Calcula el modelo para ver cada factura
+            y corrígela.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           una asignación de retención de una factura recibida, con su prueba de pago
           o de exigibilidad. Una asignación por comando; el valor del campo `scheme`
@@ -1313,7 +1318,7 @@ cli:
           antes de calcular.
         resolve_help: Resuelve el origen de cada casilla y muestra sus valores con
           sobrescrituras temporales opcionales, sin modificar el estado
-        unknown_keys: 'Clave(s) de --binding desconocida(s) {keys}; orígenes de casillas
+        unknown_keys: 'Claves de --binding desconocidas: {keys}; orígenes de casillas
           conocidos para {code}@{revision} ({period}): {suggestion}.'
         unscoped_revision_warning: La lista de orígenes no está acotada por %{missing_filters};
           puede incluir ids de orígenes de una versión del modelo oficial que no coincide
@@ -1714,8 +1719,8 @@ cli:
         help: 'Muestra la lista de datos necesarios para un modelo y periodo: qué
           casillas hay que rellenar a mano, cuáles son opcionales, cuáles se rellenan
           automáticamente desde tus registros, y cuáles proceden del perfil activo.'
-        missing_profile_coefficient: 'El perfil activo no tiene establecido el/los
-          siguiente(s) coeficiente(s) necesario(s) para este modelo: %{missing}.'
+        missing_profile_coefficient: 'El perfil activo no tiene establecidos estos
+          coeficientes necesarios para este modelo: %{missing}.'
         modelo_help: Código del modelo tributario (p.ej. 303, 130, 100).
         no_active_profile: No hay ningún perfil activo, por lo que no se pudo comprobar
           si faltan coeficientes dependientes del perfil (p.ej. el porcentaje de uso

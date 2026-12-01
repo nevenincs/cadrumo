@@ -233,14 +233,24 @@ application:
         ellenőrzésének.'
   calculations:
     bienes_inversion_regularizacion:
-      register_advisory: '%{count} beruházási tárgyi eszköz a korrekciós időszakban
-        (LIVA 107-110. cikk) a %{year}. évre: %{computed} kiszámítva, %{pending} a
-        végleges arányosításra vár. Javasolt korrekció a(z) %{casilla} rovathoz: %{value}.
-        Benyújtás előtt hagyd jóvá az értéket.'
-      transmision_advisory: 'A %{year}-ben átadott %{count} beruházási tárgyi eszköz
-        esetében az értékesítésekre vonatkozó egyszeri korrekció szükséges (LIVA 110.
-        cikk). Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt
-        hagyd jóvá az értéket.'
+      register_advisory:
+        one: '%{count} beruházási tárgyi eszköz a korrekciós időszakban (LIVA 107-110.
+          cikk) a %{year}. évre: %{computed} kiszámítva, %{pending} a végleges arányosításra
+          vár. Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt
+          hagyd jóvá az értéket.'
+        other: '%{count} beruházási tárgyi eszköz a korrekciós időszakban (LIVA 107-110.
+          cikk) a %{year}. évre: %{computed} kiszámítva, %{pending} a végleges arányosításra
+          vár. Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt
+          hagyd jóvá az értéket.'
+      transmision_advisory:
+        one: 'A %{year}-ben átadott %{count} beruházási tárgyi eszköz esetében az
+          értékesítésekre vonatkozó egyszeri korrekció szükséges (LIVA 110. cikk).
+          Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt hagyd
+          jóvá az értéket.'
+        other: 'A %{year}-ben átadott %{count} beruházási tárgyi eszköz esetében az
+          értékesítésekre vonatkozó egyszeri korrekció szükséges (LIVA 110. cikk).
+          Javasolt korrekció a(z) %{casilla} rovathoz: %{value}. Benyújtás előtt hagyd
+          jóvá az értéket.'
     binding_prefill:
       errors:
         observation_merge_key_conflict: 'Eltérő nyomtatvány-, év- vagy időszakkulcsú
@@ -3470,8 +3480,8 @@ application:
         a profilodba.'
       m840_fact_units: 'Modelo %{modelo}: a(z) %{profile_path} profiladat legfeljebb
         %{digits} számjegyű egész számként jelenik meg; javítsd a profilodban.'
-      novel_source_kind_rejected: 'Ismeretlen számítási forrástípus(ok) %{novel_source_kinds}
-        a(z) %{revision_id} változatban: a nyomtatványdefiníciók olyan értékforrást
+      novel_source_kind_rejected: 'Ismeretlen számítási forrástípusok a(z) %{revision_id}
+        változatban: %{novel_source_kinds}. A nyomtatványdefiníciók olyan értékforrást
         deklarálnak, amelyet egyetlen számítási feloldó sem kezel. Adj hozzá egy feloldót,
         vagy jelöld halasztottként a számítás előtt.'
       previous_filing_unobserved: 'A(z) %{modelo} %{period} %{filing_year} nyomtatvány

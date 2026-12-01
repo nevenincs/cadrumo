@@ -472,7 +472,9 @@ def build_bienes_inversion_regularizacion_advisory(
     target_casilla_id = target[1] if target is not None else None
 
     message = tr(
-        "application.calculations.bienes_inversion_regularizacion.register_advisory",
+        "application.calculations.bienes_inversion_regularizacion.register_advisory.one"
+        if in_window == 1
+        else "application.calculations.bienes_inversion_regularizacion.register_advisory.other",
         count=in_window,
         year=regularizacion_year,
         computed=projection.computed_count,
@@ -546,7 +548,9 @@ def build_bienes_inversion_transmision_advisory(
     target_casilla_id = target[1] if target is not None else None
 
     message = tr(
-        "application.calculations.bienes_inversion_regularizacion.transmision_advisory",
+        "application.calculations.bienes_inversion_regularizacion.transmision_advisory.one"
+        if projection.computed_count == 1
+        else "application.calculations.bienes_inversion_regularizacion.transmision_advisory.other",
         count=projection.computed_count,
         year=disposal_year,
         casilla=target_casilla_id,

@@ -1157,10 +1157,14 @@ cli:
         modelo_help: Supported modelo code for the backend aggregation service (111,
           115, 123, 180, 190, 193, 347, 349, or 720).
         period_help: 'Aggregation period token: 0A annual, 1T-4T quarters, 01-12 months.'
-        received_invoice_finding: 'Modelo {modelo} {period} {filing_year}: {invoice_count}
-          received invoice(s) state a withholding this window cannot declare ({reason}),
-          so its calculation is held back. Calculate the modelo to see each invoice
-          and correct it.'
+        received_invoice_finding:
+          one: 'Modelo {modelo} {period} {filing_year}: {invoice_count} received invoice
+            states a withholding this window cannot declare ({reason}), so its calculation
+            is held back. Calculate the modelo to see the invoice and correct it.'
+          other: 'Modelo {modelo} {period} {filing_year}: {invoice_count} received
+            invoices state a withholding this window cannot declare ({reason}), so
+            its calculation is held back. Calculate the modelo to see each invoice
+            and correct it.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           one withholding allocation from a received invoice, with its payment or
           exigibility evidence. One allocation per command; the `scheme` value is
@@ -1226,7 +1230,7 @@ cli:
           values. Supply each with --relation RELATION_ID=VALUE before calculating.
         resolve_help: Resolve where each box gets its value and show the values, with
           optional temporary overrides, without changing any state
-        unknown_keys: 'Unknown --binding key(s) {keys}; known box sources for {code}@{revision}
+        unknown_keys: 'Unknown --binding keys: {keys}; known box sources for {code}@{revision}
           ({period}): {suggestion}.'
         unscoped_revision_warning: The list of box sources is not scoped by %{missing_filters};
           it may include source ids from a version of the official form that does
@@ -1596,8 +1600,8 @@ cli:
         help: 'Show the data-inventory checklist for one modelo and period: which
           boxes must be hand-entered, which are optional, which are filled automatically
           from your records, and which come from the active profile.'
-        missing_profile_coefficient: 'The active profile has not set the following
-          coefficient(s) needed for this modelo: %{missing}.'
+        missing_profile_coefficient: 'The active profile has not set these coefficients
+          needed for this modelo: %{missing}.'
         modelo_help: Tax form code (e.g. 303, 130, 100).
         no_active_profile: No active profile is set, so profile-dependent coefficients
           (e.g. home-office usage ratio) could not be checked for gaps.

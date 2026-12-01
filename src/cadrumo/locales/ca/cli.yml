@@ -1232,10 +1232,15 @@ cli:
           720)
         period_help: 'Token de període d''agregació: 0A anual, 1T-4T trimestres, 01-12
           mesos.'
-        received_invoice_finding: 'Model {modelo} {period} {filing_year}: {invoice_count}
-          factura(es) rebuda(es) declaren una retenció que aquest període no pot declarar
-          ({reason}), de manera que el seu càlcul queda retingut. Calcula el model
-          per veure cada factura i corregeix-la.'
+        received_invoice_finding:
+          one: 'Model {modelo} {period} {filing_year}: {invoice_count} factura rebuda
+            declara una retenció que aquest període no pot declarar ({reason}), de
+            manera que el seu càlcul queda retingut. Calcula el model per veure la
+            factura i corregeix-la.'
+          other: 'Model {modelo} {period} {filing_year}: {invoice_count} factures
+            rebudes declaren una retenció que aquest període no pot declarar ({reason}),
+            de manera que el seu càlcul queda retingut. Calcula el model per veure
+            cada factura i corregeix-la.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           una assignació de retenció d''una factura rebuda, amb la seva prova de pagament
           o d''exigibilitat. Una assignació per ordre; el valor del camp `scheme`
@@ -1308,7 +1313,7 @@ cli:
           abans de calcular.
         resolve_help: Resol l'origen de cada casella i mostra els seus valors amb
           sobreescriptures temporals opcionals, sense modificar l'estat
-        unknown_keys: 'Clau(s) de --binding desconeguda(es) {keys}; orígens de caselles
+        unknown_keys: 'Claus de --binding desconegudes: {keys}; orígens de caselles
           coneguts per a {code}@{revision} ({period}): {suggestion}.'
         unscoped_revision_warning: La llista d'orígens no està acotada per %{missing_filters};
           pot incloure ids d'orígens d'una versió del model oficial que no coincideix
@@ -1702,8 +1707,8 @@ cli:
         help: 'Mostra la llista de dades necessàries per a un model i un període:
           quines caselles cal emplenar manualment, quines són opcionals, quines s''emplenen
           automàticament des dels teus registres, i quines provenen del perfil actiu.'
-        missing_profile_coefficient: 'El perfil actiu no té establert el(s) següent(s)
-          coeficient(s) necessari(s) per a aquest model: %{missing}.'
+        missing_profile_coefficient: 'El perfil actiu no té establerts aquests coeficients
+          necessaris per a aquest model: %{missing}.'
         modelo_help: Codi del model tributari (p. ex. 303, 130, 100).
         no_active_profile: No hi ha cap perfil actiu, per la qual cosa no s'ha pogut
           comprovar si falten coeficients dependents del perfil (p. ex. el percentatge
