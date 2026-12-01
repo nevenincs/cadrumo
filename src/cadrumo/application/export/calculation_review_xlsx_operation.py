@@ -154,7 +154,10 @@ class CalculationReviewXlsxExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         lifecycle = snapshot.calculation_lifecycle
         linked = {row.invoice_id for row in snapshot.ledger_rows if row.invoice_id is not None}
-        invoices: Mapping[str, Invoice] = await asyncio.to_thread(ports.load_invoices) if linked else {}
+        # The catalogue is read only when a movement names an invoice.
+        invoices: Mapping[str, Invoice] = dict[str, Invoice]()
+        if linked:
+            invoices = await asyncio.to_thread(ports.load_invoices)
         plan = build_review_workbook(
             snapshot,
             publication_id=uuid4(),
