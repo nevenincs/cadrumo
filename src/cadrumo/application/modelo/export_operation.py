@@ -66,7 +66,7 @@ from .export_projection import (
     ModeloExportPublicResultV3,
     ModeloFicheroBoePublicReceipt,
 )
-from .review_package_signing_ports import ReviewPackageSigningKeypairCapabilityFactory
+from .profile_signing_key_ports import ProfileSigningKeypairCapabilityFactory
 from .work_export_contracts import ModeloExportRequest, ModeloExportSettledResult
 
 if TYPE_CHECKING:
@@ -172,7 +172,7 @@ class ModeloExportExecutor:
         *,
         profile_resolver: ModeloWorkVerifyProfileResolver,
         export_ports_factory: ModeloExportPortsFactory,
-        signing_keypair_capability_factory: ReviewPackageSigningKeypairCapabilityFactory,
+        signing_keypair_capability_factory: ProfileSigningKeypairCapabilityFactory,
         calculation_summary_pdf_writer: CalculationSummaryPdfWriter,
         execution_caller_reader: OperationExecutionCallerReader | None = None,
     ) -> None:
@@ -361,7 +361,7 @@ def build_modelo_export_definition(
     *,
     profile_resolver: ModeloWorkVerifyProfileResolver = resolve_active_workflow_profile,
     export_ports_factory: ModeloExportPortsFactory,
-    signing_keypair_capability_factory: ReviewPackageSigningKeypairCapabilityFactory,
+    signing_keypair_capability_factory: ProfileSigningKeypairCapabilityFactory,
     calculation_summary_pdf_writer: CalculationSummaryPdfWriter,
     execution_caller_reader: OperationExecutionCallerReader | None = None,
 ) -> OperationDefinition:

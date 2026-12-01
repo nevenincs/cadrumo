@@ -38,7 +38,7 @@ pytestmark = [
 ]
 
 _CAPABILITY = ServiceCapability.CLOUD_EVIDENCE_UPLOAD
-_SETTINGS = Settings(cadrumo_evidence_gestor_mode=False, cadrumo_evidence_cloud_upload_permitted=True)
+_SETTINGS = Settings(cadrumo_evidence_off_host_barred=False, cadrumo_evidence_cloud_upload_permitted=True)
 _PACKAGED_CEILING = AccessScope(
     operations=frozenset({PROFILE_VIEW_OPERATION_DEFINITION_ID}),
     actions=frozenset(AccessAction),
@@ -89,10 +89,10 @@ def test_a_service_reads_the_profiles_own_choice_at_every_decision(tmp_path: Pat
         _choose(person, enabled=False)
         assert view.read_capability(_CAPABILITY, settings=_SETTINGS, timeout=60).enabled is False
 
-        # The gestor floor of the profile owner still bars an opted-in profile.
+        # The off-host bar of the profile owner still bars an opted-in profile.
         _choose(person, enabled=True)
-        gestor = _SETTINGS.model_copy(update={"cadrumo_evidence_gestor_mode": True})
-        assert view.read_capability(_CAPABILITY, settings=gestor, timeout=60).enabled is False
+        barred = _SETTINGS.model_copy(update={"cadrumo_evidence_off_host_barred": True})
+        assert view.read_capability(_CAPABILITY, settings=barred, timeout=60).enabled is False
 
 
 def test_a_service_without_a_lease_cannot_read_the_profile(tmp_path: Path) -> None:

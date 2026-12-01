@@ -72,12 +72,12 @@ class ProfileCloudEligibilityRead:
 def disclosure_bar(read: ProfileCloudEligibilityRead, settings: Settings) -> DisclosureRefusalCode | None:
     """Name the first bar to an off-host attachment release, read as it stands now.
 
-    Gestor mode bars it outright, then the deployment must have opted in, then the
+    The installation's off-host bar refuses it outright, then the deployment must have opted in, then the
     exact profile's own setting is read through the runtime. A profile that cannot
     be read is a bar of its own: it is never taken for an opt-in.
     """
-    if settings.cadrumo_evidence_gestor_mode:
-        return DisclosureRefusalCode.GESTOR_MODE
+    if settings.cadrumo_evidence_off_host_barred:
+        return DisclosureRefusalCode.OFF_HOST_BARRED
     if not settings.cadrumo_evidence_cloud_upload_permitted:
         return DisclosureRefusalCode.CLOUD_UPLOAD_NOT_PERMITTED
     match read.read(settings=settings):

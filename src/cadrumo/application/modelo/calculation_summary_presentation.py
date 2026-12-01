@@ -1,7 +1,7 @@
 """Every string a calculation summary's pages and its CSV show, decided once.
 
 A calculation summary is the report rendered for a person: the same facts and
-casilla rows, set in the report's language with the chrome a taxpayer or gestor
+casilla rows, set in the report's language with the chrome a reader
 needs to read them. This module decides exactly which words and figures appear;
 the PDF adapter decides only where they go on the page, and the CSV serialiser
 only which column holds them. Keeping the three apart is what lets a verifier

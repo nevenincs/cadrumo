@@ -644,21 +644,12 @@ msgstr ""
 "torna'l a activar després si vols."
 
 #: ../../reference/import-export-and-evidence.md:172
-msgid "Reading the audit trail"
-msgstr "Consultar el rastre d'auditoria"
+msgid "Showing what was filed"
+msgstr "Mostrar què es va presentar"
 
 #: ../../reference/import-export-and-evidence.md:174
-msgid ""
-"`aeat app modelo audit view` shows the records behind a filing, and `aeat"
-" app modelo audit check` reruns the checks on them. Neither contacts AEAT"
-" or recalculates the tax result, and neither writes a file. To keep a "
-"readable copy of a calculation, write an export archive."
-msgstr ""
-"`aeat app modelo audit view` mostra els registres que hi ha darrere d'una"
-" presentació, i `aeat app modelo audit check` torna a executar-hi les "
-"comprovacions. Cap dels dos contacta amb l'AEAT ni recalcula el resultat "
-"fiscal, i cap escriu un fitxer. Per conservar una còpia llegible d'un "
-"càlcul, escriu un arxiu d'exportació."
+msgid "To keep a readable copy of a calculation, write an export archive."
+msgstr "Per conservar una còpia llegible d'un càlcul, escriu un arxiu d'exportació."
 
 #: ../../reference/import-export-and-evidence.md:179
 msgid ""
@@ -720,10 +711,6 @@ msgid ""
 msgstr ""
 "Els justificants es xifren en custòdia normal. Un arxiu d'exportació és "
 "una exportació en text pla deliberada; on va després és decisió teva."
-
-#: ../../reference/import-export-and-evidence.md:198
-msgid "`audit check` does not reproduce or recalculate the tax decision."
-msgstr "`audit check` no reprodueix ni recalcula la decisió fiscal."
 
 #: ../../reference/import-export-and-evidence.md:200
 msgid ""

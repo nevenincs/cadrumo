@@ -1,8 +1,8 @@
 """Closed set of operator-selectable service capabilities.
 
 A *capability* is a per-profile opt-in/opt-out of an external service the app can
-use. It is operator intent, distinct from the global safety posture (gestor
-mode, the secure-storage invariant). The two axes are ANDed at the gate, and a
+use. It is operator intent, distinct from the global safety posture (the off-host
+bar, the secure-storage invariant). The two axes are ANDed at the gate, and a
 capability may only NARROW the global safety floor, never widen it.
 
 The set is declared here in ``core/`` — the innermost hexagonal ring — so the
@@ -39,7 +39,7 @@ class ServiceCapability(StrEnum):
 
     See Also:
         :class:`~application.user_profile.capabilities.CapabilityDecision`
-            Resolved posture after applying gestor mode, profile facts, defaults,
+            Resolved posture after applying the off-host bar, profile facts, defaults,
             and global settings.
         :mod:`entrypoints.cli.config.capability_commands`
             Operator-facing ``show`` and ``set`` commands that expose these enum
@@ -56,7 +56,7 @@ class ServiceCapability(StrEnum):
             Sheets/Drive. Default ON; opting out keeps exports offline-only.
         CLOUD_EVIDENCE_UPLOAD: Whether this profile is ELIGIBLE to be offered the
             off-host evidence-read consent gate at all. Default OFF, and barred
-            outright under gestor mode. This is the standing eligibility bar, a
+            outright by the installation's off-host bar. This is the standing eligibility bar, a
             layer above the per-invocation acknowledgement: while it is off no
             token can be minted, so no surface offers the gate and "withdraw
             consent for the future" is one profile setting.

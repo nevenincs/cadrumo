@@ -1,6 +1,6 @@
-"""The ledger export file: the grid's columns, worded for the person and anyone they give it to.
+"""The ledger export file: the grid's columns, worded for the person who reads it.
 
-The file is read by people, such as the person's gestor. Its headings are the
+The file is read by people. Its headings are the
 ledger grid's column names, each stored token is said by the word the grid
 shows for it, dates and figures are written as the window writes them in the
 requested language, and the linked invoice is named by its series and number

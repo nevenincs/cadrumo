@@ -38,55 +38,26 @@ def test_app_does_not_register_deadlines_subgroup() -> None:
 
 
 def test_root_does_not_register_bare_audit_alias() -> None:
-    """`cadrumo audit` is not a root verb. The evidence-bundle contract
-    explicitly forbids root `cadrumo audit` or `aeat run` commands; the
-    audit surface only lives under `aeat app modelo audit`."""
+    """`cadrumo audit` is not a root verb; the CLI keeps exactly two roots."""
 
     result = invoke_cached_cli(["audit", "--help"])
     assert result.exit_code != 0, result.output
 
 
 def test_root_does_not_register_bare_run_alias() -> None:
-    """`aeat run` is not a root verb per the evidence-bundle contract."""
+    """`aeat run` is not a root verb; the CLI keeps exactly two roots."""
 
     result = invoke_cached_cli(["run", "--help"])
     assert result.exit_code != 0, result.output
 
 
-def test_app_does_not_register_audit_subgroup_outside_modelo() -> None:
-    """`aeat app audit` would split the audit verb tree away from the
-    work-unit-bound modelo verb tree. The evidence-bundle contract scopes
-    the surface to `aeat app modelo audit`; any sibling `aeat app
-    audit` mount would be a redirection target that splits ownership."""
+def test_no_audit_subgroup_is_mounted() -> None:
+    """The evidence bundle reads were removed, and with them the only audit
+    verb tree. Neither `aeat app audit` nor `aeat app modelo audit` mounts."""
 
-    result = invoke_cached_cli(["app", "audit", "--help"])
-    assert result.exit_code != 0, result.output
-
-
-def test_modelo_audit_verbs_only_register_canonical_two() -> None:
-    """Only the two canonical audit verbs (view / check) are mounted under
-    `aeat app modelo audit`. `replay` was retired (it duplicated `check`), and
-    `export` was retired with the evidence-bundle ZIP; any other leaf (verify,
-    status, list, browse, run, etc.) violates the evidence-bundle grammar."""
-
-    forbidden_leaves = (
-        ("export",),
-        ("replay",),
-        ("verify",),
-        ("run",),
-        ("status",),
-        ("list",),
-        ("browse",),
-        ("inspect",),
-    )
-    for leaf in forbidden_leaves:
-        result = invoke_cached_cli(["app", "modelo", "audit", *leaf, "--help"])
-        assert result.exit_code != 0, (leaf, result.output)
-
-    accepted_leaves = (("view",), ("check",))
-    for leaf in accepted_leaves:
-        result = invoke_cached_cli(["app", "modelo", "audit", *leaf, "--help"])
-        assert result.exit_code == 0, (leaf, result.output)
+    for path in (["app", "audit"], ["app", "modelo", "audit"], ["app", "modelo", "audit", "view"]):
+        result = invoke_cached_cli([*path, "--help"])
+        assert result.exit_code != 0, (path, result.output)
 
 
 def test_config_does_not_register_retired_custody_spellings() -> None:

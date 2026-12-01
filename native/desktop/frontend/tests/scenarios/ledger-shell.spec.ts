@@ -3,7 +3,12 @@ import { fixtureYear, fixtureYearFrom } from "../../src/dev/fixtureDates";
 import { fixtureLedger } from "../../src/dev/fixtures/ledger";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { servedPeriodName, servedYearName } from "../support/servedPeriods";
+import {
+  servedPeriodLabel,
+  servedPeriodName,
+  servedPeriodNames,
+  servedYearName,
+} from "../support/servedPeriods";
 
 /** The year of the scenario ledger's date, whose periods the scenarios open. */
 const scenarioYear = fixtureYear;
@@ -200,7 +205,9 @@ test("the period steps across a year's end and its dropdown moves between years"
 }) => {
   await openLedger(target);
   await choosePeriod(target, scenarioYear, "1T");
-  await expect(trigger(target)).toHaveText(`${scenarioYear} · 1T`);
+  await expect(trigger(target)).toHaveText(
+    servedPeriodLabel(scenarioYear, "1T"),
+  );
   const group = head(target).getByRole("group", {
     name: label("desktop.ledger.period.label"),
   });
@@ -213,22 +220,30 @@ test("the period steps across a year's end and its dropdown moves between years"
     exact: true,
   });
   await previous.click();
-  await expect(trigger(target)).toHaveText(`${scenarioYear - 1} · 4T`);
+  await expect(trigger(target)).toHaveText(
+    servedPeriodLabel(scenarioYear - 1, "4T"),
+  );
   await next.click();
   await next.click();
-  await expect(trigger(target)).toHaveText(`${scenarioYear} · 2T`);
+  await expect(trigger(target)).toHaveText(
+    servedPeriodLabel(scenarioYear, "2T"),
+  );
   await expect(trigger(target)).toHaveAccessibleName(
     label("desktop.ledger.period.named", {
       label: label("desktop.ledger.period.label"),
-      period: `${scenarioYear} · 2T`,
+      period: servedPeriodLabel(scenarioYear, "2T"),
     }),
   );
 
   // A whole year steps by years.
   await choosePeriod(target, scenarioYear - 1, "0A");
-  await expect(trigger(target)).toHaveText(String(scenarioYear - 1));
+  await expect(trigger(target)).toHaveText(
+    servedPeriodLabel(scenarioYear - 1, "0A"),
+  );
   await next.click();
-  await expect(trigger(target)).toHaveText(String(scenarioYear));
+  await expect(trigger(target)).toHaveText(
+    servedPeriodLabel(scenarioYear, "0A"),
+  );
 
   // Inside, the year moves with no field to type in, and the chosen item
   // takes focus; the arrow keys move along the grid.
@@ -242,7 +257,10 @@ test("the period steps across a year's end and its dropdown moves between years"
   ).toBeFocused();
   await target.keyboard.press("ArrowRight");
   await expect(
-    periods.getByRole("button", { name: "1T", exact: true }),
+    periods.getByRole("button", {
+      name: servedPeriodName(scenarioYear - 1, "1T"),
+      exact: true,
+    }),
   ).toBeFocused();
   await target.keyboard.press("ArrowDown");
   await expect(periods.locator("[data-period-item]:focus")).toHaveCount(1);
@@ -258,6 +276,44 @@ test("the period steps across a year's end and its dropdown moves between years"
   await expect(trigger(target)).toHaveText(label("desktop.ledger.period.all"));
   await expect(previous).toBeDisabled();
   await expect(next).toBeDisabled();
+});
+
+test("every period reads in full in each language, at any window width", async ({
+  page: target,
+}) => {
+  for (const width of [1280, 280]) {
+    await target.setViewportSize({ width, height: 720 });
+    for (const language of ["en", "es", "ca", "hu"]) {
+      await open(target, `&lang=${language}`);
+      await ledgerButton(target).click();
+      await expect(page(target)).toBeVisible();
+      await trigger(target).click();
+      const periods = target.locator(".ledger-period-menu");
+      await expect(periods).toBeVisible();
+      const items = periods.locator("[data-period-item]");
+      // The served names, each in full: none is cut or replaced by an
+      // ellipsis, and a narrow window wraps them between their words.
+      await expect(items).toHaveText(servedPeriodNames(scenarioYear, language));
+      for (const item of await items.all()) {
+        const fits = await item.evaluate(
+          (button) =>
+            button.scrollWidth <= button.clientWidth &&
+            button.scrollHeight <= button.clientHeight &&
+            getComputedStyle(button).textOverflow !== "ellipsis",
+        );
+        expect(fits, `${language} at ${width}: ${await item.innerText()}`).toBe(
+          true,
+        );
+      }
+      // The menu stays inside the window.
+      const box = await periods.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      await target.keyboard.press("Escape");
+      await expect(periods).toBeHidden();
+    }
+  }
 });
 
 test("the years with movements come from the ledger and jump the dropdown", async ({

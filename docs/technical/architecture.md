@@ -139,7 +139,7 @@ Encrypted profile records, evidence storage, custody, journals, and durability b
 :link: topics/application-orchestration-and-diagnostics
 :link-type: doc
 
-Profile state, health checks, model provisioning, workbench projections, evidence bundles, and supervised exports.
+Profile state, health checks, model provisioning, workbench projections, and supervised exports.
 
 7 detailed articles.
 :::

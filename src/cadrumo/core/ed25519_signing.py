@@ -2,7 +2,7 @@
 
 The report signer signs a digest with Ed25519 and keeps the profile key in
 encrypted secure storage. The keypair's custody and error vocabulary stay in
-:mod:`~application.modelo.review_package_signing`; the cryptography lives
+:mod:`~application.modelo.profile_signing_key`; the cryptography lives
 here.
 
 What this module owns is deliberately narrow: key generation, the raw-bytes

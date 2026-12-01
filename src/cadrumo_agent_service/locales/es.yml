@@ -31,9 +31,10 @@ desktop:
       document_removed: El archivo se ha eliminado.
       file_changed_during_read: El archivo ha cambiado. Vuelve a añadirlo para leer
         la nueva versión.
-      gestor_mode: El modo gestor nunca envía documentos fuera de este ordenador.
       grant_revoked: Ese permiso ya se ha revocado.
       not_signed_in: Inicia sesión para responder.
+      off_host_barred: Tus documentos nunca salen de este ordenador mientras la lectura
+        fuera de él esté bloqueada.
       profile_not_eligible: Tu perfil no permite que los documentos salgan de este
         ordenador. Lo controla el ajuste «Lectura de documentos fuera del equipo»
         de tu perfil.

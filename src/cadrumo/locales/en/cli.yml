@@ -1176,11 +1176,6 @@ cli:
         from a received invoice or from a payment in your records that a command may
         carry.
       app_help: 'Inspect the modelo definitions: the catalogue of AEAT tax forms (modelos)'
-      audit:
-        bundle_id_help: Evidence bundle id (full SHA-256 or unambiguous prefix).
-        check_help: Re-verify an evidence bundle by recomputing record digests.
-        group_help: Evidence bundle audit verbs (view/check).
-        view_help: Show an evidence bundle's manifest and its list of referenced records.
       bindings:
         app_help: Inspect and preview where each box of an AEAT tax form gets its
           value
@@ -4093,8 +4088,6 @@ cli:
           stored locally.
         live_filed_pull_all: Pull the complete AEAT filed-declaration history in one
           sweep.
-        modelo_audit_check: Check bundled evidence for a filing revision.
-        modelo_audit_view: Show an evidence bundle's manifest for a filing review.
         modelo_bindings: Show where each box's value comes from for a modelo.
         modelo_describe: Describe one modelo revision.
         modelo_list: List supported modelos.
@@ -4561,8 +4554,7 @@ cli:
       session_status_command: 'Check readiness: `aeat config profile status`.'
       session_unchecked: Session and readiness are not inferred from the selected
         profile.
-      tagline: Local-first workflow with the Spanish Tax Agency (AEAT) for taxpayers
-        and advisers.
+      tagline: Local-first workflow with the Spanish Tax Agency (AEAT) for taxpayers.
     language_help: Language for output and help text (`en`, `es`, `ca`, `hu`).
     profile_help: Name of the active profile.
     quiet_help: Show errors only.

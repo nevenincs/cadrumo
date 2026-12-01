@@ -1066,14 +1066,8 @@ msgid "The three capabilities are:"
 msgstr "Les tres capacitats són:"
 
 #: ../../how-to/profile-setup.md:430
-msgid ""
-"`cloud_evidence_upload`: allow sending sensitive supporting documents to "
-"a cloud LLM provider. Off by default. Barred for <span "
-"lang=\"es\">gestor</span> profiles."
-msgstr ""
-"`cloud_evidence_upload`: permet enviar justificants sensibles a un "
-"proveïdor d'LLM al núvol. Desactivat per defecte. Vedat per als perfils "
-"de gestor."
+msgid "`cloud_evidence_upload`: allow sending sensitive supporting documents to a cloud LLM provider. Off by default. Has no effect while off-host reading is barred for the deployment."
+msgstr "`cloud_evidence_upload`: permet enviar justificants sensibles a un proveïdor d'LLM al núvol. Desactivat per defecte. Sense efecte mentre la instal·lació vedi la lectura fora d'aquest ordinador."
 
 #: ../../how-to/profile-setup.md:432
 msgid ""

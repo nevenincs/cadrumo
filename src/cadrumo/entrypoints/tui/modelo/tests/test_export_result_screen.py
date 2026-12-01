@@ -18,8 +18,8 @@ from textual.app import App
 from textual.widgets import Button, Static
 
 from .....adapters.outbound.calculation_summary_pdf.summary_container import write_calculation_summary_pdf
-from .....adapters.persistence.profile.review_package_signing import (
-    build_review_package_signing_keypair_capability,
+from .....adapters.persistence.profile.profile_signing_key import (
+    build_profile_signing_keypair_capability,
 )
 from .....application.modelo.calculation_report_export import ModeloCalculationReportResult
 from .....application.modelo.export_contracts import ModeloExportAccountReference, ModeloExportResult
@@ -73,7 +73,7 @@ def _publicly_projected(settled: ModeloExportSettledResult) -> ModeloExportPubli
     registration = build_modelo_export_registration(
         build_modelo_export_definition(
             export_ports_factory=build_modelo_export_ports,
-            signing_keypair_capability_factory=build_review_package_signing_keypair_capability,
+            signing_keypair_capability_factory=build_profile_signing_keypair_capability,
             calculation_summary_pdf_writer=write_calculation_summary_pdf,
         )
     )

@@ -46,12 +46,12 @@ test("a file read twice is named once, and both its requests are answered", () =
 
 test("each bar is its own group, in the order a bar first refused a read", () => {
   const groups = groupBarredReads([
-    read("p-1", "a.pdf", "gestor_mode"),
+    read("p-1", "a.pdf", "off_host_barred"),
     read("p-2", "b.pdf", "profile_not_eligible"),
-    read("p-3", "c.pdf", "gestor_mode"),
+    read("p-3", "c.pdf", "off_host_barred"),
   ]);
   expect(groups.map((group) => group.code)).toEqual([
-    "gestor_mode",
+    "off_host_barred",
     "profile_not_eligible",
   ]);
   expect(groups[0]?.requestIds).toEqual(["p-1", "p-3"]);
@@ -69,7 +69,7 @@ test("nothing refused is no group", () => {
 
 test("only the four bars on every off-host read are grouped, and each has its own words", () => {
   for (const code of [
-    "gestor_mode",
+    "off_host_barred",
     "cloud_upload_not_permitted",
     "profile_not_eligible",
     "profile_unreadable",

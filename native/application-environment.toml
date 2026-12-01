@@ -68,11 +68,11 @@ CADRUMO_PROXY_URL = { kind = "text", role = "pass" }
 CADRUMO_PROXY_USERNAME = { kind = "text", role = "pass" }
 CADRUMO_PROXY_BYPASS = { kind = "text", role = "pass" }
 
-# The deployment's evidence posture: its off-host opt-in and its gestor bar. They are
+# The deployment's evidence posture: its off-host opt-in and its off-host bar. They are
 # set in the environment the runtime and the agent service start in; the runtime passes
 # them to the profile workers, which decide every off-host evidence read and grant.
 CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED = { kind = "boolean", role = "pass" }
-CADRUMO_EVIDENCE_GESTOR_MODE = { kind = "boolean", role = "pass" }
+CADRUMO_EVIDENCE_OFF_HOST_BARRED = { kind = "boolean", role = "pass" }
 
 TEMP = { kind = "directory", role = "pin" }
 TMP = { kind = "directory", role = "pin" }
@@ -418,7 +418,7 @@ pass = [
   "CADRUMO_PROXY_USERNAME",
   "CADRUMO_PROXY_BYPASS",
   "CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED",
-  "CADRUMO_EVIDENCE_GESTOR_MODE",
+  "CADRUMO_EVIDENCE_OFF_HOST_BARRED",
 ]
 slots = [{ name = "CADRUMO_PROFILE_ROOT", required = false }]
 path = "package"
@@ -466,7 +466,7 @@ pass = [
   "CADRUMO_PROXY_USERNAME",
   "CADRUMO_PROXY_BYPASS",
   "CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED",
-  "CADRUMO_EVIDENCE_GESTOR_MODE",
+  "CADRUMO_EVIDENCE_OFF_HOST_BARRED",
 ]
 path = "package"
 
@@ -477,7 +477,7 @@ base_groups = ["system", "session", "display", "network"]
 pins = true
 operator = ["presentation", "package"]
 # The service reads the deployment's evidence posture to decide a profile's off-host eligibility.
-pass = ["CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED", "CADRUMO_EVIDENCE_GESTOR_MODE"]
+pass = ["CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED", "CADRUMO_EVIDENCE_OFF_HOST_BARRED"]
 fixed = [
   { name = "CADRUMO_PACKAGE_AGENT_EXECUTABLE", image = "cadrumo-agent" },
   { name = "CADRUMO_PACKAGE_RELAY_EXECUTABLE", image = "cadrumo-mcp" },

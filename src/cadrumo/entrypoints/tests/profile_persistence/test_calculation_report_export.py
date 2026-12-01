@@ -24,9 +24,9 @@ import pytest
 
 from cadrumo.adapters.outbound.calculation_summary_pdf.summary_container import write_calculation_summary_pdf
 from cadrumo.adapters.outbound.calculation_summary_pdf.summary_reading import read_calculation_summary_pdf
-from cadrumo.adapters.persistence.profile.review_package_signing import (
-    build_review_package_signing_keypair_capability,
-    build_review_package_signing_keypair_reader,
+from cadrumo.adapters.persistence.profile.profile_signing_key import (
+    build_profile_signing_keypair_capability,
+    build_profile_signing_keypair_reader,
 )
 from cadrumo.adapters.persistence.profile.tests.modelo_export_ports_support import modelo_export_ports_for_test
 from cadrumo.adapters.persistence.profile.tests.modelo_export_support import isolated_backend
@@ -73,7 +73,7 @@ from cadrumo.application.modelo.calculation_summary_presentation import (
 )
 from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.modelo.export_sink import ModeloExportOutputPathError
-from cadrumo.application.modelo.review_package_signing import ensure_review_package_signing_keypair
+from cadrumo.application.modelo.profile_signing_key import ensure_profile_signing_keypair
 from cadrumo.core.aggregation import BindingSourceKind, CalculationSourceLineageRole
 from cadrumo.core.calculation_report_format import CalculationReportDocumentFormat
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
@@ -211,7 +211,7 @@ def _report(
         revision.calculation_revision_id,
         active_bucket_id=work_unit.bucket_id,
         export_ports=_export_ports(repos, work_unit),
-        signing_keypair=build_review_package_signing_keypair_capability(bucket_id=work_unit.bucket_id),
+        signing_keypair=build_profile_signing_keypair_capability(bucket_id=work_unit.bucket_id),
         operation=published_authority_operation() if operation is None else operation,
         report_language=report_language,
         exported_at=_EXPORTED_AT,
@@ -235,7 +235,7 @@ def _publish_csv(
             replace_existing=replace_existing,
         ),
         export_ports=_export_ports(repos, work_unit),
-        signing_keypair=build_review_package_signing_keypair_capability(bucket_id=work_unit.bucket_id),
+        signing_keypair=build_profile_signing_keypair_capability(bucket_id=work_unit.bucket_id),
         operation=published_authority_operation(),
         clock=_EXPORTED_AT,
     )
@@ -708,7 +708,7 @@ def test_verified_modelo_303_reports_its_own_casillas_and_publishes_them(
             replace_existing=False,
         ),
         export_ports=export_ports,
-        signing_keypair=build_review_package_signing_keypair_capability(bucket_id=bucket_id),
+        signing_keypair=build_profile_signing_keypair_capability(bucket_id=bucket_id),
         operation=published_authority_operation(),
         clock=_EXPORTED_AT,
     )
@@ -761,9 +761,9 @@ def test_a_signed_summary_listing_an_acceptance_stays_verified_whatever_the_stor
         accepted_text="1.400,00 €",
         sources_text="Cálculo: 1.400,00 €; borrador: 1.399,99 €",
     )
-    keypair = ensure_review_package_signing_keypair(
+    keypair = ensure_profile_signing_keypair(
         bucket_id=work_unit.bucket_id,
-        signing_keypair=build_review_package_signing_keypair_capability(bucket_id=work_unit.bucket_id),
+        signing_keypair=build_profile_signing_keypair_capability(bucket_id=work_unit.bucket_id),
     )
     report = _report(repos, work_unit, revision).model_copy(update={"credit_resolutions": (listed,)})
 
@@ -778,7 +778,7 @@ def test_a_signed_summary_listing_an_acceptance_stays_verified_whatever_the_stor
         store=CalculationSummaryStoreContext(
             active_bucket_id=work_unit.bucket_id,
             export_ports=_export_ports(repos, work_unit),
-            signing_keypair=build_review_package_signing_keypair_reader(bucket_id=work_unit.bucket_id),
+            signing_keypair=build_profile_signing_keypair_reader(bucket_id=work_unit.bucket_id),
             operation=published_authority_operation(),
         ),
     )

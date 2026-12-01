@@ -19,8 +19,8 @@ from ..calculation_report_provenance_key import (
     CalculationReportProvenanceKey,
     derive_calculation_report_provenance_key,
 )
-from ..review_package_signing import ensure_review_package_signing_keypair
-from .review_package_signing_support import InMemoryReviewPackageSigningKeypairCapability
+from ..profile_signing_key import ensure_profile_signing_keypair
+from .profile_signing_key_support import InMemoryProfileSigningKeypairCapability
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -36,8 +36,8 @@ def _key() -> CalculationReportProvenanceKey:
 
 def test_the_provenance_key_is_derived_from_the_signing_key_and_is_not_it() -> None:
     """The report's key is a labelled derivative, so it cannot sign or be signed with."""
-    capability = InMemoryReviewPackageSigningKeypairCapability()
-    keypair = ensure_review_package_signing_keypair(bucket_id=_BUCKET_ID, signing_keypair=capability)
+    capability = InMemoryProfileSigningKeypairCapability()
+    keypair = ensure_profile_signing_keypair(bucket_id=_BUCKET_ID, signing_keypair=capability)
 
     derived = derive_calculation_report_provenance_key(bucket_id=_BUCKET_ID, signing_keypair=capability)
     secret = derived.key.get_secret_value()
@@ -61,7 +61,7 @@ def test_the_provenance_key_is_derived_from_the_signing_key_and_is_not_it() -> N
 
 def test_one_profile_derives_one_stable_key_and_two_profiles_never_share_it() -> None:
     """Stability is what lets a later rebuild reproduce a published report's digests."""
-    capability = InMemoryReviewPackageSigningKeypairCapability()
+    capability = InMemoryProfileSigningKeypairCapability()
 
     first = derive_calculation_report_provenance_key(bucket_id=_BUCKET_ID, signing_keypair=capability)
     again = derive_calculation_report_provenance_key(bucket_id=_BUCKET_ID, signing_keypair=capability)

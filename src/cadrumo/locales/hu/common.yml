@@ -8242,21 +8242,15 @@ tui:
         megőrzési idejük még nem járt le
       area: Tárolási terület
       clear_active: Az aktívprofil-beállítás törlése
-      counter_signer_public_key: Az ellenjegyző nyilvános kulcsa
       label: Profil neve
       lines: Sorok száma
       operation_id: Visszaállítás azonosítója
-      operator_public_key: A te nyilvános kulcsod
-      package: A felülvizsgálati csomag fájlja
       path: Fájl vagy mappa
       profile: Profil neve vagy azonosítója
       profile_id: Profilazonosító
-      public_key: Nyilvános kulcs
-      receipt: Az átvételi igazolás fájlja
       retention_override_reason: A korai eltávolítás oka
-      signature: Aláírásfájl
       source_digest: A mentés lenyomata
-      trusted_key: Általad megbízhatónak tartott kulcs
+      trusted_key: Általad megbízhatónak tartott nyilvános kulcs
     hint:
       json: Egy JSON-érték.
       optional: Nem kötelező.

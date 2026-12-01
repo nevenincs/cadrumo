@@ -460,7 +460,6 @@ errors:
       entre fuentes que aceptaste.
     canonical_diagnostic_run_record: No se pudieron leer los registros de la ejecución
       diagnóstica.
-    canonical_evidence_bundle_persistence: No se pudo guardar el conjunto de evidencias.
     canonical_invoice_catalogue_read_persistence: No se pudo cargar el catálogo de
       facturas para verificar los enlaces.
     canonical_invoice_confirmation_persistence: No se pudo guardar el justificante
@@ -1780,10 +1779,6 @@ errors:
     refused_diagnostic_model_invariant: Invariante del modelo de diagnóstico incumplida.
     refused_einvoice_xml_parse: No se ha podido leer el XML de la factura electrónica
       y se ha rechazado en lugar de interpretarlo parcialmente.
-    refused_evidence_bundle_ambiguous: El prefijo del identificador del paquete de
-      evidencias coincide con más de un paquete en este bucket.
-    refused_evidence_bundle_not_found: No existe ningún paquete de evidencias con
-      el identificador indicado.
     refused_export_field: Se ha violado un invariante de validación de campo durante
       la exportación tabular.
     refused_export_format: El formato de serialización de exportación solicitado no

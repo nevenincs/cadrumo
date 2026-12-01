@@ -12,7 +12,7 @@ guarantees.
 expiry/rotation awareness: it re-runs the same local PKCS#12 health
 probe the single-certificate ``auth test`` path already performs
 (:mod:`~application.auth.operator_probes`) against every registered
-source rather than only the active ``certificate_path``, so a gestor
+source rather than only the active ``certificate_path``, so a representative
 managing several apoderado certificates gets a renewal reminder for
 each one individually.
 
@@ -387,7 +387,7 @@ def check_operator_certificate_sources(
     the single-certificate ``auth test`` path already runs — classifying
     ``ok`` / ``expiring`` / ``expired`` / ``corrupt`` / ``unreadable`` /
     ``file_missing`` — but applies it to every named source in the
-    registry rather than only the active ``certificate_path``. A gestor
+    registry rather than only the active ``certificate_path``. A representative
     with several apoderado certificates therefore gets one renewal
     reminder per entity, not only for whichever certificate happens to
     be selected.

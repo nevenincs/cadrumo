@@ -10,9 +10,10 @@ days a frontend is about to bucket; and the filing years the pinned authority's
 support envelope admits, so a year field offers exactly those and holds no list
 of its own.
 
-A quarter is named by its own token, which no language translates; a month and the
-whole year are named by the catalogue, so the words are the application's and a
-frontend shows them as served. The periods listed are the calendar ones. An
+Every period is named in words, never by its registry token: on its own by the
+shared period name the findings use ("anual", "1.er trimestre", "marzo") and with
+its year by the shared filing-period wording the declarations use, so the words
+are the application's and a frontend shows them as served. The periods listed are the calendar ones. An
 instalment clave or a scheme period is a filing event, not a span of days, and a
 ledger cannot be filtered by it.
 """
@@ -28,10 +29,11 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.filing_year import FourDigitYear, is_four_digit_year
-from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import CALENDAR_PERIOD_KINDS, Period, PeriodKind, StandardPeriodCode
 from ...core.time.clock import today_madrid
+from ..modelo.finding_message_text import period_name_words
+from ..modelo.work_form_wording import period_words
 from ..operations.public_period import PublicPeriod
 
 MAX_PERIOD_LOOKUP_DAYS: Final = 64
@@ -50,24 +52,6 @@ _KIND_TOKENS: Final[Mapping[PeriodKind, LedgerPeriodKind]] = MappingProxyType(
     }
 )
 """The served token of each calendar cadence; the cadence owner's own spelling."""
-
-_ANNUAL_NAME_LOCALE_KEY: Final = "application.ledger.periods.served.annual"
-_LABEL_LOCALE_KEY: Final = "application.ledger.periods.served.label"
-_MONTH_NAME_LOCALE_KEYS: Final[tuple[str, ...]] = (
-    "application.ledger.periods.served.january",
-    "application.ledger.periods.served.february",
-    "application.ledger.periods.served.march",
-    "application.ledger.periods.served.april",
-    "application.ledger.periods.served.may",
-    "application.ledger.periods.served.june",
-    "application.ledger.periods.served.july",
-    "application.ledger.periods.served.august",
-    "application.ledger.periods.served.september",
-    "application.ledger.periods.served.october",
-    "application.ledger.periods.served.november",
-    "application.ledger.periods.served.december",
-)
-"""The words of the twelve months, in calendar order."""
 
 
 def _written_year(day: date) -> date:
@@ -109,7 +93,7 @@ class LedgerPeriodsQuery(BaseModel):
 class LedgerPeriodProjection(BaseModel):
     """One selectable period: its code, cadence, days, neighbours and words.
 
-    ``name_words`` is the period on its own (the year, a quarter token, a month);
+    ``name_words`` is the period on its own in words (the whole year, a quarter, a month);
     ``label_words`` is it with its year, as a heading or a chosen value writes it.
     """
 
@@ -166,22 +150,6 @@ class LedgerPeriodsProjection(BaseModel):
     days: tuple[LedgerDayPeriodsProjection, ...] = ()
 
 
-def _name_words(period: Period, language: OutputLanguage) -> str:
-    match period.kind:
-        case PeriodKind.ANNUAL:
-            return tr(_ANNUAL_NAME_LOCALE_KEY, locale=language.value)
-        case PeriodKind.MONTHLY:
-            return tr(_MONTH_NAME_LOCALE_KEYS[int(period.code) - 1], locale=language.value)
-        case _:
-            return period.code
-
-
-def _label_words(period: Period, name: str, language: OutputLanguage) -> str:
-    if period.kind is PeriodKind.ANNUAL:
-        return str(period.filing_year)
-    return tr(_LABEL_LOCALE_KEY, locale=language.value, year=period.filing_year, name=name)
-
-
 def _public(period: Period | None) -> PublicPeriod | None:
     return None if period is None else PublicPeriod.from_period(period)
 
@@ -191,7 +159,6 @@ def _required_public(period: Period) -> PublicPeriod:
 
 
 def _period_projection(period: Period, language: OutputLanguage) -> LedgerPeriodProjection:
-    name = _name_words(period, language)
     return LedgerPeriodProjection(
         period=_required_public(period),
         kind=_KIND_TOKENS[period.kind],
@@ -199,9 +166,9 @@ def _period_projection(period: Period, language: OutputLanguage) -> LedgerPeriod
         last_day=period.end_date,
         previous=_public(period.shifted(-1)),
         next=_public(period.shifted(1)),
-        name_words=name,
+        name_words=period_name_words(period.code, language),
         name_words_language=language,
-        label_words=_label_words(period, name, language),
+        label_words=period_words(period, language),
         label_words_language=language,
     )
 
@@ -261,8 +228,6 @@ def ledger_periods(
 def _require_total_tables() -> None:
     if set(_KIND_TOKENS) != set(CALENDAR_PERIOD_KINDS):
         raise ValueError("every calendar cadence needs its served token")
-    if len(_MONTH_NAME_LOCALE_KEYS) != len(set(_MONTH_NAME_LOCALE_KEYS)):
-        raise ValueError("every month needs its own word")
 
 
 _require_total_tables()

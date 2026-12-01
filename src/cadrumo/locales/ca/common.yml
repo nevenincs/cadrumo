@@ -8267,21 +8267,15 @@ tui:
         el termini legal de conservació
       area: Àrea d'emmagatzematge
       clear_active: Esborra l'ajust de perfil actiu
-      counter_signer_public_key: Clau pública de qui contrasigna
       label: Nom del perfil
       lines: Nombre de línies
       operation_id: Identificador del reinici
-      operator_public_key: La teva clau pública
-      package: Fitxer del paquet de revisió
       path: Fitxer o carpeta
       profile: Nom o identificador del perfil
       profile_id: Identificador del perfil
-      public_key: Clau pública
-      receipt: Fitxer del rebut
       retention_override_reason: Motiu per eliminar-los abans d'hora
-      signature: Fitxer de signatura
       source_digest: Empremta de la còpia de seguretat
-      trusted_key: Clau en què confies
+      trusted_key: Clau pública en què confies
     hint:
       json: Un valor JSON.
       optional: Opcional.

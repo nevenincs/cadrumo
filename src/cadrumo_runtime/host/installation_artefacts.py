@@ -59,11 +59,11 @@ def serve_report_verify_document(
     from cadrumo.adapters.outbound.calculation_summary_pdf.summary_reading import read_calculation_summary_pdf
     from cadrumo.application.modelo.calculation_report_verification import verify_calculation_summary
     from cadrumo.application.modelo.calculation_summary_pdf_ports import CalculationSummaryPdfUnreadableError
-    from cadrumo.application.modelo.review_package_signing import ReviewPackageSigningError
+    from cadrumo.application.modelo.profile_signing_key import ProfileSigningKeyError
 
     trusted_public_key_hex = None if request.trusted_key is None else request.trusted_key.strip().lower()
     if trusted_public_key_hex is not None and not re.fullmatch(HEX_PATTERN_64, trusted_public_key_hex):
-        raise ReviewPackageSigningError(_TRUSTED_KEY_INVALID, context={"detail": _TRUSTED_KEY_INVALID})
+        raise ProfileSigningKeyError(_TRUSTED_KEY_INVALID, context={"detail": _TRUSTED_KEY_INVALID})
     try:
         payload = Path(request.path).read_bytes()
     except OSError as error:

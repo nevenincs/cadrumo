@@ -175,6 +175,11 @@ export function PeriodSelector(
     value?.code === row.period.code &&
     value.year === row.period.filing_year;
   const item = "tabular-nums";
+  // A period's served name is words of any length in any language: it sets
+  // its column's width, and wraps between its words where the window leaves
+  // the menu too little room. It is never cut.
+  const named =
+    "h-auto min-h-control-xs px-2 py-0.5 text-center whitespace-normal";
 
   return (
     <div
@@ -223,7 +228,7 @@ export function PeriodSelector(
               ? "desktop.ledger.period.choose_year"
               : "desktop.ledger.period.choose",
           )}
-          className="ledger-period-menu grid w-menu gap-3 p-2"
+          className="ledger-period-menu grid w-max min-w-menu gap-3 p-2"
           // A choice can draw the page anew under the menu: the focus goes
           // back to the trigger as it is drawn now, never to the page.
           onCloseAutoFocus={(event) => {
@@ -301,27 +306,14 @@ export function PeriodSelector(
                 className="grid gap-2"
                 onKeyDown={moveInGrid}
               >
-                <div className="grid grid-cols-5 gap-1">
+                <div className="ledger-period-annual grid gap-1">
                   {rowsOf("annual").map((row) => (
                     <Button
                       key={row.period.code}
                       variant="outline"
                       size="xs"
                       data-period-item=""
-                      className="px-1"
-                      aria-pressed={chosen(row)}
-                      onClick={() => choose(row)}
-                    >
-                      {row.name_words}
-                    </Button>
-                  ))}
-                  {rowsOf("quarterly").map((row) => (
-                    <Button
-                      key={row.period.code}
-                      variant="outline"
-                      size="xs"
-                      data-period-item=""
-                      className={item}
+                      className={named}
                       aria-pressed={chosen(row)}
                       onClick={() => choose(row)}
                     >
@@ -329,13 +321,29 @@ export function PeriodSelector(
                     </Button>
                   ))}
                 </div>
-                <div className="grid grid-cols-3 gap-1">
+                <div className="ledger-period-quarters grid grid-cols-2 gap-1">
+                  {rowsOf("quarterly").map((row) => (
+                    <Button
+                      key={row.period.code}
+                      variant="outline"
+                      size="xs"
+                      data-period-item=""
+                      className={cn(named, item)}
+                      aria-pressed={chosen(row)}
+                      onClick={() => choose(row)}
+                    >
+                      {row.name_words}
+                    </Button>
+                  ))}
+                </div>
+                <div className="ledger-period-months grid grid-cols-3 gap-1">
                   {rowsOf("monthly").map((row) => (
                     <Button
                       key={row.period.code}
                       variant="ghost"
                       size="xs"
                       data-period-item=""
+                      className={named}
                       aria-pressed={chosen(row)}
                       onClick={() => choose(row)}
                     >

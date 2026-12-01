@@ -650,21 +650,12 @@ msgstr ""
 "recuperación; actívalo de nuevo después si lo deseas."
 
 #: ../../reference/import-export-and-evidence.md:172
-msgid "Reading the audit trail"
-msgstr "Consultar el rastro de auditoría"
+msgid "Showing what was filed"
+msgstr "Mostrar qué se presentó"
 
 #: ../../reference/import-export-and-evidence.md:174
-msgid ""
-"`aeat app modelo audit view` shows the records behind a filing, and `aeat"
-" app modelo audit check` reruns the checks on them. Neither contacts AEAT"
-" or recalculates the tax result, and neither writes a file. To keep a "
-"readable copy of a calculation, write an export archive."
-msgstr ""
-"`aeat app modelo audit view` muestra los registros que hay detrás de una "
-"presentación, y `aeat app modelo audit check` vuelve a ejecutar las "
-"comprobaciones sobre ellos. Ninguno contacta con la AEAT ni recalcula el "
-"resultado fiscal, y ninguno escribe un fichero. Para conservar una copia "
-"legible de un cálculo, escribe un archivo de exportación."
+msgid "To keep a readable copy of a calculation, write an export archive."
+msgstr "Para conservar una copia legible de un cálculo, escribe un archivo de exportación."
 
 #: ../../reference/import-export-and-evidence.md:179
 msgid ""
@@ -727,10 +718,6 @@ msgstr ""
 "Los justificantes se cifran en custodia normal. Un archivo de exportación"
 " es una exportación en texto plano deliberada; adónde va después es "
 "decisión tuya."
-
-#: ../../reference/import-export-and-evidence.md:198
-msgid "`audit check` does not reproduce or recalculate the tax decision."
-msgstr "`audit check` no reproduce ni recalcula la decisión fiscal."
 
 #: ../../reference/import-export-and-evidence.md:200
 msgid ""

@@ -75,7 +75,7 @@ _CONTENT_ADDRESS = "a" * 64
 _SURFACE = "cli:ledger.evidence.extract"
 
 
-def _settings(tmp_path: Path, *, cloud_upload_permitted: bool, gestor_mode: bool = False) -> EnvFileFreeSettings:
+def _settings(tmp_path: Path, *, cloud_upload_permitted: bool, off_host_barred: bool = False) -> EnvFileFreeSettings:
     """Build settings whose storage root, and so the LLM stores, sits inside ``tmp_path``.
 
     Every case binds a service that would answer, refusals included. An
@@ -86,7 +86,7 @@ def _settings(tmp_path: Path, *, cloud_upload_permitted: bool, gestor_mode: bool
     return EnvFileFreeSettings(
         cadrumo_storage_root=tmp_path,
         cadrumo_evidence_cloud_upload_permitted=cloud_upload_permitted,
-        cadrumo_evidence_gestor_mode=gestor_mode,
+        cadrumo_evidence_off_host_barred=off_host_barred,
     )
 
 
@@ -211,16 +211,16 @@ def test_minting_refuses_while_the_deployment_has_not_opted_in(tmp_path: Path) -
         )
 
 
-def test_minting_refuses_a_gestor_deployment_outright(tmp_path: Path) -> None:
-    """The categorical bar: a gestor never transmits a client's document.
+def test_minting_refuses_a_barred_installation_outright(tmp_path: Path) -> None:
+    """The categorical bar: a barred installation never sends a document off this computer.
 
     Asserted with every other condition satisfied, so the refusal can only be
-    the gestor bar. A case that also left the opt-in off would pass whether or
-    not the gestor condition existed.
+    the off-host bar. A case that also left the opt-in off would pass whether or
+    not the off-host bar existed.
     """
     with pytest.raises(LLMConsentError):
         mint_evidence_consent_token(
-            settings=_settings(tmp_path, cloud_upload_permitted=True, gestor_mode=True),
+            settings=_settings(tmp_path, cloud_upload_permitted=True, off_host_barred=True),
             profile_eligible=True,
             acknowledged=True,
             surface=_SURFACE,

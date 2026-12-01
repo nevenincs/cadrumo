@@ -431,7 +431,6 @@ errors:
       nem sikerült beolvasni vagy menteni.
     canonical_diagnostic_run_record: A diagnosztikai futtatás adatait nem sikerült
       beolvasni.
-    canonical_evidence_bundle_persistence: A bizonyítékcsomagot nem sikerült menteni.
     canonical_invoice_catalogue_read_persistence: A számlakatalógust nem sikerült
       betölteni a hivatkozások ellenőrzéséhez.
     canonical_invoice_confirmation_persistence: A számlamegerősítés bizonylatát nem
@@ -1681,9 +1680,6 @@ errors:
       next_action vagy dead_end van-e beállítva, az ok sorokban pedig egyik sem.
     refused_einvoice_xml_parse: Az elektronikus számla XML-je nem volt olvasható,
       ezért elutasításra került részleges feldolgozás helyett.
-    refused_evidence_bundle_ambiguous: A bizonyítékcsomag azonosítójának előtagja
-      a tárolóban több csomagra is illik.
-    refused_evidence_bundle_not_found: Nem létezik igazoláscsomag a megadott azonosítóval.
     refused_export_field: Mező-validációs invariáns sérült a táblázatos exportálás
       során.
     refused_export_format: A kért exportálási sorosítási formátum nem támogatott.

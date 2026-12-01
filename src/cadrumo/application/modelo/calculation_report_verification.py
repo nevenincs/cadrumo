@@ -80,13 +80,13 @@ from .calculation_summary_pdf_ports import (
     CalculationSummaryPdfUnreadableError,
 )
 from .calculation_summary_presentation import CalculationSummaryPresentation, build_calculation_summary_presentation
+from .profile_signing_key import ProfileSigningKeyError, ProfileSigningKeypair
 from .refusal_door_verdicts import safety_stop_verdict
-from .review_package_signing import ReviewPackageSigningError, ReviewPackageSigningKeypair
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from .export_ports import ModeloExportPorts
-    from .review_package_signing_ports import ReviewPackageSigningKeypairReader
+    from .profile_signing_key_ports import ProfileSigningKeypairReader
 
 _UTF_8: Final[str] = "utf-8"
 _REPORT_PAYLOAD_KEYS: Final[frozenset[str]] = frozenset({"content_version", "header", "rows"})
@@ -520,18 +520,18 @@ def _filing_record_ids(revision: CalculationRevision, *, export_ports: ModeloExp
 class ExistingSigningKeypairCapability:
     """Keep report reconstruction bound to the keypair already read."""
 
-    keypair: ReviewPackageSigningKeypair
+    keypair: ProfileSigningKeypair
 
     def ensure_keypair(
         self,
         *,
         bucket_id: str,
         generated_at: datetime | None = None,
-    ) -> ReviewPackageSigningKeypair:
+    ) -> ProfileSigningKeypair:
         """Return the retained keypair only for its original bucket."""
         if canonical_bucket_id(bucket_id) != self.keypair.bucket_id:
-            raise ReviewPackageSigningError(
-                "review-package signing capability is bound to a different bucket",
+            raise ProfileSigningKeyError(
+                "profile signing capability is bound to a different bucket",
                 translated_message="application.modelo.errors.signing_capability_other_profile",
                 precondition_verdict=safety_stop_verdict("signing_capability_bucket"),
             )
@@ -543,7 +543,7 @@ def trace_against_store(
     *,
     active_bucket_id: str,
     export_ports: ModeloExportPorts,
-    signing_keypair: ReviewPackageSigningKeypairReader,
+    signing_keypair: ProfileSigningKeypairReader,
     operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSummaryVerificationCheck, ...]:
     """Run the store layer for a document whose statement and report were read."""
@@ -661,7 +661,7 @@ class CalculationSummaryStoreContext:
 
     active_bucket_id: str
     export_ports: ModeloExportPorts
-    signing_keypair: ReviewPackageSigningKeypairReader
+    signing_keypair: ProfileSigningKeypairReader
     operation: PinnedAuthorityOperation
 
 

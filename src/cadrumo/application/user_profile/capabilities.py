@@ -12,8 +12,8 @@ floor, never widen it. The resolver is the single place this is computed; every
 gate routes through it.
 
 ``cloud_evidence_upload`` is the one capability carrying an absolute
-safety-floor bar: gestor mode refuses it regardless of any profile opt-in,
-because a gestor never transmits a client's document. It is also the standing
+safety-floor bar: the installation's off-host bar refuses it regardless of any
+profile opt-in, so a barred installation never transmits a document. It is also the standing
 ELIGIBILITY bar for the off-host evidence read — a layer above the
 per-invocation acknowledgement — and
 :func:`cloud_evidence_upload_eligible_for_active_profile` is the single
@@ -50,9 +50,9 @@ __all__ = [
 #: Capabilities the global safety floor bars outright, whatever the profile
 #: fact says. Derived membership rather than an inline literal so the bar is
 #: one declaration the resolver and its gate both read: a member added here is
-#: gestor-barred everywhere the resolver runs, and there is no second list to
+#: barred everywhere the resolver runs, and there is no second list to
 #: forget.
-GESTOR_BARRED_CAPABILITIES = frozenset({ServiceCapability.CLOUD_EVIDENCE_UPLOAD})
+OFF_HOST_BARRED_CAPABILITIES = frozenset({ServiceCapability.CLOUD_EVIDENCE_UPLOAD})
 
 
 class CapabilitySource(StrEnum):
@@ -61,7 +61,7 @@ class CapabilitySource(StrEnum):
     PROFILE = "profile"  # the active profile set an explicit opt-in/out fact
     DEFAULT = "default"  # no profile fact; the conservative capability default applied
     GLOBAL_SETTING = "global_setting"  # no profile fact; the global Settings flag applied
-    SAFETY_FLOOR = "safety_floor"  # the global safety floor (gestor mode) barred it absolutely
+    SAFETY_FLOOR = "safety_floor"  # the global safety floor (the off-host bar) barred it absolutely
 
 
 class CapabilityDecision(BaseModel):
@@ -129,12 +129,12 @@ def resolve_capability_from_values(
     # read into the decision for a barred capability -- the "opted in" branch is
     # unreachable rather than overridden, which is the difference between a bar
     # and a strong default.
-    if capability in GESTOR_BARRED_CAPABILITIES and settings.cadrumo_evidence_gestor_mode:
+    if capability in OFF_HOST_BARRED_CAPABILITIES and settings.cadrumo_evidence_off_host_barred:
         return CapabilityDecision(
             capability=capability,
             enabled=False,
             source=CapabilitySource.SAFETY_FLOOR,
-            reason=f"{capability.value} is barred in gestor mode: a gestor never transmits a client's document",
+            reason=f"{capability.value} is barred: this installation never sends a document off this computer",
         )
     # llm_vision / google_export: profile fact, else the conservative default. No
     # safety-floor bar: llm_vision does not decide where a read runs (an off-host
@@ -184,7 +184,7 @@ def cloud_evidence_upload_eligible_for_active_profile(*, settings: Settings | No
     acknowledgement it sits above: eligibility asks "may this profile ever be
     asked", the acknowledgement asks "does the operator agree to this one read".
     Default off (:attr:`~core.capabilities.ServiceCapability.CLOUD_EVIDENCE_UPLOAD` is the one
-    capability defaulting off) and gestor-barred outright, so the answer here is
+    capability defaulting off) and barred outright by the installation's off-host bar, so the answer here is
     ``False`` on an untouched deployment.
 
     This is the SINGLE production reading of the bar. Every surface that would

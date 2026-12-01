@@ -1,6 +1,6 @@
 """Bulk CSV/XLSX transport for creating catalogue :class:`Invoice` records.
 
-The accountant/gestor batch case: a spreadsheet of invoice rows (counterparty
+The batch case: a spreadsheet of invoice rows (counterparty
 NIF, invoice number, date, taxable base, IVA rate) is turned into one
 :class:`~domain.invoices.models.Invoice` per row. This module is a typed transport
 over :func:`~application.invoices.catalogue_creation.create_catalogue_invoice` -- the sole
@@ -273,7 +273,7 @@ def _parse_row_decimal(raw: object, *, row_number: int, field: str) -> Decimal:
     precision survives instead of the binary expansion.
 
     TEXT is the operator's own writing and is held to the canonical euro
-    grammar. That matters for one shape specifically. A gestor writing
+    grammar. That matters for one shape specifically. A person writing
     Spanish types ``1.234`` for one thousand two hundred and thirty-four
     euros, and a bare ``Decimal`` reads it as ``1.234`` — one euro
     twenty-three, a thousandfold under-declaration of an invoice's taxable

@@ -31,9 +31,10 @@ desktop:
       document_removed: El fitxer s'ha eliminat.
       file_changed_during_read: El fitxer ha canviat. Torna a afegir-lo per llegir
         la versió nova.
-      gestor_mode: El mode gestor mai envia documents fora d'aquest ordinador.
       grant_revoked: Aquest permís ja s'ha revocat.
       not_signed_in: Inicia la sessió per respondre.
+      off_host_barred: Els teus documents mai surten d'aquest ordinador mentre la
+        lectura fora d'ell estigui bloquejada.
       profile_not_eligible: El teu perfil no permet que els documents surtin d'aquest
         ordinador. Ho controla l'ajust «Lectura de documents fora de l'equip» del
         teu perfil.

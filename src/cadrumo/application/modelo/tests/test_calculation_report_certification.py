@@ -25,7 +25,7 @@ from ..calculation_report_certification import (
     certify_calculation_report,
     parse_certification_statement,
 )
-from ..review_package_signing import ReviewPackageSigningKeypair
+from ..profile_signing_key import ProfileSigningKeypair
 from .calculation_report_fixture import EXPORTED_AT, TAXPAYER_NAME, TAXPAYER_TAX_ID, build_fixture_report
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -35,9 +35,9 @@ _CSV_SHA256 = "a" * 64
 _PAGES_SHA256 = "b" * 64
 
 
-def _keypair(seed: str) -> ReviewPackageSigningKeypair:
+def _keypair(seed: str) -> ProfileSigningKeypair:
     private = Ed25519PrivateKey.from_private_bytes(hashlib.sha256(seed.encode("utf-8")).digest())
-    return ReviewPackageSigningKeypair(
+    return ProfileSigningKeypair(
         bucket_id="22222222-2222-4222-8222-222222222222",
         private_key_hex=private.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex(),
         public_key_hex=private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex(),
@@ -115,13 +115,13 @@ def test_a_single_tampered_byte_or_another_key_fails_verification(
     assert not valid(certification.statement_bytes, certification.signature[:-1], _PROFILE.public_key_hex)
 
 
-def test_a_report_signature_and_a_review_package_signature_never_verify_as_each_other(
+def test_a_report_signature_and_a_bare_digest_signature_never_verify_as_each_other(
     certified: tuple[ModeloCalculationReport, CalculationReportCertification],
 ) -> None:
-    """One profile key signs both; the context label keeps the two purposes apart."""
+    """One profile key signs both; the context label keeps the two apart."""
     _, certification = certified
     bare_digest = hashlib.sha256(certification.statement_bytes).hexdigest()
-    review_package_style = bytes.fromhex(
+    bare_digest_signature = bytes.fromhex(
         sign_digest_hex(private_key_hex=_PROFILE.private_key_hex, digest_hex=bare_digest),
     )
 
@@ -132,7 +132,7 @@ def test_a_report_signature_and_a_review_package_signature_never_verify_as_each_
     )
     assert not calculation_report_signature_is_valid(
         certification.statement_bytes,
-        review_package_style,
+        bare_digest_signature,
         public_key_hex=_PROFILE.public_key_hex,
     )
 

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { captureUnrecordedQuestions } from "../support/stagedCheckCapture";
+import { servedPeriodName } from "../support/servedPeriods";
 import { label } from "../support/strings";
 import { fixtureYear } from "../../src/dev/fixtureDates";
 
@@ -399,7 +400,10 @@ test("movements a finalized declaration seals are counted as skipped for the sel
     .getByRole("group", {
       name: label("desktop.ledger.period.of_year", { year: scenarioYear }),
     })
-    .getByRole("button", { name: "1T", exact: true })
+    .getByRole("button", {
+      name: servedPeriodName(scenarioYear, "1T"),
+      exact: true,
+    })
     .click();
   await expect(periods).toBeHidden();
   await expect(dataRows(target).first()).toBeVisible();

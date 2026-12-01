@@ -33,9 +33,9 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 
 from cadrumo.adapters.outbound.calculation_summary_pdf.summary_container import write_calculation_summary_pdf
 from cadrumo.adapters.outbound.calculation_summary_pdf.summary_reading import read_calculation_summary_pdf
-from cadrumo.adapters.persistence.profile.review_package_signing import (
-    build_review_package_signing_keypair_capability,
-    build_review_package_signing_keypair_reader,
+from cadrumo.adapters.persistence.profile.profile_signing_key import (
+    build_profile_signing_keypair_capability,
+    build_profile_signing_keypair_reader,
 )
 from cadrumo.adapters.persistence.profile.tests.m130_source_support import seed_m130_income_transaction
 from cadrumo.adapters.persistence.profile.tests.modelo_export_ports_support import modelo_export_ports_for_test
@@ -76,9 +76,9 @@ from cadrumo.application.modelo.calculation_summary_pdf_ports import (
 )
 from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.modelo.export_sink import ModeloExportOutputPathError
-from cadrumo.application.modelo.review_package_signing import (
-    ReviewPackageSigningKeypair,
-    ensure_review_package_signing_keypair,
+from cadrumo.application.modelo.profile_signing_key import (
+    ProfileSigningKeypair,
+    ensure_profile_signing_keypair,
 )
 from cadrumo.core.aggregation import BindingSourceKind, CalculationSourceLineageRole
 from cadrumo.core.calculation_report_format import CalculationReportDocumentFormat
@@ -171,10 +171,10 @@ def _export_ports(repos: Repos, work_unit: WorkUnit) -> ModeloExportPorts:
     )
 
 
-def _profile_keypair(work_unit: WorkUnit) -> ReviewPackageSigningKeypair:
-    return ensure_review_package_signing_keypair(
+def _profile_keypair(work_unit: WorkUnit) -> ProfileSigningKeypair:
+    return ensure_profile_signing_keypair(
         bucket_id=work_unit.bucket_id,
-        signing_keypair=build_review_package_signing_keypair_capability(bucket_id=work_unit.bucket_id),
+        signing_keypair=build_profile_signing_keypair_capability(bucket_id=work_unit.bucket_id),
     )
 
 
@@ -196,7 +196,7 @@ def _publish(
             replace_existing=replace_existing,
         ),
         export_ports=_export_ports(repos, work_unit),
-        signing_keypair=build_review_package_signing_keypair_capability(bucket_id=work_unit.bucket_id),
+        signing_keypair=build_profile_signing_keypair_capability(bucket_id=work_unit.bucket_id),
         operation=published_authority_operation(),
         clock=_EXPORTED_AT,
         pdf_writer=write_calculation_summary_pdf,
@@ -207,7 +207,7 @@ def _store(repos: Repos, work_unit: WorkUnit) -> CalculationSummaryStoreContext:
     return CalculationSummaryStoreContext(
         active_bucket_id=work_unit.bucket_id,
         export_ports=_export_ports(repos, work_unit),
-        signing_keypair=build_review_package_signing_keypair_reader(bucket_id=work_unit.bucket_id),
+        signing_keypair=build_profile_signing_keypair_reader(bucket_id=work_unit.bucket_id),
         operation=published_authority_operation(),
     )
 
@@ -239,7 +239,7 @@ def _page_text(payload: bytes) -> str:
 
 def _resigned(
     payload: bytes,
-    keypair: ReviewPackageSigningKeypair,
+    keypair: ProfileSigningKeypair,
     *,
     header: dict[str, object] | None = None,
     change_rows: Callable[[ModeloCalculationReport], ModeloCalculationReport] | None = None,
@@ -278,7 +278,7 @@ def test_a_real_calculation_publishes_a_summary_embedding_its_report_and_csv(rep
         revision.calculation_revision_id,
         active_bucket_id=work_unit.bucket_id,
         export_ports=_export_ports(repos, work_unit),
-        signing_keypair=build_review_package_signing_keypair_capability(bucket_id=work_unit.bucket_id),
+        signing_keypair=build_profile_signing_keypair_capability(bucket_id=work_unit.bucket_id),
         operation=published_authority_operation(),
         report_language=OutputLanguage.ES,
         exported_at=_EXPORTED_AT,
@@ -526,7 +526,7 @@ def test_a_forgery_under_another_key_is_refused_by_key_and_by_rebuild(
 ) -> None:
     work_unit, _revision, payload = published
     forger_key = Ed25519PrivateKey.from_private_bytes(hashlib.sha256(b"a forger's own key").digest())
-    forger = ReviewPackageSigningKeypair(
+    forger = ProfileSigningKeypair(
         bucket_id=work_unit.bucket_id,
         private_key_hex=forger_key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex(),
         public_key_hex=forger_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex(),

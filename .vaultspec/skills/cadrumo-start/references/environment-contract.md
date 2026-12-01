@@ -4,7 +4,7 @@
 
 | Profile | Image | Takes from the caller |
 |---|---|---|
-| `python`, `aeat`, `cadrumo-mcp` | same | base groups `system`, `session`, `terminal`, `display`, `network`; the operator groups `presentation`, `remote`, `package`; pins; the package `PATH`; the optional `CADRUMO_PROFILE_ROOT` slot. Only `python` also passes `CADRUMO_PROXY_URL`, `CADRUMO_PROXY_USERNAME`, `CADRUMO_PROXY_BYPASS`, `CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED` and `CADRUMO_EVIDENCE_GESTOR_MODE` |
+| `python`, `aeat`, `cadrumo-mcp` | same | base groups `system`, `session`, `terminal`, `display`, `network`; the operator groups `presentation`, `remote`, `package`; pins; the package `PATH`; the optional `CADRUMO_PROFILE_ROOT` slot. Only `python` also passes `CADRUMO_PROXY_URL`, `CADRUMO_PROXY_USERNAME`, `CADRUMO_PROXY_BYPASS`, `CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED` and `CADRUMO_EVIDENCE_OFF_HOST_BARRED` |
 | `cadrumo-runtime` | same | base groups without `terminal`; pins; no operator group; the pass names `CADRUMO_CLI_REVEAL_IDENTIFIERS`, the three proxy names and the two evidence-posture names; no agent/relay image paths |
 | `cadrumo-agent-service` | same | `system`, `session`, `display` and `network` base; the `presentation` and `package` operator groups; pins; the two evidence-posture pass names; fixed agent/relay/AEAT/Python paths; the optional local-AI demand slots |
 | `agent-gateway`, `agent-worker` | `cadrumo-agent` | `system` base only; temporary and authority pins; the pass name `CADRUMO_EXTERNAL_BIN_DIRS`; every admitted name under the agent prefix; the optional storage-root, profile-root, hosted-root and port slots |

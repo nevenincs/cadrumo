@@ -375,13 +375,11 @@ class TestFailClosedRefusals:
                 "json",
                 "app",
                 "modelo",
-                "review-package",
-                "encrypt-for-recipient",
-                "package.aeatpkg",
-                "--recipient",
-                "recipient",
+                "export-archive",
+                "build",
+                "work-unit",
                 "--output",
-                "sealed.json",
+                "archive.zip",
             ],
         )
 

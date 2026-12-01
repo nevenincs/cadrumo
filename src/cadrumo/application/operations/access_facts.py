@@ -131,8 +131,6 @@ _LOCAL_READS: Final = (
     "live.verify.view",
     "modelo.036.query",
     "modelo.036.read",
-    "modelo.audit.query",
-    "modelo.audit.read",
     "modelo.bindings.list",
     "modelo.bindings.resolve",
     "modelo.bindings.resolve.typed",

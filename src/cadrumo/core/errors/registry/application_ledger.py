@@ -529,16 +529,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.application.evidence.ports.EvidenceBundlePersistenceError",
-        ErrorCode(
-            code="FAIL_EVIDENCE_BUNDLE_PERSISTENCE",
-            category=ErrorCategory.FAIL,
-            message_key="errors.fail.canonical_evidence_bundle_persistence",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
         "cadrumo.application.inventory.errors.InventoryClosingAuthorityConflictError",
         ErrorCode(
             code="REFUSED_INVENTORY_CLOSING_AUTHORITY_CONFLICT",
@@ -924,16 +914,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
             code="REFUSED_LEDGER_IMPORT_READER",
             category=ErrorCategory.REFUSED,
             message_key="errors.transaction.ledger_import_failed",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.evidence.models.EvidenceBundleNotFoundError",
-        ErrorCode(
-            code="REFUSED_EVIDENCE_BUNDLE_NOT_FOUND",
-            category=ErrorCategory.REFUSED,
-            message_key="errors.refused.refused_evidence_bundle_not_found",
             retryable=False,
             runbook_id=None,
         ),

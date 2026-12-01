@@ -99,6 +99,20 @@ _ADDRESS_OPTIONS = (
     _option("bucket_id", ("--bucket-id",), TEXT_VALUE, "cli.app.modelo.work.bucket_id_help"),
 )
 
+MODELO_ROOT_COMMAND_SPEC = CommandSpec(
+    "app_modelo",
+    "app",
+    "modelo",
+    CommandNodeKind.GROUP,
+    translation_key("cli.app.modelo.app_help"),
+    None,
+    InvocationSpec(no_args_is_help=True),
+    (),
+    STATE_FREE,
+    None,
+    ResultSchemaSpec(SchemaState.NOT_SUPPORTED),
+)
+
 MODELO_CORE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
         "app_modelo_work",
@@ -244,4 +258,4 @@ MODELO_CORE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     ),
 )
 
-__all__ = ["MODELO_CORE_COMMAND_SPECS"]
+__all__ = ["MODELO_CORE_COMMAND_SPECS", "MODELO_ROOT_COMMAND_SPEC"]

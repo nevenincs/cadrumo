@@ -8280,21 +8280,15 @@ tui:
         su plazo legal de conservación
       area: Área de almacenamiento
       clear_active: Borrar el ajuste de perfil activo
-      counter_signer_public_key: Clave pública de quien contrafirma
       label: Nombre del perfil
       lines: Número de líneas
       operation_id: Identificador del reinicio
-      operator_public_key: Tu clave pública
-      package: Archivo del paquete de revisión
       path: Archivo o carpeta
       profile: Nombre o identificador del perfil
       profile_id: Identificador del perfil
-      public_key: Clave pública
-      receipt: Archivo del recibo
       retention_override_reason: Motivo para eliminarlos antes de tiempo
-      signature: Archivo de firma
       source_digest: Huella de la copia de seguridad
-      trusted_key: Clave en la que confías
+      trusted_key: Clave pública en la que confías
     hint:
       json: Un valor JSON.
       optional: Opcional.

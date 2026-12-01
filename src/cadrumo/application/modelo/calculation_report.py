@@ -32,7 +32,7 @@ declaration's result without consulting the registry.
 
 Two kinds of identity are treated as opposites here. The TAXPAYER'S own NIF and
 name are shown in full: the report is the operator's record of their own
-declaration, and a masked identity would leave an accountant unable to tell
+declaration, and a masked identity would leave its reader unable to tell
 whose return they are reading. A THIRD PARTY's identity is never shown: a source
 reference can name a perceptor, so every reference is carried as a keyed digest
 (:mod:`cadrumo.application.modelo.calculation_report_provenance_key`).

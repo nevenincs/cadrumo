@@ -30,7 +30,7 @@ from ....application.modelo.calculation_report_verification_operation import (
     build_modelo_calculation_report_verify_definition,
 )
 from ....application.modelo.export_ports import ModeloExportPorts
-from ....application.modelo.review_package_signing_ports import ReviewPackageSigningKeypairReader
+from ....application.modelo.profile_signing_key_ports import ProfileSigningKeypairReader
 from ....application.operations.models import OperationRequest
 from ....application.operations.owner import OperationExecutorContext
 from ....core.config import override_settings
@@ -60,7 +60,7 @@ def _released(path: Path, *, source_sha256: str | None) -> ModeloCalculationRepo
             store=CalculationSummaryStoreContext(
                 active_bucket_id=str(profile_id),
                 export_ports=cast(ModeloExportPorts, object()),
-                signing_keypair=cast(ReviewPackageSigningKeypairReader, object()),
+                signing_keypair=cast(ProfileSigningKeypairReader, object()),
                 operation=operation,
             ),
         )

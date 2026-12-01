@@ -1071,14 +1071,8 @@ msgid "The three capabilities are:"
 msgstr "A három képesség:"
 
 #: ../../how-to/profile-setup.md:430
-msgid ""
-"`cloud_evidence_upload`: allow sending sensitive supporting documents to "
-"a cloud LLM provider. Off by default. Barred for <span "
-"lang=\"es\">gestor</span> profiles."
-msgstr ""
-"`cloud_evidence_upload`: érzékeny bizonylatok küldésének engedélyezése "
-"egy felhőalapú LLM-szolgáltatónak. Alapértelmezés szerint kikapcsolva. A "
-"<span lang=\"es\">gestor</span> típusú profiloknál tiltott."
+msgid "`cloud_evidence_upload`: allow sending sensitive supporting documents to a cloud LLM provider. Off by default. Has no effect while off-host reading is barred for the deployment."
+msgstr "`cloud_evidence_upload`: érzékeny bizonylatok küldésének engedélyezése egy felhőalapú LLM-szolgáltatónak. Alapértelmezés szerint kikapcsolva. Nincs hatása, amíg a telepítés tiltja a gépen kívüli olvasást."
 
 #: ../../how-to/profile-setup.md:432
 msgid ""

@@ -1,7 +1,6 @@
 """Project a sealed local review baseline through the canonical workbook plan.
 
-The review is read by people: the person and anyone they give it to, such as
-their gestor. Every heading and every stored token is said in the person's
+The review is read by people. Every heading and every stored token is said in the person's
 language through the locale catalogue; a casilla is named by the number the
 form prints and the label the workbench serves, in the form's own order and
 under the heading of the part that prints it, as the calculation report names

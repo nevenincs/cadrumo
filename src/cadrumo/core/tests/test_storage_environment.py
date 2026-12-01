@@ -122,22 +122,22 @@ def test_the_relayed_settings_are_the_root_the_authority_the_proxy_the_evidence_
     product = Settings.storage_env_var_names()
     assert product == {STORAGE_ROOT.variable}
     proxy = {"CADRUMO_PROXY_URL", "CADRUMO_PROXY_USERNAME", "CADRUMO_PROXY_BYPASS"}
-    posture = {"CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED", "CADRUMO_EVIDENCE_GESTOR_MODE"}
+    posture = {"CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED", "CADRUMO_EVIDENCE_OFF_HOST_BARRED"}
     log_levels = {"CADRUMO_LOG_FILE_LEVEL", "CADRUMO_LOG_ROOT_LEVEL"}
     assert relayed_setting_names() == product | {"CADRUMO_AUTHORITY_ROOT"} | proxy | posture | log_levels
 
 
 def test_a_profile_worker_reads_the_evidence_posture_its_runtime_was_started_under(tmp_path: Path) -> None:
     root = tmp_path / "root"
-    posture = {"CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED": "true", "CADRUMO_EVIDENCE_GESTOR_MODE": "true"}
+    posture = {"CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED": "true", "CADRUMO_EVIDENCE_OFF_HOST_BARRED": "true"}
     received = {**_received(tmp_path), **posture}
     operator = child_environment(ChildEnvironmentProfile.OPERATOR, root, received=received, sys_platform="win32")
     assert {name: operator.get(name) for name in posture} == posture
-    # The worker's own settings read the relayed posture: the opt-in and the absolute gestor bar both hold there.
+    # The worker's own settings read the relayed posture: the opt-in and the absolute off-host bar both hold there.
     relayed = {name: operator[name] for name in Settings.evidence_posture_env_var_names()}
     with isolated_aeat_env(**relayed):
         worker = Settings()
-    assert (worker.cadrumo_evidence_cloud_upload_permitted, worker.cadrumo_evidence_gestor_mode) == (True, True)
+    assert (worker.cadrumo_evidence_cloud_upload_permitted, worker.cadrumo_evidence_off_host_barred) == (True, True)
     strict = child_environment(ChildEnvironmentProfile.STRICT, root, received=received, sys_platform="win32")
     assert not any(name.startswith("CADRUMO_EVIDENCE_") for name in strict)
 

@@ -11,25 +11,26 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import select
 
-from cadrumo.adapters.persistence.profile.review_package_signing import (
-    ReviewPackageSigningKeypairAdapter,
-    build_review_package_signing_keypair_reader,
+from cadrumo.adapters.persistence.profile.profile_signing_key import (
+    ProfileSigningKeypairAdapter,
+    build_profile_signing_keypair_reader,
 )
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import (
-    MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE,
+    PROFILE_SIGNING_KEY_NAMESPACE,
 )
 from cadrumo.adapters.persistence.storage.sql.session import session_scope
 from cadrumo.adapters.persistence.storage.sql.tables import secure_objects_table
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.application.modelo.review_package_signing import (
-    ReviewPackageSigningError,
-    ReviewPackageSigningKeypair,
+from cadrumo.application.modelo.profile_signing_key import (
+    ProfileSigningKeyError,
+    ProfileSigningKeypair,
 )
 from cadrumo.core.classification.policies import SensitivityClass
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
-_NOW = datetime(2026, 7, 3, 12, 0, tzinfo=UTC)
+_NOW = datetime(filing_year_envelope().horizon, 7, 3, 12, 0, tzinfo=UTC)
 _OWNER_BUCKET_ID = "2e510000-0000-4000-8000-000000000001"
 _FOREIGN_BUCKET_ID = "2e510000-0000-4000-8000-000000000002"
 _CONCURRENT_BUCKET_ID = "2e510000-0000-4000-8000-000000000003"
@@ -38,7 +39,7 @@ _CONCURRENT_BUCKET_ID = "2e510000-0000-4000-8000-000000000003"
 def test_ensure_keypair_mints_then_persists_and_is_idempotent(tmp_path: Path) -> None:
     """A second adapter call returns the same bucket singleton without rotation."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="f1671beb-ff26-411d-b81c-76ccfb3af59c") as profile:
-        capability = ReviewPackageSigningKeypairAdapter(
+        capability = ProfileSigningKeypairAdapter(
             repository=profile.repository,
             bucket_id=profile.bucket_id,
         )
@@ -57,14 +58,14 @@ def test_ensure_keypair_mints_then_persists_and_is_idempotent(tmp_path: Path) ->
 def test_load_keypair_absence_never_creates_a_secure_object(tmp_path: Path) -> None:
     """Reading an unused signing namespace leaves it empty."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_OWNER_BUCKET_ID) as profile:
-        reader = build_review_package_signing_keypair_reader(bucket_id=profile.bucket_id)
+        reader = build_profile_signing_keypair_reader(bucket_id=profile.bucket_id)
         assert reader.load_keypair(bucket_id=profile.bucket_id) is None
         assert reader.load_keypair(bucket_id=profile.bucket_id) is None
         with session_scope(profile.repository._engine) as session:
             assert (
                 session.execute(
                     select(secure_objects_table).where(
-                        secure_objects_table.c.namespace == MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
+                        secure_objects_table.c.namespace == PROFILE_SIGNING_KEY_NAMESPACE.namespace,
                     ),
                 ).first()
                 is None
@@ -74,26 +75,26 @@ def test_load_keypair_absence_never_creates_a_secure_object(tmp_path: Path) -> N
 def test_load_keypair_retains_the_existing_secure_object_revision(tmp_path: Path) -> None:
     """Read-only access returns the existing key without rewriting its object."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_OWNER_BUCKET_ID) as profile:
-        capability = ReviewPackageSigningKeypairAdapter(
+        capability = ProfileSigningKeypairAdapter(
             repository=profile.repository,
             bucket_id=profile.bucket_id,
         )
         original = capability.ensure_keypair(bucket_id=profile.bucket_id, generated_at=_NOW)
-        object_key = MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
+        object_key = PROFILE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
             bucket_id=profile.bucket_id,
         )
         before = profile.repository.load(
-            MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
+            PROFILE_SIGNING_KEY_NAMESPACE.namespace,
             object_key,
-            expected_class=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.sensitivity,
-            max_supported_version=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.schema_version,
+            expected_class=PROFILE_SIGNING_KEY_NAMESPACE.sensitivity,
+            max_supported_version=PROFILE_SIGNING_KEY_NAMESPACE.schema_version,
         )
         loaded = capability.load_keypair(bucket_id=f" {profile.bucket_id} ")
         after = profile.repository.load(
-            MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
+            PROFILE_SIGNING_KEY_NAMESPACE.namespace,
             object_key,
-            expected_class=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.sensitivity,
-            max_supported_version=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.schema_version,
+            expected_class=PROFILE_SIGNING_KEY_NAMESPACE.sensitivity,
+            max_supported_version=PROFILE_SIGNING_KEY_NAMESPACE.schema_version,
         )
         assert loaded == original
         assert before is not None
@@ -103,27 +104,27 @@ def test_load_keypair_retains_the_existing_secure_object_revision(tmp_path: Path
 def test_load_keypair_refuses_a_foreign_requested_bucket(tmp_path: Path) -> None:
     """A reader cannot be retargeted to another profile by its call argument."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_OWNER_BUCKET_ID) as profile:
-        reader = build_review_package_signing_keypair_reader(bucket_id=profile.bucket_id)
-        with pytest.raises(ReviewPackageSigningError, match="different bucket"):
+        reader = build_profile_signing_keypair_reader(bucket_id=profile.bucket_id)
+        with pytest.raises(ProfileSigningKeyError, match="different bucket"):
             reader.load_keypair(bucket_id=_FOREIGN_BUCKET_ID)
 
 
 def test_private_key_is_never_stored_as_plaintext(tmp_path: Path) -> None:
     """The adapter persists the signing private key only as ciphertext."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="225abfcd-a133-4652-8f32-18f7494de580") as profile:
-        capability = ReviewPackageSigningKeypairAdapter(
+        capability = ProfileSigningKeypairAdapter(
             repository=profile.repository,
             bucket_id=profile.bucket_id,
         )
         keypair = capability.ensure_keypair(bucket_id=profile.bucket_id)
 
         raw_record = profile.repository.load(
-            MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
-            MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
+            PROFILE_SIGNING_KEY_NAMESPACE.namespace,
+            PROFILE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
                 bucket_id=profile.bucket_id,
             ),
             expected_class=SensitivityClass.SECRET,
-            max_supported_version=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.schema_version,
+            max_supported_version=PROFILE_SIGNING_KEY_NAMESPACE.schema_version,
         )
         assert raw_record is not None
         assert keypair.private_key_hex.encode("utf-8") in raw_record.payload
@@ -131,7 +132,7 @@ def test_private_key_is_never_stored_as_plaintext(tmp_path: Path) -> None:
         with session_scope(profile.repository._engine) as session:
             row = session.execute(
                 select(secure_objects_table).where(
-                    secure_objects_table.c.namespace == MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
+                    secure_objects_table.c.namespace == PROFILE_SIGNING_KEY_NAMESPACE.namespace,
                 ),
             ).one()
             ciphertext_bytes = bytes(row.payload)
@@ -143,13 +144,13 @@ def test_private_key_is_never_stored_as_plaintext(tmp_path: Path) -> None:
 def test_two_buckets_mint_independent_keypairs(tmp_path: Path) -> None:
     """Two adapter bindings keep their bucket keypairs independent."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="6e572448-849d-487e-adcb-de9c2f6fb3b3") as profile_one:
-        first = ReviewPackageSigningKeypairAdapter(
+        first = ProfileSigningKeypairAdapter(
             repository=profile_one.repository,
             bucket_id=profile_one.bucket_id,
         ).ensure_keypair(bucket_id=profile_one.bucket_id)
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="83a9a3da-d37f-4e1e-a338-9c5bdd5601ec") as profile_two:
-        second = ReviewPackageSigningKeypairAdapter(
+        second = ProfileSigningKeypairAdapter(
             repository=profile_two.repository,
             bucket_id=profile_two.bucket_id,
         ).ensure_keypair(bucket_id=profile_two.bucket_id)
@@ -162,7 +163,7 @@ def test_two_buckets_mint_independent_keypairs(tmp_path: Path) -> None:
 def test_signing_keypair_refuses_foreign_payload_bucket(tmp_path: Path, stored_bucket_id: str) -> None:
     """A stored keypair claiming another bucket is rejected by the adapter."""
     private_key = Ed25519PrivateKey.generate()
-    misplaced = ReviewPackageSigningKeypair(
+    misplaced = ProfileSigningKeypair(
         bucket_id=stored_bucket_id,
         private_key_hex=private_key.private_bytes_raw().hex(),
         public_key_hex=private_key.public_key().public_bytes_raw().hex(),
@@ -170,34 +171,34 @@ def test_signing_keypair_refuses_foreign_payload_bucket(tmp_path: Path, stored_b
     )
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_OWNER_BUCKET_ID) as profile:
-        object_key = MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
+        object_key = PROFILE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
             bucket_id=_OWNER_BUCKET_ID,
         )
         misplaced_payload = misplaced.model_dump_json().encode("utf-8")
         profile.repository.save(
-            namespace=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
+            namespace=PROFILE_SIGNING_KEY_NAMESPACE.namespace,
             object_key=object_key,
-            classification=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.sensitivity,
-            schema_version=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.schema_version,
+            classification=PROFILE_SIGNING_KEY_NAMESPACE.sensitivity,
+            schema_version=PROFILE_SIGNING_KEY_NAMESPACE.schema_version,
             written_at=_NOW,
             payload=misplaced_payload,
-            write_provenance="test.review_package_signing_adapter.foreign_payload",
+            write_provenance="test.profile_signing_key_adapter.foreign_payload",
         )
 
-        capability = ReviewPackageSigningKeypairAdapter(
+        capability = ProfileSigningKeypairAdapter(
             repository=profile.repository,
             bucket_id=_OWNER_BUCKET_ID,
         )
-        with pytest.raises(ReviewPackageSigningError, match="does not belong"):
+        with pytest.raises(ProfileSigningKeyError, match="does not belong"):
             capability.ensure_keypair(bucket_id=_OWNER_BUCKET_ID)
-        with pytest.raises(ReviewPackageSigningError, match="does not belong"):
+        with pytest.raises(ProfileSigningKeyError, match="does not belong"):
             capability.load_keypair(bucket_id=_OWNER_BUCKET_ID)
 
         unchanged = profile.repository.load(
-            MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
+            PROFILE_SIGNING_KEY_NAMESPACE.namespace,
             object_key,
-            expected_class=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.sensitivity,
-            max_supported_version=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.schema_version,
+            expected_class=PROFILE_SIGNING_KEY_NAMESPACE.sensitivity,
+            max_supported_version=PROFILE_SIGNING_KEY_NAMESPACE.schema_version,
         )
         assert unchanged is not None
         assert unchanged.payload == misplaced_payload
@@ -207,7 +208,7 @@ def test_signing_keypair_accepts_a_whitespace_wrapped_spelling_as_the_same_bucke
     """The public namespace key contract normalizes one padded bucket spelling."""
     padded = f" {_OWNER_BUCKET_ID} "
     private_key = Ed25519PrivateKey.generate()
-    stored = ReviewPackageSigningKeypair(
+    stored = ProfileSigningKeypair(
         bucket_id=padded,
         private_key_hex=private_key.private_bytes_raw().hex(),
         public_key_hex=private_key.public_key().public_bytes_raw().hex(),
@@ -218,17 +219,17 @@ def test_signing_keypair_accepts_a_whitespace_wrapped_spelling_as_the_same_bucke
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_OWNER_BUCKET_ID) as profile:
         profile.repository.save(
-            namespace=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
-            object_key=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
+            namespace=PROFILE_SIGNING_KEY_NAMESPACE.namespace,
+            object_key=PROFILE_SIGNING_KEY_NAMESPACE.object_key_grammar.format(
                 bucket_id=_OWNER_BUCKET_ID,
             ),
-            classification=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.sensitivity,
-            schema_version=MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.schema_version,
+            classification=PROFILE_SIGNING_KEY_NAMESPACE.sensitivity,
+            schema_version=PROFILE_SIGNING_KEY_NAMESPACE.schema_version,
             written_at=_NOW,
             payload=stored.model_dump_json().encode("utf-8"),
-            write_provenance="test.review_package_signing_adapter.whitespace_payload",
+            write_provenance="test.profile_signing_key_adapter.whitespace_payload",
         )
-        loaded = ReviewPackageSigningKeypairAdapter(
+        loaded = ProfileSigningKeypairAdapter(
             repository=profile.repository,
             bucket_id=_OWNER_BUCKET_ID,
         ).ensure_keypair(bucket_id=_OWNER_BUCKET_ID)
@@ -242,11 +243,11 @@ def test_concurrent_signing_keypair_mint_reuses_one_encrypted_key(tmp_path: Path
     worker_count = 12
     gate = threading.Barrier(worker_count)
     result_lock = threading.Lock()
-    minted: list[ReviewPackageSigningKeypair] = []
+    minted: list[ProfileSigningKeypair] = []
     errors: list[str] = []
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_CONCURRENT_BUCKET_ID) as profile:
-        capability = ReviewPackageSigningKeypairAdapter(
+        capability = ProfileSigningKeypairAdapter(
             repository=profile.repository,
             bucket_id=_CONCURRENT_BUCKET_ID,
         )
@@ -281,7 +282,7 @@ def test_concurrent_signing_keypair_mint_reuses_one_encrypted_key(tmp_path: Path
             persisted_count = session.execute(
                 select(func.count())
                 .select_from(secure_objects_table)
-                .where(secure_objects_table.c.namespace == MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace),
+                .where(secure_objects_table.c.namespace == PROFILE_SIGNING_KEY_NAMESPACE.namespace),
             ).scalar_one()
         assert persisted_count == 1
 
@@ -291,7 +292,7 @@ def test_a_second_profile_keys_never_stored_as_plaintext(tmp_path: Path) -> None
     from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_two_bucket_runtime
 
     with isolated_two_bucket_runtime(tmp_path=tmp_path) as runtime, runtime.switch_to_secondary():
-        second_keypair = ReviewPackageSigningKeypairAdapter(
+        second_keypair = ProfileSigningKeypairAdapter(
             repository=runtime.secondary.repository,
             bucket_id=runtime.secondary.bucket_id,
         ).ensure_keypair(bucket_id=runtime.secondary.bucket_id)
@@ -301,7 +302,7 @@ def test_a_second_profile_keys_never_stored_as_plaintext(tmp_path: Path) -> None
         with session_scope(runtime.secondary.repository._engine) as session:
             row = session.execute(
                 select(secure_objects_table).where(
-                    secure_objects_table.c.namespace == MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE.namespace,
+                    secure_objects_table.c.namespace == PROFILE_SIGNING_KEY_NAMESPACE.namespace,
                 ),
             ).one()
             ciphertext_bytes = bytes(row.payload)

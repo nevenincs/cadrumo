@@ -30,9 +30,10 @@ desktop:
         ezt a számítógépet, és a profilod egyetlen beállítása sem változtat ezen.
       document_removed: A fájlt eltávolították.
       file_changed_during_read: A fájl megváltozott. Add hozzá újra az új verzió olvasásához.
-      gestor_mode: A gestor mód soha nem küld dokumentumot erről a számítógépről.
       grant_revoked: Ezt az engedélyt már visszavonták.
       not_signed_in: A válaszhoz jelentkezz be.
+      off_host_barred: A dokumentumaid soha nem hagyják el ezt a számítógépet, amíg
+        a számítógépen kívüli olvasás tiltva van.
       profile_not_eligible: A profilod nem engedi, hogy a dokumentumok elhagyják ezt
         a számítógépet. A profil „Dokumentumolvasás a gépen kívül” beállítása szabályozza.
       profile_unreadable: A profil „Dokumentumolvasás a gépen kívül” beállítását most

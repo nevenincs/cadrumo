@@ -4,6 +4,8 @@
 
 > This page describes the analyzed source snapshot. Its findings and limitations are not a certification of the current branch.
 
+> History: until 2026-12-01 the analyzed source also contained the review package, its signing, recipient encryption, trusted-recipient registry and feedback exchange, and the evidence bundle service. Those features were removed and are not current behavior; the file lists on this page record what the snapshot contained.
+
 **Topic:** [Operator interfaces: command graph and principal workflows](../topics/operator-interfaces-command-graph.md)
 
 <!-- preserved:article -->
@@ -27,7 +29,7 @@ Profile login admits one exact runtime profile before changing the default point
 
 The descendant interface reads and validates governed family facts against the pinned registry, then rewrites the full declared set through a registered operation with a revision witness. Full replacement removes stale higher-index facts when a row is removed. The paged door and add/list/remove commands expose birth and event dates, relationship, disability, residence/dependence, custody, work months, childcare, income/declaration/proration, and NIF fields. Add reports an advisory when the relationship is ambiguous alongside declared mother-work months; the calculation-time check remains authoritative for already-stored rows. These are the CLI module’s stated modeling links to the Modelo 100 derived facts; formula and legal correctness are outside this pass (descendant commands (`src/cadrumo/entrypoints/cli/config/descendiente.py`)).
 
-## Google, recipients, and external actions
+## Google and external actions
 
 Google configuration uses registered exact-profile requests for login, status, logout, folder view, and provider probing. Result schemas omit refresh tokens and every client field; status exposes whether a sign-in is stored, the account email, scopes, and the issuance timestamp. Logout removes token/metadata while preserving the profile's Drive folder record. Folder ID and probe status describe the stored location and observed reachability/writability, not proof of a successful mirror (Google handlers (`src/cadrumo/entrypoints/cli/config/google.py`)).
 
@@ -35,7 +37,7 @@ The Google correlation layer checks request class against the registered definit
 
 One bounded receipt-contract question remains: `correlate_probe` verifies that the result echoes the request’s `read_only` flag and identifies Google Drive, but `google_success_effects` permits `NONE`, `UPDATED`, or `UNKNOWN` for every probe request. Thus this local admission code would accept an `UPDATED` receipt even when `read_only=True`. The effect guarantee of the underlying probe operation/provider path is not in this slice, so this is a confirmed permissive correlation rule, not enough evidence by itself to claim a reachable remote-write defect (Google receipt correlation (`src/cadrumo/entrypoints/cli/config/google_configuration_receipt_correlation.py`), probe request correlation (`src/cadrumo/entrypoints/cli/config/google_configuration_session_correlation.py`)).
 
-The Drive archive-push handler reports totals and per-namespace counts and uses HMAC-derived object identifiers in error output. A cleanup-delete failure receives a warning because it can leave a durable remote ciphertext object without a manifest that enumerates it. It is distinct from local portable archive export/import, and no claim is made here that one format can restore the other. Review-package collaboration commands persist public recipients through the profile worker and validate the fingerprint against the public-key bytes; no private key is present in these CLI result schemas. The actual key-quality/trust policy and remote storage semantics remain delegated (archive mirror handler (`src/cadrumo/entrypoints/cli/config/google.py`), recipient commands (`src/cadrumo/entrypoints/cli/config/collab.py`), recipient fingerprint schema (`src/cadrumo/entrypoints/cli/config/collab_payloads.py`)).
+The Drive archive-push handler reports totals and per-namespace counts and uses HMAC-derived object identifiers in error output. A cleanup-delete failure receives a warning because it can leave a durable remote ciphertext object without a manifest that enumerates it. It is distinct from local portable archive export/import, and no claim is made here that one format can restore the other. The remote storage semantics remain delegated (archive mirror handler (`src/cadrumo/entrypoints/cli/config/google.py`)).
 
 ## Evidence and limits
 

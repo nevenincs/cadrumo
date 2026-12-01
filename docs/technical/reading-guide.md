@@ -31,6 +31,10 @@ Source identifiers remain as plain text. They locate the evidence in the analyze
 
 The original report prose, findings, qualifications, tables, diagrams, and coverage appendices are preserved. Presentation changes are limited to headings, navigation, placement of summaries, and citation formatting. The architecture report forms the landing page's body. No source-code reinspection or new runtime verification was performed for this presentation.
 
+## Removed features
+
+Until 2026-12-01 the analyzed source contained the Modelo review package (signing, counter-signing, recipient encryption, trusted-recipient registry, feedback exchange) and the evidence bundle service with its `audit` verbs. Those features were removed. The pages describe the snapshot; where they discussed those features as behavior, the passages were removed, and the remaining file lists record the modules the snapshot contained.
+
 ## Provenance
 
 - [Document manifest](manifest.json): original report paths and hashes, destination pages, and preserved-body hashes.

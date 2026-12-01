@@ -110,7 +110,7 @@ export type DisclosureRefusalCode =
   | "acknowledgement_missing"
   | "reference_unknown"
   | "document_removed"
-  | "gestor_mode"
+  | "off_host_barred"
   | "cloud_upload_not_permitted"
   | "profile_not_eligible"
   | "profile_unreadable"

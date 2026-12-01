@@ -228,7 +228,7 @@ def test_header_names_the_traceability_coordinates_it_was_given(operation: Pinne
 def test_the_filer_is_named_in_full_on_the_report_and_in_the_csv(operation: PinnedAuthorityOperation) -> None:
     """The taxpayer's own NIF and name are shown, not masked.
 
-    The report is the operator's record of their own declaration; an accountant
+    The report is the operator's record of their own declaration; anyone
     reading it must be able to tell whose return it is. This is the opposite of
     how a THIRD party is treated, which the provenance cases cover.
     """

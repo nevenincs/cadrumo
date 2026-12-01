@@ -44,8 +44,8 @@ _WRAPPED = re.compile(r"""\b(?:TranslationKey|_key)\(\s*["']([a-z][a-z0-9_]*(?:\
 _HELP_KWARG = re.compile(r"""\bhelp_key\s*=\s*["']([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)["']""")
 
 #: A bare dotted literal on its own line inside a command-spec table. The spec
-#: factories take the key POSITIONALLY and often unwrapped -- ``_leaf("check",
-#: "cli.app.modelo.audit.check_help", ...)`` -- which no wrapper rule can see.
+#: factories take the key POSITIONALLY and often unwrapped -- ``_leaf(...,
+#: "cli.app.modelo.work.compare_taxation_help", ...)`` -- which no wrapper rule can see.
 #: Matched only inside ``*_command_specs.py`` so an ordinary dotted string
 #: elsewhere in the tree is never demanded of the scanner.
 _BARE_POSITIONAL = re.compile(r"""^\s+["']([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)["'],\s*$""", re.MULTILINE)

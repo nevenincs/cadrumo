@@ -44,7 +44,7 @@ from ..calculation_report_verification_operation import (
 )
 from ..calculation_summary_pdf_ports import CalculationSummaryPdfContents
 from ..export_ports import ModeloExportPorts
-from ..review_package_signing_ports import ReviewPackageSigningKeypairReader
+from ..profile_signing_key_ports import ProfileSigningKeypairReader
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -217,7 +217,7 @@ def _run_executor(
             store=CalculationSummaryStoreContext(
                 active_bucket_id=str(profile_id),
                 export_ports=cast(ModeloExportPorts, object()),
-                signing_keypair=cast(ReviewPackageSigningKeypairReader, object()),
+                signing_keypair=cast(ProfileSigningKeypairReader, object()),
                 operation=operation,
             ),
         )

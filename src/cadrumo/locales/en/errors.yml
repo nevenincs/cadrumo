@@ -424,7 +424,6 @@ errors:
     canonical_credit_resolution_persistence: The accepted source disagreements could
       not be read or saved.
     canonical_diagnostic_run_record: The diagnostic run records could not be read.
-    canonical_evidence_bundle_persistence: The evidence bundle could not be persisted.
     canonical_invoice_catalogue_read_persistence: The invoice catalogue could not
       be loaded for link verification.
     canonical_invoice_confirmation_persistence: The invoice confirmation attachment
@@ -1642,10 +1641,6 @@ errors:
       rows, and neither is set for `ok` rows.
     refused_einvoice_xml_parse: The e-invoice XML could not be read and was refused
       rather than partially parsed.
-    refused_evidence_bundle_ambiguous: The evidence-bundle id prefix matches more
-      than one bundle in this bucket.
-    refused_evidence_bundle_not_found: No evidence bundle exists with the identifier
-      provided.
     refused_export_field: A field validation invariant was violated during tabular
       export.
     refused_export_format: The requested export serialization format is not supported.

@@ -83,13 +83,13 @@ from .export_preparation import envelope_stamped_software_identity, require_expo
 from .export_sink import LocalFileExportReceipt, LocalFileExportSink
 from .lifecycle_view_refusal_doors import no_active_profile_verdict, profile_facts_verdict
 from .profile_export_binding import resolve_export_identity, resolve_export_identity_missing_paths
+from .profile_signing_key import ensure_profile_signing_keypair
 from .refusal_door_verdicts import operator_choice_verdict
-from .review_package_signing import ensure_review_package_signing_keypair
 from .work_review import build_modelo_work_review_casillas
 
 if TYPE_CHECKING:
     from .calculation_summary_pdf_ports import CalculationSummaryPdfWriter
-    from .review_package_signing_ports import ReviewPackageSigningKeypairCapability
+    from .profile_signing_key_ports import ProfileSigningKeypairCapability
 
 
 class ModeloCalculationReportTaxpayerUnknownError(ModeloExportError):
@@ -231,7 +231,7 @@ def _taxpayer_identity(*, active_bucket_id: str, operation: PinnedAuthorityOpera
 
     Read through the one export identity resolver, which already decides that the
     profile preparing a filing IS its taxpayer and presenter -- the product
-    exposes no representative or gestor identity -- so the report names the same
+    exposes no representative identity -- so the report names the same
     person the fichero-BOE would.
 
     Raises:
@@ -262,7 +262,7 @@ def build_modelo_calculation_report_for_revision(
     *,
     active_bucket_id: str,
     export_ports: ModeloExportPorts,
-    signing_keypair: ReviewPackageSigningKeypairCapability,
+    signing_keypair: ProfileSigningKeypairCapability,
     operation: PinnedAuthorityOperation,
     report_language: OutputLanguage,
     exported_at: datetime,
@@ -378,7 +378,7 @@ def export_modelo_calculation_report(
     command: ModeloCalculationReportCommand,
     *,
     export_ports: ModeloExportPorts,
-    signing_keypair: ReviewPackageSigningKeypairCapability,
+    signing_keypair: ProfileSigningKeypairCapability,
     operation: PinnedAuthorityOperation,
     clock: datetime | None = None,
     pdf_writer: CalculationSummaryPdfWriter | None = None,
@@ -453,7 +453,7 @@ def export_modelo_calculation_report(
             if pdf_writer is None or command.document_format is not CalculationReportDocumentFormat.PDF
             else CalculationSummaryPdfRendering(
                 writer=pdf_writer,
-                keypair=ensure_review_package_signing_keypair(
+                keypair=ensure_profile_signing_keypair(
                     bucket_id=active_bucket_id,
                     signing_keypair=signing_keypair,
                 ),

@@ -1235,13 +1235,6 @@ cli:
         miután rögzítetted azt az egy levonást, amelyet egy parancs egy beérkezett
         számlából vagy a nyilvántartásodban szereplő kifizetésből tartalmazhat.
       app_help: 'A nyomtatványdefiníciók vizsgálata: az AEAT adónyomtatványainak katalógusa.'
-      audit:
-        bundle_id_help: Bizonyítékcsomag azonosítója (teljes SHA-256 vagy egyértelmű
-          előtag).
-        check_help: Bizonyítékcsomag újraellenőrzése a rekord-kivonatok újraszámításával.
-        group_help: Bizonyítékcsomag-audit parancsok (view/check).
-        view_help: Megjeleníti egy bizonyítékcsomag manifesztjét és a rá hivatkozó
-          rekordok listáját.
       bindings:
         app_help: Annak vizsgálata és előnézete, honnan származik egy AEAT adónyomtatvány
           egyes rovatainak értéke.
@@ -4332,8 +4325,6 @@ cli:
         live_filed_list: Az AEAT-nél benyújtott, onnan beolvasott bevallások listázása.
         live_filed_pull_all: Egyetlen menetben letölti a teljes AEAT-nál benyújtott
           bevallási előzményt.
-        modelo_audit_check: Ellenőrzi egy bevallásrevízió csomagolt bizonyítékait.
-        modelo_audit_view: Megjeleníti egy bizonyítékcsomag manifesztjét egy bevallás-felülvizsgálathoz.
         modelo_bindings: Megmutatja, honnan származik egy nyomtatvány egyes rovatainak
           értéke.
         modelo_describe: Egy nyomtatvány-revízió leírása.
@@ -4811,7 +4802,7 @@ cli:
       session_status_command: 'Készültség ellenőrzése: `aeat config profile status`.'
       session_unchecked: A munkamenet és készültség nem következik a kiválasztott
         profilból.
-      tagline: Helyi munkafolyamat a spanyol adóhatósággal (AEAT) adózóknak és tanácsadóknak.
+      tagline: Helyi munkafolyamat a spanyol adóhatósággal (AEAT) adózóknak.
     language_help: A kimenet és a súgószöveg nyelve (`en`, `es`, `ca`, `hu`).
     profile_help: Az aktív profil neve.
     quiet_help: Csak a hibák megjelenítése.

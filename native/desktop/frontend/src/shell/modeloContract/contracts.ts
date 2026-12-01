@@ -23,11 +23,6 @@ import type {
   ModeloInvoiceWithholdingCaptureRequest,
 } from "./modeloAggregate";
 import type {
-  ModeloAuditQueryProjection,
-  ModeloAuditReadProjection,
-  ModeloAuditReadRequest,
-} from "./modeloAudit";
-import type {
   ModeloBindingsListProjection,
   ModeloBindingsListRequest,
   ModeloBindingsResolveProjection,
@@ -243,8 +238,6 @@ export const MODELO_DEFINITIONS = [
   "modelo.036.record",
   "modelo.aggregate",
   "modelo.aggregate.capture_received_invoice_retencion",
-  "modelo.audit.query",
-  "modelo.audit.read",
   "modelo.bindings.list",
   "modelo.bindings.resolve",
   "modelo.bindings.resolve.typed",
@@ -357,18 +350,6 @@ type ModeloAggregateContracts = {
   "modelo.aggregate.capture_received_invoice_retencion": {
     request: ModeloInvoiceWithholdingCaptureRequest;
     result: ModeloInvoiceWithholdingCaptureProjection;
-  };
-};
-
-/** The `modelo.audit` definitions' share of `ModeloContracts`. */
-type ModeloAuditContracts = {
-  "modelo.audit.query": {
-    request: ModeloAuditReadRequest;
-    result: ModeloAuditQueryProjection;
-  };
-  "modelo.audit.read": {
-    request: ModeloAuditReadRequest;
-    result: ModeloAuditReadProjection;
   };
 };
 
@@ -741,7 +722,6 @@ type ModeloWorkContracts = {
  * runtime's contract names them; a request names the profile the host fills. */
 export type ModeloContracts = Modelo036Contracts &
   ModeloAggregateContracts &
-  ModeloAuditContracts &
   ModeloBindingsContracts &
   ModeloCompareContracts &
   ModeloDeclarationsContracts &

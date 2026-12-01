@@ -73,8 +73,6 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "app_modelo_m360_declare",
         "app_modelo_m360_list",
         "app_modelo_m360_remove",
-        "app_modelo_audit_check",
-        "app_modelo_audit_view",
         "config_profile_archive_export",
         "config_profile_archive_push",
         "config_profile_archive_reconcile",

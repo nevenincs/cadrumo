@@ -2,7 +2,7 @@
 
 Reading a taxpayer's invoice at a hosted model removes that document from the
 host, which `sensitive-financial-data-secure-storage-only` permits only behind
-an explicit, per-invocation, default-off, gestor-barred acknowledgement. This
+an explicit, per-invocation, default-off, installation-barrable acknowledgement. This
 module holds the decision function and the carrier that proves the decision was
 taken; :meth:`~llm.LLMClient.complete` applies it at the
 single dispatch point so no caller can construct a request that reaches around
@@ -12,7 +12,7 @@ it.
 call chain is indistinguishable, at the point it is read, from a default that
 nobody set. The token can only come from :func:`mint_evidence_consent_token`,
 which refuses unless the gate permits, so its mere presence at the dispatch
-point is evidence that the gate ran -- and the dispatch re-applies the gestor
+point is evidence that the gate ran -- and the dispatch re-applies the off-host
 bar anyway, because a defence that depends on the minting site remembering is
 not a defence.
 
@@ -41,7 +41,7 @@ run that would now reach another lane. See :func:`agent_consent_binding`.
 
 See Also:
     :class:`~core.config.Settings`
-        Carries the deployment half of the posture (the gestor bar and the
+        Carries the deployment half of the posture (the off-host bar and the
         opt-in flag) that this gate reads.
 """
 
@@ -176,10 +176,10 @@ def off_host_evidence_read_askable(settings: Settings, *, profile_eligible: bool
             is on.
 
     Returns:
-        ``True`` only when gestor mode is off, the deployment has opted in and
+        ``True`` only when the off-host bar is off, the deployment has opted in and
         the profile is eligible.
     """
-    if settings.cadrumo_evidence_gestor_mode:
+    if settings.cadrumo_evidence_off_host_barred:
         return False
     if not settings.cadrumo_evidence_cloud_upload_permitted:
         return False
@@ -193,8 +193,8 @@ def cloud_evidence_read_permitted(settings: Settings, *, profile_eligible: bool,
     only a read the selected lane sends off it (the lane's ``reads_off_host``).
     Permitted only when every one of the following holds:
 
-    1. Gestor/professional mode is OFF (``settings.cadrumo_evidence_gestor_mode``
-       is ``False``). An absolute, categorical bar: a gestor deployment never
+    1. The installation's off-host bar is OFF (``settings.cadrumo_evidence_off_host_barred``
+       is ``False``). An absolute, categorical bar: a barred installation never
        transmits a client's document regardless of the other three conditions.
     2. The deployment has opted in
        (``settings.cadrumo_evidence_cloud_upload_permitted`` is ``True``).
@@ -343,7 +343,7 @@ def mint_evidence_consent_token(
         raise LLMConsentError(
             translated_message=_MINT_REFUSAL_LOCALE_KEY,
             context={
-                "gestor_mode": settings.cadrumo_evidence_gestor_mode,
+                "off_host_barred": settings.cadrumo_evidence_off_host_barred,
                 "deployment_permitted": settings.cadrumo_evidence_cloud_upload_permitted,
                 "profile_eligible": profile_eligible,
                 "acknowledged": acknowledged,
@@ -351,7 +351,7 @@ def mint_evidence_consent_token(
             precondition_verdict=llm_no_recovery_verdict(
                 LLMPreconditionCondition.EVIDENCE_OFF_HOST_DISPATCH_PERMITTED,
                 facts={
-                    "gestor_mode": settings.cadrumo_evidence_gestor_mode,
+                    "off_host_barred": settings.cadrumo_evidence_off_host_barred,
                     "deployment_permitted": settings.cadrumo_evidence_cloud_upload_permitted,
                     "profile_eligible": profile_eligible,
                     "acknowledged": acknowledged,

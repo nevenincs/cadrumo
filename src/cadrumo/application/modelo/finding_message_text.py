@@ -308,8 +308,13 @@ def _in_words(key: str, language: OutputLanguage) -> str:
     return tr(key, locale=language.value)
 
 
+def period_name_words(code: str, language: OutputLanguage) -> str:
+    """Name the period a registry token stands for in words ("anual", "1.er trimestre", "marzo"), never as the token."""
+    return _in_words(_PERIOD_LOCALE_KEYS.get(code, _OTHER_PERIOD_LOCALE_KEY), language)
+
+
 def _period(value: FindingFactValue, language: OutputLanguage) -> str:
-    return _in_words(_PERIOD_LOCALE_KEYS.get(str(value), _OTHER_PERIOD_LOCALE_KEY), language)
+    return period_name_words(str(value), language)
 
 
 def _periods(value: FindingFactValue, language: OutputLanguage) -> str:
@@ -517,5 +522,6 @@ __all__ = [
     "FindingFactKind",
     "fact_text",
     "finding_message_text",
+    "period_name_words",
     "with_below_filing_grade_notice",
 ]

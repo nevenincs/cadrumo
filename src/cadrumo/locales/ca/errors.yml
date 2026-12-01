@@ -461,7 +461,6 @@ errors:
       entre fonts que vas acceptar.
     canonical_diagnostic_run_record: No s'han pogut llegir els registres de l'execució
       diagnòstica.
-    canonical_evidence_bundle_persistence: No s'ha pogut desar el paquet d'evidències.
     canonical_invoice_catalogue_read_persistence: No s'ha pogut carregar el catàleg
       de factures per verificar els enllaços.
     canonical_invoice_confirmation_persistence: No s'ha pogut desar el justificant
@@ -1801,10 +1800,6 @@ errors:
       incomplit.'
     refused_einvoice_xml_parse: No s'ha pogut llegir l'XML de la factura electrònica
       i s'ha rebutjat en lloc d'interpretar-lo parcialment.
-    refused_evidence_bundle_ambiguous: El prefix de l'identificador del paquet d'evidències
-      coincideix amb més d'un paquet en aquest bucket.
-    refused_evidence_bundle_not_found: No existeix cap paquet d'evidències amb l'identificador
-      indicat.
     refused_export_field: S'ha violat un invariant de validació de camp durant l'exportació
       tabular.
     refused_export_format: El format de serialització d'exportació sol·licitat no

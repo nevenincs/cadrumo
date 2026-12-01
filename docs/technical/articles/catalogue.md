@@ -19,7 +19,7 @@ The 204 articles are grouped by their original topic assignments. Each article r
 - [Ledger review, imports, rules, inventory and read surfaces](160-ledger-review-imports-rules-inventory-and-read-surfaces.md)
 - [Modelo command support, discovery, amendment and export surfaces](161-modelo-command-support-discovery-amendment-and-export-surfaces.md)
 - [Modelo local records, wallet, preview, and non-work command contracts](162-modelo-local-records-wallet-preview-and-non-work-command-contracts.md)
-- [Modelo projection, readiness, filing evidence and sharing surfaces](163-modelo-projection-readiness-filing-evidence-and-sharing-surfaces.md)
+- [Modelo projection, readiness, and filing evidence surfaces](163-modelo-projection-readiness-filing-evidence-and-sharing-surfaces.md)
 - [Work inspection, overview, verification and profile authentication](164-work-inspection-overview-verification-and-profile-authentication.md)
 - [Prorrata, review, root CLI and command authority](165-prorrata-review-root-cli-and-command-authority.md)
 - [Shared CLI transport and profile configuration surfaces](166-shared-cli-transport-and-profile-configuration-surfaces.md)
@@ -34,7 +34,7 @@ The 204 articles are grouped by their original topic assignments. Each article r
 - [CLI error handling, ledger actions, and Modelo work](170-cli-error-handling-ledger-actions-and-modelo-work.md)
 - [CLI period, registered-operation, and ledger bridges](171-cli-period-registered-operation-and-ledger-bridges.md)
 - [Ledger and Modelo CLI operations](172-ledger-and-modelo-cli-operations.md)
-- [Modelo discovery, review exchange, profile admission, and workflow reads](173-modelo-discovery-review-exchange-profile-admission-and-workflow-reads.md)
+- [Modelo discovery, profile admission, and workflow reads](173-modelo-discovery-review-exchange-profile-admission-and-workflow-reads.md)
 
 ## Installed runtime, terminal workbench, and MCP service
 
@@ -85,7 +85,7 @@ The 204 articles are grouped by their original topic assignments. Each article r
 
 - [Persistence for LLM records, durable operations, and profile state](017-persistence-for-llm-records-durable-operations-and-profile-state.md)
 - [Profile persistence for invoices, filings, and calculation evidence](018-profile-persistence-for-invoices-filings-and-calculation-evidence.md)
-- [Profile persistence for transactions, review exchange, and workflows](019-profile-persistence-for-transactions-review-exchange-and-workflows.md)
+- [Profile persistence for transactions, signing keys, and workflows](019-profile-persistence-for-transactions-review-exchange-and-workflows.md)
 - [Encrypted blobs, bucket archives, and custody filesystem](020-encrypted-blobs-bucket-archives-and-custody-filesystem.md)
 - [Supervised key derivation and automation custody](021-supervised-key-derivation-and-automation-custody.md)
 - [Profile capsule lifecycle and custody proof](022-profile-capsule-lifecycle-and-custody-proof.md)
@@ -102,7 +102,7 @@ The 204 articles are grouped by their original topic assignments. Each article r
 - [Runtime admission, canonical state, and storage-route policy](028-runtime-admission-canonical-state-and-storage-route-policy.md)
 - [Installed workbench generations and workstation checks](029-installed-workbench-generations-and-workstation-checks.md)
 - [Activity-asset claims and AEAT Sync workspace projection](030-activity-asset-claims-and-aeat-sync-workspace-projection.md)
-- [Offline search, evidence bundles, and export boundaries](044-offline-search-evidence-bundles-and-export-boundaries.md)
+- [Offline search, legal holds, and export boundaries](044-offline-search-evidence-bundles-and-export-boundaries.md)
 - [Interactive flows and profile-bound inventory operations](048-interactive-flows-and-profile-bound-inventory-operations.md)
 
 ## Aggregation and calculation services
@@ -180,9 +180,9 @@ The 204 articles are grouped by their original topic assignments. Each article r
 - [Tax evidence, private previews, and spreadsheet operations](077-tax-evidence-private-previews-and-spreadsheet-operations.md)
 - [Supervised filing lifecycle and operation contracts](078-supervised-filing-lifecycle-and-operation-contracts.md)
 - [Profile-derived bindings and filing readiness](079-profile-derived-bindings-and-filing-readiness.md)
-- [Modelo projections, queries, quickfile, and recipient encryption](080-modelo-projections-queries-quickfile-and-recipient-encryption.md)
-- [Reconciliation, filing disposition, and accountant review packages](081-reconciliation-filing-disposition-and-accountant-review-packages.md)
-- [Review-package exchange and Modelo revision persistence](082-review-package-exchange-and-modelo-revision-persistence.md)
+- [Modelo projections, queries, and quickfile](080-modelo-projections-queries-quickfile-and-recipient-encryption.md)
+- [Reconciliation, filing disposition, and result summaries](081-reconciliation-filing-disposition-and-accountant-review-packages.md)
+- [Modelo revision persistence and inventory](082-review-package-exchange-and-modelo-revision-persistence.md)
 - [Revision selection, settlement presentation, and verification](083-revision-selection-settlement-presentation-and-verification.md)
 
 ## Modelo work and revision lifecycle: verification, workbench and workspace

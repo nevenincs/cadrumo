@@ -643,21 +643,12 @@ msgstr ""
 "utána engedélyezd újra, ha szeretnél ilyet."
 
 #: ../../reference/import-export-and-evidence.md:172
-msgid "Reading the audit trail"
-msgstr "Az auditnyomvonal olvasása"
+msgid "Showing what was filed"
+msgstr "Annak bemutatása, mi lett benyújtva"
 
 #: ../../reference/import-export-and-evidence.md:174
-msgid ""
-"`aeat app modelo audit view` shows the records behind a filing, and `aeat"
-" app modelo audit check` reruns the checks on them. Neither contacts AEAT"
-" or recalculates the tax result, and neither writes a file. To keep a "
-"readable copy of a calculation, write an export archive."
-msgstr ""
-"Az `aeat app modelo audit view` megmutatja egy benyújtás mögötti "
-"nyilvántartásokat, az `aeat app modelo audit check` pedig újra lefuttatja"
-" rajtuk az ellenőrzéseket. Egyik sem lép kapcsolatba az AEAT-tal, nem "
-"számolja újra az adóeredményt, és egyik sem ír fájlt. Egy számítás "
-"olvasható másolatának megőrzéséhez írj exportarchívumot."
+msgid "To keep a readable copy of a calculation, write an export archive."
+msgstr "Egy számítás olvasható másolatának megőrzéséhez írj exportarchívumot."
 
 #: ../../reference/import-export-and-evidence.md:179
 msgid ""
@@ -720,10 +711,6 @@ msgstr ""
 "Az igazoló dokumentumok normál őrzésben titkosítva vannak. Az "
 "exportarchívum szándékos, titkosítatlan export; hogy utána hová kerül, a "
 "te döntésed."
-
-#: ../../reference/import-export-and-evidence.md:198
-msgid "`audit check` does not reproduce or recalculate the tax decision."
-msgstr "Az `audit check` nem reprodukálja és nem számolja újra az adózási döntést."
 
 #: ../../reference/import-export-and-evidence.md:200
 msgid ""

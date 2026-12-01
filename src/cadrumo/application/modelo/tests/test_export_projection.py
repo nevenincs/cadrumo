@@ -74,7 +74,7 @@ from ..export_projection import (
 )
 from ..finding_message_text import finding_message_text
 from ..operation_shared import MODELO_EXPORT_OPERATION_DEFINITION_ID
-from ..review_package_signing_ports import ReviewPackageSigningKeypairCapability
+from ..profile_signing_key_ports import ProfileSigningKeypairCapability
 from ..work_export_contracts import ModeloExportSettledResult
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -381,7 +381,7 @@ def _unused_ports_factory(
 
 def _unused_signing_keypair(
     *, bucket_id: str, mutation_writer: Callable[[Callable[[], None]], None] | None = None
-) -> ReviewPackageSigningKeypairCapability:
+) -> ProfileSigningKeypairCapability:
     del bucket_id, mutation_writer
     raise AssertionError("registration must not open the signing key")
 
