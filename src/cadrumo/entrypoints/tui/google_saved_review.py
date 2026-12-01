@@ -46,7 +46,7 @@ from ...application.operations.frontend_requests import (
 from ...application.operations.interactions import OperationResponseIntentValue
 from ...application.operations.next_step import OperationNextStepV1
 from ...core.diagnostic_log import diagnostic_event
-from ...core.errors.error_codes import resolve_error_message
+from ...core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import OutputLanguage
 from ...core.hex import Hex64Str
@@ -68,6 +68,13 @@ from .operations.modal import OperationModal, OperationModalSettledOutcomeV1
 
 _LOGGER = logging.getLogger(__name__)
 _STOPPED_EVENT = "tui_google_review_stopped"
+
+
+def _local_reason(error: CadrumoError) -> str:
+    """The code a stop on this side of the operation is logged by: its transport outcome or registered code."""
+    if isinstance(error, RefusalError):
+        return error.reason.value
+    return get_registered_error_code(error).code
 
 
 def _saved_review_matches_request(
@@ -234,7 +241,10 @@ class GoogleSavedReviewScreen(Screen[None]):
         yield Static(self._labels("google_review.notice.external_copy"), id="saved-google-review-copy", markup=False)
         yield Static("", id="saved-google-review-notice", markup=False)
         yield Static("", id="saved-google-review-next-step", markup=False)
-        yield Link(self._labels("google_review.open_document"), url="", id="saved-google-review-link", disabled=True)
+        # Nothing exists to open until a verified publication names its sheet.
+        link = Link(self._labels("google_review.open_document"), url="", id="saved-google-review-link", disabled=True)
+        link.display = False
+        yield link
         yield Button(self._labels("google_review.close"), id="saved-google-review-close")
 
     def on_mount(self) -> None:
@@ -250,14 +260,31 @@ class GoogleSavedReviewScreen(Screen[None]):
     def _notice(self, text: str) -> None:
         self.query_one("#saved-google-review-notice", Static).update(text)
 
-    def _stopped(self, text: str, *, cause: str, next_step: OperationNextStepV1 | None = None) -> None:
-        """Say why the publication stopped and the step the refusal named, and log the cause without its words."""
+    def _stopped(
+        self,
+        text: str,
+        *,
+        reason_code: str,
+        status: str,
+        error_type: str | None = None,
+        next_step: OperationNextStepV1 | None = None,
+    ) -> None:
+        """Say why the publication stopped and the step the refusal named, and log the cause without its words.
+
+        The logged names are ones the diagnostic log keeps, so the record
+        carries the refusal code or failure reference, not only its scope id.
+        """
         self._notice(text)
         self.query_one("#saved-google-review-next-step", Static).update("" if next_step is None else next_step.words)
         diagnostic_event(
             _LOGGER,
             _STOPPED_EVENT,
-            fields={"cause": cause, "next_step": "" if next_step is None else next_step.kind},
+            fields={
+                "reason_code": reason_code,
+                "status": status,
+                "error_type": error_type,
+                "action": None if next_step is None else next_step.kind,
+            },
             level=logging.WARNING,
         )
 
@@ -283,14 +310,23 @@ class GoogleSavedReviewScreen(Screen[None]):
                 raise RefusalError(RefusalCode.INVALID_FRAME)
             self._require_session()
         except CadrumoError as error:
-            self._stopped(resolve_error_message(error), cause=type(error).__name__)
+            self._stopped(
+                resolve_error_message(error),
+                reason_code=_local_reason(error),
+                status="not_started",
+                error_type=type(error).__name__,
+            )
             return
 
         def settled(outcome: object) -> None:
             if isinstance(outcome, OperationModalSettledOutcomeV1):
                 self.run_worker(self._read_result(controller, outcome), group="saved-google-review-result")
             else:
-                self._stopped(self._labels("google_review.notice.submission_unresolved"), cause="detached")
+                self._stopped(
+                    self._labels("google_review.notice.submission_unresolved"),
+                    reason_code="detached",
+                    status="detached",
+                )
 
         self.app.push_screen(GoogleSavedReviewModal(controller, self._request, self._record_review), settled)
 
@@ -379,7 +415,11 @@ class GoogleSavedReviewScreen(Screen[None]):
             sentence = None if refusal is None else refusal.sentence
             self._stopped(
                 sentence or self._labels("google_review.notice.receipt_unavailable"),
-                cause=projection.refusal_ref or str(projection.terminal_condition),
+                reason_code=projection.refusal_ref
+                or projection.failure_error_code
+                or projection.diagnostic_ref
+                or "unrecorded",
+                status=str(projection.terminal_condition),
                 next_step=None if refusal is None else refusal.next_step,
             )
             return
@@ -398,12 +438,18 @@ class GoogleSavedReviewScreen(Screen[None]):
             ):
                 raise RefusalError(RefusalCode.INVALID_FRAME)
         except CadrumoError as error:
-            self._stopped(resolve_error_message(error), cause=type(error).__name__)
+            self._stopped(
+                resolve_error_message(error),
+                reason_code=_local_reason(error),
+                status=str(projection.terminal_condition),
+                error_type=type(error).__name__,
+            )
             return
         self._notice(self._labels("google_review.publication.published"))
         link = self.query_one("#saved-google-review-link", Link)
         link.url = result.spreadsheet_url
         link.disabled = False
+        link.display = True
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Return without consenting, replaying, or contacting a provider."""
