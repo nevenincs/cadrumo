@@ -1,0 +1,16 @@
+schema_version = 1
+fragment_id = "0003-alphanumeric-text"
+width_17_rules = []
+singleton_rules = []
+
+[design_identity]
+modelo = "303"
+design_epoch = "2024-late"
+source_ref = "aeat-dr-303-2024-late"
+source_sha256 = "2095dd633413f4aed28053bc88402461d80865f454156c01ebc4a2ab68cb76a8"
+
+[[alphanumeric_text_rules]]
+rule_kind = "alphanumeric_text"
+alphanumeric_text = "letters_digits_blanks"
+official_statement = "Los campos alfanuméricos (An) sólo admiten letras, números y blancos."
+justification = "The design states once, in its Nota 2, that alphanumeric fields admit only letters, numbers and blanks. It states no upper-case or accent rule, so the text is written as given and any other character is refused by name."

@@ -63,21 +63,28 @@ def test_every_declared_rule_quotes_its_own_design() -> None:
         profile = load_render_profile(directory)
         rule = profile.alphanumeric_text_rule
         assert rule is not None, directory
-        assert rule.alphanumeric_text == ExportAlphanumericText.UPPER_UNACCENTED
+        expected = (
+            ExportAlphanumericText.LETTERS_DIGITS_BLANKS
+            if profile.design_identity.modelo == "303"
+            else ExportAlphanumericText.UPPER_UNACCENTED
+        )
+        assert rule.alphanumeric_text == expected, directory
         _verify(profile)
 
 
 def test_a_design_that_states_the_rule_declares_it() -> None:
     """The rule is not optional where the design states it: an undeclared statement is a missed rule."""
     declared = {directory: load_render_profile(directory) for directory in _declaring_directories()}
-    (statement,) = {
+    statements = {
         profile.alphanumeric_text_rule.official_statement
         for profile in declared.values()
         if profile.alphanumeric_text_rule is not None
+        and profile.alphanumeric_text_rule.alphanumeric_text is ExportAlphanumericText.UPPER_UNACCENTED
     }
+    assert len(statements) == 1
     sources = _sources()
     reader = EvidenceValidator(legal_refs={}, source_refs=sources, source_root=bundled_path())
-    folded = normalise_corpus_text(statement)
+    folded = tuple(normalise_corpus_text(statement) for statement in statements)
     for directory in _profile_directories():
         if directory in declared:
             continue
@@ -86,7 +93,7 @@ def test_a_design_that_states_the_rule_declares_it() -> None:
         if source is None:
             continue
         text = reader.source_text(source)
-        assert text is None or folded not in text, directory
+        assert text is None or not any(statement in text for statement in folded), directory
 
 
 def test_a_quote_the_design_does_not_contain_refuses() -> None:
