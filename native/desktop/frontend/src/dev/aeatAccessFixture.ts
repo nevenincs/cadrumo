@@ -9,6 +9,7 @@
 import type {
   AeatAccessManagementPort,
   AeatAccessOutcome,
+  AeatLogoutResult,
   AeatSessionState,
   ApoderadoScopeCatalogue,
   ApoderadoStatus,
@@ -160,8 +161,14 @@ const UNKNOWN_SCOPE_WORDS =
   "The representation scope provided is not in the available catalogue.";
 const NOT_FOUND_WORDS = "The named certificate source is not registered.";
 
-/** The sign-in methods a reset of every method covers. */
-const ALL_METHODS = ["certificate", "clave_movil", "clave_permanente"];
+/** What signing out of every method served for a profile holding a
+ * session, as recorded: the methods it names are the ones a teardown of
+ * every method covers. */
+const EVERY_PROVIDER_SIGN_OUT: AeatLogoutResult = {
+  providers: ["certificate", "clave_movil", "clave_permanente"],
+  removed_sessions: 1,
+  cleared_session_state: true,
+};
 
 type Sources = {
   active_source: string;
@@ -237,7 +244,10 @@ export function aeatAccessScenario({
         return {
           kind: "completed",
           result: {
-            providers: scope === "all_providers" ? ALL_METHODS : [provider()],
+            providers:
+              scope === "all_providers"
+                ? EVERY_PROVIDER_SIGN_OUT.providers
+                : [provider()],
             removed_sessions: removed,
             cleared_session_state: removed > 0,
           },
@@ -249,7 +259,9 @@ export function aeatAccessScenario({
       if (!confirmed) throw { code: "invalid" };
       return change(() => {
         const providers =
-          scope === "all_providers" ? ALL_METHODS : [provider()];
+          scope === "all_providers"
+            ? EVERY_PROVIDER_SIGN_OUT.providers
+            : [provider()];
         const certificate = providers.includes("certificate");
         const removedSources = certificate ? sources.sources.length : 0;
         const removedSecrets = certificate
