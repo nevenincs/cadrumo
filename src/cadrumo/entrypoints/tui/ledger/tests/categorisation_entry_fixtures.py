@@ -64,7 +64,7 @@ def synthetic_transaction(
         value_date=None,
         amount=amount,
         currency="EUR",
-        direction="outgoing",
+        direction=TransactionDirection.OUTGOING.value,
         counterparty="Suministros Delta SL",
         description=description,
         business_classification=classification.value,
