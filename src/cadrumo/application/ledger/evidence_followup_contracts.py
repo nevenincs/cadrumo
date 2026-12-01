@@ -20,6 +20,7 @@ from ...core.country_code import COUNTRY_CODE_ALPHA2_PATTERN
 from ...core.draft_discrepancy import DraftDiscrepancyKind
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import OutputLanguage
+from ...core.hex import Hex16Str
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import validate_utc_aware
 from ...domain.attachments.protocols import AttachmentStoreProtocol
@@ -454,12 +455,24 @@ class EvidenceReviewUnreadFieldsProjection(BaseModel):
     reading left empty, then the figures the reading reported it could not
     finish. The queue row serves the entry for the side the review opens on, so
     the queue and the review say the same.
+
+    ``withheld`` names the figures the document prints but the reading kept
+    out because they do not add up, whatever the side; ``withheld_by`` is the
+    id of the served finding that says so. They are in none of the other lists.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     received: _UnreadFieldRows = ()
     issued: _UnreadFieldRows = ()
     undecided: _UnreadFieldRows = ()
+    withheld: _UnreadFieldRows = ()
+    withheld_by: Hex16Str | None = None
+
+    @model_validator(mode="after")
+    def _withheld_names_its_finding(self) -> EvidenceReviewUnreadFieldsProjection:
+        if bool(self.withheld) != (self.withheld_by is not None):
+            raise ValueError("withheld figures are named with the finding that withheld them")
+        return self
 
 
 class LedgerEvidenceReviewViewProjection(BaseModel):

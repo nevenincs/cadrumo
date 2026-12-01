@@ -23,7 +23,9 @@ from ....core.draft_discrepancy import DraftDiscrepancyKind
 from ....core.field_grounding import FieldGroundingOutcome
 from ....core.field_origin import FieldOrigin
 from ....domain.iva.regime_legend import resolve_regime_legends
+from ....domain.iva.schema import InvoiceKind
 from ..document_transcription import DocumentTranscription
+from ..evidence_draft import unread_confirm_fields, withheld_confirm_fields
 from ..evidence_input import EvidenceInput
 from ..evidence_input_ports import EvidenceInputPorts
 from ..evidence_textlayer import text_layer_transcriber_identity
@@ -428,6 +430,37 @@ def test_a_title_carrying_a_date_reads_no_invoice_number(operation: PinnedAuthor
     text = "FACTURA 20/09/2026\nBase imponible: 100,00 EUR\nTOTAL FACTURA: 100,00 EUR"
 
     assert _read(text, operation).draft.invoice_number is None
+
+
+def test_figures_that_do_not_add_up_to_the_total_are_named_as_kept_out_not_as_unread(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    text = (
+        "FACTURA\n"
+        "Numero de factura: A-0007\n"
+        "Fecha: 20/09/2026\n"
+        "Proveedor NIF A00010041\n"
+        "Base imponible: 100,00 EUR\n"
+        "IVA 21 %: 21,00 EUR\n"
+        "TOTAL FACTURA: 150,00 EUR"
+    )
+
+    draft = _read(text, operation).draft
+    withheld = withheld_confirm_fields(draft)
+
+    assert withheld is not None
+    finding, fields = withheld
+    assert finding.kind is DraftDiscrepancyKind.ARITHMETIC_CLOSURE
+    assert fields == ("taxable_base", "iva_amount", "grand_total")
+    assert unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED, reading_unread=("grand_total", "iva_amount")) == (
+        "supplier_name",
+    )
+
+
+def test_figures_that_add_up_are_kept_and_nothing_is_named_as_kept_out(operation: PinnedAuthorityOperation) -> None:
+    text = "Base imponible: 100,00 EUR\nIVA 21 %: 21,00 EUR\nTOTAL FACTURA: 121,00 EUR"
+
+    assert withheld_confirm_fields(_read(text, operation).draft) is None
 
 
 # --- declining ---------------------------------------------------------------

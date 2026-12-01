@@ -352,11 +352,17 @@ export type EvidenceReviewQueueRowProjection = {
  * empty, then the figures the reading reported it could not finish. The queue
  * row serves the entry for the side the review opens on, so the queue and the
  * review say the same.
+ *
+ * `withheld` names the figures the document prints but the reading kept out
+ * because they do not add up, whatever the side; `withheld_by` is the id of
+ * the served finding that says so. They are in none of the other lists.
  */
 export type EvidenceReviewUnreadFieldsProjection = {
   received: UnreadConfirmField[];
   issued: UnreadConfirmField[];
   undecided: UnreadConfirmField[];
+  withheld: UnreadConfirmField[];
+  withheld_by: string | null;
 };
 
 /**

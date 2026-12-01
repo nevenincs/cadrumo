@@ -3,6 +3,7 @@
 
 import type { LabelReadingFallbackProjectionV1 } from "../shell/ledgerDocumentContract";
 import type {
+  EvidenceReviewUnreadFieldsProjection,
   InvoiceDraftProjectionV1,
   UnreadConfirmField,
 } from "../shell/ledgerDocumentReviewContract";
@@ -28,4 +29,19 @@ export function unreadFields(
     if (fallback?.unread_fields.includes(field) && draft[field] == null)
       unread.push(field);
   return unread;
+}
+
+/** What a review view serves for each side. Fixture readings keep the
+ * figures they print, so none is named as kept out. */
+export function unreadBySide(
+  draft: InvoiceDraftProjectionV1,
+  fallback: LabelReadingFallbackProjectionV1 | null,
+): EvidenceReviewUnreadFieldsProjection {
+  return {
+    received: unreadFields(draft, fallback, "received"),
+    issued: unreadFields(draft, fallback, "issued"),
+    undecided: unreadFields(draft, fallback, null),
+    withheld: [],
+    withheld_by: null,
+  };
 }

@@ -59,7 +59,7 @@ import {
 } from "./ledgerEvidenceSeed";
 import { InvoiceRequestInvalid, InvoiceStopped } from "./ledgerInvoiceFixture";
 import { probedDocument } from "./ledgerFileFixture";
-import { unreadFields } from "./ledgerEvidenceUnread";
+import { unreadBySide, unreadFields } from "./ledgerEvidenceUnread";
 import { heldReferences } from "./ledgerEvidenceHeld";
 import { fixtureDay, fixtureInstant } from "@/dev/fixtureDates";
 
@@ -893,11 +893,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
         : null,
       counterparty_nif_iva_prefix_country: null,
       off_host_read_offered: offHostOpen,
-      unread_fields: {
-        received: unreadFor(reading!, "received"),
-        issued: unreadFor(reading!, "issued"),
-        undecided: unreadFor(reading!, null),
-      },
+      unread_fields: unreadBySide(current(reading!), reading!.fallback),
     };
   }
 

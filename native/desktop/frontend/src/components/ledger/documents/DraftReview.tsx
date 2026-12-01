@@ -636,9 +636,16 @@ export function DraftReview({
     (blocker) => resolutionOf(blocker, answers[blocker.blocker_id]) === null,
   ).length;
   const findingId = (at: number) => `${countryId}-finding-${at}`;
-  /** The first finding that asks about `field`, as the way to it. */
+  /** The first finding that asks about `field`, as the way to it. A figure
+   * the reading kept out because the printed figures do not add up is asked
+   * about by the finding that says so, not shown as unread. */
   const questionOf = (field: ReadingField): Question | null => {
-    const at = blockers.findIndex((blocker) => blocker.field === field);
+    const withheld = view?.unread_fields.withheld.some((kept) => kept === field)
+      ? view.unread_fields.withheld_by
+      : null;
+    const at = blockers.findIndex((blocker) =>
+      withheld ? blocker.blocker_id === withheld : blocker.field === field,
+    );
     if (at < 0) return null;
     return {
       words: blockers[at]!.reason_words ?? null,
