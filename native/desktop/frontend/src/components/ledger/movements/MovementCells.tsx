@@ -369,7 +369,7 @@ export const MatchCell = memo(function MatchCell({
           <button
             type="button"
             tabIndex={-1}
-            className="ledger-match inline-flex cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
+            className="ledger-match inline-flex size-full min-h-6 min-w-6 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
             onClick={onOpen}
           >
             {glyph}

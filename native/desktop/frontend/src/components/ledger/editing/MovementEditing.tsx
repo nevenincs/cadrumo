@@ -462,7 +462,9 @@ export function useMovementEditing(input: MovementEditingInput) {
         };
       },
       readOnlyReason: (column) => {
-        if (column === "select") return undefined;
+        // The invoice mark is a door, not a fact to edit: it gives no reason
+        // and activates like any cell without an editor.
+        if (column === "select" || column === "invoice") return undefined;
         return (row: LedgerTransactionReviewProjection) => {
           const lock = lockOf(column, row);
           return lock ? lockText(t, lock) : undefined;

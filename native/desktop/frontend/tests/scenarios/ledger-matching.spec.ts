@@ -253,3 +253,41 @@ test("a movement's invoice mark leads to its invoice in the inspector", async ({
     target.locator('.ledger-panel [data-section-body="invoice"]'),
   ).toBeVisible();
 });
+
+test("a movement's invoice mark leads to its invoice with the inspector already open, by pointer and by keyboard", async ({
+  page: target,
+}) => {
+  await target.goto(
+    "/scenarios.html?scenario=ledger&latency=0&bar=off&ledger=documents",
+  );
+  await target.locator("[data-rail=ledger]").click();
+  await expect(target.locator(".ledger-movements")).toBeVisible();
+  const marks = target.locator(".ledger-movements button.ledger-match");
+  await expect(marks.first()).toBeVisible();
+  // The inspector is open on another movement, at its first section.
+  await target
+    .locator(".ledger-movements [role=row][data-kind=data]")
+    .first()
+    .locator("[role=gridcell]")
+    .nth(2)
+    .click();
+  await target.keyboard.press("Alt+I");
+  await expect(target.locator(".ledger-panel")).toBeVisible();
+  const invoice = target.locator('.ledger-panel [data-section-body="invoice"]');
+  const row = marks.last().locator("xpath=ancestor::*[@role='row'][1]");
+  await marks.last().click();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(invoice).toBeVisible();
+  await expect(invoice.locator("h3")).toBeInViewport();
+  // The cell's own activation does the same.
+  await target
+    .locator(".ledger-movements [role=row][data-kind=data]")
+    .first()
+    .locator("[role=gridcell]")
+    .nth(2)
+    .click();
+  await row.locator("[data-column=invoice]").focus();
+  await target.keyboard.press("Enter");
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(invoice.locator("h3")).toBeInViewport();
+});
