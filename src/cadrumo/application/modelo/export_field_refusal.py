@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import MappingProxyType
 
 from ...core.filing_producer_key import FilingProducerKey
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
@@ -19,6 +20,10 @@ from ...domain.modelos.errors import ModeloError
 from ..filing.errors import FilingPreconditionCondition, filing_no_recovery_verdict
 from ..filing.export_xml_value_limits import is_xml_value_refusal
 from ..filing.producer_profile_facts import (
+    IDENTITY_LEGAL_NAME_PATH,
+    IDENTITY_NAME_PATH,
+    IDENTITY_SURNAMES_PATH,
+    TAXPAYER_IDENTITY_PROFILE_FACTS,
     missing_producer_fact_names,
     missing_producer_fact_verdict,
     profile_facts_for_producer_key,
@@ -35,6 +40,27 @@ from .export_contracts import (
 )
 from .preconditions import build_modelo_precondition_failure, build_modelo_precondition_failure_for_scenario
 from .profile_readiness_gate import open_profile_path_step
+
+# The official design's own label for each identity slot a profile name fills,
+# quoted from the record designs; it is the form's wording, not a translation.
+_IDENTITY_SLOT_LABELS: Mapping[FilingProducerKey, str] = MappingProxyType(
+    {
+        FilingProducerKey.TAXPAYER_FULL_NAME: "Apellidos y nombre o Razón social",
+        FilingProducerKey.TAXPAYER_SURNAMES_OR_LEGAL_NAME: "Apellidos o Razón social",
+        FilingProducerKey.TAXPAYER_LEGAL_NAME: "Razón social",
+        FilingProducerKey.TAXPAYER_GIVEN_NAME: "Nombre",
+        FilingProducerKey.TAXPAYER_SURNAMES: "Apellidos",
+    }
+)
+
+# The full name is composed from the person's surnames and name, or is the
+# entity's legal name, so every profile fact it can come from is offered.
+_IDENTITY_SLOT_PROFILE_FACTS: Mapping[FilingProducerKey, tuple[str, ...]] = MappingProxyType(
+    {
+        **TAXPAYER_IDENTITY_PROFILE_FACTS,
+        FilingProducerKey.TAXPAYER_FULL_NAME: (IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH, IDENTITY_LEGAL_NAME_PATH),
+    }
+)
 
 
 def export_field_unrenderable_refusal(
@@ -148,6 +174,22 @@ def export_unrepresentable_character_refusal(
     )
     if exc.first_position is None or exc.field_length is None or exc.record_type is None:
         return ModeloExportUnrepresentableCharacterError(context=context, precondition_failure=failure)
+    producer_key = _identity_slot_key(exc.producer_key)
+    if producer_key is not None:
+        paths = _IDENTITY_SLOT_PROFILE_FACTS[producer_key]
+        steps = tuple(open_profile_path_step(path) for path in paths)
+        return ModeloExportUnrepresentableCharacterError(
+            translated_message="application.modelo.errors.export_text_character_not_admitted",
+            context={
+                **context,
+                "field_label": _IDENTITY_SLOT_LABELS[producer_key],
+                "first_position": exc.first_position,
+                "last_position": exc.first_position + exc.field_length - 1,
+            },
+            precondition_failure=failure,
+            next_step=steps[0],
+            further_steps=steps[1:],
+        )
     return ModeloExportUnrepresentableCharacterError(
         translated_message="application.modelo.errors.export_text_unrepresentable_character",
         context={
@@ -157,6 +199,15 @@ def export_unrepresentable_character_refusal(
         },
         precondition_failure=failure,
     )
+
+
+def _identity_slot_key(producer_key: str | None) -> FilingProducerKey | None:
+    """The identity producer key a refused slot is read from, or ``None`` for any other slot."""
+    try:
+        key = FilingProducerKey(str(producer_key))
+    except ValueError:
+        return None
+    return key if key in _IDENTITY_SLOT_LABELS else None
 
 
 def export_casilla_value_refusal(

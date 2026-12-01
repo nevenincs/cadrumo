@@ -85,6 +85,7 @@ from ..filing.producer_snapshot import (
     TaxpayerIdentityFacts,
 )
 from ..filing.runtime import RegistrySchemaAccessor, build_runtime_schema_provider
+from ..operations.next_step import OperationNextStepErrorMixin
 from .action_errors import (
     ModeloPreconditionErrorMixin,
 )
@@ -222,12 +223,15 @@ class ModeloExportEvidenceMissingError(ModeloPreconditionErrorMixin, ModeloExpor
     """Raised when a ledger-derived revision lacks exportable evidence."""
 
 
-class ModeloExportUnrepresentableCharacterError(ModeloPreconditionErrorMixin, ModeloExportError):
+class ModeloExportUnrepresentableCharacterError(
+    OperationNextStepErrorMixin, ModeloPreconditionErrorMixin, ModeloExportError
+):
     """Refused: a text value holds a character its official record design cannot write.
 
     The file would only be writable by dropping or replacing the character,
     which would declare something else, so nothing is written. The value is
-    put right where it was recorded.
+    put right where it was recorded; where the slot is read from profile facts,
+    the refusal offers opening the first of them.
     """
 
     # The value holding the character is the filer's own content (a

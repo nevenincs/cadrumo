@@ -3,8 +3,10 @@
 A record that declares ``upper_unaccented`` (DR347 states it) writes its names
 upper-case without vowel accents and keeps Ñ; a character the record cannot
 write refuses the export with served words, naming the field and the
-character, never dropping it. A record whose design states no rule (DR303)
-writes its text as given.
+character, never dropping it. DR303 states that alphanumeric fields admit only letters,
+numbers and blanks: its names are written as given, and a hyphen, comma or full
+stop refuses the export with the slot's form label, the character and the door
+to the profile facts the name is composed from.
 """
 
 from __future__ import annotations
@@ -15,14 +17,20 @@ from cadrumo.application.modelo.export_contracts import ModeloExportCommand
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....application.operations.error_detail import build_operation_error_detail
+from ....application.operations.next_step import (
+    OperationOpenProfileFieldStepV1,
+    error_further_steps,
+    error_next_step,
+)
 from ....core.errors.error_codes import ErrorCategory, get_registered_error_code, resolve_error_message
+from ....core.external_constants import OutputLanguage
+from ....core.filing_producer_key import FilingProducerKey
 from ....core.operator_action_enums import NoRecoveryOutcome
-from ....domain.calculations.export_field_kind import CasillaFieldKind
 from ....domain.calculations.registry.fixed_width_codec import ExportAlphanumericText
-from ....domain.calculations.registry.schema_base import CasillaDataType
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.filing.errors import FilingExportUnrepresentableCharacterError
+from ....domain.user_profile.values import compose_legal_full_name
 from ...cli_exception_preconditions import nested_terminal_precondition_verdict
 from ...filing.record_field_renderer import format_field
 from ..export import export_write_failure
@@ -97,17 +105,71 @@ def test_a_character_the_record_cannot_write_refuses_the_export_with_words(local
         assert shown in detail.refusal_words
 
 
-def test_a_dr303_text_field_is_written_as_given() -> None:
-    """DR303's design text states no case rule, so its record declares none."""
+def _m303_name_field() -> tuple[ExportRecordDefinition, ExportFieldDefinition]:
+    """The published declaration record and the slot DR303 reads the taxpayer's full name from."""
     record = _published_record("303", "1T", "declaracion")
-    assert record.alphanumeric_text is None
-    field = next(
-        field
-        for field in record.fields
-        if field.data_type == CasillaDataType.TEXT
-        and field.kind not in {CasillaFieldKind.LITERAL, CasillaFieldKind.FILLER}
-        and (field.length or 0) >= 12
-    )
-    value = "Peña José"
+    assert record.alphanumeric_text == ExportAlphanumericText.LETTERS_DIGITS_BLANKS
+    (field,) = (field for field in record.fields if field.producer_key == FilingProducerKey.TAXPAYER_FULL_NAME)
+    assert (field.offset, field.length) == (23, 80)
+    return record, field
+
+
+def test_a_dr303_text_field_admits_letters_numbers_and_blanks_as_given() -> None:
+    """DR303 Nota 2: alphanumeric fields admit letters, numbers and blanks; no case or accent rule."""
+    record, field = _m303_name_field()
+    value = "Peña García Núñez 2 SL"
 
     assert format_field(field, value, record=record) == value.ljust(field.length or 0)
+
+
+def _synthetic_full_name(*, surnames: str, name: str) -> str:
+    return compose_legal_full_name(surnames=surnames, name=name)
+
+
+@pytest.mark.parametrize(
+    ("surnames", "character"),
+    [
+        pytest.param("García-López", "-", id="hyphen"),
+        pytest.param("Ejemplo, S.L.", ",", id="comma"),
+        pytest.param("Ejemplo S.L.", ".", id="full-stop"),
+        pytest.param("Lopez & Hijos", "&", id="ampersand"),
+        pytest.param("O'Brien", "'", id="apostrophe"),
+    ],
+)
+@pytest.mark.parametrize("locale", ["es", "ca", "en", "hu"])
+def test_a_dr303_name_with_punctuation_refuses_the_export_with_its_label_character_and_door(
+    surnames: str, character: str, locale: str
+) -> None:
+    record, field = _m303_name_field()
+    command = ModeloExportCommand.model_construct(calculation_revision_id="revision-1")
+    full_name = _synthetic_full_name(surnames=surnames, name="Ana")
+
+    with pytest.raises(FilingExportUnrepresentableCharacterError) as refused:
+        format_field(field, full_name, record=record)
+    failure = export_write_failure(command, refused.value.in_record(record.record_type))
+
+    assert isinstance(failure, ModeloExportUnrepresentableCharacterError)
+    message = resolve_error_message(failure, locale=locale)
+    for shown in ("Apellidos y nombre o Razón social", character, "23-102", "declaracion"):
+        assert shown in message
+    language = OutputLanguage(locale)
+    step = error_next_step(failure, language)
+    assert isinstance(step, OperationOpenProfileFieldStepV1)
+    assert step.path == "identity.surnames"
+    further = error_further_steps(failure, language)
+    assert all(isinstance(entry, OperationOpenProfileFieldStepV1) for entry in further)
+    assert {entry.path for entry in further if isinstance(entry, OperationOpenProfileFieldStepV1)} == {
+        "identity.name",
+        "identity.legal_name",
+    }
+    assert step.words
+
+
+def test_a_dr303_name_is_never_stripped_or_replaced() -> None:
+    record, field = _m303_name_field()
+
+    with pytest.raises(FilingExportUnrepresentableCharacterError) as refused:
+        format_field(field, "García-López Ana", record=record)
+
+    assert refused.value.character == "-"
+    assert refused.value.producer_key == FilingProducerKey.TAXPAYER_FULL_NAME.value

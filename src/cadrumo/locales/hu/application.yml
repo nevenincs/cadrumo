@@ -3080,6 +3080,12 @@ application:
         például amikor a fizetendő összeg egy részét a házastársad visszatérítésének
         terhére felfüggesztik, vagy lemondasz egy visszatérítésről. A Cadrumo az idei
         nyomtatvány maradékát még nem számolja ki.'
+      export_text_character_not_admitted: 'Semmi sem íródott ki: a(z) „%{field_label}”
+        (a „%{record_type}” rekord %{first_position}-%{last_position}. pozíciója)
+        a(z) „%{field_value}” értékben a(z) „%{character}” (%{code_point}) karaktert
+        tartalmazza, amelyet az AEAT rekordterve itt nem enged meg. Elhagyása vagy
+        cseréje más adatot vallana be. Javítsd a profilodban, úgy, ahogy az AEAT adózói
+        nyilvántartásában (censo) szerepel, és exportálj újra.'
       export_text_unrepresentable_character: 'Semmi sem íródott ki: a(z) „%{field_value}”
         a(z) „%{character}” (%{code_point}) karaktert tartalmazza, amelyet az AEAT
         rekordterve a(z) „%{record_type}” rekord %{first_position}-%{last_position}.

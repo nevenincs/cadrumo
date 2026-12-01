@@ -3123,6 +3123,12 @@ application:
         como cuando se suspende una parte del importe a ingresar con cargo a la devolución
         de tu cónyuge o renuncias a una devolución. Cadrumo todavía no calcula el
         resto para el modelo de este ejercicio.'
+      export_text_character_not_admitted: 'No se ha escrito nada: «%{field_label}»
+        (posiciones %{first_position}-%{last_position} del registro «%{record_type}»)
+        contiene el carácter «%{character}» (%{code_point}) en «%{field_value}», y
+        el diseño de registro de la AEAT no lo admite ahí. Quitarlo o sustituirlo
+        declararía otro dato. Corrígelo en tu perfil, tal como figura en el censo
+        de la AEAT, y vuelve a exportar.'
       export_text_unrepresentable_character: 'No se ha escrito nada: «%{field_value}»
         contiene el carácter «%{character}» (%{code_point}), que el diseño de registro
         de la AEAT no permite escribir en las posiciones %{first_position}-%{last_position}

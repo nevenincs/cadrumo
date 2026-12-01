@@ -706,6 +706,7 @@ def format_field(field: ExportFieldDefinition, value: object, *, record: ExportR
             field_length=field.length,
             character=exc.character,
             rendered=exc.rendered,
+            producer_key=None if field.producer_key is None else field.producer_key.value,
             precondition_verdict=filing_no_recovery_verdict(
                 FilingPreconditionCondition.OPERATION_ADMISSIBLE,
                 facts={"error_type": "FilingExportUnrepresentableCharacterError", "field_id": field.id},
