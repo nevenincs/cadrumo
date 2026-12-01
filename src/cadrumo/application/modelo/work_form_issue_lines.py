@@ -330,9 +330,16 @@ def _record_block_values(
 
 
 def _box_words(form: ModeloWorkForm, records: Mapping[str, _RecordValue]) -> dict[str, str]:
-    """How a finding's sentence names each box: its printed number, else the words the form shows it with."""
+    """How a finding's sentence names each box: its printed number, else the words the form shows it with.
+
+    A box is named by its casilla id; the box a binding fills is also named by
+    the binding's id, so a finding about a carry names the box it lands in.
+    """
     words = {casilla_id: value.heading for casilla_id, value in records.items()}
     for field in form.fields():
+        shown = field.box if field.box is not None and field.box else _field_words(field)
+        if isinstance(field.edit_address, ModeloFormBindingAddressV1) and shown is not None:
+            words.setdefault(str(field.edit_address.binding_id), shown)
         if not isinstance(field.address, ModeloFormCasillaAddressV1):
             continue
         if field.box is not None and field.box:

@@ -17,8 +17,10 @@ from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...domain.modelos.verification_report import VerificationReportCatalogue
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.modelos.verification_report import VerificationReport, VerificationReportCatalogue
 from .finding_message_text import finding_message_text
+from .printed_boxes import box_words_by_casilla_and_binding
 
 _LEAD_LOCALE_KEY = "application.modelo.export_disclosure.lead"
 
@@ -51,28 +53,40 @@ def export_disclosure(
     *,
     calculation_revision_id: CalculationRevisionId,
     language: OutputLanguage,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloExportDisclosure | None:
     """Serve the disclosed limitations of the revision's latest verification, or ``None`` when it states none.
 
     A revision never verified discloses nothing here: the export gates decide
     whether it may be exported at all, and this reports only what a
-    verification found.
+    verification found. A sentence names each box by the number the form of
+    the verified revision prints, read from ``operation``.
     """
     runs = reports.for_calculation_revision(calculation_revision_id)
     if not runs:
         return None
+    latest = runs[-1]
+    disclosed = tuple(finding for finding in latest.findings if finding.disclosed_limitation)
+    if not disclosed:
+        return None
+    box_words = _box_words(latest, operation)
     limitations = tuple(
         ModeloExportDisclosedLimitation(
             message_locale_key=finding.message_locale_key,
             casilla_id=finding.casilla_id,
-            words=finding_message_text(finding, language),
+            words=finding_message_text(finding, language, box_words=box_words),
         )
-        for finding in runs[-1].findings
-        if finding.disclosed_limitation
+        for finding in disclosed
     )
-    if not limitations:
-        return None
     return ModeloExportDisclosure(lead_words=tr(_LEAD_LOCALE_KEY, locale=language.value), limitations=limitations)
+
+
+def _box_words(report: VerificationReport, operation: PinnedAuthorityOperation) -> dict[str, str]:
+    """The printed number of each box and of each binding's box on the verified revision's form."""
+    ref = report.registry_snapshot_ref
+    return box_words_by_casilla_and_binding(
+        operation.revision(ref.modelo, ref.revision_id), operation.form_layout(ref.modelo, ref.revision_id)
+    )
 
 
 __all__ = [

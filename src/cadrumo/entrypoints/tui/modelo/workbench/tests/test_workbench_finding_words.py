@@ -79,6 +79,10 @@ _REPRESENTATIVE: Final[Mapping[FindingFactKind, tuple[str | int | Decimal, ...]]
     FindingFactKind.BOX: ("op.codigo-pais", "0435", "m100.casilla-rnt"),
     FindingFactKind.BOXES: ("0435", "0435,m100.casilla-rnt", "op.codigo-pais,0435"),
     FindingFactKind.BOX_NUMBER: ("76-77", "12"),
+    FindingFactKind.BINDING: (
+        "modelo-130-pagos-fraccionados-anteriores",
+        "irpf.previous_year_economic_activity_net_income",
+    ),
     FindingFactKind.MODELO: ("303", "absent"),
     FindingFactKind.YEAR: (2025,),
     FindingFactKind.MONEY: (Decimal("1234.5"), "absent"),
@@ -86,6 +90,7 @@ _REPRESENTATIVE: Final[Mapping[FindingFactKind, tuple[str | int | Decimal, ...]]
     FindingFactKind.COUNT: (3,),
     FindingFactKind.OFFICIAL_CODE: ("FR",),
     FindingFactKind.DOCUMENT_NUMBER: ("A-2025/0017",),
+    FindingFactKind.PROFILE_FIELDS: ("identity.tax_id", "identity.tax_id,identity.legal_name"),
     FindingFactKind.TECHNICAL: ("modelo-303.page_1.sujeto-pasivo", "ab12" * 16),
 }
 """Values of the shapes the producers store, several per kind so every way of writing one is rendered."""

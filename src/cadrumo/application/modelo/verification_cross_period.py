@@ -498,8 +498,7 @@ def _cross_period_evidence_findings(
         findings.append(finding)
         if blocking_finding_observer is not None:
             blocking_finding_observer(finding, evidence)
-    if evidence.operator_attestation_conflict:
-        finding = _cross_period_attestation_conflict_finding(verdict, evidence)
+    for finding in _cross_period_attestation_conflict_findings(verdict, evidence):
         findings.append(finding)
         if blocking_finding_observer is not None:
             blocking_finding_observer(finding, evidence)
@@ -549,8 +548,7 @@ def _cross_period_evidence_advisories(
         findings.append(
             _cross_period_target_advisory_finding(verdict, evidence, advisory="m111_no_retenciones"),
         )
-    if evidence.operator_attested_absent_upstream_advisory:
-        findings.append(_cross_period_operator_attested_advisory_finding(verdict, evidence))
+    findings.extend(_cross_period_operator_attested_advisory_findings(verdict, evidence))
     return tuple(findings)
 
 
@@ -637,56 +635,66 @@ def _cross_period_target_advisory_finding(
     )
 
 
-def _cross_period_attestation_conflict_finding(
+def _stated_figure_facts(
+    verdict: CrossPeriodCleanStateVerdict,
+    requirement: CrossPeriodDependencyRequirement,
+    stated: OperatorAttestedValue,
+) -> dict[str, str | int]:
+    """The facts of one stated figure: the earlier return, the carry it fills and its own amount.
+
+    Each figure is reported on its own, because one earlier return can feed
+    several carries and a sentence states one figure for one box.
+    """
+    facts: dict[str, str | int] = {
+        "source_modelo": requirement.source_modelo,
+        "source_filing_year": requirement.filing_year,
+        "source_period": requirement.period.registry_token,
+        "binding_id": stated.binding_id,
+        "stated_binding": stated.binding_id,
+        "value": stated.value,
+        "target_modelo": verdict.target_modelo,
+        "target_filing_year": verdict.target_filing_year,
+        "target_period": verdict.target_period.registry_token,
+    }
+    return facts
+
+
+def _cross_period_attestation_conflict_findings(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
-) -> ModeloVerificationFinding:
-    """Block on a stated figure that the source now held here contradicts; the source decides."""
+) -> tuple[ModeloVerificationFinding, ...]:
+    """Block on each stated figure that the source now held here contradicts; the source decides."""
     requirement = evidence.requirement
-    stated = evidence.operator_attestation_conflict
-    return ModeloVerificationFinding(
-        kind=ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN,
-        severity=ModeloVerificationFindingSeverity.BLOCKING,
-        message_locale_key="application.modelo.findings.cross_period_dependency_attestation_conflict",
-        message_facts={
-            "source_modelo": requirement.source_modelo,
-            "source_filing_year": requirement.filing_year,
-            "source_period": requirement.period.registry_token,
-            "binding_id": _join_cross_period_ids(item.binding_id for item in stated),
-            "value": "|".join(item.value for item in stated),
-            "target_modelo": verdict.target_modelo,
-            "target_filing_year": verdict.target_filing_year,
-            "target_period": verdict.target_period.registry_token,
-        },
-        legal_refs=_cross_period_requirement_legal_refs(requirement),
-        source_refs=_cross_period_requirement_source_refs(requirement),
+    return tuple(
+        ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN,
+            severity=ModeloVerificationFindingSeverity.BLOCKING,
+            message_locale_key="application.modelo.findings.cross_period_dependency_attestation_conflict",
+            message_facts=_stated_figure_facts(verdict, requirement, stated),
+            legal_refs=_cross_period_requirement_legal_refs(requirement),
+            source_refs=_cross_period_requirement_source_refs(requirement),
+        )
+        for stated in evidence.operator_attestation_conflict
     )
 
 
-def _cross_period_operator_attested_advisory_finding(
+def _cross_period_operator_attested_advisory_findings(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
-) -> ModeloVerificationFinding:
-    """Disclose a dependency admitted on the operator's stated figure for a year the product cannot hold."""
+) -> tuple[ModeloVerificationFinding, ...]:
+    """Disclose each figure the operator stated for an earlier return the product does not hold."""
     requirement = evidence.requirement
-    attested = evidence.operator_attested_absent_upstream
-    return ModeloVerificationFinding(
-        kind=ModeloVerificationFindingKind.ADVISORY,
-        severity=ModeloVerificationFindingSeverity.WARNING,
-        message_locale_key="application.modelo.findings.cross_period_dependency_operator_attested",
-        message_facts={
-            "source_modelo": requirement.source_modelo,
-            "source_filing_year": requirement.filing_year,
-            "source_period": requirement.period.registry_token,
-            "binding_id": _join_cross_period_ids(item.binding_id for item in attested),
-            "value": "|".join(item.value for item in attested),
-            "target_modelo": verdict.target_modelo,
-            "target_filing_year": verdict.target_filing_year,
-            "target_period": verdict.target_period.registry_token,
-        },
-        legal_refs=_cross_period_requirement_legal_refs(requirement),
-        source_refs=_cross_period_requirement_source_refs(requirement),
-        disclosed_limitation=True,
+    return tuple(
+        ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
+            message_locale_key="application.modelo.findings.cross_period_dependency_operator_attested",
+            message_facts=_stated_figure_facts(verdict, requirement, stated),
+            legal_refs=_cross_period_requirement_legal_refs(requirement),
+            source_refs=_cross_period_requirement_source_refs(requirement),
+            disclosed_limitation=True,
+        )
+        for stated in evidence.operator_attested_absent_upstream
     )
 
 
