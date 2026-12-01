@@ -72,6 +72,12 @@ _DEFAULT_SHEET_TITLE = "ledger"
 _CSV_ENCODING = "utf-8-sig"
 _CSV_DELIMITER = ";"
 
+#: A workbook column is as wide as its longest heading or value, in characters,
+#: within these bounds; a longer value wraps to the column rather than widening it.
+_MIN_COLUMN_WIDTH = 8
+_MAX_COLUMN_WIDTH = 60
+_COLUMN_PADDING = 2
+
 _REFUSED_EXPORT_FIELD_MESSAGE = "errors.refused.refused_export_field"
 _REFUSED_EXPORT_FORMAT_MESSAGE = "errors.refused.refused_export_format"
 _FIELDNAMES_EMPTY_REASON = "fieldnames_empty"
@@ -391,6 +397,25 @@ def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCel
     return cell
 
 
+def _fit_columns(worksheet: Worksheet, records: tuple[list[TabularCell], ...]) -> None:
+    """Size each column to its longest heading or value."""
+    from openpyxl.utils import get_column_letter
+
+    for column_index, values in enumerate(zip(*records, strict=True), start=1):
+        longest = max(_shown_width(value) for value in values)
+        width = min(max(longest + _COLUMN_PADDING, _MIN_COLUMN_WIDTH), _MAX_COLUMN_WIDTH)
+        worksheet.column_dimensions[get_column_letter(column_index)].width = width
+
+
+def _shown_width(value: TabularCell) -> int:
+    """How many characters a cell shows: a figure with its grouping and two places, a date in the date pattern."""
+    if isinstance(value, Decimal):
+        return len(f"{value:,.2f}")
+    if isinstance(value, date):
+        return len(DATE_FORMAT)
+    return max((len(line) for line in value.splitlines()), default=0)
+
+
 def _serialize_xlsx(
     rows: tuple[dict[str, TabularCell], ...], *, fieldnames: tuple[str, ...], sheet_title: str
 ) -> bytes:
@@ -398,8 +423,8 @@ def _serialize_xlsx(
 
     Text is typed as a string cell so caller text is never inferred to be a
     formula; a figure is a number cell and a date a date cell, so the reader's
-    spreadsheet sums and sorts them;
-    the workbook re-reads through
+    spreadsheet sums and sorts them. Each column is as wide as its content and
+    the heading row stays in view while the reader scrolls. The workbook re-reads through
     :class:`~adapters.inbound.financial.providers.xlsx.XlsxProvider`,
     which shares the CSV bank-layout catalogue.
     """
@@ -421,6 +446,8 @@ def _serialize_xlsx(
                 for column_index, value in enumerate(record, start=1)
             ],
         )
+    _fit_columns(worksheet, records)
+    worksheet.freeze_panes = "A2"
     buffer = BytesIO()
     workbook.save(buffer)
     return buffer.getvalue()

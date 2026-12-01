@@ -106,6 +106,6 @@ def test_the_tui_export_writes_a_readable_file_in_the_workbench_language(
     assert (imported["Importe"], typed_by_hand["Importe"]) == ("10,00", "2.420,00")
     assert (imported["Sentido"], typed_by_hand["Sentido"]) == ("Salida", "Entrada")
     assert imported["Contraparte"] == "Supplier SL"
-    assert typed_by_hand["Contraparte"] == "sin dato"
+    assert typed_by_hand["Contraparte"] == ""
     for internal in (str(PROFILE_ID), subject.transaction.transaction_id, hand.transaction_id, "ACTIVE", "INCOMING"):
         assert internal not in text

@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import hashlib
 from collections.abc import Mapping
+from datetime import date, timedelta
+from decimal import Decimal
 from io import BytesIO, StringIO
 from operator import methodcaller
 
@@ -144,6 +146,31 @@ def test_serialize_tabular_rows_writes_readable_xlsx_payload() -> None:
     assert result.filename_extension == "xlsx"
     assert result.byte_size == len(result.payload)
     assert result.sha256 == hashlib.sha256(result.payload).hexdigest()
+
+
+#: Any day a workbook can hold; the column width test needs no particular one.
+_A_DAY = date.fromordinal(739_000)
+
+
+def test_a_workbook_fits_each_column_to_its_content_and_keeps_the_heading_row_in_view() -> None:
+    result = serialize_tabular_rows(
+        (
+            {"Fecha": _A_DAY, "Importe": Decimal("1234567.5"), "Notas": "corta\n" + "x" * 30},
+            {"Fecha": _A_DAY + timedelta(days=1), "Importe": Decimal("2"), "Notas": "y" * 200},
+        ),
+        fieldnames=("Fecha", "Importe", "Notas"),
+        export_format=ExportSerializationFormat.XLSX,
+    )
+
+    sheet = load_workbook(BytesIO(result.payload)).active
+    assert sheet is not None
+    assert sheet.freeze_panes == "A2"
+    # A date shows ten characters; with two of margin the column is 12 wide.
+    assert sheet.column_dimensions["A"].width == 12
+    # "1,234,567.50" is twelve characters wide.
+    assert sheet.column_dimensions["B"].width == 14
+    # A long note wraps at the widest column the writer allows.
+    assert sheet.column_dimensions["C"].width == 60
 
 
 def test_serialize_tabular_rows_rejects_unknown_fields() -> None:

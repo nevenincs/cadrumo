@@ -1482,8 +1482,6 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
-    export:
-      absent: not stated
     periods:
       served:
         annual: Year
