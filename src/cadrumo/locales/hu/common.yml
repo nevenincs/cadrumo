@@ -8851,7 +8851,7 @@ tui:
         written_facts: '{rows} tétel, {bytes} bájt, {format}'
       field:
         reason: Indoklás (nem kötelező)
-        year: Adóév (ÉÉÉÉ)
+        year: Adóév
       health:
         check_heading: 'Ellenőrzés: {period}'
         counts: 'Tételek: {total} (aktív {active}, archivált {archived}, félretett

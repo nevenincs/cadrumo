@@ -8878,7 +8878,7 @@ tui:
         written_facts: '{rows} apunts, {bytes} bytes, {format}'
       field:
         reason: Motiu (opcional)
-        year: Exercici (AAAA)
+        year: Exercici
       health:
         check_heading: Comprovació de {period}
         counts: 'Apunts: {total} (actius {active}, arxivats {archived}, apartats {stashed},

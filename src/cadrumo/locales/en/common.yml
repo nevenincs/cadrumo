@@ -8697,7 +8697,7 @@ tui:
         written_facts: '{rows} entries, {bytes} bytes, {format}'
       field:
         reason: Reason (optional)
-        year: Filing year (YYYY)
+        year: Filing year
       health:
         check_heading: Check for {period}
         counts: 'Entries: {total} (active {active}, archived {archived}, set aside

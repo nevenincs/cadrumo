@@ -8895,7 +8895,7 @@ tui:
         written_facts: '{rows} apuntes, {bytes} bytes, {format}'
       field:
         reason: Motivo (opcional)
-        year: Ejercicio (AAAA)
+        year: Ejercicio
       health:
         check_heading: Comprobación de {period}
         counts: 'Apuntes: {total} (activos {active}, archivados {archived}, apartados
