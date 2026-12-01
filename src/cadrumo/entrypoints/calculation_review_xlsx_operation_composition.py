@@ -16,6 +16,8 @@ def build_calculation_review_xlsx_ports(
 ) -> CalculationReviewXlsxPorts:
     """Prepare local-only ports; no provider configuration, login or network access."""
     from ..adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
+    from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+    from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 
     return CalculationReviewXlsxPorts(
         profile_id=profile_id,
@@ -25,6 +27,13 @@ def build_calculation_review_xlsx_ports(
             profile_id=profile_id,
             operation=operation,
             filing_record_id=filing_record_id,
+        ),
+        load_invoices=lambda: (
+            InvoiceCatalogueRepository(
+                bucket_id=str(profile_id), objects=secure_object_repository_for_bucket(str(profile_id))
+            )
+            .load()
+            .invoices
         ),
         materialize=materialize_export_plan,
     )

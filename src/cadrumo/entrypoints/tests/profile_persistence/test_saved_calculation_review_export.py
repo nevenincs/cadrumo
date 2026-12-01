@@ -190,7 +190,8 @@ def test_new_calculation_retains_original_rendering_and_exports_its_saved_form(
         assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
         assert isinstance(operands.value, CalculationReviewXlsxExecutionResult)
         assert operands.value.result.snapshot_digest == baseline.snapshot_digest
-        assert "Modelo 130 · 2026 · 1T · Borrador" in operands.value.result.title
+        assert "Modelo 130 · 2026 1T · Borrador" in operands.value.result.title
+        assert revision.calculation_revision_id[:12] not in operands.value.result.title
         workbook = load_workbook(BytesIO(Path(payload.output_path).read_bytes()), data_only=False)
         assert TabName.FORM.value in workbook.sheetnames
         values = [cell.value for row in workbook[TabName.CALCULOS.value] for cell in row]

@@ -8,7 +8,8 @@ from typing import Final
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import MissingTranslationError, lookup_translation
 from ....core.i18n.translatable import Translatable as tr
-from ...modelo.calculation_notes import GATE_REFUSED_REASONS, what_locale_key
+from ...modelo.calculation_notes import DERIVED_GATE_REASONS, GATE_REFUSED_REASONS, what_locale_key
+from ...modelo.credit_resolution import CREDIT_RESOLUTION_APPLIED_REASON
 
 _NOTE_LABEL_PREFIX: Final = "note_"
 """Label keys ``note_<reason>`` word a note that withholds a saved box, by the note catalogue's own sentence."""
@@ -18,7 +19,6 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "baseline_notice": tr("application.storage.calc_sheets.review.labels.baseline_notice"),
     "index_only_notice": tr("application.storage.calc_sheets.review.labels.index_only_notice"),
     "external_notes_notice": tr("application.storage.calc_sheets.review.labels.external_notes_notice"),
-    "ledger_notice": tr("application.storage.calc_sheets.review.labels.ledger_notice"),
     "ledger_scope_notice": tr("application.storage.calc_sheets.review.labels.ledger_scope_notice"),
     "attribution_notice": tr("application.storage.calc_sheets.review.labels.attribution_notice"),
     "unattributed": tr("application.storage.calc_sheets.review.labels.unattributed"),
@@ -26,14 +26,11 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "not_captured_notice": tr("application.storage.calc_sheets.review.labels.not_captured_notice"),
     "no_captured_rows": tr("application.storage.calc_sheets.review.labels.no_captured_rows"),
     "not_ledger_source": tr("application.storage.calc_sheets.review.labels.not_ledger_source"),
-    "no_inventory_reference": tr("application.storage.calc_sheets.review.labels.no_inventory_reference"),
     "exact_decimal_notice": tr("application.storage.calc_sheets.review.labels.exact_decimal_notice"),
-    "status": tr("application.storage.calc_sheets.review.labels.status"),
     "calculation_state": tr("application.storage.calc_sheets.review.labels.calculation_state"),
     "current_calculation": tr("application.storage.calc_sheets.review.labels.current_calculation"),
     "current_filing": tr("application.storage.calc_sheets.review.labels.current_filing"),
     "filing_status": tr("application.storage.calc_sheets.review.labels.filing_status"),
-    "filing_record": tr("application.storage.calc_sheets.review.labels.filing_record"),
     "filing_status_vigente": tr("application.storage.calc_sheets.review.labels.filing_status_vigente"),
     "filing_status_supersedido": tr("application.storage.calc_sheets.review.labels.filing_status_supersedido"),
     "aeat_confirmation": tr("application.storage.calc_sheets.review.labels.aeat_confirmation"),
@@ -56,20 +53,12 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "status_provisional": tr("application.storage.calc_sheets.review.labels.status_provisional"),
     "status_verified": tr("application.storage.calc_sheets.review.labels.status_verified"),
     "status_incomplete": tr("application.storage.calc_sheets.review.labels.status_incomplete"),
-    "snapshot": tr("application.storage.calc_sheets.review.labels.snapshot"),
-    "publication": tr("application.storage.calc_sheets.review.labels.publication"),
     "exported_at": tr("application.storage.calc_sheets.review.labels.exported_at"),
     "evidence_scope": tr("application.storage.calc_sheets.review.labels.evidence_scope"),
     "numeric_notice": tr("application.storage.calc_sheets.review.labels.numeric_notice"),
     "missing_data": tr("application.storage.calc_sheets.review.labels.missing_data"),
     "modelo": tr("application.storage.calc_sheets.review.labels.modelo"),
     "period": tr("application.storage.calc_sheets.review.labels.period"),
-    "work_unit": tr("application.storage.calc_sheets.review.labels.work_unit"),
-    "calculation_revision": tr("application.storage.calc_sheets.review.labels.calculation_revision"),
-    "registry_revision": tr("application.storage.calc_sheets.review.labels.registry_revision"),
-    "authority": tr("application.storage.calc_sheets.review.labels.authority"),
-    "registry_digest": tr("application.storage.calc_sheets.review.labels.registry_digest"),
-    "ledger_snapshot": tr("application.storage.calc_sheets.review.labels.ledger_snapshot"),
     "scope": tr("application.storage.calc_sheets.review.labels.scope"),
     "finding": tr("application.storage.calc_sheets.review.labels.finding"),
     "ledger": tr("application.storage.calc_sheets.review.labels.ledger"),
@@ -84,17 +73,9 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "contribution_count": tr("application.storage.calc_sheets.review.labels.contribution_count"),
     "evidence_count": tr("application.storage.calc_sheets.review.labels.evidence_count"),
     "finding_count": tr("application.storage.calc_sheets.review.labels.finding_count"),
-    "amount_id": tr("application.storage.calc_sheets.review.labels.amount_id"),
     "casilla": tr("application.storage.calc_sheets.review.labels.casilla"),
-    "row_id": tr("application.storage.calc_sheets.review.labels.row_id"),
     "exact_value": tr("application.storage.calc_sheets.review.labels.exact_value"),
-    "unit": tr("application.storage.calc_sheets.review.labels.unit"),
     "currency": tr("application.storage.calc_sheets.review.labels.currency"),
-    "rounding": tr("application.storage.calc_sheets.review.labels.rounding"),
-    "formula": tr("application.storage.calc_sheets.review.labels.formula"),
-    "legal_refs": tr("application.storage.calc_sheets.review.labels.legal_refs"),
-    "source_refs": tr("application.storage.calc_sheets.review.labels.source_refs"),
-    "transaction": tr("application.storage.calc_sheets.review.labels.transaction"),
     "booked_date": tr("application.storage.calc_sheets.review.labels.booked_date"),
     "value_date": tr("application.storage.calc_sheets.review.labels.value_date"),
     "direction": tr("application.storage.calc_sheets.review.labels.direction"),
@@ -104,62 +85,23 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "taxable_base": tr("application.storage.calc_sheets.review.labels.taxable_base"),
     "iva_amount": tr("application.storage.calc_sheets.review.labels.iva_amount"),
     "counterparty": tr("application.storage.calc_sheets.review.labels.counterparty"),
-    "invoice": tr("application.storage.calc_sheets.review.labels.invoice"),
-    "digest": tr("application.storage.calc_sheets.review.labels.digest"),
-    "attachments": tr("application.storage.calc_sheets.review.labels.attachments"),
-    "document_links": tr("application.storage.calc_sheets.review.labels.document_links"),
     "fx_rate": tr("application.storage.calc_sheets.review.labels.fx_rate"),
     "business_pct": tr("application.storage.calc_sheets.review.labels.business_pct"),
     "iva_rate": tr("application.storage.calc_sheets.review.labels.iva_rate"),
     "recargo_amount": tr("application.storage.calc_sheets.review.labels.recargo_amount"),
     "iva_category": tr("application.storage.calc_sheets.review.labels.iva_category"),
     "irpf_category": tr("application.storage.calc_sheets.review.labels.irpf_category"),
-    "purchase_invoice_evidence": tr("application.storage.calc_sheets.review.labels.purchase_invoice_evidence"),
-    "exact_amount": tr("application.storage.calc_sheets.review.labels.exact_amount"),
     "lifecycle_state": tr("application.storage.calc_sheets.review.labels.lifecycle_state"),
     "description": tr("application.storage.calc_sheets.review.labels.description"),
-    "usage_ratio_id": tr("application.storage.calc_sheets.review.labels.usage_ratio_id"),
     "deduction_fact_kind": tr("application.storage.calc_sheets.review.labels.deduction_fact_kind"),
-    "art_104_tres_exclusion": tr("application.storage.calc_sheets.review.labels.art_104_tres_exclusion"),
-    "input_classification": tr("application.storage.calc_sheets.review.labels.input_classification"),
-    "prorrata_sector_id": tr("application.storage.calc_sheets.review.labels.prorrata_sector_id"),
-    "prorrata_reference": tr("application.storage.calc_sheets.review.labels.prorrata_reference"),
-    "category_id": tr("application.storage.calc_sheets.review.labels.category_id"),
-    "source_jurisdiction": tr("application.storage.calc_sheets.review.labels.source_jurisdiction"),
-    "m210_official_tipo_renta_code": tr("application.storage.calc_sheets.review.labels.m210_official_tipo_renta_code"),
-    "m210_gross_income_amount": tr("application.storage.calc_sheets.review.labels.m210_gross_income_amount"),
-    "m210_applicable_rate": tr("application.storage.calc_sheets.review.labels.m210_applicable_rate"),
-    "m210_payer_mode": tr("application.storage.calc_sheets.review.labels.m210_payer_mode"),
-    "m210_payer_id": tr("application.storage.calc_sheets.review.labels.m210_payer_id"),
-    "m210_asset_or_right_id": tr("application.storage.calc_sheets.review.labels.m210_asset_or_right_id"),
     "counterparty_country": tr("application.storage.calc_sheets.review.labels.counterparty_country"),
-    "exact_eur_value": tr("application.storage.calc_sheets.review.labels.exact_eur_value"),
-    "exact_taxable_base": tr("application.storage.calc_sheets.review.labels.exact_taxable_base"),
-    "exact_iva_amount": tr("application.storage.calc_sheets.review.labels.exact_iva_amount"),
-    "exact_fx_rate": tr("application.storage.calc_sheets.review.labels.exact_fx_rate"),
-    "exact_business_pct": tr("application.storage.calc_sheets.review.labels.exact_business_pct"),
-    "exact_iva_rate": tr("application.storage.calc_sheets.review.labels.exact_iva_rate"),
-    "exact_recargo_amount": tr("application.storage.calc_sheets.review.labels.exact_recargo_amount"),
-    "exact_m210_gross_income_amount": tr(
-        "application.storage.calc_sheets.review.labels.exact_m210_gross_income_amount"
-    ),
-    "exact_m210_applicable_rate": tr("application.storage.calc_sheets.review.labels.exact_m210_applicable_rate"),
-    "contribution": tr("application.storage.calc_sheets.review.labels.contribution"),
-    "kind": tr("application.storage.calc_sheets.review.labels.kind"),
-    "source_id": tr("application.storage.calc_sheets.review.labels.source_id"),
-    "source_revision": tr("application.storage.calc_sheets.review.labels.source_revision"),
-    "detail": tr("application.storage.calc_sheets.review.labels.detail"),
     "source_kind": tr("application.storage.calc_sheets.review.labels.source_kind"),
     "source_kind_ledger_row": tr("application.storage.calc_sheets.review.labels.source_kind_ledger_row"),
     "source_kind_invoice": tr("application.storage.calc_sheets.review.labels.source_kind_invoice"),
     "source_kind_manual_input": tr("application.storage.calc_sheets.review.labels.source_kind_manual_input"),
     "source_kind_adjustment": tr("application.storage.calc_sheets.review.labels.source_kind_adjustment"),
     "source_kind_unavailable": tr("application.storage.calc_sheets.review.labels.source_kind_unavailable"),
-    "evidence_id": tr("application.storage.calc_sheets.review.labels.evidence_id"),
-    "disposition": tr("application.storage.calc_sheets.review.labels.disposition"),
     "media_type": tr("application.storage.calc_sheets.review.labels.media_type"),
-    "byte_length": tr("application.storage.calc_sheets.review.labels.byte_length"),
-    "reason": tr("application.storage.calc_sheets.review.labels.reason"),
     "calculation_note": tr("application.storage.calc_sheets.review.labels.calculation_note"),
     "availability": tr("application.storage.calc_sheets.review.labels.availability"),
     "evidence_included": tr("application.storage.calc_sheets.review.labels.evidence_included"),
@@ -171,11 +113,76 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "reviewer": tr("application.storage.calc_sheets.review.labels.reviewer"),
     "review_date": tr("application.storage.calc_sheets.review.labels.review_date"),
     "review_status": tr("application.storage.calc_sheets.review.labels.review_status"),
+    "overview_hint": tr("application.storage.calc_sheets.review.labels.overview_hint"),
+    "concept": tr("application.storage.calc_sheets.review.labels.concept"),
+    "row": tr("application.storage.calc_sheets.review.labels.row"),
+    "category": tr("application.storage.calc_sheets.review.labels.category"),
+    "documents": tr("application.storage.calc_sheets.review.labels.documents"),
+    "movement": tr("application.storage.calc_sheets.review.labels.movement"),
+    "document": tr("application.storage.calc_sheets.review.labels.document"),
+    "linked_invoice": tr("application.storage.calc_sheets.review.labels.linked_invoice"),
+    "linked_invoice_unnamed": tr("application.storage.calc_sheets.review.labels.linked_invoice_unnamed"),
+    "size_kb": tr("application.storage.calc_sheets.review.labels.size_kb"),
+    "movements_notice": tr("application.storage.calc_sheets.review.labels.movements_notice"),
+    "finding_other": tr("application.storage.calc_sheets.review.labels.finding_other"),
+    "finding_original_authority_generation_unavailable": tr(
+        "application.storage.calc_sheets.review.labels.finding_original_authority_generation_unavailable"
+    ),
+    "finding_saved_display_semantics_unavailable": tr(
+        "application.storage.calc_sheets.review.labels.finding_saved_display_semantics_unavailable"
+    ),
+    "finding_saved_form_layout_unavailable": tr(
+        "application.storage.calc_sheets.review.labels.finding_saved_form_layout_unavailable"
+    ),
+    "finding_captured_ledger_unavailable": tr(
+        "application.storage.calc_sheets.review.labels.finding_captured_ledger_unavailable"
+    ),
+    "finding_amount_attribution_unavailable": tr(
+        "application.storage.calc_sheets.review.labels.finding_amount_attribution_unavailable"
+    ),
 }
 
 
+_VALUE_WORD_PREFIX: Final = "value:"
+"""Label keys ``value:<family>:<token>`` say one stored token by the word the ledger grid shows for it."""
+
+REVIEW_VALUE_WORD_FAMILIES: Final[dict[str, str]] = {
+    "direction": "desktop.ledger.direction.",
+    "classification": "desktop.ledger.classification.",
+    "lifecycle": "desktop.ledger.lifecycle.",
+    "category": "desktop.ledger.category.",
+    "irpf_category": "desktop.ledger.irpf_category.",
+    "iva_category": "desktop.ledger.iva_category.",
+    "deduction_fact_kind": "application.ledger.entry_options.deduction_fact_kind.",
+}
+"""Each enrolled family of stored tokens and the catalogue prefix of its words."""
+
+
+def review_value_word_key(family: str, token: str) -> str:
+    """The label key that says ``token`` of an enrolled ``family`` in words."""
+    if family not in REVIEW_VALUE_WORD_FAMILIES:
+        raise KeyError(family)
+    return f"{_VALUE_WORD_PREFIX}{family}:{token}"
+
+
+def _value_word(key: str, locale: str) -> str:
+    """The grid's word for a stored token, or the token itself where the catalogue has no word for it.
+
+    A token without a word stays visible rather than blank or guessed.
+    """
+    family, _, token = key.removeprefix(_VALUE_WORD_PREFIX).partition(":")
+    prefix = REVIEW_VALUE_WORD_FAMILIES[family]
+    return lookup_translation(prefix + token.lower(), locale=locale) or token
+
+
+_REVIEW_NOTE_REASONS: Final[frozenset[str]] = (
+    GATE_REFUSED_REASONS | DERIVED_GATE_REASONS | frozenset({CREDIT_RESOLUTION_APPLIED_REASON})
+)
+"""The notes a review lists: those withholding filing, those derived from a stale screen, and an accepted one."""
+
+
 def _note_translation_key(reason: str) -> str:
-    if reason not in GATE_REFUSED_REASONS:
+    if reason not in _REVIEW_NOTE_REASONS:
         raise KeyError(_NOTE_LABEL_PREFIX + reason)
     return what_locale_key(reason)
 
@@ -195,7 +202,10 @@ class ReviewWorkbookLabels:
 
         A ``note_<reason>`` label is the calculation-note catalogue's sentence
         for a reason that withholds filing, so the review words it as the form does.
+        A ``value:<family>:<token>`` label is the ledger grid's word for a stored token.
         """
+        if key.startswith(_VALUE_WORD_PREFIX):
+            return _value_word(key, self.locale.value)
         translation_key = (
             _note_translation_key(key.removeprefix(_NOTE_LABEL_PREFIX))
             if key.startswith(_NOTE_LABEL_PREFIX)

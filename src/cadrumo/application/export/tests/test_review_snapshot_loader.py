@@ -293,7 +293,9 @@ def test_a_blocking_note_naming_no_box_is_a_revision_level_finding_in_the_workbo
 
     (finding,) = [item for item in snapshot.findings if item.code == "calculation_note.unrouted_observation"]
     assert finding.related_ids == ()
-    assert any("calculation_note.unrouted_observation" in text for text in _workbook_texts(snapshot))
+    texts = _workbook_texts(snapshot)
+    assert ReviewWorkbookLabels(OutputLanguage.EN)("note_unrouted_observation") in texts
+    assert not any("calculation_note." in text for text in texts)
 
 
 def test_a_revision_without_a_blocking_note_adds_no_note_finding() -> None:
@@ -318,7 +320,9 @@ def test_an_unstamped_revision_is_a_stale_screen_finding_under_the_pinned_author
     assert revision.screen_stamp is None
     (finding,) = [item for item in snapshot.findings if item.code == stale_code]
     assert finding.related_ids == ()
-    assert any(stale_code in text for text in _workbook_texts(snapshot))
+    texts = _workbook_texts(snapshot)
+    assert ReviewWorkbookLabels(OutputLanguage.EN)("note_" + CALCULATION_SCREEN_OUTDATED_REASON) in texts
+    assert not any(stale_code in text for text in texts)
     assert not [item for item in unstated.findings if item.code == stale_code]
 
 

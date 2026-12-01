@@ -1,14 +1,32 @@
-"""Project a sealed local review baseline through the canonical workbook plan."""
+"""Project a sealed local review baseline through the canonical workbook plan.
+
+The review is read by people: the person and anyone they give it to, such as
+their gestor. Every heading and every stored token is said in the person's
+language through the locale catalogue; a casilla is named by its printed number
+and, where the saved form kept it, its concept; a movement by its date and
+description; a linked invoice by its number and counterparty; an attached
+document by the movement it belongs to. The workbook carries no internal
+identifier, digest, revision or schema field: the saved snapshot keeps those,
+and the operation's receipt reports them.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Final
 from uuid import UUID
 
+from ....core.casilla_id import CasillaId
+from ....domain.invoices.models import Invoice
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow
-from ...export.review_snapshot import CalculationReviewSelection, ReviewSnapshot, ReviewSourceKind
+from ...export.review_snapshot import (
+    CalculationReviewSelection,
+    ReviewFinding,
+    ReviewSnapshot,
+    ReviewSourceKind,
+)
 from ...export.review_snapshot_loader import CALCULATION_NOTE_FINDING_PREFIX
 from .form_workbook import add_saved_review_form
 from .number_formats import numeric_format
@@ -25,11 +43,10 @@ from .records import (
     SheetValueCell,
     TabName,
 )
+from .review_labels import review_value_word_key
 from .review_workbook_overview import append_calculation_overview
 from .theme import StyleRole
 from .workbook_cells import SheetCellValue
-
-_FX_RATE_COLUMN = 17
 
 _MAX_ROWS = 10_000
 _MAX_CELLS = 250_000
@@ -37,26 +54,71 @@ _MAX_CELL_TEXT = 40_000
 _HEADER_ROW = 4
 _FIRST_ROW = 5
 _REVIEW_ROWS = 30
+_SPREADSHEET_EPOCH: Final = date(1899, 12, 30)
+_REVIEW_FINDING_PREFIX: Final = "review."
+_PART_SEPARATOR: Final = " · "
+_BYTES_PER_KILOBYTE: Final = Decimal(1024)
+
+#: The Detalle tab's columns in order: the ledger grid's facts a review needs, worded.
+_LEDGER_HEADERS: Final[tuple[str, ...]] = (
+    "booked_date",
+    "value_date",
+    "description",
+    "counterparty",
+    "counterparty_country",
+    "direction",
+    "amount",
+    "currency",
+    "eur_value",
+    "fx_rate",
+    "classification",
+    "business_pct",
+    "category",
+    "irpf_category",
+    "iva_category",
+    "taxable_base",
+    "iva_rate",
+    "iva_amount",
+    "recargo_amount",
+    "deduction_fact_kind",
+    "linked_invoice",
+    "documents",
+    "results",
+    "lifecycle_state",
+)
+_LEDGER_COLUMN: Final[dict[str, int]] = {header: index for index, header in enumerate(_LEDGER_HEADERS, 1)}
+_RESULT_HEADERS: Final[tuple[str, ...]] = (
+    "casilla",
+    "concept",
+    "row",
+    "value",
+    "exact_value",
+    "currency",
+    "source_kind",
+    "calculation_note",
+)
+_RESULT_VALUE_COLUMN: Final = _RESULT_HEADERS.index("value") + 1
 
 type ReviewLabelResolver = Callable[[str], str]
 
 
 def _column_width(header: str) -> int:
-    if header in {"casilla", "currency", "unit", "byte_length"}:
+    if header in {"casilla", "currency", "row", "documents", "size_kb", "counterparty_country"}:
         return 14
     if header in {"booked_date", "value_date", "review_date"}:
-        return 18
-    if header in {"detail", "finding", "scenario", "description", "reason", "calculation_note"}:
+        return 16
+    if header in {"finding", "scenario", "description", "calculation_note", "concept", "movement"}:
         return 60
-    if header in {"value", "digest", "registry_digest", "source_refs", "legal_refs"}:
-        return 48
-    if header in {"sources", "results", "evidence", "attachments", "document_links", "reference"}:
+    if header in {"value", "results", "evidence", "reference"}:
         return 38
     return 26
 
 
-def _exact(value: Decimal | None) -> str | None:
-    return str(value) if value is not None else None
+def _serial_date(value: str | None) -> Decimal | None:
+    """A stored ISO date as the spreadsheet's day number, so the cell is a real date."""
+    if value is None:
+        return None
+    return Decimal((date.fromisoformat(value) - _SPREADSHEET_EPOCH).days)
 
 
 class _ReviewLayout:
@@ -71,6 +133,12 @@ class _ReviewLayout:
         self.filters: list[SheetAutoFilter] = []
         self.formats: list[SheetNumberFormat] = []
         self.tabs: list[TabName] = []
+
+    def word(self, family: str, token: str | None) -> str | None:
+        """Say a stored token in the review's language; an absent token stays absent."""
+        if token is None or not token.strip():
+            return None
+        return self.label(review_value_word_key(family, token))
 
     def row(self, tab: TabName, row: int, values: Sequence[SheetCellValue]) -> None:
         if row > _MAX_ROWS or len(self.cells) + len(values) > _MAX_CELLS:
@@ -118,7 +186,7 @@ class _ReviewLayout:
         if not rows:
             notice_text += "\n" + self.label("no_captured_rows")
         self.row(tab, 2, (notice_text,))
-        self.row(tab, 3, (self.label("overview"), "'Guía'!A1"))
+        self.row(tab, 3, (self.label("overview_hint"),))
         self.row(tab, _HEADER_ROW, tuple(self.label(header) for header in headers))
         for index, values in enumerate(rows, _FIRST_ROW):
             if len(values) != len(headers):
@@ -167,6 +235,70 @@ class _ReviewLayout:
                 )
             )
 
+    def date(self, tab: TabName, row: int, column: int, value: Decimal | None) -> None:
+        if value is not None:
+            self.formats.append(
+                SheetNumberFormat(address=SheetCellAddress.at(tab, row, column), data_type="date", pattern="yyyy-mm-dd")
+            )
+
+
+class _Names:
+    """How the review names a casilla, a movement and an invoice, from captured facts only."""
+
+    def __init__(self, snapshot: ReviewSnapshot, layout: _ReviewLayout, invoice_names: Mapping[str, str]) -> None:
+        self._label = layout.label
+        self._casillas = _casilla_names(snapshot)
+        self._invoices = invoice_names
+        self._movements = {row.transaction_id: row for row in snapshot.ledger_rows}
+
+    def casilla_number(self, casilla_id: str) -> str:
+        return self._casillas.get(casilla_id, (casilla_id, ""))[0]
+
+    def casilla_concept(self, casilla_id: str) -> str | None:
+        concept = self._casillas.get(casilla_id, ("", ""))[1]
+        return concept or None
+
+    def casilla(self, casilla_id: str) -> str:
+        return f"{self._label('casilla')} {self.casilla_number(casilla_id)}"
+
+    def movement(self, transaction_id: str) -> str | None:
+        row = self._movements.get(transaction_id)
+        if row is None:
+            return None
+        parts = (row.value_date or row.booked_date, row.description, row.counterparty or "")
+        return _PART_SEPARATOR.join(part for part in parts if part)
+
+    def invoice(self, invoice_id: str | None) -> str | None:
+        if invoice_id is None:
+            return None
+        return self._invoices.get(invoice_id) or self._label("linked_invoice_unnamed")
+
+
+def _casilla_names(snapshot: ReviewSnapshot) -> dict[str, tuple[str, str]]:
+    """Each casilla's printed number and saved concept, as the saved form captured them."""
+    saved = snapshot.saved_form
+    if saved is None:
+        return {}
+    wording = {item.key: item.text for item in saved.rendering.labels}
+    return {
+        str(casilla.id): (
+            casilla.number,
+            next((wording[key] for key in casilla.localization_keys if key in wording), ""),
+        )
+        for casilla in saved.rendering.registry_snapshot.revision.casillas
+    }
+
+
+def review_invoice_name(invoice: Invoice) -> str:
+    """An invoice by its human identity: series and number, counterparty and issue date."""
+    series = invoice.series
+    number = (
+        f"{series} {invoice.invoice_number}"
+        if series is not None and not invoice.invoice_number.startswith(series)
+        else invoice.invoice_number
+    )
+    return _PART_SEPARATOR.join((number, invoice.counterparty_name, invoice.issued_at.isoformat()))
+
 
 def build_review_workbook(
     snapshot: ReviewSnapshot,
@@ -174,12 +306,17 @@ def build_review_workbook(
     publication_id: UUID,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    invoice_names: Mapping[str, str] | None = None,
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Render captured facts only; labels are supplied by the localized caller.
 
     Calculation rows retain snapshot order. A ledger review carries no calculation
-    identity or casilla claim. Cross-references use explicit contribution identities,
-    never period proximity. No live formulas or external acquisition are generated.
+    claim or casilla. A movement names the casillas it feeds only through the
+    explicit contributions captured with the calculation, never by period
+    proximity. No live formulas or external acquisition are generated.
+    ``invoice_names`` names each linked invoice by its number and counterparty,
+    keyed by the invoice the movement links; an invoice it does not name is
+    said to be linked without a number.
     """
     if (
         max(
@@ -193,44 +330,29 @@ def build_review_workbook(
     ):
         raise ValueError("review exceeds workbook output limits; select a smaller snapshot")
     layout = _ReviewLayout(label)
+    names = _Names(snapshot, layout, invoice_names or {})
     selection = snapshot.selection
-    source_amounts = _source_amount_links(snapshot)
-    source_addresses = {
-        item.contribution_id: f"'Procedencia'!A{index}" for index, item in enumerate(snapshot.contributions, _FIRST_ROW)
-    }
-    ledger_addresses = {
-        item.transaction_id: f"'Detalle'!A{index}" for index, item in enumerate(snapshot.ledger_rows, _FIRST_ROW)
-    }
-    evidence_addresses = {
-        item.evidence_id: f"'Evidencia'!A{index}" for index, item in enumerate(snapshot.evidence, _FIRST_ROW)
-    }
-    _render_overview(snapshot, publication_id, exported_at, layout)
-
-    _render_results(snapshot, layout, source_addresses)
-
-    ledger_sources, ledger_results, ledger_evidence, invoice_evidence, evidence_sources = _source_links(
-        snapshot, source_addresses, source_amounts
-    )
-    ledger_rows = _ledger_rows(
-        snapshot, layout, ledger_sources, ledger_results, ledger_evidence, invoice_evidence, evidence_addresses
-    )
-    _render_ledger_table(layout, ledger_rows)
-    _render_support_tables(snapshot, layout, ledger_addresses, source_amounts, evidence_addresses, evidence_sources)
+    _render_overview(snapshot, exported_at, layout, names)
+    _render_results(snapshot, layout, names)
+    _render_ledger_table(snapshot, layout, names)
+    _render_support_tables(snapshot, layout, names)
     plan = SheetExportPlan[SheetReviewMetadata](
         metadata=SheetReviewMetadata(
             kind=selection.kind,
             snapshot_digest=snapshot.snapshot_digest,
             publication_id=publication_id,
             title=(
-                f"Modelo {selection.modelo} · {selection.filing_year} · {selection.period} · "
-                + (
-                    label("calculation_state_" + snapshot.calculation_lifecycle.state.value)
-                    if snapshot.calculation_lifecycle
-                    else label("not_captured")
+                _PART_SEPARATOR.join(
+                    (
+                        f"{label('modelo')} {selection.modelo}",
+                        f"{selection.filing_year} {selection.period}",
+                        label("calculation_state_" + snapshot.calculation_lifecycle.state.value)
+                        if snapshot.calculation_lifecycle
+                        else label("not_captured"),
+                    )
                 )
-                + f" · {selection.calculation_revision_id[:12]}"
                 if isinstance(selection, CalculationReviewSelection)
-                else label("ledger") + f" · {selection.ledger_snapshot_id[:12]}"
+                else label("ledger")
             ),
             exported_at=exported_at,
         ),
@@ -246,17 +368,12 @@ def build_review_workbook(
     return add_saved_review_form(plan, snapshot.saved_form) if snapshot.saved_form is not None else plan
 
 
-def _render_overview(
-    snapshot: ReviewSnapshot, publication_id: UUID, exported_at: datetime, layout: _ReviewLayout
-) -> None:
+def _render_overview(snapshot: ReviewSnapshot, exported_at: datetime, layout: _ReviewLayout, names: _Names) -> None:
     label = layout.label
     selection = snapshot.selection
     overview: list[tuple[SheetCellValue, ...]] = [
-        (label("status"), snapshot.status.value),
         (label("review_quality"), label("status_" + snapshot.status.value)),
-        (label("snapshot"), snapshot.snapshot_digest),
-        (label("publication"), str(publication_id)),
-        (label("exported_at"), exported_at.isoformat()),
+        (label("exported_at"), f"{exported_at:%Y-%m-%d %H:%M} UTC"),
         (label("evidence_scope"), label("index_only_notice")),
         (label("numeric_notice"), label("exact_decimal_notice")),
         (label("missing_data"), label("not_captured_notice")),
@@ -264,13 +381,8 @@ def _render_overview(
     if isinstance(selection, CalculationReviewSelection):
         append_calculation_overview(overview, snapshot, selection, label)
     else:
-        overview.extend(
-            ((label("ledger_snapshot"), selection.ledger_snapshot_id), (label("scope"), label("ledger_scope_notice")))
-        )
-    overview.extend(
-        (label("finding") + ": " + item.code, item.detail + "\n" + ", ".join(item.related_ids))
-        for item in snapshot.findings
-    )
+        overview.append((label("scope"), label("ledger_scope_notice")))
+    overview.extend((label("finding"), _finding_words(item, label, names)) for item in snapshot.findings)
     overview.extend(
         (label(key), Decimal(count))
         for key, count in (
@@ -281,20 +393,25 @@ def _render_overview(
             ("finding_count", len(snapshot.findings)),
         )
     )
-    overview.extend(
-        (label(key), target)
-        for key, target in (
-            ("ledger", "'Detalle'!A1"),
-            ("sources", "'Procedencia'!A1"),
-            ("evidence", "'Evidencia'!A1"),
-            ("review", "'Entradas'!A1"),
-        )
-    )
-    if isinstance(selection, CalculationReviewSelection):
-        overview.append((label("results"), "'Cálculos'!A1"))
     layout.table(TabName.GUIDE, "overview", "baseline_notice", ("field", "value"), overview)
     layout.widths[-1] = SheetColumnWidth(tab=TabName.GUIDE, column=2, width=90)
     layout.style(TabName.GUIDE, _FIRST_ROW, _FIRST_ROW + 1, 2, StyleRole.SECTION_BANNER)
+
+
+def _finding_words(finding: ReviewFinding, label: ReviewLabelResolver, names: _Names) -> str:
+    """Say one review finding in words; a note that names a casilla says which."""
+    code = finding.code
+    if code.startswith(CALCULATION_NOTE_FINDING_PREFIX):
+        key = "note_" + code.removeprefix(CALCULATION_NOTE_FINDING_PREFIX)
+        try:
+            words = label(key)
+        except KeyError:
+            words = label("finding_other")
+        return _PART_SEPARATOR.join((names.casilla(finding.related_ids[0]), words)) if finding.related_ids else words
+    try:
+        return label("finding_" + code.removeprefix(_REVIEW_FINDING_PREFIX))
+    except KeyError:
+        return label("finding_other")
 
 
 def _calculation_notes_by_casilla(snapshot: ReviewSnapshot, label: ReviewLabelResolver) -> dict[str, str]:
@@ -310,323 +427,183 @@ def _calculation_notes_by_casilla(snapshot: ReviewSnapshot, label: ReviewLabelRe
     return {casilla_id: "\n".join(words) for casilla_id, words in notes.items()}
 
 
-def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, source_addresses: dict[str, str]) -> None:
+def _source_kinds(snapshot: ReviewSnapshot, layout: _ReviewLayout, contribution_ids: Sequence[str]) -> str:
+    kinds = {item.contribution_id: item.kind for item in snapshot.contributions}
+    words = dict.fromkeys(layout.label("source_kind_" + kinds[key].value) for key in contribution_ids if key in kinds)
+    return "\n".join(words)
+
+
+def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Names) -> None:
     label = layout.label
-    selection = snapshot.selection
-    if isinstance(selection, CalculationReviewSelection):
-        notes = _calculation_notes_by_casilla(snapshot, label)
-        layout.table(
-            TabName.CALCULOS,
-            "results",
-            "baseline_notice",
-            (
-                "amount_id",
-                "casilla",
-                "row_id",
-                "value",
-                "exact_value",
-                "unit",
-                "currency",
-                "rounding",
-                "sources",
-                "formula",
-                "legal_refs",
-                "source_refs",
-                "calculation_note",
-            ),
-            [
-                (
-                    item.amount_id,
-                    item.casilla_id,
-                    item.row_id,
-                    item.value,
-                    str(item.value),
-                    item.unit,
-                    item.currency,
-                    item.rounding,
-                    "\n".join(source_addresses[key] for key in item.contribution_ids),
-                    item.formula_reference,
-                    "\n".join(item.legal_refs),
-                    "\n".join(item.source_refs),
-                    notes.get(str(item.casilla_id), ""),
-                )
-                for item in snapshot.amounts
-            ]
-            + [
-                (
-                    item.value_id,
-                    item.casilla_id,
-                    None,
-                    item.value,
-                    item.value,
-                    "text",
-                    None,
-                    label("not_captured"),
-                    "\n".join(source_addresses[key] for key in item.contribution_ids),
-                    item.formula_reference,
-                    "\n".join(item.legal_refs),
-                    "\n".join(item.source_refs),
-                    notes.get(str(item.casilla_id), ""),
-                )
-                for item in snapshot.text_values
-            ],
-        )
-        for index, amount in enumerate(snapshot.amounts, _FIRST_ROW):
-            layout.numeric(TabName.CALCULOS, index, 4, amount.value, unit=amount.unit, currency=amount.currency)
-        if snapshot.amounts:
-            layout.style(
-                TabName.CALCULOS, _FIRST_ROW, _HEADER_ROW + len(snapshot.amounts), 4, StyleRole.COMPUTED, start_column=4
-            )
+    if not isinstance(snapshot.selection, CalculationReviewSelection):
+        return
+    notes = _calculation_notes_by_casilla(snapshot, label)
 
+    def casilla_cells(casilla_id: CasillaId) -> tuple[str, str | None]:
+        return names.casilla_number(str(casilla_id)), names.casilla_concept(str(casilla_id))
 
-def _source_links(
-    snapshot: ReviewSnapshot, source_addresses: dict[str, str], source_amounts: dict[str, list[str]]
-) -> tuple[
-    dict[str, list[str]], dict[str, list[str]], dict[str, list[str]], dict[str, list[str]], dict[str, list[str]]
-]:
-    ledger_sources: dict[str, list[str]] = {}
-    ledger_results: dict[str, list[str]] = {}
-    ledger_evidence: dict[str, list[str]] = {}
-    invoice_evidence: dict[str, list[str]] = {}
-    evidence_sources: dict[str, list[str]] = {item.evidence_id: [] for item in snapshot.evidence}
-    for source in snapshot.contributions:
-        for evidence_id in source.evidence_ids:
-            evidence_sources[evidence_id].append(source_addresses[source.contribution_id])
-        if source.kind is ReviewSourceKind.LEDGER_ROW:
-            ledger_sources.setdefault(source.source_id, []).append(source_addresses[source.contribution_id])
-            ledger_results.setdefault(source.source_id, []).extend(source_amounts[source.contribution_id])
-            ledger_evidence.setdefault(source.source_id, []).extend(source.evidence_ids)
-        elif source.kind is ReviewSourceKind.INVOICE:
-            invoice_evidence.setdefault(source.source_id, []).extend(source.evidence_ids)
-    return ledger_sources, ledger_results, ledger_evidence, invoice_evidence, evidence_sources
-
-
-def _ledger_rows(
-    snapshot: ReviewSnapshot,
-    layout: _ReviewLayout,
-    ledger_sources: dict[str, list[str]],
-    ledger_results: dict[str, list[str]],
-    ledger_evidence: dict[str, list[str]],
-    invoice_evidence: dict[str, list[str]],
-    evidence_addresses: dict[str, str],
-) -> list[tuple[SheetCellValue, ...]]:
-    label = layout.label
-    ledger_rows: list[tuple[SheetCellValue, ...]] = []
-    for index, row in enumerate(snapshot.ledger_rows, _FIRST_ROW):
-        booked = date.fromisoformat(row.booked_date)
-        linked_results = tuple(dict.fromkeys(ledger_results.get(row.transaction_id, ())))
-        captured_evidence_ids = tuple(
-            dict.fromkeys(
-                (
-                    *ledger_evidence.get(row.transaction_id, ()),
-                    *(invoice_evidence.get(row.invoice_id, ()) if row.invoice_id is not None else ()),
-                    *row.attachment_ids,
-                    *row.document_link_ids,
-                    row.purchase_invoice_evidence_id,
-                )
-            )
-        )
-        evidence_links = tuple(
-            evidence_addresses[key] for key in captured_evidence_ids if key is not None and key in evidence_addresses
-        )
-        ledger_rows.append(
-            (
-                row.transaction_id,
-                Decimal((booked - date(1899, 12, 30)).days),
-                row.value_date,
-                row.direction,
-                row.amount,
-                row.currency,
-                row.value_in_eur,
-                row.business_classification,
-                row.taxable_base,
-                row.iva_amount,
-                row.counterparty,
-                row.invoice_id,
-                row.fingerprint,
-                "\n".join(ledger_sources.get(row.transaction_id, ())) or label("unattributed"),
-                "\n".join(row.attachment_ids),
-                "\n".join(row.document_link_ids),
-                row.fx_rate,
-                row.business_pct,
-                row.iva_rate,
-                row.recargo_amount,
-                row.iva_category,
-                row.irpf_category,
-                row.purchase_invoice_evidence_id,
-                str(row.amount),
-                "\n".join(row.legal_refs),
-                "\n".join(row.source_refs),
-                "\n".join(linked_results) or label("unattributed"),
-                "\n".join(evidence_links) or label("no_inventory_reference"),
-                row.lifecycle_state,
-                row.description,
-                row.usage_ratio_id,
-                row.deduction_fact_kind,
-                row.art_104_tres_exclusion,
-                row.input_classification,
-                row.prorrata_sector_id,
-                row.prorrata_reference,
-                row.category_id,
-                row.source_jurisdiction,
-                row.m210_official_tipo_renta_code,
-                row.m210_gross_income_amount,
-                row.m210_applicable_rate,
-                row.m210_payer_mode,
-                row.m210_payer_id,
-                row.m210_asset_or_right_id,
-                row.counterparty_country,
-                _exact(row.value_in_eur),
-                _exact(row.taxable_base),
-                _exact(row.iva_amount),
-                _exact(row.fx_rate),
-                _exact(row.business_pct),
-                _exact(row.iva_rate),
-                _exact(row.recargo_amount),
-                _exact(row.m210_gross_income_amount),
-                _exact(row.m210_applicable_rate),
-            )
-        )
-        _format_ledger_row(layout, index, row)
-    return ledger_rows
-
-
-def _render_ledger_table(layout: _ReviewLayout, ledger_rows: list[tuple[SheetCellValue, ...]]) -> None:
     layout.table(
-        TabName.DETALLE,
-        "ledger",
-        "ledger_notice",
-        (
-            "transaction",
-            "booked_date",
-            "value_date",
-            "direction",
-            "amount",
-            "currency",
-            "eur_value",
-            "classification",
-            "taxable_base",
-            "iva_amount",
-            "counterparty",
-            "invoice",
-            "digest",
-            "sources",
-            "attachments",
-            "document_links",
-            "fx_rate",
-            "business_pct",
-            "iva_rate",
-            "recargo_amount",
-            "iva_category",
-            "irpf_category",
-            "purchase_invoice_evidence",
-            "exact_amount",
-            "legal_refs",
-            "source_refs",
-            "results",
-            "evidence",
-            "lifecycle_state",
-            "description",
-            "usage_ratio_id",
-            "deduction_fact_kind",
-            "art_104_tres_exclusion",
-            "input_classification",
-            "prorrata_sector_id",
-            "prorrata_reference",
-            "category_id",
-            "source_jurisdiction",
-            "m210_official_tipo_renta_code",
-            "m210_gross_income_amount",
-            "m210_applicable_rate",
-            "m210_payer_mode",
-            "m210_payer_id",
-            "m210_asset_or_right_id",
-            "counterparty_country",
-            "exact_eur_value",
-            "exact_taxable_base",
-            "exact_iva_amount",
-            "exact_fx_rate",
-            "exact_business_pct",
-            "exact_iva_rate",
-            "exact_recargo_amount",
-            "exact_m210_gross_income_amount",
-            "exact_m210_applicable_rate",
-        ),
-        ledger_rows,
+        TabName.CALCULOS,
+        "results",
+        "baseline_notice",
+        _RESULT_HEADERS,
+        [
+            (
+                *casilla_cells(item.casilla_id),
+                item.row_id or "",
+                item.value,
+                str(item.value),
+                item.currency or "",
+                _source_kinds(snapshot, layout, item.contribution_ids),
+                notes.get(str(item.casilla_id), ""),
+            )
+            for item in snapshot.amounts
+        ]
+        + [
+            (
+                *casilla_cells(item.casilla_id),
+                "",
+                item.value,
+                item.value,
+                "",
+                _source_kinds(snapshot, layout, item.contribution_ids),
+                notes.get(str(item.casilla_id), ""),
+            )
+            for item in snapshot.text_values
+        ],
     )
+    for index, amount in enumerate(snapshot.amounts, _FIRST_ROW):
+        layout.numeric(
+            TabName.CALCULOS, index, _RESULT_VALUE_COLUMN, amount.value, unit=amount.unit, currency=amount.currency
+        )
+    if snapshot.amounts:
+        layout.style(
+            TabName.CALCULOS,
+            _FIRST_ROW,
+            _HEADER_ROW + len(snapshot.amounts),
+            _RESULT_VALUE_COLUMN,
+            StyleRole.COMPUTED,
+            start_column=_RESULT_VALUE_COLUMN,
+        )
 
 
-def _render_support_tables(
-    snapshot: ReviewSnapshot,
-    layout: _ReviewLayout,
-    ledger_addresses: dict[str, str],
-    source_amounts: dict[str, list[str]],
-    evidence_addresses: dict[str, str],
-    evidence_sources: dict[str, list[str]],
-) -> None:
+def _results_by_movement(snapshot: ReviewSnapshot, names: _Names) -> dict[str, list[str]]:
+    """The casillas each movement feeds, through the contributions captured with the calculation."""
+    casillas_by_contribution: dict[str, list[str]] = {}
+    for amount in (*snapshot.amounts, *snapshot.text_values):
+        for key in amount.contribution_ids:
+            casillas_by_contribution.setdefault(key, []).append(names.casilla(str(amount.casilla_id)))
+    fed: dict[str, list[str]] = {}
+    for source in snapshot.contributions:
+        if source.kind is ReviewSourceKind.LEDGER_ROW:
+            fed.setdefault(source.source_id, []).extend(casillas_by_contribution.get(source.contribution_id, ()))
+    return {key: list(dict.fromkeys(values)) for key, values in fed.items()}
+
+
+def _document_count(row: LedgerEvidenceRow) -> Decimal:
+    documents = {*row.attachment_ids, *row.document_link_ids}
+    if row.purchase_invoice_evidence_id is not None:
+        documents.add(row.purchase_invoice_evidence_id)
+    return Decimal(len(documents))
+
+
+def _render_ledger_table(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Names) -> None:
     label = layout.label
+    results = _results_by_movement(snapshot, names)
+    rows: list[tuple[SheetCellValue, ...]] = []
+    for index, row in enumerate(snapshot.ledger_rows, _FIRST_ROW):
+        cells: dict[str, SheetCellValue] = {
+            "booked_date": _serial_date(row.booked_date),
+            "value_date": _serial_date(row.value_date),
+            "description": row.description,
+            "counterparty": row.counterparty,
+            "counterparty_country": row.counterparty_country or "",
+            "direction": layout.word("direction", row.direction),
+            "amount": row.amount,
+            "currency": row.currency,
+            "eur_value": row.value_in_eur,
+            "fx_rate": row.fx_rate,
+            "classification": layout.word("classification", row.business_classification),
+            "business_pct": row.business_pct,
+            "category": layout.word("category", row.category_id) or "",
+            "irpf_category": layout.word("irpf_category", row.irpf_category) or "",
+            "iva_category": layout.word("iva_category", row.iva_category) or "",
+            "taxable_base": row.taxable_base,
+            "iva_rate": row.iva_rate,
+            "iva_amount": row.iva_amount,
+            "recargo_amount": row.recargo_amount,
+            "deduction_fact_kind": layout.word("deduction_fact_kind", row.deduction_fact_kind) or "",
+            "linked_invoice": names.invoice(row.invoice_id) or "",
+            "documents": _document_count(row),
+            "results": "\n".join(results.get(row.transaction_id, ())) or label("unattributed"),
+            "lifecycle_state": layout.word("lifecycle", row.lifecycle_state),
+        }
+        rows.append(tuple(cells[header] for header in _LEDGER_HEADERS))
+        _format_ledger_row(layout, index, row)
+    layout.table(TabName.DETALLE, "ledger", "movements_notice", _LEDGER_HEADERS, rows)
+
+
+def _evidence_movements(snapshot: ReviewSnapshot, names: _Names) -> dict[str, list[str]]:
+    """The movements each attached document belongs to, by the documents each movement names."""
+    movements: dict[str, list[str]] = {}
+    for row in snapshot.ledger_rows:
+        described = names.movement(row.transaction_id)
+        if described is None:
+            continue
+        for key in (*row.attachment_ids, *row.document_link_ids, row.purchase_invoice_evidence_id):
+            if key is not None:
+                movements.setdefault(key, []).append(described)
+    return {key: list(dict.fromkeys(values)) for key, values in movements.items()}
+
+
+def _media_word(media_type: str | None) -> str:
+    """A document's kind as its format's short name: ``application/pdf`` is PDF."""
+    if media_type is None:
+        return ""
+    return media_type.rsplit("/", 1)[-1].split("+", 1)[0].upper()
+
+
+def _render_support_tables(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Names) -> None:
+    label = layout.label
+    amounts_by_contribution: dict[str, list[str]] = {}
+    for amount in (*snapshot.amounts, *snapshot.text_values):
+        for key in amount.contribution_ids:
+            amounts_by_contribution.setdefault(key, []).append(names.casilla(str(amount.casilla_id)))
     layout.table(
         TabName.PROVENANCE,
         "sources",
         "attribution_notice",
-        (
-            "contribution",
-            "kind",
-            "source_id",
-            "source_revision",
-            "digest",
-            "ledger",
-            "results",
-            "evidence",
-            "detail",
-            "source_kind",
-        ),
+        ("results", "source_kind", "movement", "documents"),
         [
             (
-                item.contribution_id,
-                item.kind.value,
-                item.source_id,
-                item.source_revision,
-                item.source_digest,
-                ledger_addresses.get(item.source_id)
+                "\n".join(dict.fromkeys(amounts_by_contribution.get(item.contribution_id, ())))
+                or label("unattributed"),
+                label("source_kind_" + item.kind.value),
+                (names.movement(item.source_id) or "")
                 if item.kind is ReviewSourceKind.LEDGER_ROW
                 else label("not_ledger_source"),
-                "\n".join(source_amounts[item.contribution_id]) or label("unattributed"),
-                "\n".join(evidence_addresses[key] for key in item.evidence_ids),
-                item.detail,
-                label("source_kind_" + item.kind.value),
+                Decimal(len(item.evidence_ids)),
             )
             for item in snapshot.contributions
         ],
     )
+    movements = _evidence_movements(snapshot, names)
     layout.table(
         TabName.EVIDENCIA,
         "evidence",
         "index_only_notice",
-        (
-            "evidence_id",
-            "source_revision",
-            "disposition",
-            "digest",
-            "media_type",
-            "byte_length",
-            "reason",
-            "availability",
-            "sources",
-        ),
+        ("document", "movement", "media_type", "size_kb", "availability"),
         [
             (
-                item.evidence_id,
-                item.source_revision,
-                item.disposition.value,
-                item.digest,
-                item.media_type,
-                Decimal(item.byte_length) if item.byte_length is not None else None,
-                item.reason,
+                f"{label('document')} {position}",
+                "\n".join(movements.get(item.evidence_id, ())) or label("unattributed"),
+                _media_word(item.media_type),
+                (Decimal(item.byte_length) / _BYTES_PER_KILOBYTE).quantize(Decimal(1))
+                if item.byte_length is not None
+                else "",
                 label("evidence_" + item.disposition.value),
-                "\n".join(evidence_sources[item.evidence_id]) or label("unattributed"),
             )
-            for item in snapshot.evidence
+            for position, item in enumerate(snapshot.evidence, 1)
         ],
     )
     layout.table(
@@ -646,45 +623,17 @@ def _render_support_tables(
     layout.style(TabName.ENTRADAS, _FIRST_ROW, _HEADER_ROW + _REVIEW_ROWS, 6, StyleRole.INPUT)
 
 
-def _source_amount_links(snapshot: ReviewSnapshot) -> dict[str, list[str]]:
-    amount_addresses = {
-        item.amount_id: f"'Cálculos'!A{index}" for index, item in enumerate(snapshot.amounts, _FIRST_ROW)
-    }
-    amount_addresses.update(
-        {
-            item.value_id: f"'Cálculos'!A{index}"
-            for index, item in enumerate(snapshot.text_values, _FIRST_ROW + len(snapshot.amounts))
-        }
-    )
-    source_amounts: dict[str, list[str]] = {item.contribution_id: [] for item in snapshot.contributions}
-    for amount in snapshot.amounts:
-        for source_id in amount.contribution_ids:
-            source_amounts[source_id].append(amount_addresses[amount.amount_id])
-    for item in snapshot.text_values:
-        for source_id in item.contribution_ids:
-            source_amounts[source_id].append(amount_addresses[item.value_id])
-
-    return source_amounts
-
-
 def _format_ledger_row(layout: _ReviewLayout, index: int, row: LedgerEvidenceRow) -> None:
-    layout.formats.append(
-        SheetNumberFormat(
-            address=SheetCellAddress.at(TabName.DETALLE, index, 2), data_type="date", pattern="yyyy-mm-dd"
-        )
-    )
-    for column, value in (
-        (5, row.amount),
-        (7, row.value_in_eur),
-        (9, row.taxable_base),
-        (10, row.iva_amount),
-        (_FX_RATE_COLUMN, row.fx_rate),
-        (18, row.business_pct),
-        (19, row.iva_rate),
-        (20, row.recargo_amount),
-        (40, row.m210_gross_income_amount),
-        (41, row.m210_applicable_rate),
+    for header, value in (("booked_date", row.booked_date), ("value_date", row.value_date)):
+        layout.date(TabName.DETALLE, index, _LEDGER_COLUMN[header], _serial_date(value))
+    for header, value, unit, currency in (
+        ("amount", row.amount, "money", row.currency),
+        ("eur_value", row.value_in_eur, "money", "EUR"),
+        ("taxable_base", row.taxable_base, "money", row.currency),
+        ("iva_amount", row.iva_amount, "money", row.currency),
+        ("recargo_amount", row.recargo_amount, "money", row.currency),
+        ("fx_rate", row.fx_rate, "decimal", None),
+        ("business_pct", row.business_pct, "percentage", None),
+        ("iva_rate", row.iva_rate, "percentage", None),
     ):
-        unit = "ratio" if column in {18, 19, 41} else "decimal" if column == _FX_RATE_COLUMN else "money"
-        currency = "EUR" if column == 7 else row.currency
-        layout.numeric(TabName.DETALLE, index, column, value, unit=unit, currency=currency)
+        layout.numeric(TabName.DETALLE, index, _LEDGER_COLUMN[header], value, unit=unit, currency=currency)

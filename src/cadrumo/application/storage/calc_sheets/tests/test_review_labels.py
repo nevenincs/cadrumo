@@ -9,6 +9,7 @@ import pytest
 
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import MissingTranslationError, override_locales_root
+from ....export.review_snapshot import ReviewSnapshotContent, seal_review_snapshot
 from ..records import TabName
 from ..review_labels import REVIEW_LABEL_KEYS, ReviewWorkbookLabels
 from ..review_workbook import build_review_workbook
@@ -116,26 +117,73 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
     )
     cells = {cell.address.qualified(): cell.value for cell in plan.value_cells}
     if ledger_only:
-        assert plan.metadata.title == labels("ledger") + " · aaaaaaaaaaaa"
+        assert plan.metadata.title == labels("ledger")
     else:
-        assert plan.metadata.title == "Modelo 303 · 2026 · 1T · " + labels("not_captured") + " · cccccccccccc"
+        assert plan.metadata.title == labels("modelo") + " 303 · 2026 1T · " + labels("not_captured")
     assert cells["'Guía'!A1"] == overview
-    assert cells["'Guía'!B6"] == provisional
+    assert cells["'Guía'!B5"] == provisional
     assert cells["'Entradas'!A1"] == review
     assert cells["'Entradas'!B5"] is None
-    assert cells["'Evidencia'!C5"] == "missing"
-    assert cells["'Evidencia'!H5"] == missing
-    assert cells["'Detalle'!K5"] == '=IMPORTXML("https://example.invalid", "x")'
-    assert cells["'Detalle'!Y5"] == "law"
-    assert cells["'Detalle'!Z5"] == "official-source"
-    assert labels("not_captured") == cells["'Detalle'!G5"]
+    assert cells["'Evidencia'!E5"] == missing
+    assert cells["'Detalle'!D5"] == '=IMPORTXML("https://example.invalid", "x")'
+    assert labels("not_captured") == cells["'Detalle'!B5"]
     assert not plan.formula_cells
     assert not plan.protected_ranges
     if ledger_only:
         assert TabName.CALCULOS not in plan.tabs
-        assert cells["'Detalle'!AA5"] == labels("unattributed")
+        assert cells["'Detalle'!W5"] == labels("unattributed")
     else:
+        assert cells["'Cálculos'!A5"] == "29"
         assert cells["'Cálculos'!D5"] == Decimal("25.20")
         assert cells["'Cálculos'!E5"] == "25.20"
-        assert cells["'Cálculos'!I5"] == "'Procedencia'!A5"
-        assert cells["'Detalle'!AA5"] == "'Cálculos'!A5"
+        assert cells["'Detalle'!W5"] == labels("casilla") + " 29"
+    visible = " ".join(str(cell.value) for cell in plan.value_cells)
+    for identifier in ("a" * 12, "b" * 12, "c" * 12, "d" * 12, "e" * 12, "f" * 12, "1" * 12, "law", "official-source"):
+        assert identifier not in visible
+
+
+def test_spanish_review_says_stored_tokens_by_the_ledger_grid_words() -> None:
+    """Direction, classification, IVA category and lifecycle read as the grid shows them, never as tokens."""
+    snapshot = review_snapshot()
+    original = snapshot.ledger_rows[0]
+    row = type(original).model_validate(
+        {
+            **original.model_dump(),
+            "direction": "OUTGOING",
+            "business_classification": "BUSINESS",
+            "iva_category": "domestic_general",
+            "deduction_fact_kind": "domestic_current",
+            "lifecycle_state": "ACTIVE",
+            "description": "Material de oficina",
+        }
+    )
+    content = ReviewSnapshotContent.model_validate(
+        {**snapshot.model_dump(exclude={"snapshot_digest"}), "ledger_rows": (row,)}
+    )
+    labels = ReviewWorkbookLabels(OutputLanguage.ES)
+    plan = build_review_workbook(
+        seal_review_snapshot(content),
+        publication_id=UUID(int=2),
+        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        label=labels,
+    )
+    headers = {
+        cell.address.column: cell.value
+        for cell in plan.value_cells
+        if cell.address.qualified().startswith("'Detalle'!") and cell.address.row == 4
+    }
+    values = {
+        headers[cell.address.column]: cell.value
+        for cell in plan.value_cells
+        if cell.address.qualified().startswith("'Detalle'!") and cell.address.row == 5
+    }
+    assert values["Sentido del movimiento registrado"] == "Salida"
+    assert values["Clasificación empresarial"] == "Empresarial"
+    assert values["Categoría de IVA registrada"] == "Tipo general"
+    assert values["Tipo de dato de deducción"] == "Operaciones interiores corrientes"
+    assert values["Estado del ciclo de vida registrado"] == "Activo"
+    assert values["Descripción capturada"] == "Material de oficina"
+    assert values["Resultados guardados"] == "Casilla 29"
+    guide = [cell.value for cell in plan.value_cells if cell.address.qualified().startswith("'Guía'!")]
+    assert labels("finding_other") in guide
+    assert not any(isinstance(value, str) and value.startswith("missing_payload") for value in guide)
