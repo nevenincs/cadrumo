@@ -1527,6 +1527,8 @@ application:
           xml_cii: CII e-számla
           xml_facturae: Facturae e-számla
           xml_ubl: UBL e-számla
+    export:
+      absent: nincs adat
     periods:
       served:
         annual: Év
@@ -2009,6 +2011,12 @@ application:
           épül, amelyekből hiányzik az igazolás.
         what_to_do: Nézd át az egész év áfa-nyilvántartását, pótold a hiányzó igazolást,
           majd számolj újra.
+      iva_deduction_withheld_without_invoice:
+        what: Néhány kiadáshoz nincs csatolt vagy összekapcsolt számla, ezért az IVA-juk
+          kimarad a levonható IVA-ból.
+        what_to_do: A levonáshoz csatold vagy kapcsold hozzá az egyes kiadások számláját
+          a nyilvántartásodban, majd számolj újra. Számla nélkül az IVA nem vonható
+          le.
       iva_operation_date_after_movement:
         what: Néhány főkönyvi sor ügyleti dátuma későbbi a banki dátumánál. Ha ez
           a pénz előleg volt, az áfája a beérkezéskor vált esedékessé.
@@ -3074,6 +3082,12 @@ application:
         például amikor a fizetendő összeg egy részét a házastársad visszatérítésének
         terhére felfüggesztik, vagy lemondasz egy visszatérítésről. A Cadrumo az idei
         nyomtatvány maradékát még nem számolja ki.'
+      export_text_character_not_admitted: 'Semmi sem íródott ki: a(z) „%{field_label}”
+        (a „%{record_type}” rekord %{first_position}-%{last_position}. pozíciója)
+        a(z) „%{field_value}” értékben a(z) „%{character}” (%{code_point}) karaktert
+        tartalmazza, amelyet az AEAT rekordterve itt nem enged meg. Elhagyása vagy
+        cseréje más adatot vallana be. Javítsd a profilodban, úgy, ahogy az AEAT adózói
+        nyilvántartásában (censo) szerepel, és exportálj újra.'
       export_text_unrepresentable_character: 'Semmi sem íródott ki: a(z) „%{field_value}”
         a(z) „%{character}” (%{code_point}) karaktert tartalmazza, amelyet az AEAT
         rekordterve a(z) „%{record_type}” rekord %{first_position}-%{last_position}.
@@ -3844,6 +3858,10 @@ application:
         %{iva_rate_percent} százalékos kulcs mellett %{expected_cuota} EUR-t ad. Javítsd
         az IVA-összeget, az alapot vagy a kulcsot, majd számolj újra, mielőtt ellenőrzöd
         ezt a nyilatkozatot.
+      iva_deduction_withheld_without_invoice: Ebben az időszakban néhány kiadáshoz
+        nincs csatolt vagy összekapcsolt számla, ezért az IVA-juk nem kerül levonásra
+        ebben a bevallásban. Beadhatod így is; ha le akarod vonni ezt az IVA-t, csatold
+        vagy kapcsold hozzá az egyes számlákat a nyilvántartásodban, és számolj újra.
       iva_import_document_unrecordable: A %{transaction_date} dátumú, %{transaction_amount}
         %{transaction_currency} összegű tételhez a behozatal vámáru-nyilatkozata szükséges.
         A Cadrumo ezt egyelőre nem tudja rögzíteni, ezért a bevallás nem mehet át
@@ -4252,6 +4270,9 @@ application:
         m210_convenio_rate_missing: Ehhez a rovathoz a kettős adóztatást kizáró egyezmény
           szerinti kulcs kell az országra és a jövedelem fajtájára, de ez nem elérhető,
           ezért nincs értéke.
+        m303_tipo_02_cuota_tie: A 01-03. sorban 4 %-os ügyletek és 5 %-os villamosenergia-szolgáltatások
+          szerepelnek egyenlő adóval, és az útmutató ilyenkor nem mondja meg, melyik
+          kulcsot tünteti fel a 02 mező, ezért a 02 mező nyitva marad.
         other: Ezt a rovatot nem sikerült kiszámolni, ezért nincs értéke. Soha nem
           jelenik meg nullaként.
         unresolved_operand: Ez a rovat olyan értéket ad össze vagy olvas, amelynek
@@ -4342,6 +4363,34 @@ application:
         row_attestation: A nyilatkozatod egy sor áthozott összegéről
         value_attestation: Az összeg, amelyet egy olyan korábbi bevallásra adtál meg,
           amelyet az alkalmazás nem tárol
+    review_package_summary:
+      casilla_line: 'Rovat {number} · {label}: {value}'
+      casillas_heading: A bevallás rovatai
+      casillas_none: Ez a számítás nem rögzített értéket.
+      direction_incoming: Bevétel
+      direction_internal_transfer: Átvezetés a saját számláid között
+      direction_outgoing: Kiadás
+      evidence_heading: A tételek, amelyeken alapul, dátum szerint
+      evidence_none: Ez a bevallás nem a nyilvántartásod tételein alapul.
+      file_name: 00 Összefoglaló.txt
+      files_draft: '«{file}»: a bevallás fájlja az AEAT hivatalos formátumában. A
+        Cadrumo nem nyújtja be; a benyújtásról te döntesz.'
+      files_heading: A csomag fájljai
+      files_machine: A .json fájlokkal a Cadrumo ellenőrzi, hogy a csomag változatlanul
+        érkezett meg; nem kell megnyitnod őket.
+      invoice: 'Számla: {number}'
+      invoice_missing: a hozzá kapcsolt számla már nincs a katalógusodban
+      invoices_heading: A számlák, amelyeken alapul, dátum szerint
+      invoices_missing: 'A katalógusodban már nem szereplő számlák: {count}'
+      manual_heading: Kézzel megadott értékek
+      manual_line: 'Rovat {number}: {value}'
+      manual_line_note: 'Rovat {number}: {value} · {note}'
+      notes: 'Megjegyzés: {notes}'
+      period: 'Időszak: {period}'
+      prepared: 'Elkészült: {date}, {time}'
+      state: 'Állapot: {state}'
+      taxpayer: 'Adózó: {name} ({tax_id})'
+      title: Ellenőrző csomag · {modelo}
     taxation_comparison_words:
       below_materiality: A két eredmény {difference} összeggel tér el, ami kevesebb,
         mint {threshold}, ezért bármelyik adózási mód megfelelő.
@@ -4750,12 +4799,19 @@ application:
       statement_unavailable: a PDF-bankszámlakivonatot olvasó modell jelenleg nem
         érhető el, ezért a kivonat nem lett beolvasva. Próbáld újra, amint elérhető.
   reconciliation_export:
-    actor: Felelős
     advisory: Figyelmeztetés
-    advisory_code: Figyelmeztetés kódja
     advisory_count: Figyelmeztetések
-    calculation_revision: Mentett számítás
-    context: Kontextus
+    advisory_extraction_profile_provisional: 'A dokumentum elrendezését még nem igazolta
+      valódi AEAT-dokumentum: vesd össze a beolvasott értékeket a nyomtatott dokumentummal.'
+    advisory_identity_anchor_unverified: A bevallást azonosító egyik adatot nem lehetett
+      összevetni, mert a dokumentum vagy a profilod nem tartalmazza.
+    advisory_other: Az összevetés egy részét nem lehetett ellenőrizni.
+    advisory_totals_not_reconciled: A benyújtott végösszeget nem vetettük össze a
+      számításoddal; az eredmény csak azt fedi le, kihez és mihez tartozik a dokumentum.
+    casilla: Mező
+    comparison_notice: A számításod és az AEAT-dokumentum mentett összevetései. Az
+      üres érték ismeretlent jelent, nem nullát. A figyelmeztetések megmondják, mit
+      nem lehetett ellenőrizni.
     date: Dátum
     difference_count: Eltérések
     difference_kind: Eltérés típusa
@@ -4763,28 +4819,32 @@ application:
     difference_kind_header_field: Bizonylat azonosító adatai
     difference_kind_total: Benyújtott végösszeg
     difference_reason: Eltérés oka
+    evidence_document: Összevetett dokumentum
     evidence_kind: Bizonyíték típusa
     evidence_kind_declaration: Benyújtott bevallás
     evidence_kind_justificante: Benyújtási bizonylat
-    evidence_reference: Bizonyíték hivatkozása
     evidence_value: Bizonyíték értéke
     field: Mező vagy rovat
-    legal_refs: Jogi hivatkozások
     modelo: Modelo
     period: Időszak
+    reason_casilla_extra_in_filed: A dokumentum mutatja ezt a mezőt; a számításodban
+      nincs hozzá érték.
+    reason_casilla_missing_in_filed: A számításodban van érték ebben a mezőben; a
+      dokumentum nem mutatja.
+    reason_casilla_value_mismatch: A mező a dokumentumban más összeget tartalmaz.
+    reason_ejercicio_mismatch: A dokumentum másik adóévhez tartozik.
+    reason_modelo_mismatch: A dokumentum másik modellhez tartozik.
+    reason_other: A mentett érték és a dokumentum értéke eltér.
+    reason_period_mismatch: A dokumentum másik időszakhoz tartozik.
+    reason_tax_id_mismatch: A dokumentum másik adózóé.
+    reason_total_devolver_mismatch: A visszajáró összeg eltér a számításodtól.
+    reason_total_ingresar_mismatch: A fizetendő összeg eltér a számításodtól.
     record: Egyeztetés
-    record_identity: Teljes rekordazonosító
-    registry_revision: Mentett nyilvántartási verzió
-    saved_comparison_notice: A mentett összehasonlítások az eredeti értékeket és hivatkozásokat
-      őrzik. Az üres érték ismeretlen. A figyelmeztetések jelzik az ellenőrzés korlátait;
-      egy hivatkozás nem bizonyítja a dokumentum bájtjainak megőrzését.
     saved_value: Mentett számítás értéke
-    source_refs: Hivatalos források
     title: Mentett egyeztetések
     verdict: Összehasonlítás eredménye
     verdict_matches: Az értékek egyeznek
     verdict_mismatches: Eltérések találhatók
-    work_unit: Munkaegység
     year: Év
   storage:
     calc_sheets:
@@ -4834,6 +4894,56 @@ application:
         communication_guide: Módosítsd az adatokat az %{inputs_tab} lapon. A Modelo
           az adatközlést mutatja; adóelőleget nem számít.
         reported_data_caption: Bevallott adatok · szerkeszd a bemeneteket a forráslapokon
+      human:
+        constraint:
+          allowed_values: 'megengedett értékek: %{values}'
+          maximum: legfeljebb %{value}
+          maximum_length: legfeljebb %{length} karakter
+          minimum: legalább %{value}
+          minimum_length: legalább %{length} karakter
+          unbounded: nincs számszerű korlát
+        guide:
+          blank_cell: Az üres cella hiányzó adatot jelent. Töltsd ki a szükséges adatokat,
+            mielőtt az eredményt használod.
+          scenario_inputs: Az adatokat a(z) %{inputs_tab} lapon szerkeszd. A(z) %{calculations_tab}
+            lap mutatja az eredményt, a(z) %{tariffs_tab} lap pedig az alkalmazott
+            paramétereket.
+          working_document: Munkadokumentum. Nem igazolja a bevallás benyújtását.
+        headers:
+          amount: Összeg
+          counterparty: Partner
+          currency: Pénznem
+          data_origin: Az adat eredete
+          declared_value: Bevallott érték
+          eur_amount: Összeg euróban
+          explanation: Magyarázat
+          fx_rate: Átváltási árfolyam euróra
+          iva_amount: IVA összege
+          iva_rate: IVA-kulcs
+          legal_basis: Jogszabályi alap
+          official_source: Hivatalos forrás
+          taxable_base: Adóalap
+        ledger_income:
+          cash_received: Beérkezett befizetések
+          declared_withholding: A bevételi számlákon feltüntetett levonások
+          ingresos_integros: Adóügyileg figyelembe vett bruttó bevétel
+          taxable_base: A bevételek adóalapja
+        legal_article: '%{article}. cikk'
+        origin:
+          calculated_value: Számítás
+          entered_value: Általad megadott adat
+          input_value: Bemeneti adat
+          ledger_movement: Rögzített tétel
+          replaced_value: Általad felülírt adat
+          source_value: Forrásadat
+        parameter_for: 'Paraméter ehhez: %{concepts}'
+        previous:
+          filing_year: 'Modelo %{modelo} · %{year}. adóév · mezők: %{casillas}'
+          period_offset: 'Modelo %{modelo} · %{periods} időszakos eltolás · mezők:
+            %{casillas}'
+        protected:
+          calculated: Számított adatok és hivatkozások
+          reference: Adatok és hivatkozások
       layout:
         errors:
           undeclared_reference: A táblázatelrendezés olyan elemre hivatkozik, amelyet
@@ -4860,20 +4970,14 @@ application:
           aeat_confirmation_discrepante: Eltér az AEAT-bizonyítéktól
           aeat_confirmation_pendiente: 'Függőben: nincs megfigyelt AEAT-elfogadás'
           amount: Összeg (numerikus megjelenítés)
-          amount_id: Az eredmény azonosítója
-          art_104_tres_exclusion: A 104.Tres cikk szerinti kizárás
-          attachments: Mellékletek azonosítói
           attribution_notice: Csak a rögzített hozzárendelés köti a forrásokat a mentett
             eredményekhez. A sorok közelsége nem igazol hozzájárulást.
-          authority: A szabályforrás generációja
           availability: Bizonyítékválasztás és elérhetőség
           baseline_notice: Mentett helyi adatok. Ez a másolat áttekintésre szolgál;
             nem igazol bevallásbenyújtást vagy ellenőrzést.
           booked_date: Könyvelési dátum
           business_pct: Rögzített üzleti hányad
-          byte_length: Eredeti méret bájtban
           calculation_note: Számítási megjegyzés
-          calculation_revision: A számítás verziója
           calculation_state: A mentett számítás állapota
           calculation_state_borrador: 'Piszkozat: előzetes'
           calculation_state_descartado: Elvetett számítás
@@ -4881,9 +4985,9 @@ application:
           calculation_state_presentado_supersedido: 'Korábbi helyi benyújtás: felváltva'
           calculation_state_verificado_completo: Ellenőrzött helyi számítás
           casilla: Bevallási mező
-          category_id: Kategóriaazonosító
+          category: Kategória
           classification: Üzleti besorolás
-          contribution: Hozzájárulás azonosítója
+          concept: Megnevezés
           contribution_count: Rögzített hozzájárulások száma
           counterparty: Partner
           counterparty_country: A partner országa
@@ -4892,95 +4996,79 @@ application:
           current_filing: Aktuális helyi benyújtás az exportáláskor
           deduction_fact_kind: Levonási adat típusa
           description: Rögzített leírás
-          detail: Rögzített hozzárendelési részlet
-          digest: Rögzített lenyomat
           direction: Rögzített pénzmozgási irány
-          disposition: Rögzített bizonyítékválasztási kód
-          document_links: Dokumentumkapcsolatok azonosítói
+          document: Dokumentum
+          documents: Csatolt dokumentumok
           eur_value: EUR-érték (numerikus megjelenítés)
           evidence: Bizonyítékjegyzék
           evidence_count: Bizonyítékjegyzék tételeinek száma
           evidence_excluded: Kizárva a fájlválasztásból
-          evidence_id: Bizonyítékazonosító
           evidence_included: Kiválasztva a külön fájlcsomaghoz
           evidence_missing: Hiányzó korábbi fájl
           evidence_scope: A bizonyítékok köre
           evidence_unavailable: Nem elérhető korábbi fájl
-          exact_amount: Pontos összeg (szöveg)
-          exact_business_pct: Pontos üzleti hányad (szöveg)
           exact_decimal_notice: A numerikus cellák megjelenítési értékek. A pontos
             tizedes szöveg megőrzi a mentett értéket és tizedeshelyeit; itt nem történik
             kerekítés vagy újraszámítás.
-          exact_eur_value: Pontos EUR-érték (szöveg)
-          exact_fx_rate: Pontos árfolyam (szöveg)
-          exact_iva_amount: Pontos IVA-összeg (szöveg)
-          exact_iva_rate: Pontos IVA-kulcs (szöveg)
-          exact_m210_applicable_rate: A Modelo 210 pontos adókulcsa (szöveg)
-          exact_m210_gross_income_amount: A Modelo 210 pontos bruttó jövedelme (szöveg)
-          exact_recargo_amount: Pontos recargo-összeg (szöveg)
-          exact_taxable_base: Pontos adóalap (szöveg)
           exact_value: Pontos tizedes érték (szöveg)
           exported_at: Az exportálás időpontja
           external_notes_notice: Ide írd az észrevételeidet és a forgatókönyveidet.
             A Cadrumo soha nem importálja a módosításaidat. A mentett helyi adatok
             elkülönülnek.
           field: Mező
-          filing_record: Kiválasztott bevallási rekord
           filing_status: Mentett bevallási rekord állapota
           filing_status_supersedido: 'Felváltott: előzmény'
           filing_status_vigente: Aktuális
           finding: Észrevétel
+          finding_amount_attribution_unavailable: Egyes eredményeknél nem látszik,
+            mely tételekből származnak; ezek mentett eredmények, nem a közeli sorokból
+            kikövetkeztetett összegek.
+          finding_captured_ledger_unavailable: Ez a számítás nem őrizte meg a mögötte
+            álló főkönyvi tételeket; a mai tételek nem kerültek a helyükre.
           finding_count: Észrevételek száma
-          formula: Rögzített képlethivatkozás
+          finding_original_authority_generation_unavailable: Ez a mentett számítás
+            nem őrzi meg a szabályok pontos változatát, amellyel készült; mentett
+            formájában látod.
+          finding_other: Megjegyzés a mentett áttekintéshez.
+          finding_saved_display_semantics_unavailable: Az értékek megtartják a mentett
+            tizedesjegyeket; a pénznemet, a mértékegységet és a kerekítést nem következtetjük
+            ki.
+          finding_saved_form_layout_unavailable: A mentett számítás nem őrzi meg az
+            eredeti nyomtatványelrendezést; ez az áttekintés táblázatokat mutat, nem
+            a mai nyomtatványt.
           fx_rate: Rögzített árfolyam
           index_only_notice: Ez a jegyzék nem tartalmaz eredeti fájlokat. A kiválasztott
             fájlokhoz külön csomag szükséges. A hiányzó korábbi fájlok továbbra is
             hiányoznak.
-          input_classification: Bemeneti besorolás
-          invoice: Kapcsolt számla azonosítója
           irpf_category: Rögzített IRPF-kategória
           iva_amount: IVA-összeg (numerikus megjelenítés)
           iva_category: Rögzített IVA-kategória
           iva_rate: Rögzített IVA-kulcs
-          kind: Rögzített forrástípus-kód
           ledger: Rögzített főkönyv
-          ledger_notice: Rögzített főkönyvi sorok. Az összegek nagyságértékek; az
-            irány külön szerepel. A számként megjelenített érték mellett pontos tizedes
-            szöveg található. A további oszlopok a rögzített adózási adatokat őrzik.
           ledger_row_count: Rögzített főkönyvi sorok száma
           ledger_scope_notice: Kifejezetten kiválasztott főkönyvi pillanatkép. Nem
             jelenti azt, hogy a sorok számításhoz járulnak hozzá.
-          ledger_snapshot: Főkönyvi pillanatkép
-          legal_refs: Jogszabályi hivatkozások
           lifecycle_state: Rögzített életciklusállapot
-          m210_applicable_rate: A Modelo 210 alkalmazandó adókulcsa
-          m210_asset_or_right_id: A Modelo 210 vagyontárgyának vagy jogának azonosítója
-          m210_gross_income_amount: A Modelo 210 bruttó jövedelme
-          m210_official_tipo_renta_code: A Modelo 210 jövedelemtípus-kódja
-          m210_payer_id: A Modelo 210 kifizetőjének azonosítója
-          m210_payer_mode: A Modelo 210 kifizetői módja
+          linked_invoice: Kapcsolt számla
+          linked_invoice_unnamed: Kapcsolt számla, a katalógusodban nincs száma
           media_type: Fájltípus
           missing_data: Hiányzó adatok
           modelo: Bevallási nyomtatvány
+          movement: Tétel
+          movements_notice: A számítással mentett főkönyvi tételek. Az összegek abszolút
+            értékek; az irányt külön oszlop mutatja.
           'no': Nem
           no_captured_rows: Ez a pillanatkép nem tartalmaz sorokat ehhez a szakaszhoz.
-          no_inventory_reference: Nincs rögzített jegyzékhivatkozás
           not_captured: Nincs rögzítve
           not_captured_notice: A nincs rögzítve azt jelenti, hogy a kiválasztott pillanatképben
             nincs érték az adott adathoz. Ez nem jelent nullát vagy alkalmazhatatlanságot.
           not_ledger_source: A forrás nem főkönyvi sor
           numeric_notice: Numerikus megjelenítés
           overview: Az áttekintés összefoglalója
+          overview_hint: A Guía lap összefoglalja ezt az áttekintést.
           period: Év és időszak
-          prorrata_reference: Prorrata-hivatkozás
-          prorrata_sector_id: Prorrata-ágazat azonosítója
-          publication: A közzététel azonosítója
-          purchase_invoice_evidence: Beszerzési számla bizonyítékának azonosítója
-          reason: Rögzített elérhetőségi indok
           recargo_amount: Recargo de equivalencia összege
           reference: Mentett adatok hivatkozása / cellakoordináta
-          registry_digest: A szabálynyilvántartás lenyomata
-          registry_revision: A szabálynyilvántartás verziója
           result_count: Mentett eredmények száma
           results: Mentett eredmények
           review: Áttekintési jegyzeteid
@@ -4988,34 +5076,24 @@ application:
           review_quality: Az áttekintés állapota
           review_status: Az áttekintésed állapota
           reviewer: Áttekintő
-          rounding: Rögzített kerekítési szabály
-          row_id: Sorkoordináta
+          row: Sor
           scenario: A forgatókönyved
           scope: A kiválasztás köre
-          snapshot: A pillanatkép lenyomata
-          source_id: Forrásazonosító
-          source_jurisdiction: Forrás joghatósága
+          size_kb: Méret (KB)
           source_kind: Forrástípus
           source_kind_adjustment: Korrekció
           source_kind_invoice: Számla
           source_kind_ledger_row: Főkönyvi sor
           source_kind_manual_input: Kézi bevitel
           source_kind_unavailable: Nem elérhető korábbi forrás
-          source_refs: Forráshivatkozások
-          source_revision: Forrásverzió
           sources: Forráshoz rendelés
-          status: Rögzített állapotkód
           status_incomplete: Hiányos
           status_provisional: Előzetes
           status_verified: Ellenőrzött helyi adatok
           taxable_base: Adóalap (numerikus megjelenítés)
-          transaction: A tétel azonosítója
           unattributed: Nincs rögzített számítási hozzárendelés
-          unit: Rögzített mértékegység
-          usage_ratio_id: Használati arány azonosítója
           value: Mentett érték / numerikus megjelenítés
           value_date: Értéknap
-          work_unit: Munkaegység
           'yes': Igen
       translator:
         errors:

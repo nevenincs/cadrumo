@@ -144,7 +144,7 @@ def _assert_review_package_receipt(
     package_result = require_schema_envelope(packaged.output)
     assert package_result["calculation_revision_id"] == revision_id
     assert package_result["work_unit_id"] == work_unit_id
-    assert package_result["bucket_id"] == CLI_BUCKET_ID_PLACEHOLDER
+    assert "bucket_id" not in package_result
     assert package_result["filing_year"] == period.filing_year
     assert package_result["period"] == expected_period
     assert Path(package_result["output_path"]) == package_path

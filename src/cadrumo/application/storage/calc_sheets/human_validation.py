@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 
+from ....core.i18n.render import tr
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.schema_references import LegalReference, SourceReference
 from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
@@ -19,24 +20,38 @@ from .records import (
 )
 
 
-def _constraint_bounds(constraint: SheetCellConstraint) -> str:
+def _constraint_bounds(constraint: SheetCellConstraint, language: str) -> str:
     lower, upper = constraint.resolved_bounds()
-    bounds = " y ".join(
-        part
-        for part in (f"mínimo {lower}" if lower is not None else "", f"máximo {upper}" if upper is not None else "")
-        if part
-    )
+    parts: list[str] = []
+    if lower is not None:
+        parts.append(tr("application.storage.calc_sheets.human.constraint.minimum", locale=language, value=lower))
+    if upper is not None:
+        parts.append(tr("application.storage.calc_sheets.human.constraint.maximum", locale=language, value=upper))
     if constraint.allowed_values is not None:
-        choices = "valores admitidos: " + ", ".join(constraint.allowed_values)
-        bounds = f"{bounds}; {choices}" if bounds else choices
-    for length, description in (
-        (constraint.min_length, "longitud mínima"),
-        (constraint.max_length, "longitud máxima"),
-    ):
-        if length is not None:
-            limit = f"{description}: {length} caracteres"
-            bounds = f"{bounds}; {limit}" if bounds else limit
-    return bounds
+        parts.append(
+            tr(
+                "application.storage.calc_sheets.human.constraint.allowed_values",
+                locale=language,
+                values=", ".join(constraint.allowed_values),
+            )
+        )
+    if constraint.min_length is not None:
+        parts.append(
+            tr(
+                "application.storage.calc_sheets.human.constraint.minimum_length",
+                locale=language,
+                length=constraint.min_length,
+            )
+        )
+    if constraint.max_length is not None:
+        parts.append(
+            tr(
+                "application.storage.calc_sheets.human.constraint.maximum_length",
+                locale=language,
+                length=constraint.max_length,
+            )
+        )
+    return "; ".join(parts)
 
 
 def human_constraints(
@@ -44,18 +59,21 @@ def human_constraints(
     casillas: dict[str, CasillaDefinition],
     excluded: frozenset[str],
     legal_text: Callable[[tuple[str, ...]], str],
+    language: str,
 ) -> list[SheetCellConstraint]:
-    """Replace constraint messages with authored human descriptions."""
+    """Replace constraint messages with authored human descriptions worded in ``language``."""
     constraints: list[SheetCellConstraint] = []
     for constraint in constraints_in:
         if constraint.casilla_id in excluded:
             continue
-        bounds = _constraint_bounds(constraint)
+        bounds = _constraint_bounds(constraint, language) or tr(
+            "application.storage.calc_sheets.human.constraint.unbounded", locale=language
+        )
         constraints.append(
             constraint.model_copy(
                 update={
                     "presentation_message": (
-                        f"{casillas[constraint.casilla_id].label}: {bounds or 'sin límite numérico'}. "
+                        f"{casillas[constraint.casilla_id].get_label(language)}: {bounds}. "
                         f"{legal_text(constraint.legal_refs)}"
                     )
                 }
@@ -110,8 +128,8 @@ def require_label(labels: dict[str, str], key: str) -> str:
     return labels[key]
 
 
-def legal_reference_text(legal_catalogue: Mapping[str, LegalReference], refs: tuple[str, ...]) -> str:
-    """Render the declared legal references."""
+def legal_reference_text(legal_catalogue: Mapping[str, LegalReference], language: str, refs: tuple[str, ...]) -> str:
+    """Render the declared legal references, naming the article in ``language``."""
     parts: list[str] = []
     for key in refs:
         reference = legal_catalogue.get(key)
@@ -119,7 +137,12 @@ def legal_reference_text(legal_catalogue: Mapping[str, LegalReference], refs: tu
             raise CalcSheetsEngineError("human workbook legal reference is missing")
         parts.append(
             reference.document_id
-            + (f", artículo {reference.article}" if (reference.article is not None and reference.article) else "")
+            + (
+                ", "
+                + tr("application.storage.calc_sheets.human.legal_article", locale=language, article=reference.article)
+                if (reference.article is not None and reference.article)
+                else ""
+            )
             + (f", {reference.section}" if (reference.section is not None and reference.section) else "")
             + f" — {reference.permalink}"
         )

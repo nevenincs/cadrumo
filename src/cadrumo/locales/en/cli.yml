@@ -1718,10 +1718,15 @@ cli:
             carry-forward etc.)
           root_folder_required: No Drive folder has been created for this profile;
             run `cadrumo-runtime config google login` first
+          saved_review_required: This command only previews the workbook with `--dry-run`;
+            it does not write to Google. To put the workbook in Google, publish the
+            review of a saved calculation with `aeat app modelo spreadsheet publish
+            --calculation-revision-id <id>`.
           snapshot_failure: Cannot build the snapshot of the modelo definitions for
             modelo {modelo} ({period} {year}).
-        push_help: Export the calculation of a modelo and period, as set in the modelo
-          definitions, to a Google Sheets workbook in your `cadrumo-vault/`
+        push_help: Preview with `--dry-run` how the calculation of a modelo and period
+          would look in a Google Sheets workbook in your `cadrumo-vault/`; the workbook
+          is written to Google with `aeat app modelo spreadsheet publish`.
         review_help: Export a saved draft or completed calculation as an immutable
           local review workbook.
         year_help: Filing year (e.g. 2025)
@@ -2920,7 +2925,7 @@ cli:
         expected_digest_help: Require the content fingerprint from the reviewed preflight.
         expected_profile_id_help: Require the profile identity from the reviewed preflight.
         help: Delete a profile and its local state; --yes confirms the deletion
-        name_help: Name of the profile to delete
+        name_help: Name or exact profile id of the profile to delete
         notices:
           deleted: Profile deleted along with its local state.
           preflight: 'Preflight only: nothing was deleted. To delete exactly what

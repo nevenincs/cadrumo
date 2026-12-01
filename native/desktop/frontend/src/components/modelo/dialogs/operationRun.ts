@@ -48,8 +48,10 @@ export type OperationRun<Result> =
       step: OperationNextStepV1 | null;
       detail: LedgerErrorDetail | null;
     }
-  /** The request never reached the runtime; nothing was changed. */
-  | { kind: "not_sent"; code: LedgerFailureCode }
+  /** The request never became an operation; nothing was changed. `reason`
+   * is the runtime's closed code where it refused the request itself, such
+   * as `invalid` for a request its registered contract does not accept. */
+  | { kind: "not_sent"; code: LedgerFailureCode; reason?: string }
   /** It committed, and its result could not be read. */
   | { kind: "saved_unread" }
   | {
@@ -97,7 +99,9 @@ export async function runOperation<Result>(
         )
           detail = observed.detail;
       } catch {
-        // The refusal is known even when its explanation cannot be read.
+        // The refusal is known even when its explanation cannot be read; the
+        // host call recorded why the read was refused, and the window says
+        // that the reason could not be read.
       }
       return {
         kind: "refused",
@@ -109,7 +113,11 @@ export async function runOperation<Result>(
       };
     }
     if (NOT_SENT.has(failure.code))
-      return { kind: "not_sent", code: failure.code };
+      return {
+        kind: "not_sent",
+        code: failure.code,
+        ...(failure.reason ? { reason: failure.reason } : {}),
+      };
     return {
       kind: "unknown",
       operationId: failure.operation_id,

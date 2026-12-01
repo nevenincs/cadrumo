@@ -227,7 +227,7 @@ def _live_iva_wallet_history_capture(ctx: PayloadContext) -> PayloadResult:
 def _export_google_sheets(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(
         ctx.raw_profile_subject,
-        {"profile_id": ctx.profile_id, "modelo": "130", "filing_year": 2025, "period": "1T", "dry_run": False},
+        {"profile_id": ctx.profile_id, "modelo": "130", "filing_year": 2025, "period": "1T", "dry_run": True},
     )
 
 

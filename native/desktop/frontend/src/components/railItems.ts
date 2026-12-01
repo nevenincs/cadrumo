@@ -13,8 +13,8 @@ import type { OpenMenu } from "./ContextMenu";
 import type { RailItem } from "./Rail";
 
 /** The rail's buttons: the palette, the window's columns and pages, the
- * profile's views, the ways out of the window and the bottom panel above;
- * Settings below. */
+ * profile's views, the ways out of the window, then the TUI's workspace and
+ * the bottom panel above; Settings below. */
 export function railItems({
   t,
   byId,
@@ -140,7 +140,7 @@ export function railItems({
       expanded: paletteOpen,
       onClick: () => runAction("palette.open"),
     },
-    // The window's columns, in the order they are laid out by default.
+    // The agent and documentation columns, in their default layout order.
     {
       id: "agent",
       dockPane: "agent",
@@ -151,15 +151,6 @@ export function railItems({
       ...(signedIn ? {} : { heldBy: t("desktop.agent.sign_in_first") }),
       divided: true,
       onClick: () => runAction("agent.toggle"),
-    },
-    {
-      id: "tui",
-      dockPane: "tui",
-      icon: "tui",
-      label: t("desktop.rail.tui"),
-      shortcut: primaryChord(byId("tui.toggle")),
-      pressed: tuiVisible,
-      onClick: () => runAction("tui.toggle"),
     },
     {
       id: "docs",
@@ -342,6 +333,18 @@ export function railItems({
           } satisfies RailItem,
         ]
       : []),
+    // The terminals close the rail: the TUI's workspace, then the bottom
+    // panel directly under it.
+    {
+      id: "tui",
+      dockPane: "tui",
+      icon: "tui",
+      label: t("desktop.rail.tui"),
+      shortcut: primaryChord(byId("tui.toggle")),
+      pressed: tuiVisible,
+      divided: true,
+      onClick: () => runAction("tui.toggle"),
+    },
     {
       id: "panel",
       dockPane: layout.tab,
@@ -349,7 +352,6 @@ export function railItems({
       label: t("desktop.panel.label"),
       shortcut: primaryChord(byId("panel.toggle")),
       pressed: panelVisible,
-      divided: true,
       badge: errorCount,
       badgeLabel: t("desktop.logs.errors", { count: errorCount }),
       onClick: () => runAction("panel.toggle"),

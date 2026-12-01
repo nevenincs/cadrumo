@@ -18,6 +18,13 @@ a removal and a move in as an addition:
   entering its window counts too.
 - A correction finds the invoice it reduces by that invoice's number, so from field-set
   version 4 the number is a calculation fact.
+- The IVA screen reads an invoice through the movements that pay it: their recorded
+  deduction classification is its deduction authority, their category stands in for one
+  the invoice does not state, a bien de inversión acquisition among them takes the
+  invoice out of the source, their figures must agree with it, and their registered
+  purchase-invoice evidence is its art. 97 document. Those movements are payment evidence,
+  not ledger sources, so the ledger anchor does not hold them; from field-set version 5
+  the invoice digest does.
 
 The field set is the union of what those readers consult, including the
 decomposition contract that grounds income evidence. What is left out, and why:
@@ -40,7 +47,7 @@ baseline-guarded capture stays their own concern;
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -67,6 +74,7 @@ from ...domain.modelos.invoice_fingerprint import (
     invoice_snapshot_fingerprint,
 )
 from ...domain.modelos.work_unit import WorkUnit
+from ...domain.transactions.models import Transaction
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..invoices.source_observations import (
     invoice_in_bucket_and_period,
@@ -78,6 +86,9 @@ from .ledger_membership import ledger_transaction_ref_identity
 from .modelo_bindings import aggregation_period_for_modelo
 from .renta_imputation import ActivityImputationCriterion, ImputationCriteria
 from .renta_income_diagnostics import invoice_enters_window
+
+#: Not an invoice attribute: the digest of the movement facts the IVA screen reads.
+_PAYING_MOVEMENTS_FIELD: Final = "paying_movements"
 
 # Append-only and versioned for the reasons the ledger field sets are: widening a
 # set in place would report every stored draft as drifted at once.
@@ -122,16 +133,20 @@ _INVOICE_FIELDS_V2: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V1, "rectifies_in
 # A correction finds its invoice by this number, so renumbering moves a figure.
 _INVOICE_FIELDS_V4: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V2, "invoice_number")
 
+# The IVA screen reads the paying movements' facts as the invoice's own.
+_INVOICE_FIELDS_V5: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V4, _PAYING_MOVEMENTS_FIELD)
+
 # Version 3 widens the scope, not the fields.
 _INVOICE_FIELD_SETS: Final[Mapping[int, tuple[str, ...]]] = {
     1: _INVOICE_FIELDS_V1,
     2: _INVOICE_FIELDS_V2,
     3: _INVOICE_FIELDS_V2,
     4: _INVOICE_FIELDS_V4,
+    5: _INVOICE_FIELDS_V5,
 }
 
 #: The version every new fingerprint is captured under.
-CURRENT_INVOICE_FIELD_SET_VERSION: Final = 4
+CURRENT_INVOICE_FIELD_SET_VERSION: Final = 5
 
 #: The first version whose scope holds the invoices renta income reads with no row.
 #: An older snapshot keeps its narrower scope and digests, so it stays readable, and verify
@@ -143,6 +158,9 @@ _ACCRUED_EXPENSE_SCOPE_VERSION: Final = 3
 
 #: The first version holding everything a correction is read by, the number included.
 _CORRECTION_FACTS_VERSION: Final = 4
+
+#: The first version holding the paying movements' facts the IVA screen reads.
+_PAYING_MOVEMENT_FACTS_VERSION: Final = 5
 
 _ACCRUED_EXPENSE_SOURCES: Final[frozenset[BindingSourceKind]] = frozenset(
     {
@@ -201,6 +219,18 @@ def revision_reads_invoices(revision: ModeloRevision, *, work_unit: WorkUnit) ->
     return _read_selection(revision, work_unit=work_unit).reads_invoices
 
 
+def screens_invoice_iva_without_criterion(revision: ModeloRevision, *, work_unit: WorkUnit) -> bool:
+    """Whether the revision reads invoices through the IVA screen and its scope needs no imputation criterion.
+
+    Only the renta accrued readers consult the criterion, so a revision free of them is
+    compared with the catalogue without reading the profile's filing history.
+
+    ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
+    """
+    selection = _read_selection(revision, work_unit=work_unit)
+    return selection.iva_screen and not (selection.accrued_income or selection.accrued_expense)
+
+
 def fingerprint_scope_is_narrower(
     snapshot: InvoiceFingerprintSnapshot,
     *,
@@ -211,10 +241,15 @@ def fingerprint_scope_is_narrower(
     """Whether this stored fingerprint leaves out invoices or facts the draft's figures may rest on.
 
     OSS nets corrections under any criterion; renta reads them, and invoices with no row, only under accrual.
+    The IVA screen reads the paying movements' facts, which only version 5 holds.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
     selection = _read_selection(revision, work_unit=work_unit)
+    if snapshot.field_set_version >= _PAYING_MOVEMENT_FACTS_VERSION:
+        return False
+    if selection.iva_screen:
+        return True
     if snapshot.field_set_version >= _CORRECTION_FACTS_VERSION:
         return False
     return selection.oss or (
@@ -367,6 +402,31 @@ def _canonical_line(line: InvoiceLine) -> dict[str, object]:
     }
 
 
+def _canonical_paying_movement(movement: Transaction) -> dict[str, object]:
+    """The facts of one paying movement the IVA screen reads for its invoice."""
+    provenance = movement.deduction_provenance
+    return {
+        "transaction_id": movement.transaction_id,
+        "currency": _canonical(movement.raw.currency),
+        "taxable_base": _canonical(movement.taxable_base),
+        "iva_amount": _canonical(movement.iva_amount),
+        "fx_rate": _canonical(movement.fx_rate),
+        "value_in_eur": _canonical(movement.value_in_eur),
+        "iva_category": _canonical(movement.iva_category),
+        "deduction_fact_kind": _canonical(movement.deduction_fact_kind),
+        "deduction_authority": None if provenance is None else _canonical(provenance.authority),
+        "deduction_source_locator": None if provenance is None else _canonical(provenance.source_locator),
+        "deduction_evidence_digest": None if provenance is None else _canonical(provenance.evidence_digest),
+        "investment_asset_id": _canonical(movement.investment_asset_id),
+        "rectifies_ledger_id": _canonical(movement.rectifies_ledger_id),
+        "purchase_invoice_evidence_id": _canonical(movement.purchase_invoice_evidence_id),
+    }
+
+
+def _canonical_paying_movements(movements: Iterable[Transaction]) -> list[str]:
+    return sorted(canonical_json_bytes(_canonical_paying_movement(movement)).decode("utf-8") for movement in movements)
+
+
 def _canonical_field(invoice: Invoice, name: str) -> object:
     if name == "lines":
         return sorted(canonical_json_bytes(_canonical_line(line)).decode("utf-8") for line in invoice.lines)
@@ -386,8 +446,12 @@ def invoice_row_fingerprint(
     invoice: Invoice,
     *,
     field_set_version: int = CURRENT_INVOICE_FIELD_SET_VERSION,
+    paying_movements: Iterable[Transaction] = (),
 ) -> str:
     """Return the digest of one invoice's calculation facts under a field-set version.
+
+    ``paying_movements`` are the movements the IVA screen reads for this invoice; a
+    reader that consults none passes none. A version without the field ignores them.
 
     Raises:
         ModeloValidationError: A newer build wrote the version; comparing it under
@@ -399,7 +463,14 @@ def invoice_row_fingerprint(
             f"invoice fingerprint field-set version {field_set_version} is unknown to this build; "
             f"known versions are {sorted(_INVOICE_FIELD_SETS)}",
         )
-    payload = {name: _canonical_field(invoice, name) for name in fields}
+    payload = {
+        name: (
+            _canonical_paying_movements(paying_movements)
+            if name == _PAYING_MOVEMENTS_FIELD
+            else _canonical_field(invoice, name)
+        )
+        for name in fields
+    }
     return sha256_hex(canonical_json_bytes(payload))
 
 
@@ -426,6 +497,26 @@ def _accrued_kinds(selection: _InvoiceReadSelection, *, field_set_version: int) 
     return frozenset(kinds)
 
 
+def _paying_movements_by_invoice(
+    ports: InvoiceCatalogueReadPorts, invoices: Sequence[Invoice]
+) -> dict[str, tuple[Transaction, ...]]:
+    """Return the movements that pay each invoice, linked from either record, as the IVA screen reads a link."""
+    paying: dict[str, list[Transaction]] = {invoice.invoice_id: [] for invoice in invoices}
+    if not paying:
+        return {}
+    named_by_invoice: dict[str, set[str]] = {}
+    for invoice in invoices:
+        for transaction_id in invoice.linked_transaction_ids:
+            named_by_invoice.setdefault(transaction_id, set()).add(invoice.invoice_id)
+    for movement in ports.transaction_reader.load().values():
+        paid = set(named_by_invoice.get(movement.transaction_id, ()))
+        if movement.invoice_id in paying:
+            paid.add(movement.invoice_id)
+        for invoice_id in paid:
+            paying[invoice_id].append(movement)
+    return {invoice_id: tuple(movements) for invoice_id, movements in paying.items()}
+
+
 def _current_rows(
     *,
     work_unit: WorkUnit,
@@ -445,8 +536,17 @@ def _current_rows(
         accrued_kinds=_accrued_kinds(selection, field_set_version=field_set_version),
         criteria=criteria,
     )
+    paying = (
+        _paying_movements_by_invoice(ports, invoices)
+        if selection.iva_screen and field_set_version >= _PAYING_MOVEMENT_FACTS_VERSION
+        else {}
+    )
     return {
-        invoice.invoice_id: invoice_row_fingerprint(invoice, field_set_version=field_set_version)
+        invoice.invoice_id: invoice_row_fingerprint(
+            invoice,
+            field_set_version=field_set_version,
+            paying_movements=paying.get(invoice.invoice_id, ()),
+        )
         for invoice in invoices
     }
 
@@ -519,4 +619,5 @@ __all__ = [
     "fingerprint_scope_is_narrower",
     "invoice_row_fingerprint",
     "revision_reads_invoices",
+    "screens_invoice_iva_without_criterion",
 ]

@@ -77,6 +77,7 @@ from ...application.modelo.review_package_signing import (
     verify_review_package_signature,
 )
 from ...core.corpus_manifest.manifest import verify_corpus_bundle
+from ...core.external_constants import OutputLanguage
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.buckets.event import BucketEvent, BucketEventType
 from ..adapter_composition_ports import build_modelo_export_ports
@@ -121,6 +122,9 @@ def _seed_package(context: ConformanceFamilyContext) -> _SeededPackage:
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=path,
         built_by=modelo_operation_test_support.MODELO_OPERATION_TEST_ACTOR,
         operation=context.operation,
@@ -499,6 +503,9 @@ def _retained_review_exchange_prepare(context: ConformanceFamilyContext) -> Conf
         revision=revision,
         work_unit=unit,
         draft_bytes=draft.read_bytes(),
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=package,
         built_by="conformance",
         operation=context.operation,

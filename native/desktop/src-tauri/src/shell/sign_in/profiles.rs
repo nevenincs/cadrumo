@@ -1,9 +1,15 @@
 //! Profile deletion relays the canonical CLI and runtime custody transaction.
-use super::{Call, SignIn, failure, label, supported, wire};
+//!
+//! The window names a profile by the label it lists. The host asks the runtime
+//! for that label's exact identity over its own connection and gives the
+//! command line the identity alone, so a label the command line would read
+//! differently is never passed to it and every listed profile can be deleted.
+use super::{Call, SignIn, TARGET_LIMIT, failure, supported, wire};
 use cadrumo_application::error::application::{ErrorCode, Result};
+use cadrumo_application::runtime_client::timeout::TimeoutWait;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tauri::{State, http::HeaderMap};
+use tauri::State;
 
 const REVIEW: Call = Call {
     words: &["profile", "delete"],
@@ -46,22 +52,40 @@ struct DeleteResult {
     completed_at: Option<String>,
 }
 
+/// Whether `name` is text the runtime can read as a profile's name. It
+/// reaches only the runtime, never a command line.
 fn checked_name(name: &str) -> Result<()> {
-    // Reuse the exact label rules without accepting paths or shell expansion.
-    let encoded: String = name
-        .as_bytes()
-        .iter()
-        .map(|byte| format!("%{byte:02X}"))
-        .collect();
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        super::PROFILE_HEADER,
-        encoded
-            .parse()
-            .map_err(|_| failure(ErrorCode::InvalidArguments))?,
-    );
-    label(&headers)?;
+    if name.trim().is_empty() || name.chars().count() > TARGET_LIMIT {
+        return Err(failure(ErrorCode::InvalidArguments));
+    }
     Ok(())
+}
+
+/// The exact identity of the profile listed as `name`. A name the runtime
+/// resolves to a profile with another label, such as one differing only in
+/// case, is not the listed profile.
+fn listed_identity(state: &SignIn, name: &str) -> Result<String> {
+    let deadline = TimeoutWait::new().deadline();
+    let connection = state.connect(deadline).map_err(|refusal| {
+        failure(ErrorCode::SessionUnavailable)
+            .with_reason("profile_identity_unavailable")
+            .caused_by(refusal)
+    })?;
+    let named = connection.login_target(name, deadline);
+    connection.close();
+    let named = named.map_err(|refusal| {
+        failure(ErrorCode::SessionUnavailable)
+            .with_reason("profile_identity_unavailable")
+            .caused_by(refusal)
+    })?;
+    identity_of(name, named)
+}
+
+fn identity_of(name: &str, named: Option<(String, String)>) -> Result<String> {
+    match named {
+        Some((profile_id, label)) if label == name => Ok(profile_id),
+        _ => Err(failure(ErrorCode::ReadFailed).with_reason("profile_identity_absent")),
+    }
 }
 
 fn decoded(
@@ -96,8 +120,16 @@ pub async fn profile_delete_review(
     checked_name(&name)?;
     let state = state.inner().clone();
     let requested = name.clone();
-    let output = super::super::blocking(move || state.run(&REVIEW, Some(&requested), None)).await?;
+    let (identity, output) = super::super::blocking(move || {
+        let identity = listed_identity(&state, &requested)?;
+        let output = state.run(&REVIEW, Some(&identity), None)?;
+        Ok((identity, output))
+    })
+    .await?;
     let result = decoded(output, &name, false)?;
+    if result.profile_id != identity {
+        return Err(failure(ErrorCode::ReadFailed).into());
+    }
     reviewed(name, result).map_err(Into::into)
 }
 
@@ -157,12 +189,14 @@ pub async fn profile_delete(
     }
     confirmed(&review, &confirmation, acknowledged)?;
     let state = state.inner().clone();
-    let requested = review.name.clone();
+    // The reviewed identity names the profile; the options bind it again with
+    // the content the person confirmed.
+    let identity = review.profile_id.clone();
     let options = binding(&review);
     let output = super::super::blocking(move || {
         wire::decode(
             DELETE.leaf,
-            &state.output_with_options(&DELETE, Some(&requested), None, &options)?,
+            &state.output_with_options(&DELETE, Some(&identity), None, &options)?,
         )
     })
     .await?;
@@ -246,6 +280,62 @@ mod tests {
                 ErrorCode::InvalidArguments
             );
         }
+    }
+
+    #[test]
+    fn any_listed_label_is_named_since_only_its_identity_reaches_the_command_line() {
+        for name in [
+            "Taller [2025] 50%",
+            "%USERNAME% y Cia",
+            "-guion",
+            "~casa",
+            " margen ",
+        ] {
+            checked_name(name).unwrap();
+        }
+        for name in ["", "   ", &"x".repeat(TARGET_LIMIT + 1)] {
+            assert_eq!(
+                checked_name(name).unwrap_err().code,
+                ErrorCode::InvalidArguments
+            );
+        }
+        checked_name(&"x".repeat(TARGET_LIMIT)).unwrap();
+    }
+
+    #[test]
+    fn the_identity_is_taken_only_for_the_label_the_window_listed() {
+        let id = "11111111-1111-4111-8111-111111111111".to_owned();
+        assert_eq!(
+            identity_of("Rebajas 50%", Some((id.clone(), "Rebajas 50%".into()))).unwrap(),
+            id
+        );
+        for named in [Some((id, "rebajas 50%".to_owned())), None] {
+            assert_eq!(
+                identity_of("Rebajas 50%", named).unwrap_err().code,
+                ErrorCode::ReadFailed
+            );
+        }
+    }
+
+    #[test]
+    fn the_command_line_is_given_the_identity_after_the_option_terminator() {
+        let image = std::env::current_exe().unwrap();
+        let directory = image.parent().unwrap().to_path_buf();
+        let image = ChildConfiguration::new(image, directory, BTreeMap::new()).unwrap();
+        let review = review_of("profile-delete-preflight").unwrap();
+        let command = helper_command(
+            &image,
+            &DELETE,
+            Some(&review.profile_id),
+            false,
+            &binding(&review),
+        );
+        let arguments: Vec<_> = command.get_args().collect();
+        assert_eq!(
+            arguments[arguments.len() - 2..],
+            [OsStr::new("--"), OsStr::new(&review.profile_id)]
+        );
+        assert!(!arguments.contains(&OsStr::new("Test profile")));
     }
 
     #[test]

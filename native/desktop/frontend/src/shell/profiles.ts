@@ -61,19 +61,6 @@ export type NameProblem =
 const REWRITTEN = /[*?[%$]/;
 const CONTROL = /\p{Cc}/u;
 
-/** Whether the host will pass this label to the product as it is written. */
-export function nameable(name: string): boolean {
-  return (
-    name !== "" &&
-    name === name.trim() &&
-    [...name].length <= PROFILE_NAME_MAX &&
-    !name.startsWith("-") &&
-    !name.startsWith("~") &&
-    !REWRITTEN.test(name) &&
-    !CONTROL.test(name)
-  );
-}
-
 export function nameProblem(
   name: string,
   list: ProfileList | null,

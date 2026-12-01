@@ -207,6 +207,8 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "register_acquisition_partly_accounted": _C,
         "register_acquisition_row_missing": _C,
         "ledger_expense_may_be_durable": _C,
+        # Left out of the deducible total until its invoice is linked; the filing is complete without it.
+        "iva_deduction_withheld_without_invoice": _C,
         # Two sources hold different values for a figure that reaches no exported box.
         "precedence_tier_divergence_advisory": _C,
         # For the filer's information.
@@ -245,6 +247,7 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
         "structurally_unroutable_base_category",
         "withholding_detail_absent",
         "iva_selected_scope_evidence_failure",
+        "iva_deduction_withheld_without_invoice",
         "iva_compensation_annual_source_evidence_failure",
         "missing_transaction_evidence",
         "devengo_date_proxy_attribution",

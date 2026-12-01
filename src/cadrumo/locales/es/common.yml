@@ -1323,6 +1323,43 @@ desktop:
       nothing_found: No se encontró nada.
       nothing_new: Nada nuevo.
       notifications:
+        document:
+          base_sancion: Base de la sanción
+          busy: Hay una actualización desde la AEAT en curso. Espera a que termine.
+          capture: Traer el documento de la AEAT
+          capture_failed: No se ha podido traer el documento.
+          capture_unknown: No se sabe si el documento llegó. Abajo se muestra lo que
+            Cadrumo tiene ahora.
+          capturing: Trayendo el documento…
+          clave_liquidacion: Clave de liquidación
+          close: Ocultar el documento
+          diferencia: Diferencia
+          fetched_on: Traído el {date}
+          importe_a_ingresar: Importe a ingresar
+          kind: Tipo
+          kind_liquidacion: Liquidación
+          kind_sancion: Sanción
+          loading: Leyendo el documento guardado…
+          not_captured: Cadrumo aún no tiene el documento de esta notificación.
+          open: Ver el documento
+          porcentaje_minimo: Porcentaje mínimo
+          reduccion_conformidad: Reducción por conformidad
+          reduccion_pronto_pago: Reducción por pronto pago
+          referencia: Referencia
+          refusal:
+            document_unreadable: El PDF no se puede abrir o no contiene texto que
+              leer.
+            figures_ambiguous: Una misma etiqueta aparece con cifras distintas.
+            figures_inconsistent: Las cifras impresas no cuadran entre sí.
+            figures_malformed: Una cifra impresa no tiene forma de importe ni de porcentaje.
+            figures_missing: Falta en el documento una de las cifras necesarias.
+            not_recorded: El motivo no se guardó cuando se trajo el documento.
+            reduction_rules_unavailable: No se han podido consultar las reducciones
+              de la sanción para esta fecha.
+          sancion_resultante: Sanción resultante
+          title: Documento de la notificación
+          unavailable: No se ha podido leer el documento guardado. Inténtalo de nuevo.
+          unparsed: Cadrumo guarda el documento, pero no ha podido leer sus cifras.
         empty: Sin notificaciones.
         group:
           read: Leídas ({count})
@@ -3051,7 +3088,10 @@ desktop:
       copy_selection: Copiar como TSV
       count_unknown: No se ha podido leer el número de movimientos.
       counting: Contando…
-      description: Un archivo local para ti o tu gestor. No se envía nada a la AEAT.
+      description: 'Un archivo para ti o tu gestor con los movimientos del periodo,
+        en las columnas y palabras del libro: la factura por su número y el NIF de
+        la contraparte cuando la factura lo indica, sin identificadores internos.
+        No se envía nada a la AEAT.'
       done: El archivo está guardado
       done_note: 'Movimientos escritos en {name}: {count}.'
       file: Guardar como
@@ -5662,8 +5702,6 @@ desktop:
         para comprobarlo. No se puede iniciar otra hasta que esta se resuelva.
       unknown_start: No se ha podido confirmar si se inició la sincronización. No
         inicies otra; contacta con soporte.
-      unsupported: Este acceso requiere una interacción disponible en el terminal.
-        Cancela este intento y sincroniza el Censo desde el terminal.
     close_dialog: Cerrar
     compact: Vista compacta
     complete: Finalizar la configuración del perfil
@@ -6112,8 +6150,6 @@ desktop:
     submit: Iniciar sesión
     submitting: Iniciando sesión…
     title: Inicia sesión en Cadrumo
-    unnameable: Abre el espacio de trabajo para iniciar sesión en este perfil.
-    unsupported: En este sistema, inicia sesión desde el espacio de trabajo.
   split:
     resize: Cambiar el tamaño de documentación y espacio de trabajo
     side_by_side: Poner documentación y espacio de trabajo lado a lado
@@ -8911,6 +8947,10 @@ tui:
           {skipped}'
         stale_filing: 'El Modelo {modelo} {period} {year} se presentó con apuntes
           que han cambiado: {changed} cambiados, {removed} eliminados'
+        stale_filing_invoices: 'El Modelo {modelo} {period} {year} se presentó con
+          facturas, o movimientos que las pagan, que han cambiado: {changes} facturas'
+        stale_filing_invoices_unavailable: No se ha podido comparar el Modelo {modelo}
+          {period} {year} con sus facturas
         stale_filing_register: 'El Modelo {modelo} {period} {year} se presentó con
           un registro de activos que ha cambiado: {changes} cambios'
         stale_filing_register_unavailable: No se ha podido comparar el Modelo {modelo}
@@ -11369,7 +11409,9 @@ workspace:
           detail: Cada casilla con su fórmula, en una hoja de cálculo.
         package:
           action: Preparar el paquete
-          detail: Cifrado para una sola persona, que puede devolverte comentarios.
+          detail: 'Un ZIP sin cifrar: un resumen para leer, el fichero oficial y los
+            datos con que Cadrumo lo comprueba. Lleva tu NIF y tus cifras; compártelo
+            solo por un canal de confianza.'
           title: Paquete para tu gestor
       export_again: Exportar de nuevo
       export_again_warning: Exportar de nuevo genera otro fichero; hazlo solo para
@@ -11848,6 +11890,10 @@ workspace:
       failed: No se ha podido hacer. Inténtalo de nuevo.
       not_done: No se ha hecho; no ha cambiado nada.
       refused: No se ha hecho. No ha cambiado nada.
+      refused_unread: No se ha hecho y no ha cambiado nada, pero Cadrumo no ha podido
+        leer el motivo.
+      request_not_accepted: 'No se ha hecho y no ha cambiado nada: Cadrumo no ha aceptado
+        lo que pidió esta ventana. Es un fallo de la aplicación, no de tus datos.'
     page:
       answers: Respuestas que usa el cálculo
       calculation_details: Detalles del cálculo, no impresos en el modelo

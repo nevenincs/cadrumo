@@ -103,9 +103,15 @@ type Notice =
       words: string | null;
       detail: LedgerErrorDetail | null;
     }
-  | { kind: "not_sent"; write: Write }
+  /** `malformed` is true where the runtime refused what the window sent as
+   * a request its contract does not accept: the window's fault, not the
+   * filer's data. */
+  | { kind: "not_sent"; write: Write; malformed?: boolean }
   /** The saved file could not be shown in its folder; `code` is why. */
   | { kind: "reveal_failed"; code: string };
+
+/** The runtime's code for a request its registered contract does not accept. */
+const REQUEST_NOT_ACCEPTED = "invalid";
 
 type Stage = {
   word: string;
@@ -309,7 +315,11 @@ export function FilingView({
           detail: outcome.detail,
         });
       else if (outcome.kind === "not_sent")
-        setNotice({ kind: "not_sent", write });
+        setNotice({
+          kind: "not_sent",
+          write,
+          malformed: outcome.reason === REQUEST_NOT_ACCEPTED,
+        });
       else {
         setNotice(null);
         return;
@@ -369,13 +379,35 @@ export function FilingView({
     if (!calculation) return notDone(write);
     const artefact: ModeloExportArtefact =
       write === "export" ? "fichero_boe" : write;
-    // The offer says what kind of file each artefact is saved as.
-    const format: ModeloSaveFormat | null =
-      offer?.artefacts.find((option) => option.artefact === artefact)
-        ?.save_format ?? null;
-    if (format === null) return notDone(write);
+    // The offer says what kind of file each artefact is saved as, and which
+    // operation writes it.
+    const option = offer?.artefacts.find(
+      (offered) => offered.artefact === artefact,
+    );
+    const format: ModeloSaveFormat | null = option?.save_format ?? null;
+    if (!option || format === null) return notDone(write);
     const picked = await save(write, format, stem);
     if (!picked) return;
+    if (option.operation === "export.calculation-review-xlsx") {
+      await run(
+        write,
+        () =>
+          port.submit("export.calculation-review-xlsx", {
+            calculation_revision_id: calculation,
+            output_path: picked.token,
+            report_language: language,
+          }),
+        () => ({
+          kind: "saved",
+          write,
+          name: picked.name,
+          warnings: [],
+        }),
+        [picked.token],
+        picked.token,
+      );
+      return;
+    }
     await run(
       write,
       () =>
@@ -978,7 +1010,11 @@ function FilingNotice({
     case "not_sent":
       return (
         <Alert tone="warning" icon={<Icon name="alert" />}>
-          {t("workspace.modelo.outcome.not_done")}
+          {t(
+            notice.malformed
+              ? "workspace.modelo.outcome.request_not_accepted"
+              : "workspace.modelo.outcome.not_done",
+          )}
         </Alert>
       );
     case "reveal_failed":

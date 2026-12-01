@@ -712,6 +712,7 @@ target_casilla_id = "01"
 expression = { op = "add", args = [
     { casilla_id = "iva.repercutido.super-reducido.base" },
     { casilla_id = "iva.autoconsumo.promotor.super-reducido.base" },
+    { casilla_id = "iva.repercutido.reducido.transitorio-electricidad.base" },
 ] }
 rounding = "money-2"
 legal_refs = ["ley-37-1992:art-9", "ley-37-1992:art-79", "ley-37-1992:art-88", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
@@ -729,6 +730,7 @@ id = "modelo-303-iva-cuota-devengada-super-reducido"
 target_casilla_id = "iva.cuota-devengada.super-reducido"
 expression = { op = "add", args = [
     { casilla_id = "iva.repercutido.super-reducido" },
+    { casilla_id = "iva.repercutido.reducido.transitorio-electricidad" },
     { op = "divide", args = [
         { op = "multiply", args = [
             { casilla_id = "iva.autoconsumo.promotor.super-reducido.base" },
@@ -820,6 +822,73 @@ source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
 [[revisions.2022.formulas.source_citations]]
 source_ref = "aeat-modelo-303-procedure"
 required_text = ["modelo 303"]
+
+# Each regimen general rate row's Tipo % box states the row's rate, the same
+# parameter its cuota carrier applies. This edition's design leaves [02], [05]
+# and [08] free (three integers and two decimals) and its record writes the
+# box's value, so the calculation states the rate the statute fixes (LIVA arts.
+# 90.Uno and 91) whether or not the row carries a base. Every later design
+# prints the boxes as constants the record writes itself, and those editions
+# return the boxes to operator entry.
+[[revisions.2022.formulas]]
+id = "modelo-303-dr303-02-rate"
+target_casilla_id = "02"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form", "aeat-manual-iva-2022"]
+
+[[revisions.2022.formulas.source_citations]]
+source_ref = "aeat-modelo-303-procedure"
+required_text = ["modelo 303"]
+
+[[revisions.2022.formulas.source_citations]]
+source_ref = "aeat-manual-iva-2022"
+required_text = ["se indicará el tipo al que corresponda una mayor cuota"]
+
+# Electricity at 5 per cent shares rows [01]-[03] with the 4 per cent
+# operations, and [02] states the rate with the larger cuota. With no
+# electricity cuota the row is the 4 per cent row. Equal cuotas leave [02] open
+# with the tie as its reason: the instructions name no rate for a tie.
+[revisions.2022.formulas.expression]
+op = "if_then_else"
+args = [
+    { op = "greater_than", args = [{ casilla_id = "iva.repercutido.reducido.transitorio-electricidad" }, { op = "add", args = [{ casilla_id = "iva.repercutido.super-reducido" }, { op = "divide", args = [{ op = "multiply", args = [{ casilla_id = "iva.autoconsumo.promotor.super-reducido.base" }, { parameter = "m303-dr303-02-tipo-porcentaje" }] }, { literal = "100" }] }] }] },
+    { parameter = "m303-dr303-02-tipo-porcentaje-electricidad" },
+    { op = "if_then_else", args = [
+        { op = "less_than", args = [{ casilla_id = "iva.repercutido.reducido.transitorio-electricidad" }, { op = "add", args = [{ casilla_id = "iva.repercutido.super-reducido" }, { op = "divide", args = [{ op = "multiply", args = [{ casilla_id = "iva.autoconsumo.promotor.super-reducido.base" }, { parameter = "m303-dr303-02-tipo-porcentaje" }] }, { literal = "100" }] }] }] },
+        { parameter = "m303-dr303-02-tipo-porcentaje" },
+        { op = "if_then_else", args = [
+            { op = "equal", args = [{ casilla_id = "iva.repercutido.reducido.transitorio-electricidad" }, { literal = "0" }] },
+            { parameter = "m303-dr303-02-tipo-porcentaje" },
+            { op = "unresolved_outcome", args = [{ text_literal = "m303-tipo-02-cuota-tie" }] },
+        ] },
+    ] },
+]
+
+[[revisions.2022.formulas]]
+id = "modelo-303-dr303-05-rate"
+target_casilla_id = "05"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+[[revisions.2022.formulas.source_citations]]
+source_ref = "aeat-modelo-303-procedure"
+required_text = ["modelo 303"]
+
+[revisions.2022.formulas.expression]
+parameter = "m303-dr303-05-tipo-porcentaje"
+
+[[revisions.2022.formulas]]
+id = "modelo-303-dr303-08-rate"
+target_casilla_id = "08"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+[[revisions.2022.formulas.source_citations]]
+source_ref = "aeat-modelo-303-procedure"
+required_text = ["modelo 303"]
+
+[revisions.2022.formulas.expression]
+parameter = "m303-dr303-08-tipo-porcentaje"
 
 # The autoconsumo bases stated in the rate rows, summed so the profile's
 # rate-less total can be reconciled against them.

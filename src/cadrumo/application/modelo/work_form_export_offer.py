@@ -92,6 +92,17 @@ EXPORT_ARTEFACT_LOCALE_KEYS: Final[Mapping[ModeloExportArtefact, str]] = Mapping
         ModeloExportArtefact.CALCULATION_REVIEW_XLSX: "tui.modelo.export.artefact.calculation_review_xlsx",
     }
 )
+#: The registered operation that writes a copy: the export writes the file for the
+#: AEAT and the calculation report, and the spreadsheet for review has its own.
+type ModeloFormArtefactOperation = Literal["modelo.export", "export.calculation-review-xlsx"]
+EXPORT_ARTEFACT_OPERATIONS: Final[Mapping[ModeloExportArtefact, ModeloFormArtefactOperation]] = MappingProxyType(
+    {
+        ModeloExportArtefact.FICHERO_BOE: "modelo.export",
+        ModeloExportArtefact.CALCULATION_REPORT_CSV: "modelo.export",
+        ModeloExportArtefact.CALCULATION_REPORT_PDF: "modelo.export",
+        ModeloExportArtefact.CALCULATION_REVIEW_XLSX: "export.calculation-review-xlsx",
+    }
+)
 REFUND_ELECTION_LOCALE_KEYS: Final[Mapping[RefundElection, str]] = MappingProxyType(
     {
         RefundElection.COMPENSAR: "tui.modelo.export.refund_election.compensar",
@@ -291,6 +302,8 @@ class ModeloFormArtefactOption(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     artefact: ModeloExportArtefact
+    #: The registered operation a frontend submits to write this copy.
+    operation: ModeloFormArtefactOperation
     words: str = Field(min_length=1)
     #: The kind of file the artefact is saved as, the extension the save dialog filters on; ``None``
     #: where the revision declares no layout for a filing file.
@@ -981,6 +994,7 @@ def form_export_offer(
         artefacts=tuple(
             ModeloFormArtefactOption(
                 artefact=artefact,
+                operation=EXPORT_ARTEFACT_OPERATIONS[artefact],
                 words=tr(EXPORT_ARTEFACT_LOCALE_KEYS[artefact], locale=locale),
                 save_format=artefact_save_format(artefact, file_format),
                 availability=artefact_availability(artefact, form, language, verified=verified),
@@ -1036,11 +1050,13 @@ def form_receipt(
 
 __all__ = [
     "EXPORT_ARTEFACT_LOCALE_KEYS",
+    "EXPORT_ARTEFACT_OPERATIONS",
     "INSTALMENT_ELECTION_LOCALE_KEYS",
     "PAYMENT_ELECTION_LOCALE_KEYS",
     "PRIOR_DOMICILIATION_ELECTION_LOCALE_KEYS",
     "REFUND_ELECTION_LOCALE_KEYS",
     "ModeloExportRequestField",
+    "ModeloFormArtefactOperation",
     "ModeloFormArtefactOption",
     "ModeloFormAvailability",
     "ModeloFormElection",

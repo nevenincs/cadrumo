@@ -33,6 +33,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.application.aggregation.invoice_filing_fingerprint import (
     capture_invoice_fingerprint,
     evaluate_invoice_fingerprint,
+    fingerprint_scope_is_narrower,
     invoice_row_fingerprint,
 )
 from cadrumo.application.aggregation.renta_imputation import declared_imputation_criteria
@@ -75,6 +76,8 @@ from cadrumo.domain.modelos.verification_report import (
     VerificationReport,
 )
 from cadrumo.domain.modelos.work_unit import WorkUnit
+from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
@@ -89,7 +92,9 @@ from cadrumo.entrypoints.tests.profile_persistence.ledger_drift_support import (
 )
 from cadrumo.entrypoints.tests.profile_persistence.ledger_drift_support import (
     TAX_ID,
+    calculate_irene,
     calculate_irene_revision,
+    iva_transaction,
     workflow_profile,
 )
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
@@ -549,6 +554,73 @@ def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(tmp_path:
         assert _drift_counts(report) == (0, 0, 1)
 
 
+def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoice_drift(tmp_path: Path) -> None:
+    """The invoice is the IVA source and its paying movement only payment evidence, yet the
+    movement's recorded deduction classification is what lets the invoice's cuota be
+    deducted. The movement is no ledger source, so the invoice anchor must see it move.
+    """
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=IRENE_BUCKET) as profile:
+        objects = profile.repository
+        sale = iva_transaction(
+            "irene-sale-linked", direction=TransactionDirection.INCOMING, taxable_base=Decimal("1000.00")
+        )
+        purchase = iva_transaction(
+            "irene-purchase-linked", direction=TransactionDirection.OUTGOING, taxable_base=Decimal("5000.00")
+        )
+        purchase_invoice = _invoice(
+            "P-LINK",
+            issued_at=purchase.raw.booked_date,
+            bucket_id=IRENE_BUCKET,
+            base=Decimal("5000.00"),
+            iva=Decimal("1050.00"),
+        ).model_copy(update={"linked_transaction_ids": (purchase.transaction_id,)})
+        purchase = purchase.model_copy(update={"invoice_id": purchase_invoice.invoice_id})
+        InvoiceCatalogueRepository(bucket_id=IRENE_BUCKET, objects=objects).save(
+            build_invoice_catalogue((purchase_invoice,))
+        )
+        with bundled_indexed_authority().operation() as operation:
+            revision, *_, tx_repo = calculate_irene_revision(objects, operation=operation, rows=(sale, purchase))
+        # The sale carries its own figures; the purchase is the invoice's payment, not a source.
+        assert revision.source_transaction_ids == (sale.transaction_id,)
+        assert revision.ledger_filing_snapshot is not None
+        assert [row.transaction_id for row in revision.ledger_filing_snapshot.rows] == [sale.transaction_id]
+        assert revision.invoice_fingerprint is not None
+        assert [row.invoice_id for row in revision.invoice_fingerprint.rows] == [purchase_invoice.invoice_id]
+
+        def verify() -> VerificationReport:
+            return _verify(revision.calculation_revision_id, bucket_id=IRENE_BUCKET, objects=objects)
+
+        assert not _with_key(verify(), _DRIFT_KEY)
+        work_unit = WorkUnitCatalogueRepository(objects=objects).load().work_units[revision.work_unit_id]
+        with bundled_indexed_authority().operation() as operation:
+            registry_revision = operation.revision(work_unit.modelo, work_unit.revision_id)
+        # A digest of the version before cannot see the paying movement, so it cannot prove the draft current.
+        assert fingerprint_scope_is_narrower(
+            revision.invoice_fingerprint.model_copy(update={"field_set_version": 4}),
+            revision=registry_revision,
+            work_unit=work_unit,
+            criteria=declared_imputation_criteria(None),
+        )
+        assert not fingerprint_scope_is_narrower(
+            revision.invoice_fingerprint,
+            revision=registry_revision,
+            work_unit=work_unit,
+            criteria=declared_imputation_criteria(None),
+        )
+
+        # Above the art. 108 escaso-valor bound the invoice is no deduction authority of its own:
+        # only the movement's recorded classification lets its cuota be deducted.
+        reclassified = purchase.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
+        tx_repo.save(TransactionCatalogue.from_transactions((sale, reclassified)))
+        assert _drift_counts(verify()) == (1, 0, 0)
+
+        # Independent of the anchor: calculating again from the moved movement is refused.
+        with pytest.raises(CadrumoError) as refused:
+            calculate_irene(work_unit)
+        assert refused.value.context is not None
+        assert refused.value.context["reason"] == "invoice_deduction_family_unresolved"
+
+
 def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> None:
     """Income evidence reads a retention only through the row the invoice is linked to."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
@@ -690,6 +762,23 @@ def test_every_calculation_fact_moves_the_row_digest(update: dict[str, object]) 
 )
 def test_display_facts_do_not_move_the_row_digest(update: dict[str, object]) -> None:
     assert invoice_row_fingerprint(_edited(update)) == invoice_row_fingerprint(_base_invoice())
+
+
+def test_a_paying_movement_fact_the_iva_screen_reads_moves_the_current_digest_and_no_older_one() -> None:
+    movement = iva_transaction("paying", direction=TransactionDirection.OUTGOING, taxable_base=Decimal("2500.00"))
+    invoice = _base_invoice().model_copy(update={"linked_transaction_ids": (movement.transaction_id,)})
+    unclassified = movement.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
+    assert invoice_row_fingerprint(invoice, paying_movements=(movement,)) != invoice_row_fingerprint(
+        invoice, paying_movements=(unclassified,)
+    )
+    assert invoice_row_fingerprint(invoice, paying_movements=(movement,)) != invoice_row_fingerprint(invoice)
+    assert invoice_row_fingerprint(invoice, field_set_version=4, paying_movements=(movement,)) == (
+        invoice_row_fingerprint(invoice, field_set_version=4, paying_movements=(unclassified,))
+    )
+    relabelled = movement.model_copy(update={"raw": movement.raw.model_copy(update={"description": "otro"})})
+    assert invoice_row_fingerprint(invoice, paying_movements=(relabelled,)) == invoice_row_fingerprint(
+        invoice, paying_movements=(movement,)
+    )
 
 
 def test_the_number_a_correction_names_moves_the_current_digest_and_no_older_one() -> None:

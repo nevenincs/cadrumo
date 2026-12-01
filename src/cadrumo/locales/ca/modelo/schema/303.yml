@@ -273,6 +273,9 @@ modelo:
           iva-base-repercutida-reducido:
             label: Base imposable de l'IVA repercutit al tipus reduït (10%) (part
               de la casella oficial 04)
+          iva-base-repercutida-reducido-5:
+            label: Base imposable de l'IVA repercutit al tipus reduït del 5% en subministraments
+              d'electricitat (part de la casella oficial 01)
           iva-base-repercutida-super-reducido:
             label: Base imposable de l'IVA repercutit al tipus superreduït (4%) (part
               de la casella oficial 01)
@@ -337,6 +340,9 @@ modelo:
             label: Quota IVA repercutit al tipus general (21%)
           iva-cuota-repercutida-reducido:
             label: Quota d'IVA repercutit al tipus reduït (10%)
+          iva-cuota-repercutida-reducido-5:
+            label: Quota de l'IVA repercutit al tipus reduït del 5% en subministraments
+              d'electricitat (part de la casella oficial 03)
           iva-cuota-repercutida-reducido-transitorio:
             help: Casella transitòria del RD-ley 4/2024 per al tipus reduït, que conviu
               amb el tipus reduït ordinari del 10%.

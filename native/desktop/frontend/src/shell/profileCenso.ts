@@ -14,14 +14,7 @@ export type CensoReadiness = {
 export type CensoSnapshot = {
   operation: string;
   state:
-    | "reading"
-    | "device"
-    | "review"
-    | "done"
-    | "stopped"
-    | "failed"
-    | "unknown"
-    | "unsupported";
+    "reading" | "device" | "review" | "done" | "stopped" | "failed" | "unknown";
   can_cancel: boolean;
   review_digest: string | null;
   /** On a pull that stopped for want of a component, the operator action

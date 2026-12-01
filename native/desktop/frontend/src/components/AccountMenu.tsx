@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
 import type { SignInController } from "../shell/signIn";
-import { nameable } from "../shell/profiles";
 import { useStrings } from "../shell/strings";
 import { accountLabel } from "./accountWords";
 import { AccountRefusal } from "./account/AccountRefusal";
@@ -162,9 +161,7 @@ export function AccountMenu({
                   <DropdownMenuItem
                     key={choice.name}
                     icon={profile === choice.name ? "check" : "user"}
-                    disabled={
-                      account.busy || (!choice.active && !nameable(choice.name))
-                    }
+                    disabled={account.busy}
                     onSelect={() => {
                       account.choose(choice.name);
                       transfer(onSignIn);

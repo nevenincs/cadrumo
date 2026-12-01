@@ -8,8 +8,10 @@ from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import MissingTranslationError, lookup_translation
 from ...core.i18n.translatable import Translatable as tr
 
+_FIELD_PREFIX = "field:"
+_FIELD_WORDS_PREFIX = "workspace.modelo.filing.reconciliation.field."
+
 _LABELS = {
-    "record_identity": tr("application.reconciliation_export.record_identity"),
     "verdict_matches": tr("application.reconciliation_export.verdict_matches"),
     "verdict_mismatches": tr("application.reconciliation_export.verdict_mismatches"),
     "evidence_kind_justificante": tr("application.reconciliation_export.evidence_kind_justificante"),
@@ -18,19 +20,14 @@ _LABELS = {
     "difference_kind_total": tr("application.reconciliation_export.difference_kind_total"),
     "difference_kind_casilla": tr("application.reconciliation_export.difference_kind_casilla"),
     "title": tr("application.reconciliation_export.title"),
-    "saved_comparison_notice": tr("application.reconciliation_export.saved_comparison_notice"),
+    "comparison_notice": tr("application.reconciliation_export.comparison_notice"),
     "record": tr("application.reconciliation_export.record"),
     "date": tr("application.reconciliation_export.date"),
     "verdict": tr("application.reconciliation_export.verdict"),
     "modelo": tr("application.reconciliation_export.modelo"),
     "year": tr("application.reconciliation_export.year"),
     "period": tr("application.reconciliation_export.period"),
-    "registry_revision": tr("application.reconciliation_export.registry_revision"),
-    "work_unit": tr("application.reconciliation_export.work_unit"),
-    "calculation_revision": tr("application.reconciliation_export.calculation_revision"),
     "evidence_kind": tr("application.reconciliation_export.evidence_kind"),
-    "evidence_reference": tr("application.reconciliation_export.evidence_reference"),
-    "actor": tr("application.reconciliation_export.actor"),
     "difference_count": tr("application.reconciliation_export.difference_count"),
     "advisory_count": tr("application.reconciliation_export.advisory_count"),
     "difference_kind": tr("application.reconciliation_export.difference_kind"),
@@ -38,11 +35,25 @@ _LABELS = {
     "saved_value": tr("application.reconciliation_export.saved_value"),
     "evidence_value": tr("application.reconciliation_export.evidence_value"),
     "difference_reason": tr("application.reconciliation_export.difference_reason"),
-    "legal_refs": tr("application.reconciliation_export.legal_refs"),
-    "source_refs": tr("application.reconciliation_export.source_refs"),
-    "advisory_code": tr("application.reconciliation_export.advisory_code"),
     "advisory": tr("application.reconciliation_export.advisory"),
-    "context": tr("application.reconciliation_export.context"),
+    "evidence_document": tr("application.reconciliation_export.evidence_document"),
+    "casilla": tr("application.reconciliation_export.casilla"),
+    "reason_other": tr("application.reconciliation_export.reason_other"),
+    "reason_modelo_mismatch": tr("application.reconciliation_export.reason_modelo_mismatch"),
+    "reason_ejercicio_mismatch": tr("application.reconciliation_export.reason_ejercicio_mismatch"),
+    "reason_period_mismatch": tr("application.reconciliation_export.reason_period_mismatch"),
+    "reason_tax_id_mismatch": tr("application.reconciliation_export.reason_tax_id_mismatch"),
+    "reason_total_ingresar_mismatch": tr("application.reconciliation_export.reason_total_ingresar_mismatch"),
+    "reason_total_devolver_mismatch": tr("application.reconciliation_export.reason_total_devolver_mismatch"),
+    "reason_casilla_value_mismatch": tr("application.reconciliation_export.reason_casilla_value_mismatch"),
+    "reason_casilla_missing_in_filed": tr("application.reconciliation_export.reason_casilla_missing_in_filed"),
+    "reason_casilla_extra_in_filed": tr("application.reconciliation_export.reason_casilla_extra_in_filed"),
+    "advisory_other": tr("application.reconciliation_export.advisory_other"),
+    "advisory_extraction_profile_provisional": tr(
+        "application.reconciliation_export.advisory_extraction_profile_provisional"
+    ),
+    "advisory_identity_anchor_unverified": tr("application.reconciliation_export.advisory_identity_anchor_unverified"),
+    "advisory_totals_not_reconciled": tr("application.reconciliation_export.advisory_totals_not_reconciled"),
 }
 
 
@@ -53,7 +64,15 @@ class ReconciliationWorkbookLabels:
     locale: OutputLanguage
 
     def __call__(self, key: str) -> str:
-        """Return one localized label."""
+        """Return one localized label.
+
+        A ``field:<name>`` label is a receipt field's printed name as the
+        declaration's comparison view shows it, or the name itself where the
+        catalogue has none.
+        """
+        if key.startswith(_FIELD_PREFIX):
+            name = key.removeprefix(_FIELD_PREFIX)
+            return lookup_translation(_FIELD_WORDS_PREFIX + name, locale=self.locale.value) or name
         translation_key = _LABELS[key]
         value = lookup_translation(translation_key, locale=self.locale.value)
         if value is None or not value.strip():

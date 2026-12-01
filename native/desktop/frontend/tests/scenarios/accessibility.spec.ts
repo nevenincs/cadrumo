@@ -495,13 +495,6 @@ const SURFACES: {
     },
   },
   {
-    name: "a listed profile that cannot be chosen, with its reason",
-    scenario: "odd-names",
-    reach: async (target) => {
-      await expect(target.locator(".profile-unnameable")).toBeVisible();
-    },
-  },
-  {
     name: "a creation whose outcome is not known",
     scenario: "create-unanswered",
     reach: async (target) => {

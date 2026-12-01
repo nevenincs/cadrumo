@@ -58,6 +58,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "source_issue"
     | "ledger_rows_outside_period"
     | "iva_selected_scope_evidence_failure"
+    | "iva_deduction_withheld_without_invoice"
     | "iva_compensation_annual_source_evidence_failure"
     | "unresolved_binding"
     | "storage_degraded"
@@ -545,12 +546,16 @@ export type ModeloFilingRecordSnapshot = {
   source_transaction_ids: TransactionId[];
 };
 
+export type ModeloFormArtefactOperation =
+  "modelo.export" | "export.calculation-review-xlsx";
+
 /**
  * One artefact the export offers, in the filer's words, and whether it can be
  * created now.
  */
 export type ModeloFormArtefactOption = {
   artefact: ModeloExportArtefact;
+  operation: ModeloFormArtefactOperation;
   words: string;
   save_format: string | null;
   availability: ModeloFormAvailability;

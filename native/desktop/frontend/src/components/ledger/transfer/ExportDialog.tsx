@@ -33,6 +33,7 @@ import type {
   ExportSerializationFormat,
   LedgerExportProjection,
 } from "../../../shell/ledgerTransferContract";
+import type { OutputLanguage } from "../../../shell/ledgerClassificationContract";
 import { publicPeriod, type LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { periodBounds, usePeriods } from "../../../shell/ledgerPeriods";
 import {
@@ -50,12 +51,7 @@ import { ReadinessStrip } from "../movements/ReadinessStrip";
 import { PeriodSelector } from "../PeriodSelector";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { useWritePause, WriteHold } from "../WritePause";
-import {
-  INVOICE_TSV_COLUMNS,
-  MOVEMENT_TSV_COLUMNS,
-  invoicesTsv,
-  movementsTsv,
-} from "./tsv";
+import { invoicesTsv, movementsTsv } from "./tsv";
 import { exportFileName } from "./transferWords";
 import type {
   LedgerStatusProjection,
@@ -367,6 +363,8 @@ export function ExportDialog({
       const outcome = await port.submit("ledger.export", {
         output_path: target.token,
         export_format: format,
+        // The file is written in the window's language, as the grid reads.
+        output_language: locale as OutputLanguage,
         include_inactive: inactive,
         period: period ? publicPeriod(period) : null,
       });
@@ -402,14 +400,7 @@ export function ExportDialog({
           !span ||
           (invoice.issued_at >= span.from && invoice.issued_at <= span.to),
       );
-      await copy(
-        invoicesTsv(
-          INVOICE_TSV_COLUMNS.map((column) =>
-            t(`desktop.ledger.export.tsv.${column}`),
-          ),
-          invoices,
-        ),
-      );
+      await copy(invoicesTsv(t, locale, invoices));
       setCopied(
         t("desktop.ledger.export.copied_invoices", { count: invoices.length }),
       );
@@ -421,14 +412,7 @@ export function ExportDialog({
     if (!selection) return;
     setCopied(null);
     try {
-      await copy(
-        movementsTsv(
-          MOVEMENT_TSV_COLUMNS.map((column) =>
-            t(`desktop.ledger.export.tsv.${column}`),
-          ),
-          selection,
-        ),
-      );
+      await copy(movementsTsv(t, locale, selection));
       setCopied(
         t("desktop.ledger.export.copied_movements", {
           count: selection.length,

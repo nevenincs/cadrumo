@@ -29,6 +29,7 @@ from .preconditions import ModeloPreconditionFailure
 from .verification_finding_contracts import (
     ABSENT_FACT,
     LEDGER_TRANSACTION_SOURCE_REF_PREFIX,
+    MISSING_EVIDENCE_LEGAL_REFS,
     RECTIFICATION_DOCUMENT_SCENARIO,
     UNRECORDABLE_DEDUCTION_SCENARIOS,
 )
@@ -209,6 +210,36 @@ def iva_selected_scope_evidence_finding(
     )
 
 
+def iva_deduction_withheld_without_invoice_finding(target: CalculationRevision) -> ModeloVerificationFinding | None:
+    """Warn of received rows whose cuota the calculation left out for want of their invoice.
+
+    LIVA art. 97.Uno lets only the holder of the factura deduct, so the cuota is
+    not in the deducible total and the declaration is complete without it: this
+    warns that a deduction may be going unclaimed, and withholds nothing. A
+    cuota counted as deducible without its invoice is a different case and stays
+    blocking (``transaction_evidence_missing_deductible``).
+    """
+    issues = tuple(
+        issue
+        for issue in target.source_issues
+        if issue.binding_source is BindingSourceKind.LEDGER_IVA_AGGREGATION
+        and issue.reason == "iva_deduction_withheld_without_invoice"
+    )
+    if not issues:
+        return None
+    source_refs = tuple(issue.source_ref for issue in issues if issue.source_ref is not None)
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        message_locale_key="application.modelo.findings.iva_deduction_withheld_without_invoice",
+        message_facts={
+            "transaction_count": len(issues),
+            "source_ref_ids": "|".join(source_refs) if source_refs else ABSENT_FACT,
+        },
+        legal_refs=MISSING_EVIDENCE_LEGAL_REFS,
+    )
+
+
 def unrecordable_deduction_document_finding(document: UnrecordableDeductionDocument) -> ModeloVerificationFinding:
     """Keep each unsupported supporting document visible under its exact ledger subject."""
     transaction = document.transaction
@@ -285,6 +316,9 @@ def append_iva_selected_scope_evidence_finding(
             provenance=ActionEvidenceProvenance.DOMAIN_EVALUATION,
         )
     unrecordable_transaction_ids += tuple(document.transaction.transaction_id for document in cuota_documents)
+    withheld_finding = iva_deduction_withheld_without_invoice_finding(target)
+    if withheld_finding is not None:
+        findings.append(withheld_finding)
     for document in documents:
         finding = unrecordable_deduction_document_finding(document)
         findings.append(finding)

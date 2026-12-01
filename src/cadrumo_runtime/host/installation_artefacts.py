@@ -48,7 +48,6 @@ def _package_verification_document(package: str, verification: ReviewPackageVeri
         "missing": list(verification.missing),
         "unexpected": list(verification.unexpected),
         "mismatched": list(verification.mismatched),
-        "bucket_id": manifest.bucket_id,
         "work_unit_id": manifest.work_unit_id,
         "calculation_revision_id": manifest.calculation_revision_id,
         "modelo": manifest.modelo,

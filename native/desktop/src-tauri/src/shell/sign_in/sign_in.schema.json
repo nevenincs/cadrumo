@@ -1,0 +1,17 @@
+{
+  "$defs": {
+    "SignInEnd": {
+      "description": "Why the profile the window last observed is no longer the selected one.",
+      "oneOf": [
+        {
+          "const": "profile_removed",
+          "description": "The runtime names no live profile by its identity any more: it was\nremoved, such as from the command line, while the window showed it.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "roots": [
+    "SignInEnd"
+  ]
+}

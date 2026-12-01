@@ -47,6 +47,7 @@ from ...domain.calculations.registry.ids import LEGAL_REFS_ADAPTER, SOURCE_REFS_
 from ...domain.modelos.calculation_revision import SEALED_REVISION_STATES, CalculationRevision
 from ...domain.modelos.calculation_revision_sources import ActivityAssetConsumption
 from ...domain.modelos.errors import ModeloValidationError
+from ...domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ...domain.modelos.ledger_filing_snapshot import (
     FiledRegisterState,
     LedgerEvidenceRow,
@@ -538,6 +539,9 @@ def _evaluate_over_index(
 type FiledRegisterReader = Callable[[CalculationRevision], ActivityAssetConsumption | None]
 """Read what the asset register yields now for a revision's coordinates; ``None`` when that cannot be read."""
 
+type FiledInvoiceReader = Callable[[CalculationRevision], InvoiceFingerprintVerdict | None]
+"""Compare a revision's invoice fingerprint with the invoices now; ``None`` when that cannot be read."""
+
 
 def _register_change_count(recorded: ActivityAssetConsumption, current: ActivityAssetConsumption) -> int:
     return (
@@ -552,13 +556,17 @@ def stale_filed_revisions(
     revisions: Mapping[str, CalculationRevision],
     catalogue: TransactionCatalogue,
     register_reader: FiledRegisterReader,
+    invoice_reader: FiledInvoiceReader,
 ) -> tuple[tuple[CalculationRevision, LedgerFilingStalenessVerdict], ...]:
-    """Return finalized revisions whose ledger or asset register moved, or whose register cannot be read.
+    """Return finalized revisions whose ledger, asset register or invoices moved, or that cannot be compared.
 
     Each item pairs a :class:`CalculationRevision` with its
     :class:`LedgerFilingStalenessVerdict`. The ledger is compared when the revision
     carries a ``ledger_filing_snapshot``. The register is compared for every sealed
     revision, because a filing that rested on no claim goes stale when one is recorded.
+    The invoices are compared through the revision's invoice fingerprint, which also
+    holds the movements paying an invoice whose IVA the revision declared: those
+    movements are no ledger source, so the ledger snapshot cannot see them.
     Nothing is written: a sealed revision stays as filed and the difference is a state
     of this read.
 
@@ -566,6 +574,7 @@ def stale_filed_revisions(
         revisions: A mapping of :class:`CalculationRevision` files.
         catalogue: The live :class:`TransactionCatalogue`.
         register_reader: The current register view of one revision.
+        invoice_reader: The invoice comparison of one revision.
     """
     findings: list[tuple[CalculationRevision, LedgerFilingStalenessVerdict]] = []
     index = _index(catalogue)
@@ -576,12 +585,12 @@ def stale_filed_revisions(
         verdict = (
             LedgerFilingStalenessVerdict(is_stale=False) if snapshot is None else _evaluate_over_index(snapshot, index)
         )
+        unavailable = False
         current = register_reader(revision)
         if current is None:
-            findings.append((revision, verdict.model_copy(update={"register_state": FiledRegisterState.UNAVAILABLE})))
-            continue
-        changes = _register_change_count(revision.activity_asset_consumption, current)
-        if changes:
+            verdict = verdict.model_copy(update={"register_state": FiledRegisterState.UNAVAILABLE})
+            unavailable = True
+        elif changes := _register_change_count(revision.activity_asset_consumption, current):
             verdict = verdict.model_copy(
                 update={
                     "is_stale": True,
@@ -589,7 +598,19 @@ def stale_filed_revisions(
                     "register_change_count": changes,
                 },
             )
-        if verdict.is_stale:
+        invoices = invoice_reader(revision)
+        if invoices is None:
+            verdict = verdict.model_copy(update={"invoice_state": FiledRegisterState.UNAVAILABLE})
+            unavailable = True
+        elif invoices.is_stale:
+            verdict = verdict.model_copy(
+                update={
+                    "is_stale": True,
+                    "invoice_state": FiledRegisterState.CHANGED,
+                    "invoice_change_count": len(invoices.changed) + len(invoices.removed) + len(invoices.added),
+                },
+            )
+        if verdict.is_stale or unavailable:
             findings.append((revision, verdict))
     return tuple(findings)
 
@@ -597,6 +618,7 @@ def stale_filed_revisions(
 __all__ = [
     "ACCRUAL_DATE_FIELD_SET_VERSION",
     "OPERATION_DATE_FIELD_SET_VERSION",
+    "FiledInvoiceReader",
     "FiledRegisterReader",
     "assert_evidence_covers_snapshot",
     "compute_ledger_filing_evidence",

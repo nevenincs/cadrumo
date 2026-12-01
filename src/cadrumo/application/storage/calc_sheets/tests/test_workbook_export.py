@@ -20,6 +20,7 @@ from .....domain.calculations.registry.ids import ModeloId
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.published_authority import published_snapshot
 from ..engine import build_export_plan
+from ..human_workbook import human_workbook
 from ..records import AnySheetExportPlan, SheetExportMetadata, TabName
 from ..workbook_export import ModeloWorkbookExport, export_modelo_workbook
 
@@ -49,7 +50,7 @@ def _resolver(_modelo: ModeloId, _period: Period) -> RegistrySnapshot:
 
 def test_entry_hands_the_canonical_plan_to_the_transport() -> None:
     materializer = _RecordingMaterializer()
-    expected = build_export_plan(_m303_snapshot())
+    expected = human_workbook(build_export_plan(_m303_snapshot()), _m303_snapshot())
 
     export_modelo_workbook(
         modelo="303",
@@ -61,8 +62,8 @@ def test_entry_hands_the_canonical_plan_to_the_transport() -> None:
     assert len(materializer.plans) == 1
     handed = materializer.plans[0]
     assert isinstance(handed.metadata, SheetExportMetadata)
-    # Same plan as the engine's own for this snapshot; the export timestamp is the
-    # only thing two builds of one snapshot legitimately differ on.
+    # Same plan as the engine's own for this snapshot, projected for a person to
+    # read; the export timestamp is the only thing two builds legitimately differ on.
     assert handed.model_dump(exclude={"metadata"}) == expected.model_dump(exclude={"metadata"})
     assert handed.metadata.modelo_id == expected.metadata.modelo_id
     assert handed.metadata.revision_id == expected.metadata.revision_id

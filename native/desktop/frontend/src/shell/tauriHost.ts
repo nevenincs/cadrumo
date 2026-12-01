@@ -307,6 +307,10 @@ export function tauriHost(): Host {
           action,
           acknowledgedUnknown,
         }),
+      openDocument: (profile, document) =>
+        bound("aeat_sync_notification_document", { profile, document }),
+      captureDocument: (profile, document) =>
+        bound("aeat_sync_notification_document_capture", { profile, document }),
       pickBorrador: () => bound("aeat_sync_borrador_pick", {}),
       importBorrador: (profile, file, year) =>
         bound("aeat_sync_borrador_import", { profile, file, year }),

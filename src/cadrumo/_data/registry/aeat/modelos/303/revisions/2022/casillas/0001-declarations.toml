@@ -1674,6 +1674,32 @@ input_kind = "bound"
 binding = "modelo-303-iva-repercutido-reducido-cuota"
 legal_refs = ["ley-37-1992:art-88", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
+# RDL 11/2022 art. 18: electricity supplies at 5 per cent from 2022-07-01, which
+# this design files in rows [01]-[03] beside the 4 per cent operations.
+[[revisions.2022.casillas]]
+id = "iva.repercutido.reducido.transitorio-electricidad"
+number = "iva.repercutido.reducido.transitorio-electricidad"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "iva_cuota_repercutida_reducido_5"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "RDL 11/2022 art. 18 electricity supplies at 5pct coexist with the ordinary 10pct reducido rate rather than replacing it, and the 2022 design files them in rows 01-03 beside the 4pct operations, so this is a genuine second reducido carrier, not a typo twin."
+continuidad_id = "iva-cuota-repercutida-reducido-5"
+input_kind = "bound"
+binding = "modelo-303-iva-repercutido-reducido-5-cuota"
+legal_refs = ["ley-37-1992:art-88", "real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions.2022.casillas]]
+id = "iva.repercutido.reducido.transitorio-electricidad.base"
+number = "iva.repercutido.reducido.transitorio-electricidad.base"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "iva_base_repercutida_reducido_5"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "RDL 11/2022 art. 18 electricity supplies at 5pct coexist with the ordinary 10pct reducido rate rather than replacing it, and the 2022 design files them in rows 01-03 beside the 4pct operations, so this is a genuine second reducido carrier, not a typo twin."
+continuidad_id = "iva-base-repercutida-reducido-5"
+input_kind = "bound"
+binding = "modelo-303-iva-repercutido-reducido-5-base"
+legal_refs = ["ley-37-1992:art-88", "real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
 [[revisions.2022.casillas]]
 id = "iva.repercutido.super-reducido"
 number = "iva.repercutido.super-reducido"
@@ -2108,6 +2134,8 @@ data_type = "ratio"
 constraints = { min_value = "0", max_value = "100" }
 semantic_role = "dr303_02"
 continuidad_id = "dr303-02"
+input_kind = "computed"
+formula = "modelo-303-dr303-02-rate"
 legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]
@@ -2138,6 +2166,8 @@ data_type = "ratio"
 constraints = { min_value = "0", max_value = "100" }
 semantic_role = "dr303_05"
 continuidad_id = "dr303-05"
+input_kind = "computed"
+formula = "modelo-303-dr303-05-rate"
 legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]
@@ -2168,6 +2198,8 @@ data_type = "ratio"
 constraints = { min_value = "0", max_value = "100" }
 semantic_role = "dr303_08"
 continuidad_id = "dr303-08"
+input_kind = "computed"
+formula = "modelo-303-dr303-08-rate"
 legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]

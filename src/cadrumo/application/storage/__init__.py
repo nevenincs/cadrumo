@@ -15,8 +15,8 @@ See Also:
     :func:`application.storage.calc_sheets.engine.build_export_plan`
         Pure plan builder that consumes a
         :class:`domain.calculations.registry.schema.RegistrySnapshot`.
-    :func:`adapters.outbound.google.calc_sheets_apply.apply_export_plan`
-        Remote Google Sheets materializer for the same export plan.
+    :func:`adapters.outbound.google.calc_sheets_apply.publish_review_plan`
+        Remote Google Sheets materializer for a saved review plan.
     :class:`adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`
         Encrypted canonical persistence boundary that this namespace does not
         replace.

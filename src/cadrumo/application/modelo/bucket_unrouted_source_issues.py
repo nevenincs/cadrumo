@@ -107,6 +107,8 @@ def _durable_source_issue_reason(diagnostic: CalculationSourceDiagnostic) -> _Du
         return "unrouted_declarable_quantity"
     if diagnostic.reason == "iva_selected_scope_evidence_failure":
         return "iva_selected_scope_evidence_failure"
+    if diagnostic.reason == "iva_deduction_withheld_without_invoice":
+        return "iva_deduction_withheld_without_invoice"
     if diagnostic.reason == "iva_compensation_annual_source_evidence_failure":
         return "iva_compensation_annual_source_evidence_failure"
     return _durable_binding_gate_reason(diagnostic)
@@ -178,6 +180,8 @@ def _unrouted_source_issue(
         message=(
             "selected-scope IVA evidence failure"
             if reason == "iva_selected_scope_evidence_failure"
+            else "IVA deduction withheld without invoice"
+            if reason == "iva_deduction_withheld_without_invoice"
             else diagnostic.message[:CALCULATION_SOURCE_ISSUE_MESSAGE_LIMIT]
         ),
         resolver_id=diagnostic.resolver_id,
@@ -192,6 +196,7 @@ _DurableSourceIssueReason = Literal[
     "unrouted_observation",
     "unrouted_declarable_quantity",
     "iva_selected_scope_evidence_failure",
+    "iva_deduction_withheld_without_invoice",
     "iva_compensation_annual_source_evidence_failure",
     "withholding_detail_absent",
     "unresolved_binding",
@@ -231,6 +236,7 @@ _BINDING_SOURCE_KEYED_REASONS: Final[frozenset[str]] = frozenset(
         "unrouted_observation",
         "unrouted_declarable_quantity",
         "iva_selected_scope_evidence_failure",
+        "iva_deduction_withheld_without_invoice",
         "iva_compensation_annual_source_evidence_failure",
         "withholding_detail_absent",
     }

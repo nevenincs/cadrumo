@@ -1,0 +1,1734 @@
+{
+  "$defs": {
+    "AeatAccessOutcome_for_AeatLogoutResult": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AeatLogoutResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatAccessOutcome_for_AeatResetResult": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AeatResetResult"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatAccessOutcome_for_ApoderadoCleared": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/ApoderadoCleared"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatAccessOutcome_for_ApoderadoConfiguration": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/ApoderadoConfiguration"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatAccessOutcome_for_AuthDiagnosticReport": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AuthDiagnosticReport"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatAccessOutcome_for_CertificateCheckReport": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/CertificateCheckReport"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatAccessOutcome_for_CertificateSecretMutation": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/CertificateSecretMutation"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatAccessOutcome_for_CertificateSourceMutation": {
+      "description": "How one action ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/CertificateSourceMutation"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without writing anything: the runtime's or the product's code,\nand the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AeatLogoutResult": {
+      "description": "`auth.session.logout`, as far as the window reads it.",
+      "properties": {
+        "cleared_session_state": {
+          "type": "boolean"
+        },
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "removed_sessions": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "providers",
+        "removed_sessions",
+        "cleared_session_state"
+      ],
+      "type": "object"
+    },
+    "AeatResetResult": {
+      "description": "`auth.session.reset`, as far as the window reads it.",
+      "properties": {
+        "cleared_locks": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cleared_provider_configuration": {
+          "type": "boolean"
+        },
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "removed_certificate_secrets": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "removed_certificate_sources": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "removed_sessions": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "providers",
+        "removed_sessions",
+        "cleared_provider_configuration",
+        "cleared_locks",
+        "removed_certificate_sources",
+        "removed_certificate_secrets"
+      ],
+      "type": "object"
+    },
+    "AeatSessionRead": {
+      "description": "The local probe of the stored AEAT session.",
+      "properties": {
+        "persisted_session_state": {
+          "$ref": "#/$defs/AeatSessionState"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "persisted_session_state"
+      ],
+      "type": "object"
+    },
+    "AeatSessionState": {
+      "description": "The on-disk session probe's state.",
+      "enum": [
+        "live",
+        "expired",
+        "no_session",
+        "no_provider"
+      ],
+      "type": "string"
+    },
+    "AeatTeardownScope": {
+      "description": "Which methods a sign-out or reset covers: the configured one, or all.",
+      "enum": [
+        "provider",
+        "all_providers"
+      ],
+      "type": "string"
+    },
+    "ApoderadoCleared": {
+      "description": "Whether the representation was cleared.",
+      "properties": {
+        "cleared": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "cleared"
+      ],
+      "type": "object"
+    },
+    "ApoderadoConfiguration": {
+      "description": "A representation configured; the represented NIF only redacted.",
+      "properties": {
+        "configured_at": {
+          "type": "string"
+        },
+        "granted_scopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "represented_nif_display": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "represented_nif_display",
+        "granted_scopes",
+        "configured_at"
+      ],
+      "type": "object"
+    },
+    "ApoderadoRead": {
+      "description": "The representation, with the scopes a person can grant.",
+      "properties": {
+        "scopes": {
+          "$ref": "#/$defs/ApoderadoScopeCatalogue"
+        },
+        "status": {
+          "$ref": "#/$defs/ApoderadoStatus"
+        }
+      },
+      "required": [
+        "status",
+        "scopes"
+      ],
+      "type": "object"
+    },
+    "ApoderadoScope": {
+      "description": "One scope of the published apoderamientos catalogue, with its label in\nthe window's language.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "label"
+      ],
+      "type": "object"
+    },
+    "ApoderadoScopeCatalogue": {
+      "description": "The published apoderamientos catalogue.",
+      "properties": {
+        "catalogue_version": {
+          "type": "string"
+        },
+        "scopes": {
+          "items": {
+            "$ref": "#/$defs/ApoderadoScope"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "catalogue_version",
+        "scopes"
+      ],
+      "type": "object"
+    },
+    "ApoderadoStatus": {
+      "description": "The represented party's NIF is never read from a result: only the\nredacted display the product serves for it.",
+      "properties": {
+        "catalogue_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "configured": {
+          "type": "boolean"
+        },
+        "configured_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "granted_scopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "represented_nif_display": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "configured",
+        "represented_nif_display",
+        "granted_scopes",
+        "catalogue_version",
+        "configured_at"
+      ],
+      "type": "object"
+    },
+    "AuthDiagnosticPhoneState": {
+      "description": "What the person saw the Cl@ve app do.",
+      "enum": [
+        "app_prompted_and_accepted",
+        "app_prompted_not_accepted",
+        "app_did_not_prompt",
+        "operator_did_not_check"
+      ],
+      "type": "string"
+    },
+    "AuthDiagnosticPhoneStateSource": {
+      "description": "Where a diagnostic's phone state came from.",
+      "enum": [
+        "aeat_authenticated_landing",
+        "operator_report"
+      ],
+      "type": "string"
+    },
+    "AuthDiagnosticReport": {
+      "description": "A phone state reported for one diagnostic.",
+      "properties": {
+        "diagnostic_id": {
+          "type": "string"
+        },
+        "phone_state": {
+          "$ref": "#/$defs/AuthDiagnosticPhoneState"
+        },
+        "reported_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "diagnostic_id",
+        "phone_state",
+        "reported_at"
+      ],
+      "type": "object"
+    },
+    "AuthDiagnosticRow": {
+      "description": "One kept record of a sign-in that did not finish, as the list reads it.\n`reason_words` is the product's sentence for `reason` in the window's\nlanguage, where it has one.",
+      "properties": {
+        "auth_mode": {
+          "type": "string"
+        },
+        "captured_at": {
+          "type": "string"
+        },
+        "diagnostic_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "html_captured": {
+          "type": "boolean"
+        },
+        "phone_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AuthDiagnosticPhoneState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone_state_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AuthDiagnosticPhoneStateSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_words": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "screenshot_captured": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "diagnostic_id",
+        "reason",
+        "reason_words",
+        "captured_at",
+        "auth_mode",
+        "html_captured",
+        "screenshot_captured",
+        "phone_state",
+        "phone_state_source"
+      ],
+      "type": "object"
+    },
+    "CertificateCheckEntry": {
+      "description": "One source's check, with the served one-line verdict in the window's\nlanguage.",
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/CertificateProbeResult"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "active",
+        "result",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "CertificateCheckReport": {
+      "description": "The check of every registered certificate source.",
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/CertificateCheckEntry"
+          },
+          "type": "array"
+        },
+        "has_warnings": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entries",
+        "has_warnings"
+      ],
+      "type": "object"
+    },
+    "CertificateProbeResult": {
+      "description": "The local health of one certificate file.",
+      "enum": [
+        "ok",
+        "expiring",
+        "expired",
+        "corrupt",
+        "unreadable",
+        "file_missing",
+        "no_path_set"
+      ],
+      "type": "string"
+    },
+    "CertificateRegistration": {
+      "additionalProperties": false,
+      "description": "The certificate file to add, by the token the host issued for it.",
+      "properties": {
+        "certificate": {
+          "type": "string"
+        },
+        "friendly_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "friendly_name",
+        "certificate"
+      ],
+      "type": "object"
+    },
+    "CertificateSecretMutation": {
+      "description": "A certificate password stored or removed; never the password.",
+      "properties": {
+        "has_secret": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "removed": {
+          "type": "boolean"
+        },
+        "rotated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "has_secret",
+        "rotated",
+        "removed"
+      ],
+      "type": "object"
+    },
+    "CertificateSource": {
+      "description": "One registered certificate source. `has_secret` says whether the secure\nstore holds a password under its name; its value never reaches here.",
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "certificate_path": {
+          "type": "string"
+        },
+        "friendly_name": {
+          "type": "string"
+        },
+        "has_secret": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "registered_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "certificate_path",
+        "friendly_name",
+        "active",
+        "registered_at",
+        "has_secret"
+      ],
+      "type": "object"
+    },
+    "CertificateSourceList": {
+      "description": "The profile's registered certificate sources.",
+      "properties": {
+        "active_source": {
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/CertificateSource"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sources",
+        "active_source"
+      ],
+      "type": "object"
+    },
+    "CertificateSourceMutation": {
+      "description": "A certificate source registered, selected or removed.",
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "certificate_path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "certificate_path",
+        "active",
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  "roots": [],
+  "x-cadrumo-commands": {
+    "commands": [
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_session",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatSessionRead"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "schema": {
+              "$ref": "#/$defs/AeatTeardownScope"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_sign_out",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_AeatLogoutResult"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "schema": {
+              "$ref": "#/$defs/AeatTeardownScope"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_reset",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_AeatResetResult"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_certificates",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/CertificateSourceList"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registration",
+            "schema": {
+              "$ref": "#/$defs/CertificateRegistration"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_certificate_register",
+        "description": "The file is named by the token `profile_aeat_certificate_pick` issued; a token this session did not pick is refused.",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSourceMutation"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_certificate_select",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSourceMutation"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_certificate_remove",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSourceMutation"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_certificate_check",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateCheckReport"
+        }
+      },
+      {
+        "args": null,
+        "command": "profile_aeat_access_certificate_password_set",
+        "description": "Raw body only: one UTF-8 JSON object with exactly `profile_id`, `name` and `password`; the password goes to the runtime on its secret frame.",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSecretMutation"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_certificate_password_remove",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSecretMutation"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_apoderado",
+        "description": "The represented NIF is served only redacted.",
+        "result": {
+          "$ref": "#/$defs/ApoderadoRead"
+        }
+      },
+      {
+        "args": null,
+        "command": "profile_aeat_access_apoderado_configure",
+        "description": "Raw body only: one UTF-8 JSON object with exactly `profile_id`, `language`, `scope_tokens` and `represented_nif`; the NIF goes to the runtime on its secret frame.",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_ApoderadoConfiguration"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_apoderado_clear",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_ApoderadoCleared"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_apoderado_check",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_ApoderadoCleared"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_diagnostics",
+        "description": "",
+        "result": {
+          "items": {
+            "$ref": "#/$defs/AuthDiagnosticRow"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "diagnostic",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phoneState",
+            "schema": {
+              "$ref": "#/$defs/AuthDiagnosticPhoneState"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "profile_aeat_access_diagnostic_report",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_AuthDiagnosticReport"
+        }
+      }
+    ],
+    "description": "The host's commands for the profile's AEAT access, part of `HostCommands`. A read rejects with `{ code }` (`not_signed_in`, `refused`, `invalid` or `unavailable`). A change resolves with how it ended, which is never retried. A removal is refused as `invalid` unless `confirmed`.",
+    "name": "AeatAccessCommands"
+  },
+  "x-cadrumo-generics": [
+    {
+      "instances": {
+        "AeatAccessOutcome_for_AeatLogoutResult": "AeatLogoutResult",
+        "AeatAccessOutcome_for_AeatResetResult": "AeatResetResult",
+        "AeatAccessOutcome_for_ApoderadoCleared": "ApoderadoCleared",
+        "AeatAccessOutcome_for_ApoderadoConfiguration": "ApoderadoConfiguration",
+        "AeatAccessOutcome_for_AuthDiagnosticReport": "AuthDiagnosticReport",
+        "AeatAccessOutcome_for_CertificateCheckReport": "CertificateCheckReport",
+        "AeatAccessOutcome_for_CertificateSecretMutation": "CertificateSecretMutation",
+        "AeatAccessOutcome_for_CertificateSourceMutation": "CertificateSourceMutation"
+      },
+      "name": "AeatAccessOutcome",
+      "parameter": "Result"
+    }
+  ],
+  "x-cadrumo-port": {
+    "description": "The host's commands for the profile's AEAT access. Each names the exact profile, submits one registered operation and answers how it ended; nothing is retried and nothing reaches the AEAT. A read rejects with `{ code }`. A removal is sent only with `confirmed: true`, once the person confirmed it. A password or the represented NIF travels only in a raw body, which the host sends on the runtime's secret frame.",
+    "methods": [
+      {
+        "description": "The stored session's local probe.",
+        "method": "session",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatSessionRead"
+        }
+      },
+      {
+        "description": "Signs out of the configured method, or every method.",
+        "method": "signOut",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "schema": {
+              "$ref": "#/$defs/AeatTeardownScope"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_AeatLogoutResult"
+        }
+      },
+      {
+        "description": "Clears the configured method's sign-in, or every method's.",
+        "method": "reset",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "schema": {
+              "$ref": "#/$defs/AeatTeardownScope"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "const": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_AeatResetResult"
+        }
+      },
+      {
+        "description": "The registered certificate sources.",
+        "method": "certificates",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/CertificateSourceList"
+        }
+      },
+      {
+        "description": "Registers the chosen certificate file under a name.",
+        "method": "registerCertificate",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registration",
+            "schema": {
+              "$ref": "#/$defs/CertificateRegistration"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSourceMutation"
+        }
+      },
+      {
+        "description": "Makes the named source the one sign-in uses.",
+        "method": "selectCertificate",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSourceMutation"
+        }
+      },
+      {
+        "description": "Removes the named source.",
+        "method": "removeCertificate",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "const": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSourceMutation"
+        }
+      },
+      {
+        "description": "Checks every registered certificate file locally.",
+        "method": "checkCertificates",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateCheckReport"
+        }
+      },
+      {
+        "description": "Stores the named certificate's password.",
+        "method": "setCertificatePassword",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "password",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSecretMutation"
+        }
+      },
+      {
+        "description": "Removes the named certificate's password.",
+        "method": "removeCertificatePassword",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "const": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_CertificateSecretMutation"
+        }
+      },
+      {
+        "description": "The representation, with the scopes a person can grant.",
+        "method": "apoderado",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/ApoderadoRead"
+        }
+      },
+      {
+        "description": "Sets up the representation.",
+        "method": "configureApoderado",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeTokens",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "name": "representedNif",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_ApoderadoConfiguration"
+        }
+      },
+      {
+        "description": "Clears the representation.",
+        "method": "clearApoderado",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "const": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_ApoderadoCleared"
+        }
+      },
+      {
+        "description": "The live check of the representation, which the product refuses today.",
+        "method": "checkApoderado",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_ApoderadoCleared"
+        }
+      },
+      {
+        "description": "The kept records of sign-ins that did not finish.",
+        "method": "diagnostics",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "items": {
+            "$ref": "#/$defs/AuthDiagnosticRow"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "description": "Reports what the person saw the Cl@ve app do.",
+        "method": "reportDiagnostic",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "diagnosticId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phoneState",
+            "schema": {
+              "$ref": "#/$defs/AuthDiagnosticPhoneState"
+            }
+          },
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AeatAccessOutcome_for_AuthDiagnosticReport"
+        }
+      }
+    ],
+    "name": "AeatAccessManagementPort"
+  }
+}

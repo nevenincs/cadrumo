@@ -131,7 +131,7 @@ test("hiding the TUI from inside it leaves the keyboard in the window", async ({
   await expect(target.locator(".docs-frame")).toBeFocused();
 });
 
-test("the rail keeps its order: search, window toggles, shortcuts, panel toggle", async ({
+test("the rail keeps its order: search, window toggles, shortcuts, the TUI then the panel toggle", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
@@ -142,13 +142,13 @@ test("the rail keeps its order: search, window toggles, shortcuts, panel toggle"
     .evaluateAll((buttons) =>
       buttons.map((button) => button.getAttribute("aria-label") ?? ""),
     );
-  // The packaged run reaches search by its position. The window's columns
-  // follow in the order they are laid out by default.
+  // The packaged run reaches search by its position. The agent and the
+  // documentation follow in their default layout order; the TUI's workspace
+  // sits under the last separator, directly above the bottom panel.
   expect(names.map((name) => name.split(",")[0])).toEqual(
     [
       "desktop.rail.search",
       "desktop.rail.agent",
-      "desktop.rail.tui",
       "desktop.rail.docs",
       "desktop.home.title",
       "desktop.profile.title",
@@ -160,6 +160,7 @@ test("the rail keeps its order: search, window toggles, shortcuts, panel toggle"
       "desktop.rail.messages",
       "desktop.browser.title",
       "desktop.rail.aeat",
+      "desktop.rail.tui",
       "desktop.panel.label",
     ].map((key) => label(key)),
   );

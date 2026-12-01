@@ -1545,6 +1545,8 @@ application:
           xml_cii: Factura electrónica CII
           xml_facturae: Factura electrónica Facturae
           xml_ubl: Factura electrónica UBL
+    export:
+      absent: sin dato
     periods:
       served:
         annual: Año
@@ -2053,6 +2055,11 @@ application:
           justificante.
         what_to_do: Revisa los registros de IVA de todo el año, añade el justificante
           que falte y vuelve a calcular.
+      iva_deduction_withheld_without_invoice:
+        what: Algunos gastos no tienen ninguna factura adjunta ni vinculada, así que
+          su IVA queda fuera del IVA deducible.
+        what_to_do: Para deducirlo, adjunta o vincula la factura de cada gasto en
+          tus registros y vuelve a calcular. Sin la factura, el IVA no se puede deducir.
       iva_operation_date_after_movement:
         what: Algunas filas del libro tienen una fecha de la operación posterior a
           la bancaria. Si ese dinero era un anticipo, su IVA se devengó al cobrarlo.
@@ -3118,6 +3125,12 @@ application:
         como cuando se suspende una parte del importe a ingresar con cargo a la devolución
         de tu cónyuge o renuncias a una devolución. Cadrumo todavía no calcula el
         resto para el modelo de este ejercicio.'
+      export_text_character_not_admitted: 'No se ha escrito nada: «%{field_label}»
+        (posiciones %{first_position}-%{last_position} del registro «%{record_type}»)
+        contiene el carácter «%{character}» (%{code_point}) en «%{field_value}», y
+        el diseño de registro de la AEAT no lo admite ahí. Quitarlo o sustituirlo
+        declararía otro dato. Corrígelo en tu perfil, tal como figura en el censo
+        de la AEAT, y vuelve a exportar.'
       export_text_unrepresentable_character: 'No se ha escrito nada: «%{field_value}»
         contiene el carácter «%{character}» (%{code_point}), que el diseño de registro
         de la AEAT no permite escribir en las posiciones %{first_position}-%{last_position}
@@ -3895,6 +3908,10 @@ application:
         registra una cuota de %{recorded_cuota} EUR, pero su base de %{base_amount}
         EUR al tipo del %{iva_rate_percent} % da %{expected_cuota} EUR. Corrige la
         cuota, la base o el tipo y vuelve a calcular antes de comprobar esta declaración.
+      iva_deduction_withheld_without_invoice: Algunos gastos de este periodo no tienen
+        ninguna factura adjunta ni vinculada, así que su IVA no se deduce en esta
+        declaración. Puedes presentarla tal cual; para deducir ese IVA, adjunta o
+        vincula cada factura en tus registros y vuelve a calcular.
       iva_import_document_unrecordable: El apunte del %{transaction_date} por %{transaction_amount}
         %{transaction_currency} necesita la declaración aduanera de la importación.
         Cadrumo todavía no puede registrarla, por lo que esta declaración no puede
@@ -4307,6 +4324,9 @@ application:
         m210_convenio_rate_missing: Esta casilla necesita el tipo del convenio para
           evitar la doble imposición según el país y la clase de renta, que no está
           disponible, así que no tiene valor.
+        m303_tipo_02_cuota_tie: Las filas 01 a 03 recogen operaciones al 4 % y suministros
+          de electricidad al 5 % con cuotas iguales, y las instrucciones no dicen
+          qué tipo indica la casilla 02 en ese caso, así que la casilla 02 queda abierta.
         other: Esta casilla no se ha podido calcular, así que no tiene valor. Nunca
           se muestra como cero.
         unresolved_operand: Esta casilla suma o lee una cifra que todavía no tiene
@@ -4398,6 +4418,34 @@ application:
         row_attestation: Tu indicación del saldo pendiente de una fila
         value_attestation: La cifra que indicaste para una declaración anterior que
           la aplicación no tiene
+    review_package_summary:
+      casilla_line: 'Casilla {number} · {label}: {value}'
+      casillas_heading: Casillas de la declaración
+      casillas_none: Este cálculo no registró ningún valor.
+      direction_incoming: Cobro
+      direction_internal_transfer: Traspaso entre tus cuentas
+      direction_outgoing: Pago
+      evidence_heading: Movimientos en que se basa, por fecha
+      evidence_none: Esta declaración no se basa en movimientos de tus registros.
+      file_name: 00 Resumen.txt
+      files_draft: '«{file}»: el fichero de la declaración en el diseño oficial de
+        la AEAT. Cadrumo no lo presenta; presentarlo es decisión tuya.'
+      files_heading: Archivos del paquete
+      files_machine: Los archivos .json permiten a Cadrumo comprobar que el paquete
+        llegó sin cambios; no hace falta abrirlos.
+      invoice: Factura {number}
+      invoice_missing: factura vinculada que ya no está en tu catálogo
+      invoices_heading: Facturas en que se basa, por fecha
+      invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
+      manual_heading: Datos introducidos a mano
+      manual_line: 'Casilla {number}: {value}'
+      manual_line_note: 'Casilla {number}: {value} · {note}'
+      notes: 'Notas: {notes}'
+      period: 'Periodo: {period}'
+      prepared: Preparado el {date} a las {time}
+      state: 'Estado: {state}'
+      taxpayer: 'Contribuyente: {name} ({tax_id})'
+      title: Paquete de revisión · {modelo}
     taxation_comparison_words:
       below_materiality: Los dos resultados difieren en {difference}, menos de {threshold},
         así que da igual cuál de las dos modalidades elijas.
@@ -4811,12 +4859,20 @@ application:
         disponible ahora mismo, así que no se ha leído el extracto. Vuelve a intentarlo
         cuando esté disponible.
   reconciliation_export:
-    actor: Responsable
     advisory: Aviso
-    advisory_code: Código de aviso
     advisory_count: Avisos
-    calculation_revision: Cálculo guardado
-    context: Contexto
+    advisory_extraction_profile_provisional: 'El diseño de este documento aún no está
+      confirmado con un documento real de la AEAT: comprueba los valores leídos con
+      el documento impreso.'
+    advisory_identity_anchor_unverified: No se pudo comparar un dato que identifica
+      la declaración, porque el documento o tu perfil no lo indica.
+    advisory_other: Parte de esta comparación no se pudo comprobar.
+    advisory_totals_not_reconciled: El total presentado no se comparó con tu cálculo;
+      el resultado solo cubre a quién y a qué corresponde el documento.
+    casilla: Casilla
+    comparison_notice: Comparaciones guardadas entre tu cálculo y el documento de
+      la AEAT. Un valor vacío es desconocido, no cero. Los avisos dicen qué no se
+      pudo comprobar.
     date: Fecha
     difference_count: Diferencias
     difference_kind: Tipo de diferencia
@@ -4824,28 +4880,32 @@ application:
     difference_kind_header_field: Identidad del justificante
     difference_kind_total: Total presentado
     difference_reason: Motivo de la diferencia
+    evidence_document: Documento comparado
     evidence_kind: Tipo de evidencia
     evidence_kind_declaration: Declaración presentada
     evidence_kind_justificante: Justificante
-    evidence_reference: Referencia de evidencia
     evidence_value: Valor de la evidencia
     field: Campo o casilla
-    legal_refs: Referencias legales
     modelo: Modelo
     period: Periodo
+    reason_casilla_extra_in_filed: El documento muestra esta casilla; tu cálculo no
+      tiene valor en ella.
+    reason_casilla_missing_in_filed: Tu cálculo tiene un valor en esta casilla; el
+      documento no la muestra.
+    reason_casilla_value_mismatch: La casilla tiene otro importe en el documento.
+    reason_ejercicio_mismatch: El documento es de otro ejercicio.
+    reason_modelo_mismatch: El documento es de otro modelo.
+    reason_other: El valor guardado y el del documento no coinciden.
+    reason_period_mismatch: El documento es de otro periodo.
+    reason_tax_id_mismatch: El documento es de otro contribuyente.
+    reason_total_devolver_mismatch: El importe a devolver no coincide con tu cálculo.
+    reason_total_ingresar_mismatch: El importe a ingresar no coincide con tu cálculo.
     record: Reconciliación
-    record_identity: Identidad completa del registro
-    registry_revision: Revisión normativa guardada
-    saved_comparison_notice: 'Comparaciones guardadas: valores y referencias originales.
-      Un valor vacío es desconocido. Los avisos delimitan lo comprobado; una referencia
-      no demuestra que se conserven los bytes del documento.'
     saved_value: Valor del cálculo guardado
-    source_refs: Fuentes oficiales
     title: Reconciliaciones guardadas
     verdict: Resultado de la comparación
     verdict_matches: Los valores coinciden
     verdict_mismatches: Hay diferencias
-    work_unit: Trabajo
     year: Ejercicio
   storage:
     calc_sheets:
@@ -4897,6 +4957,56 @@ application:
           comunicación; no calcula retenciones.
         reported_data_caption: Datos declarados · edita las entradas en las hojas
           de origen
+      human:
+        constraint:
+          allowed_values: 'valores admitidos: %{values}'
+          maximum: máximo %{value}
+          maximum_length: 'longitud máxima: %{length} caracteres'
+          minimum: mínimo %{value}
+          minimum_length: 'longitud mínima: %{length} caracteres'
+          unbounded: sin límite numérico
+        guide:
+          blank_cell: Una celda vacía es un dato pendiente. Completa los datos necesarios
+            antes de usar el resultado.
+          scenario_inputs: Edita los datos en %{inputs_tab}. %{calculations_tab} muestra
+            el resultado y %{tariffs_tab}, los parámetros que aplica.
+          working_document: Documento de trabajo. No acredita la presentación de una
+            declaración.
+        headers:
+          amount: Importe
+          counterparty: Contraparte
+          currency: Moneda
+          data_origin: Origen del dato
+          declared_value: Valor declarado
+          eur_amount: Importe en euros
+          explanation: Explicación
+          fx_rate: Cambio a euros
+          iva_amount: Cuota de IVA
+          iva_rate: Tipo de IVA
+          legal_basis: Normativa
+          official_source: Fuente oficial
+          taxable_base: Base imponible
+        ledger_income:
+          cash_received: Cobros recibidos
+          declared_withholding: Retenciones declaradas en las facturas de ingresos
+          ingresos_integros: Ingresos íntegros fiscalmente computables
+          taxable_base: Base imponible de los ingresos
+        legal_article: artículo %{article}
+        origin:
+          calculated_value: Cálculo
+          entered_value: Dato que has introducido
+          input_value: Dato de entrada
+          ledger_movement: Movimiento registrado
+          replaced_value: Dato que has sustituido
+          source_value: Dato de origen
+        parameter_for: 'Parámetro para: %{concepts}'
+        previous:
+          filing_year: 'Modelo %{modelo} · ejercicio %{year} · casillas: %{casillas}'
+          period_offset: 'Modelo %{modelo} · desplazamiento de %{periods} períodos
+            · casillas: %{casillas}'
+        protected:
+          calculated: Datos calculados y referencias de consulta
+          reference: Datos y referencias de consulta
       layout:
         errors:
           undeclared_reference: El diseño de la hoja de cálculo referencia un elemento
@@ -4927,20 +5037,14 @@ application:
           aeat_confirmation_pendiente: 'Pendiente: sin aceptación observada de la
             AEAT'
           amount: Importe (visualización numérica)
-          amount_id: Identificador del resultado
-          art_104_tres_exclusion: Exclusión del artículo 104.Tres
-          attachments: Identificadores de adjuntos
           attribution_notice: Solo la atribución capturada conecta las fuentes con
             los resultados guardados. La proximidad entre filas no acredita una contribución.
-          authority: Generación de la autoridad normativa
           availability: Selección y disponibilidad de evidencia
           baseline_notice: Datos locales guardados. Esta copia sirve para revisar;
             no certifica una presentación ni una verificación.
           booked_date: Fecha contable
           business_pct: Proporción empresarial registrada
-          byte_length: Tamaño original en bytes
           calculation_note: Nota del cálculo
-          calculation_revision: Revisión del cálculo
           calculation_state: Estado del cálculo guardado
           calculation_state_borrador: 'Borrador: provisional'
           calculation_state_descartado: Cálculo descartado
@@ -4949,9 +5053,9 @@ application:
             sustituida'
           calculation_state_verificado_completo: Cálculo local verificado
           casilla: Casilla
-          category_id: Identificador de categoría
+          category: Categoría
           classification: Clasificación empresarial
-          contribution: Identificador de contribución
+          concept: Concepto
           contribution_count: Número de contribuciones capturadas
           counterparty: Contraparte
           counterparty_country: País de la contraparte
@@ -4960,95 +5064,77 @@ application:
           current_filing: Presentación local actual al exportar
           deduction_fact_kind: Tipo de dato de deducción
           description: Descripción capturada
-          detail: Detalle de atribución capturado
-          digest: Huella registrada
           direction: Sentido del movimiento registrado
-          disposition: Código de selección de evidencia registrado
-          document_links: Identificadores de vínculos documentales
+          document: Documento
+          documents: Documentos adjuntos
           eur_value: Valor en EUR (visualización numérica)
           evidence: Índice de evidencias
           evidence_count: Número de evidencias inventariadas
           evidence_excluded: Excluida de la selección de archivos
-          evidence_id: Identificador de evidencia
           evidence_included: Seleccionada para el paquete separado de archivos
           evidence_missing: Archivo histórico ausente
           evidence_scope: Alcance de las evidencias
           evidence_unavailable: Archivo histórico no disponible
-          exact_amount: Importe exacto (texto)
-          exact_business_pct: Proporción empresarial exacta (texto)
           exact_decimal_notice: Las celdas numéricas son valores de visualización.
             El texto decimal exacto conserva el valor guardado y su escala; aquí no
             se redondea ni se recalcula.
-          exact_eur_value: Valor exacto en EUR (texto)
-          exact_fx_rate: Tipo de cambio exacto (texto)
-          exact_iva_amount: Cuota exacta de IVA (texto)
-          exact_iva_rate: Tipo exacto de IVA (texto)
-          exact_m210_applicable_rate: Tipo exacto del Modelo 210 (texto)
-          exact_m210_gross_income_amount: Ingresos íntegros exactos del Modelo 210
-            (texto)
-          exact_recargo_amount: Cuota exacta de recargo (texto)
-          exact_taxable_base: Base imponible exacta (texto)
           exact_value: Valor decimal exacto (texto)
           exported_at: Fecha de exportación
           external_notes_notice: Escribe aquí tus hallazgos y escenarios. Cadrumo
             nunca importa tus cambios. Los datos locales guardados se mantienen aparte.
           field: Campo
-          filing_record: Registro de presentación seleccionado
           filing_status: Estado del registro de presentación guardado
           filing_status_supersedido: 'Sustituido: histórico'
           filing_status_vigente: Vigente
           finding: Hallazgo
+          finding_amount_attribution_unavailable: Algunos resultados no indican de
+            qué movimientos proceden; son resultados guardados, no totales deducidos
+            de filas cercanas.
+          finding_captured_ledger_unavailable: Este cálculo no conservó los movimientos
+            del libro que lo alimentaron; no se han sustituido por los actuales.
           finding_count: Número de hallazgos
-          formula: Referencia de fórmula registrada
+          finding_original_authority_generation_unavailable: Este cálculo guardado
+            no conserva la versión exacta de las normas con la que se hizo; se muestra
+            tal como se guardó.
+          finding_other: Observación sobre la revisión guardada.
+          finding_saved_display_semantics_unavailable: Los valores conservan los decimales
+            guardados; la moneda, la unidad y el redondeo no se deducen.
+          finding_saved_form_layout_unavailable: El cálculo guardado no conserva el
+            diseño original del formulario; esta revisión muestra tablas, no el formulario
+            actual.
           fx_rate: Tipo de cambio registrado
           index_only_notice: Este índice no contiene archivos originales. Los archivos
             seleccionados requieren un paquete separado. Los archivos históricos ausentes
             siguen ausentes.
-          input_classification: Clasificación de la entrada
-          invoice: Identificador de factura vinculada
           irpf_category: Categoría de IRPF registrada
           iva_amount: Cuota de IVA (visualización numérica)
           iva_category: Categoría de IVA registrada
           iva_rate: Tipo de IVA registrado
-          kind: Código de tipo de fuente registrado
           ledger: Libro capturado
-          ledger_notice: Filas del libro capturadas. Los importes son magnitudes;
-            el sentido se registra aparte. El texto decimal exacto acompaña a la visualización
-            numérica. Las columnas adicionales conservan los datos fiscales capturados.
           ledger_row_count: Número de filas del libro capturadas
           ledger_scope_notice: Instantánea explícita del libro. No implica que las
             filas contribuyan a un cálculo.
-          ledger_snapshot: Instantánea del libro
-          legal_refs: Referencias legales
           lifecycle_state: Estado del ciclo de vida registrado
-          m210_applicable_rate: Tipo aplicable del Modelo 210
-          m210_asset_or_right_id: Identificador de bien o derecho del Modelo 210
-          m210_gross_income_amount: Ingresos íntegros del Modelo 210
-          m210_official_tipo_renta_code: Código de tipo de renta del Modelo 210
-          m210_payer_id: Identificador de pagador del Modelo 210
-          m210_payer_mode: Modalidad de pagador del Modelo 210
+          linked_invoice: Factura vinculada
+          linked_invoice_unnamed: Factura vinculada sin número en tu catálogo
           media_type: Tipo de archivo
           missing_data: Datos ausentes
           modelo: Modelo
+          movement: Movimiento
+          movements_notice: Movimientos del libro guardados con el cálculo. Los importes
+            son magnitudes; el sentido se indica aparte.
           'no': 'No'
           no_captured_rows: Esta instantánea no contiene filas para esta sección.
-          no_inventory_reference: Sin referencia de inventario capturada
           not_captured: No capturado
           not_captured_notice: No capturado significa que la instantánea seleccionada
             no tiene un valor para ese dato. No significa cero ni no aplicable.
           not_ledger_source: La fuente no es una fila del libro
           numeric_notice: Visualización numérica
           overview: Resumen de la revisión
+          overview_hint: La pestaña Guía resume esta revisión.
           period: Año y período
-          prorrata_reference: Referencia de prorrata
-          prorrata_sector_id: Identificador de sector de prorrata
-          publication: Identificador de publicación
-          purchase_invoice_evidence: Identificador de evidencia de factura de compra
-          reason: Motivo de disponibilidad capturado
           recargo_amount: Cuota de recargo de equivalencia
           reference: Referencia de datos guardados / coordenada de celda
-          registry_digest: Huella del registro normativo
-          registry_revision: Revisión del registro normativo
           result_count: Número de resultados guardados
           results: Resultados guardados
           review: Tus notas de revisión
@@ -5056,34 +5142,24 @@ application:
           review_quality: Estado de la revisión
           review_status: Estado de tu revisión
           reviewer: Revisor
-          rounding: Regla de redondeo registrada
-          row_id: Coordenada de fila
+          row: Fila
           scenario: Tu escenario
           scope: Alcance de la selección
-          snapshot: Huella de la instantánea
-          source_id: Identificador de fuente
-          source_jurisdiction: Jurisdicción de origen
+          size_kb: Tamaño (KB)
           source_kind: Tipo de fuente
           source_kind_adjustment: Ajuste
           source_kind_invoice: Factura
           source_kind_ledger_row: Fila del libro
           source_kind_manual_input: Entrada manual
           source_kind_unavailable: Fuente histórica no disponible
-          source_refs: Referencias de fuentes
-          source_revision: Revisión de la fuente
           sources: Atribución de fuentes
-          status: Código de estado registrado
           status_incomplete: Incompleto
           status_provisional: Provisional
           status_verified: Datos locales verificados
           taxable_base: Base imponible (visualización numérica)
-          transaction: Identificador del movimiento
           unattributed: Sin atribución de cálculo capturada
-          unit: Unidad registrada
-          usage_ratio_id: Identificador de proporción de uso
           value: Valor guardado / visualización numérica
           value_date: Fecha valor
-          work_unit: Unidad de trabajo
           'yes': Sí
       translator:
         errors:

@@ -3,13 +3,15 @@ import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio";
 import type {
   AeatRead,
-  AeatResetResult,
   AeatSessionAction,
   AeatSessionOutcome,
+} from "../../../shell/aeatAccess";
+import type {
+  AeatResetResult,
   AeatSessionRead,
   AeatSessionState,
   AeatTeardownScope,
-} from "../../../shell/aeatAccess";
+} from "../../../shell/aeatAccessContract";
 import { useStrings, type Translate } from "../../../shell/strings";
 import {
   AccessConfirm,

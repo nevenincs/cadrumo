@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HouseholdPersonEdit } from "./profileHousehold";
-import type { AeatAccessManagementPort } from "./aeatAccess";
+import type { AeatAccessManagementPort } from "./aeatAccessContract";
 
 export type ProfileField = {
   path: string;

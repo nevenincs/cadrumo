@@ -54,7 +54,6 @@ from .....application.modelo.work_form_models import (
     ModeloWorkForm,
     section_fields,
 )
-from .....application.modelo.work_form_next_step import ModeloFormNextAction
 from .....application.modelo.work_form_service import ModeloWorkFormLoadV1
 from .....application.modelo.work_form_wording import does_not_apply_words
 from .....core.external_constants import OutputLanguage
@@ -97,7 +96,6 @@ from .screen_amendment import WorkbenchAmendmentMixin
 from .screen_confirmation import WorkbenchConfirmationMixin
 from .screen_constants import (
     GREETED,
-    NEXT_KEYS,
 )
 from .screen_editor import WorkbenchEditorMixin
 from .screen_footer import WorkbenchFooterMixin
@@ -455,7 +453,7 @@ class ModeloWorkbenchScreen(
             return
         load = self._load
         if load is None or load.form.calculation_revision_id is None:
-            self._notice(f"{tr('workspace.modelo.export.verify_first')} [{NEXT_KEYS[ModeloFormNextAction.VERIFY]}]")
+            self._before_export_notice()
             return
         if self._session.dirty:
             self._filing_withheld()

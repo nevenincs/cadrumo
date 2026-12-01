@@ -11,7 +11,7 @@ outside this application package by the authorised production composition step.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Protocol, Self
 from uuid import UUID
@@ -43,6 +43,7 @@ from ..operations.registry import (
 )
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..storage.calc_sheets.engine import build_export_plan
+from ..storage.calc_sheets.human_workbook import human_workbook
 from ..storage.calc_sheets.records import OperatorInputs, RelationValues, SheetExportPlan, SheetReviewMetadata
 from ..storage.calc_sheets.review_workbook import ReviewLabelResolver, build_review_workbook
 from ..storage.calc_sheets.workbook_export import resolve_published_snapshot
@@ -60,13 +61,11 @@ GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID = "export.google-sheets"
 GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT = "export.google-sheets.preflight"
 GOOGLE_SHEETS_EXPORT_PHASE_PLAN = "export.google-sheets.plan"
 GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW = "export.google-sheets.preview"
-GOOGLE_SHEETS_EXPORT_PHASE_APPLY = "export.google-sheets.apply"
 GOOGLE_SHEETS_EXPORT_PHASE_SETTLEMENT = "export.google-sheets.settlement"
 _GOOGLE_SHEETS_EXPORT_PHASES = (
     GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT,
     GOOGLE_SHEETS_EXPORT_PHASE_PLAN,
     GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW,
-    GOOGLE_SHEETS_EXPORT_PHASE_APPLY,
     GOOGLE_SHEETS_EXPORT_PHASE_SETTLEMENT,
 )
 
@@ -102,6 +101,10 @@ class GoogleSheetsExportSubjectMismatchError(CadrumoError):
     """The supervised subject contradicts the export payload profile."""
 
 
+class GoogleSheetsExportSavedReviewRequiredError(CadrumoError):
+    """Only a preview runs here; a Google workbook write is a saved-review publish."""
+
+
 class GoogleSheetsExportOperationRequest(CredentialFreeOperationRequest):
     """Immutable target for one active-profile Google Sheets export."""
 
@@ -127,7 +130,7 @@ class GoogleSheetsExportOperationRequest(CredentialFreeOperationRequest):
 
 
 class GoogleSheetsWorkbookWriteFacts(BaseModel):
-    """What one Google Sheets workbook write did, previewed or applied.
+    """What one Google Sheets workbook preview would write.
 
     One concept with two carriers: the port returns these facts, and the
     operation retains them in encrypted custody alongside the provenance
@@ -136,9 +139,9 @@ class GoogleSheetsWorkbookWriteFacts(BaseModel):
     return and not to the retained record would read as a silent zero
     downstream.
 
-    ``dry_run`` belongs here rather than to either carrier because the port
-    must return it exactly as received, so a preview can never be settled as an
-    applied write.
+    ``dry_run`` is always true: this export only previews, and the Google
+    workbook is written by the saved-review publish. The field stays in the
+    public result so a preview can never read as a write.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -162,10 +165,9 @@ class GoogleSheetsWorkbookWriteFacts(BaseModel):
 class GoogleSheetsExportRemoteResult(GoogleSheetsWorkbookWriteFacts):
     """Safe normalized facts returned by the injected remote export port.
 
-    This is the sole application-side translation boundary for concrete Google
-    preview and apply records. The port must return ``dry_run`` exactly as it
-    received it, so an accidentally inverted composition cannot be settled as
-    a successful operation.
+    This is the sole application-side translation boundary for the concrete
+    Google preview record. The port must report a preview, so a composition
+    that wrote cannot be settled as a successful preview.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -199,10 +201,10 @@ class GoogleSheetsExportPublicResultV1(GoogleSheetsWorkbookWriteFacts):
 
 
 class GoogleSheetsExportPreparedPort(Protocol):
-    """In-memory prepared transport whose remaining call may mutate remotely."""
+    """In-memory prepared transport that previews a plan without writing."""
 
-    def execute(self, plan: SheetExportPlan, dry_run: bool) -> GoogleSheetsExportRemoteResult:
-        """Preview or apply the plan after configuration and authentication succeeded."""
+    def preview(self, plan: SheetExportPlan) -> GoogleSheetsExportRemoteResult:
+        """Preview the plan after configuration and authentication succeeded."""
         ...
 
 
@@ -270,12 +272,15 @@ def prepare_google_review_plan(
     authorization: ReadableExportAuthorization,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    invoice_names: Mapping[str, str],
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Prepare a new review after runtime disclosure, without any provider access.
 
     The caller resolves the selected saved snapshot once and admits disclosure
     through the runtime. These correlation checks cannot grant that authority.
     Published or uncertain receipts belong to reconciliation, never population.
+    ``invoice_names`` names each linked invoice by its number, counterparty and
+    issue date, keyed by the invoice a movement links.
     """
     if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT).enabled:
         raise GoogleSheetsExportCapabilityDisabledError("Google Sheets export capability is disabled")
@@ -296,6 +301,7 @@ def prepare_google_review_plan(
         publication_id=publication.publication_id,
         exported_at=exported_at,
         label=label,
+        invoice_names=invoice_names,
     )
 
 
@@ -332,6 +338,7 @@ def publish_google_review(
     prepared: GoogleSheetsReviewPreparedPort,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    invoice_names: Mapping[str, str],
 ) -> PublicationReceipt:
     """Hand a new baseline to admitted transport inside the supervisor's effect guard.
 
@@ -346,6 +353,7 @@ def publish_google_review(
         authorization=authorization,
         exported_at=exported_at,
         label=label,
+        invoice_names=invoice_names,
     )
     result = prepared.execute(plan, publication)
     _require_receipt_identity(result, publication)
@@ -392,20 +400,18 @@ class GoogleSheetsExportService:
         return self._build_plan(snapshot, prefill_relations=prefill_relations)
 
     def prepare(self, active_bucket_id: str) -> GoogleSheetsExportPreparedPort:
-        """Resolve credentials and mandatory root configuration before mutation."""
+        """Resolve credentials and mandatory root configuration before the preview."""
         return self._prepare_port(active_bucket_id)
 
     def remote(
         self,
         prepared: GoogleSheetsExportPreparedPort,
         plan: SheetExportPlan,
-        *,
-        dry_run: bool,
     ) -> GoogleSheetsExportRemoteResult:
         """Cross the injected remote boundary without choosing an adapter."""
-        remote = prepared.execute(plan, dry_run)
-        if remote.dry_run is not dry_run:
-            raise ValueError("Google Sheets export port returned a mismatched dry-run result")
+        remote = prepared.preview(plan)
+        if remote.dry_run is not True:
+            raise ValueError("Google Sheets export port returned a write result for a preview")
         return remote
 
     @staticmethod
@@ -424,20 +430,23 @@ class GoogleSheetsExportService:
 
     def _build_plan(self, snapshot: RegistrySnapshot, *, prefill_relations: bool) -> SheetExportPlan:
         if prefill_relations:
-            return self._plan_builder(
+            plan = self._plan_builder(
                 snapshot,
                 operator_inputs=OperatorInputs(),
                 relation_resolver=resolve_relations_from_local_store,
             )
-        return self._plan_builder(
-            snapshot,
-            operator_inputs=OperatorInputs(),
-            relation_values=RelationValues(),
-        )
+        else:
+            plan = self._plan_builder(
+                snapshot,
+                operator_inputs=OperatorInputs(),
+                relation_values=RelationValues(),
+            )
+        # The workbook leaves the machine: only the person-readable projection is sent.
+        return human_workbook(plan, snapshot)
 
 
 class GoogleSheetsExportOperationExecutor:
-    """Run the sole Google calculation-workbook export under supervision."""
+    """Preview the Google calculation workbook under supervision; a write request is refused."""
 
     def __init__(
         self,
@@ -452,27 +461,24 @@ class GoogleSheetsExportOperationExecutor:
         request: OperationRequest[GoogleSheetsExportOperationRequest],
         context: OperationExecutorContext,
     ) -> str:
-        """Plan, preview, or apply one export while preserving effect truth."""
+        """Plan and preview one export, refusing a write request before any plan."""
         payload = request.payload
         _require_active_profile_subject(request)
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT)
 
         active_bucket_id = self._service.admit(payload)
+        if not payload.dry_run:
+            # The workbook a person keeps in Google is published from a saved
+            # calculation review; this scenario export can only preview.
+            raise GoogleSheetsExportSavedReviewRequiredError("Google Sheets export writes through a saved review")
         snapshot = self._service.snapshot(payload)
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PLAN)
         plan = self._service.plan(snapshot, prefill_relations=payload.prefill_relations)
         prepared = await asyncio.to_thread(self._service.prepare, active_bucket_id)
 
-        if payload.dry_run:
-            await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW)
-            remote = await asyncio.to_thread(self._service.remote, prepared, plan, dry_run=True)
-            await context.events.effect(OperationEffect.NONE)
-        else:
-            await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_APPLY)
-            await context.events.effect(OperationEffect.UNKNOWN)
-            async with context.cancellation.irreversible_section():
-                remote = await asyncio.to_thread(self._service.remote, prepared, plan, dry_run=False)
-            await context.events.effect(OperationEffect.UPDATED)
+        await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW)
+        remote = await asyncio.to_thread(self._service.remote, prepared, plan)
+        await context.events.effect(OperationEffect.NONE)
 
         result = self._service.result(payload, snapshot, plan, remote)
         result_ref = await context.operands.put(result, written_at=now())
@@ -580,7 +586,6 @@ def build_google_sheets_export_operation_registration(
 
 __all__ = [
     "GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID",
-    "GOOGLE_SHEETS_EXPORT_PHASE_APPLY",
     "GOOGLE_SHEETS_EXPORT_PHASE_PLAN",
     "GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT",
     "GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW",
@@ -598,6 +603,7 @@ __all__ = [
     "GoogleSheetsExportPublicResultV1",
     "GoogleSheetsExportRemoteResult",
     "GoogleSheetsExportRootFolderRequiredError",
+    "GoogleSheetsExportSavedReviewRequiredError",
     "GoogleSheetsExportService",
     "GoogleSheetsExportSubjectMismatchError",
     "GoogleSheetsExportTokenMissingError",

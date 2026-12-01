@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_DOCUMENT_MAX_BYTES
 
+from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.hashing import canonical_json_bytes
 from ...core.hex import Hex64Str
 from ...core.identity.digest import ContentDigest
@@ -51,7 +52,11 @@ _PathText = Annotated[str, Field(min_length=1, max_length=4096, pattern=r"\S")]
 
 
 class LedgerExportRequest(BaseModel):
-    """The operator's explicit artifact destination and canonical export filters."""
+    """The operator's explicit artifact destination, canonical export filters and the file's language.
+
+    ``output_language`` is the language the file's headings, words, dates and
+    figures are written in.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
@@ -60,6 +65,7 @@ class LedgerExportRequest(BaseModel):
     include_inactive: bool = False
     period: PublicPeriod | None = None
     actor: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+    output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
     @model_validator(mode="after")
     def _absolute_output_path(self) -> Self:
@@ -188,6 +194,8 @@ class LedgerExportExecutor:
                 tracker.call_writer(write)
                 artifact_confirmed = True
 
+            # The file names each linked invoice by its number and its counterparty's NIF.
+            invoices = ports.invoice_repository.load().invoices
             with validating_governed_facts(context.authority_operation):
                 result = export_ledger_transactions(
                     LedgerExportCommand(
@@ -198,10 +206,12 @@ class LedgerExportExecutor:
                         period=payload.period.to_period() if payload.period else None,
                         actor=actor,
                         source_command="aeat app ledger export",
+                        language=payload.output_language,
                     ),
                     transaction_repository=repository,
                     bucket_event_repository=ports.bucket_event_repository,
                     mutation_writer=publish,
+                    invoices=invoices,
                 )
             return LedgerExportProjection.model_validate(
                 {

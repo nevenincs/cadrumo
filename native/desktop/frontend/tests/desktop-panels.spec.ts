@@ -40,7 +40,7 @@ test("a fresh layout keeps the TUI closed after sign-in", async ({ page }) => {
   expect((await signInState(page)).tuiStarts).toBe(0);
 });
 
-test("a saved open and maximized TUI comes back as saved, once signed in", async ({
+test("a saved open and maximized TUI starts closed; the rest of the arrangement stands", async ({
   page,
 }) => {
   await seedLayout(page, {
@@ -59,7 +59,7 @@ test("a saved open and maximized TUI comes back as saved, once signed in", async
     page.getByLabel(label("desktop.signin.password"), { exact: true }),
   ).toBeVisible();
   expect((await signInState(page)).tuiStarts).toBe(0);
-  await expect(page.locator(".pane-tui .xterm")).toHaveCount(0);
+  await expect(page.locator(".pane-tui")).toBeHidden();
   await page.evaluate(() =>
     Object.assign(
       (window as unknown as { __signInTest: object }).__signInTest,
@@ -75,12 +75,11 @@ test("a saved open and maximized TUI comes back as saved, once signed in", async
   await expect(page.getByLabel(label("desktop.signin.password"))).toHaveCount(
     0,
   );
-  // Signed in, the saved arrangement stands: the TUI is open, maximized and
-  // started once, and nothing saved was rewritten.
-  await expect.poll(async () => (await signInState(page)).tuiStarts).toBe(1);
-  await expect(page.locator(".pane-tui .xterm")).toHaveCount(1);
-  await expect(page.locator(".pane-tui")).toBeVisible();
-  await expect(page.locator(".pane-docs")).toBeHidden();
+  // Signed in, the workspace the launch did not ask for stays closed and
+  // unstarted; the documentation, sizes and font size saved stand.
+  await expect(page.locator(".pane-docs")).toBeVisible();
+  await expect(page.locator(".pane-tui")).toBeHidden();
+  expect((await signInState(page)).tuiStarts).toBe(0);
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -94,8 +93,12 @@ test("a saved open and maximized TUI comes back as saved, once signed in", async
         ];
       }),
     )
-    .toEqual([true, "tui", 0.7, 0.3, "large"]);
-  // Hiding and showing it again keeps the one session.
+    .toEqual([false, null, 0.7, 0.3, "large"]);
+  // Asked for from the rail, it opens and starts one session; hiding and
+  // showing it again keeps that session.
+  await revealTui(page);
+  await expect(page.locator(".pane-tui")).toBeVisible();
+  await expect.poll(async () => (await signInState(page)).tuiStarts).toBe(1);
   await revealTui(page);
   await revealTui(page);
   expect((await signInState(page)).tuiStarts).toBe(1);

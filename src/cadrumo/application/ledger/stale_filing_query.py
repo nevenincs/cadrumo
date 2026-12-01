@@ -25,7 +25,7 @@ from pydantic import BaseModel, NonNegativeInt
 
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.modelos.ledger_filing_snapshot import FiledRegisterState
-from ..aggregation.ledger_filing_snapshot import FiledRegisterReader, stale_filed_revisions
+from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
 
 type StaleRevisionDetectorV1 = Callable[..., tuple[tuple[Any, Any], ...]]
 
@@ -63,6 +63,9 @@ class LedgerStaleFilingV1(BaseModel):
     #: The asset-register comparison, apart from the ledger counts.
     register_state: FiledRegisterState = FiledRegisterState.CURRENT
     register_change_count: NonNegativeInt = 0
+    #: The comparison of the invoices the filing read, and the movements paying them.
+    invoice_state: FiledRegisterState = FiledRegisterState.CURRENT
+    invoice_change_count: NonNegativeInt = 0
 
 
 class StaleFilingPeriodV1(Protocol):
@@ -107,6 +110,7 @@ def read_stale_ledger_filings(
     work_units: StaleFilingWorkUnitLookupV1,
     transactions: TransactionCatalogue,
     register_reader: FiledRegisterReader,
+    invoice_reader: FiledInvoiceReader,
     detector: StaleRevisionDetectorV1 = stale_filed_revisions,
 ) -> tuple[LedgerStaleFilingV1, ...]:
     """Report this bucket's finalized filings that no longer match the ledger.
@@ -121,6 +125,7 @@ def read_stale_ledger_filings(
         work_units: The work units the revisions are addressed through.
         transactions: The live ledger the snapshots are re-evaluated against.
         register_reader: The current asset-register view of one revision.
+        invoice_reader: The invoice comparison of one revision.
         detector: The staleness decision, injectable so the ownership join can
             be exercised without reproducing a drifted snapshot.
 
@@ -132,7 +137,9 @@ def read_stale_ledger_filings(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     findings: list[LedgerStaleFilingV1] = []
-    for revision, verdict in detector(revisions=revisions, catalogue=transactions, register_reader=register_reader):
+    for revision, verdict in detector(
+        revisions=revisions, catalogue=transactions, register_reader=register_reader, invoice_reader=invoice_reader
+    ):
         work_unit = work_units.get(revision.work_unit_id)
         if work_unit is None or work_unit.bucket_id != bucket_id:
             continue
@@ -148,6 +155,8 @@ def read_stale_ledger_filings(
                 covers_current_fact_set=verdict.covers_current_fact_set,
                 register_state=verdict.register_state,
                 register_change_count=verdict.register_change_count,
+                invoice_state=verdict.invoice_state,
+                invoice_change_count=verdict.invoice_change_count,
             )
         )
     return tuple(findings)

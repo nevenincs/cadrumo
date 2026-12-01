@@ -1,0 +1,276 @@
+"""The ledger export file: the grid's words in the person's language, and no internal identifier."""
+
+from __future__ import annotations
+
+import csv
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from io import BytesIO, StringIO
+
+import pytest
+from openpyxl import load_workbook
+
+from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
+from cadrumo.application.export.tabular import ExportSerializationFormat
+from cadrumo.application.ledger.actions_export import export_ledger_transactions
+from cadrumo.application.ledger.actions_manual import link_manual_transaction_invoice
+from cadrumo.application.ledger.models import (
+    LedgerExportCommand,
+    LedgerExportResult,
+    ManualLedgerTransactionCommand,
+)
+from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
+from cadrumo.domain.iva.schema import IvaCategory
+from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+
+from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.tests.authored_editions import latest_period_end
+from .ledger_action_create_support import ledger_ports_for_test
+from .ledger_action_persistence_support import BUCKET_ID, purchase_invoice, repositories
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+_NBSP = "\u00a0"
+
+
+def _export(
+    secure_objects: SecureObjectRepository,
+    *,
+    export_format: ExportSerializationFormat = ExportSerializationFormat.CSV,
+    language: OutputLanguage = OutputLanguage.ES,
+    include_inactive: bool = False,
+) -> tuple[LedgerExportResult, str, str]:
+    """Store a linked purchase, a sale and a fee naming no counterparty, then export them.
+
+    Returns the result and the purchase's and the sale's ids.
+    """
+    transaction_repository, event_repository = repositories(secure_objects)
+    day = latest_period_end() - timedelta(days=40)
+    invoice = purchase_invoice()
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID,
+        objects=secure_objects,
+        transaction_repository=transaction_repository,
+        bucket_event_repository=event_repository,
+    ) as ports:
+        ports.invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+        purchase = create_manual_transaction(
+            ManualLedgerTransactionCommand(
+                bucket_id=BUCKET_ID,
+                booked_date=day,
+                amount=Decimal("1234.5"),
+                direction=TransactionDirection.OUTGOING,
+                description="=SUM(A1:A9) material",
+                business_classification=BusinessClassification.BUSINESS,
+                category_id="gastos_bancarios",
+                taxable_base=Decimal("1020.25"),
+                iva_rate=Decimal("0.21"),
+                iva_amount=Decimal("214.25"),
+                iva_category=IvaCategory("domestic_general"),
+                idempotency_key="readable-purchase",
+            ),
+            ports=ports,
+            occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
+        ).transaction.transaction_id
+        link_manual_transaction_invoice(
+            bucket_id=BUCKET_ID, transaction_id=purchase, invoice_id=invoice.invoice_id, ports=ports
+        )
+        sale = create_manual_transaction(
+            ManualLedgerTransactionCommand(
+                bucket_id=BUCKET_ID,
+                booked_date=day + timedelta(days=1),
+                amount=Decimal("250"),
+                direction=TransactionDirection.INCOMING,
+                description="cobro cliente",
+                counterparty="Cliente Sintético SL",
+                business_classification=BusinessClassification.BUSINESS,
+                idempotency_key="readable-sale",
+            ),
+            ports=ports,
+            occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
+        ).transaction.transaction_id
+        create_manual_transaction(
+            ManualLedgerTransactionCommand(
+                bucket_id=BUCKET_ID,
+                booked_date=day + timedelta(days=2),
+                amount=Decimal("12"),
+                direction=TransactionDirection.OUTGOING,
+                description="comisión mantenimiento",
+                business_classification=BusinessClassification.BUSINESS,
+                idempotency_key="readable-fee",
+            ),
+            ports=ports,
+            occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
+        )
+        result = export_ledger_transactions(
+            LedgerExportCommand(
+                bucket_id=BUCKET_ID,
+                export_format=export_format,
+                language=language,
+                include_inactive=include_inactive,
+            ),
+            transaction_repository=transaction_repository,
+            bucket_event_repository=event_repository,
+            invoices=ports.invoice_repository.load().invoices,
+        )
+    return result, purchase, sale
+
+
+def _csv_rows(result: LedgerExportResult) -> list[dict[str, str]]:
+    return list(csv.DictReader(StringIO(result.payload.decode("utf-8"))))
+
+
+def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects)
+
+    assert result.fieldnames == (
+        "Fecha",
+        "Descripción",
+        "Contraparte",
+        "NIF",
+        "País de la contraparte",
+        "Sentido",
+        "Importe",
+        "Moneda",
+        "Valor en EUR",
+        "Clasificación",
+        "Categoría",
+        "Categoría de IRPF",
+        "Categoría de IVA",
+        "Base imponible",
+        "Tipo de IVA",
+        "Cuota de IVA",
+        "Factura",
+        "Fecha de la operación",
+        "Fecha de devengo (Renta)",
+        "Notas",
+    )
+    purchase, sale, _ = _csv_rows(result)
+    assert purchase["Sentido"] == "Salida"
+    assert sale["Sentido"] == "Entrada"
+    assert purchase["Importe"] == "1.234,50"
+    assert sale["Importe"] == "250,00"
+    assert purchase["Base imponible"] == "1.020,25"
+    assert purchase["Tipo de IVA"] == f"21{_NBSP}%"
+    assert purchase["Cuota de IVA"] == "214,25"
+    assert purchase["Clasificación"] == "Empresarial"
+    assert purchase["Categoría"] == "Gastos bancarios"
+    assert purchase["Categoría de IVA"] == "Tipo general"
+    assert purchase["Moneda"] == "EUR"
+    assert purchase["Valor en EUR"] == ""
+
+
+def test_the_export_names_the_linked_invoice_by_number_with_its_counterparty_and_nif(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects)
+
+    invoice = purchase_invoice()
+    purchase, sale, _ = _csv_rows(result)
+    assert purchase["Factura"] == invoice.invoice_number
+    assert purchase["Contraparte"] == invoice.counterparty_name
+    assert purchase["NIF"] == invoice.counterparty_tax_id
+    assert sale["Factura"] == ""
+    assert sale["NIF"] == ""
+    assert sale["Contraparte"] == "Cliente Sintético SL"
+
+
+def test_the_export_says_when_a_movement_names_no_counterparty(secure_objects: SecureObjectRepository) -> None:
+    result, _, _ = _export(secure_objects)
+
+    *_, fee = _csv_rows(result)
+    assert fee["Contraparte"] == "sin dato"
+
+
+def test_the_export_carries_no_internal_identifier(secure_objects: SecureObjectRepository) -> None:
+    result, purchase, sale = _export(secure_objects)
+
+    text = result.payload.decode("utf-8")
+    for internal in (BUCKET_ID, purchase, sale, purchase_invoice().invoice_id, "aeat app ledger"):
+        assert internal not in text
+    assert "ACTIVE" not in text
+    assert "OUTGOING" not in text
+
+
+def test_the_export_writes_a_formula_looking_cell_as_inert_text(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects)
+
+    purchase, *_ = _csv_rows(result)
+    assert purchase["Descripción"] == "'=SUM(A1:A9) material"
+
+
+def test_the_export_is_written_in_the_requested_language(secure_objects: SecureObjectRepository) -> None:
+    result, _, _ = _export(secure_objects, language=OutputLanguage.EN)
+
+    purchase, *_ = _csv_rows(result)
+    assert purchase["Amount"] == "1,234.50"
+    assert purchase["Direction"] == "Out"
+
+
+def test_the_export_says_each_rows_state_only_when_it_takes_inactive_rows(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects, include_inactive=True)
+
+    assert "Situación" in result.fieldnames
+    assert {row["Situación"] for row in _csv_rows(result)} == {"Activo"}
+
+
+def test_the_exported_workbook_keeps_figures_as_numbers_and_dates_as_dates(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects, export_format=ExportSerializationFormat.XLSX)
+
+    workbook = load_workbook(BytesIO(result.payload))
+    sheet = workbook.active
+    assert sheet is not None
+    assert sheet.title == "Movimientos"
+    headings = [cell.value for cell in sheet[1]]
+    assert tuple(headings) == result.fieldnames
+
+    def cell(heading: str):
+        return sheet.cell(row=2, column=headings.index(heading) + 1)
+
+    assert cell("Importe").data_type == "n"
+    assert Decimal(str(cell("Importe").value)) == Decimal("1234.5")
+    assert cell("Importe").number_format == "#,##0.00"
+    assert Decimal(str(cell("Cuota de IVA").value)) == Decimal("214.25")
+    assert cell("Fecha").is_date
+    assert cell("Fecha").value.date() == latest_period_end() - timedelta(days=40)
+    assert cell("Sentido").value == "Salida"
+    assert cell("Valor en EUR").value is None
+
+
+def test_the_exported_workbook_keeps_formula_text_as_written_behind_a_quote_prefix(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects, export_format=ExportSerializationFormat.XLSX)
+
+    sheet = load_workbook(BytesIO(result.payload)).active
+    assert sheet is not None
+    headings = [cell.value for cell in sheet[1]]
+    description = sheet.cell(row=2, column=headings.index("Descripción") + 1)
+    amount = sheet.cell(row=2, column=headings.index("Importe") + 1)
+    assert description.value == "=SUM(A1:A9) material"
+    assert description.data_type == "s"
+    assert description.quotePrefix
+    assert not amount.quotePrefix
+
+
+def test_the_report_on_the_machine_keeps_the_same_movements_the_file_writes(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    readable, _, _ = _export(secure_objects)
+
+    assert readable.row_count == len(readable.rows) == 3
+    assert [row.description for row in readable.rows] == [
+        "=SUM(A1:A9) material",
+        "cobro cliente",
+        "comisión mantenimiento",
+    ]
+    assert date.fromisoformat(readable.rows[0].effective_date) < date.fromisoformat(readable.rows[1].effective_date)

@@ -26,7 +26,7 @@ from collections.abc import Iterable, Mapping
 from enum import StrEnum
 from typing import Any, Final
 
-from pydantic import BaseModel, Field, NonNegativeInt
+from pydantic import BaseModel, NonNegativeInt
 
 from ....application.export.managed_artifact_ports import (
     AdmittedArtifact,
@@ -128,20 +128,6 @@ def _require_root_folder_id(root_folder_id: str) -> None:
 #: them that could outlive a rename.
 _RELATION_METADATA_PREFIX: Final[str] = RELATION_STAMP_PREFIX
 _MANAGED_DEVELOPER_METADATA_KEYS: Final[frozenset[str]] = frozenset(IDENTITY_STAMP_KEYS)
-
-
-class CalcSheetsApplyResult(BaseModel):
-    """Declared template-write result; the former mutable apply route now refuses."""
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    spreadsheet_id: str = Field(min_length=1)
-    spreadsheet_url: str = Field(min_length=1)
-    folder_id: str = Field(min_length=1)
-    value_cells_written: NonNegativeInt
-    formula_cells_written: NonNegativeInt
-    protected_ranges_written: NonNegativeInt
-    tab_count: int = Field(ge=1)
 
 
 class CalcSheetsExportPreview(BaseModel):
@@ -493,16 +479,6 @@ def apply_plan_structural_requests(
             # batch whose first attempt committed would leave duplicates.
             retry=RequestRetryPolicy.SINGLE_ATTEMPT,
         )
-
-
-def apply_export_plan(plan: SheetExportPlan, *, credentials: Credentials, root_folder_id: str) -> CalcSheetsApplyResult:
-    """Refuse the retired mutable-template route before any provider access.
-
-    Native review publication requires a selected immutable snapshot and its
-    runtime-admitted PublicationReceipt through publish_review_plan.
-    """
-    _require_root_folder_id(root_folder_id)
-    raise managed_artifact_refusal("selected_review_publication_required")
 
 
 def new_target_export_preview(plan: AnySheetExportPlan) -> CalcSheetsExportPreview:

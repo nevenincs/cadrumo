@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ....core.i18n.render import tr
 from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
 from .records import (
     SheetAutoFilter,
@@ -38,8 +39,9 @@ def assemble_human_layout[M: (SheetExportMetadata, SheetReviewMetadata, SheetTem
     constraints: list[SheetCellConstraint],
     row_sets: tuple[SheetRowSet, ...],
     evidence_formats: list[SheetNumberFormat],
+    language: str,
 ) -> SheetExportPlan[M]:
-    """Replace support-tab layout while retaining calculation addressing."""
+    """Replace support-tab layout while retaining calculation addressing, worded in ``language``."""
     replaced_tabs = (TabName.GUIDE, TabName.PROVENANCE, TabName.EVIDENCIA)
     sizes = {
         tab: (
@@ -82,7 +84,7 @@ def assemble_human_layout[M: (SheetExportMetadata, SheetReviewMetadata, SheetTem
             **dict(plan),
             "human_presentation": True,
             **_base_fields(plan, rows, values, constraints, row_sets, replaced_tabs),
-            **_protection_fields(plan, sizes, replaced_tabs),
+            **_protection_fields(plan, sizes, replaced_tabs, language),
             **_view_fields(plan, widths, styles, replaced_tabs),
             **_format_fields(plan, values, evidence_formats, replaced_tabs),
         }
@@ -115,12 +117,17 @@ def _base_fields[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePrev
 
 
 def _protection_fields[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePreviewMetadata)](
-    plan: SheetExportPlan[M], sizes: dict[TabName, tuple[int, int]], replaced_tabs: tuple[TabName, ...]
+    plan: SheetExportPlan[M],
+    sizes: dict[TabName, tuple[int, int]],
+    replaced_tabs: tuple[TabName, ...],
+    language: str,
 ) -> dict[str, object]:
+    calculated = tr("application.storage.calc_sheets.human.protected.calculated", locale=language)
+    reference = tr("application.storage.calc_sheets.human.protected.reference", locale=language)
     return {
         "protected_ranges": (
             *(
-                region.model_copy(update={"description": "Datos calculados y referencias de consulta"})
+                region.model_copy(update={"description": calculated})
                 for region in plan.protected_ranges
                 if region.tab not in replaced_tabs
             ),
@@ -131,7 +138,7 @@ def _protection_fields[M: (SheetExportMetadata, SheetReviewMetadata, SheetTempla
                     end_row=last_row,
                     start_column=1,
                     end_column=last_column,
-                    description="Datos y referencias de consulta",
+                    description=reference,
                 )
                 for tab, (last_row, last_column) in sizes.items()
             ),

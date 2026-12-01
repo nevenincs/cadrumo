@@ -305,7 +305,7 @@ def test_manual_evidence_keeps_meaning_and_explanation(form_source):
         for f in rendered.number_formats
     )
     assert "Ajuste confirmado con el justificante" in values
-    assert "Dato introducido" in values
+    assert "Dato que has introducido" in values
     assert "casilla_input" not in values
     evidence_filter = next(item for item in rendered.auto_filters if item.tab is TabName.EVIDENCIA)
     assert (evidence_filter.start_row, evidence_filter.end_row) == (1, 2)

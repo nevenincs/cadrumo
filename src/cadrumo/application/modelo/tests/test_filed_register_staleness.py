@@ -17,6 +17,7 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
 )
 from ....domain.modelos.codes import ModeloCode
+from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ....domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
 from ....domain.transactions.models import TransactionCatalogue
@@ -89,6 +90,7 @@ def _stale(work_unit: WorkUnit, revision: CalculationRevision, register: Activit
         revisions={revision.calculation_revision_id: revision},
         catalogue=TransactionCatalogue(),
         register_reader=lambda _revision: membership.activity_asset_consumption,
+        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
     )
 
 
@@ -146,6 +148,7 @@ def test_an_unreadable_register_is_reported_as_unavailable_and_not_as_drift() ->
         revisions={filed.calculation_revision_id: filed},
         catalogue=TransactionCatalogue(),
         register_reader=lambda _revision: None,
+        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
     )
 
     assert verdict.is_stale is False
@@ -166,6 +169,7 @@ def test_the_status_query_carries_the_state_and_keeps_other_profiles_out() -> No
             work_units=WorkUnitCatalogue(work_units={work_unit.work_unit_id: work_unit}),
             transactions=TransactionCatalogue(),
             register_reader=lambda _revision: claimed,
+            invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
         )
 
     (finding,) = read(_BUCKET_ID)

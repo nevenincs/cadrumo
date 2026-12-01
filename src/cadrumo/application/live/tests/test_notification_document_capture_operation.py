@@ -31,6 +31,7 @@ from ..notification_documents import (
     NotificationDocumentRecord,
     NotificationDocumentService,
 )
+from ..notification_ports import NotificationParseRefusal
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
@@ -49,7 +50,7 @@ def _record() -> NotificationDocumentRecord:
         source_url=SEDE_EXAMPLE_URL_FIXTURE,
         fetched_at=_NOW,
         sancion=None,
-        parse_refusal="no text layer",
+        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
     )
 
 

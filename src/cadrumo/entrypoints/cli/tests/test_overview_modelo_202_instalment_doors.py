@@ -118,6 +118,9 @@ def _suppressed_doors(
         calendar, rng, support=OverviewCalendarSupport.for_range(rng, filing_year_envelope()), evidence_notices=()
     )
     payload = result.model_dump(mode="json")
+    assert [warning["profile_field_path"] for warning in payload["warnings"]] == [
+        warning.profile_field_path for warning in calendar.warnings
+    ]
     rendered = {
         token_by_wire_period[entry["period"]]: entry["actions"]
         for entry in payload["suppressed_entries"]

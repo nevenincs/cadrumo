@@ -5,9 +5,11 @@ import { formatTime } from "../../../shared/dateFormats";
 import type {
   AeatRead,
   AuthDiagnosticOutcome,
+} from "../../../shell/aeatAccess";
+import type {
   AuthDiagnosticPhoneState,
   AuthDiagnosticRow,
-} from "../../../shell/aeatAccess";
+} from "../../../shell/aeatAccessContract";
 import { SOURCE_LOCALE, useStrings } from "../../../shell/strings";
 import { AccessGroup, ReadPending, Refused, Said } from "./AccessParts";
 

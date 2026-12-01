@@ -3,6 +3,7 @@
 // exactly.
 
 import type { HostFailure, HostOperation } from "./contract";
+import type { SignInEnd } from "./signInContract";
 
 export type SignInRefusal = {
   code: string;
@@ -38,10 +39,6 @@ export type SignInStatus = {
    * says: carried by the first observation after that end only. */
   ended?: SignInEnd;
 };
-
-/** The profile the window showed no longer exists: it was removed outside
- * the window, such as from the command line. */
-export type SignInEnd = "profile_removed";
 
 /** Public presence and runtime/profile changes; never session authority. */
 export type SignInSignal =

@@ -14,9 +14,11 @@ import json
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
 
 from ....core.export_layout_format import ExportLayoutFormat
 from ....core.external_constants import OutputLanguage
@@ -47,14 +49,21 @@ from ....domain.transactions.own_accounts import (
     OwnAccountRole,
     OwnBankAccountDetails,
 )
+from ...export.calculation_review_xlsx_operation import (
+    CALCULATION_REVIEW_XLSX_OPERATION_DEFINITION_ID,
+    CalculationReviewXlsxRequest,
+)
 from ...operations.public_mirror import project_public_mirror, restore_public_mirror
 from ...operations.registry_schema_validation import strict_model_json_schema
 from ..calculation_note_gate import gate_refuses
 from ..calculation_notes import CALCULATION_NOTE_ATTENTION, CHECK_REFUSED_REASONS, GATE_REFUSED_REASONS
+from ..operation_shared import MODELO_EXPORT_OPERATION_DEFINITION_ID
 from ..settlement_casilla import declaration_settlement_casilla_id, declaration_settlement_remainder_casilla_ids
+from ..work_export_contracts import ModeloExportRequest
 from ..work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormDeadline, ModeloFormExport
 from ..work_form_export_offer import (
     EXPORT_ARTEFACT_LOCALE_KEYS,
+    EXPORT_ARTEFACT_OPERATIONS,
     ModeloFormElection,
     ModeloFormElectionFigure,
     ModeloFormElectionQuestion,
@@ -800,6 +809,7 @@ def test_each_artefact_is_offered_with_the_kind_of_file_it_is_saved_as(operation
     )
 
     saved = {option.artefact: option.save_format for option in offer.artefacts}
+    assert all(option.operation == EXPORT_ARTEFACT_OPERATIONS[option.artefact] for option in offer.artefacts)
     assert saved[ModeloExportArtefact.CALCULATION_REPORT_CSV] == "csv"
     assert saved[ModeloExportArtefact.CALCULATION_REPORT_PDF] == "pdf"
     assert saved[ModeloExportArtefact.CALCULATION_REVIEW_XLSX] == "xlsx"
@@ -807,3 +817,26 @@ def test_each_artefact_is_offered_with_the_kind_of_file_it_is_saved_as(operation
     assert saved[ModeloExportArtefact.FICHERO_BOE] == (
         "boe" if offer.file_format is ExportLayoutFormat.FIXED_WIDTH else "xml"
     )
+
+
+@pytest.mark.parametrize("artefact", tuple(ModeloExportArtefact))
+def test_every_offered_copy_is_accepted_by_the_operation_the_offer_names(
+    artefact: ModeloExportArtefact, tmp_path: Path
+) -> None:
+    output = str(tmp_path / f"copy.{artefact.value}")
+    operation = EXPORT_ARTEFACT_OPERATIONS[artefact]
+
+    def export() -> ModeloExportRequest:
+        return ModeloExportRequest(
+            calculation_revision_id="c" * 64, output_path=output, artefact=artefact, actor="filer"
+        )
+
+    if operation == MODELO_EXPORT_OPERATION_DEFINITION_ID:
+        assert export().artefact is artefact
+        return
+    assert operation == CALCULATION_REVIEW_XLSX_OPERATION_DEFINITION_ID
+    assert artefact is ModeloExportArtefact.CALCULATION_REVIEW_XLSX
+    with pytest.raises(ValidationError, match=CALCULATION_REVIEW_XLSX_OPERATION_DEFINITION_ID):
+        export()
+    review = CalculationReviewXlsxRequest(profile_id=UUID(int=1), calculation_revision_id="c" * 64, output_path=output)
+    assert review.output_path == output

@@ -546,7 +546,15 @@ def test_recorded_held_back_transaction_is_not_reported_as_a_new_row(tmp_path: P
         assert any(issue.source_ref == f"transaction:{purchase.transaction_id}" for issue in revision.source_issues)
         report = _verify(revision.calculation_revision_id, repos)
         assert not any(finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION for finding in report.findings)
-        assert report.granted_verificado_completo is False
+        # Held back for want of its invoice, the purchase is warned of, not refused on.
+        withheld = [
+            finding
+            for finding in report.findings
+            if finding.message_locale_key == "application.modelo.findings.iva_deduction_withheld_without_invoice"
+        ]
+        assert [finding.message_facts["source_ref_ids"] for finding in withheld] == [
+            f"transaction:{purchase.transaction_id}"
+        ]
 
 
 def test_unavailable_membership_refuses_even_an_empty_draft(tmp_path: Path) -> None:

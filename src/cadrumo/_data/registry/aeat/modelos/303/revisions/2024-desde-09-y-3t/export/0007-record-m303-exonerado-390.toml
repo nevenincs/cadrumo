@@ -6,6 +6,8 @@ id = "m303-exonerado-390"
 record_type = "exonerado-390"
 order = 3
 encoding = "iso-8859-1"
+alphanumeric_text = "letters_digits_blanks"
+alphanumeric_text_source_ref = "aeat-dr-303-2024-late"
 line_ending = "crlf"
 required = false
 

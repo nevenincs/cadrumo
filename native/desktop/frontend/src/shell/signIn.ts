@@ -8,7 +8,7 @@ import type {
   SignOutResult,
 } from "../ipc/account";
 import type { Host } from "./host";
-import { nameable, targetOf } from "./profiles";
+import { targetOf } from "./profiles";
 import {
   confirmSessionWith,
   endSession,
@@ -663,13 +663,8 @@ export function useSignIn(host: Host) {
 
   const submit = async (password: Uint8Array) => {
     // Where there are several and none is chosen, there is nothing to send
-    // a password to; nor to a profile the host would not name as written.
-    if (
-      submitting.current ||
-      !managerAllows() ||
-      mustChoose ||
-      (target && !target.active && !nameable(target.name))
-    ) {
+    // a password to.
+    if (submitting.current || !managerAllows() || mustChoose) {
       password.fill(0);
       return;
     }

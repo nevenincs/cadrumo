@@ -3,16 +3,20 @@ import type { AccountPhase } from "./signIn";
 import type { TerminalKind } from "./host";
 
 /** Where focus goes when the account gate opens or closes with the sign-in
- * dialog put aside: the TUI takes it when what held it went with the gate. */
+ * dialog put aside: the TUI takes it when what held it went with the gate and
+ * the person has its workspace open. A closed workspace stays closed and is
+ * not given the keyboard. */
 export function useGateFocus({
   gated,
   phase,
   signInDismissed,
+  tuiVisible,
   focusView,
 }: {
   gated: boolean;
   phase: AccountPhase;
   signInDismissed: boolean;
+  tuiVisible: boolean;
   focusView: (view: TerminalKind | "logs") => void;
 }) {
   // Whether the last render showed a gate the person could act on, with
@@ -27,16 +31,22 @@ export function useGateFocus({
     if (
       stoodAtGate.current &&
       !gated &&
+      tuiVisible &&
       document.activeElement === document.body
     )
       focusView("tui");
     stoodAtGate.current =
       gated && phase !== "checking" && phase !== "starting" && signInDismissed;
-  }, [gated, phase, signInDismissed, focusView]);
+  }, [gated, phase, signInDismissed, tuiVisible, focusView]);
   useEffect(() => {
     // Signed out from here, no dialog follows. If the terminal that held
     // focus went with the session, the pane's way back in takes it.
-    if (gated && signInDismissed && document.activeElement === document.body)
+    if (
+      gated &&
+      signInDismissed &&
+      tuiVisible &&
+      document.activeElement === document.body
+    )
       focusView("tui");
-  }, [gated, signInDismissed, focusView]);
+  }, [gated, signInDismissed, tuiVisible, focusView]);
 }

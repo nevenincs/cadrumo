@@ -18,6 +18,8 @@ import csv
 import json
 import re
 from collections.abc import Mapping, Sequence
+from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 from io import BytesIO, StringIO
 from types import MappingProxyType
@@ -31,11 +33,17 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, UTF_8_ENCODING, XLSX_MIME_TYPE
 from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
+from ..storage.calc_sheets.spreadsheet_text import is_formula_like
 from .errors import ExportFieldError, ExportFormatError
 
 if TYPE_CHECKING:
     from openpyxl.cell.cell import Cell
     from openpyxl.worksheet.worksheet import Worksheet
+
+
+#: One cell: text, or a figure or a date a workbook keeps as a number or a date.
+#: Text formats write a figure in plain decimal marks and a date as ISO text.
+type TabularCell = str | Decimal | date
 
 
 class ExportSerializationFormat(StrEnum):
@@ -58,6 +66,12 @@ _FORMAT_WIRE_NAMES: Mapping[ExportSerializationFormat, tuple[str, str]] = Mappin
         ExportSerializationFormat.XLSX: (XLSX_MIME_TYPE, "xlsx"),
     },
 )
+
+_DEFAULT_SHEET_TITLE = "ledger"
+#: Excel's built-in short date (number format 14), shown in the reader's own
+#: date order.
+_XLSX_DATE_FORMAT = "mm-dd-yy"
+_XLSX_MONEY_PLACES = 2
 
 _REFUSED_EXPORT_FIELD_MESSAGE = "errors.refused.refused_export_field"
 _REFUSED_EXPORT_FORMAT_MESSAGE = "errors.refused.refused_export_format"
@@ -153,15 +167,18 @@ class TabularExportResult(BaseModel):
 
 
 def serialize_tabular_rows(
-    rows: Sequence[Mapping[str, str]],
+    rows: Sequence[Mapping[str, TabularCell]],
     *,
     fieldnames: Sequence[str],
     export_format: ExportSerializationFormat,
+    sheet_title: str = _DEFAULT_SHEET_TITLE,
 ) -> TabularExportResult:
     """Serialize string-keyed rows as deterministic CSV, JSON Lines, or XLSX.
 
     Field order follows ``fieldnames`` and row order follows ``rows``.
-    Values are coerced to strings, missing fields become empty strings,
+    Text formats coerce values to strings; a workbook keeps a
+    :class:`~decimal.Decimal` as a number and a :class:`~datetime.date` as a
+    date on the sheet named ``sheet_title``. Missing fields become empty strings,
     and unknown fields raise
     :class:`~application.export.errors.ExportFieldError`. Returns a
     :class:`~application.export.tabular.TabularExportResult` with encoded bytes,
@@ -171,11 +188,11 @@ def serialize_tabular_rows(
     normalized_fields = _normalize_fieldnames(fieldnames)
     normalized_rows = tuple(_normalize_row(row, fieldnames=normalized_fields) for row in rows)
     if export_format is ExportSerializationFormat.CSV:
-        payload = _serialize_csv(normalized_rows, fieldnames=normalized_fields)
+        payload = _serialize_csv(_text_rows(normalized_rows), fieldnames=normalized_fields)
     elif export_format is ExportSerializationFormat.JSONL:
-        payload = _serialize_jsonl(normalized_rows, fieldnames=normalized_fields)
+        payload = _serialize_jsonl(_text_rows(normalized_rows), fieldnames=normalized_fields)
     elif export_format is ExportSerializationFormat.XLSX:
-        payload = _serialize_xlsx(normalized_rows, fieldnames=normalized_fields)
+        payload = _serialize_xlsx(normalized_rows, fieldnames=normalized_fields, sheet_title=sheet_title)
     else:
         raise ExportFormatError(
             translated_message=_REFUSED_EXPORT_FORMAT_MESSAGE,
@@ -205,11 +222,27 @@ def _normalize_fieldnames(fieldnames: Sequence[str]) -> tuple[str, ...]:
     return normalized
 
 
-def _normalize_row(row: Mapping[str, str], *, fieldnames: tuple[str, ...]) -> dict[str, str]:
+def _normalize_row(row: Mapping[str, TabularCell], *, fieldnames: tuple[str, ...]) -> dict[str, TabularCell]:
     unknown = sorted(set(row).difference(fieldnames))
     if unknown:
         raise _export_field_error(_UNKNOWN_FIELDS_REASON, unknown_fields=tuple(unknown))
-    return {field: str(row.get(field, "")) for field in fieldnames}
+    return {field: _typed_or_text(row.get(field, "")) for field in fieldnames}
+
+
+def _typed_or_text(value: object) -> TabularCell:
+    return value if isinstance(value, Decimal | date) else str(value)
+
+
+def _text_rows(rows: tuple[dict[str, TabularCell], ...]) -> tuple[dict[str, str], ...]:
+    return tuple({field: _cell_text(value) for field, value in row.items()} for row in rows)
+
+
+def _cell_text(value: TabularCell) -> str:
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
 
 
 def _export_field_error(reason: str, **context: object) -> ExportFieldError:
@@ -378,14 +411,36 @@ def _xlsx_string_cell(worksheet: Worksheet, *, row: int, column: int, value: str
     cell = Cell(worksheet, row=row, column=column, value=value)
     # Assigning the value infers a formula from a leading "="; caller text never is one.
     cell.data_type = "s"
+    # The text stays as written; the quote prefix keeps a spreadsheet from
+    # reading it as a formula when the person edits the cell.
+    if is_formula_like(value):
+        cell.quotePrefix = True
     return cell
 
 
-def _serialize_xlsx(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> bytes:
+def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCell) -> Cell:
+    if isinstance(value, str):
+        return _xlsx_string_cell(worksheet, row=row, column=column, value=value)
+    from openpyxl.cell.cell import Cell
+
+    cell = Cell(worksheet, row=row, column=column, value=value)
+    if isinstance(value, Decimal):
+        exponent = value.as_tuple().exponent
+        places = max(-exponent, _XLSX_MONEY_PLACES) if isinstance(exponent, int) else _XLSX_MONEY_PLACES
+        cell.number_format = "#,##0." + "0" * places
+    else:
+        cell.number_format = _XLSX_DATE_FORMAT
+    return cell
+
+
+def _serialize_xlsx(
+    rows: tuple[dict[str, TabularCell], ...], *, fieldnames: tuple[str, ...], sheet_title: str
+) -> bytes:
     """Serialize rows into a single-worksheet XLSX workbook (header + data rows).
 
-    Every cell is typed as a string cell so a deterministic, locale-independent
-    round-trip is preserved and caller text is never inferred to be a formula;
+    Text is typed as a string cell so caller text is never inferred to be a
+    formula; a figure is a number cell and a date a date cell, so the reader's
+    spreadsheet sums and sorts them;
     the workbook re-reads through
     :class:`~adapters.inbound.financial.providers.xlsx.XlsxProvider`,
     which shares the CSV bank-layout catalogue.
@@ -396,12 +451,15 @@ def _serialize_xlsx(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, 
     worksheet = workbook.active
     if worksheet is None:
         raise ExportFormatError("a fresh workbook carries no active worksheet to write the ledger into")
-    worksheet.title = "ledger"
-    records = (list(fieldnames), *([row.get(field, "") for field in fieldnames] for row in rows))
+    worksheet.title = sheet_title
+    records: tuple[list[TabularCell], ...] = (
+        list(fieldnames),
+        *([row.get(field, "") for field in fieldnames] for row in rows),
+    )
     for row_index, record in enumerate(records, start=1):
         worksheet.append(
             [
-                _xlsx_string_cell(worksheet, row=row_index, column=column_index, value=value)
+                _xlsx_cell(worksheet, row=row_index, column=column_index, value=value)
                 for column_index, value in enumerate(record, start=1)
             ],
         )

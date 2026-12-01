@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AeatSyncAreaId, AeatSyncOutcome } from "./aeatSync";
 import type { AeatSyncRunPart } from "./aeatSyncRun";
 import type { BorradorGuidePort } from "./borradorGuide";
+import type { NotificationDocumentViewPublicResultV1 } from "./notificationDocumentContract";
 
 // What the AEAT data window shows after data was read from AEAT: a summary
 // for each kind of data, the filed declarations set against the profile's own
 // records, the notification list and the Borrador import. Everything here is
 // read from AEAT or from the profile; nothing is filed or sent. The host
-// serves closed states and counts, never an operation or record identifier.
+// serves closed states and counts, never an operation or record identifier,
+// except the AEAT reference a read notification's document is opened by.
 
 /** Why a read did not complete, in the closed set the host classifies. */
 export type AeatSyncReason =
@@ -123,7 +125,13 @@ export type NotificationRow = {
   read: boolean;
   /** An ISO date; null while unread. */
   read_on: string | null;
+  /** The AEAT reference its document is opened by; null while unread, as
+   * opening the document could count as receiving the notification. */
+  document: string | null;
 };
+
+/** Where one read notification's document stands: held, with the product's
+ * projection of it, or not yet brought from AEAT. */
 
 export type AeatSyncResults = {
   areas: AeatSyncResult[];
@@ -161,6 +169,20 @@ export type AeatSyncResultsPort = {
     row: string,
     action: FiledRowAction,
     acknowledgedUnknown: boolean,
+  ): Promise<FiledRowActionSettled>;
+  /** Opens the document of a read notification by the reference the list
+   * served; it reaches no network. A rejection is read by
+   * `rowActionFailure`. */
+  openDocument?(
+    profile: string,
+    document: string,
+  ): Promise<NotificationDocumentViewPublicResultV1 | null>;
+  /** Brings from AEAT a read notification's document the profile does not
+   * hold yet. A rejection is read by `rowActionFailure`; an unknown outcome
+   * is settled by opening the document again, never by retrying blind. */
+  captureDocument?(
+    profile: string,
+    document: string,
   ): Promise<FiledRowActionSettled>;
 } & BorradorGuidePort;
 

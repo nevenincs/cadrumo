@@ -312,7 +312,6 @@ def _completed_replies() -> dict[InstallationAct, InstallationCompleted]:
             missing=[],
             unexpected=[],
             mismatched=["fichero.txt"],
-            bucket_id=_PROFILE,
             work_unit_id=_DIGEST,
             calculation_revision_id=_DIGEST,
             modelo="303",

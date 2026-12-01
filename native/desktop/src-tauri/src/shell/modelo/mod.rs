@@ -150,7 +150,12 @@ const fn optional(field: PathField) -> PathField {
 /// An official filing file, as its export layout lays it out: the fichero
 /// BOE of a fixed-width design, or the XML of a dictionary one.
 const FILING_FILE: &[Format] = &[Format::Boe, Format::Xml];
-const PATH_FIELDS: [PathField; 22] = [
+const PATH_FIELDS: [PathField; 23] = [
+    write(
+        "export.calculation-review-xlsx",
+        "output_path",
+        &[Format::Xlsx],
+    ),
     write("modelo.audit.export", "output", &[Format::Zip]),
     // Written as the format of the artefact it names: see `export_formats`.
     write("modelo.export", "output_path", &[]),
@@ -237,7 +242,8 @@ const PATH_FIELDS: [PathField; 22] = [
 ];
 const EXPORT: &str = "modelo.export";
 /// Each artefact an export writes, as the formats the person may save it as.
-/// The request's own default is the filing file.
+/// The request's own default is the filing file. The spreadsheet for review
+/// is not one of them: its own definition writes it.
 fn export_formats(payload: &Map<String, Value>) -> Result<&'static [Format]> {
     let artefact = match payload.get("artefact") {
         None => "fichero_boe",
@@ -247,7 +253,6 @@ fn export_formats(payload: &Map<String, Value>) -> Result<&'static [Format]> {
         "fichero_boe" => FILING_FILE,
         "calculation_report_csv" => &[Format::Csv],
         "calculation_report_pdf" => &[Format::Pdf],
-        "calculation_review_xlsx" => &[Format::Xlsx],
         _ => return Err(failure("invalid")),
     })
 }

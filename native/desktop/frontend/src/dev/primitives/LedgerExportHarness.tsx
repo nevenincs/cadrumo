@@ -14,6 +14,8 @@ declare global {
   interface Window {
     /** What the export dialog asked of its page, in order. */
     __exportEvents?: string[];
+    /** The text the export dialog last copied. */
+    __exportCopied?: string;
   }
 }
 
@@ -57,7 +59,10 @@ export function LedgerExportHarness({ staged }: { staged: number }) {
         onFormat={setFormat}
         staged={staged}
         onReviewStaged={() => record("review")}
-        copy={async (text) => record(`copy:${text.split("\n").length}`)}
+        copy={async (text) => {
+          window.__exportCopied = text;
+          record(`copy:${text.split("\n").length}`);
+        }}
         onClose={() => {
           record("close");
           setOpen(false);

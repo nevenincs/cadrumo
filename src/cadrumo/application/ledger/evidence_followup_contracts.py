@@ -305,6 +305,9 @@ class LedgerEvidenceConsentListProjection(BaseModel):
 #: The most blocker reasons one review-queue row carries; its served sentences follow one per reason.
 _MAX_ROW_REASONS = 64
 
+KNOWN_PARTY_NAME_SAMPLE_SIZE = 4
+"""How many of the catalogue's names for one party identifier a review proposes."""
+
 ServedReasonSentence = Annotated[str, Field(min_length=1, max_length=MAX_OPERATION_ERROR_WORDS_LENGTH)]
 #: Wire form of a review-queue row's served reason sentences, capped like the reasons they describe.
 EvidenceReviewReasonWordsWire = Annotated[list[ServedReasonSentence], Field(max_length=_MAX_ROW_REASONS)]
@@ -465,7 +468,7 @@ class EvidenceReviewNifIvaPrefixCountryProjection(BaseModel):
 
 
 _KnownPartyName = Annotated[str, Field(min_length=1, max_length=INVOICE_COUNTERPARTY_NAME_MAX_LENGTH)]
-_KnownPartyNames = Annotated[tuple[_KnownPartyName, ...], Field(max_length=4)]
+_KnownPartyNames = Annotated[tuple[_KnownPartyName, ...], Field(max_length=KNOWN_PARTY_NAME_SAMPLE_SIZE)]
 
 
 class EvidenceReviewKnownPartyNamesProjection(BaseModel):
@@ -657,6 +660,7 @@ class LedgerEvidenceReviewSummaryExecutionResult(BaseModel):
 
 
 __all__ = [
+    "KNOWN_PARTY_NAME_SAMPLE_SIZE",
     "LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID",
     "LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID",
     "LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID",

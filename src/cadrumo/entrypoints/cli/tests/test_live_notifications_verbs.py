@@ -23,6 +23,7 @@ from ....application.live.notification_document_read_operation import (
     NotificationDocumentSancionPublicV1,
     NotificationDocumentViewPublicResultV1,
 )
+from ....application.live.notification_ports import NotificationParseRefusal
 from ....core.json_contract import Notice, NoticeSeverity
 from ....core.operations import OperationEffect, OperationTerminalCondition
 from ....tests.aeat_literal_fixtures import NOTIFICATION_DETALLE_SEDE_URL_FIXTURE
@@ -121,7 +122,7 @@ def _view_projection(*, parsed: bool = False) -> NotificationDocumentViewPublicR
         fetched_at=datetime(2025, 3, 6, 7, 8, tzinfo=UTC),
         sancion_parsed=parsed,
         sancion=_sancion(_CERT) if parsed else None,
-        parse_refusal=None if parsed else "No extractable text layer",
+        parse_refusal=None if parsed else NotificationParseRefusal.DOCUMENT_UNREADABLE,
         mode="read",
     )
 
@@ -264,13 +265,13 @@ def test_document_view_reports_an_unparsed_document_identically_in_json_and_text
     assert isinstance(result, NotificationDocumentViewResult)
     assert result.sancion is None
     assert result.sancion_parsed is False
-    assert result.parse_refusal == "No extractable text layer"
+    assert result.parse_refusal == NotificationParseRefusal.DOCUMENT_UNREADABLE
     assert result.document_sha256 == result.attachment_id
     notices = emitted["notices"]
     unparsed = [notice for notice in notices if notice.code == "live.notifications.document.unparsed"]
     assert len(unparsed) == 1
     assert unparsed[0].severity is NoticeSeverity.INFO
-    assert unparsed[0].context == {"certificado_id": _CERT, "parse_refusal": "No extractable text layer"}
+    assert unparsed[0].context == {"certificado_id": _CERT, "parse_refusal": "document_unreadable"}
     assert f"notice\tlive.notifications.document.unparsed\t{unparsed[0].message}" in emitted["lines"]
 
 
@@ -285,7 +286,7 @@ def test_document_pull_preserves_comparecencia_and_already_in_custody_notices(mo
         fetched_at=datetime(2025, 3, 6, 7, 8, tzinfo=UTC),
         sancion_parsed=False,
         sancion=None,
-        parse_refusal="No extractable text layer",
+        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
         mode="read",
         already_in_custody=True,
     )
@@ -351,13 +352,15 @@ def test_a_document_payload_cannot_claim_a_reading_it_does_not_carry() -> None:
         "fetched_at": datetime(2026, 8, 1, tzinfo=UTC),
     }
     with pytest.raises(ValidationError):
-        NotificationDocumentViewResult(**shared, sancion_parsed=True, sancion=None, parse_refusal="no text layer")
+        NotificationDocumentViewResult(
+            **shared, sancion_parsed=True, sancion=None, parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE
+        )
 
     refused = NotificationDocumentPullResult(
         **shared,
         sancion_parsed=False,
         sancion=None,
-        parse_refusal="no text layer",
+        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
         already_in_custody=True,
     )
     assert refused.already_in_custody is True

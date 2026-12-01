@@ -1,4 +1,11 @@
-"""Export saved reconciliation history and differences through the shared workbook plan."""
+"""Export saved reconciliation history and differences through the shared workbook plan.
+
+The workbook is read by people. Each comparison is named by its modelo, year,
+period and when it was made; each verdict, evidence kind, difference and notice
+is said in words in the requested language; a compared casilla is named by its
+number and a receipt field by its printed name. No internal identifier,
+revision, registry reference or actor token appears in a visible cell.
+"""
 
 from __future__ import annotations
 
@@ -21,11 +28,13 @@ from ..storage.calc_sheets.records import (
 )
 from ..storage.calc_sheets.theme import StyleRole
 from .reconciliation_list_operation import ModeloReconciliationListEntryProjection, ModeloReconciliationListProjection
+from .reconciliation_records import ModeloReconciliationDiff, ModeloReconciliationDiffKind
 from .verification_report_public_facts import ModeloVerificationRegistrySnapshotProjection
 
 _WORKBOOK_CELL_LIMIT = 250_000
 _WORKBOOK_ROW_LIMIT = 10_000
 _WORKBOOK_CELL_TEXT_LIMIT = 40_000
+_PART_SEPARATOR = " · "
 
 
 class _ReconciliationWorkbook:
@@ -75,94 +84,95 @@ class _ReconciliationWorkbook:
                 end_row=len(rows) + 1,
                 start_column=1,
                 end_column=len(headers),
-                description=self.label("saved_comparison_notice"),
+                description=self.label("comparison_notice"),
             )
         )
 
 
-def _snapshot_columns(snapshot: ModeloVerificationRegistrySnapshotProjection | None) -> tuple[str, str, str, str]:
+def _snapshot_columns(snapshot: ModeloVerificationRegistrySnapshotProjection | None) -> tuple[str, str, str]:
     if snapshot is None:
-        return "", "", "", ""
-    return snapshot.modelo, str(snapshot.modelo_year), snapshot.period, snapshot.revision_id
+        return "", "", ""
+    return snapshot.modelo, str(snapshot.modelo_year), snapshot.period
 
 
-def _record_reference(
-    entry: ModeloReconciliationListEntryProjection, entries: tuple[ModeloReconciliationListEntryProjection, ...]
-) -> str:
-    prefix_length = 8
-    while any(
-        other.event_id != entry.event_id and other.event_id[:prefix_length] == entry.event_id[:prefix_length]
-        for other in entries
-    ):
-        prefix_length += 1
-    return f"R-{entry.event_id[:prefix_length]}"
+def _record_names(entries: tuple[ModeloReconciliationListEntryProjection, ...]) -> dict[str, str]:
+    """Each comparison by what a person knows it by: modelo, year and period, and when it was made.
+
+    Two comparisons of one return made in the same minute are told apart by
+    their order, never by an identifier.
+    """
+    names: dict[str, str] = {}
+    seen: dict[str, int] = {}
+    for entry in entries:
+        modelo, year, period = _snapshot_columns(entry.registry_snapshot_ref)
+        when = entry.reconciled_at.strftime("%Y-%m-%d %H:%M UTC")
+        name = _PART_SEPARATOR.join(part for part in (modelo, f"{year} {period}".strip(), when) if part)
+        seen[name] = seen.get(name, 0) + 1
+        names[entry.event_id] = name if seen[name] == 1 else f"{name} ({seen[name]})"
+    return names
+
+
+def _document_name(source_path: str) -> str:
+    """The compared document by its file name, never by the folder it was read from."""
+    return source_path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _field_words(diff: ModeloReconciliationDiff, label: Callable[[str], str]) -> str:
+    """The compared field in words: a casilla by its number, a receipt field by its printed name."""
+    if diff.diff_kind is ModeloReconciliationDiffKind.CASILLA:
+        return f"{label('casilla')} {diff.field_name}"
+    return label(f"field:{diff.field_name}")
+
+
+def _keyed_words(label: Callable[[str], str], key: str, fallback: str) -> str:
+    try:
+        return label(key)
+    except KeyError:
+        return label(fallback)
 
 
 def _reconciliation_rows(
     projection: ModeloReconciliationListProjection, label: Callable[[str], str]
-) -> tuple[list[tuple[str, ...]], list[tuple[str, ...]], list[tuple[str, ...]], list[tuple[str, ...]]]:
+) -> tuple[list[tuple[str, ...]], list[tuple[str, ...]], list[tuple[str, ...]]]:
     records: list[tuple[str, ...]] = []
-    references: list[tuple[str, ...]] = []
     differences: list[tuple[str, ...]] = []
     advisories: list[tuple[str, ...]] = []
+    names = _record_names(projection.reconciliations)
     for entry in projection.reconciliations:
         if entry.diff_count != len(entry.diffs) or entry.advisory_count != len(entry.advisories):
             raise ValueError("reconciliation detail is incomplete; export cannot discard findings")
-        modelo, year, period, revision_id = _snapshot_columns(entry.registry_snapshot_ref)
-        record_ref = _record_reference(entry, projection.reconciliations)
+        modelo, year, period = _snapshot_columns(entry.registry_snapshot_ref)
+        record = names[entry.event_id]
         records.append(
             (
-                f"{label('record')} {record_ref}",
+                record,
                 entry.reconciled_at.strftime("%Y-%m-%d %H:%M UTC"),
                 modelo,
                 year,
                 period,
                 label(f"verdict_{entry.verdict.value}"),
                 label(f"evidence_kind_{entry.source_kind.value}"),
+                _document_name(entry.source_path),
                 str(entry.diff_count),
                 str(entry.advisory_count),
             )
         )
-        references.append(
-            (
-                record_ref,
-                entry.event_id,
-                entry.reconciled_at.isoformat(),
-                entry.verdict.value,
-                modelo,
-                year,
-                period,
-                revision_id,
-                entry.work_unit_id,
-                entry.calculation_revision_id or "",
-                entry.source_kind.value,
-                entry.source_path,
-                entry.actor,
-            )
-        )
         differences.extend(
             (
-                record_ref,
+                record,
                 label(f"difference_kind_{diff.diff_kind.value}"),
-                diff.field_name,
+                _field_words(diff, label),
                 diff.work_unit_value,
                 diff.evidence_value,
-                diff.kind,
-                "\n".join(diff.legal_refs),
-                "\n".join(diff.source_refs),
+                _keyed_words(label, f"reason_{diff.kind}", "reason_other"),
             )
             for diff in entry.diffs
         )
         advisories.extend(
-            (
-                record_ref,
-                advisory.code,
-                advisory.message,
-                "\n".join(f"{key}: {value}" for key, value in advisory.context),
-            )
+            (record, _keyed_words(label, f"advisory_{advisory.code}", "advisory_other"))
             for advisory in entry.advisories
         )
-    return records, references, differences, advisories
+    return records, differences, advisories
 
 
 def build_modelo_reconciliation_export_plan(
@@ -183,7 +193,7 @@ def build_modelo_reconciliation_export_plan(
     projection = ModeloReconciliationListProjection.model_validate_json(projection.model_dump_json())
     layout = _ReconciliationWorkbook(label)
 
-    records, references, differences, advisories = _reconciliation_rows(projection, label)
+    records, differences, advisories = _reconciliation_rows(projection, label)
     layout.table(
         TabName.FORM,
         (
@@ -194,52 +204,24 @@ def build_modelo_reconciliation_export_plan(
             "period",
             "verdict",
             "evidence_kind",
+            "evidence_document",
             "difference_count",
             "advisory_count",
         ),
         records,
-        column_widths=(32, 25, 12, 12, 12, 24, 24, 18, 18),
-    )
-    layout.table(
-        TabName.PROVENANCE,
-        (
-            "record",
-            "record_identity",
-            "date",
-            "verdict",
-            "modelo",
-            "year",
-            "period",
-            "registry_revision",
-            "work_unit",
-            "calculation_revision",
-            "evidence_kind",
-            "evidence_reference",
-            "actor",
-        ),
-        references,
-        column_widths=(18, 72, 28, 24, 12, 12, 12, 36, 72, 72, 24, 60, 28),
+        column_widths=(40, 22, 12, 10, 10, 26, 24, 32, 16, 16),
     )
     layout.table(
         TabName.DETALLE,
-        (
-            "record",
-            "difference_kind",
-            "field",
-            "saved_value",
-            "evidence_value",
-            "difference_reason",
-            "legal_refs",
-            "source_refs",
-        ),
+        ("record", "difference_kind", "field", "saved_value", "evidence_value", "difference_reason"),
         differences,
-        column_widths=(18, 24, 30, 24, 24, 36, 45, 45),
+        column_widths=(40, 24, 30, 22, 22, 60),
     )
     layout.table(
         TabName.EVIDENCIA,
-        ("record", "advisory_code", "advisory", "context"),
+        ("record", "advisory"),
         advisories,
-        column_widths=(18, 36, 70, 60),
+        column_widths=(40, 90),
     )
     return SheetExportPlan[SheetReviewMetadata](
         metadata=SheetReviewMetadata(
@@ -250,11 +232,11 @@ def build_modelo_reconciliation_export_plan(
             exported_at=exported_at,
         ),
         human_presentation=True,
-        tabs=(TabName.FORM, TabName.DETALLE, TabName.EVIDENCIA, TabName.PROVENANCE, TabName.GUIDE),
+        tabs=(TabName.FORM, TabName.DETALLE, TabName.EVIDENCIA, TabName.GUIDE),
         value_cells=tuple(layout.cells),
         styled_ranges=tuple(layout.styles),
         column_widths=tuple(layout.widths),
         frozen_views=tuple(layout.freezes),
         protected_ranges=tuple(layout.protections),
-        guide=SheetGuideContent(title=label("title"), paragraphs=(label("saved_comparison_notice"),)),
+        guide=SheetGuideContent(title=label("title"), paragraphs=(label("comparison_notice"),)),
     )

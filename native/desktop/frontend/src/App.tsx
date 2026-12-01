@@ -328,6 +328,7 @@ export function App({ host }: { host: Host }) {
     gated,
     phase,
     signInDismissed: signIn.signInDismissed,
+    tuiVisible,
     focusView,
   });
 
@@ -451,7 +452,6 @@ export function App({ host }: { host: Host }) {
     views,
     messages,
     say,
-    showTui,
     openLink,
     driveUrl: setup.driveUrl,
     mayEnterPassword: signIn.mayEnterPassword,

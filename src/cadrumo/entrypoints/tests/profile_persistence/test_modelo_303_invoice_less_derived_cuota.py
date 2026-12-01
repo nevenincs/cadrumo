@@ -5,7 +5,9 @@ work out its IVA from a category. The derivation writes the base, the tipo and
 the cuota; it records no deduction kind, no deduction provenance, no purchase
 invoice evidence and no linked invoice. LIVA art. 97.Uno lists the only
 documents that justify the right to deduct, and the factura is the ordinary one,
-so the question is whether that cuota reaches the deducible total.
+so the cuota stays out of the deducible total. The ledger names the missing
+invoice on the row, so it is not done, and the check warns rather than refuses:
+the declaration is complete without the cuota, which is simply not deducted.
 
 The row is driven through the real ledger write and the real calculation from
 the bucket aggregation, never a hand-built observation.
@@ -28,9 +30,10 @@ from ....adapters.persistence.profile.tests.ready_profile_support import seed_pe
 from ....adapters.persistence.profile.tests.secure_objects_fixture import secure_objects
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
-from ....application.aggregation.iva_ledger import IvaLedgerAggregationIssueReason
 from ....application.calculations.tests.filing_evidence import general_m303_filing_evidence
 from ....application.ledger.llm_classification import derive_operator_iva_substrate
+from ....application.ledger.preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
+from ....application.ledger.whole_ledger_readiness import ledger_movements_to_fix
 from ....application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
@@ -114,7 +117,7 @@ def _business_charge() -> Transaction:
     )
 
 
-def test_an_invoice_less_cuota_derived_from_its_category_never_reaches_the_deducible_total(
+def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and_warned_of_not_deducted(
     secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     seed_persona_profile("autonomo-alta-reciente", bucket_id=_BUCKET_ID, at=_T0)
@@ -134,7 +137,22 @@ def test_an_invoice_less_cuota_derived_from_its_category_never_reaches_the_deduc
             source_command="test.fs095.iva_derive",
             ports=ports,
         )
-    assert derived.derivable
+        assert derived.derivable
+        # The ledger's readiness, shared by the list, the staged check and the
+        # calculation's preflight, names the missing invoice on the row and counts
+        # it to fix, so the row does not read as done.
+        readiness = preflight_ledger_tax_readiness(
+            bucket_id=_BUCKET_ID,
+            period=Period.from_year_and_code(_YEAR, _PERIOD),
+            usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+            invoice_reader=ports.invoice_repository,
+            operation=ports.operation,
+            transaction_repository=tx_repo,
+        )
+        assert [(issue.transaction_id, issue.reason) for issue in readiness.issues] == [
+            (charge.transaction_id, LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE)
+        ]
+        assert ledger_movements_to_fix(bucket_id=_BUCKET_ID, ports=ports, catalogue=tx_repo.load()) == 1
 
     stored = tx_repo.load().get(charge.transaction_id)
     assert stored is not None
@@ -180,11 +198,13 @@ def test_an_invoice_less_cuota_derived_from_its_category_never_reaches_the_deduc
     # quarter the total is the nothing the aggregation admitted.
     assert revision.casilla_values.get(_DEDUCIBLE_TOTAL) == Decimal("0.00")
     assert charge.transaction_id not in revision.source_transaction_ids
-    # The aggregation withheld the row for its missing invoice, from which alone
-    # the ledger mints a deduction provenance, and said so beside the revision.
+    # The aggregation withheld the cuota for its missing invoice, the only thing the
+    # ledger mints a deduction provenance from, and said so beside the revision.
     withheld = [diagnostic for diagnostic in result.source_diagnostics if diagnostic.source_ref == source_ref]
-    assert [diagnostic.reason for diagnostic in withheld] == ["iva_selected_scope_evidence_failure"]
-    assert IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE.value in withheld[0].message
+    assert [diagnostic.reason for diagnostic in withheld] == ["iva_deduction_withheld_without_invoice"]
+    assert [(issue.reason, issue.source_ref) for issue in revision.source_issues] == [
+        ("iva_deduction_withheld_without_invoice", source_ref)
+    ]
 
     with bundled_indexed_authority().operation() as pinned:
         verification = verify_modelo_revision_with_preconditions(
@@ -205,14 +225,23 @@ def test_an_invoice_less_cuota_derived_from_its_category_never_reaches_the_deduc
         )
     report = verification.report
 
-    # The check refuses the declaration and names the movement.
-    assert report.granted_verificado_completo is False
-    assert report.completeness_status is VerificationCompletenessStatus.BLOCKED
+    # The check warns that the cuota goes undeducted and names the movement; it
+    # refuses nothing on that account.
     naming = [
         finding
         for finding in report.findings
-        if finding.severity is ModeloVerificationFindingSeverity.BLOCKING
-        and finding.message_locale_key == "application.modelo.findings.iva_selected_scope_evidence_failure"
+        if finding.message_locale_key == "application.modelo.findings.iva_deduction_withheld_without_invoice"
     ]
-    assert len(naming) == 1
+    assert [finding.severity for finding in naming] == [ModeloVerificationFindingSeverity.WARNING]
     assert naming[0].message_facts["source_ref_ids"] == source_ref
+    assert not [
+        finding
+        for finding in report.findings
+        if finding.message_locale_key == "application.modelo.findings.iva_selected_scope_evidence_failure"
+    ]
+    # Nothing else stands in the way, so the declaration verifies complete.
+    assert report.completeness_status is VerificationCompletenessStatus.COMPLETE
+    assert report.granted_verificado_completo is True
+    assert not [
+        finding for finding in report.findings if finding.severity is ModeloVerificationFindingSeverity.BLOCKING
+    ]

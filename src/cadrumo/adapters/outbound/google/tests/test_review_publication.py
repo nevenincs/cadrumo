@@ -179,10 +179,11 @@ def test_publication_is_receipted_literal_and_a_republish_preserves_external_not
         identifier = published.artifacts[0].artifact_id
         assert world.drive.created_bodies[-1]["name"] == world.plan.metadata.document_title
         assert str(world.publication.publication_id) not in world.plan.metadata.document_title
-        assert f"{_YEAR}-10-05 00:00 UTC" in world.plan.metadata.document_title
+        assert world.publication.publication_id.hex[:8] not in world.plan.metadata.document_title
+        assert "UTC" not in world.plan.metadata.document_title
         assert tuple(world.sheets.tabs[identifier]) == tuple(tab.value for tab in world.plan.tabs)
         assert world.sheets.value_bodies[0]["valueInputOption"] == "RAW"
-        assert world.sheets.cells[identifier][("Detalle", 5, 11)] == '=IMPORTXML("https://example.invalid", "x")'
+        assert world.sheets.cells[identifier][("Detalle", 5, 4)] == '=IMPORTXML("https://example.invalid", "x")'
         assert world.sheets.cells[identifier][("Cálculos", 5, 4)] == 99.75
         assert world.sheets.cells[identifier][("Cálculos", 5, 5)] == "99.75"
         assert world.sheets.read_ranges

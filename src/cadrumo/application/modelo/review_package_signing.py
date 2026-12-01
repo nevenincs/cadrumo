@@ -187,7 +187,7 @@ def sign_review_package(
     )
 
     return SignedReviewPackage(
-        bucket_id=manifest.bucket_id,
+        bucket_id=keypair.bucket_id,
         calculation_revision_id=manifest.calculation_revision_id,
         manifest_sha256=manifest_sha256,
         signature_hex=signature_hex,

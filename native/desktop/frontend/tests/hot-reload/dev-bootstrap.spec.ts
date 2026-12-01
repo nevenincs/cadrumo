@@ -1,5 +1,4 @@
 import { expect, test, type WebSocketRoute } from "@playwright/test";
-import { label } from "../support/strings";
 
 test("refreshing the scenario entry disposes its previous shell and dialogs", async ({
   page,
@@ -21,9 +20,10 @@ test("refreshing the scenario entry disposes its previous shell and dialogs", as
   });
   await page.goto("/scenarios.html?scenario=odd-names&latency=0&bar=off");
   const dialog = page.locator(".sign-in");
-  await expect(dialog.locator(".profile-unnameable")).toHaveText(
-    label("desktop.signin.unnameable"),
-  );
+  const odd = dialog.locator("#profile-choice option", {
+    hasText: "Rebajas 50%",
+  });
+  await expect(odd).toHaveCount(1);
   await dialog.evaluate((element) => {
     element.setAttribute("data-before-hmr", "");
   });
@@ -45,8 +45,6 @@ test("refreshing the scenario entry disposes its previous shell and dialogs", as
   await expect(page.locator(".sign-in[data-before-hmr]")).toHaveCount(0);
   await expect(dialog).toHaveCount(1);
   await expect(dialog.locator("#profile-password")).toBeFocused();
-  await expect(dialog.locator(".profile-unnameable")).toHaveText(
-    label("desktop.signin.unnameable"),
-  );
+  await expect(odd).toHaveCount(1);
   expect(duplicateRoots).toEqual([]);
 });

@@ -27,6 +27,7 @@ refused row produces no bytes, no attachment and no record.
 
 from __future__ import annotations
 
+import logging
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, override
@@ -48,6 +49,7 @@ from cadrumo.application.live.notification_documents import (
     NotificationDocumentService,
     notification_document_object_key,
 )
+from cadrumo.application.live.notification_ports import NotificationParseRefusal
 from cadrumo.core.directory_scan import scan_directory
 from cadrumo.core.hashing import sha256_hex
 from cadrumo.domain.attachments.enums import AttachmentKind
@@ -279,8 +281,7 @@ def test_an_unreadable_document_keeps_its_bytes_and_records_the_refusal(tmp_path
 
         assert loaded == record
         assert record.sancion is None
-        assert record.parse_refusal is not None
-        assert "SancionParseError" in record.parse_refusal
+        assert record.parse_refusal is NotificationParseRefusal.FIGURES_MISSING
         assert AttachmentStore().read_bytes(record.attachment_id) == truncated
 
 
@@ -390,6 +391,59 @@ def test_deleting_the_parse_refusal_on_disk_makes_the_load_refuse(tmp_path: Path
 
         with pytest.raises(ValidationError, match="neither a reading nor a refusal"):
             service.show(bucket_id=BUCKET_ID, certificado_id=CERT_READ)
+
+
+def test_a_refused_reading_keeps_no_document_text_in_the_record_or_the_log(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A refusal is stored and logged as a code; the printed token stays in the encrypted bytes alone."""
+    malformed = sancion_pdf_bytes(
+        tuple(
+            "Porcentaje minimo de sancion 5Q7,00%" if line.startswith("Porcentaje") else line
+            for line in SANCION_TEXT_LINES
+        ),
+    )
+    caplog.set_level(logging.DEBUG)
+
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
+        service = build_service()
+        record = service.persist_document(
+            bucket_id=BUCKET_ID,
+            row=read_row(),
+            document=served_document(data=malformed),
+        ).record
+        loaded = service.show(bucket_id=BUCKET_ID, certificado_id=CERT_READ)
+
+    assert loaded == record
+    assert record.parse_refusal is NotificationParseRefusal.FIGURES_MALFORMED
+    assert "5Q7" not in record.model_dump_json()
+    assert "5Q7" not in caplog.text
+
+
+def test_a_free_text_refusal_stored_before_codes_reads_as_not_recorded(tmp_path: Path) -> None:
+    """An older record's parser message never leaves custody through a reading of the record."""
+    truncated = sancion_pdf_bytes(("Clave de liquidacion: A2860024500012345", "Referencia: 2024/0001234"))
+
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
+        service = build_service()
+        service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=truncated))
+
+        def _legacy(decoded: dict[str, Any]) -> None:
+            decoded["payload"]["parse_refusal"] = "SancionParseError: not an AEAT money shape: '5Q7,00'"
+
+        mutate_encrypted_secure_object_json(
+            profile.repository._engine,
+            row_statement=select(secure_objects_table).where(
+                secure_objects_table.c.namespace == DOCUMENT_NAMESPACE,
+                secure_objects_table.c.object_key == notification_document_object_key(BUCKET_ID, CERT_READ),
+            ),
+            mutate=_legacy,
+        )
+        loaded = service.show(bucket_id=BUCKET_ID, certificado_id=CERT_READ)
+
+    assert loaded.parse_refusal is NotificationParseRefusal.NOT_RECORDED
+    assert "5Q7" not in loaded.model_dump_json()
 
 
 def test_a_zero_byte_size_on_disk_makes_the_load_refuse(tmp_path: Path) -> None:

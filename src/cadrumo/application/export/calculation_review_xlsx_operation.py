@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, Self
@@ -25,6 +25,7 @@ from ...core.operations import (
 )
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.invoices.models import Invoice
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..modelo.export_sink import LocalFileExportReceipt, LocalFileExportSink
@@ -42,7 +43,7 @@ from ..operations.profile_guard import require_access_request_payload, require_o
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..storage.calc_sheets.review_labels import ReviewWorkbookLabels
-from ..storage.calc_sheets.review_workbook import build_review_workbook
+from ..storage.calc_sheets.review_workbook import build_review_workbook, review_invoice_name
 from ..storage.calc_sheets.workbook_export import SheetWorkbookMaterializer
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .review_snapshot import CalculationReviewSelection, ReviewSnapshot, ReviewStatus
@@ -95,11 +96,16 @@ class CalculationReviewXlsxExecutionResult(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class CalculationReviewXlsxPorts:
-    """Local custody and materializer bound to one profile and authority operation."""
+    """Local custody and materializer bound to one profile and authority operation.
+
+    ``load_invoices`` reads the profile's invoice catalogue by id, so the review
+    names each linked invoice by its number and counterparty.
+    """
 
     profile_id: UUID
     operation: PinnedAuthorityOperation
     load_snapshot: Callable[[CalculationRevisionId, Hex64Str | None], ReviewSnapshot]
+    load_invoices: Callable[[], Mapping[str, Invoice]]
     materialize: SheetWorkbookMaterializer
 
 
@@ -148,11 +154,14 @@ class CalculationReviewXlsxExecutor:
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         lifecycle = snapshot.calculation_lifecycle
+        linked = {row.invoice_id for row in snapshot.ledger_rows if row.invoice_id is not None}
+        invoices: Mapping[str, Invoice] = await asyncio.to_thread(ports.load_invoices) if linked else {}
         plan = build_review_workbook(
             snapshot,
             publication_id=uuid4(),
             exported_at=now(),
             label=ReviewWorkbookLabels(payload.report_language),
+            invoice_names={key: review_invoice_name(invoices[key]) for key in linked if key in invoices},
         )
         data = await asyncio.to_thread(ports.materialize, plan)
 

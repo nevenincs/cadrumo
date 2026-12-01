@@ -111,9 +111,10 @@ def mask_tax_id(value: str) -> str:
     masked entirely.
     """
     token = normalise_nif_iva(value)
-    if len(token) <= 4:
+    shown = token[-4:]
+    if shown == token:
         return TAX_ID_MASK
-    return f"{TAX_ID_MASK}{token[-4:]}"
+    return f"{TAX_ID_MASK}{shown}"
 
 
 def validate_spanish_tax_id(value: str, tax_id_format: SpanishTaxIdFormat) -> str:

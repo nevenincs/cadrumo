@@ -536,3 +536,22 @@ number = "iva.modificacion-recargo"
 [[revisions.2022.completeness_manifest.casillas]]
 casilla_id = "iva.modificacion-recargo.operador"
 number = "iva.modificacion-recargo.operador"
+# The rate rows' Tipo % boxes join the calculation closure once each states its
+# row's rate parameter.
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "02"
+number = "02"
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "05"
+number = "05"
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "08"
+number = "08"
+
+# The 5 per cent electricity carriers rows [01] and [03] add.
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "iva.repercutido.reducido.transitorio-electricidad"
+number = "iva.repercutido.reducido.transitorio-electricidad"
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "iva.repercutido.reducido.transitorio-electricidad.base"
+number = "iva.repercutido.reducido.transitorio-electricidad.base"

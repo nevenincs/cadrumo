@@ -11,18 +11,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Separator } from "@/components/ui/separator";
-import { nameable } from "../shell/profiles";
 import type { SignInController } from "../shell/signIn";
 import { useStrings } from "../shell/strings";
 import { accountLabel, GATES } from "./accountWords";
@@ -71,7 +65,6 @@ export function SignInDialog({
   const [unchosen, setUnchosen] = useState(false);
   const errorId = useId();
   const choiceErrorId = useId();
-  const choiceHintId = useId();
   const status = account.status;
   // With no profile on this computer the dialog is the form that makes
   // one; with some, it is that form when the person asks for it.
@@ -147,9 +140,6 @@ export function SignInDialog({
     (account.refusal?.code.toUpperCase() === "SESSION_NOT_PERSISTED" ||
       recoveryProfile === named);
   const mustChoose = account.mustChoose;
-  // A profile the host would not name as written can be signed in to only
-  // while it is the selected one.
-  const unnameable = choices.some((p) => !p.active && !nameable(p.name));
   // A refusal is shown beside the form and is the explanation of the last
   // try: the lead says only what signing in gives.
   const lead = creating
@@ -291,15 +281,9 @@ export function SignInDialog({
                   className="profile-choice"
                   value={account.target?.name ?? ""}
                   aria-invalid={(unchosen && mustChoose) || undefined}
-                  // What is wrong with the choice, and why one of the
-                  // profiles in it cannot be chosen: both are heard with it.
+                  // What is wrong with the choice is heard with it.
                   aria-describedby={
-                    [
-                      unchosen && mustChoose ? choiceErrorId : null,
-                      unnameable ? choiceHintId : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || undefined
+                    unchosen && mustChoose ? choiceErrorId : undefined
                   }
                   onChange={(event) => {
                     // Not while an answer is pending: it is that profile's.
@@ -314,11 +298,7 @@ export function SignInDialog({
                     </option>
                   )}
                   {choices.map((profile) => (
-                    <option
-                      key={profile.name}
-                      value={profile.name}
-                      disabled={!profile.active && !nameable(profile.name)}
-                    >
+                    <option key={profile.name} value={profile.name}>
                       {profile.name}
                     </option>
                   ))}
@@ -326,14 +306,6 @@ export function SignInDialog({
                 <FieldError id={choiceErrorId}>
                   {unchosen && mustChoose && t("desktop.signin.choose_profile")}
                 </FieldError>
-                {unnameable && (
-                  <FieldDescription
-                    id={choiceHintId}
-                    className="profile-unnameable"
-                  >
-                    {t("desktop.signin.unnameable")}
-                  </FieldDescription>
-                )}
               </Field>
             )}
             <Field data-invalid={rejected}>

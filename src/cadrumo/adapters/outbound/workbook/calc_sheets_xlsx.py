@@ -63,6 +63,7 @@ from ....application.storage.calc_sheets.records import (
     TabName,
     column_index_to_letters,
 )
+from ....application.storage.calc_sheets.spreadsheet_text import is_formula_like
 from ....application.storage.calc_sheets.theme import (
     FORM_SHOW_GRIDLINES,
     ROLE_STYLES,
@@ -264,6 +265,10 @@ def _write_cells(
                 cell.value = value
                 if isinstance(value, str):
                     cell.data_type = "s"
+                    # Literal text stays text when the workbook is reopened,
+                    # edited or saved onward as CSV by a spreadsheet program.
+                    if is_formula_like(value):
+                        cell.quotePrefix = True
             written[address.tab].append(cell)
     for block in formula_cell_blocks(plan.formula_cells):
         for address, value in block.addressed_values():

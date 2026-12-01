@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -76,6 +76,7 @@ from cadrumo.core.operations import (
     OperationLifecycle,
     OperationTerminalCondition,
 )
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.log_records import delivered_records
 from cadrumo_client.contracts import deadline_budget
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -103,6 +104,7 @@ from cadrumo_client.transport.frontend_client_contracts import (
     CustodyRecoveringError,
     FrontendRefusedError,
 )
+from cadrumo_runtime.host import session_hold_operations
 from cadrumo_runtime.host.session_hold_operations import (
     RELAY_ACTION_KEYS,
     OperationRelay,
@@ -685,17 +687,7 @@ def test_a_refusal_with_no_declared_detail_relays_its_recorded_error_detail_and_
     operation_id = _submit(relay, GOOGLE_STATUS_OPERATION_DEFINITION_ID, _PROFILE_PAYLOAD)
     operation = runtime.operations[operation_id]
     operation.refuse(AccessDenialCode.OPERATION_DENIED.value, _declined_google_sign_in())
-    error_detail = build_operation_error_detail(
-        ModeloDomiciliationPastCutoffError(
-            translated_message="errors.refused.refused_modelo_domiciliation_past_cutoff",
-            context={
-                "payment_cutoff_on": "2026-04-15",
-                "payment_cutoff_legal_refs": "Orden HAC/3625/2003, art. 3",
-                "export_on": "2026-04-16",
-            },
-        )
-    )
-    assert error_detail is not None and error_detail.refusal_words is not None
+    error_detail = _error_detail()
     operation.error_detail = error_detail
 
     read = relay.handle("operation_result", {"operation_id": operation_id})
@@ -703,6 +695,198 @@ def test_a_refusal_with_no_declared_detail_relays_its_recorded_error_detail_and_
     document = cast(dict[str, object], read["document"])
     assert document["result_schema"] == operation_error_detail_schema().model_dump(mode="json")
     assert document["projection"] == error_detail.model_dump(mode="json")
+
+
+def _refused_detail_read(runtime: _Runtime, monkeypatch: pytest.MonkeyPatch, branch: str) -> str:
+    """A refused status operation whose detail read fails at ``branch``; returns its id."""
+    relay = _relay(runtime)
+    operation_id = _submit(relay, GOOGLE_STATUS_OPERATION_DEFINITION_ID, _PROFILE_PAYLOAD)
+    if branch == "no_result":
+        return operation_id
+    runtime.operations[operation_id].refuse(AccessDenialCode.OPERATION_DENIED.value, _declined_google_sign_in())
+    if branch == "projection_refused":
+        return operation_id
+    original = runtime.read_result_document
+
+    def failing(
+        result: OperationResultProjectionRequestV1, *, timeout: float = 60, deadline: float | None = None
+    ) -> dict[str, JsonValue]:
+        if branch == "runtime_refused":
+            raise FrontendRefusedError(AccessDenialCode.OPERATION_DENIED.value)
+        if branch == "transport_refused":
+            raise RefusalError(RefusalCode.TIMEOUT, check="private-profile-value")
+        if branch == "invalid_document":
+            TypeAdapter(int).validate_python("private-profile-value")
+        runtime.operations[operation_id].error_detail = build_operation_error_detail(
+            FrontendRefusedError(AccessDenialCode.OPERATION_DENIED.value)
+        )
+        document = original(result, timeout=timeout, deadline=deadline)
+        return {**document, "definition_contract_digest": "0" * 64}
+
+    monkeypatch.setattr(runtime, "read_result_document", failing)
+    return operation_id
+
+
+@pytest.mark.parametrize(
+    ("branch", "relayed", "read_code"),
+    [
+        ("no_result", "no_result", "no_result"),
+        ("projection_refused", "no_result", "result_projection_unavailable"),
+        ("runtime_refused", AccessDenialCode.OPERATION_DENIED.value, AccessDenialCode.OPERATION_DENIED.value),
+        ("transport_refused", "unavailable", RefusalCode.TIMEOUT.value),
+        ("invalid_document", "unavailable", "invalid_projection"),
+        ("identity_mismatch", "unavailable", "unavailable"),
+    ],
+)
+def test_a_result_the_window_cannot_read_is_logged_once_with_its_operation_and_cause(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, branch: str, relayed: str, read_code: str
+) -> None:
+    """Every way a settled operation's result or refusal detail goes unread names why, once, and nothing it held."""
+    runtime = _Runtime()
+    operation_id = _refused_detail_read(runtime, monkeypatch, branch)
+
+    with caplog.at_level(logging.WARNING), pytest.raises(RelayRefusedError) as refused:
+        _relay(runtime).handle("operation_result", {"operation_id": operation_id})
+
+    assert refused.value.code == relayed
+    records = delivered_records(caplog)
+    (record,) = [record for record in records if record.message == "session_hold_result_unread"]
+    assert record.levelno == logging.WARNING
+    assert record.__dict__["operation_id"] == operation_id
+    assert record.__dict__["definition_id"] == GOOGLE_STATUS_OPERATION_DEFINITION_ID
+    assert record.__dict__["cause"] == branch
+    assert record.__dict__["read_code"] == read_code
+    terminal = branch != "no_result"
+    assert record.__dict__["terminal_condition"] == ("refused" if terminal else "none")
+    assert record.__dict__["refusal_code"] == (AccessDenialCode.OPERATION_DENIED.value if terminal else "none")
+    assert not [record for record in records if record.message == "session_hold_operation_refused"]
+    assert "private-profile-value" not in str([record.__dict__ for record in records])
+
+
+def _error_detail() -> OperationErrorDetailV1:
+    """A worded refusal detail: a direct debit past its cutoff in the newest supported year."""
+    cutoff = date(filing_year_envelope().horizon, 4, 15)
+    detail = build_operation_error_detail(
+        ModeloDomiciliationPastCutoffError(
+            translated_message="errors.refused.refused_modelo_domiciliation_past_cutoff",
+            context={
+                "payment_cutoff_on": cutoff.isoformat(),
+                "payment_cutoff_legal_refs": "Orden HAC/3625/2003, art. 3",
+                "export_on": (cutoff + timedelta(days=1)).isoformat(),
+            },
+        )
+    )
+    assert detail is not None and detail.refusal_words is not None
+    return detail
+
+
+@pytest.mark.parametrize(
+    "late_code",
+    ["operation_not_terminal", "stale_operation_revision"],
+)
+def test_a_detail_released_after_the_operation_settled_is_waited_for_and_relayed(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, late_code: str
+) -> None:
+    """The window is given the served detail even when the worker releases it after the refusal is observed."""
+    runtime = _Runtime()
+    relay = _relay(runtime)
+    operation_id = _submit(relay, GOOGLE_STATUS_OPERATION_DEFINITION_ID, _PROFILE_PAYLOAD)
+    operation = runtime.operations[operation_id]
+    operation.refuse(AccessDenialCode.OPERATION_DENIED.value, _declined_google_sign_in())
+    detail = _error_detail()
+    original = runtime.read_result_document
+    reads: list[int] = []
+    pauses: list[float] = []
+
+    def late(
+        result: OperationResultProjectionRequestV1, *, timeout: float = 60, deadline: float | None = None
+    ) -> dict[str, JsonValue]:
+        reads.append(result.terminal_revision)
+        if len(reads) < 3:
+            return {"outcome": "refused", "code": late_code, "requested_version": 1}
+        operation.error_detail = detail
+        return original(result, timeout=timeout, deadline=deadline)
+
+    monkeypatch.setattr(runtime, "read_result_document", late)
+    monkeypatch.setattr(session_hold_operations, "sleep", pauses.append)
+
+    with caplog.at_level(logging.DEBUG):
+        read = relay.handle("operation_result", {"operation_id": operation_id})
+
+    assert cast(dict[str, object], read["document"])["projection"] == detail.model_dump(mode="json")
+    assert len(reads) == 3
+    assert pauses == [0.1, 0.2]
+    assert not [record for record in delivered_records(caplog) if record.message == "session_hold_result_unread"]
+
+
+def test_a_detail_that_never_arrives_is_given_up_once_its_patience_is_spent(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Reading again is bounded: the window is told the reason could not be read, and why is logged once."""
+    runtime = _Runtime()
+    relay = _relay(runtime)
+    operation_id = _submit(relay, GOOGLE_STATUS_OPERATION_DEFINITION_ID, _PROFILE_PAYLOAD)
+    runtime.operations[operation_id].refuse(AccessDenialCode.OPERATION_DENIED.value, _declined_google_sign_in())
+
+    def pending(
+        result: OperationResultProjectionRequestV1, *, timeout: float = 60, deadline: float | None = None
+    ) -> dict[str, JsonValue]:
+        return {"outcome": "refused", "code": "operation_not_terminal", "requested_version": 1}
+
+    monkeypatch.setattr(runtime, "read_result_document", pending)
+    now = [100.0]
+    pauses: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        pauses.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(session_hold_operations, "monotonic", lambda: now[0])
+    monkeypatch.setattr(session_hold_operations, "sleep", sleep)
+
+    with caplog.at_level(logging.WARNING), pytest.raises(RelayRefusedError) as refused:
+        relay.handle("operation_result", {"operation_id": operation_id})
+
+    assert refused.value.code == "no_result"
+    assert sum(pauses) == pytest.approx(5.0)
+    assert max(pauses) == 0.8
+    (record,) = [record for record in delivered_records(caplog) if record.message == "session_hold_result_unread"]
+    assert record.__dict__["read_code"] == "operation_not_terminal"
+    assert record.__dict__["attempts"] == len(pauses) + 1
+
+
+def test_a_detail_the_operation_never_recorded_is_final_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most definitions record no detail: their refusal is shown without waiting."""
+    runtime = _Runtime()
+    relay = _relay(runtime)
+    operation_id = _submit(relay, GOOGLE_STATUS_OPERATION_DEFINITION_ID, _PROFILE_PAYLOAD)
+    runtime.operations[operation_id].refuse(AccessDenialCode.OPERATION_DENIED.value, _declined_google_sign_in())
+    pauses: list[float] = []
+    monkeypatch.setattr(session_hold_operations, "sleep", pauses.append)
+
+    with pytest.raises(RelayRefusedError, match="no_result"):
+        relay.handle("operation_result", {"operation_id": operation_id})
+    assert pauses == []
+
+
+def test_a_settled_result_that_is_refused_is_not_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a stopped operation's detail is waited for; a refused result read is final at once."""
+    runtime = _Runtime()
+    relay = _relay(runtime)
+    operation_id = _submit(relay, GOOGLE_LOGIN_OPERATION_DEFINITION_ID, _PROFILE_PAYLOAD)
+    runtime.operations[operation_id].refuse(GOOGLE_CONFIGURATION_REFUSAL_CODE, _declined_google_sign_in())
+    reads: list[int] = []
+
+    def refused(
+        result: OperationResultProjectionRequestV1, *, timeout: float = 60, deadline: float | None = None
+    ) -> dict[str, JsonValue]:
+        reads.append(result.terminal_revision)
+        return {"outcome": "refused", "code": "result_projection_unavailable", "requested_version": 1}
+
+    monkeypatch.setattr(runtime, "read_result_document", refused)
+    with pytest.raises(RelayRefusedError, match="no_result"):
+        relay.handle("operation_result", {"operation_id": operation_id})
+    assert len(reads) == 1
 
 
 def test_relay_uses_one_runtime_budget_across_slow_submit_and_start(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 from functools import partial
 
+from ....core.i18n.render import output_language
 from ....core.period import Period
 from ....domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from ....domain.calculations.registry.schema_references import LegalReference, SourceReference
@@ -105,6 +106,7 @@ def _project_human_workbook[M: (SheetExportMetadata, SheetReviewMetadata, SheetT
     """Shared presentation assembly; callers own production or preview admission."""
     if plan.human_presentation:
         raise CalcSheetsEngineError("human workbook is already projected")
+    language = output_language()
     casillas = {c.id: c for c in revision.casillas}
     excluded = workbook_transport_controls(revision)
     if any(row.casilla_id in excluded for row in (*plan.evidence.contributor_rows, *plan.evidence.manual_entries)):
@@ -114,24 +116,24 @@ def _project_human_workbook[M: (SheetExportMetadata, SheetReviewMetadata, SheetT
         for layout in revision.form_layouts
         for placement in layout.placements
     }
-    labels = human_labels(revision, modelo_id, frame, plan)
+    labels = human_labels(revision, modelo_id, frame, plan, language)
 
     label = partial(require_label, labels)
-    legal_text = partial(legal_reference_text, legal_catalogue)
+    legal_text = partial(legal_reference_text, legal_catalogue, language)
     source_text = partial(source_reference_text, source_catalogue)
 
     rows = human_rows(plan, casillas, excluded)
-    values = project_existing_cells(plan, revision, rows, excluded, printed_boxes, label)
+    values = project_existing_cells(plan, revision, rows, excluded, printed_boxes, label, language)
 
     def emit(tab: TabName, row: int, items: tuple[str | Decimal | bool | None, ...]) -> None:
         for column, value in enumerate(items, 1):
             values.append(SheetValueCell(address=SheetCellAddress.at(tab, row, column), value=value, role="label"))
 
-    render_guide(plan, modelo_id, frame, emit)
-    render_provenance(revision, casillas, excluded, labels, emit, legal_text, source_text)
-    evidence_formats = render_evidence(plan, casillas, emit, legal_text, source_text)
+    render_guide(plan, modelo_id, frame, emit, language)
+    render_provenance(revision, casillas, excluded, labels, emit, legal_text, source_text, language)
+    evidence_formats = render_evidence(plan, casillas, emit, legal_text, source_text, language)
 
-    constraints = human_constraints(plan.cell_constraints, casillas, excluded, legal_text)
+    constraints = human_constraints(plan.cell_constraints, casillas, excluded, legal_text, language)
     row_sets = human_row_sets(plan.row_sets, label)
     validate_human_text(plan, revision, values, identity_digest)
-    return assemble_human_layout(plan, rows, values, constraints, row_sets, evidence_formats)
+    return assemble_human_layout(plan, rows, values, constraints, row_sets, evidence_formats, language)

@@ -506,9 +506,12 @@ def record_control_dispatch_elapsed(
     waits: ControlDispatchWaits | None = None,
     primary_error: BaseException | None = None,
 ) -> None:
-    """Warn when a dispatch's own work exceeds its budget; report peer and drain waits apart.
+    """Log a dispatch that ran past its budget; report peer and drain waits apart.
 
-    Only bounded request/handler labels and durations are logged, never frame contents.
+    Timing alone is not a fault: a dispatch that completed is DEBUG however long
+    it took. Only one whose own work ran past the budget and then raised is a
+    WARNING, with the error that ended it. Only bounded request/handler labels
+    and durations are logged, never frame contents.
     """
     elapsed = max(0.0, time.monotonic() - handler_started)
     peer_wait = waits.seconds("peer") if waits is not None else 0.0
@@ -521,9 +524,10 @@ def record_control_dispatch_elapsed(
     )
     if elapsed < budget:
         return
-    # A dispatch that only waited on its peer or a drain is not slow work of its own,
-    # but the wait stays visible below the warning level.
+    # A dispatch that only waited on its peer or a drain is not slow work of its own;
+    # the wait stays visible at DEBUG.
     slow = own_work >= budget
+    fault = slow and outcome != "completed"
     try:
         diagnostic_event(
             log,
@@ -537,7 +541,7 @@ def record_control_dispatch_elapsed(
                 "budget_seconds": budget,
                 "outcome": outcome,
             },
-            level=logging.WARNING if slow else logging.INFO,
+            level=logging.WARNING if fault else logging.DEBUG,
             primary_error=primary_error,
         )
     except BaseException:

@@ -144,6 +144,11 @@ test("rejections are told apart by what reached the runtime", async () => {
     kind: "not_sent",
     code: "refused",
   });
+  // A request the runtime refused as one its contract does not accept keeps
+  // that reason, so the window can say the fault is its own.
+  expect(
+    await after(Object.assign(rejection("refused"), { reason: "invalid" })),
+  ).toEqual({ kind: "not_sent", code: "refused", reason: "invalid" });
   // Anything the host did not answer never reached it.
   expect(await after(new Error("network"))).toEqual({
     kind: "not_sent",

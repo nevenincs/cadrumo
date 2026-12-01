@@ -263,9 +263,11 @@ test("saved workspace choices are respected and malformed settings fall back", a
     layout: { page: "docs", tuiShown: true, agentShown: false },
   });
   await open(page);
-  // The saved choices are kept, the TUI's visibility among them.
+  // The saved choices are kept; a workspace saved open is not one of them:
+  // a launch never opens the TUI's workspace by itself.
   await expect(page.locator(".pane-agent")).toBeHidden();
-  await expect(page.locator(".pane-tui")).toBeVisible();
+  await expect(page.locator(".docs-frame")).toBeVisible();
+  await expect(page.locator(".pane-tui")).toBeHidden();
   await page.goto("about:blank");
   await page.addInitScript(() =>
     localStorage.setItem(

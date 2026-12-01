@@ -25,6 +25,7 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
+from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ....domain.modelos.ledger_filing_snapshot import LedgerFilingSnapshot
 from ....domain.modelos.work_unit import derive_work_unit_id
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -216,7 +217,10 @@ def test_stale_filed_revisions_flags_only_drifted_finalized_revisions(*, operati
     # Unchanged ledger -> nothing flagged.
     assert (
         stale_filed_revisions(
-            revisions=revisions, catalogue=cat, register_reader=lambda revision: revision.activity_asset_consumption
+            revisions=revisions,
+            catalogue=cat,
+            register_reader=lambda revision: revision.activity_asset_consumption,
+            invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
         )
         == ()
     )
@@ -224,7 +228,10 @@ def test_stale_filed_revisions_flags_only_drifted_finalized_revisions(*, operati
     edited = _tx("row-a", category_id="software")
     drifted = TransactionCatalogue.from_transactions((edited,))
     flagged = stale_filed_revisions(
-        revisions=revisions, catalogue=drifted, register_reader=lambda revision: revision.activity_asset_consumption
+        revisions=revisions,
+        catalogue=drifted,
+        register_reader=lambda revision: revision.activity_asset_consumption,
+        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
     )
     assert len(flagged) == 1
     assert flagged[0][0].calculation_revision_id == rev.calculation_revision_id

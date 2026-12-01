@@ -1270,6 +1270,43 @@ desktop:
       nothing_found: Nothing found.
       nothing_new: Nothing new.
       notifications:
+        document:
+          base_sancion: Penalty base
+          busy: An update from AEAT is in progress. Wait for it to finish.
+          capture: Get the document from AEAT
+          capture_failed: The document could not be brought.
+          capture_unknown: It is not known whether the document arrived. What Cadrumo
+            holds now is shown below.
+          capturing: Getting the document…
+          clave_liquidacion: Assessment key
+          close: Hide the document
+          diferencia: Difference
+          fetched_on: Brought on {date}
+          importe_a_ingresar: Amount to pay
+          kind: Type
+          kind_liquidacion: Assessment (liquidación)
+          kind_sancion: Penalty (sanción)
+          loading: Reading the stored document…
+          not_captured: Cadrumo does not have this notification's document yet.
+          open: View the document
+          porcentaje_minimo: Minimum percentage
+          reduccion_conformidad: Reduction for agreement
+          reduccion_pronto_pago: Reduction for prompt payment
+          referencia: Reference
+          refusal:
+            document_unreadable: The PDF cannot be opened or has no text to read.
+            figures_ambiguous: One label appears with different figures.
+            figures_inconsistent: The printed figures do not add up.
+            figures_malformed: A printed figure is not shaped like an amount or a
+              percentage.
+            figures_missing: One of the figures needed is not printed in the document.
+            not_recorded: The reason was not kept when the document was brought in.
+            reduction_rules_unavailable: The sanction reductions for this date could
+              not be looked up.
+          sancion_resultante: Resulting penalty
+          title: Notification document
+          unavailable: The stored document could not be read. Try again.
+          unparsed: Cadrumo keeps the document but could not read its figures.
         empty: No notifications.
         group:
           read: Read ({count})
@@ -2982,8 +3019,10 @@ desktop:
       copy_selection: Copy as TSV
       count_unknown: The number of movements couldn't be read.
       counting: Counting…
-      description: A local file for you or your tax adviser. Nothing is sent to the
-        AEAT.
+      description: 'A file for you or your tax adviser with the period''s movements,
+        in the ledger''s columns and words: the invoice by its number and the counterparty''s
+        NIF where the invoice states it, with no internal identifiers. Nothing is
+        sent to the AEAT.'
       done: The file is written
       done_note: 'Movements written to {name}: {count}.'
       file: Save as
@@ -5550,8 +5589,6 @@ desktop:
         can't start until this one is settled.
       unknown_start: We could not confirm whether the sync started. Do not start another
         sync; contact support.
-      unsupported: This sign-in needs an interaction available in the terminal. Cancel
-        this attempt and use Censo sync in the terminal.
     close_dialog: Close
     compact: Compact view
     complete: Finish profile setup
@@ -5983,8 +6020,6 @@ desktop:
     submit: Sign in
     submitting: Signing in…
     title: Sign in to Cadrumo
-    unnameable: Open the workspace to sign in to this profile.
-    unsupported: Sign in from the workspace on this system.
   split:
     resize: Resize documentation and workspace
     side_by_side: Put documentation and workspace side by side
@@ -8709,6 +8744,10 @@ tui:
         review_counts: 'Review: pending {pending}, reviewed {reviewed}, skipped {skipped}'
         stale_filing: 'Modelo {modelo} {period} {year} was filed on entries that changed
           since: {changed} changed, {removed} removed'
+        stale_filing_invoices: 'Modelo {modelo} {period} {year} was filed on invoices,
+          or movements paying them, that changed since: {changes} invoices'
+        stale_filing_invoices_unavailable: Modelo {modelo} {period} {year} could not
+          be compared with its invoices
         stale_filing_register: 'Modelo {modelo} {period} {year} was filed on an asset
           register that changed since: {changes} changes'
         stale_filing_register_unavailable: Modelo {modelo} {period} {year} could not
@@ -11127,7 +11166,9 @@ workspace:
           detail: Every box with its formula, as a spreadsheet file.
         package:
           action: Prepare package
-          detail: Encrypted for one person, who can send comments back.
+          detail: 'An unencrypted ZIP: a summary to read, the official file and the
+            data Cadrumo checks it with. It carries your tax ID and figures; share
+            it only over a channel you trust.'
           title: Package for your accountant
       export_again: Export again
       export_again_warning: Exporting again makes a new file; only do it for a correction.
@@ -11602,6 +11643,10 @@ workspace:
       failed: It could not be done. Try again.
       not_done: It was not done; nothing changed.
       refused: Not done. Nothing changed.
+      refused_unread: Not done, and nothing changed, but Cadrumo could not read the
+        reason.
+      request_not_accepted: 'Not done, and nothing changed: Cadrumo did not accept
+        what this window asked for. This is a fault in the app, not in your data.'
     page:
       answers: Answers the calculation uses
       calculation_details: Calculation details, not printed on the form

@@ -2298,6 +2298,28 @@ entries = [
   { key = "supersedes_tier_default", value = true },
 ]
 
+# RDL 11/2022 art. 18 applies 5 % to electricity supplies from 2022-07-01; the
+# foodstuff track below takes the same rate from 2023-01-01.
+[[fact.variants]]
+variant_id = "iva-rate.es.reduced.2022-07-01.coexisting-5"
+selectors = [
+  { name = "member_state", value = "es" },
+  { name = "kind", value = "reduced" },
+  { name = "rate_role", value = "coexisting-5" },
+]
+date_axis = "devengo_date"
+valid_from = 2022-07-01
+valid_to = 2022-12-31
+legal_refs = ["real-decreto-ley-11-2022:art-18"]
+review_status = "agent_reviewed"
+ownership = "authored"
+[fact.variants.payload]
+kind = "mapping"
+entries = [
+  { key = "pct", value_type = "decimal", value = "5" },
+  { key = "supersedes_tier_default", value = true },
+]
+
 [[fact.variants]]
 variant_id = "iva-rate.es.reduced.2023-01-01.coexisting-5"
 selectors = [

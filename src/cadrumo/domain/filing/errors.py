@@ -121,6 +121,9 @@ class FilingExportValueOverflowError(FilingExportValidationError):
     kept off the context so only a boundary that chooses to show it does.
     """
 
+    #: ``rendered`` repeats the filer's own text, so a record kept for another process never carries it.
+    process_local_context_keys: ClassVar[frozenset[str]] = frozenset({"rendered"})
+
     def __init__(
         self,
         *,
@@ -214,10 +217,14 @@ class FilingExportUnrepresentableCharacterError(FilingExportValidationError):
 
     The export refuses instead of dropping or replacing the character, and names
     the slot: its field, its one-based positions and width, the character, and
-    once the record is known the design's record type. ``rendered`` is the text
+    once the record is known the design's record type. ``producer_key`` is the
+    filer fact the slot is read from, where the design names one. ``rendered`` is the text
     as the record's rule wrote it; it is kept off the context so only a boundary
     that chooses to show it does.
     """
+
+    #: ``rendered`` repeats the filer's own text, so a record kept for another process never carries it.
+    process_local_context_keys: ClassVar[frozenset[str]] = frozenset({"rendered"})
 
     def __init__(
         self,
@@ -228,9 +235,11 @@ class FilingExportUnrepresentableCharacterError(FilingExportValidationError):
         character: str,
         rendered: str,
         record_type: str | None = None,
+        producer_key: str | None = None,
         precondition_verdict: object | None = None,
     ) -> None:
         """Construct the refusal for one slot, optionally already placed in its record."""
+        self.producer_key: str | None = producer_key
         self.field_id: str = field_id
         self.first_position: int | None = first_position
         self.field_length: int | None = field_length
@@ -252,6 +261,7 @@ class FilingExportUnrepresentableCharacterError(FilingExportValidationError):
             character=self.character,
             rendered=self.rendered,
             record_type=record_type,
+            producer_key=self.producer_key,
             precondition_verdict=self.terminal_precondition_verdict,
         )
 

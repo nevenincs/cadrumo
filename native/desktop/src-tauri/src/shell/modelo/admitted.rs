@@ -1,8 +1,9 @@
 //! The Modelo definitions the window may name: closed and owned by the host.
 //! These are the `modelo.*` operations reached by `aeat app modelo`, which
 //! reaches the whole shipped family, and by the TUI workbench, so the
-//! desktop's surface stays at parity with both. Any other definition is
-//! refused before it reaches the relay.
+//! desktop's surface stays at parity with both, and the few beside the family
+//! the declaration's filing view submits. Any other definition is refused
+//! before it reaches the relay.
 //!
 //! Each one carries what the host needs to submit it without restating its
 //! request: where its subject comes from, and whether its request names the
@@ -76,7 +77,12 @@ const SESSION: bool = false;
 /// operand, never in a plain payload.
 pub(super) const FINANCIAL: [&str; 2] = ["modelo.edit.apply", "modelo.edit.preflight"];
 
+/// The definitions outside the `modelo.*` family the window submits: the
+/// spreadsheet for review, which the export offers beside its own copies.
+const BESIDE_FAMILY: [&str; 1] = ["export.calculation-review-xlsx"];
+
 const ADMITTED: &[(&str, Kind, Subject, bool)] = &[
+    ("export.calculation-review-xlsx", Write, Profile, NAMED),
     ("modelo.036.query", Read, Profile, NAMED),
     ("modelo.036.read", Read, Profile, NAMED),
     ("modelo.036.record", Write, Profile, NAMED),
@@ -254,7 +260,11 @@ pub(super) mod tests {
         sorted.sort_unstable();
         sorted.dedup();
         assert_eq!(admitted, sorted, "the list is sorted and has no repeat");
-        assert!(admitted.iter().all(|id| id.starts_with("modelo.")));
+        assert!(
+            admitted
+                .iter()
+                .all(|id| id.starts_with("modelo.") || BESIDE_FAMILY.contains(id))
+        );
         let missing: Vec<_> = admitted
             .iter()
             .filter(|id| !shipped.contains_key(**id))
@@ -304,6 +314,8 @@ pub(super) mod tests {
         assert!(!admitted("modelo.work.form").unwrap().mutation());
         assert!(admitted("modelo.edit.apply").unwrap().financial());
         assert!(!admitted("modelo.work.form").unwrap().financial());
+        let review = admitted("export.calculation-review-xlsx").unwrap();
+        assert_eq!((review.kind, review.subject), (Write, Profile));
         for refused in [
             "",
             "modelo",
@@ -311,6 +323,7 @@ pub(super) mod tests {
             "ledger.list",
             "modelo.work.submit",
             "auth.local-read",
+            "export.calculation-review-csv",
         ] {
             assert!(admitted(refused).is_none(), "{refused:?}");
         }

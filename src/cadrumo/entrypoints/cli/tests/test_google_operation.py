@@ -41,11 +41,14 @@ from ....core.operations import (
     OperationEventKind,
     OperationTerminalCondition,
 )
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operation_composition import compose_operation_dependencies
 from ..modelo_spreadsheet_results import ModeloSpreadsheetPushResult
 from ..operation_modelo_spreadsheet_push import google_operation_error
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
+
+_YEAR = filing_year_envelope().horizon
 
 
 @pytest.mark.parametrize(
@@ -53,6 +56,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
     (
         ("REFUSED_GOOGLE_SHEETS_EXPORT_CAPABILITY_DISABLED", "cli.app.modelo.spreadsheet.push.capability_disabled"),
         ("REFUSED_GOOGLE_SHEETS_EXPORT_ROOT_FOLDER_REQUIRED", "cli.app.modelo.spreadsheet.push.root_folder_required"),
+        (
+            "REFUSED_GOOGLE_SHEETS_EXPORT_SAVED_REVIEW_REQUIRED",
+            "cli.app.modelo.spreadsheet.push.saved_review_required",
+        ),
         (
             "REFUSED_GOOGLE_SHEETS_EXPORT_CLIENT_MISSING",
             "errors.refused.refused_google_client_metadata_unavailable",
@@ -115,7 +122,7 @@ def test_google_sheets_export_definition_declares_one_safe_credential_free_contr
     request = GoogleSheetsExportOperationRequest(
         profile_id=UUID("11111111-1111-4111-8111-111111111111"),
         modelo="130",
-        filing_year=2025,
+        filing_year=_YEAR,
         period="1T",
         prefill_relations=True,
         dry_run=True,
@@ -146,9 +153,9 @@ def test_default_owner_builds_a_real_registry_plan_then_refuses_uncomposed_remot
             payload=GoogleSheetsExportOperationRequest(
                 profile_id=UUID(profile.bucket_id),
                 modelo="130",
-                filing_year=2025,
+                filing_year=_YEAR,
                 period="1T",
-                dry_run=False,
+                dry_run=True,
             ),
         )
         try:
@@ -170,6 +177,37 @@ def test_default_owner_builds_a_real_registry_plan_then_refuses_uncomposed_remot
     )
 
 
+def test_a_write_request_is_refused_before_any_plan_or_effect_and_names_the_saved_review_publish(
+    tmp_path: Path,
+) -> None:
+    """Only the preview runs here, so a write request says why at once instead of failing later."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        services, journal, _ = _services(profile.storage_root)
+        request = OperationRequest(
+            definition_id=GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID,
+            subject_ref=f"profile:{profile.bucket_id}",
+            payload=GoogleSheetsExportOperationRequest(
+                profile_id=UUID(profile.bucket_id),
+                modelo="130",
+                filing_year=_YEAR,
+                period="1T",
+                dry_run=False,
+            ),
+        )
+        try:
+            terminal, replay = asyncio.run(_submit_and_start(services, journal, request))
+        finally:
+            asyncio.run(services.shutdown())
+
+    assert terminal.terminal_condition is OperationTerminalCondition.REFUSED
+    assert terminal.effect is OperationEffect.NONE
+    assert terminal.terminal_receipt is not None
+    assert terminal.terminal_receipt.refusal_ref == "REFUSED_GOOGLE_SHEETS_EXPORT_SAVED_REVIEW_REQUIRED"
+    assert tuple(event.phase_code for event in replay.events if event.kind is OperationEventKind.PHASE) == (
+        GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT,
+    )
+
+
 def test_production_composition_registers_the_application_owned_definition_and_real_transport(tmp_path: Path) -> None:
     """The production registry binds this owner to the single outer composition transport."""
     with isolated_runtime_profile(tmp_path=tmp_path):
@@ -187,8 +225,8 @@ def test_production_composition_registers_the_application_owned_definition_and_r
             asyncio.run(dependencies.shutdown())
 
 
-def test_google_export_owner_and_composition_keep_one_hexagonal_apply_plus_provenance_route() -> None:
-    """The application owner has no adapter dependency; the outer port always calls the provenance service."""
+def test_google_export_owner_and_composition_keep_one_hexagonal_preview_route() -> None:
+    """The application owner has no adapter dependency; the outer port only previews and imports no writer."""
     owner_source = (Path(__file__).parents[3] / "application" / "export" / "google_operation.py").read_text(
         encoding="utf-8"
     )
@@ -205,19 +243,11 @@ def test_google_export_owner_and_composition_keep_one_hexagonal_apply_plus_prove
         for node in ast.walk(composition_tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
     }
-    provenance_handoffs = [
-        node
-        for node in ast.walk(composition_tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "export_modelo_to_sheets"
-    ]
-    assert {"export_modelo_to_sheets", "preview_export_plan"}.issubset(direct_calls)
-    assert any(
-        keyword.arg == "apply_export_plan"
-        and isinstance(keyword.value, ast.Name)
-        and keyword.value.id == "apply_export_plan"
-        for handoff in provenance_handoffs
-        for keyword in handoff.keywords
-    )
+    assert "preview_export_plan" in direct_calls
+    imported = {
+        alias.name for node in ast.walk(composition_tree) if isinstance(node, ast.ImportFrom) for alias in node.names
+    }
+    assert not imported & {"apply_export_plan", "export_modelo_to_sheets", "publish_review_plan"}
     assert build_google_sheets_export_service().__class__.__name__ == "GoogleSheetsExportService"
 
 
@@ -238,7 +268,7 @@ def test_cli_push_uses_bound_profile_and_registered_export_contract(monkeypatch)
         modelo="130",
         revision="r1",
         period="1T",
-        filing_year=2025,
+        filing_year=_YEAR,
         engine_version="test-engine",
         registry_sha="a" * 64,
         dry_run=True,
@@ -278,14 +308,14 @@ def test_cli_push_uses_bound_profile_and_registered_export_contract(monkeypatch)
     )
 
     cli_context = cast(typer.Context, SimpleNamespace())
-    cli_module.modelo_spreadsheet_push(cli_context, "130", "1T", 2025, prefill_relations=True, dry_run=True)
+    cli_module.modelo_spreadsheet_push(cli_context, "130", "1T", _YEAR, prefill_relations=True, dry_run=True)
 
     request = submitted["request"]
     assert submitted["client"] is client
     assert isinstance(request, GoogleSheetsExportOperationRequest)
     assert request.profile_id == profile_id
     assert request.modelo == "130"
-    assert request.period == "1T" and request.filing_year == 2025
+    assert request.period == "1T" and request.filing_year == _YEAR
     assert request.prefill_relations is True and request.dry_run is True
     assert submitted["definition_id"] == GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID
     assert submitted["subject_ref"] == profile_operation_subject(str(profile_id))

@@ -30,9 +30,9 @@ ReferenceText = Callable[[tuple[str, ...]], str]
 
 
 def render_guide[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePreviewMetadata)](
-    plan: SheetExportPlan[M], modelo_id: str, frame: Period | SheetAdministrativeFrame, emit: Emit
+    plan: SheetExportPlan[M], modelo_id: str, frame: Period | SheetAdministrativeFrame, emit: Emit, language: str
 ) -> None:
-    """Render guide cells for a scenario or a preview."""
+    """Render guide cells for a scenario or a preview in the operator's ``language``."""
     period_suffix = f" · {frame.code}" if isinstance(frame, Period) else ""
     preview_guide = isinstance(plan.metadata, SheetTemplatePreviewMetadata)
     emit(
@@ -40,16 +40,22 @@ def render_guide[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePrev
         1,
         (plan.guide.title if preview_guide else f"Modelo {modelo_id} · {frame.filing_year}{period_suffix}",),
     )
-    emit(TabName.GUIDE, 3, ("Documento de trabajo. No acredita la presentación de una declaración.",))
+    emit(TabName.GUIDE, 3, (tr("application.storage.calc_sheets.human.guide.working_document", locale=language),))
     emit(
         TabName.GUIDE,
         4,
         (
-            "Edite los datos en Entradas. Modelo muestra el resultado; Cálculos y Tarifas permiten revisarlo."
+            tr(
+                "application.storage.calc_sheets.human.guide.scenario_inputs",
+                locale=language,
+                inputs_tab=TabName.ENTRADAS.value,
+                calculations_tab=TabName.CALCULOS.value,
+                tariffs_tab=TabName.TARIFFS.value,
+            )
             if isinstance(frame, Period)
             else tr(
                 "application.storage.calc_sheets.form.communication_guide",
-                locale="es",
+                locale=language,
                 inputs_tab=TabName.ENTRADAS.value,
             ),
         ),
@@ -57,7 +63,7 @@ def render_guide[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePrev
     emit(
         TabName.GUIDE,
         5,
-        ("Una celda vacía es un dato pendiente. Complete los datos necesarios antes de utilizar el resultado.",),
+        (tr("application.storage.calc_sheets.human.guide.blank_cell", locale=language),),
     )
     # Preview authors supply the example's assumptions and calculation limits.
     # Keep them in the transport cells, subject to the technical-text guard below.
@@ -82,20 +88,29 @@ def render_provenance(
     emit: Emit,
     legal_text: ReferenceText,
     source_text: ReferenceText,
+    language: str,
 ) -> None:
-    """Render authored legal and source references.
+    """Render authored legal and source references under headings in the operator's ``language``.
 
     Takes ``revision`` as a :class:`ModeloRevision`.
     """
-    emit(TabName.PROVENANCE, 1, ("Concepto", "Normativa", "Fuente oficial"))
+    emit(
+        TabName.PROVENANCE,
+        1,
+        (
+            tr("application.storage.calc_sheets.engine.labels.concept", locale=language),
+            tr("application.storage.calc_sheets.human.headers.legal_basis", locale=language),
+            tr("application.storage.calc_sheets.human.headers.official_source", locale=language),
+        ),
+    )
     refs: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = [
-        (c.label, tuple(c.legal_refs), tuple(c.source_refs))
+        (c.get_label(language), tuple(c.legal_refs), tuple(c.source_refs))
         for c in casillas.values()
         if c.id not in excluded and not c.internal_only
     ]
     refs.extend(_input_references(revision, labels))
     refs.extend(
-        (casillas[f.target_casilla_id].label, tuple(f.legal_refs), tuple(f.source_refs))
+        (casillas[f.target_casilla_id].get_label(language), tuple(f.legal_refs), tuple(f.source_refs))
         for f in revision.formulas
         if not casillas[f.target_casilla_id].internal_only
     )
@@ -117,26 +132,27 @@ def render_evidence[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplateP
     emit: Emit,
     legal_text: ReferenceText,
     source_text: ReferenceText,
+    language: str,
 ) -> list[SheetNumberFormat]:
-    """Render evidence rows and return their numeric formats."""
+    """Render evidence rows under headings in the operator's ``language`` and return their numeric formats."""
     emit(
         TabName.EVIDENCIA,
         1,
         (
-            "Concepto",
-            "Importe",
-            "Moneda",
-            "Base imponible",
-            "Tipo IVA",
-            "Cuota IVA",
-            "Contraparte",
-            "Cambio a euros",
-            "Importe en euros",
-            "Valor declarado",
-            "Normativa",
-            "Fuente oficial",
-            "Origen del dato",
-            "Explicación",
+            tr("application.storage.calc_sheets.engine.labels.concept", locale=language),
+            tr("application.storage.calc_sheets.human.headers.amount", locale=language),
+            tr("application.storage.calc_sheets.human.headers.currency", locale=language),
+            tr("application.storage.calc_sheets.human.headers.taxable_base", locale=language),
+            tr("application.storage.calc_sheets.human.headers.iva_rate", locale=language),
+            tr("application.storage.calc_sheets.human.headers.iva_amount", locale=language),
+            tr("application.storage.calc_sheets.human.headers.counterparty", locale=language),
+            tr("application.storage.calc_sheets.human.headers.fx_rate", locale=language),
+            tr("application.storage.calc_sheets.human.headers.eur_amount", locale=language),
+            tr("application.storage.calc_sheets.human.headers.declared_value", locale=language),
+            tr("application.storage.calc_sheets.human.headers.legal_basis", locale=language),
+            tr("application.storage.calc_sheets.human.headers.official_source", locale=language),
+            tr("application.storage.calc_sheets.human.headers.data_origin", locale=language),
+            tr("application.storage.calc_sheets.human.headers.explanation", locale=language),
         ),
     )
     evidence_formats: list[SheetNumberFormat] = []
@@ -162,7 +178,7 @@ def render_evidence[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplateP
             TabName.EVIDENCIA,
             index,
             (
-                casillas[row.casilla_id].label,
+                casillas[row.casilla_id].get_label(language),
                 row.amount,
                 row.currency,
                 row.taxable_base,
@@ -174,12 +190,15 @@ def render_evidence[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplateP
                 None,
                 legal_text(row.legal_refs),
                 source_text(row.source_refs),
-                "Movimiento registrado",
+                tr("application.storage.calc_sheets.human.origin.ledger_movement", locale=language),
                 None,
             ),
         )
     for index, row in enumerate(plan.evidence.manual_entries, 2 + len(plan.evidence.contributor_rows)):
-        kind_labels = {"casilla_input": "Dato introducido", "binding_override": "Dato sustituido por el usuario"}
+        kind_labels = {
+            "casilla_input": tr("application.storage.calc_sheets.human.origin.entered_value", locale=language),
+            "binding_override": tr("application.storage.calc_sheets.human.origin.replaced_value", locale=language),
+        }
         if row.kind not in kind_labels:
             raise CalcSheetsEngineError("human evidence requires an authored fact-kind label")
         evidence_format(index, 10, casillas[row.casilla_id].data_type)
@@ -188,7 +207,7 @@ def render_evidence[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplateP
             TabName.EVIDENCIA,
             index,
             (
-                casillas[row.casilla_id].label,
+                casillas[row.casilla_id].get_label(language),
                 None,
                 None,
                 None,

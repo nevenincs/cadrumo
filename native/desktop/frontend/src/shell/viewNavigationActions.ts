@@ -48,7 +48,6 @@ export function useViewActions({
   views,
   messages,
   say,
-  showTui,
   openLink,
   driveUrl,
 }: {
@@ -82,7 +81,6 @@ export function useViewActions({
   views: Host["views"];
   messages: MessagesState;
   say: (text: string) => void;
-  showTui: () => void;
   openLink: (url: string) => void;
   driveUrl: string | null;
 }): Action[] {
@@ -337,9 +335,9 @@ export function useViewActions({
         icon: "mail",
         keywords: t("desktop.palette.keywords.messages"),
         enabled: () => views !== undefined,
-        // The notifications are read in the TUI; the window shows the count.
-        // Why there is no count is said where a tap reaches too, not only
-        // in a tooltip.
+        // The notifications are listed on the AEAT data page; the window
+        // never opens the TUI's workspace for them. Why there is no count is
+        // said where a tap reaches too, not only in a tooltip.
         run: () => {
           if (messages.kind === "failed")
             say(
@@ -360,7 +358,7 @@ export function useViewActions({
                 t("desktop.messages.never"),
               ),
             );
-          showTui();
+          openView("aeat-sync");
         },
       },
       {
@@ -415,7 +413,6 @@ export function useViewActions({
       views,
       messages,
       say,
-      showTui,
       openLink,
       driveUrl,
     ],

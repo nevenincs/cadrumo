@@ -296,6 +296,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
         reason_words_language=language,
         advisory_count=1,
         advisories=(ReviewAdvisoryKind.PARTY_ATTRIBUTION,),
+        unread_fields=("currency", "supplier_name"),
     )
     projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, filters=("blocking_only",), rows=(row,))
     submitted: list[BaseModel] = []
@@ -318,6 +319,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
     assert result.rows[0].reason_words == list(words)
     assert result.rows[0].reason_words_language == language.value
     assert result.rows[0].advisories == [ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
+    assert result.rows[0].unread_fields == ["currency", "supplier_name"]
 
 
 def _review_row_wire(**changes: object) -> dict[str, object]:
@@ -382,3 +384,24 @@ def test_review_row_still_refuses_undeclared_fields() -> None:
     assert [(error["loc"], error["type"]) for error in refused.value.errors()] == [
         (("undeclared_words",), "extra_forbidden")
     ]
+
+
+def test_review_list_text_names_unread_fields_in_words_not_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    from cadrumo.core.i18n.render import tr
+    from cadrumo.entrypoints.cli import ledger_evidence_review_commands as commands
+
+    row = EvidenceReviewRowPayload.model_validate(
+        _review_row_wire(blocking_count=0, reasons=[], reason_words=[], reason_words_language=None)
+        | {"unread_fields": ["supplier_tax_id", "currency"]}
+    )
+    result = EvidenceReviewListResult(bucket_id=str(_PROFILE), rows=[row])
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(commands, "run_ledger_evidence_review_list", lambda *_a, **_k: result)
+    monkeypatch.setattr(commands, "emit_envelope", lambda _ctx, **kwargs: captured.update(kwargs))
+
+    commands.review_list(cast(typer.Context, cast(object, None)))
+
+    line = next(entry for entry in cast(list[str], captured["lines"]) if entry.startswith(_EVIDENCE_REFERENCE))
+    words = ", ".join(tr(f"desktop.ledger.documents.field.{field}") for field in ("supplier_tax_id", "currency"))
+    assert line.endswith(f"\t{words}")
+    assert "supplier_tax_id" not in line

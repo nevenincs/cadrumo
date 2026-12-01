@@ -128,7 +128,7 @@ async def test_a_prompt_request_logs_its_closed_type_and_definition_at_debug(
 
 
 @pytest.mark.asyncio
-async def test_a_request_past_the_slow_bound_is_logged_at_warning(
+async def test_a_completed_request_past_the_slow_bound_stays_at_debug(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setattr(worker_operation_requests, "OPERATION_REQUEST_SLOW_SECONDS", 0.05)
@@ -142,9 +142,44 @@ async def test_a_request_past_the_slow_bound_is_logged_at_warning(
     (started,) = _records(caplog, "profile_worker_operation_request_started")
     (elapsed,) = _records(caplog, "profile_worker_operation_request_elapsed")
     assert started.levelno == logging.DEBUG
-    assert elapsed.levelno == logging.WARNING
+    # Timing, not a fault: a slow completion is never a warning.
+    assert elapsed.levelno == logging.DEBUG
+    assert elapsed.__dict__["outcome"] == "completed"
     assert elapsed.__dict__["elapsed_seconds"] >= 0.1
     assert elapsed.__dict__["budget_seconds"] == 0.05
+
+
+@pytest.mark.asyncio
+async def test_a_request_that_fails_past_the_slow_bound_is_a_warning_with_its_cause(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(worker_operation_requests, "OPERATION_REQUEST_SLOW_SECONDS", 0.05)
+
+    async def handler(*_args: object) -> None:
+        await asyncio.sleep(0.15)
+        raise RuntimeError("synthetic handler failure")
+
+    with caplog.at_level(logging.DEBUG, logger=_LOGGER_NAME), pytest.raises(RuntimeError, match="synthetic handler"):
+        await _serve(monkeypatch, _contract_request(), handler)
+
+    (elapsed,) = _records(caplog, "profile_worker_operation_request_elapsed")
+    assert elapsed.levelno == logging.WARNING
+    assert elapsed.__dict__["outcome"] == "raised"
+
+
+@pytest.mark.asyncio
+async def test_a_prompt_refusal_stays_at_debug(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def handler(*_args: object) -> None:
+        raise AutomationCustodyError(AutomationCustodyCode.CREDENTIAL_REJECTED)
+
+    with caplog.at_level(logging.DEBUG, logger=_LOGGER_NAME), pytest.raises(asyncio.CancelledError):
+        await _serve(monkeypatch, _contract_request(), handler)
+
+    (elapsed,) = _records(caplog, "profile_worker_operation_request_elapsed")
+    assert elapsed.__dict__["outcome"] == "refused"
+    assert elapsed.levelno == logging.DEBUG
 
 
 @pytest.mark.asyncio

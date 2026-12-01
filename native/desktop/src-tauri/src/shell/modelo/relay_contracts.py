@@ -1,8 +1,9 @@
 """Produce the Rust test input that pins the Modelo host to the shipped contracts.
 
 It lists every ``modelo.*`` definition in the shipped operation contract
-manifest with what the host must know to submit it without restating its
-request: whether it may write, whether it pauses for a review, whether it takes
+manifest, and the few beside the family the Modelo window submits, with what
+the host must know to submit it without restating its request: whether it may
+write, whether it pauses for a review, whether it takes
 a transient financial operand, which form its subject takes, whether its
 request names the profile, and which of its request fields name a local file.
 Request fields are read from the registered request models through the eager
@@ -25,6 +26,13 @@ from cadrumo.entrypoints.operation_composition import build_production_operation
 
 _WRITING_EFFECTS = frozenset({"updated", "partial"})
 _FAMILY = "modelo."
+#: Definitions outside the family that the Modelo window submits: the
+#: spreadsheet for review it offers beside the export's copies.
+_BESIDE_FAMILY = frozenset({"export.calculation-review-xlsx"})
+
+
+def _relayed(definition_id: str) -> bool:
+    return definition_id.startswith(_FAMILY) or definition_id in _BESIDE_FAMILY
 
 
 def _names_file(schema: dict[str, object]) -> bool:
@@ -61,12 +69,12 @@ def documents() -> dict[str, object]:
     requests = {
         definition.definition_id: definition.request_type
         for definition in build_production_operation_registry().definitions
-        if definition.definition_id.startswith(_FAMILY)
+        if _relayed(definition.definition_id)
     }
     operations: dict[str, object] = {}
     for entry in manifest.operations:
         contract = entry.contract
-        if not contract.definition_id.startswith(_FAMILY):
+        if not _relayed(contract.definition_id):
             continue
         effects = {effect.value for effect in contract.permitted_effects}
         subject = contract.subject_reference

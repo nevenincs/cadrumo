@@ -40,12 +40,11 @@ function useRailItems(chosen: string, errors = 0, messages?: Messages) {
   });
   const top: RailItem[] = [
     item("search", "search", "desktop.rail.search", "Ctrl+K"),
-    // The window's columns, in their default order.
+    // The agent and documentation columns, in their default order.
     {
       ...item("agent", "agent", "desktop.rail.agent", "Ctrl+Shift+A"),
       divided: true,
     },
-    item("tui", "tui", "desktop.rail.tui", "Ctrl+Shift+T"),
     item("docs", "book", "desktop.rail.docs", "Ctrl+Shift+H"),
     // The profile's views, where the host offers them, lead the shortcuts.
     ...(messages === undefined
@@ -86,9 +85,13 @@ function useRailItems(chosen: string, errors = 0, messages?: Messages) {
       ...item("aeat", "office", "desktop.rail.aeat"),
       divided: messages === undefined,
     },
+    // The TUI's workspace under the last separator, the panel under it.
+    {
+      ...item("tui", "tui", "desktop.rail.tui", "Ctrl+Shift+T"),
+      divided: true,
+    },
     {
       ...item("panel", "console", "desktop.panel.label", "Ctrl+`"),
-      divided: true,
       badge: errors || undefined,
       badgeLabel: errors
         ? t("desktop.logs.errors", { count: errors })
@@ -129,7 +132,7 @@ export const RailStates: Story = {
   render: () => (
     <Specimen
       title="Rail"
-      note="One tab stop; the arrow keys, Home and End move within it. Search, the window's toggles, shortcuts, then one panel toggle. A chosen item carries a bar as well as its surface. The error count stays visible when the panel is collapsed and is said in the button's name."
+      note="One tab stop; the arrow keys, Home and End move within it. Search, the window's toggles, shortcuts, then the TUI's workspace and one panel toggle under the last separator. A chosen item carries a bar as well as its surface. The error count stays visible when the panel is collapsed and is said in the button's name."
       className="items-start gap-8"
     >
       <RailSpecimen nth={1} chosen="tui" />

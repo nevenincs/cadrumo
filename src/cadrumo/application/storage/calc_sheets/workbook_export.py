@@ -37,6 +37,7 @@ from ....domain.calculations.registry.ids import ModeloId, RevisionId
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ...calculations.relation_prefill import resolve_relations_from_local_store
 from .engine import build_export_plan
+from .human_workbook import human_workbook
 from .records import AnySheetExportPlan, OperatorInputs, RelationValues, SheetExportPlan
 
 type WorkbookSnapshotResolver = Callable[[ModeloId, Period], RegistrySnapshot]
@@ -112,7 +113,12 @@ def build_modelo_export_plan(
     prefill_relations: bool,
     plan_builder: WorkbookPlanBuilder = build_export_plan,
 ) -> SheetExportPlan:
-    """Build the workbook plan for ``snapshot``.
+    """Build the person-readable workbook plan for ``snapshot``.
+
+    The engine's plan is projected through :func:`human_workbook` before any
+    transport sees it, so the delivered workbook names every input and source in
+    words and carries no registry digest, engine stamp, internal identifier or
+    machine document property.
 
     Args:
         snapshot: The resolved
@@ -129,16 +135,18 @@ def build_modelo_export_plan(
         every transport materializes.
     """
     if prefill_relations:
-        return plan_builder(
+        plan = plan_builder(
             snapshot,
             operator_inputs=OperatorInputs(),
             relation_resolver=resolve_relations_from_local_store,
         )
-    return plan_builder(
-        snapshot,
-        operator_inputs=OperatorInputs(),
-        relation_values=RelationValues(),
-    )
+    else:
+        plan = plan_builder(
+            snapshot,
+            operator_inputs=OperatorInputs(),
+            relation_values=RelationValues(),
+        )
+    return human_workbook(plan, snapshot)
 
 
 def export_modelo_workbook(

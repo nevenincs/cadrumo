@@ -63,6 +63,7 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
         rows = tuple(json.loads(line) for line in exported.payload.decode("utf-8").splitlines() if line.strip())
     assert len(rows) == 1
     (row,) = rows
-    assert row["amount"] == "48.40"
-    assert row["direction"] == "OUTGOING"
-    assert row["source_jurisdiction"] == "FR"
+    assert row["Importe"] == "48,40"
+    assert row["Sentido"] == "Salida"
+    (reported,) = exported.rows
+    assert reported.source_jurisdiction == "FR"

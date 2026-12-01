@@ -142,13 +142,37 @@ class NotificationDocumentProtocol(Protocol):
         ...
 
 
+class NotificationParseRefusal(StrEnum):
+    """Why a fetched notification document yielded no reading, as a closed code.
+
+    The code names the failing step and never the document's own text, so a
+    record, a result or a log line that carries it repeats nothing the
+    document printed. Words for a person are served per code by the surface.
+    """
+
+    #: The PDF could not be opened or carries no text layer to read.
+    DOCUMENT_UNREADABLE = "document_unreadable"
+    #: A figure the reading requires is not printed where it was looked for.
+    FIGURES_MISSING = "figures_missing"
+    #: A printed figure does not have the shape of an amount or percentage.
+    FIGURES_MALFORMED = "figures_malformed"
+    #: One label is printed with more than one different figure.
+    FIGURES_AMBIGUOUS = "figures_ambiguous"
+    #: The printed figures do not add up to the printed result.
+    FIGURES_INCONSISTENT = "figures_inconsistent"
+    #: The reduction rules for the document's date could not be resolved.
+    REDUCTION_RULES_UNAVAILABLE = "reduction_rules_unavailable"
+    #: A record stored before refusals were coded; its reason was not kept.
+    NOT_RECORDED = "not_recorded"
+
+
 class NotificationDocumentReaderProtocol(Protocol):
     """Read document bytes into a domain reading or an explicit refusal."""
 
     def read(
         self,
         document: NotificationDocumentProtocol,
-    ) -> tuple[SancionLiquidacion | None, str | None]:
+    ) -> tuple[SancionLiquidacion | None, NotificationParseRefusal | None]:
         """Execute this public contract operation."""
         ...
 
@@ -165,6 +189,7 @@ __all__ = [
     "NotificationDocumentFetcher",
     "NotificationDocumentProtocol",
     "NotificationDocumentReaderProtocol",
+    "NotificationParseRefusal",
     "NotificationRowProtocol",
     "NotificationSnapshotQueryProtocol",
     "NotificationSnapshotRepositoryFactory",

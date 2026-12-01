@@ -47,6 +47,11 @@ def _register_cell(row: LedgerAffectedDeclarationRefV1) -> str:
     return "?" if row.register_state is FiledRegisterState.UNAVAILABLE else str(row.register_change_count)
 
 
+def _invoice_cell(row: LedgerAffectedDeclarationRefV1) -> str:
+    """State the invoice comparison beside the register; an unread catalogue is not a zero."""
+    return "?" if row.invoice_state is FiledRegisterState.UNAVAILABLE else str(row.invoice_change_count)
+
+
 class LedgerReconciliationScreen(LedgerConfirmationFlowScreen):
     """Render local-only reconciliation and submit admitted visible links."""
 
@@ -204,7 +209,7 @@ class LedgerReconciliationScreen(LedgerConfirmationFlowScreen):
             table.add_row(
                 str(row.modelo),
                 str(row.period),
-                f"{row.changed_count}/{row.removed_count}/{_register_cell(row)}",
+                f"{row.changed_count}/{row.removed_count}/{_register_cell(row)}/{_invoice_cell(row)}",
                 key=str(row.calculation_revision_id),
             )
 

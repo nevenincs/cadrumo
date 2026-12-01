@@ -60,6 +60,9 @@ _CASILLA_REASON_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         RegistryUnresolvedOutcomeReason.M200_CUOTA_LIQUIDA_MINIMA_UNSTATED.value: (
             "application.modelo.projection_words.casilla_reason.m200_cuota_liquida_minima_unstated"
         ),
+        RegistryUnresolvedOutcomeReason.M303_TIPO_02_CUOTA_TIE.value: (
+            "application.modelo.projection_words.casilla_reason.m303_tipo_02_cuota_tie"
+        ),
     }
 )
 """The sentence of each reason a computed box can be left without a value."""

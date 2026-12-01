@@ -22,8 +22,14 @@ def preflight_transaction(
     business_pct: Decimal | None = None,
     category_id: str | None = SpendingCategory.from_registry("material_oficina").value,
     usage_ratio_id: str | None = None,
+    purchase_invoice_evidence_id: str | None = "held-invoice",
 ) -> Transaction:
-    """Return one classified April 2026 ledger row for the readiness preflight tests."""
+    """Return one classified April 2026 ledger row for the readiness preflight tests.
+
+    Money out holds its purchase invoice unless ``purchase_invoice_evidence_id``
+    is ``None``; without it the aggregation withholds the deductible cuota and
+    readiness names the missing invoice.
+    """
     booked_date = date(2026, 4, 5)
     raw = RawTransaction(
         provider_transaction_id=provider_id,
@@ -61,6 +67,11 @@ def preflight_transaction(
             "irpf_category": None,
             "usage_ratio_id": usage_ratio_id,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
+            "purchase_invoice_evidence_id": (
+                None
+                if purchase_invoice_evidence_id is None or direction is not TransactionDirection.OUTGOING
+                else f"{purchase_invoice_evidence_id}-{provider_id}"
+            ),
             "classified_at": datetime(2026, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
         },

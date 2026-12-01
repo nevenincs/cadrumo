@@ -57,6 +57,8 @@ import type {
   ModeloEditRenewalProjectionV1,
 } from "./modeloEdit";
 import type {
+  CalculationReviewXlsxRequest,
+  CalculationReviewXlsxResult,
   ModeloExportPublicResultV3,
   ModeloExportRequest,
 } from "./modeloExport";
@@ -245,6 +247,7 @@ import type {
 
 /** The definitions the host admits, mirroring its closed list. */
 export const MODELO_DEFINITIONS = [
+  "export.calculation-review-xlsx",
   "modelo.036.query",
   "modelo.036.read",
   "modelo.036.record",
@@ -448,6 +451,10 @@ type ModeloEditContracts = {
 
 /** The `modelo.export` definitions' share of `ModeloContracts`. */
 type ModeloExportContracts = {
+  "export.calculation-review-xlsx": {
+    request: CalculationReviewXlsxRequest;
+    result: CalculationReviewXlsxResult;
+  };
   "modelo.export": {
     request: ModeloExportRequest;
     result: ModeloExportPublicResultV3;

@@ -50,7 +50,8 @@ def test_a_long_admission_hold_is_reported_once_under_the_admitting_code(
         _admit_and_linger(host, 3 * _SLOW)
 
     (event,) = _guard_events(caplog)
-    assert event.levelno == logging.WARNING
+    # Timing, not a fault: a slow hold that completed is DEBUG.
+    assert event.levelno == logging.DEBUG
     assert event.threadName == "MainThread"
     assert event.__dict__["call_name"].startswith(
         f"{session_owner.__name__}:ProfileWorkerSessionOwner.admission_guard < {__name__}:_admit_and_linger"

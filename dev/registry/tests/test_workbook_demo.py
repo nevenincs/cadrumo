@@ -923,9 +923,10 @@ def _assert_145_spanish_caption_and_guide(snapshot) -> None:
     assert tr("application.storage.calc_sheets.engine.guide.pull_command") not in raw_plan.guide.paragraphs
     with override_settings(cadrumo_output_language="en"):
         spanish_form = add_form_workbook(raw_plan, snapshot)
+    # The form mirrors the official Spanish design; the guide speaks the operator's language.
     caption = tr("application.storage.calc_sheets.form.communication_caption", locale="es")
     guide = tr(
-        "application.storage.calc_sheets.form.communication_guide", locale="es", inputs_tab=TabName.ENTRADAS.value
+        "application.storage.calc_sheets.form.communication_guide", locale="en", inputs_tab=TabName.ENTRADAS.value
     )
     assert any(c.address.tab is TabName.FORM and c.value == caption for c in spanish_form.value_cells)
     assert any(c.address.tab is TabName.GUIDE and c.value == guide for c in spanish_form.value_cells)

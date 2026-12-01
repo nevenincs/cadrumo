@@ -1466,6 +1466,8 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
+    export:
+      absent: not stated
     periods:
       served:
         annual: Year
@@ -1947,6 +1949,11 @@ application:
           missing proof.
         what_to_do: Check the VAT records of the whole year, add the missing proof,
           then calculate again.
+      iva_deduction_withheld_without_invoice:
+        what: Some expenses have no invoice attached or linked, so their VAT is left
+          out of the deductible VAT.
+        what_to_do: To deduct it, attach or link each expense's invoice in your records,
+          then calculate again. Without the invoice the VAT cannot be deducted.
       iva_operation_date_after_movement:
         what: Some ledger rows have an operation date after their bank date. If that
           money was an advance, its IVA fell due when it was collected.
@@ -2975,6 +2982,12 @@ application:
         the amount settled does not go the way the result does, as when part of the
         amount to pay is suspended against your spouse''s refund or you waive a refund.
         Cadrumo does not yet compute the remainder for this year''s form.'
+      export_text_character_not_admitted: 'Nothing was written: «%{field_label}» (positions
+        %{first_position}-%{last_position} of the «%{record_type}» record) holds the
+        character «%{character}» (%{code_point}) in «%{field_value}», and the AEAT
+        record design does not admit it there. Dropping or replacing it would declare
+        something else. Correct it in your profile, as it appears in the AEAT census,
+        and export again.'
       export_text_unrepresentable_character: 'Nothing was written: «%{field_value}»
         holds the character «%{character}» (%{code_point}), which the AEAT record
         design cannot write at positions %{first_position}-%{last_position} of the
@@ -3701,6 +3714,10 @@ application:
         a cuota of %{recorded_cuota} EUR, but its base of %{base_amount} EUR at a
         rate of %{iva_rate_percent}% gives %{expected_cuota} EUR. Correct the cuota,
         the base or the rate, then calculate again before checking this declaration.
+      iva_deduction_withheld_without_invoice: Some expenses in this period have no
+        invoice attached or linked, so their VAT is not deducted in this declaration.
+        You can file it as it is; to deduct that VAT, attach or link each invoice
+        in your records and calculate again.
       iva_import_document_unrecordable: The entry dated %{transaction_date} for %{transaction_amount}
         %{transaction_currency} needs a customs declaration for the import. Cadrumo
         cannot yet record it, so this declaration cannot pass the check. File this
@@ -4090,6 +4107,9 @@ application:
           of income, which is not yet grounded for the year, so it has no value.
         m210_convenio_rate_missing: This box needs the tax-treaty rate for the country
           and the kind of income, which is not available, so it has no value.
+        m303_tipo_02_cuota_tie: Rows 01 to 03 hold operations at 4 % and electricity
+          supplies at 5 % with equal cuotas, and the instructions do not say which
+          rate box 02 states in that case, so box 02 stays open.
         other: This box could not be worked out, so it has no value. It is never shown
           as zero.
         unresolved_operand: This box adds up or reads a figure that has no value yet,
@@ -4176,6 +4196,34 @@ application:
         row_attestation: Your statement of the carry on one row
         value_attestation: The figure you stated for an earlier return this app does
           not hold
+    review_package_summary:
+      casilla_line: 'Box {number} · {label}: {value}'
+      casillas_heading: Boxes of the return
+      casillas_none: This calculation recorded no values.
+      direction_incoming: Money in
+      direction_internal_transfer: Transfer between your accounts
+      direction_outgoing: Money out
+      evidence_heading: Movements it is based on, by date
+      evidence_none: This return is not based on movements from your records.
+      file_name: 00 Summary.txt
+      files_draft: '«{file}»: the return file in AEAT''s official design. Cadrumo
+        does not file it; filing it is your decision.'
+      files_heading: Files in the package
+      files_machine: The .json files let Cadrumo check that the package arrived unchanged;
+        you do not need to open them.
+      invoice: Invoice {number}
+      invoice_missing: linked invoice no longer in your catalogue
+      invoices_heading: Invoices it is based on, by date
+      invoices_missing: 'Invoices no longer in your catalogue: {count}'
+      manual_heading: Values entered by hand
+      manual_line: 'Box {number}: {value}'
+      manual_line_note: 'Box {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Period: {period}'
+      prepared: Prepared on {date} at {time}
+      state: 'Status: {state}'
+      taxpayer: 'Taxpayer: {name} ({tax_id})'
+      title: Review package · {modelo}
     taxation_comparison_words:
       below_materiality: The two results differ by {difference}, less than {threshold},
         so either filing mode is acceptable.
@@ -4571,12 +4619,18 @@ application:
       statement_unavailable: the model that reads this PDF statement is not available
         right now, so the statement was not read. Try again once it is available.
   reconciliation_export:
-    actor: Actor
     advisory: Advisory
-    advisory_code: Advisory code
     advisory_count: Advisories
-    calculation_revision: Saved calculation
-    context: Context
+    advisory_extraction_profile_provisional: 'The document''s layout is not yet confirmed
+      against a real AEAT document: check the read values against the printed document.'
+    advisory_identity_anchor_unverified: A detail identifying the return could not
+      be compared, because the document or your profile does not state it.
+    advisory_other: Part of this comparison could not be checked.
+    advisory_totals_not_reconciled: The filed total was not compared with your calculation;
+      the result only covers who and what the document is for.
+    casilla: Box
+    comparison_notice: Comparisons saved between your calculation and the AEAT document.
+      An empty value is unknown, not zero. The notices say what could not be checked.
     date: Date
     difference_count: Differences
     difference_kind: Difference kind
@@ -4584,28 +4638,32 @@ application:
     difference_kind_header_field: Receipt identity
     difference_kind_total: Filed total
     difference_reason: Difference reason
+    evidence_document: Compared document
     evidence_kind: Evidence kind
     evidence_kind_declaration: Filed declaration
     evidence_kind_justificante: Filing receipt
-    evidence_reference: Evidence reference
     evidence_value: Evidence value
     field: Field or box
-    legal_refs: Legal references
     modelo: Modelo
     period: Period
+    reason_casilla_extra_in_filed: The document shows this box; your calculation has
+      no value for it.
+    reason_casilla_missing_in_filed: Your calculation has a value for this box; the
+      document does not show it.
+    reason_casilla_value_mismatch: The box holds another amount in the document.
+    reason_ejercicio_mismatch: The document is for another year.
+    reason_modelo_mismatch: The document is for another modelo.
+    reason_other: The saved value and the document's value differ.
+    reason_period_mismatch: The document is for another period.
+    reason_tax_id_mismatch: The document names another taxpayer.
+    reason_total_devolver_mismatch: The amount to refund differs from your calculation.
+    reason_total_ingresar_mismatch: The amount to pay differs from your calculation.
     record: Reconciliation
-    record_identity: Full record identity
-    registry_revision: Saved registry revision
-    saved_comparison_notice: Saved comparisons retain original values and references.
-      A blank value is unknown. Advisories describe what was checked; a reference
-      does not prove that document bytes are retained.
     saved_value: Saved calculation value
-    source_refs: Official sources
     title: Saved reconciliations
     verdict: Comparison result
     verdict_matches: Values match
     verdict_mismatches: Differences found
-    work_unit: Work unit
     year: Year
   storage:
     calc_sheets:
@@ -4654,6 +4712,56 @@ application:
         communication_guide: Change the data in %{inputs_tab}. Modelo displays the
           communication; it does not calculate withholding.
         reported_data_caption: Reported data · edit the inputs in the source sheets
+      human:
+        constraint:
+          allowed_values: 'allowed values: %{values}'
+          maximum: maximum %{value}
+          maximum_length: at most %{length} characters
+          minimum: minimum %{value}
+          minimum_length: at least %{length} characters
+          unbounded: no numeric limit
+        guide:
+          blank_cell: An empty cell is a missing value. Fill in the data you need
+            before you use the result.
+          scenario_inputs: Edit the data in %{inputs_tab}. %{calculations_tab} shows
+            the result and %{tariffs_tab} the parameters it applies.
+          working_document: Working document. It does not prove that a return was
+            filed.
+        headers:
+          amount: Amount
+          counterparty: Counterparty
+          currency: Currency
+          data_origin: Where the value comes from
+          declared_value: Declared value
+          eur_amount: Amount in euros
+          explanation: Explanation
+          fx_rate: Exchange rate to euros
+          iva_amount: IVA amount
+          iva_rate: IVA rate
+          legal_basis: Legal basis
+          official_source: Official source
+          taxable_base: Taxable base
+        ledger_income:
+          cash_received: Payments received
+          declared_withholding: Withholding stated on income invoices
+          ingresos_integros: Gross income counted for tax
+          taxable_base: Taxable base of income
+        legal_article: article %{article}
+        origin:
+          calculated_value: Calculated
+          entered_value: Value you entered
+          input_value: Input value
+          ledger_movement: Recorded movement
+          replaced_value: Value you replaced
+          source_value: Source value
+        parameter_for: 'Parameter for: %{concepts}'
+        previous:
+          filing_year: 'Modelo %{modelo} · tax year %{year} · boxes: %{casillas}'
+          period_offset: 'Modelo %{modelo} · shifted by %{periods} periods · boxes:
+            %{casillas}'
+        protected:
+          calculated: Calculated data and references
+          reference: Data and references
       layout:
         errors:
           undeclared_reference: The spreadsheet layout references an item not declared
@@ -4681,20 +4789,14 @@ application:
           aeat_confirmation_discrepante: Discrepant with AEAT evidence
           aeat_confirmation_pendiente: 'Pending: no observed AEAT acceptance'
           amount: Amount (numeric display)
-          amount_id: Result identifier
-          art_104_tres_exclusion: Article 104.Tres exclusion
-          attachments: Attachment identifiers
           attribution_notice: Only captured attribution connects sources to saved
             results. Row proximity does not establish contribution.
-          authority: Authority generation
           availability: Evidence selection and availability
           baseline_notice: Saved local baseline. This copy is for review; it does
             not certify a filing or verification.
           booked_date: Booking date
           business_pct: Recorded business proportion
-          byte_length: Original byte length
           calculation_note: Calculation note
-          calculation_revision: Calculation revision
           calculation_state: Saved calculation state
           calculation_state_borrador: 'Draft: provisional'
           calculation_state_descartado: Discarded calculation
@@ -4702,9 +4804,9 @@ application:
           calculation_state_presentado_supersedido: 'Historical local filing: superseded'
           calculation_state_verificado_completo: Verified local calculation
           casilla: Casilla
-          category_id: Category identifier
+          category: Category
           classification: Business classification
-          contribution: Contribution identifier
+          concept: Concept
           contribution_count: Captured contribution count
           counterparty: Counterparty
           counterparty_country: Counterparty country
@@ -4713,93 +4815,75 @@ application:
           current_filing: Current local filing at export
           deduction_fact_kind: Deduction fact kind
           description: Captured description
-          detail: Captured attribution detail
-          digest: Recorded digest
           direction: Recorded flow direction
-          disposition: Recorded evidence disposition code
-          document_links: Document link identifiers
+          document: Document
+          documents: Attached documents
           eur_value: EUR value (numeric display)
           evidence: Evidence index
           evidence_count: Evidence inventory count
           evidence_excluded: Excluded from payload selection
-          evidence_id: Evidence identifier
           evidence_included: Selected for separate payload package
           evidence_missing: Missing historical payload
           evidence_scope: Evidence scope
           evidence_unavailable: Historical payload unavailable
-          exact_amount: Exact amount (text)
-          exact_business_pct: Exact business proportion (text)
           exact_decimal_notice: Numeric cells are display values. Exact decimal text
             preserves the saved value and scale; no rounding or recalculation is applied
             here.
-          exact_eur_value: Exact EUR value (text)
-          exact_fx_rate: Exact exchange rate (text)
-          exact_iva_amount: Exact IVA amount (text)
-          exact_iva_rate: Exact IVA rate (text)
-          exact_m210_applicable_rate: Exact Modelo 210 rate (text)
-          exact_m210_gross_income_amount: Exact Modelo 210 gross income (text)
-          exact_recargo_amount: Exact recargo de equivalencia amount (text)
-          exact_taxable_base: Exact taxable base (text)
           exact_value: Exact decimal value (text)
           exported_at: Exported at
           external_notes_notice: Edit your findings and scenarios here. Cadrumo never
             imports your edits. The saved local baseline stays separate.
           field: Field
-          filing_record: Selected filing record
           filing_status: Saved filing record status
           filing_status_supersedido: 'Superseded: historical'
           filing_status_vigente: Current
           finding: Finding
+          finding_amount_attribution_unavailable: Some results do not say which movements
+            they come from; they are saved results, not totals inferred from nearby
+            rows.
+          finding_captured_ledger_unavailable: This calculation did not keep the ledger
+            movements behind it; today's movements were not put in their place.
           finding_count: Finding count
-          formula: Recorded formula reference
+          finding_original_authority_generation_unavailable: This saved calculation
+            does not keep the exact version of the rules it was made with; it is shown
+            as saved.
+          finding_other: A note on the saved review.
+          finding_saved_display_semantics_unavailable: Values keep their saved decimals;
+            currency, unit and rounding are not inferred.
+          finding_saved_form_layout_unavailable: The saved calculation does not keep
+            its original form layout; this review shows tables, not today's form.
           fx_rate: Recorded exchange rate
           index_only_notice: This index contains no original files. Selected payloads
             require a separate package. Missing historical files remain missing.
-          input_classification: Input classification
-          invoice: Linked invoice identifier
           irpf_category: Recorded IRPF category
           iva_amount: IVA amount (numeric display)
           iva_category: Recorded IVA category
           iva_rate: Recorded IVA rate
-          kind: Recorded source kind code
           ledger: Captured ledger
-          ledger_notice: Captured ledger rows. Amounts are magnitudes; direction is
-            recorded separately. Exact decimal text accompanies numeric display. Additional
-            columns retain captured tax facts.
           ledger_row_count: Captured ledger row count
           ledger_scope_notice: Explicit ledger snapshot. No calculation contribution
             is implied.
-          ledger_snapshot: Ledger snapshot
-          legal_refs: Legal references
           lifecycle_state: Recorded lifecycle state
-          m210_applicable_rate: Modelo 210 applicable rate
-          m210_asset_or_right_id: Modelo 210 asset or right identifier
-          m210_gross_income_amount: Modelo 210 gross income
-          m210_official_tipo_renta_code: Modelo 210 income type code
-          m210_payer_id: Modelo 210 payer identifier
-          m210_payer_mode: Modelo 210 payer mode
+          linked_invoice: Linked invoice
+          linked_invoice_unnamed: Linked invoice with no number in your catalogue
           media_type: Media type
           missing_data: Missing data
           modelo: Modelo
+          movement: Movement
+          movements_notice: Ledger movements saved with the calculation. Amounts are
+            magnitudes; the direction is shown separately.
           'no': 'No'
           no_captured_rows: This snapshot contains no rows for this section.
-          no_inventory_reference: No captured inventory reference
           not_captured: Not captured
           not_captured_notice: Not captured means the selected snapshot has no value
             for that fact. It does not mean zero or not applicable.
           not_ledger_source: Source is not a ledger row
           numeric_notice: Numeric display
           overview: Review overview
+          overview_hint: The Guía tab summarises this review.
           period: Year and period
-          prorrata_reference: Prorrata reference
-          prorrata_sector_id: Prorrata sector identifier
-          publication: Publication identifier
-          purchase_invoice_evidence: Purchase invoice evidence identifier
-          reason: Captured availability reason
           recargo_amount: Recargo de equivalencia amount
           reference: Baseline reference / cell coordinate
-          registry_digest: Registry digest
-          registry_revision: Registry revision
           result_count: Saved result count
           results: Saved results
           review: Your review notes
@@ -4807,34 +4891,24 @@ application:
           review_quality: Review status
           review_status: Your review status
           reviewer: Reviewer
-          rounding: Recorded rounding rule
-          row_id: Row coordinate
+          row: Row
           scenario: Your scenario
           scope: Selection scope
-          snapshot: Snapshot digest
-          source_id: Source identifier
-          source_jurisdiction: Source jurisdiction
+          size_kb: Size (KB)
           source_kind: Source kind
           source_kind_adjustment: Adjustment
           source_kind_invoice: Invoice
           source_kind_ledger_row: Ledger row
           source_kind_manual_input: Manual input
           source_kind_unavailable: Unavailable historical source
-          source_refs: Source references
-          source_revision: Source revision
           sources: Source attribution
-          status: Recorded status code
           status_incomplete: Incomplete
           status_provisional: Provisional
           status_verified: Verified local baseline
           taxable_base: Taxable base (numeric display)
-          transaction: Transaction identifier
           unattributed: No captured calculation attribution
-          unit: Recorded unit
-          usage_ratio_id: Usage ratio identifier
           value: Saved value / numeric display
           value_date: Value date
-          work_unit: Work unit
           'yes': 'Yes'
       translator:
         errors:

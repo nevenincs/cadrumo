@@ -130,6 +130,21 @@ selector = { revision = "2022", id = "18" }
 fields = { input_kind = "computed", formula = "modelo-303-dr303-18-projection", legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "ley-37-1992:art-161", "real-decreto-ley-20-2022:art-72", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"] }
 removed_fields = ["binding"]
 
+# From this edition the design prints the regimen general Tipo % boxes [02], [05] and
+# [08] as constants ("00400", "01000", "02100", Nota 7) that the record writes itself,
+# so the boxes return to operator entry and the 2022 rate formulas retire.
+[[revisions.2023.casilla_overrides]]
+selector = { revision = "2022", id = "02" }
+removed_fields = ["input_kind", "formula"]
+
+[[revisions.2023.casilla_overrides]]
+selector = { revision = "2022", id = "05" }
+removed_fields = ["input_kind", "formula"]
+
+[[revisions.2023.casilla_overrides]]
+selector = { revision = "2022", id = "08" }
+removed_fields = ["input_kind", "formula"]
+
 
 
 [[revisions.2023.family_overrides]]
@@ -1327,7 +1342,6 @@ sequence_order = {source_refs = [2, 0, 1]}
 [[revisions.2023.family_overrides]]
 family = "bindings"
 selector = {revision = "2022", id = "modelo-303-iva-repercutido-reducido-base"}
-fields = {provider = {applied_rates = ["0.10"]}}
 sequence_additions = {source_refs = ["aeat-dr-303-2023"]}
 sequence_removals = {source_refs = [0]}
 sequence_order = {source_refs = [2, 0, 1]}
@@ -1335,7 +1349,6 @@ sequence_order = {source_refs = [2, 0, 1]}
 [[revisions.2023.family_overrides]]
 family = "bindings"
 selector = {revision = "2022", id = "modelo-303-iva-repercutido-reducido-cuota"}
-fields = {provider = {applied_rates = ["0.10"]}}
 sequence_additions = {source_refs = ["aeat-dr-303-2023"]}
 sequence_removals = {source_refs = [0]}
 sequence_order = {source_refs = [2, 0, 1]}
@@ -1538,7 +1551,7 @@ family = "completeness_manifest"
 selector = {revision = "2022", id = "aeat-dr-303-2022"}
 replacement_id = "aeat-dr-303-2023"
 sequence_additions = {casillas = [{casilla_id = "109", number = "109"}, {casilla_id = "158", number = "158"}, {casilla_id = "153", number = "153"}, {casilla_id = "154", number = "154"}, {casilla_id = "155", number = "155"}, {casilla_id = "iva.repercutido.reducido.transitorio", number = "iva.repercutido.reducido.transitorio"}, {casilla_id = "152", number = "152"}, {casilla_id = "recargo.super-reducido", number = "recargo.super-reducido"}, {casilla_id = "recargo.reducido.transitorio", number = "recargo.reducido.transitorio"}], source_refs = ["aeat-dr-303-2023"]}
-sequence_removals = {source_refs = [0]}
+sequence_removals = {casillas = [124, 125, 126, 127, 128], source_refs = [0]}
 sequence_order = {casillas = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 124, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 86, 82, 83, 84, 85, 125, 126, 127, 128, 129, 130, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 131, 132, 116, 117, 118, 119, 120, 121, 122, 123], source_refs = [2, 0, 1]}
 [[revisions.2023.family_overrides]]
 family = "formulas"
@@ -1931,3 +1944,46 @@ selector = {revision = "2022", id = "modelo-303-dr303-26-projection"}
 sequence_additions = {source_refs = ["aeat-dr-303-2023"]}
 sequence_removals = {source_refs = [0]}
 sequence_order = {source_refs = [2, 0, 1]}
+
+[[revisions."2023".family_removals]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-dr303-02-rate"}
+
+[[revisions."2023".family_removals]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-dr303-05-rate"}
+
+[[revisions."2023".family_removals]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-dr303-08-rate"}
+
+# From this edition the 5 per cent supplies have rows [153]-[155] of their own,
+# so rows [01]-[03] carry the 4 per cent operations alone and [02] is the
+# design's constant again.
+[[revisions.2023.family_overrides]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-iva-devengado-super-reducido-base"}
+sequence_removals = {"expression.args" = [2]}
+
+[[revisions.2023.family_overrides]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-iva-cuota-devengada-super-reducido"}
+sequence_removals = {"expression.args" = [1]}
+
+[[revisions."2023".casilla_removals]]
+selector = { revision = "2022", id = "iva.repercutido.reducido.transitorio-electricidad" }
+
+[[revisions."2023".casilla_removals]]
+selector = { revision = "2022", id = "iva.repercutido.reducido.transitorio-electricidad.base" }
+
+[[revisions."2023".family_removals]]
+family = "bindings"
+selector = {revision = "2022", id = "modelo-303-iva-repercutido-reducido-5-base"}
+
+[[revisions."2023".family_removals]]
+family = "bindings"
+selector = {revision = "2022", id = "modelo-303-iva-repercutido-reducido-5-cuota"}
+
+[[revisions."2023".family_removals]]
+family = "parameters"
+selector = {revision = "2022", id = "m303-dr303-02-tipo-porcentaje-electricidad"}

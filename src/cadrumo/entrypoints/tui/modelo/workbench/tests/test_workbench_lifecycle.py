@@ -99,7 +99,9 @@ async def test_a_registered_refusal_is_shown_in_its_own_words() -> None:
 async def test_an_export_waits_for_verification() -> None:
     actions = FakeActions()
     with override_settings(cadrumo_output_language="en"):
-        screen = ModeloWorkbenchScreen(FakeReader(verified=False), actions=actions)
+        screen = ModeloWorkbenchScreen(
+            FakeReader(form=synthetic_form(needs_input=False), verified=False), actions=actions
+        )
         app = ScreenHostApp(screen)
         async with app.run_test(size=(140, 40)) as pilot:
             await settle(pilot)
@@ -110,6 +112,26 @@ async def test_an_export_waits_for_verification() -> None:
 
     assert still_workbench
     assert notice == f"{tr('workspace.modelo.export.verify_first', locale='en')} [F8]"
+    assert actions.exports == []
+
+
+@pytest.mark.asyncio
+async def test_an_export_before_any_calculation_names_the_calculation_and_its_key() -> None:
+    """A declaration with no calculation, as after a refused one, is told to calculate, not to check."""
+    actions = FakeActions()
+    with override_settings(cadrumo_output_language="es"):
+        screen = ModeloWorkbenchScreen(
+            FakeReader(form=synthetic_form(calculated=False, needs_input=False)), actions=actions
+        )
+        app = ScreenHostApp(screen)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await settle(pilot)
+            await pilot.press("e")
+            await settle(pilot)
+            notice = _notice(screen)
+
+    assert notice == f"{tr('workspace.modelo.next.calculate', locale='es')} [F8]"
+    assert tr("workspace.modelo.export.verify_first", locale="es") not in notice
     assert actions.exports == []
 
 

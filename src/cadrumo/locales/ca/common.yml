@@ -1314,6 +1314,42 @@ desktop:
       nothing_found: No s'ha trobat res.
       nothing_new: Res de nou.
       notifications:
+        document:
+          base_sancion: Base de la sanció
+          busy: Hi ha una actualització des de l'AEAT en curs. Espera que acabi.
+          capture: Portar el document de l'AEAT
+          capture_failed: No s'ha pogut portar el document.
+          capture_unknown: No se sap si el document ha arribat. A sota es mostra el
+            que Cadrumo té ara.
+          capturing: S'està portant el document…
+          clave_liquidacion: Clau de liquidació
+          close: Amagar el document
+          diferencia: Diferència
+          fetched_on: Portat el {date}
+          importe_a_ingresar: Import a ingressar
+          kind: Tipus
+          kind_liquidacion: Liquidació
+          kind_sancion: Sanció
+          loading: S'està llegint el document desat…
+          not_captured: Cadrumo encara no té el document d'aquesta notificació.
+          open: Veure el document
+          porcentaje_minimo: Percentatge mínim
+          reduccion_conformidad: Reducció per conformitat
+          reduccion_pronto_pago: Reducció per pagament immediat
+          referencia: Referència
+          refusal:
+            document_unreadable: El PDF no es pot obrir o no conté text per llegir.
+            figures_ambiguous: Una mateixa etiqueta apareix amb xifres diferents.
+            figures_inconsistent: Les xifres impreses no quadren entre elles.
+            figures_malformed: Una xifra impresa no té forma d'import ni de percentatge.
+            figures_missing: Al document hi falta una de les xifres necessàries.
+            not_recorded: El motiu no es va desar quan es va portar el document.
+            reduction_rules_unavailable: No s'han pogut consultar les reduccions de
+              la sanció per a aquesta data.
+          sancion_resultante: Sanció resultant
+          title: Document de la notificació
+          unavailable: No s'ha pogut llegir el document desat. Torna-ho a provar.
+          unparsed: Cadrumo desa el document, però no n'ha pogut llegir les xifres.
         empty: Sense notificacions.
         group:
           read: Llegides ({count})
@@ -3049,7 +3085,10 @@ desktop:
       copy_selection: Copia com a TSV
       count_unknown: No s'ha pogut llegir el nombre de moviments.
       counting: S'està comptant…
-      description: Un fitxer local per a tu o el teu gestor. No s'envia res a l'AEAT.
+      description: 'Un fitxer per a tu o el teu gestor amb els moviments del període,
+        amb les columnes i paraules del llibre: la factura pel seu número i el NIF
+        de la contrapart quan la factura l''indica, sense identificadors interns.
+        No s''envia res a l''AEAT.'
       done: El fitxer s'ha desat
       done_note: 'Moviments escrits a {name}: {count}.'
       file: Desa com a
@@ -5653,8 +5692,6 @@ desktop:
         per comprovar-ho. No se'n pot iniciar cap altra fins que aquesta es resolgui.
       unknown_start: No s’ha pogut confirmar si s’ha iniciat la sincronització. No
         n’iniciïs cap altra; contacta amb suport.
-      unsupported: Aquest accés requereix una interacció disponible al terminal. Cancel·la
-        aquest intent i sincronitza el Cens des del terminal.
     close_dialog: Tanca
     compact: Vista compacta
     complete: Finalitza la configuració del perfil
@@ -6103,8 +6140,6 @@ desktop:
     submit: Inicia la sessió
     submitting: S'està iniciant la sessió…
     title: Inicia la sessió a Cadrumo
-    unnameable: Obre l'espai de treball per iniciar la sessió en aquest perfil.
-    unsupported: En aquest sistema, inicia la sessió des de l'espai de treball.
   split:
     resize: Canvia la mida de la documentació i l'espai de treball
     side_by_side: Posa la documentació i l'espai de treball de costat
@@ -8892,6 +8927,10 @@ tui:
         review_counts: 'Revisió: pendents {pending}, revisats {reviewed}, omesos {skipped}'
         stale_filing: 'El Modelo {modelo} {period} {year} es va presentar amb apunts
           que han canviat: {changed} canviats, {removed} eliminats'
+        stale_filing_invoices: 'El Model {modelo} {period} {year} es va presentar
+          amb factures, o moviments que les paguen, que han canviat: {changes} factures'
+        stale_filing_invoices_unavailable: No s'ha pogut comparar el Model {modelo}
+          {period} {year} amb les seves factures
         stale_filing_register: 'El Model {modelo} {period} {year} es va presentar
           amb un registre d''actius que ha canviat: {changes} canvis'
         stale_filing_register_unavailable: No s'ha pogut comparar el Model {modelo}
@@ -11348,7 +11387,9 @@ workspace:
           detail: Cada casella amb la seva fórmula, en un full de càlcul.
         package:
           action: Preparar el paquet
-          detail: Xifrat per a una sola persona, que et pot tornar comentaris.
+          detail: 'Un ZIP sense xifrar: un resum per llegir, el fitxer oficial i les
+            dades amb què Cadrumo el comprova. Porta el teu NIF i les teves xifres;
+            comparteix-lo només per un canal de confiança.'
           title: Paquet per al teu gestor
       export_again: Tornar a exportar
       export_again_warning: Tornar a exportar genera un altre fitxer; fes-ho només
@@ -11834,6 +11875,11 @@ workspace:
       failed: No s'ha pogut fer. Torna-ho a provar.
       not_done: No s'ha fet; no ha canviat res.
       refused: No s'ha fet. No ha canviat res.
+      refused_unread: No s'ha fet i no ha canviat res, però Cadrumo no ha pogut llegir
+        el motiu.
+      request_not_accepted: 'No s''ha fet i no ha canviat res: Cadrumo no ha acceptat
+        el que ha demanat aquesta finestra. És una fallada de l''aplicació, no de
+        les teves dades.'
     page:
       answers: Respostes que fa servir el càlcul
       calculation_details: Detalls del càlcul, no impresos al model

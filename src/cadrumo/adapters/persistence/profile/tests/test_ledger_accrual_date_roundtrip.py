@@ -8,9 +8,11 @@ and the app keeps it apart from the bank date and from ``operation_date``.
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -27,6 +29,8 @@ from cadrumo.application.ledger.models import (
     ManualLedgerTransactionCommand,
     ManualLedgerTransactionPatch,
 )
+from cadrumo.application.modelo.value_presentation import date_words
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -126,9 +130,6 @@ def test_an_undated_row_keeps_no_accrual_date_and_the_export_carries_the_stated_
             bucket_event_repository=ports.bucket_event_repository,
         )
 
-    lines = output.read_text(encoding="utf-8").splitlines()
-    header = lines[0].split(",")
-    column = header.index("accrual_date")
-    rows = {cells[header.index("transaction_id")]: cells for cells in (line.split(",") for line in lines[1:])}
-    assert rows[stated.transaction_id][column] == _ACCRUED.isoformat()
-    assert rows[silent.transaction_id][column] == ""
+    rows = {row["Descripción"]: row for row in csv.DictReader(StringIO(output.read_text(encoding="utf-8")))}
+    assert rows[stated.raw.description]["Fecha de devengo (Renta)"] == date_words(_ACCRUED, OutputLanguage.ES)
+    assert rows[silent.raw.description]["Fecha de devengo (Renta)"] == ""

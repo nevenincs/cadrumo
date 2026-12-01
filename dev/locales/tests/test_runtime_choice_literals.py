@@ -178,6 +178,10 @@ def test_explanations_use_native_prose_and_informal_singular(
             "aeat config profile capabilities set google_export on",
         ),
         ("cli.config.google.export_capability_disabled", "aeat config profile capabilities set google_export on"),
+        (
+            "cli.app.modelo.spreadsheet.push.saved_review_required",
+            "aeat app modelo spreadsheet publish --calculation-revision-id <id>",
+        ),
         ("errors.refused.refused_modelo_360_solicitud_account_bic_missing", "aeat app ledger account update"),
         ("cli.config.profile.create_recovery_skipped", "cadrumo-runtime config profile recovery enable"),
         ("cli.app.modelo.work.discard_requires_yes", "aeat app modelo work discard work-example --yes"),

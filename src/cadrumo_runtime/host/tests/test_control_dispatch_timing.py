@@ -176,7 +176,7 @@ def _timing_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]
 
 
 @pytest.mark.parametrize(
-    "action,own_work,warns,budget",
+    "action,own_work,slow,budget",
     [
         ("receipt", 0.3, False, 0.5),
         ("receipt", 0.6, True, 0.5),
@@ -187,7 +187,7 @@ def _timing_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]
 def test_proof_dispatch_budget_counts_own_work_and_reports_peer_reads_apart(
     action: str,
     own_work: float,
-    warns: bool,
+    slow: bool,
     budget: float,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -207,8 +207,9 @@ def test_proof_dispatch_budget_counts_own_work_and_reports_peer_reads_apart(
     assert human.secrets == [b"synthetic-proof"]
     assert channel.written, "the proof outcome is still written to the peer"
     [record] = _timing_records(caplog)
-    assert record.getMessage() == (_SLOW if warns else _WAITED)
-    assert record.levelno == (logging.WARNING if warns else logging.INFO)
+    assert record.getMessage() == (_SLOW if slow else _WAITED)
+    # A dispatch that completed is timing, never a warning, however slow.
+    assert record.levelno == logging.DEBUG
     assert {
         "request_action": record.__dict__["request_action"],
         "elapsed_seconds": record.__dict__["elapsed_seconds"],
@@ -242,7 +243,7 @@ def test_a_refused_peer_read_still_counts_as_peer_wait(
         asyncio.run(worker_service._timed_control_dispatch(_context(channel, human=_Human(clock, own_work=0)), request))
 
     [record] = _timing_records(caplog)
-    assert record.getMessage() == _WAITED and record.levelno == logging.INFO
+    assert record.getMessage() == _WAITED and record.levelno == logging.DEBUG
     assert (record.__dict__["peer_wait_seconds"], record.__dict__["own_work_seconds"]) == (0.8, 0.0)
     assert record.__dict__["outcome"] == "raised"
 
@@ -275,7 +276,7 @@ def test_stop_keeps_its_drain_and_final_peer_read_out_of_the_own_work_budget(
     assert disposition == "stop"
     assert channel.written and not channel.incoming
     [record] = _timing_records(caplog)
-    assert record.getMessage() == _WAITED and record.levelno == logging.INFO
+    assert record.getMessage() == _WAITED and record.levelno == logging.DEBUG
     assert {
         "drain_wait_seconds": record.__dict__["drain_wait_seconds"],
         "peer_wait_seconds": record.__dict__["peer_wait_seconds"],
@@ -283,9 +284,9 @@ def test_stop_keeps_its_drain_and_final_peer_read_out_of_the_own_work_budget(
     } == {"drain_wait_seconds": 4.0, "peer_wait_seconds": 4.0, "own_work_seconds": 0.0}
 
 
-@pytest.mark.parametrize("own_work,warns", [(0.4, False), (0.6, True)])
+@pytest.mark.parametrize("own_work,slow", [(0.4, False), (0.6, True)])
 def test_slow_dispatch_budget_subtracts_only_measured_waits(
-    own_work: float, warns: bool, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    own_work: float, slow: bool, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     clock = _Clock()
     monkeypatch.setattr(worker_service, "time", SimpleNamespace(monotonic=clock.monotonic))
@@ -299,8 +300,32 @@ def test_slow_dispatch_budget_subtracts_only_measured_waits(
     worker_service.record_control_dispatch_elapsed(request, handler_started=10.0, outcome="completed", waits=waits)
 
     [record] = _timing_records(caplog)
-    assert record.getMessage() == (_SLOW if warns else _WAITED)
+    assert record.getMessage() == (_SLOW if slow else _WAITED)
+    assert record.levelno == logging.DEBUG
     assert record.__dict__["own_work_seconds"] == own_work
+
+
+@pytest.mark.parametrize("own_work,level", [(0.4, logging.DEBUG), (0.6, logging.WARNING)])
+def test_only_a_slow_dispatch_that_raised_is_a_warning_with_its_cause(
+    own_work: float, level: int, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(worker_service, "time", SimpleNamespace(monotonic=clock.monotonic))
+    caplog.set_level(logging.DEBUG, logger=worker_service.log.name)
+    request = ProfileWorkerControlRequest(action="status", request_id=uuid4())
+    waits = ControlDispatchWaits(clock.monotonic)
+    with waits.measure("peer"):
+        clock.now += 2.0
+    clock.now += own_work
+    failure = RefusalError(RefusalCode.UNAVAILABLE)
+
+    worker_service.record_control_dispatch_elapsed(
+        request, handler_started=10.0, outcome="raised", waits=waits, primary_error=failure
+    )
+
+    [record] = _timing_records(caplog)
+    assert record.levelno == level
+    assert record.__dict__["outcome"] == "raised"
 
 
 def test_waits_outside_a_dispatch_are_not_attributed_and_each_dispatch_starts_empty() -> None:

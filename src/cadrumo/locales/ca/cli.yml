@@ -1836,10 +1836,15 @@ cli:
             arrossegament de trimestres anteriors, etc.)
           root_folder_required: No s'ha creat cap carpeta de Drive per a aquest perfil;
             executa `cadrumo-runtime config google login` primer
+          saved_review_required: Aquesta ordre només previsualitza el llibre amb `--dry-run`;
+            no escriu a Google. Per desar el llibre a Google, publica la revisió d'un
+            càlcul desat amb `aeat app modelo spreadsheet publish --calculation-revision-id
+            <id>`.
           snapshot_failure: No es pot construir la instantània de les definicions
             dels models per al model {modelo} ({period} {year}).
-        push_help: Exporta el càlcul d'un model i període, tal com el fixen les definicions
-          dels models, a un full de Google Sheets dins del teu `cadrumo-vault/`
+        push_help: Previsualitza amb `--dry-run` com quedaria el càlcul d'un model
+          i període en un full de Google Sheets dins del teu `cadrumo-vault/`; el
+          llibre s'escriu a Google amb `aeat app modelo spreadsheet publish`.
         review_help: Exportar un càlcul desat, esborrany o completat, com a llibre
           local de revisió immutable.
         year_help: Any de declaració (p. ex. 2025)
@@ -3116,7 +3121,7 @@ cli:
         expected_digest_help: Exigeix l’empremta del contingut de la revisió prèvia.
         expected_profile_id_help: Exigeix la identitat del perfil de la revisió prèvia.
         help: Elimina un perfil i el seu estat local; --yes confirma l'eliminació
-        name_help: Nom del perfil que vols eliminar
+        name_help: Nom o identificador exacte del perfil que vols eliminar
         notices:
           deleted: Perfil eliminat juntament amb el seu estat local.
           preflight: 'Comprovació prèvia: no s''ha eliminat res. Per eliminar exactament

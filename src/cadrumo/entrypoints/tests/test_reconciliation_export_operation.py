@@ -242,5 +242,5 @@ def test_enrollment_and_required_copy_are_complete_for_every_locale() -> None:
     assert registry is not None
     for locale in OutputLanguage:
         labels = ReconciliationWorkbookLabels(locale)
-        for key in ("title", "saved_comparison_notice", "saved_value", "evidence_value", "advisory"):
+        for key in ("title", "comparison_notice", "saved_value", "evidence_value", "advisory"):
             assert labels(key).strip()

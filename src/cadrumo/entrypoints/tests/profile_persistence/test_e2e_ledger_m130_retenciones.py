@@ -349,7 +349,7 @@ def _form(secure_objects: SecureObjectRepository, year: int, operation: PinnedAu
     )
 
 
-_NOTE_COLUMN: Final = "M"
+_NOTE_COLUMN: Final = "H"
 """The results tab's calculation-note column, after amount, box, row, values, units, sources and references."""
 
 
@@ -367,9 +367,9 @@ def _review_notes_by_box(
         address.qualified(): value for block in plan_value_blocks(plan) for address, value in block.addressed_values()
     }
     rows = {
-        int(address.removeprefix("'Cálculos'!B")): value
+        int(address.removeprefix("'Cálculos'!A")): value
         for address, value in cells.items()
-        if address.startswith("'Cálculos'!B") and address.removeprefix("'Cálculos'!B").isdigit()
+        if address.startswith("'Cálculos'!A") and address.removeprefix("'Cálculos'!A").isdigit()
     }
     return {str(box): cells.get(f"'Cálculos'!{_NOTE_COLUMN}{row}") for row, box in rows.items() if row >= 5}
 

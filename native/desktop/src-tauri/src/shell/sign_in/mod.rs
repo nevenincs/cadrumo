@@ -594,10 +594,9 @@ impl SignIn {
             return Ok(SignInStatus::unsupported());
         }
         loop {
-            // Await only outside any mutation or person-cache lock.
-            log::debug!("sign-in awaiting fresh observation");
+            // Await only outside any mutation or person-cache lock. The window
+            // asks this on every poll, so its steps are not logged.
             let observed = self.watch.current().await?;
-            log::debug!("sign-in fresh observation read");
             if observed.status.state == Presence::Present
                 && observed.status.runtime_ready()
                 && let Some(profile_id) = observed.profile_id.clone()
@@ -606,7 +605,6 @@ impl SignIn {
                 // A runtime's stored presence alone does not grant this new
                 // desktop a session. Establish it before announcing usability.
                 let _ = super::blocking(move || Ok(owner.person(&profile_id))).await?;
-                log::debug!("sign-in person preparation settled");
             }
             match self.watch.latest() {
                 Ok(latest) if latest == observed => return Ok(self.shown(&observed)),
@@ -1128,7 +1126,7 @@ pub async fn sign_in_submit(
     }
     // Named, the profile is the one signed in to; unnamed, the product's
     // selected one is.
-    let profile = label(request.headers())?;
+    let profile = target(request.headers())?;
     let password = password(request.body())?;
     let state = state.inner().clone();
     super::blocking(move || state.sign_in(profile.as_deref(), password)).await
@@ -1227,6 +1225,44 @@ fn password_sign_out_input(
 /// hyphen, which is read as an option, nor by a tilde, which is read as a
 /// home directory, and free of the characters the command line rewrites.
 fn label(headers: &HeaderMap) -> Result<Option<String>> {
+    let Some(label) = named_text(headers)? else {
+        return Ok(None);
+    };
+    let length = label.chars().count();
+    if length == 0
+        || length > LABEL_LIMIT
+        || label != label.trim()
+        || label.starts_with('-')
+        || label.starts_with('~')
+        || label
+            .chars()
+            .any(|c| c.is_control() || REWRITTEN.contains(&c))
+    {
+        return Err(failure(ErrorCode::InvalidArguments));
+    }
+    Ok(Some(label))
+}
+
+/// The runtime's own bound on the text that names a profile to sign in to.
+const TARGET_LIMIT: usize = 512;
+
+/// The profile a sign-in names, or none. A sign-in names it to the runtime
+/// over the window's own connection, never on a command line, so any label
+/// the product lists can be named as it is; only text the runtime could not
+/// read as a name is refused.
+fn target(headers: &HeaderMap) -> Result<Option<String>> {
+    let Some(target) = named_text(headers)? else {
+        return Ok(None);
+    };
+    let length = target.chars().count();
+    if target.trim().is_empty() || length > TARGET_LIMIT {
+        return Err(failure(ErrorCode::InvalidArguments));
+    }
+    Ok(Some(target))
+}
+
+/// The text of the profile header, percent-decoded as UTF-8, or none.
+fn named_text(headers: &HeaderMap) -> Result<Option<String>> {
     let invalid = || failure(ErrorCode::InvalidArguments);
     let Some(value) = headers.get(PROFILE_HEADER) else {
         return Ok(None);
@@ -1246,20 +1282,7 @@ fn label(headers: &HeaderMap) -> Result<Option<String>> {
             rest = tail;
         }
     }
-    let label = String::from_utf8(bytes).map_err(|_| invalid())?;
-    let length = label.chars().count();
-    if length == 0
-        || length > LABEL_LIMIT
-        || label != label.trim()
-        || label.starts_with('-')
-        || label.starts_with('~')
-        || label
-            .chars()
-            .any(|c| c.is_control() || REWRITTEN.contains(&c))
-    {
-        return Err(invalid());
-    }
-    Ok(Some(label))
+    String::from_utf8(bytes).map(Some).map_err(|_| invalid())
 }
 
 /// The password a sign-in carries, as the person typed it, for a person hold's frame.
@@ -1492,6 +1515,39 @@ mod tests {
         ] {
             assert_eq!(
                 label(&named(sent)).unwrap_err().code,
+                ErrorCode::InvalidArguments,
+                "{sent:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_sign_in_names_any_listed_label_since_no_command_line_reads_it() {
+        assert_eq!(target(&HeaderMap::new()).unwrap(), None);
+        let longest = "x".repeat(TARGET_LIMIT);
+        for (sent, read) in [
+            ("Demo%20profile", "Demo profile"),
+            ("%25USERNAME%25%20y%20Cia", "%USERNAME% y Cia"),
+            ("Rebajas%2050%25", "Rebajas 50%"),
+            ("Caja%20%24USERNAME", "Caja $USERNAME"),
+            ("Taller%20%5B2025%5D", "Taller [2025]"),
+            ("Todo%2A", "Todo*"),
+            ("Cu%C3%A1l%3F", "Cuál?"),
+            ("-Ana", "-Ana"),
+            ("~", "~"),
+            ("%7Eana", "~ana"),
+            (longest.as_str(), longest.as_str()),
+        ] {
+            assert_eq!(
+                target(&named(sent)).unwrap().as_deref(),
+                Some(read),
+                "{sent}"
+            );
+        }
+        let long = "x".repeat(TARGET_LIMIT + 1);
+        for sent in ["", "%20", "%", "%4", "%zz", "%FF", "%E6%BC", long.as_str()] {
+            assert_eq!(
+                target(&named(sent)).unwrap_err().code,
                 ErrorCode::InvalidArguments,
                 "{sent:?}"
             );

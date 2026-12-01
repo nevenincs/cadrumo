@@ -132,6 +132,9 @@ def test_modelo_303_iva_bindings_resolve_end_to_end_with_substrate_observations(
             flow_direction=IvaFlowDirection.from_registry("repercutido"),
             base_amount=Decimal("200"),
             iva_amount=Decimal("20"),
+            # The classifier states the rate a reduced row applies; the 10 % row
+            # and the 5 % electricity carriers split the reduced tier by it.
+            applied_rate=Decimal("0.10"),
             observation_role=IvaLedgerObservationRole.SETTLEMENT,
         ),
         IvaLedgerObservation(
@@ -186,6 +189,9 @@ def test_modelo_303_iva_bindings_resolve_end_to_end_with_substrate_observations(
         "modelo-303-iva-repercutido-reducido-cuota": Decimal("20"),
         "modelo-303-iva-repercutido-super-reducido-base": Decimal("100"),
         "modelo-303-iva-repercutido-super-reducido-cuota": Decimal("4"),
+        # No row carries the 5 % electricity rate, so its carriers resolve to zero.
+        "modelo-303-iva-repercutido-reducido-5-base": Decimal("0"),
+        "modelo-303-iva-repercutido-reducido-5-cuota": Decimal("0"),
         "modelo-303-iva-soportado-interiores-base": Decimal("300"),
         "modelo-303-iva-soportado-interiores-cuota": Decimal("63"),
         # This fixture has no recargo-charged repercutido rows, so the

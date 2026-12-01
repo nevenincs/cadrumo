@@ -1535,6 +1535,8 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
+    export:
+      absent: sense dada
     periods:
       served:
         annual: Any
@@ -2040,6 +2042,11 @@ application:
           justificant.
         what_to_do: Revisa els registres d'IVA de tot l'any, afegeix el justificant
           que falti i torna a calcular.
+      iva_deduction_withheld_without_invoice:
+        what: Algunes despeses no tenen cap factura adjunta ni vinculada, de manera
+          que el seu IVA queda fora de l'IVA deduïble.
+        what_to_do: Per deduir-lo, adjunta o vincula la factura de cada despesa als
+          teus registres i torna a calcular. Sense la factura, l'IVA no es pot deduir.
       iva_operation_date_after_movement:
         what: Algunes files del llibre tenen una data de l'operació posterior a la
           bancària. Si aquests diners eren una bestreta, el seu IVA es va meritar
@@ -3113,6 +3120,12 @@ application:
         com quan se suspèn una part de l''import a ingressar a càrrec de la devolució
         del teu cònjuge o renuncies a una devolució. Cadrumo encara no calcula el
         romanent per al model d''aquest exercici.'
+      export_text_character_not_admitted: 'No s''ha escrit res: «%{field_label}» (posicions
+        %{first_position}-%{last_position} del registre «%{record_type}») conté el
+        caràcter «%{character}» (%{code_point}) a «%{field_value}», i el disseny de
+        registre de l''AEAT no l''admet aquí. Treure''l o substituir-lo declararia
+        una altra dada. Corregeix-ho al teu perfil, tal com figura al cens de l''AEAT,
+        i torna a exportar.'
       export_text_unrepresentable_character: 'No s''ha escrit res: «%{field_value}»
         conté el caràcter «%{character}» (%{code_point}), que el disseny de registre
         de l''AEAT no permet escriure a les posicions %{first_position}-%{last_position}
@@ -3889,6 +3902,10 @@ application:
         EUR al tipus del %{iva_rate_percent} % dona %{expected_cuota} EUR. Corregeix
         la quota, la base o el tipus i torna a calcular abans de comprovar aquesta
         declaració.
+      iva_deduction_withheld_without_invoice: Algunes despeses d'aquest període no
+        tenen cap factura adjunta ni vinculada, de manera que el seu IVA no es dedueix
+        en aquesta declaració. La pots presentar tal com està; per deduir aquest IVA,
+        adjunta o vincula cada factura als teus registres i torna a calcular.
       iva_import_document_unrecordable: L'apunt del %{transaction_date} per %{transaction_amount}
         %{transaction_currency} necessita la declaració duanera de la importació.
         Cadrumo encara no pot registrar-la, de manera que aquesta declaració no pot
@@ -4298,6 +4315,9 @@ application:
         m210_convenio_rate_missing: Aquesta casella necessita el tipus del conveni
           per evitar la doble imposició segons el país i la classe de renda, que no
           està disponible, així que no té valor.
+        m303_tipo_02_cuota_tie: Les files 01 a 03 recullen operacions al 4 % i subministraments
+          d'electricitat al 5 % amb quotes iguals, i les instruccions no diuen quin
+          tipus indica la casella 02 en aquest cas, així que la casella 02 queda oberta.
         other: Aquesta casella no s'ha pogut calcular, així que no té valor. Mai es
           mostra com a zero.
         unresolved_operand: Aquesta casella suma o llegeix una xifra que encara no
@@ -4389,6 +4409,34 @@ application:
         row_attestation: La teva indicació del saldo pendent d'una fila
         value_attestation: La xifra que vas indicar per a una declaració anterior
           que l'aplicació no té
+    review_package_summary:
+      casilla_line: 'Casella {number} · {label}: {value}'
+      casillas_heading: Caselles de la declaració
+      casillas_none: Aquest càlcul no va registrar cap valor.
+      direction_incoming: Cobrament
+      direction_internal_transfer: Traspàs entre els teus comptes
+      direction_outgoing: Pagament
+      evidence_heading: Moviments en què es basa, per data
+      evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
+      file_name: 00 Resum.txt
+      files_draft: '«{file}»: el fitxer de la declaració en el disseny oficial de
+        l''AEAT. Cadrumo no el presenta; presentar-lo és decisió teva.'
+      files_heading: Fitxers del paquet
+      files_machine: Els fitxers .json permeten a Cadrumo comprovar que el paquet
+        ha arribat sense canvis; no cal que els obris.
+      invoice: Factura {number}
+      invoice_missing: factura vinculada que ja no és al teu catàleg
+      invoices_heading: Factures en què es basa, per data
+      invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
+      manual_heading: Dades introduïdes a mà
+      manual_line: 'Casella {number}: {value}'
+      manual_line_note: 'Casella {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Període: {period}'
+      prepared: Preparat el {date} a les {time}
+      state: 'Estat: {state}'
+      taxpayer: 'Contribuent: {name} ({tax_id})'
+      title: Paquet de revisió · {modelo}
     taxation_comparison_words:
       below_materiality: Els dos resultats difereixen en {difference}, menys de {threshold},
         així que tant se val quina de les dues modalitats triïs.
@@ -4799,12 +4847,19 @@ application:
         està disponible ara mateix, així que no s'ha llegit l'extracte. Torna-ho a
         provar quan estigui disponible.
   reconciliation_export:
-    actor: Responsable
     advisory: Avís
-    advisory_code: Codi d'avís
     advisory_count: Avisos
-    calculation_revision: Càlcul desat
-    context: Context
+    advisory_extraction_profile_provisional: 'El disseny d''aquest document encara
+      no està confirmat amb un document real de l''AEAT: comprova els valors llegits
+      amb el document imprès.'
+    advisory_identity_anchor_unverified: No s'ha pogut comparar una dada que identifica
+      la declaració, perquè el document o el teu perfil no la indica.
+    advisory_other: Part d'aquesta comparació no s'ha pogut comprovar.
+    advisory_totals_not_reconciled: El total presentat no s'ha comparat amb el teu
+      càlcul; el resultat només cobreix a qui i a què correspon el document.
+    casilla: Casella
+    comparison_notice: Comparacions desades entre el teu càlcul i el document de l'AEAT.
+      Un valor buit és desconegut, no zero. Els avisos diuen què no s'ha pogut comprovar.
     date: Data
     difference_count: Diferències
     difference_kind: Tipus de diferència
@@ -4812,28 +4867,33 @@ application:
     difference_kind_header_field: Identitat del justificant
     difference_kind_total: Total presentat
     difference_reason: Motiu de la diferència
+    evidence_document: Document comparat
     evidence_kind: Tipus d'evidència
     evidence_kind_declaration: Declaració presentada
     evidence_kind_justificante: Justificant
-    evidence_reference: Referència d'evidència
     evidence_value: Valor de l'evidència
     field: Camp o casella
-    legal_refs: Referències legals
     modelo: Model
     period: Període
+    reason_casilla_extra_in_filed: El document mostra aquesta casella; el teu càlcul
+      no hi té valor.
+    reason_casilla_missing_in_filed: El teu càlcul té un valor en aquesta casella;
+      el document no la mostra.
+    reason_casilla_value_mismatch: La casella té un altre import al document.
+    reason_ejercicio_mismatch: El document és d'un altre exercici.
+    reason_modelo_mismatch: El document és d'un altre model.
+    reason_other: El valor desat i el del document no coincideixen.
+    reason_period_mismatch: El document és d'un altre període.
+    reason_tax_id_mismatch: El document és d'un altre contribuent.
+    reason_total_devolver_mismatch: L'import a retornar no coincideix amb el teu càlcul.
+    reason_total_ingresar_mismatch: L'import a ingressar no coincideix amb el teu
+      càlcul.
     record: Reconciliació
-    record_identity: Identitat completa del registre
-    registry_revision: Revisió normativa desada
-    saved_comparison_notice: Les comparacions desades conserven els valors i les referències
-      originals. Un valor buit és desconegut. Els avisos delimiten què s'ha comprovat;
-      una referència no demostra que es conservin els bytes del document.
     saved_value: Valor del càlcul desat
-    source_refs: Fonts oficials
     title: Reconciliacions desades
     verdict: Resultat de la comparació
     verdict_matches: Els valors coincideixen
     verdict_mismatches: Hi ha diferències
-    work_unit: Treball
     year: Exercici
   storage:
     calc_sheets:
@@ -4884,6 +4944,56 @@ application:
         communication_guide: Canvia les dades a %{inputs_tab}. Modelo mostra la comunicació;
           no calcula retencions.
         reported_data_caption: Dades declarades · edita les entrades als fulls d’origen
+      human:
+        constraint:
+          allowed_values: 'valors admesos: %{values}'
+          maximum: màxim %{value}
+          maximum_length: 'longitud màxima: %{length} caràcters'
+          minimum: mínim %{value}
+          minimum_length: 'longitud mínima: %{length} caràcters'
+          unbounded: sense límit numèric
+        guide:
+          blank_cell: Una cel·la buida és una dada pendent. Completa les dades necessàries
+            abans de fer servir el resultat.
+          scenario_inputs: Edita les dades a %{inputs_tab}. %{calculations_tab} mostra
+            el resultat i %{tariffs_tab}, els paràmetres que aplica.
+          working_document: Document de treball. No acredita la presentació de cap
+            declaració.
+        headers:
+          amount: Import
+          counterparty: Contrapart
+          currency: Moneda
+          data_origin: Origen de la dada
+          declared_value: Valor declarat
+          eur_amount: Import en euros
+          explanation: Explicació
+          fx_rate: Canvi a euros
+          iva_amount: Quota d'IVA
+          iva_rate: Tipus d'IVA
+          legal_basis: Normativa
+          official_source: Font oficial
+          taxable_base: Base imposable
+        ledger_income:
+          cash_received: Cobraments rebuts
+          declared_withholding: Retencions declarades a les factures d'ingressos
+          ingresos_integros: Ingressos íntegres fiscalment computables
+          taxable_base: Base imposable dels ingressos
+        legal_article: article %{article}
+        origin:
+          calculated_value: Càlcul
+          entered_value: Dada que has introduït
+          input_value: Dada d'entrada
+          ledger_movement: Moviment registrat
+          replaced_value: Dada que has substituït
+          source_value: Dada d'origen
+        parameter_for: 'Paràmetre per a: %{concepts}'
+        previous:
+          filing_year: 'Model %{modelo} · exercici %{year} · caselles: %{casillas}'
+          period_offset: 'Model %{modelo} · desplaçament de %{periods} períodes ·
+            caselles: %{casillas}'
+        protected:
+          calculated: Dades calculades i referències de consulta
+          reference: Dades i referències de consulta
       layout:
         errors:
           undeclared_reference: El disseny del full de càlcul referència un element
@@ -4913,20 +5023,14 @@ application:
           aeat_confirmation_discrepante: Discrepància amb l’evidència de l’AEAT
           aeat_confirmation_pendiente: 'Pendent: sense acceptació observada de l’AEAT'
           amount: Import (visualització numèrica)
-          amount_id: Identificador del resultat
-          art_104_tres_exclusion: Exclusió de l'article 104.Tres
-          attachments: Identificadors d'adjunts
           attribution_notice: Només l'atribució capturada connecta les fonts amb els
             resultats desats. La proximitat entre files no acredita una contribució.
-          authority: Generació de l'autoritat normativa
           availability: Selecció i disponibilitat d'evidència
           baseline_notice: Dades locals desades. Aquesta còpia serveix per revisar;
             no certifica una presentació ni una verificació.
           booked_date: Data comptable
           business_pct: Proporció empresarial registrada
-          byte_length: Mida original en bytes
           calculation_note: Nota del càlcul
-          calculation_revision: Revisió del càlcul
           calculation_state: Estat del càlcul desat
           calculation_state_borrador: 'Esborrany: provisional'
           calculation_state_descartado: Càlcul descartat
@@ -4935,9 +5039,9 @@ application:
             substituïda'
           calculation_state_verificado_completo: Càlcul local verificat
           casilla: Casella
-          category_id: Identificador de categoria
+          category: Categoria
           classification: Classificació empresarial
-          contribution: Identificador de contribució
+          concept: Concepte
           contribution_count: Nombre de contribucions capturades
           counterparty: Contrapart
           counterparty_country: País de la contrapart
@@ -4946,96 +5050,78 @@ application:
           current_filing: Presentació local actual en exportar
           deduction_fact_kind: Tipus de dada de deducció
           description: Descripció capturada
-          detail: Detall d'atribució capturat
-          digest: Empremta registrada
           direction: Sentit del moviment registrat
-          disposition: Codi de selecció d'evidència registrat
-          document_links: Identificadors de vincles documentals
+          document: Document
+          documents: Documents adjunts
           eur_value: Valor en EUR (visualització numèrica)
           evidence: Índex d'evidències
           evidence_count: Nombre d'evidències inventariades
           evidence_excluded: Exclosa de la selecció de fitxers
-          evidence_id: Identificador d'evidència
           evidence_included: Seleccionada per al paquet separat de fitxers
           evidence_missing: Fitxer històric absent
           evidence_scope: Abast de les evidències
           evidence_unavailable: Fitxer històric no disponible
-          exact_amount: Import exacte (text)
-          exact_business_pct: Proporció empresarial exacta (text)
           exact_decimal_notice: Les cel·les numèriques són valors de visualització.
             El text decimal exacte conserva el valor desat i la seva escala; aquí
             no s'arrodoneix ni es recalcula.
-          exact_eur_value: Valor exacte en EUR (text)
-          exact_fx_rate: Tipus de canvi exacte (text)
-          exact_iva_amount: Quota exacta d'IVA (text)
-          exact_iva_rate: Tipus exacte d'IVA (text)
-          exact_m210_applicable_rate: Tipus exacte del Modelo 210 (text)
-          exact_m210_gross_income_amount: Ingressos íntegres exactes del Modelo 210
-            (text)
-          exact_recargo_amount: Quota exacta de recàrrec (text)
-          exact_taxable_base: Base imposable exacta (text)
           exact_value: Valor decimal exacte (text)
           exported_at: Data d'exportació
           external_notes_notice: Escriu aquí les teves troballes i escenaris. Cadrumo
             no importa mai els teus canvis. Les dades locals desades es mantenen a
             part.
           field: Camp
-          filing_record: Registre de presentació seleccionat
           filing_status: Estat del registre de presentació desat
           filing_status_supersedido: 'Substituït: històric'
           filing_status_vigente: Vigent
           finding: Troballa
+          finding_amount_attribution_unavailable: Alguns resultats no indiquen de
+            quins moviments procedeixen; són resultats desats, no totals deduïts de
+            files properes.
+          finding_captured_ledger_unavailable: Aquest càlcul no va conservar els moviments
+            del llibre que el van alimentar; no s'han substituït pels actuals.
           finding_count: Nombre de troballes
-          formula: Referència de fórmula registrada
+          finding_original_authority_generation_unavailable: Aquest càlcul desat no
+            conserva la versió exacta de les normes amb què es va fer; es mostra tal
+            com es va desar.
+          finding_other: Observació sobre la revisió desada.
+          finding_saved_display_semantics_unavailable: Els valors conserven els decimals
+            desats; la moneda, la unitat i l'arrodoniment no es dedueixen.
+          finding_saved_form_layout_unavailable: El càlcul desat no conserva el disseny
+            original del formulari; aquesta revisió mostra taules, no el formulari
+            actual.
           fx_rate: Tipus de canvi registrat
           index_only_notice: Aquest índex no conté fitxers originals. Els fitxers
             seleccionats requereixen un paquet separat. Els fitxers històrics absents
             continuen absents.
-          input_classification: Classificació de l'entrada
-          invoice: Identificador de factura vinculada
           irpf_category: Categoria d'IRPF registrada
           iva_amount: Quota d'IVA (visualització numèrica)
           iva_category: Categoria d'IVA registrada
           iva_rate: Tipus d'IVA registrat
-          kind: Codi de tipus de font registrat
           ledger: Llibre capturat
-          ledger_notice: Files del llibre capturades. Els imports són magnituds; el
-            sentit es registra a part. El text decimal exacte acompanya la visualització
-            numèrica. Les columnes addicionals conserven les dades fiscals capturades.
           ledger_row_count: Nombre de files del llibre capturades
           ledger_scope_notice: Instantània explícita del llibre. No implica que les
             files contribueixin a un càlcul.
-          ledger_snapshot: Instantània del llibre
-          legal_refs: Referències legals
           lifecycle_state: Estat del cicle de vida registrat
-          m210_applicable_rate: Tipus aplicable del Modelo 210
-          m210_asset_or_right_id: Identificador de bé o dret del Modelo 210
-          m210_gross_income_amount: Ingressos íntegres del Modelo 210
-          m210_official_tipo_renta_code: Codi de tipus de renda del Modelo 210
-          m210_payer_id: Identificador de pagador del Modelo 210
-          m210_payer_mode: Modalitat de pagador del Modelo 210
+          linked_invoice: Factura vinculada
+          linked_invoice_unnamed: Factura vinculada sense número al teu catàleg
           media_type: Tipus de fitxer
           missing_data: Dades absents
           modelo: Modelo
+          movement: Moviment
+          movements_notice: Moviments del llibre desats amb el càlcul. Els imports
+            són magnituds; el sentit s'indica a part.
           'no': 'No'
           no_captured_rows: Aquesta instantània no conté files per a aquesta secció.
-          no_inventory_reference: Sense referència d'inventari capturada
           not_captured: No capturat
           not_captured_notice: No capturat vol dir que la instantània seleccionada
             no té un valor per a aquesta dada. No vol dir zero ni no aplicable.
           not_ledger_source: La font no és una fila del llibre
           numeric_notice: Visualització numèrica
           overview: Resum de la revisió
+          overview_hint: La pestanya Guía resumeix aquesta revisió.
           period: Any i període
-          prorrata_reference: Referència de prorrata
-          prorrata_sector_id: Identificador de sector de prorrata
-          publication: Identificador de publicació
-          purchase_invoice_evidence: Identificador d'evidència de factura de compra
-          reason: Motiu de disponibilitat capturat
           recargo_amount: Quota de recàrrec d'equivalència
           reference: Referència de dades desades / coordenada de cel·la
-          registry_digest: Empremta del registre normatiu
-          registry_revision: Revisió del registre normatiu
           result_count: Nombre de resultats desats
           results: Resultats desats
           review: Les teves notes de revisió
@@ -5043,34 +5129,24 @@ application:
           review_quality: Estat de la revisió
           review_status: Estat de la teva revisió
           reviewer: Revisor
-          rounding: Regla d'arrodoniment registrada
-          row_id: Coordenada de fila
+          row: Fila
           scenario: El teu escenari
           scope: Abast de la selecció
-          snapshot: Empremta de la instantània
-          source_id: Identificador de font
-          source_jurisdiction: Jurisdicció d'origen
+          size_kb: Mida (KB)
           source_kind: Tipus de font
           source_kind_adjustment: Ajust
           source_kind_invoice: Factura
           source_kind_ledger_row: Fila del llibre
           source_kind_manual_input: Entrada manual
           source_kind_unavailable: Font històrica no disponible
-          source_refs: Referències de fonts
-          source_revision: Revisió de la font
           sources: Atribució de fonts
-          status: Codi d'estat registrat
           status_incomplete: Incomplet
           status_provisional: Provisional
           status_verified: Dades locals verificades
           taxable_base: Base imposable (visualització numèrica)
-          transaction: Identificador del moviment
           unattributed: Sense atribució de càlcul capturada
-          unit: Unitat registrada
-          usage_ratio_id: Identificador de proporció d'ús
           value: Valor desat / visualització numèrica
           value_date: Data valor
-          work_unit: Unitat de treball
           'yes': Sí
       translator:
         errors:

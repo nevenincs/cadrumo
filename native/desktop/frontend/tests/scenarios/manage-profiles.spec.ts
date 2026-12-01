@@ -228,3 +228,39 @@ for (const locale of ["es", "ca", "hu"]) {
     );
   });
 }
+
+test("a profile under a name the command line would rewrite is deleted like any other", async ({
+  page,
+}) => {
+  const name = "Rebajas 50%";
+  const manager = await manage(page, "odd-names");
+  await manager
+    .getByRole("listitem")
+    .filter({ hasText: name })
+    .getByRole("button", {
+      name: label("desktop.account.manage.delete_title", { name }),
+    })
+    .click();
+  const review = page.getByRole("dialog", {
+    name: label("desktop.account.manage.delete_title", { name }),
+  });
+  await review.getByRole("textbox").fill(name);
+  await review.getByRole("checkbox").check();
+  await review
+    .getByRole("button", {
+      name: label("desktop.account.manage.delete"),
+      exact: true,
+    })
+    .click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: label("desktop.account.manage.deleted", { name }) }),
+  ).toBeVisible();
+  await expect(
+    manager.getByRole("listitem").filter({ hasText: name }),
+  ).toHaveCount(0);
+  await expect(
+    manager.getByRole("listitem").filter({ hasText: "Ana Soler Vidal" }),
+  ).toHaveCount(1);
+});

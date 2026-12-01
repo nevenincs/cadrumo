@@ -1296,6 +1296,43 @@ desktop:
       nothing_found: Nincs találat.
       nothing_new: Nincs újdonság.
       notifications:
+        document:
+          base_sancion: A bírság alapja
+          busy: Folyamatban van egy frissítés az AEAT-től. Várd meg, amíg befejeződik.
+          capture: Dokumentum lekérése az AEAT-től
+          capture_failed: A dokumentumot nem sikerült lekérni.
+          capture_unknown: Nem tudni, megérkezett-e a dokumentum. Lent látod, mi van
+            most a Cadrumóban.
+          capturing: A dokumentum lekérése…
+          clave_liquidacion: Adómegállapítási kulcs
+          close: Dokumentum elrejtése
+          diferencia: Különbözet
+          fetched_on: 'Lekérve: {date}'
+          importe_a_ingresar: Fizetendő összeg
+          kind: Típus
+          kind_liquidacion: Adómegállapítás (liquidación)
+          kind_sancion: Bírság (sanción)
+          loading: A tárolt dokumentum olvasása…
+          not_captured: A Cadrumo még nem rendelkezik ennek az értesítésnek a dokumentumával.
+          open: Dokumentum megtekintése
+          porcentaje_minimo: Minimális százalék
+          reduccion_conformidad: Csökkentés egyetértés esetén
+          reduccion_pronto_pago: Csökkentés azonnali fizetés esetén
+          referencia: Hivatkozási szám
+          refusal:
+            document_unreadable: A PDF nem nyitható meg, vagy nincs benne olvasható
+              szöveg.
+            figures_ambiguous: Ugyanaz a felirat különböző számokkal szerepel.
+            figures_inconsistent: A nyomtatott összegek nem egyeznek egymással.
+            figures_malformed: Egy nyomtatott szám nem összeg vagy százalék alakú.
+            figures_missing: A dokumentumból hiányzik egy szükséges összeg.
+            not_recorded: Az ok nem lett megőrizve, amikor a dokumentum letöltődött.
+            reduction_rules_unavailable: A bírság erre a dátumra vonatkozó csökkentéseit
+              nem sikerült lekérdezni.
+          sancion_resultante: Kiszabott bírság
+          title: Az értesítés dokumentuma
+          unavailable: A tárolt dokumentumot nem sikerült beolvasni. Próbáld újra.
+          unparsed: A Cadrumo megőrzi a dokumentumot, de az összegeit nem tudta beolvasni.
         empty: Nincs értesítés.
         group:
           read: Olvasott ({count})
@@ -3030,7 +3067,9 @@ desktop:
       copy_selection: Másolás TSV-ként
       count_unknown: A tételek számát nem sikerült beolvasni.
       counting: Számolás…
-      description: Helyi fájl neked vagy a könyvelődnek. Semmi sem megy az AEAT-nek.
+      description: 'Fájl neked vagy a könyvelődnek az időszak tételeivel, a könyv
+        oszlopaival és szavaival: a számla a számával és a partner adószáma, ha a
+        számla feltünteti, belső azonosítók nélkül. Semmi sem megy az AEAT-nek.'
       done: A fájl elkészült
       done_note: 'Kiírt tételek ({name}): {count}.'
       file: Mentés másként
@@ -5635,8 +5674,6 @@ desktop:
         zárul.
       unknown_start: Nem sikerült megerősíteni, hogy elindult-e a szinkronizálás.
         Ne indíts másikat; fordulj az ügyfélszolgálathoz.
-      unsupported: Ehhez a bejelentkezéshez a terminálban elérhető művelet szükséges.
-        Szakítsd meg ezt a próbálkozást, és használd a terminál Censo-szinkronizálását.
     close_dialog: Bezárás
     compact: Tömör nézet
     complete: Profil beállításának befejezése
@@ -6076,8 +6113,6 @@ desktop:
     submit: Bejelentkezés
     submitting: Bejelentkezés…
     title: Jelentkezz be a Cadrumóba
-    unnameable: Nyisd meg a munkaterületet, hogy bejelentkezz ebbe a profilba.
-    unsupported: Ezen a rendszeren a munkaterületen jelentkezhetsz be.
   split:
     resize: Dokumentáció és munkaterület átméretezése
     side_by_side: Dokumentáció és munkaterület egymás mellé
@@ -8863,6 +8898,11 @@ tui:
         review_counts: 'Átnézés: függő {pending}, átnézett {reviewed}, kihagyott {skipped}'
         stale_filing: 'A(z) {modelo} Modelo ({period} {year}) olyan tételekkel lett
           beadva, amelyek azóta változtak: {changed} módosult, {removed} törölve'
+        stale_filing_invoices: 'A(z) {modelo} {period} {year} modelót olyan számlákkal
+          vagy azokat kifizető mozgásokkal nyújtottad be, amelyek azóta megváltoztak:
+          {changes} számla'
+        stale_filing_invoices_unavailable: A(z) {modelo} {period} {year} modelót nem
+          sikerült összevetni a számláival
         stale_filing_register: 'A(z) {modelo} {period} {year} modelót olyan eszköznyilvántartással
           nyújtottad be, amely azóta megváltozott: {changes} változás'
         stale_filing_register_unavailable: A(z) {modelo} {period} {year} modelót nem
@@ -11312,7 +11352,9 @@ workspace:
           detail: Minden rovat a képletével, táblázatfájlban.
         package:
           action: Csomag előkészítése
-          detail: Egyetlen személynek titkosítva, aki megjegyzéseket küldhet vissza.
+          detail: 'Titkosítatlan ZIP: olvasható összefoglaló, a hivatalos fájl és
+            az adatok, amelyekkel a Cadrumo ellenőrzi. Benne van az adóazonosítód
+            és a számaid; csak megbízható csatornán oszd meg.'
           title: Csomag a könyvelődnek
       export_again: Újbóli exportálás
       export_again_warning: Az újbóli exportálás új fájlt hoz létre; csak helyesbítéshez
@@ -11796,6 +11838,10 @@ workspace:
       failed: Nem sikerült. Próbáld újra.
       not_done: Nem történt meg; semmi sem változott.
       refused: Nem történt meg. Semmi sem változott.
+      refused_unread: Nem történt meg, és semmi sem változott, de a Cadrumo nem tudta
+        kiolvasni az okát.
+      request_not_accepted: 'Nem történt meg, és semmi sem változott: a Cadrumo nem
+        fogadta el, amit ez az ablak kért. Ez az alkalmazás hibája, nem az adataidé.'
     page:
       answers: A számítás által használt válaszok
       calculation_details: A számítás részletei, a nyomtatványon nem szerepelnek

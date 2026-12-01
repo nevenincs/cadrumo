@@ -1,6 +1,6 @@
 """Saved baselines, honest gaps and bounded review layouts."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -23,14 +23,13 @@ def test_recorded_amount_is_not_recalculated_from_ledger() -> None:
     cells = {
         address.qualified(): value for block in plan_value_blocks(plan) for address, value in block.addressed_values()
     }
+    assert cells["'Cálculos'!A5"] == "29"
     assert cells["'Cálculos'!D5"] == Decimal("99.75")
     assert cells["'Cálculos'!E5"] == "99.75"
-    assert cells["'Cálculos'!I5"] == "'Procedencia'!A5"
-    assert cells["'Procedencia'!F5"] == "'Detalle'!A5"
-    assert cells["'Procedencia'!H5"] == "'Evidencia'!A5"
-    assert cells["'Detalle'!J5"] == Decimal("25.20")
-    assert cells["'Evidencia'!C5"] == "missing"
-    assert "provisional" in cells.values()
+    assert cells["'Procedencia'!A5"] == "Casilla 29"
+    assert cells["'Detalle'!R5"] == Decimal("25.20")
+    assert cells["'Evidencia'!E5"] == "Evidence missing"
+    assert "Status provisional" in cells.values()
     assert not plan.formula_cells
     assert not plan.protected_ranges
     assert len(cells) == len(plan.value_cells)
@@ -70,7 +69,7 @@ def test_formula_looking_source_text_remains_a_literal_plan_value() -> None:
     plan = build_review_workbook(
         review_snapshot(), publication_id=UUID(int=2), exported_at=datetime(2026, 10, 5, tzinfo=UTC), label=review_label
     )
-    text = next(cell for cell in plan.value_cells if cell.address.qualified() == "'Detalle'!K5")
+    text = next(cell for cell in plan.value_cells if cell.address.qualified() == "'Detalle'!D5")
     assert text.value == '=IMPORTXML("https://example.invalid", "x")'
     assert not plan.formula_cells
 
@@ -98,9 +97,10 @@ def test_large_ledger_is_bounded_and_contains_last_captured_row() -> None:
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
     )
-    assert (
-        next(cell.value for cell in plan.value_cells if cell.address.qualified() == "'Detalle'!A1004") == f"{999:064x}"
+    assert next(cell.value for cell in plan.value_cells if cell.address.qualified() == "'Detalle'!A1004") == Decimal(
+        (date.fromisoformat(str(original.booked_date)) - date(1899, 12, 30)).days
     )
+    assert not any(f"{999:064x}" in str(cell.value) for cell in plan.value_cells)
     assert len(plan.value_cells) < 60_000
 
 

@@ -142,7 +142,9 @@ export function IvaWalletDialog({
       if (!outcome || !active.current) return;
       if (outcome.kind === "settled") setWritten(outcome.result);
       else if (outcome.kind === "refused")
-        setNotice(outcome.words ?? t("workspace.modelo.outcome.refused"));
+        setNotice(
+          outcome.words ?? t("workspace.modelo.outcome.refused_unread"),
+        );
       else if (outcome.kind === "not_sent")
         setNotice(t("workspace.modelo.outcome.failed"));
       if (outcome.kind === "settled" || outcome.kind === "saved_unread") {

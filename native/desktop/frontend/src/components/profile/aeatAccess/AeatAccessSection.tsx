@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import type {
-  AeatAccessManagementPort,
-  AeatAccessOutcome,
   AeatRead,
   AeatSessionAction,
   AeatSessionOutcome,
-  AeatSessionRead,
   ApoderadoAction,
   ApoderadoOutcome,
-  ApoderadoRead,
   AuthDiagnosticOutcome,
-  AuthDiagnosticRow,
   CertificateAction,
   CertificateOutcome,
-  CertificateSourceList,
   ChosenCertificate,
 } from "../../../shell/aeatAccess";
+import type {
+  AeatAccessManagementPort,
+  AeatAccessOutcome,
+  AeatSessionRead,
+  ApoderadoRead,
+  AuthDiagnosticRow,
+  CertificateSourceList,
+} from "../../../shell/aeatAccessContract";
 import { useStrings } from "../../../shell/strings";
 import { AccessDiagnosticsGroup } from "./AccessDiagnosticsGroup";
 import { AeatSessionGroup } from "./AeatSessionGroup";

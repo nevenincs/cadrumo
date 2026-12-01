@@ -6,11 +6,11 @@ import {
   password,
   submit,
   calls,
-  tui,
 } from "../support/scenarioShell";
 import { messagesButton } from "../support/scenarioRail";
 
-// The messages button: unread counts, opening the TUI, and the unknown and withheld states.
+// The messages button: unread counts, opening the AEAT data page with the
+// TUI's workspace left closed, and the unknown and withheld states.
 
 test.beforeEach(async ({ page: target }) => {
   await startFromDocs(target);
@@ -22,7 +22,7 @@ const named = (key: string, values: Record<string, string | number> = {}) =>
     label(key),
   )}`;
 
-test("the messages button counts what is unread and opens the TUI", async ({
+test("the messages button counts what is unread and opens the AEAT data page", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
@@ -35,20 +35,16 @@ test("the messages button counts what is unread and opens the TUI", async ({
   await expect(button.locator("[data-pin]")).toHaveCount(0);
   await expect.poll(calls(target, "notifications")).toBe(1);
   await button.click();
-  await expect(tui(target)).toBeFocused();
-  // Hidden, the TUI is shown again.
-  await target
-    .locator('[data-dock-header="tui"]')
-    .getByRole("button")
-    .last()
-    .click();
+  // The notifications are listed on the AEAT data page; the workspace is
+  // never opened for them.
+  await expect(target.locator(".aeat-sync-page")).toBeVisible();
   await expect(target.locator(".pane-tui")).toBeHidden();
   await button.click();
-  await expect(target.locator(".pane-tui")).toBeVisible();
-  await expect(tui(target)).toBeFocused();
+  await expect(target.locator(".aeat-sync-page")).toBeVisible();
+  await expect(target.locator(".pane-tui")).toBeHidden();
 });
 
-test("the palette's messages action opens the TUI", async ({
+test("the palette's messages action opens the AEAT data page, not the workspace", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
@@ -61,7 +57,8 @@ test("the palette's messages action opens the TUI", async ({
     .fill(label("desktop.rail.messages"));
   await target.keyboard.press("Enter");
   await expect(palette).toHaveCount(0);
-  await expect(tui(target)).toBeFocused();
+  await expect(target.locator(".aeat-sync-page")).toBeVisible();
+  await expect(target.locator(".pane-tui")).toBeHidden();
 });
 
 test("messages are read at sign-in and dropped at sign-out, never while signed out", async ({
@@ -111,21 +108,16 @@ test("until the messages answer, the button shows them as not known", async ({
   await expect(button.locator("[data-pin]")).toHaveCount(0);
 });
 
-test("messages, with the TUI withheld, leads to the way in", async ({
+test("messages, signed out, asks for the sign-in and leaves the workspace closed", async ({
   page: target,
 }) => {
   await open(target, "signed-out");
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  // From the documentation's side of the window, with the TUI not opened.
   await expect(target.locator(".pane-tui")).toBeHidden();
   await messagesButton(target).click();
-  await expect(
-    target.locator(".pane-tui").getByRole("button", {
-      name: label("desktop.signin.submit"),
-      exact: true,
-    }),
-  ).toBeFocused();
+  await expect(target.locator(".sign-in")).toBeVisible();
+  await expect(target.locator(".pane-tui")).toBeHidden();
 });
 
 test("what is not known of the messages is said, never shown as none unread", async ({

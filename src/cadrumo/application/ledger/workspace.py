@@ -202,14 +202,20 @@ class LedgerAffectedDeclarationRefV1(BaseModel):
     removed_count: NonNegativeInt
     register_state: FiledRegisterState = FiledRegisterState.CURRENT
     register_change_count: NonNegativeInt = 0
+    invoice_state: FiledRegisterState = FiledRegisterState.CURRENT
+    invoice_change_count: NonNegativeInt = 0
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _period_matches_year(self) -> LedgerAffectedDeclarationRefV1:
         if self.period.filing_year != self.filing_year:
             raise ValueError("affected declaration period must match its filing year")
-        if self.changed_count + self.removed_count == 0 and self.register_state is FiledRegisterState.CURRENT:
-            raise ValueError("an affected declaration must carry Ledger or register drift")
+        if (
+            self.changed_count + self.removed_count == 0
+            and self.register_state is FiledRegisterState.CURRENT
+            and self.invoice_state is FiledRegisterState.CURRENT
+        ):
+            raise ValueError("an affected declaration must carry Ledger, register or invoice drift")
         return self
 
 
@@ -310,6 +316,8 @@ def project_affected_declaration_reconciliations(
                 removed_count=len(verdict.removed),
                 register_state=verdict.register_state,
                 register_change_count=verdict.register_change_count,
+                invoice_state=verdict.invoice_state,
+                invoice_change_count=verdict.invoice_change_count,
             )
         )
     return tuple(

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { ProfileDeleteReview, ProfileList } from "@/ipc/account";
-import { nameable, type ProfileAccounts } from "@/shell/profiles";
+import type { ProfileAccounts } from "@/shell/profiles";
 import type { SignInController } from "@/shell/signIn";
 import { useStrings } from "@/shell/strings";
 
@@ -264,7 +264,7 @@ export function ManageProfiles({
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={busy || !nameable(profile.name)}
+                      disabled={busy}
                       onClick={() => void prepare(profile.name)}
                       aria-label={t("desktop.account.manage.delete_title", {
                         name: profile.name,

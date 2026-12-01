@@ -358,7 +358,8 @@ def review_list(
     lines.extend(
         f"{row.evidence_reference}\t{row.blocking_count}\t"
         f"{','.join(row.reasons) or '-'}\t{row.extractor}\t"
-        f"{row.advisory_count}\t{','.join(row.advisories) or '-'}"
+        f"{row.advisory_count}\t{','.join(row.advisories) or '-'}\t"
+        f"{', '.join(tr(f'desktop.ledger.documents.field.{field}') for field in row.unread_fields) or '-'}"
         for row in rows
     )
     notices = _review_queue_notices(rows)

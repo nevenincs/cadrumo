@@ -72,7 +72,7 @@ entries = [
     { key = "slot.RATE_4.numeric", value = "true" },
     { key = "slot.RATE_4.rate_role", value = "ordinary" },
     { key = "slot.RATE_5.value", value = "RATE_5" },
-    { key = "slot.RATE_5.description", value = "Transitional reduced foodstuff and olive-oil slot; coexisting with the ordinary reduced slot." },
+    { key = "slot.RATE_5.description", value = "Transitional reduced electricity, foodstuff and olive-oil slot; coexisting with the ordinary reduced slot." },
     { key = "slot.RATE_5.category", value = "domestic_reduced" },
     { key = "slot.RATE_5.substrate_kind", value = "reduced" },
     { key = "slot.RATE_5.numeric", value = "true" },

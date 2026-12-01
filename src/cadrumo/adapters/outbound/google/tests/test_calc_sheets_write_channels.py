@@ -95,7 +95,7 @@ def test_only_generated_formulas_use_user_entered_input() -> None:
     assert not any(isinstance(cell, str) and cell in entered for cell in _cells(by_input["RAW"].body))
 
 
-def test_structural_batch_that_creates_unkeyed_metadata_is_never_transport_retried() -> None:
+def test_structural_batch_is_never_transport_retried_and_stamps_no_review_identity() -> None:
     plan = _review_plan()
     recorder: Any = _Recorder()
 
@@ -110,5 +110,7 @@ def test_structural_batch_that_creates_unkeyed_metadata_is_never_transport_retri
 
     ((request, action, retry),) = recorder.calls
     assert action == "sheets.spreadsheets.batchUpdate.structural"
-    assert any("createDeveloperMetadata" in item for item in request.body["requests"])
+    # Protected ranges and notes are not de-duplicated by Sheets, so the batch is
+    # never replayed; the review copy carries no machine identity stamp at all.
+    assert not any("createDeveloperMetadata" in item for item in request.body["requests"])
     assert retry is RequestRetryPolicy.SINGLE_ATTEMPT

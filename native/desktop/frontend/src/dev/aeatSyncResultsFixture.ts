@@ -17,6 +17,7 @@ import type {
   FiledRowActionView,
   NotificationRow,
 } from "../shell/aeatSyncResults";
+import type { NotificationDocumentViewPublicResultV1 } from "../shell/notificationDocumentContract";
 
 /** What the scenario's AEAT results are served. */
 export type AeatSyncResultsMode =
@@ -175,26 +176,74 @@ const notifications: NotificationRow[] = [
     received_on: dayAgo(2),
     read: false,
     read_on: null,
+    document: null,
   },
   {
     subject: "Aviso de vencimiento de plazo",
     received_on: dayAgo(6),
     read: false,
     read_on: null,
+    document: null,
   },
   {
     subject: "Comunicación sobre el modelo 130",
     received_on: dayAgo(25),
     read: true,
     read_on: dayAgo(24),
+    document: "DEMO0130",
   },
   {
     subject: "Acuse de recibo de la declaración anual",
     received_on: dayAgo(80),
     read: true,
     read_on: dayAgo(79),
+    document: "DEMO0100",
   },
 ];
+
+/** The demo documents the profile holds, as the product projects them: one
+ * read in full, and one, once brought, whose figures it would not vouch for. */
+function storedDocument(
+  document: string,
+): NotificationDocumentViewPublicResultV1 {
+  const base = {
+    bucket_id: "demo",
+    certificado_id: document,
+    attachment_id: "0".repeat(64),
+    document_sha256: "0".repeat(64),
+    byte_size: 48213,
+    source_url: "https://sede.agenciatributaria.gob.es/",
+    fetched_at: ago(1),
+    mode: "read" as const,
+  };
+  return document === "DEMO0130"
+    ? {
+        ...base,
+        sancion_parsed: true,
+        parse_refusal: null,
+        sancion: {
+          certificado_id: document,
+          clave_liquidacion: "A2860024506000123",
+          referencia: "2024GRC71000012K",
+          nif: "00000000T",
+          objeto_tributario: "sancion",
+          base_sancion: "1200.00",
+          porcentaje_minimo: "50.00",
+          sancion_resultante: "600.00",
+          reduccion_conformidad: "180.00",
+          reduccion_pronto_pago: "105.00",
+          diferencia: null,
+          importe_a_ingresar: "315.00",
+          document_sha256: "0".repeat(64),
+        },
+      }
+    : {
+        ...base,
+        sancion_parsed: false,
+        sancion: null,
+        parse_refusal: "figures_missing",
+      };
+}
 
 function served(mode: AeatSyncResultsMode): AeatSyncResults {
   const years = {
@@ -387,6 +436,8 @@ export function aeatSyncResultsFixture(
   });
   let reads = 0;
   let retries = 0;
+  // The demo documents the profile holds; the older one is brought on asking.
+  const held = new Set(["DEMO0130"]);
   // Where each row's demo reads stand, as the host would keep them.
   const standing = new Map<string, FiledRowActionSettled>();
   const attempts = new Map<string, number>();
@@ -427,6 +478,24 @@ export function aeatSyncResultsFixture(
       attempts.set(at, attempt);
       const settled = demoOutcome(row, action, attempt);
       standing.set(at, settled);
+      return new Promise((resolve) => setTimeout(() => resolve(settled), 600));
+    },
+    openDocument(_profile, document) {
+      say(`aeatSyncResults.openDocument ${document}`);
+      const served: NotificationDocumentViewPublicResultV1 | null = held.has(
+        document,
+      )
+        ? storedDocument(document)
+        : null;
+      return new Promise((resolve) => setTimeout(() => resolve(served), 300));
+    },
+    captureDocument(_profile, document) {
+      say(`aeatSyncResults.captureDocument ${document}`);
+      held.add(document);
+      const settled: FiledRowActionSettled = {
+        outcome: "brought",
+        reason: null,
+      };
       return new Promise((resolve) => setTimeout(() => resolve(settled), 600));
     },
     retry(_profile, area, part, acknowledgedUnknown) {

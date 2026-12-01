@@ -106,6 +106,27 @@ def status_lines(status: LedgerStatusProjection) -> tuple[str, ...]:
         for filing in status.stale_filings
         if filing.register_state is FiledRegisterState.UNAVAILABLE
     )
+    lines.extend(
+        tr(
+            "tui.ledger.entry_tools.health.stale_filing_invoices",
+            modelo=filing.modelo,
+            year=filing.filing_year,
+            period=filing.period,
+            changes=filing.invoice_change_count,
+        )
+        for filing in status.stale_filings
+        if filing.invoice_state is FiledRegisterState.CHANGED
+    )
+    lines.extend(
+        tr(
+            "tui.ledger.entry_tools.health.stale_filing_invoices_unavailable",
+            modelo=filing.modelo,
+            year=filing.filing_year,
+            period=filing.period,
+        )
+        for filing in status.stale_filings
+        if filing.invoice_state is FiledRegisterState.UNAVAILABLE
+    )
     return tuple(lines)
 
 

@@ -33,6 +33,7 @@ from cadrumo.application.live.notification_documents import (
     NotificationDocumentRecord,
     NotificationDocumentService,
 )
+from cadrumo.application.live.notification_ports import NotificationParseRefusal
 from cadrumo.application.live.snapshot_base import SnapshotRepository
 from cadrumo.application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from cadrumo.application.operations.frontend_requests import (
@@ -148,7 +149,7 @@ def _record(
         source_url=f"https://sede.example/notification/{certificado_id}",
         fetched_at=fetched_at,
         sancion=reading,
-        parse_refusal=None if parsed else "SancionParseError: no text layer",
+        parse_refusal=None if parsed else NotificationParseRefusal.DOCUMENT_UNREADABLE,
     )
 
 

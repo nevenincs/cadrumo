@@ -12,6 +12,7 @@
 import type {
   AeatSoftwareIdentityGrade,
   CalculationRevisionId,
+  CalculationRevisionState,
   CasillaId,
   ContentDigest,
   FilingRecordId,
@@ -37,6 +38,35 @@ import type {
  * write, and nothing optional to verify.
  */
 export type CalculationReportDocumentFormat = "csv" | "pdf";
+
+/**
+ * Exact saved selection and an operator-chosen absolute destination.
+ */
+export type CalculationReviewXlsxRequest = {
+  profile_id: string;
+  calculation_revision_id: CalculationRevisionId;
+  filing_record_id?: string | null;
+  output_path: string;
+  replace_existing?: boolean;
+  report_language?: OutputLanguage;
+};
+
+/**
+ * Published-byte identity, saved lifecycle and review quality without taxpayer
+ * values.
+ */
+export type CalculationReviewXlsxResult = {
+  profile_id: string;
+  calculation_revision_id: CalculationRevisionId;
+  work_unit_id: WorkUnitId;
+  output_path: string;
+  byte_size: number;
+  file_sha256: ContentDigest;
+  snapshot_digest: ContentDigest;
+  title: string;
+  calculation_state: CalculationRevisionState;
+  review_status: ReviewStatus;
+};
 
 /**
  * Complete calculation-report receipt without report contents or taxpayer
@@ -185,3 +215,8 @@ export type ModeloExportRequest = {
  */
 export type PaymentInstalmentElection =
   "single" | "two_instalments_second_debited" | "two_instalments_second_paid";
+
+/**
+ * Review quality does not confer filing or audit certification.
+ */
+export type ReviewStatus = "provisional" | "verified" | "incomplete";

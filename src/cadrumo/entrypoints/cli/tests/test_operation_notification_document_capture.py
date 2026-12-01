@@ -19,6 +19,7 @@ from ....application.live.notification_document_capture_operation import (
     NotificationDocumentCapturePublicResultV1,
     NotificationDocumentCaptureRequest,
 )
+from ....application.live.notification_ports import NotificationParseRefusal
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .. import operation_notification_document_capture as bridge
 from .operation_bridge_support import bind_profile_submission
@@ -45,7 +46,7 @@ def _projection(*, already_in_custody: bool = False) -> NotificationDocumentCapt
         fetched_at=_FETCHED_AT,
         sancion_parsed=False,
         sancion=None,
-        parse_refusal="No extractable text layer",
+        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
         mode="read",
         already_in_custody=already_in_custody,
     )

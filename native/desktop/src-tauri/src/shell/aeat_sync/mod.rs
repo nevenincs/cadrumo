@@ -7,9 +7,12 @@
 //! The window receives closed states and outcomes only, never an operation,
 //! snapshot or row identifier, a refusal code or a path. The exceptions are
 //! the Borrador 100 reads, which serve the product's own projections of the
-//! drafts and their comparison, in its words.
+//! drafts and their comparison, in its words, and the notification documents:
+//! a read notification carries the AEAT reference its document is opened by,
+//! and the stored document is served as the product projects it.
 mod admitted;
 mod borrador;
+mod notification_document;
 pub(crate) mod outcome;
 mod rows;
 mod run;
@@ -21,6 +24,12 @@ use super::setup::{SetupHost, wire as setup_wire};
 use super::user_profile::{Cue, ProfileHost, censo};
 use crate::agent::person::{HeldPerson, PersonEvent};
 use admitted::{Area, RowAction, admitted};
+use notification_document::{
+    __cmd__aeat_sync_notification_document, __cmd__aeat_sync_notification_document_capture,
+    __tauri_command_name_aeat_sync_notification_document,
+    __tauri_command_name_aeat_sync_notification_document_capture, aeat_sync_notification_document,
+    aeat_sync_notification_document_capture,
+};
 use outcome::{Counts, Outcome, Reason};
 use run::{Part, Run, Settled, Snapshot, Step};
 use serde::{Deserialize, Serialize};
@@ -580,7 +589,7 @@ fn census_outcome(state: &str, session_ended: bool) -> Option<Settled> {
         },
         "done" => Settled::of(Outcome::Brought),
         "stopped" => Settled::of(Outcome::NothingFound),
-        "failed" | "unsupported" => Settled::of(Outcome::Failed(Reason::Other)),
+        "failed" => Settled::of(Outcome::Failed(Reason::Other)),
         "unknown" => Settled::of(Outcome::Unknown),
         _ => return None,
     });
@@ -1529,7 +1538,9 @@ pub async fn aeat_sync_row_action(
     Ok(row_settled(settled.outcome))
 }
 
-/// One notification as the window lists it, without identifiers.
+/// One notification as the window lists it. Its only identifier is the AEAT
+/// reference of its document, served where AEAT shows it read: only then may
+/// the document be fetched or opened.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct NotificationRow {
     subject: String,
@@ -1537,6 +1548,7 @@ pub struct NotificationRow {
     received_on: String,
     read: bool,
     read_on: Option<String>,
+    document: Option<String>,
 }
 
 fn text(value: &Value) -> Result<String> {
@@ -1547,8 +1559,9 @@ fn text(value: &Value) -> Result<String> {
         .ok_or_else(protocol)
 }
 
-/// The rows of the latest notifications capture, with read state only. The
-/// notifications listed are those of AEAT's own mailbox.
+/// The rows of the latest notifications capture, with their read state and,
+/// where read, their document's reference. The notifications listed are
+/// those of AEAT's own mailbox.
 fn notification_rows(shown: &Value) -> Result<Vec<NotificationRow>> {
     let rows = shown["rows"].as_array().ok_or_else(protocol)?;
     rows.iter()
@@ -1565,13 +1578,14 @@ fn notification_rows(shown: &Value) -> Result<Vec<NotificationRow>> {
                 } else {
                     None
                 },
+                document: notification_document::read_reference(row),
             })
         })
         .collect()
 }
 
-/// The notification rows with their read state, without identifiers: the
-/// profile views' own read of the latest capture.
+/// The notification rows with their read state and, where read, their
+/// document's reference: the profile views' own read of the latest capture.
 #[tauri::command]
 pub async fn aeat_sync_notifications(
     host: State<'_, Arc<ProfileHost>>,
@@ -1805,6 +1819,8 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         aeat_sync_results,
         aeat_sync_row_action,
         aeat_sync_notifications,
+        aeat_sync_notification_document,
+        aeat_sync_notification_document_capture,
         aeat_sync_borrador_pick,
         aeat_sync_borrador_import,
         aeat_sync_borrador_read,

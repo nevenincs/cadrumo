@@ -237,6 +237,7 @@ fn file_tokens_become_paths_only_where_the_definition_reads_or_writes_a_file() {
     let dictionary = saved(&files, &session, Format::Xml, root.join("modelo-200.xml"));
     let text_file = saved(&files, &session, Format::Csv, root.join("modelo-303.csv"));
     let report = saved(&files, &session, Format::Pdf, root.join("report.pdf"));
+    let sheet = saved(&files, &session, Format::Xlsx, root.join("review.xlsx"));
 
     let mut import = object(json!({"work_unit_id":hex('a'), "source_path":justificante}));
     substitute(
@@ -287,6 +288,15 @@ fn file_tokens_become_paths_only_where_the_definition_reads_or_writes_a_file() {
     let mut pdf = object(json!({"output_path":report, "artefact":"calculation_report_pdf"}));
     substitute(&files, &session, definition("modelo.export"), &mut pdf).unwrap();
     assert_eq!(pdf["output_path"], text(root.join("report.pdf")));
+    let mut review = object(json!({"calculation_revision_id":"r", "output_path":sheet.clone()}));
+    substitute(
+        &files,
+        &session,
+        definition("export.calculation-review-xlsx"),
+        &mut review,
+    )
+    .unwrap();
+    assert_eq!(review["output_path"], text(root.join("review.xlsx")));
 
     for (id, payload) in [
         // A path, not a token.
@@ -313,9 +323,14 @@ fn file_tokens_become_paths_only_where_the_definition_reads_or_writes_a_file() {
             "modelo.spreadsheet.export",
             json!({"output_path":fichero.clone()}),
         ),
+        // The spreadsheet for review is written by its own definition only.
         (
             "modelo.export",
-            json!({"output_path":fichero.clone(), "artefact":"calculation_review_xlsx"}),
+            json!({"output_path":sheet.clone(), "artefact":"calculation_review_xlsx"}),
+        ),
+        (
+            "export.calculation-review-xlsx",
+            json!({"output_path":fichero.clone()}),
         ),
         (
             "modelo.export",

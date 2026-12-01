@@ -13,9 +13,11 @@ import type {
   AeatRead,
   ApoderadoAction,
   ApoderadoOutcome,
+} from "../../../shell/aeatAccess";
+import type {
   ApoderadoScopeCatalogue,
   ApoderadoStatus,
-} from "../../../shell/aeatAccess";
+} from "../../../shell/aeatAccessContract";
 import { APODERADO_CHECK_UNAVAILABLE } from "../../../shell/aeatAccess";
 import { SOURCE_LOCALE, useStrings } from "../../../shell/strings";
 import {

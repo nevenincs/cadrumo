@@ -91,9 +91,9 @@ def export_identity_stamps(plan: AnySheetExportPlan) -> tuple[tuple[str, str], .
     assertion: absent grounding and blank grounding are different claims.
 
     Both transports stamp exactly these pairs -- online as spreadsheet developer
-    metadata, offline as workbook custom document properties -- so a pull path
-    validating compatibility reads the same identity whichever carrier produced
-    the workbook.
+    metadata, offline as workbook custom document properties. A person-readable
+    projection and a saved review carry no stamps: no reader consumes them, and a
+    delivered file must not carry registry digests or internal identities.
 
     Args:
         plan: The export plan whose identity is being stamped.
@@ -114,12 +114,10 @@ def export_identity_stamps(plan: AnySheetExportPlan) -> tuple[tuple[str, str], .
             ("cadrumo_preview_period", metadata.preview_period),
         )
     if isinstance(metadata, SheetReviewMetadata):
-        return (
-            ("cadrumo_review_kind", metadata.kind),
-            ("cadrumo_snapshot_digest", metadata.snapshot_digest),
-            ("cadrumo_publication_id", str(metadata.publication_id)),
-            ("cadrumo_exported_at", metadata.exported_at.isoformat()),
-        )
+        # A review copy is bound to its publication by the receipt and the
+        # provider's own file properties; nothing reads a stamp back, so the
+        # snapshot digest and publication identity stay off the delivered file.
+        return ()
     values = (
         metadata.engine_version,
         metadata.registry_sha,

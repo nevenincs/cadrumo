@@ -20,7 +20,7 @@ from .....core.logging import get_logger
 _log = get_logger(__name__)
 
 SLOW_LOCK_SECONDS: Final = 0.5
-"""A wait or a hold at least this long is reported."""
+"""A wait or a hold at least this long is reported, at DEBUG: a slow entry that completed is timing, not a fault."""
 
 CUSTODY_LOCK_SLOW_EVENT: Final = "profile_worker_custody_lock_slow"
 """The record a lock reports unless its owner names another."""
@@ -162,6 +162,6 @@ class TimedRLock:
             _log,
             self._event,
             fields=fields,
-            level=logging.WARNING,
+            level=logging.DEBUG,
             primary_error=sys.exception(),
         )

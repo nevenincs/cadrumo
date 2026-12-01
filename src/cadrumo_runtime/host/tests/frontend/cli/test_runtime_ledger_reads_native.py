@@ -47,6 +47,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.redaction.rules import redact_structured_for_cli_output
 from cadrumo.domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from cadrumo.domain.modelos.participation_index import TransactionRevisionParticipationIndex
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact
@@ -275,6 +276,7 @@ def _read_encrypted_oracle(
         )
         stale = read_stale_ledger_filings(
             register_reader=lambda revision: revision.activity_asset_consumption,
+            invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
             bucket_id=bucket_id,
             revisions=ports.calculation_repository.load(operation=authority_operation).revisions,
             work_units=ports.work_unit_repository.load(),
