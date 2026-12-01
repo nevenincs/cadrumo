@@ -174,8 +174,9 @@ def test_summarize_manual_transactions_reports_bucket_status_and_readiness(
     assert report.reviewed_count == 1
     assert report.pending_review_count == 0
     assert report.checked_transaction_count == 1
-    assert report.readiness_issue_count == 0
-    assert report.ready is True
+    # The reviewed expense holds no purchase invoice, so readiness names it: its cuota goes undeducted.
+    assert report.readiness_issue_count == 1
+    assert report.ready is False
 
 
 def test_summarize_manual_transactions_counts_an_excluded_row_without_failing(
