@@ -3063,8 +3063,8 @@ desktop:
       copied_invoices: 'Kimásolt számlák: {count}'
       copied_movements: 'Kimásolt tételek: {count}'
       copy_failed: Nem sikerült másolni. Próbáld újra.
-      copy_invoices: Számlák másolása is (TSV)
-      copy_selection: Másolás TSV-ként
+      copy_invoices: A számlák vágólapra másolása is
+      copy_selection: Másolás a vágólapra
       count_unknown: A tételek számát nem sikerült beolvasni.
       counting: Számolás…
       description: 'Fájl az időszak tételeivel, a könyv oszlopaival és szavaival:
@@ -3842,8 +3842,8 @@ desktop:
         classify_first_hint: Előbb sorold be · az Üzleti… kategóriát is ad
         clear: Kijelölés törlése
         common: Közös értékek
-        copied: 'TSV-ként másolva: {count}'
-        copy: Másolás TSV-ként
+        copied: 'Vágólapra másolva: {count}'
+        copy: Másolás a vágólapra
         cost: '{count} tétel egyenként mentődne, kb. {minutes} perc. Előbb besorolva
           együtt mentődnek.'
         make_rule: Szabály létrehozása

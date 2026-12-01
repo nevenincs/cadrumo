@@ -38,7 +38,7 @@ from ...modelo.calculation_summary_presentation import exported_at_words
 from ...modelo.edit_value_grammar import ratio_unit
 from ...modelo.value_presentation import ValuePresentationKind, format_casilla_value, value_presentation_kind
 from .form_workbook import add_saved_review_form
-from .number_formats import DATE_FORMAT, numeric_format
+from .number_formats import date_format, numeric_format
 from .records import (
     SheetAutoFilter,
     SheetCellAddress,
@@ -132,8 +132,9 @@ def _serial_date(value: str | None) -> Decimal | None:
 class _ReviewLayout:
     """Collect typed presentation facets, with no source reads or calculations."""
 
-    def __init__(self, label: ReviewLabelResolver) -> None:
+    def __init__(self, label: ReviewLabelResolver, language: OutputLanguage) -> None:
         self.label = label
+        self.date_pattern = date_format(language)
         self.cells: list[SheetValueCell] = []
         self.styles: list[SheetStyledRange] = []
         self.widths: list[SheetColumnWidth] = []
@@ -246,7 +247,9 @@ class _ReviewLayout:
     def date(self, tab: TabName, row: int, column: int, value: Decimal | None) -> None:
         if value is not None:
             self.formats.append(
-                SheetNumberFormat(address=SheetCellAddress.at(tab, row, column), data_type="date", pattern=DATE_FORMAT)
+                SheetNumberFormat(
+                    address=SheetCellAddress.at(tab, row, column), data_type="date", pattern=self.date_pattern
+                )
             )
 
 
@@ -385,7 +388,7 @@ def build_review_workbook(
         > _MAX_ROWS - _HEADER_ROW
     ):
         raise ValueError("review exceeds workbook output limits; select a smaller snapshot")
-    layout = _ReviewLayout(label)
+    layout = _ReviewLayout(label, language)
     names = _Names(snapshot, layout, invoice_names or {}, language)
     selection = snapshot.selection
     _render_overview(snapshot, exported_at, layout, names, language)
@@ -430,7 +433,6 @@ def _render_overview(
     label = layout.label
     selection = snapshot.selection
     overview: list[tuple[SheetCellValue, ...]] = [
-        (label("review_quality"), label("status_" + snapshot.status.value)),
         (label("exported_at"), exported_at_words(exported_at, language)),
         (label("evidence_scope"), label("index_only_notice")),
         (label("missing_data"), label("not_captured_notice")),

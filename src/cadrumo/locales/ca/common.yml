@@ -3081,8 +3081,8 @@ desktop:
       copied_invoices: 'Factures copiades: {count}'
       copied_movements: 'Moviments copiats: {count}'
       copy_failed: No s'ha pogut copiar. Torna-ho a provar.
-      copy_invoices: Copia també les factures (TSV)
-      copy_selection: Copia com a TSV
+      copy_invoices: Copia també les factures al porta-retalls
+      copy_selection: Copia al porta-retalls
       count_unknown: No s'ha pogut llegir el nombre de moviments.
       counting: S'està comptant…
       description: 'Un fitxer amb els moviments del període, amb les columnes i paraules
@@ -3858,8 +3858,8 @@ desktop:
         classify_first_hint: Classifica primer · Empresarial… fixa una categoria
         clear: Treu la selecció
         common: Valors comuns
-        copied: 'Copiats com a TSV: {count}'
-        copy: Copia com a TSV
+        copied: 'Copiats al porta-retalls: {count}'
+        copy: Copia al porta-retalls
         cost: '{count} es desarien un a un, uns {minutes} min. Si classifiques primer,
           es desen junts.'
         make_rule: Crea una regla

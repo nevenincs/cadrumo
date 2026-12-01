@@ -3084,8 +3084,8 @@ desktop:
       copied_invoices: 'Facturas copiadas: {count}'
       copied_movements: 'Movimientos copiados: {count}'
       copy_failed: No se ha podido copiar. Vuelve a intentarlo.
-      copy_invoices: Copiar también las facturas (TSV)
-      copy_selection: Copiar como TSV
+      copy_invoices: Copiar también las facturas al portapapeles
+      copy_selection: Copiar al portapapeles
       count_unknown: No se ha podido leer el número de movimientos.
       counting: Contando…
       description: 'Un archivo con los movimientos del periodo, en las columnas y
@@ -3864,8 +3864,8 @@ desktop:
         classify_first_hint: Clasifica primero · Empresarial… fija una categoría
         clear: Quitar la selección
         common: Valores comunes
-        copied: 'Copiados como TSV: {count}'
-        copy: Copiar como TSV
+        copied: 'Copiados al portapapeles: {count}'
+        copy: Copiar al portapapeles
         cost: '{count} se guardarían uno a uno, unos {minutes} min. Si clasificas
           primero, se guardan juntos.'
         make_rule: Crear una regla

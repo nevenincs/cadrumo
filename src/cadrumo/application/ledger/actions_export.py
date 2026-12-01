@@ -83,6 +83,7 @@ def export_ledger_transactions(
         fieldnames=fieldnames,
         export_format=command.export_format,
         sheet_title=readable_sheet_title(command.language),
+        language=command.language,
     )
     if command.output_path is not None:
         output_path = command.output_path

@@ -3015,8 +3015,8 @@ desktop:
       copied_invoices: 'Invoices copied: {count}'
       copied_movements: 'Movements copied: {count}'
       copy_failed: Couldn't copy. Try again.
-      copy_invoices: Also copy invoices (TSV)
-      copy_selection: Copy as TSV
+      copy_invoices: Also copy the invoices to the clipboard
+      copy_selection: Copy to the clipboard
       count_unknown: The number of movements couldn't be read.
       counting: Counting…
       description: 'A file with the period''s movements, in the ledger''s columns
@@ -3785,8 +3785,8 @@ desktop:
         classify_first_hint: Classify first · Business… sets a category
         clear: Clear selection
         common: Common values
-        copied: 'Copied as TSV: {count}'
-        copy: Copy as TSV
+        copied: 'Copied to the clipboard: {count}'
+        copy: Copy to the clipboard
         cost: '{count} would be saved one at a time, about {minutes} min. Classifying
           first saves them together.'
         make_rule: Make a rule
