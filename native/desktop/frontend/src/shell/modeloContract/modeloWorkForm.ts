@@ -576,6 +576,14 @@ export type ModeloFormPriorValueWithdrawal = {
 export type ModeloFormRateUnit = "fraction";
 
 /**
+ * Working the declaration out now, offered beside its next step.
+ */
+export type ModeloFormRecalculation = {
+  action: "calculate" | "recalculate";
+  words: string;
+};
+
+/**
  * How many of the last check's findings about a section's tables of records
  * sit at one attention level.
  *
@@ -759,6 +767,7 @@ export type ModeloWorkbenchFormProjectionV1 = {
   admission_refusal_words: string | null;
   rules_incomplete: boolean;
   next_step: ModeloFormNextStep | null;
+  recalculation: ModeloFormRecalculation | null;
   header: ModeloFormHeader;
   issue_lines: ModeloFormIssueLine[];
   verdict: ModeloFormVerdict;

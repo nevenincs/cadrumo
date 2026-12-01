@@ -77,6 +77,7 @@ from .work_form_header import (
 )
 from .work_form_issue_lines import ModeloFormIssueLine, ModeloFormVerdict, form_issue_lines
 from .work_form_next_step import ModeloFormNextStep, form_next_step, registry_grade_refusal
+from .work_form_recalculation import ModeloFormRecalculation, recalculation_offer
 from .work_form_service import (
     ModeloWorkFormLoadV1,
     ModeloWorkFormSummaryLoad,
@@ -266,6 +267,18 @@ class ModeloWorkbenchFormReadV1:
             filed=load.filed,
             rules_incomplete=self.rules_incomplete,
             receipt=self.receipt,
+        )
+
+    @property
+    def recalculation(self) -> ModeloFormRecalculation | None:
+        """Working the declaration out again, offered beside its next step; ``None`` where none is offered."""
+        load = self.load
+        return recalculation_offer(
+            load.form,
+            load.form.language,
+            filed=load.filed,
+            next_step=self.next_step,
+            ledger_held=self.ledger_hold is not None,
         )
 
     @property

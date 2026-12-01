@@ -361,6 +361,25 @@ export function ModeloWorkspace({
       <Icon name={props.icon ?? "forward"} size="xs" />
     </Button>
   );
+  // Working the declaration out again, offered by the read model beside a
+  // next step that is not itself calculating; changes held unapplied are
+  // worked out by applying them, so it waits for them.
+  const offer = stagedCount > 0 ? null : envelope.recalculation;
+  const recalculation = offer && (
+    <Button
+      variant="link"
+      size="xs"
+      data-header-recalculate={offer.action}
+      title={offer.words}
+      disabled={busy || writeHeld}
+      onClick={() => onRun(offer.action)}
+      className="row-start-2 h-4 max-w-full min-w-0 shrink px-0 text-sm"
+    >
+      <span className="truncate">
+        {t(`workspace.modelo.next_button.${offer.action}`)}
+      </span>
+    </Button>
+  );
   const step =
     action === "recorded" ? (
       next?.receipt_to_add && view !== "file" ? (
@@ -381,12 +400,17 @@ export function ModeloWorkspace({
         />
       )
     ) : action && !(target && target === view && view !== "form") ? (
-      stepButton(t(`workspace.modelo.next_button.${action}`), runNext, {
-        disabled: (busy || writeHeld) && writesNext,
-        "aria-busy": busy && writesNext,
-        icon: busy && writesNext ? "loader" : undefined,
-      })
-    ) : null;
+      <>
+        {stepButton(t(`workspace.modelo.next_button.${action}`), runNext, {
+          disabled: (busy || writeHeld) && writesNext,
+          "aria-busy": busy && writesNext,
+          icon: busy && writesNext ? "loader" : undefined,
+        })}
+        {recalculation}
+      </>
+    ) : (
+      recalculation
+    );
   // The step served before the window's own write is not offered while the
   // read that replaces it runs.
   const nextShown = reading ? (
