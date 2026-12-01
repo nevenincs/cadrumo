@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime
+from functools import cache
 from typing import Literal, cast
 from uuid import UUID
 
@@ -20,6 +21,7 @@ from .....application.ledger.check_operation import (
     LedgerCheckProjection,
     LedgerCheckRequest,
 )
+from .....application.ledger.entry_options_operation import LedgerEntryOptionsProjection, ledger_entry_options
 from .....application.ledger.export_operation import LedgerExportProjection, LedgerExportRequest
 from .....application.ledger.history_operation import (
     LedgerHistoryProjection,
@@ -66,6 +68,7 @@ from .....core.external_constants import DEFAULT_OUTPUT_LANGUAGE
 from .....core.operations import OperationEffect
 from .....domain.buckets.event import BucketEventObjectType, BucketEventType
 from .....domain.buckets.event_repository import build_bucket_event
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.transactions.classification_effects import takes_expense_category
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -200,6 +203,22 @@ class _LifecycleDoor(_Door[LedgerLifecycleMutationRequest, LedgerLifecycleOperat
         return self._operation_id
 
 
+@cache
+def _served_entry_options() -> LedgerEntryOptionsProjection:
+    with bundled_indexed_authority().operation() as operation:
+        return ledger_entry_options(ENTRIES_PROFILE_ID, operation=operation)
+
+
+class _OptionsDoor:
+    """The entry-options read over the shared memory ledger, recorded like every other door."""
+
+    def __init__(self, ledger: MemoryEntriesLedger) -> None:
+        self._ledger = ledger
+
+    async def __call__(self) -> LedgerEntryOptionsProjection:
+        return self._ledger.entry_options()
+
+
 class MemoryEntriesLedger:
     """Synthetic entries and every entry door over them."""
 
@@ -236,6 +255,12 @@ class MemoryEntriesLedger:
         """Every request one door received, in order."""
         return [request for door, request in self.requests if door == name]
 
+    def entry_options(self) -> LedgerEntryOptionsProjection:
+        """Answer the entry-options read from the bundled authority, as the worker would."""
+        self.requests.append(("options", None))
+        self.raise_if_configured("options")
+        return _served_entry_options()
+
     def doors(self) -> LedgerEntriesDoorsV1:
         """Every entry door, bound to this ledger."""
         return LedgerEntriesDoorsV1(
@@ -255,6 +280,7 @@ class MemoryEntriesLedger:
             preflight=_Door(self, "preflight", self.preflight),
             reset=_Door(self, "reset", self.reset),
             export=_Door(self, "export", self.export),
+            options=_OptionsDoor(self),
         )
 
     def _find(self, prefix: str) -> int:

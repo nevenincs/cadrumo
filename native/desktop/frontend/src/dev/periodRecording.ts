@@ -108,6 +108,7 @@ export function answerPeriods(
   }
   return {
     year,
+    filing_years: recording.filing_years,
     annual_code: recording.annual_code,
     periods: table,
     containing: reference,

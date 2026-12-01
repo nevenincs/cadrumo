@@ -4,6 +4,11 @@ The screen reports what the export says it wrote. An export whose outcome is
 unknown, or whose file was published but whose ledger record was not, is
 reported as unknown or partial, in words, because the file may exist although
 the ledger does not list the export.
+
+The filing years offered are the ones ``ledger.entry-options`` serves from the
+pinned authority's support envelope; the screen holds no year list of its own.
+Until they arrive, or when they cannot be read, the year choice stays empty and
+says why, and an export of the whole ledger is still possible.
 """
 
 from __future__ import annotations
@@ -131,10 +136,7 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
                     allow_blank=False,
                     id="entries-export-format",
                 )
-                yield localized(
-                    Input(placeholder=tr("tui.ledger.entry_tools.field.year"), max_length=4, id="entries-export-year"),
-                    "tui.ledger.entry_tools.field.year",
-                )
+                yield Select[str]((), prompt=tr("tui.ledger.entry_tools.field.year"), id="entries-export-year")
                 yield Select[str](
                     period_options(), prompt=tr("tui.ledger.entry_tools.period.any"), id="entries-export-period"
                 )
@@ -168,9 +170,22 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
             yield Static("", id="ledger-refusal", classes="ledger-refusal", markup=False)
 
     def on_mount(self) -> None:
-        """Start at the destination the operator must type."""
+        """Start at the destination the operator must type, and read the years to offer."""
         self.populate_navigation()
         self.query_one("#entries-export-path", Input).focus()
+        self.run_worker(self._read_years(), group="entries-export-years", exclusive=True)
+
+    async def _read_years(self) -> None:
+        """Offer the filing years the entry-options read serves for this profile."""
+        try:
+            options = await self.doors.options()
+        except CadrumoError as error:
+            self.query_one("#ledger-refusal", Static).update(door_refusal_text(error))
+            return
+        if options.profile_id != self.doors.profile_id:
+            raise InternalInvariantError("the entry options answered for another profile")
+        year = cast("Select[str]", self.query_one("#entries-export-year", Select))
+        year.set_options((str(served), str(served)) for served in reversed(options.periods.filing_years))
 
     @override
     async def refresh_language(self) -> None:
@@ -180,6 +195,8 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
         value = select.value
         select.set_options(_format_options())
         select.value = value
+        year = cast("Select[str]", self.query_one("#entries-export-year", Select))
+        year.prompt = tr("tui.ledger.entry_tools.field.year")
         self.query_one("#entries-export-inactive", Checkbox).label = tr(
             "tui.ledger.entry_tools.export.include_inactive"
         )
@@ -192,7 +209,7 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
 
     def _form_request(self) -> LedgerExportRequest:
         period = read_period(
-            self.query_one("#entries-export-year", Input).value,
+            selected_value(self.query_one("#entries-export-year", Select)) or "",
             selected_value(self.query_one("#entries-export-period", Select)),
         )
         try:

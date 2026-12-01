@@ -62,6 +62,7 @@ _ALL_DOORS = frozenset(
         "preflight",
         "reset",
         "export",
+        "options",
     }
 )
 

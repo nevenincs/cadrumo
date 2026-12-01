@@ -219,9 +219,13 @@ export type LedgerPeriodSpanRequest = {
 /**
  * The periods of one year, the periods of the reference day, and what else was
  * asked.
+ *
+ * `filing_years` are the years the pinned authority's support envelope admits,
+ * oldest first: the years a ledger window may offer for a filing period.
  */
 export type LedgerPeriodsProjection = {
   year: number;
+  filing_years: number[];
   annual_code: string;
   periods: LedgerPeriodProjection[];
   containing: LedgerDayPeriodsProjection;

@@ -190,8 +190,9 @@ async def test_export_to_a_typed_path_reports_what_was_written(tmp_path: Path) -
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 40)) as pilot:
             await settle(pilot)
-            _type(screen, {"#entries-export-path": _export_path(tmp_path), "#entries-export-year": str(_YEAR)})
-            cast("Select[str]", screen.query_one("#entries-export-period", Select)).value = "1T"
+            _type(screen, {"#entries-export-path": _export_path(tmp_path)})
+            _choose(screen, "#entries-export-year", str(_YEAR))
+            _choose(screen, "#entries-export-period", "1T")
             screen.query_one("#entries-export-inactive", Checkbox).value = True
             await _press(pilot, screen, "entries-export-review")
             assert ledger.requested("export") == []
@@ -234,7 +235,8 @@ async def test_a_relative_export_path_is_refused_before_review() -> None:
             await _press(pilot, screen, "entries-export-review")
             assert screen.flow_state is LedgerFlowState.EDITING
             assert _text(screen, "#ledger-refusal") == tr("tui.ledger.entry_tools.export.path_invalid")
-    assert ledger.requests == []
+    # Only the no-effect read of the years to offer reached a door; nothing was written.
+    assert [name for name, _request in ledger.requests] == ["options"]
 
 
 @pytest.mark.asyncio

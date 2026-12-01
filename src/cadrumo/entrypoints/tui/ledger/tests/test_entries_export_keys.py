@@ -1,18 +1,21 @@
-"""Export entries takes Enter in its destination as the review, and lets the operator browse for the folder."""
+"""Export entries takes Enter as the review, browses for the folder, and offers the served filing years."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pytest
-from textual.widgets import Button, DirectoryTree, Input, Static
+from textual.widgets import Button, DirectoryTree, Input, Select, Static
 
+from .....application.operations.public_period import PublicPeriod
 from .....core.config import override_settings
 from .....core.i18n.render import tr
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...tests.settling import settle, settle_until
 from ..entries_export import LedgerEntriesExportScreen
 from ..models import LedgerFlowState
-from .entries_door_fixtures import MemoryEntriesLedger, entries_controller
+from .entries_door_fixtures import ENTRIES_REFUSAL_KEY, MemoryEntriesLedger, entries_controller
 from .workspace_fixtures import WorkspaceHostApp
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -87,3 +90,50 @@ async def test_a_browsed_folder_keeps_the_typed_file_name_and_a_browsed_file_is_
     assert tree_root == tmp_path
     assert Path(into_folder) == folder / "apuntes.csv"
     assert Path(chosen_file) == existing
+
+
+@pytest.mark.asyncio
+async def test_the_year_choice_offers_the_served_envelope_years_newest_first_and_sends_the_chosen_one(
+    tmp_path: Path,
+) -> None:
+    envelope = filing_year_envelope()
+    ledger = MemoryEntriesLedger.with_entries(1)
+    screen = LedgerEntriesExportScreen(entries_controller(), ledger.doors())
+    async with WorkspaceHostApp(screen).run_test(size=(120, 40)) as pilot:
+        await settle(pilot)
+        year = cast("Select[str]", screen.query_one("#entries-export-year", Select))
+        offered = [value for _words, value in year._options if isinstance(value, str)]
+        year.value = str(envelope.floor)
+        cast("Select[str]", screen.query_one("#entries-export-period", Select)).value = "0A"
+        screen.query_one("#entries-export-path", Input).value = str(tmp_path / "apuntes.csv")
+        await pilot.press("enter")
+        await settle(pilot)
+        staged = screen.staged
+
+    assert offered == [str(served) for served in range(envelope.horizon, envelope.floor - 1, -1)]
+    assert ledger.requested("options") == [None]
+    assert staged is not None
+    assert staged.period == PublicPeriod(filing_year=envelope.floor, code="0A")
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_year_list_is_said_and_the_whole_ledger_still_exports(tmp_path: Path) -> None:
+    ledger = MemoryEntriesLedger.with_entries(1)
+    ledger.refuse_with_registered_error("options")
+    screen = LedgerEntriesExportScreen(entries_controller(), ledger.doors())
+    async with WorkspaceHostApp(screen).run_test(size=(120, 40)) as pilot:
+        await settle(pilot)
+        year = cast("Select[str]", screen.query_one("#entries-export-year", Select))
+        offered = [value for _words, value in year._options if isinstance(value, str)]
+        refusal = str(screen.query_one("#ledger-refusal", Static).render())
+        screen.query_one("#entries-export-path", Input).value = str(tmp_path / "apuntes.csv")
+        await pilot.press("enter")
+        await settle(pilot)
+        state = screen.flow_state
+        staged = screen.staged
+
+    assert offered == []
+    assert tr(ENTRIES_REFUSAL_KEY) in refusal
+    assert state is LedgerFlowState.CONFIRMING
+    assert staged is not None
+    assert staged.period is None
