@@ -3161,6 +3161,8 @@ application:
         invoice_deduction_family_unresolved: 'the received invoice it pays does not
           show which deduction applies: classify the movement, for example as a current
           expense or as a bien de inversión'
+        invoice_iva_category_unresolved: 'its invoice records no IVA category, so
+          it is counted under no regime: open the invoice and record its IVA category'
         invoice_recargo_not_declarable: 'an issued invoice records a recargo de equivalencia
           that is not its base times the art. 161 rate for its VAT rate and date:
           correct the invoice or issue a factura rectificativa'

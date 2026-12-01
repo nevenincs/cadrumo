@@ -121,6 +121,11 @@ class InvoiceIvaFindingReason(StrEnum):
     #: and its cuota is never stated on the invoice (art. 138), so no rate row
     #: declares it; the operator enters the margin base and its cuota.
     USED_GOODS_MARGIN_UNMODELLED = "invoice_used_goods_margin_unmodelled"
+    #: An invoice that declares no IVA category and carries a base or a cuota.
+    #: The rate alone does not say whether the operation is domestic,
+    #: Canarian, Ceutan or Melillan, or one the recipient self-assesses, so it
+    #: is counted under no regime until the operator records the category.
+    IVA_CATEGORY_UNRESOLVED = "invoice_iva_category_unresolved"
 
 
 class InvoiceIvaFinding(BaseModel):
@@ -580,6 +585,10 @@ def _screen_findings(screen: ScreenedInvoiceIva) -> list[InvoiceIvaFinding]:
     findings.extend(
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.USED_GOODS_MARGIN_UNMODELLED, invoice_id=invoice.invoice_id)
         for invoice in screen.used_goods_margin_unmodelled
+    )
+    findings.extend(
+        InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=invoice.invoice_id)
+        for invoice in screen.iva_category_unresolved
     )
     return findings
 

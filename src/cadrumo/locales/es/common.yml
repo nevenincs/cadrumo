@@ -4589,6 +4589,7 @@ desktop:
       invoice_cash_accounting_regime_unmodelled: Criterio de caja
       invoice_category_contradicted: Categoría IVA
       invoice_deduction_family_unresolved: Deducción
+      invoice_iva_category_unresolved: Categoría IVA
       invoice_recargo_not_declarable: Recargo
       invoice_recargo_split_unresolved: Recargo
       invoice_rectificativa_deduction_row_undeclarable: Deducción rectificada
@@ -4623,6 +4624,8 @@ desktop:
         con facturas
       invoice_category_contradicted: La categoría de IVA no encaja con el país
       invoice_deduction_family_unresolved: La factura no indica qué deducción corresponde
+      invoice_iva_category_unresolved: La factura no tiene categoría de IVA; indícala
+        en la factura
       invoice_recargo_not_declarable: El recargo no es el tipo legal sobre su base
       invoice_recargo_split_unresolved: El recargo no se reparte entre sus tipos de
         IVA

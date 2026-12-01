@@ -109,7 +109,7 @@ from ....domain.invoices.enums import IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
-from ....domain.iva.schema import InvoiceKind, IvaRateKind
+from ....domain.iva.schema import InvoiceKind, IvaCategory, IvaRateKind
 from ....domain.renta.ledger_expenses import RentaDeductibilityContext, RentaDeductibleExpenseObservation
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction
@@ -491,6 +491,7 @@ def test_modelo_bindings_iva_screen_converts_invoice_line_amounts() -> None:
         base_total=base_total_native,
         iva_total=iva_total_native,
     )
+    invoice = invoice.model_copy(update={"iva_category": IvaCategory("domestic_general")})
     observations = screened_invoice_line_observations(
         invoice,
         devengo_date=date(_YEAR, 2, 10),

@@ -4582,6 +4582,7 @@ desktop:
       invoice_cash_accounting_regime_unmodelled: Criteri de caixa
       invoice_category_contradicted: Categoria IVA
       invoice_deduction_family_unresolved: Deducció
+      invoice_iva_category_unresolved: Categoria IVA
       invoice_recargo_not_declarable: Recàrrec
       invoice_recargo_split_unresolved: Recàrrec
       invoice_rectificativa_deduction_row_undeclarable: Deducció rectificada
@@ -4616,6 +4617,8 @@ desktop:
         amb factures
       invoice_category_contradicted: La categoria d'IVA no encaixa amb el país
       invoice_deduction_family_unresolved: La factura no indica quina deducció correspon
+      invoice_iva_category_unresolved: La factura no té categoria d'IVA; indica-la
+        a la factura
       invoice_recargo_not_declarable: El recàrrec no és el tipus legal sobre la seva
         base
       invoice_recargo_split_unresolved: El recàrrec no es reparteix entre els seus

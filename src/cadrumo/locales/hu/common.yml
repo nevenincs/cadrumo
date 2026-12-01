@@ -4559,6 +4559,7 @@ desktop:
       invoice_cash_accounting_regime_unmodelled: Pénzforgalmi
       invoice_category_contradicted: IVA-kategória
       invoice_deduction_family_unresolved: Levonás
+      invoice_iva_category_unresolved: IVA-kategória
       invoice_recargo_not_declarable: Pótlék
       invoice_recargo_split_unresolved: Pótlék
       invoice_rectificativa_deduction_row_undeclarable: Helyesbített levonás
@@ -4594,6 +4595,7 @@ desktop:
       invoice_category_contradicted: Az IVA-kategória nem illik az országhoz
       invoice_deduction_family_unresolved: A számlából nem derül ki, melyik levonás
         illeti meg
+      invoice_iva_category_unresolved: A számlán nincs IVA-kategória; add meg a számlán
       invoice_recargo_not_declarable: A pótlék nem a törvényes kulcs az adóalapján
       invoice_recargo_split_unresolved: A pótlék nem osztható fel az áfakulcsai között
       invoice_rectificativa_deduction_row_undeclarable: A helyesbített számla nem

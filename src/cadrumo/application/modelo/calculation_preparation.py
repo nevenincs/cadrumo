@@ -408,6 +408,7 @@ _IVA_ONLY_PREFLIGHT_REASONS = frozenset(
         "invoice_rectificativa_deduction_row_undeclarable",
         "invoice_rectificativa_issued_row_undeclarable",
         "invoice_used_goods_margin_unmodelled",
+        "invoice_iva_category_unresolved",
     },
 )
 _M200_ACCOUNTING_RESULT_CASILLA: CasillaId = "DP200012:00501"

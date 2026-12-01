@@ -237,9 +237,13 @@ def invoice_line_iva_observation(
     of one binding source reading it differently is what
     ``one-aggregation-path-pull-equals-calculate`` exists to prevent.
 
-    Returns ``None`` when the line has no cuota and its category is not one a
-    base-only casilla selects, or when the counterparty contradicts that
-    category. Both cases are withheld rather than mis-routed.
+    Returns ``None`` when the invoice declares no IVA category, when the line
+    has no cuota and its category is not one a base-only casilla selects, or
+    when the counterparty contradicts that category. Each case is withheld
+    rather than mis-routed. A missing category is never read as a domestic
+    one: the rate slot cannot tell peninsula and Baleares from Canarias, Ceuta
+    or Melilla, or a domestic supply from one the recipient self-assesses, and
+    the screen reports the invoice instead.
 
     Args:
         invoice: The invoice the line belongs to, read for its declared
@@ -264,6 +268,8 @@ def invoice_line_iva_observation(
         The observation to declare from, or ``None`` when the line routes
         nowhere.
     """
+    if invoice.iva_category is None:
+        return None
     ledger_id = f"invoice:{invoice.invoice_id}:{line_index}"
     if iva_amount_eur > Decimal("0") and not _declares_reverse_charge(
         invoice, devengo_date=devengo_date, operation=operation
@@ -312,18 +318,6 @@ def _invoice_line_iva_observation_by_declaration(
     deduction_authority: DeductionAuthority | None,
     operation: PinnedAuthorityOperation,
 ) -> IvaLedgerObservation | None:
-    if invoice.iva_category is None:
-        # Without a declared category, the rate slot is the only signal and the
-        # generic projection remains the expression boundary.
-        return _standard_invoice_line_iva_observation(
-            ledger_id=ledger_id,
-            invoice=invoice,
-            line=line,
-            devengo_date=devengo_date,
-            recargo_amount=recargo_amount,
-            base_amount_eur=base_amount_eur,
-            iva_amount_eur=iva_amount_eur,
-        )
     category = _declared_invoice_category(invoice, devengo_date=devengo_date, operation=operation)
     if category is None or _invoice_category_counterparty_contradicted(
         invoice,
@@ -862,6 +856,11 @@ class ScreenedInvoiceIva:
             forbids stating the cuota, so no line carries what the return
             declares. They are declared on no rate row and the period is
             blocked until the operator enters the margin base and its cuota.
+        iva_category_unresolved: invoices that declare no IVA category and
+            carry a base or a cuota. The rate slot alone cannot say which
+            territory or regime the operation falls under, so they are
+            declared under none and the period is blocked until the operator
+            records the category on the invoice.
     """
 
     observations: tuple[IvaLedgerObservation, ...] = ()
@@ -875,6 +874,7 @@ class ScreenedInvoiceIva:
     recargo_not_declarable: tuple[Invoice, ...] = ()
     rectificativas: tuple[ScreenedRectificativa, ...] = ()
     used_goods_margin_unmodelled: tuple[Invoice, ...] = ()
+    iva_category_unresolved: tuple[Invoice, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -901,6 +901,7 @@ class _ScreenedInvoiceIvaResult:
     #: 14/15 observation, when it did not.
     rectificativa_issued_refusal: IssuedRectificationDeclarationRefusal | None = None
     used_goods_margin_unmodelled: bool = False
+    iva_category_unresolved: bool = False
 
 
 def invoice_screen_of(aggregation: IvaLedgerAggregation) -> ScreenedInvoiceIva:
@@ -993,6 +994,7 @@ class _FlaggedInvoices:
     recargo_not_declarable: list[Invoice] = field(default_factory=list)
     rectificativas: list[ScreenedRectificativa] = field(default_factory=list)
     used_goods_margin_unmodelled: list[Invoice] = field(default_factory=list)
+    iva_category_unresolved: list[Invoice] = field(default_factory=list)
 
     def record(self, invoice: Invoice, screened: _ScreenedInvoiceIvaResult) -> None:
         if screened.rectificativa is not None and screened.rectificativa_period is not None:
@@ -1008,6 +1010,8 @@ class _FlaggedInvoices:
             )
         if screened.used_goods_margin_unmodelled:
             self.used_goods_margin_unmodelled.append(invoice)
+        if screened.iva_category_unresolved:
+            self.iva_category_unresolved.append(invoice)
         if screened.reverse_charge_underivable:
             self.reverse_charge_underivable.append(invoice)
         if screened.recargo_rate_divergence is not None:
@@ -1074,6 +1078,7 @@ def _collect_screened_invoice_results(
         recargo_not_declarable=tuple(flagged.recargo_not_declarable),
         rectificativas=tuple(flagged.rectificativas),
         used_goods_margin_unmodelled=tuple(flagged.used_goods_margin_unmodelled),
+        iva_category_unresolved=tuple(flagged.iva_category_unresolved),
     )
 
 
@@ -1347,6 +1352,24 @@ def screened_invoice_iva_result(
             category_counterparty_mismatch=False,
             used_goods_margin_unmodelled=invoice.kind is InvoiceKind.ISSUED,
         )
+    if invoice.iva_category is None and any(
+        line_contributes_to_the_iva_screen(line.subtotal, line.iva_amount) for line in invoice.lines
+    ):
+        # No category means no territory and no regime: the rate slot reads the
+        # same under peninsula and Baleares, Canarias, Ceuta and Melilla, and
+        # under a supply the recipient self-assesses. Counting it as domestic
+        # would be a guess, so it is declared under none and the period waits
+        # for the operator to record the category on the invoice.
+        return _ScreenedInvoiceIvaResult(
+            observations=(),
+            reverse_charge_underivable=False,
+            recargo_rate_divergence=None,
+            recargo_split_unresolved=False,
+            recargo_not_declarable=False,
+            deduction_authority_missing=False,
+            category_counterparty_mismatch=False,
+            iva_category_unresolved=True,
+        )
     reverse_charge_underivable = reverse_charge_cuota_not_derivable(invoice)
     recargo_rate_divergence = modelo_bindings_invoice_iva_recargo_rate_divergence(
         invoice,
@@ -1492,12 +1515,12 @@ def _agreed_classification(classified: Sequence[Transaction]) -> Transaction | N
 
 
 def _category_is_domestic(invoice: Invoice, *, devengo_date: date, operation: PinnedAuthorityOperation) -> bool:
-    """Return whether the invoice's declared IVA category, if any, is a domestic one."""
+    """Return whether the invoice declares an IVA category, and it is a domestic one."""
     declarations = resolve_iva_deduction_catalogue(effective_date=devengo_date, authority=operation).declarations
     domestic_categories = frozenset(
         token.strip() for token in declarations["category.domestic"].split(",") if token.strip()
     )
-    return invoice.iva_category is None or invoice.iva_category.value in domestic_categories
+    return invoice.iva_category is not None and invoice.iva_category.value in domestic_categories
 
 
 def _has_line_at_or_above(invoice: Invoice, threshold: Decimal) -> bool:

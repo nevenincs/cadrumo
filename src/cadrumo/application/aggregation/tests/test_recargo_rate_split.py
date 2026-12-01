@@ -65,6 +65,7 @@ def _invoice(
             "counterparty_name": "Minorista Recargo SL",
             "counterparty_tax_id": "B00015016",
             "counterparty_country": "ES",
+            "iva_category": "domestic_general",
             "base_total": base,
             "iva_total": cuota,
             "recargo_amount": Decimal(recargo),

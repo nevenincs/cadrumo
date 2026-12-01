@@ -147,6 +147,7 @@ def test_modelo_bindings_does_not_refuse_a_converted_invoice() -> None:
             "bucket_id": "refusal-bucket",
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "INV-2025-EUR-1",
+            "iva_category": "domestic_general",
             "issued_at": _DEVENGO,
             "counterparty_name": "Cliente Nacional",
             "counterparty_tax_id": "12345678Z",

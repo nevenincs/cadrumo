@@ -4498,6 +4498,7 @@ desktop:
       invoice_cash_accounting_regime_unmodelled: Cash basis
       invoice_category_contradicted: IVA category
       invoice_deduction_family_unresolved: Deduction
+      invoice_iva_category_unresolved: IVA category
       invoice_recargo_not_declarable: Surcharge
       invoice_recargo_split_unresolved: Surcharge
       invoice_rectificativa_deduction_row_undeclarable: Corrected deduction
@@ -4533,6 +4534,8 @@ desktop:
       invoice_category_contradicted: The IVA category does not fit the country
       invoice_deduction_family_unresolved: The invoice does not show which deduction
         applies
+      invoice_iva_category_unresolved: The invoice has no IVA category; record it
+        on the invoice
       invoice_recargo_not_declarable: The surcharge is not the legal rate on its base
       invoice_recargo_split_unresolved: The surcharge does not divide between its
         VAT rates

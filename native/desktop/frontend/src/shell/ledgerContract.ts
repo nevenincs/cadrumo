@@ -107,6 +107,7 @@ export const READINESS_REASONS = [
   "invoice_rectificativa_deduction_row_undeclarable",
   "invoice_rectificativa_issued_row_undeclarable",
   "invoice_used_goods_margin_unmodelled",
+  "invoice_iva_category_unresolved",
 ] as const;
 export type LedgerPreflightReason = (typeof READINESS_REASONS)[number];
 
