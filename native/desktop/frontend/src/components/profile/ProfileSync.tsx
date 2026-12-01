@@ -224,11 +224,6 @@ export function ProfileSync({
         status = t("desktop.profile.censo.failed");
         actions = pull;
         break;
-      case "unsupported":
-        glyph = <Icon name="alert" />;
-        status = t("desktop.profile.censo.unsupported");
-        actions = stop;
-        break;
     }
   return (
     <div

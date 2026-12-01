@@ -22,7 +22,6 @@ DESKTOP_PROFILE_INTERFACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.profile.censo.stopped",
         "desktop.profile.censo.unknown",
         "desktop.profile.censo.unknown_start",
-        "desktop.profile.censo.unsupported",
         "desktop.profile.censo.incoming",
         "desktop.profile.censo.preserve",
         "desktop.profile.censo.absent",

@@ -5635,8 +5635,6 @@ desktop:
         zárul.
       unknown_start: Nem sikerült megerősíteni, hogy elindult-e a szinkronizálás.
         Ne indíts másikat; fordulj az ügyfélszolgálathoz.
-      unsupported: Ehhez a bejelentkezéshez a terminálban elérhető művelet szükséges.
-        Szakítsd meg ezt a próbálkozást, és használd a terminál Censo-szinkronizálását.
     close_dialog: Bezárás
     compact: Tömör nézet
     complete: Profil beállításának befejezése

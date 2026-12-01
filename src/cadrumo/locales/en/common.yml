@@ -5550,8 +5550,6 @@ desktop:
         can't start until this one is settled.
       unknown_start: We could not confirm whether the sync started. Do not start another
         sync; contact support.
-      unsupported: This sign-in needs an interaction available in the terminal. Cancel
-        this attempt and use Censo sync in the terminal.
     close_dialog: Close
     compact: Compact view
     complete: Finish profile setup

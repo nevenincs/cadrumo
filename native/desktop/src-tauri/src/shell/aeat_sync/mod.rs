@@ -580,7 +580,7 @@ fn census_outcome(state: &str, session_ended: bool) -> Option<Settled> {
         },
         "done" => Settled::of(Outcome::Brought),
         "stopped" => Settled::of(Outcome::NothingFound),
-        "failed" | "unsupported" => Settled::of(Outcome::Failed(Reason::Other)),
+        "failed" => Settled::of(Outcome::Failed(Reason::Other)),
         "unknown" => Settled::of(Outcome::Unknown),
         _ => return None,
     });

@@ -5662,8 +5662,6 @@ desktop:
         para comprobarlo. No se puede iniciar otra hasta que esta se resuelva.
       unknown_start: No se ha podido confirmar si se inició la sincronización. No
         inicies otra; contacta con soporte.
-      unsupported: Este acceso requiere una interacción disponible en el terminal.
-        Cancela este intento y sincroniza el Censo desde el terminal.
     close_dialog: Cerrar
     compact: Vista compacta
     complete: Finalizar la configuración del perfil

@@ -388,8 +388,10 @@ impl Session {
             snapshot.review_digest = review["review_digest"].as_str().map(str::to_owned);
             snapshot.state = "review";
             self.review = Some(review);
-        } else if p["pending_interaction"]["disposition"] == "unsupported" {
-            snapshot.state = "unsupported";
+        } else if p["pending_interaction"]["disposition"] != "none" {
+            // The pull declares a review as its only interaction, and the
+            // runtime refuses to publish or project any other kind for it.
+            return Err(protocol());
         } else if p["phase_code"] == "censo.clave-device-wait" {
             snapshot.state = "device";
         }
@@ -853,6 +855,41 @@ mod tests {
         };
         assert_eq!(session.status().await.unwrap().state, "failed");
         assert_eq!(session.status().await.unwrap().state, "stopped");
+    }
+
+    /// The pull asks the person only for a review, which the window answers
+    /// itself; an interaction of any other kind is outside its contract and
+    /// is never shown as something to finish elsewhere.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn an_interaction_the_pull_does_not_declare_is_a_protocol_failure() {
+        use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, step};
+        let held = holder(|_| {
+            vec![step(
+                "operation_observe",
+                json!([["operation_id", OPERATION]]),
+                observed(
+                    DEFINITION,
+                    PROFILE,
+                    "waiting_for_interaction",
+                    json!({"pending_interaction":{"disposition":"unsupported",
+                        "interaction_kind":"input","revision":1}}),
+                ),
+                false,
+            )]
+        });
+        let mut session = Session {
+            person: held.person,
+            profile: PROFILE.into(),
+            operation: OPERATION.into(),
+            effective: json!([]),
+            review: None,
+            snapshot: None,
+            pending: None,
+            superseded: vec![],
+        };
+        assert!(session.status().await.is_err());
+        assert!(session.snapshot.is_none());
     }
 
     #[cfg(windows)]
