@@ -231,6 +231,8 @@ class OverviewCalendarWarningPayload(OutputSchema):
     message: str
     affected_modelos: list[str] = []
     fix_action: OverviewResolvedWarningActionPayload
+    # The one profile field whose answer settles the warning; None when no single field does.
+    profile_field_path: str | None = None
 
 
 class OverviewCalendarRangePayload(OutputSchema):
