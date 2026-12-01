@@ -1,4 +1,4 @@
-"""An invoice that records no IVA category is counted under no regime and named.
+"""An invoice whose IVA category is absent or unknown is counted under no regime and named.
 
 The rate slot on a line cannot say which IVA territory the operation falls in:
 21 % reads the same for a supply in the peninsula or Baleares and for one the
@@ -113,10 +113,17 @@ def _findings(invoices: tuple[Invoice, ...], year: int) -> tuple[InvoiceIvaFindi
     return side.source.findings
 
 
+_UNRESOLVED = pytest.mark.parametrize("category", [None, IvaCategory("unknown")], ids=["absent", "unknown"])
+
+
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_an_invoice_with_no_category_declares_no_amount_and_is_named(year: int, kind: InvoiceKind) -> None:
-    invoice = _invoice(year, kind=kind, iva_category=None)
+@_UNRESOLVED
+def test_an_invoice_with_no_category_declares_no_amount_and_is_named(
+    year: int, kind: InvoiceKind, category: IvaCategory | None
+) -> None:
+    """The registry's ``unknown`` states no more than an absent category, so both are refused alike."""
+    invoice = _invoice(year, kind=kind, iva_category=category)
 
     screened = _screen((invoice,), year)
 
@@ -146,7 +153,10 @@ def test_a_categorised_invoice_still_declares_its_base_and_cuota(year: int) -> N
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(year: int) -> None:
+@_UNRESOLVED
+def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(
+    year: int, category: IvaCategory | None
+) -> None:
     """A filer selling to a customer in Canarias: a bare Spanish NIF and a 21 % slot prove no territory.
 
     Before the fix this sale reached the Modelo 303 general boxes as a peninsula
@@ -155,7 +165,7 @@ def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(year: i
     recorded keeps declaring.
     """
     canarian = _invoice(
-        year, kind=InvoiceKind.ISSUED, iva_category=None, counterparty=("Cliente Canario SL", "B35000009")
+        year, kind=InvoiceKind.ISSUED, iva_category=category, counterparty=("Cliente Canario SL", "B35000009")
     )
     domestic = _invoice(year, kind=InvoiceKind.ISSUED, iva_category=IvaCategory("domestic_general"))
 

@@ -237,7 +237,7 @@ def invoice_line_iva_observation(
     of one binding source reading it differently is what
     ``one-aggregation-path-pull-equals-calculate`` exists to prevent.
 
-    Returns ``None`` when the invoice declares no IVA category, when the line
+    Returns ``None`` when the invoice's IVA category is absent or ``unknown``, when the line
     has no cuota and its category is not one a base-only casilla selects, or
     when the counterparty contradicts that category. Each case is withheld
     rather than mis-routed. A missing category is never read as a domestic
@@ -268,7 +268,7 @@ def invoice_line_iva_observation(
         The observation to declare from, or ``None`` when the line routes
         nowhere.
     """
-    if invoice.iva_category is None:
+    if iva_category_unresolved(invoice.iva_category, effective_date=devengo_date, operation=operation):
         return None
     ledger_id = f"invoice:{invoice.invoice_id}:{line_index}"
     if iva_amount_eur > Decimal("0") and not _declares_reverse_charge(
@@ -386,6 +386,20 @@ def _declared_category_line_observation(
         input_classification=(deduction_authority.input_classification if deduction_authority is not None else None),
         prorrata_sector_id=(deduction_authority.prorrata_sector_id if deduction_authority is not None else None),
     )
+
+
+def iva_category_unresolved(
+    category: IvaCategory | None, *, effective_date: date, operation: PinnedAuthorityOperation
+) -> bool:
+    """Whether ``category`` leaves the IVA situation undetermined: absent, or the registry's ``unknown``.
+
+    Both say the same thing, that nobody has decided which territory or regime
+    the operation falls under, so neither is read as any category.
+    """
+    if category is None:
+        return True
+    catalogue = resolve_iva_category_catalogue(effective_date=effective_date, authority=operation)
+    return catalogue.require(category) == catalogue.require("unknown")
 
 
 def _declared_invoice_category(
@@ -856,8 +870,8 @@ class ScreenedInvoiceIva:
             forbids stating the cuota, so no line carries what the return
             declares. They are declared on no rate row and the period is
             blocked until the operator enters the margin base and its cuota.
-        iva_category_unresolved: invoices that declare no IVA category and
-            carry a base or a cuota. The rate slot alone cannot say which
+        iva_category_unresolved: invoices whose IVA category is absent or
+            the registry's ``unknown``, and that carry a base or a cuota. The rate slot alone cannot say which
             territory or regime the operation falls under, so they are
             declared under none and the period is blocked until the operator
             records the category on the invoice.
@@ -1044,7 +1058,7 @@ def _collect_screened_invoice_results(
         )
         # Every list below names the classified invoice, so a finding states
         # the category the projection actually read.
-        invoice = invoice_with_paying_movement_category(stored, paying)
+        invoice = invoice_with_paying_movement_category(stored, paying, operation=operation)
         screened = screened_invoice_iva_result(
             invoice,
             linked_movements=paying,
@@ -1082,7 +1096,9 @@ def _collect_screened_invoice_results(
     )
 
 
-def invoice_with_paying_movement_category(invoice: Invoice, linked_movements: Sequence[Transaction]) -> Invoice:
+def invoice_with_paying_movement_category(
+    invoice: Invoice, linked_movements: Sequence[Transaction], *, operation: PinnedAuthorityOperation
+) -> Invoice:
     """Return ``invoice`` under the IVA category its paying movements record, when it states none.
 
     The invoice is the IVA source and its paying movement only the payment
@@ -1099,15 +1115,19 @@ def invoice_with_paying_movement_category(invoice: Invoice, linked_movements: Se
     no category reads as the rate-derived domestic default, which is itself a
     classification, so a mixed set grounds nothing and the rate slot stays the
     only signal. A category the invoice states itself always governs, and the
-    counterparty gate still screens the category either way.
+    counterparty gate still screens the category either way. An ``unknown``
+    category states none, on the invoice and on a movement alike.
     """
-    if invoice.iva_category is not None or not linked_movements:
+    devengo_date = resolve_invoice_devengo(invoice).devengo_date
+    if not linked_movements or not iva_category_unresolved(
+        invoice.iva_category, effective_date=devengo_date, operation=operation
+    ):
         return invoice
     categories = {movement.iva_category for movement in linked_movements}
     if len(categories) != 1:
         return invoice
     (category,) = categories
-    if category is None:
+    if iva_category_unresolved(category, effective_date=devengo_date, operation=operation):
         return invoice
     return invoice.model_copy(update={"iva_category": category})
 
@@ -1352,10 +1372,10 @@ def screened_invoice_iva_result(
             category_counterparty_mismatch=False,
             used_goods_margin_unmodelled=invoice.kind is InvoiceKind.ISSUED,
         )
-    if invoice.iva_category is None and any(
+    if iva_category_unresolved(invoice.iva_category, effective_date=devengo.devengo_date, operation=operation) and any(
         line_contributes_to_the_iva_screen(line.subtotal, line.iva_amount) for line in invoice.lines
     ):
-        # No category means no territory and no regime: the rate slot reads the
+        # No category, or the registry's ``unknown``, means no territory and no regime: the rate slot reads the
         # same under peninsula and Baleares, Canarias, Ceuta and Melilla, and
         # under a supply the recipient self-assesses. Counting it as domestic
         # would be a guess, so it is declared under none and the period waits
