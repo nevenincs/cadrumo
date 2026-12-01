@@ -6275,6 +6275,9 @@ filing:
     required_missing: Required field missing
     schema_mismatch: Mismatch with expected schema
 google_review:
+  account_required: This profile has no Google account connected, so there is no Drive
+    folder to publish the review to. Sign in to Google (in the app, under Google account;
+    in a terminal, with `cadrumo-runtime config google login`) and try again.
   cancel: Cancel publication
   category:
     calculation: Saved calculation values
@@ -6311,6 +6314,8 @@ google_review:
     selection: Saved selection
     snapshot_digest: Saved snapshot digest
     work_unit_id: Work reference
+  next_step:
+    sign_in: Sign in to Google
   notice:
     calculation_required: Select a saved calculation before publishing.
     evidence_index: Evidence references are included; original attachment bytes are

@@ -9,14 +9,18 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from ...core.errors.hierarchy import CadrumoError
+from ...core.external_constants import OutputLanguage
 from ...core.hashing import content_hash_hex
 from ...core.hex import Hex64Str
+from ...core.i18n.render import tr
 from ...core.identity.digest import ContentDigest
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..operations.interactions import OperationResponseIntentValue
 from ..operations.models import CredentialFreeOperationRequest, OperationIdentity, OperationRevision
+from ..operations.next_step import OperationNextStepErrorMixin, OperationSignInGoogleStepV1
 from ..operations.registry import OperationSchemaBindingV1
 from ..user_profile.google_configuration_operation_ports import (
     GoogleConfigurationAcknowledgement,
@@ -28,6 +32,26 @@ from .publication_receipt import PublicationReceipt, ReadableExportAuthorization
 from .review_snapshot import ReviewSnapshot
 
 GOOGLE_REVIEW_OPERATION_DEFINITION_ID = "export.google-review"
+_SIGN_IN_GOOGLE_LOCALE_KEY = "google_review.next_step.sign_in"
+
+
+class GoogleReviewAccountRequiredError(OperationNextStepErrorMixin, CadrumoError):
+    """The profile has no Google sign-in, or no Drive folder from one, to publish the review to.
+
+    A refusal the person puts right by signing the profile in with Google,
+    which creates the Drive folder; nothing was read from or sent to Google.
+    """
+
+
+def google_account_required() -> GoogleReviewAccountRequiredError:
+    """The refusal of a publication with nowhere to publish, offering the Google sign-in that sets it up."""
+
+    def worded(language: OutputLanguage) -> OperationSignInGoogleStepV1:
+        return OperationSignInGoogleStepV1(words=tr(_SIGN_IN_GOOGLE_LOCALE_KEY, locale=language.value))
+
+    return GoogleReviewAccountRequiredError(
+        "the profile has no Google sign-in with a Drive folder to publish to", next_step=worded
+    )
 
 
 class GoogleReviewRequest(CredentialFreeOperationRequest):

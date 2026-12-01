@@ -7,8 +7,8 @@ own form says what it still lacks, filling in one profile detail the refusal
 named, declaring the profile setup complete, opening the ledger movement
 that stops a calculation, opening the Saldo de IVA of a Modelo 303 whose
 carried compensation has no authority yet, recording the opening IVA
-balance a period's carry reads, choosing the model documents are read with, or settling the consent an
-off-host read lacks.
+balance a period's carry reads, choosing the model documents are read with, settling the consent an
+off-host read lacks, or signing the profile in with its Google account.
 The step says which kind, what it concerns and the words that offer it, so a
 frontend does what it already knows for that kind and keeps no table of
 operator action identifiers. The kind is closed; an address that cannot be run
@@ -179,6 +179,21 @@ class OperationChooseReadingModelStepV1(BaseModel):
     words: _Words
 
 
+class OperationSignInGoogleStepV1(BaseModel):
+    """Sign the profile in with its Google account, which also creates the Drive folder it publishes to.
+
+    The refusal it accompanies is a Google publication for a profile with no
+    Google sign-in or no Drive folder. The sign-in goes through Google's own
+    page, so a surface that has a Google sign-in offers it; the backend serves
+    the step and its words and nothing else.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    kind: Literal["sign_in_google"] = "sign_in_google"
+    words: _Words
+
+
 OffHostConsentRemedyKind = Literal["authorise_off_host", "switch_to_local_lane"]
 """The ways an off-host consent refusal is put right; a step serves each at most once."""
 
@@ -229,7 +244,8 @@ type OperationNextStepV1 = Annotated[
     | OperationOpenIvaWalletStepV1
     | OperationOpenIvaWalletOpeningBalanceStepV1
     | OperationChooseReadingModelStepV1
-    | OperationResolveOffHostConsentStepV1,
+    | OperationResolveOffHostConsentStepV1
+    | OperationSignInGoogleStepV1,
     Field(discriminator="kind"),
 ]
 """The step a refusal serves: a closed kind, what it concerns, and the words that offer it."""
@@ -307,6 +323,7 @@ __all__ = [
     "OperationOpenProfileFieldStepV1",
     "OperationOpenWorkStepV1",
     "OperationResolveOffHostConsentStepV1",
+    "OperationSignInGoogleStepV1",
     "OperationVerifyWorkStepV1",
     "error_further_steps",
     "error_next_step",

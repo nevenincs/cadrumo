@@ -6397,6 +6397,10 @@ filing:
     required_missing: Falta camp obligatori
     schema_mismatch: Discrepància amb l'esquema esperat
 google_review:
+  account_required: Aquest perfil no té cap compte de Google connectat, així que no
+    hi ha cap carpeta de Drive on publicar la revisió. Inicia la sessió a Google (a
+    l'app, a Compte de Google; al terminal, amb `cadrumo-runtime config google login`)
+    i torna-ho a provar.
   cancel: Cancel·lar la publicació
   category:
     calculation: Valors del càlcul desat
@@ -6433,6 +6437,8 @@ google_review:
     selection: Selecció desada
     snapshot_digest: Empremta de la instantània desada
     work_unit_id: Referència del treball
+  next_step:
+    sign_in: Inicia la sessió a Google
   notice:
     calculation_required: Selecciona un càlcul desat abans de publicar.
     evidence_index: S’hi inclouen referències de proves; no es publiquen els fitxers

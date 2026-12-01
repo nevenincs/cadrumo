@@ -6,9 +6,13 @@ from uuid import UUID
 
 import pytest
 
+from ...application.export.google_review_operation_contracts import GoogleReviewAccountRequiredError
 from ...application.export.review_snapshot import CalculationReviewSelection
+from ...application.operations.error_detail import build_operation_error_detail
+from ...application.operations.next_step import OperationSignInGoogleStepV1
 from ...application.user_profile.access_errors import ProfileAccessRefusedError
 from ...core.hashing import content_hash_hex
+from ...core.i18n.render import tr
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -163,3 +167,29 @@ def test_composed_loader_refuses_foreign_profile_repository(
     ports = composition.build_google_review_ports(profile_id=_PROFILE, operation=authority_operation)
     with pytest.raises(ProfileAccessRefusedError):
         ports.load_snapshot(revision.calculation_revision_id)
+
+
+class _NoStoredRecords:
+    """A profile store that holds no record, as for a profile never signed in to Google."""
+
+    def load(self, *_args: object, **_kwargs: object) -> None:
+        return None
+
+
+@pytest.mark.parametrize("root_folder_id", ["", "root-folder-without-receipt"])
+def test_composed_root_refuses_a_profile_without_google_with_served_words_and_the_sign_in_step(
+    authority_operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch, root_folder_id: str
+) -> None:
+    monkeypatch.setattr(composition, "resolve_drive_root_folder_id", lambda **_kwargs: root_folder_id)
+    monkeypatch.setattr(composition, "secure_object_repository_for_bucket", lambda _profile: _NoStoredRecords())
+    ports = composition.build_google_review_ports(profile_id=_PROFILE, operation=authority_operation)
+    with pytest.raises(GoogleReviewAccountRequiredError) as refused:
+        ports.load_root()
+    detail = build_operation_error_detail(refused.value)
+    assert detail is not None and detail.refusal_words_language is not None
+    locale = detail.refusal_words_language.value
+    assert detail.error_code == "REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED"
+    assert detail.refusal_words == tr("google_review.account_required", locale=locale)
+    assert detail.next_step == OperationSignInGoogleStepV1(words=tr("google_review.next_step.sign_in", locale=locale))
+    assert "google_review." not in detail.refusal_words
+    assert not root_folder_id or root_folder_id not in detail.refusal_words

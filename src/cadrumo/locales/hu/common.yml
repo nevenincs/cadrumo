@@ -6377,6 +6377,10 @@ filing:
     required_missing: Kötelező mező hiányzik.
     schema_mismatch: Eltérés a várt sémától.
 google_review:
+  account_required: Ehhez a profilhoz nincs Google-fiók csatlakoztatva, ezért nincs
+    Drive-mappa, ahová a felülvizsgálatot közzé lehetne tenni. Jelentkezz be a Google-be
+    (az alkalmazásban a Google-fiók résznél, terminálban a `cadrumo-runtime config
+    google login` paranccsal), és próbáld újra.
   cancel: Közzététel visszavonása
   category:
     calculation: Mentett számítás értékei
@@ -6413,6 +6417,8 @@ google_review:
     selection: Mentett kiválasztás
     snapshot_digest: Mentett pillanatkép lenyomata
     work_unit_id: Munka hivatkozása
+  next_step:
+    sign_in: Bejelentkezés a Google-be
   notice:
     calculation_required: Közzététel előtt válassz mentett számítást.
     evidence_index: A bizonyítékhivatkozások szerepelnek a másolatban; az eredeti

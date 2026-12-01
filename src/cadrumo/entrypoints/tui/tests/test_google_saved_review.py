@@ -26,8 +26,10 @@ from ....application.export.google_review_operation_contracts import (
     GoogleReviewProjection,
     GoogleReviewRequest,
     GoogleReviewResult,
+    google_account_required,
 )
 from ....application.export.publication_receipt import ReadablePayloadCategory
+from ....application.operations.error_detail import OperationErrorDetailV1, build_operation_error_detail
 from ....application.operations.frontend_projection import (
     OperationNoPendingInteractionV1,
     OperationPublicProjectionV1,
@@ -47,7 +49,7 @@ from ....application.operations.models import OperationIdentity
 from ....application.operations.persistence.replay import OperationReplayStatus
 from ....application.operations.registry import OperationPublicContractSetV1
 from ....core.external_constants import OutputLanguage
-from ....core.i18n.render import output_language
+from ....core.i18n.render import output_language, tr
 from ....core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -366,6 +368,52 @@ async def test_installed_screen_requires_exact_human_review_before_showing_regis
             assert link.url == ""
         assert controller.applies == (0 if defect == "reject" else 1)
         assert controller.reads == (0 if defect in {"reject", "session"} else 1)
+
+
+class _NoGoogleAccount(_Controller):
+    """The operation a profile with no Google sign-in starts: refused before any review, with its served detail."""
+
+    def __init__(self, request: GoogleReviewRequest, *, client: SimpleNamespace) -> None:
+        super().__init__(request, defect="none", client=client)
+        self._response = "reject"
+
+    @override
+    async def observe(self, after_cursor: int, *, page_limit: int = 256) -> OperationObservationSuccessV1:
+        observed = await super().observe(after_cursor, page_limit=page_limit)
+        projection = observed.projection.model_copy(update={"refusal_ref": "REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED"})
+        return observed.model_copy(update={"projection": projection})
+
+    async def settled_error_detail(self, projection: OperationPublicProjectionV1) -> OperationErrorDetailV1 | None:
+        assert projection.operation_id == self.operation_id
+        return build_operation_error_detail(google_account_required())
+
+
+@pytest.mark.asyncio
+async def test_a_profile_without_google_is_told_why_nothing_was_published(monkeypatch: pytest.MonkeyPatch) -> None:
+    _contracts()
+    client = SimpleNamespace(profile_id=UUID(int=1), session_id=UUID(int=2), frontend=OperationFrontendProjection.TUI)
+    controllers: list[_NoGoogleAccount] = []
+
+    async def submit(_client, *, definition_id, subject_ref, payload, expected_session_id):
+        controller = _NoGoogleAccount(payload, client=client)
+        controllers.append(controller)
+        return cast(OperationController, controller)
+
+    monkeypatch.setattr(OperationController, "submit", submit)
+    screen = GoogleSavedReviewScreen(cast(FrontendClient, client), "c" * 64)
+    app: App[None] = App()
+    async with app.run_test(size=(120, 45)) as pilot:
+        app.push_screen(screen)
+        await settle_until(
+            pilot,
+            lambda: app.screen is screen and bool(screen.query_one("#saved-google-review-notice", Static).content),
+            "the refusal to show on the saved review screen",
+            workers=False,
+        )
+        notice = str(screen.query_one("#saved-google-review-notice", Static).content)
+        assert notice == tr("google_review.account_required", locale=output_language())
+        assert controllers[0].starts == 1 and controllers[0].applies == controllers[0].reads == 0
+        assert screen.query_one(Link).disabled and not screen.query_one(Link).url
 
 
 @pytest.mark.parametrize("defect", ["profile", "filing", "operation", "category"])

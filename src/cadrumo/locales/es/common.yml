@@ -6411,6 +6411,10 @@ filing:
     required_missing: Falta campo obligatorio
     schema_mismatch: Discrepancia con el esquema esperado
 google_review:
+  account_required: Este perfil no tiene una cuenta de Google conectada, así que no
+    hay ninguna carpeta de Drive donde publicar la revisión. Inicia sesión en Google
+    (en la app, en Cuenta de Google; en la terminal, con `cadrumo-runtime config google
+    login`) y vuelve a intentarlo.
   cancel: Cancelar publicación
   category:
     calculation: Valores del cálculo guardado
@@ -6447,6 +6451,8 @@ google_review:
     selection: Selección guardada
     snapshot_digest: Huella de la instantánea guardada
     work_unit_id: Referencia del trabajo
+  next_step:
+    sign_in: Iniciar sesión en Google
   notice:
     calculation_required: Selecciona un cálculo guardado antes de publicar.
     evidence_index: Se incluyen referencias de evidencias; no se publican los archivos

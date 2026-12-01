@@ -14,6 +14,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.export.google_review_operation_contracts.GoogleReviewAccountRequiredError",
+        ErrorCode(
+            code="REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED",
+            category=ErrorCategory.REFUSED,
+            message_key="google_review.account_required",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.export.google_operation.GoogleSheetsExportRootFolderRequiredError",
         ErrorCode(
             code="REFUSED_GOOGLE_SHEETS_EXPORT_ROOT_FOLDER_REQUIRED",
