@@ -36,12 +36,12 @@ export function importRefusal(
   setup: string | null = null,
   step: OperationNextStepV1 | null = null,
 ): string {
-  if (
-    (reason === "reader_unavailable" || reason === "columns_unrecognised") &&
-    setup === null &&
-    step === null
-  )
-    return t(`desktop.ledger.import.refusal.${reason}_here`);
+  if (setup === null && step === null) {
+    if (reason === "reader_unavailable")
+      return t("desktop.ledger.import.refusal.reader_unavailable_here");
+    if (reason === "columns_unrecognised")
+      return t("desktop.ledger.import.refusal.columns_unrecognised_here");
+  }
   return IMPORT_REFUSALS.has(reason)
     ? t(`desktop.ledger.import.refusal.${reason}`)
     : t("desktop.ledger.import.refusal.other");
