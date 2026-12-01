@@ -58,6 +58,11 @@ _YES_NO_PATHS = (
     "iva.voluntary_sii_enrolled",
     "iva.hydrocarbon_deposit_advance_payment_deduction_entitled",
 )
+#: What this quarterly filer is asked: the hydrocarbon deposit entitlement is
+#: asked only of a monthly Modelo 303 filer (DP30301 field 25, nota 9).
+_OWED_OF_A_QUARTERLY_FILER = tuple(
+    path for path in _YES_NO_PATHS if path != "iva.hydrocarbon_deposit_advance_payment_deduction_entitled"
+)
 _REGIMES = {
     "general": default_iva_regime,
     "simplificado": iva_regime_simplificado_token,
@@ -225,7 +230,7 @@ def test_unanswered_the_periodic_windows_are_held_as_undecided_with_the_door_to_
     assert _advised(held).get(calendars.periodic) is CoverageAdviceReason.APPLICABILITY_UNDETERMINED
 
 
-@pytest.mark.parametrize("path", _YES_NO_PATHS)
+@pytest.mark.parametrize("path", _OWED_OF_A_QUARTERLY_FILER)
 def test_unanswered_each_question_arrives_as_a_named_warning_with_the_modelos_it_distorts(
     calendars: _CalendarsAcrossTheQuestions, path: str
 ) -> None:
@@ -261,5 +266,5 @@ def test_every_iva_regime_loads_its_overview_reads_with_the_questions_unanswered
     # A missing answer is never read as "no": no 303 window becomes a deadline on it.
     assert periodic not in {entry.modelo for entry in held.entries}
     named = {warning.code for warning in held.warnings}
-    assert set(_YES_NO_PATHS) <= named, set(_YES_NO_PATHS) - named
+    assert set(_OWED_OF_A_QUARTERLY_FILER) <= named, set(_OWED_OF_A_QUARTERLY_FILER) - named
     assert all(payload is not None for payload in reads.values())
