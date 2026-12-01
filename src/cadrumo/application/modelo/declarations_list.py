@@ -752,7 +752,7 @@ def starting_creation_targets(
         key=lambda row: (-_filing_year(row), row.deadline or date.max),
     )
     for row in due:
-        target = eligible.get((row.modelo, row.period))
+        target = eligible.get((row.modelo, row.period)) if row.period is not None else None
         if target is not None:
             starting.setdefault(row.modelo, target)
     for modelo, own in _targets_by_modelo(eligible.values()).items():
