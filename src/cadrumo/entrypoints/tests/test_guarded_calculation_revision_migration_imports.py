@@ -13,14 +13,12 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 def test_production_registry_defers_calculation_migration_implementation(tmp_path: Path) -> None:
     probe = """
-import faulthandler
 import importlib.abc
 import json
 import os
 import sys
 
 print(json.dumps({'pid': os.getpid(), 'interpreter': sys.executable}), flush=True)
-faulthandler.dump_traceback_later(25)
 sys.path[:0] = [sys.argv[1], *json.loads(sys.argv[2])]
 blocked = {
     'cadrumo.adapters.persistence.profile.calculation_revision_override_migration',
@@ -50,6 +48,5 @@ assert registry.public_contract_set.definitions
 assert registry.public_contract_set.contract_set_digest
 assert GuardedCalculationRevisionMigration.__module__ == 'cadrumo.adapters.persistence.profile.guarded_calculation_revision_migration'
 assert not blocked.intersection(sys.modules)
-faulthandler.cancel_dump_traceback_later()
 """
     run_isolated_registry_probe(tmp_path, probe)

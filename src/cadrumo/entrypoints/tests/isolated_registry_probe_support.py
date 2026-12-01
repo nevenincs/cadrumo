@@ -9,11 +9,20 @@ import sys
 import sysconfig
 from pathlib import Path
 
-_HOST_IDENTITY_PRELUDE = """import platform
+from cadrumo.tests.hang_guard import HANG_GUARD_SECONDS, PROCESS_HANG_GUARD_SECONDS
 
+_HOST_IDENTITY_PRELUDE = f"""import faulthandler
+import platform
+
+faulthandler.dump_traceback_later({HANG_GUARD_SECONDS * 2:g}, exit=True)
 platform.uname()
 """
-"""Resolve the host identity before a probe's body installs its effects guard.
+"""Arm the child's own hang dump, then resolve the host identity before a probe's body installs its effects guard.
+
+A probe builds the production registry in a fresh interpreter, which takes most
+of half a minute on an idle host and longer under parallel load, so no bound
+here is a speed expectation. Only a hung child reaches the dump, which prints
+every thread's stack and ends the child before the parent's process guard.
 
 On Windows the first ``platform.uname()`` asks WMI and, when that query fails or
 times out under load, launches ``cmd`` for ``ver``. Imports under the guard read
@@ -68,7 +77,7 @@ def run_isolated_registry_probe(tmp_path: Path, probe: str) -> None:
             stderr=stderr,
         )
         try:
-            process.wait(timeout=30)
+            process.wait(timeout=PROCESS_HANG_GUARD_SECONDS)
         except subprocess.TimeoutExpired as error:
             error.add_note(f"Owned child PID: {process.pid}")
             error.add_note(stdout_path.read_text(encoding="utf-8"))
