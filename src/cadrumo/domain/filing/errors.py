@@ -121,6 +121,9 @@ class FilingExportValueOverflowError(FilingExportValidationError):
     kept off the context so only a boundary that chooses to show it does.
     """
 
+    #: ``rendered`` repeats the filer's own text, so a record kept for another process never carries it.
+    process_local_context_keys: ClassVar[frozenset[str]] = frozenset({"rendered"})
+
     def __init__(
         self,
         *,
@@ -219,6 +222,9 @@ class FilingExportUnrepresentableCharacterError(FilingExportValidationError):
     as the record's rule wrote it; it is kept off the context so only a boundary
     that chooses to show it does.
     """
+
+    #: ``rendered`` repeats the filer's own text, so a record kept for another process never carries it.
+    process_local_context_keys: ClassVar[frozenset[str]] = frozenset({"rendered"})
 
     def __init__(
         self,

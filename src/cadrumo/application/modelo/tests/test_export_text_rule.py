@@ -22,7 +22,12 @@ from ....application.operations.next_step import (
     error_further_steps,
     error_next_step,
 )
-from ....core.errors.error_codes import ErrorCategory, get_registered_error_code, resolve_error_message
+from ....core.errors.error_codes import (
+    ErrorCategory,
+    get_registered_error_code,
+    public_error_context,
+    resolve_error_message,
+)
 from ....core.external_constants import OutputLanguage
 from ....core.filing_producer_key import FilingProducerKey
 from ....core.operator_action_enums import NoRecoveryOutcome
@@ -173,3 +178,68 @@ def test_a_dr303_name_is_never_stripped_or_replaced() -> None:
 
     assert refused.value.character == "-"
     assert refused.value.producer_key == FilingProducerKey.TAXPAYER_FULL_NAME.value
+
+
+@pytest.mark.parametrize("locale", ["es", "ca", "en", "hu"])
+def test_a_dr303_name_refusal_keeps_the_name_off_every_record_another_process_or_a_log_reads(locale: str) -> None:
+    """The name shows only in the in-process words; the error's records carry field, label, position and code point."""
+    field = ExportFieldDefinition.model_validate(
+        {
+            "id": "m303.header.full-name",
+            "offset": 23,
+            "length": 80,
+            "kind": "header",
+            "producer_key": FilingProducerKey.TAXPAYER_FULL_NAME,
+            "data_type": "text",
+            "required": True,
+            "padding": "right_space",
+            "justification": "left",
+            "signed": False,
+            "legal_refs": ("orden-eha-3786-2008:art-1",),
+            "source_refs": ("aeat-dr-303-2026",),
+        }
+    )
+    record = ExportRecordDefinition.model_validate(
+        {
+            "id": "m303-declaration",
+            "record_type": "declaracion",
+            "order": 0,
+            "encoding": "iso-8859-1",
+            "line_ending": "crlf",
+            "alphanumeric_text": "letters_digits_blanks",
+            "alphanumeric_text_source_ref": "aeat-dr-303-2026",
+            "fields": (field,),
+        }
+    )
+    command = ModeloExportCommand.model_construct(calculation_revision_id="revision-1")
+    surnames = "Zzyzx-Qwertyuiop"
+    full_name = _synthetic_full_name(surnames=surnames, name="Quxbaz")
+
+    with pytest.raises(FilingExportUnrepresentableCharacterError) as refused:
+        format_field(field, full_name, record=record)
+    placed = refused.value.in_record(record.record_type)
+    failure = export_write_failure(command, placed)
+
+    assert isinstance(failure, ModeloExportUnrepresentableCharacterError)
+    for secret in ("Zzyzx", "Qwertyuiop", "Quxbaz"):
+        # What an exception logs: its message and arguments, and its causes.
+        for error in (refused.value, placed, failure, refused.value.__cause__):
+            assert error is not None
+            assert secret not in str(error)
+            assert secret not in repr(error)
+            assert secret not in repr(error.args)
+        # What a record kept for another process carries.
+        assert secret not in repr(public_error_context(failure))
+        assert secret not in repr(public_error_context(placed))
+        detail = build_operation_error_detail(failure)
+        assert detail is not None
+        assert detail.refusal_words is not None
+        assert secret not in detail.refusal_words
+        assert secret not in repr(detail.context)
+    context = public_error_context(failure)
+    assert context is not None
+    assert "field_value" not in context
+    assert context["field_id"] == field.id
+    assert context["code_point"] == "U+002D"
+    # The person's own screen still gets the value in the served words.
+    assert full_name in resolve_error_message(failure, locale=locale)

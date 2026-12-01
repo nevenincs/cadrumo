@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
-from typing import Self
+from typing import ClassVar, Self
 
 from ....core.casilla_id import CasillaId
 from ....core.errors.hierarchy import CadrumoError, CoreValidationError, TerminalPreconditionErrorMixin
@@ -314,6 +314,9 @@ class FixedWidthValueOverflowError(RegistryValidationError):
     ``field_length``, ``rendered`` (the text that did not fit).
     """
 
+    #: ``rendered`` repeats the filer's own text, so a record kept for another process never carries it.
+    process_local_context_keys: ClassVar[frozenset[str]] = frozenset({"rendered"})
+
     def __init__(self, *, rendered: str, field_length: int, field_id: str | None = None) -> None:
         """Construct the overflow refusal for ``rendered`` against ``field_length``."""
         self.rendered: str = rendered
@@ -337,6 +340,9 @@ class FixedWidthUnrepresentableCharacterError(RegistryValidationError):
     ``character`` (the first refused character), ``rendered`` (the text as the
     record's rule wrote it).
     """
+
+    #: ``rendered`` repeats the filer's own text, so a record kept for another process never carries it.
+    process_local_context_keys: ClassVar[frozenset[str]] = frozenset({"rendered"})
 
     def __init__(self, *, rendered: str, character: str, field_id: str | None = None) -> None:
         """Construct the refusal of ``character`` within ``rendered``."""
