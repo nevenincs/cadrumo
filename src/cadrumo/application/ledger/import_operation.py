@@ -61,7 +61,7 @@ from .actions_import import (
     prepare_ledger_source_import,
 )
 from .import_ports import LedgerImportPorts, LedgerImportReaderUnavailableError
-from .models import LedgerSourceImportCommand, LedgerSourceImportResult
+from .models import LedgerImportPreviewRow, LedgerSourceImportCommand, LedgerSourceImportResult
 from .own_account_operation import LEDGER_OWN_ACCOUNT_LABEL_MAX, LedgerOwnAccountRequest, apply_own_account_request
 from .own_account_ports import OwnAccountRepositoryProtocol
 from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
@@ -228,6 +228,10 @@ class LedgerImportFileRefusal(BaseModel):
     """Only for ``reader_unavailable``: the step that lets the file be read, where
     the verdict states one, worded in the worker's language. A role with no
     picked reading model leads to choosing one."""
+    columns_unrecognised: bool = False
+    """Only for ``reader_unavailable``: the file is a table whose columns no
+    built-in statement reader recognises, so only a model could name them. The
+    file is said to be unrecognised first; the model is then a way to read it."""
 
     @model_validator(mode="after")
     def _verdict_only_for_reader(self) -> LedgerImportFileRefusal:
@@ -235,6 +239,8 @@ class LedgerImportFileRefusal(BaseModel):
             raise ValueError("a ledger import file refusal carries a verdict exactly when its reader was unavailable")
         if self.next_step is not None and self.reason_code != "reader_unavailable":
             raise ValueError("a ledger import file refusal serves a step only when its reader was unavailable")
+        if self.columns_unrecognised and self.reason_code != "reader_unavailable":
+            raise ValueError("a ledger import file refusal names unread columns only when its reader was unavailable")
         return self
 
 
@@ -292,6 +298,19 @@ class LedgerImportStatementAccount(BaseModel):
         return self
 
 
+class LedgerImportPreviewFile(BaseModel):
+    """The rows a dry run parsed from one planned file, by its position in the plan.
+
+    These are the values the same import writes, so a misread column shows
+    before anything is saved.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    file_index: NonNegativeInt
+    rows: tuple[LedgerImportPreviewRow, ...] = Field(min_length=1, max_length=MAX_LEDGER_IMPORT_ROWS)
+
+
 class LedgerImportDiagnosticProjection(BaseModel):
     """Allowlisted diagnostic category, translation key, and optional ids."""
 
@@ -334,6 +353,8 @@ class LedgerImportResultProjection(BaseModel):
     statement_accounts: tuple[LedgerImportStatementAccount, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     registered_own_account_id: OwnAccountId | None = None
     """The own account this import added to the register from its statement, when it did."""
+    preview_files: tuple[LedgerImportPreviewFile, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
+    """A dry run's parsed rows per file, in source order; empty for an import that writes."""
 
     @property
     def settled_effect(self) -> OperationEffect:
@@ -357,6 +378,10 @@ class LedgerImportResultProjection(BaseModel):
             )
         ):
             raise ValueError("ledger import transaction references do not belong to their exact profile")
+        if self.preview_files and not self.dry_run:
+            raise ValueError("only a ledger import dry run previews its rows")
+        if sum(len(item.rows) for item in self.preview_files) > MAX_LEDGER_IMPORT_ROWS:
+            raise ValueError("ledger import preview exceeds the import row bound")
         return self
 
 
@@ -576,6 +601,11 @@ def project_ledger_import_result(
         ),
         statement_accounts=result.statement_accounts,
         registered_own_account_id=result.registered_own_account_id,
+        preview_files=tuple(
+            LedgerImportPreviewFile(file_index=item.file_index, rows=item.result.preview_rows)
+            for item in result.files
+            if result.dry_run and item.result.preview_rows
+        ),
         bucket_id=facts.bucket_id,
         import_batch_id=facts.import_batch_id,
         bucket_event_ids=facts.bucket_event_ids,
@@ -624,6 +654,7 @@ def _prepare_import_file(
             reason_code="reader_unavailable",
             precondition_verdict=PreconditionVerdictSnapshot.from_verdict(verdict),
             next_step=None if wording is None else wording(served_words_language()),
+            columns_unrecognised=exc.columns_unrecognised,
         )
     except MissingOptionalExtraError:
         return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="format_not_installed")
@@ -1018,6 +1049,7 @@ __all__ = [
     "LedgerImportFileRefusal",
     "LedgerImportOperationPorts",
     "LedgerImportOperationPortsFactory",
+    "LedgerImportPreviewFile",
     "LedgerImportRequest",
     "LedgerImportResultProjection",
     "LedgerImportSourceProjection",

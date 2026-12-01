@@ -74,6 +74,8 @@ from .import_ports import LedgerImportPorts, LedgerImportReaderUnavailableError,
 from .models import (
     LedgerImportDiagnosticReport,
     LedgerImportOperationResult,
+    LedgerImportPreviewOutcome,
+    LedgerImportPreviewRow,
     LedgerSourceImportCommand,
     LedgerSourceImportResult,
     LedgerSourceValidationReport,
@@ -595,7 +597,42 @@ def _build_dry_run_source_result(
         validations=(_validation_report(validation),),
         sources=(source_verification,),
         diagnostics=diagnostics,
+        preview_rows=_preview_rows(parsed_rows, dry_run_plan),
     )
+
+
+def _preview_rows(
+    parsed_rows: tuple[ParsedLedgerRowProtocol, ...], plan: _ImportRowPlan
+) -> tuple[LedgerImportPreviewRow, ...]:
+    """The parsed rows in source order, each with the outcome the plan gives it.
+
+    The plan names its rows by transaction id. Two rows can share one id only
+    as an intra-batch collision, where the first imports and the later is
+    skipped, so each imported id is spent by the first row that carries it.
+    """
+    unspent = {transaction.transaction_id for transaction in plan.imported}
+    flagged = {reference.transaction_id for reference in plan.likely_duplicate_refs}
+    rows: list[LedgerImportPreviewRow] = []
+    for parsed in parsed_rows:
+        raw = parsed.raw
+        transaction_id = derive_transaction_id(raw, own_account_id=parsed.own_account_id)
+        outcome: LedgerImportPreviewOutcome = "already_in_ledger"
+        if transaction_id in unspent:
+            unspent.discard(transaction_id)
+            outcome = "likely_duplicate" if transaction_id in flagged else "new"
+        rows.append(
+            LedgerImportPreviewRow(
+                booked_date=raw.booked_date,
+                value_date=raw.value_date,
+                amount=format(raw.amount, "f"),
+                currency=raw.currency,
+                direction=parsed.direction,
+                description=raw.description,
+                counterparty=raw.counterparty,
+                outcome=outcome,
+            )
+        )
+    return tuple(rows)
 
 
 def _persist_source_import(
@@ -878,6 +915,7 @@ def _validate_import_source(provider: FinancialProviderProtocol, path: Path) -> 
                 translated_message="errors.transaction.ledger_import_failed",
                 context={"reason": reason},
                 precondition_verdict=verdict,
+                columns_unrecognised=validation.columns_unrecognised,
             )
         raise TransactionValidationError(
             translated_message="errors.transaction.ledger_import_failed",
@@ -1066,6 +1104,7 @@ def aggregate_ledger_import_results(
         validations=_concat(lambda result: result.validations),
         sources=_concat(lambda result: result.sources),
         diagnostics=_concat(lambda result: result.diagnostics),
+        preview_rows=_concat(lambda result: result.preview_rows),
     )
 
 

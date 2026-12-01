@@ -557,6 +557,27 @@ test("registering a statement's account is previewed as the rows it binds, the r
   );
 });
 
+test("the preview lists every row it read, with the sentido, the amount and what the import does with it", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  const dialog = await previewStatements(target);
+  const rows = fileRow(dialog, STUDIO).getByRole("table", {
+    name: label("desktop.ledger.import.preview_rows"),
+  });
+  // A header and one line for each of the 14 rows the counts name.
+  await expect(rows.getByRole("row")).toHaveCount(15);
+  await expect(
+    rows.getByRole("columnheader", {
+      name: label("desktop.ledger.column.direction"),
+    }),
+  ).toBeVisible();
+  await expect(rows).toContainText(
+    label("desktop.ledger.import.row_outcome.new"),
+  );
+  await noPathShown(target);
+});
+
 test("a statement with no account to register keeps the explicit choice, and a failed preview says why", async ({
   page: target,
 }) => {

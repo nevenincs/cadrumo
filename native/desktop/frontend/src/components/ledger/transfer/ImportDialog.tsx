@@ -705,6 +705,7 @@ export function ImportDialog({
       kind === "bank" ? (
         <ImportBankPreview
           t={t}
+          locale={locale}
           count={count}
           previews={previews}
           progressText={progressText}

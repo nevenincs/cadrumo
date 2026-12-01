@@ -3330,6 +3330,8 @@ desktop:
       preview: Preview
       preview_again: Preview again
       preview_failed: Couldn't be previewed.
+      preview_outcome: On import
+      preview_rows: Rows read from the file
       provider:
         auto: Detect from the file
         csv: CSV
@@ -3387,6 +3389,10 @@ desktop:
         operator: Chosen by you
         unmapped: Not assigned
       row: Row
+      row_outcome:
+        already_in_ledger: Already in the ledger
+        likely_duplicate: Possible duplicate
+        new: New
       show_documents: Review in Documents
       show_failed: Couldn't read the imported movements. Try again.
       show_imported: Show imported movements

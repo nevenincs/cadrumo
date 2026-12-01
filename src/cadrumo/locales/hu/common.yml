@@ -3380,6 +3380,8 @@ desktop:
       preview: Előnézet
       preview_again: Új előnézet
       preview_failed: Nem sikerült az előnézet.
+      preview_outcome: Importáláskor
+      preview_rows: A fájlból beolvasott sorok
       provider:
         auto: Felismerés a fájlból
         csv: CSV
@@ -3440,6 +3442,10 @@ desktop:
         operator: Te választottad
         unmapped: Nincs hozzárendelve
       row: Sor
+      row_outcome:
+        already_in_ledger: Már a naplóban
+        likely_duplicate: Lehetséges ismétlés
+        new: Új
       show_documents: Áttekintés a Dokumentumokban
       show_failed: Az importált tételeket nem sikerült beolvasni. Próbáld újra.
       show_imported: Importált tételek megjelenítése

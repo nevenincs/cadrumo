@@ -445,6 +445,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
         ),
         "desktop.ledger.import.role_source.": ("exact", "model", "operator", "unmapped"),
         "desktop.ledger.import.direction.": ("incoming", "outgoing", "internal_transfer"),
+        "desktop.ledger.import.row_outcome.": ("new", "already_in_ledger", "likely_duplicate"),
         "desktop.ledger.import.filter.": ("bank", "book", "documents"),
         "desktop.ledger.import.kind.": ("bank", "book", "documents"),
         "desktop.ledger.import.drop.": ("bank", "book", "documents"),

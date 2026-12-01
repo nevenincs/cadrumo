@@ -454,3 +454,45 @@ def test_a_folder_is_not_one_statement_to_register_an_account_from(
 
     assert sorted(item.file_name for item in result.refused_files) == ["a.csv", "b.csv"]
     assert profile.register.load().accounts == ()
+
+
+def _two_row_csv(year: int) -> str:
+    return f"Fecha,Concepto,Importe\n08/01/{year},Pago tarjeta Ferreteria Sol,-10.00\n09/01/{year},Transferencia recibida,25.00\n"
+
+
+def test_a_preview_serves_each_parsed_row_it_would_write(operation: PinnedAuthorityOperation, tmp_path: Path) -> None:
+    """The dry run shows the dates, magnitudes, flows and concepts the import writes, and writes none."""
+    year = filing_year_envelope().horizon
+    path = tmp_path / "statement.csv"
+    path.write_text(_two_row_csv(year), encoding="utf-8")
+    profile = _Profile(_Register())
+
+    preview = _import(profile, operation, path, dry_run=True)
+
+    assert [item.file_index for item in preview.preview_files] == [0]
+    rows = preview.preview_files[0].rows
+    assert [
+        (row.booked_date.isoformat(), row.amount, row.currency, row.direction.value, row.description, row.outcome)
+        for row in rows
+    ] == [
+        (f"{year}-01-08", "10.00", "EUR", "OUTGOING", "Pago tarjeta Ferreteria Sol", "new"),
+        (f"{year}-01-09", "25.00", "EUR", "INCOMING", "Transferencia recibida", "new"),
+    ]
+    # The concept names a party, but no counterparty is read out of free text.
+    assert all(row.counterparty is None for row in rows)
+    assert profile.transactions.load().transactions == {}
+
+
+def test_a_preview_after_the_import_marks_its_rows_as_already_in_the_ledger(
+    operation: PinnedAuthorityOperation, tmp_path: Path
+) -> None:
+    path = tmp_path / "statement.csv"
+    path.write_text(_two_row_csv(filing_year_envelope().horizon), encoding="utf-8")
+    profile = _Profile(_Register())
+
+    written = _import(profile, operation, path)
+    again = _import(profile, operation, path, dry_run=True)
+
+    assert written.imported == 2
+    assert written.preview_files == ()
+    assert [row.outcome for row in again.preview_files[0].rows] == ["already_in_ledger", "already_in_ledger"]

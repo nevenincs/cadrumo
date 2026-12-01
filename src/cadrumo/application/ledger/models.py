@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -730,6 +730,39 @@ class LedgerSourceImportCommand(BaseModel):
         return trimmed
 
 
+type LedgerImportPreviewOutcome = Literal["new", "already_in_ledger", "likely_duplicate"]
+"""What an import does with one parsed row: writes it, skips it as stored, or writes it flagged."""
+
+
+class LedgerImportPreviewRow(BaseModel):
+    """One parsed statement row as a dry run read it, before anything is written.
+
+    The fields are the parsed values the import would store: dates and the
+    amount as canonical text, the amount a magnitude whose flow is
+    ``direction``. ``counterparty`` is the one the source's own column states;
+    none is read out of the concept.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    booked_date: date
+    value_date: date | None = None
+    amount: str
+    currency: str = Field(min_length=3, max_length=3)
+    direction: TransactionDirection
+    description: str = Field(min_length=1)
+    counterparty: str | None = None
+    outcome: LedgerImportPreviewOutcome
+
+    @field_validator("amount")
+    @classmethod
+    @pydantic_validation_boundary
+    def _canonical_magnitude(cls, value: str) -> str:
+        if not is_non_negative_canonical_decimal(value):
+            raise TransactionValidationError("a previewed amount is a canonical non-negative decimal")
+        return value
+
+
 class LedgerSourceImportResult(BaseModel):
     """Backend result for source-file import diagnostics and persistence."""
 
@@ -759,6 +792,8 @@ class LedgerSourceImportResult(BaseModel):
     validations: tuple[LedgerSourceValidationReport, ...]
     sources: tuple[LedgerSourceVerificationReport, ...]
     diagnostics: tuple[LedgerImportDiagnosticReport, ...] = ()
+    preview_rows: tuple[LedgerImportPreviewRow, ...] = ()
+    """A dry run's parsed rows in source order with what the import does with each; empty for a write."""
 
 
 class LedgerReviewQuery(BaseModel):

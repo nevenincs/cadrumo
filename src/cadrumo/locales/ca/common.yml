@@ -3397,6 +3397,8 @@ desktop:
       preview: Previsualitza
       preview_again: Torna a previsualitzar
       preview_failed: No s'ha pogut previsualitzar.
+      preview_outcome: En importar
+      preview_rows: Files llegides del fitxer
       provider:
         auto: Detecta-ho del fitxer
         csv: CSV
@@ -3457,6 +3459,10 @@ desktop:
         operator: Triada per tu
         unmapped: Sense assignar
       row: Fila
+      row_outcome:
+        already_in_ledger: Ja al llibre
+        likely_duplicate: Possible duplicat
+        new: Nova
       show_documents: Revisa a Documents
       show_failed: No s'han pogut llegir els moviments importats. Torna-ho a provar.
       show_imported: Mostra els moviments importats

@@ -3400,6 +3400,8 @@ desktop:
       preview: Vista previa
       preview_again: Volver a previsualizar
       preview_failed: No se ha podido previsualizar.
+      preview_outcome: Al importar
+      preview_rows: Filas leídas del archivo
       provider:
         auto: Detectar del archivo
         csv: CSV
@@ -3460,6 +3462,10 @@ desktop:
         operator: Elegida por ti
         unmapped: Sin asignar
       row: Fila
+      row_outcome:
+        already_in_ledger: Ya en el libro
+        likely_duplicate: Posible duplicado
+        new: Nueva
       show_documents: Revisar en Documentos
       show_failed: No se han podido leer los movimientos importados. Vuelve a intentarlo.
       show_imported: Ver movimientos importados
