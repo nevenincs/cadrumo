@@ -238,3 +238,27 @@ test("a fix button on a movement a declaration uses says why it cannot change, n
   );
   await expect(body(target).locator("input:focus")).toHaveCount(0);
 });
+
+test("a movement's Por corregir status opens what it misses, with the IVA worked out from a category among the fixes", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await choosePeriod(target, fixtureYear, "3T");
+  await search(target).fill(UNFIGURED);
+  const status = dataRows(target)
+    .filter({
+      has: target.locator("[data-column=description]", {
+        hasText: UNFIGURED,
+      }),
+    })
+    .first()
+    .locator(".ledger-status-door");
+  await expect(status).toHaveAttribute("data-status", "needs_fixing");
+  await status.click();
+  await expect(panel(target).locator(".ledger-inspector h2")).toContainText(
+    UNFIGURED,
+  );
+  await expect(body(target).locator(".ledger-derive")).toContainText(
+    label("desktop.ledger.inspector.derive.title"),
+  );
+});

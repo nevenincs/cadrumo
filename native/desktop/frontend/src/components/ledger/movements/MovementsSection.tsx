@@ -647,6 +647,7 @@ export function MovementsSection({
       complete || COLUMN_SPECS[column].server !== undefined,
     accounts,
     onOpenInvoice: (id: string) => openInvoice(id),
+    onOpenIssues: (id: string) => openIssues(id),
   };
   // A movement's invoice cell leads to its Invoice section in the
   // inspector, where the link is made, shown or said to be impossible.
@@ -654,6 +655,13 @@ export function MovementsSection({
     if (!byId.has(id)) return;
     setSelection(new Set([id]));
     onOpenInspector?.("invoice");
+  };
+  // What a movement still misses, and its fixes, are in its Classify
+  // section: "Calcular el IVA según una categoría" among them.
+  const openIssues = (id: string) => {
+    if (!byId.has(id)) return;
+    setSelection(new Set([id]));
+    onOpenInspector?.("classify");
   };
 
   // ---- Staged editing and the classify command -------------------------------
@@ -1205,6 +1213,11 @@ export function MovementsSection({
         rows={drawnGridRows}
         onActivate={(key, column) => {
           if (column === "invoice") openInvoice(key);
+          else if (
+            column === "status" &&
+            (sets.issues.get(key)?.length ?? 0) > 0
+          )
+            openIssues(key);
         }}
         onCommit={edit.onCommit}
         onPaste={edit.onPaste}
