@@ -215,3 +215,41 @@ for (const scheme of ["light", "dark"] as const)
     await arroyo.locator(".ledger-match-choose").click();
     expect(await audit(target, queue(target))).toEqual([]);
   });
+
+test("an unlinked invoice's linked cell leads to the To match queue", async ({
+  page: target,
+}) => {
+  await target.goto(
+    "/scenarios.html?scenario=ledger&latency=0&bar=off&ledger=documents",
+  );
+  await target.locator("[data-rail=ledger]").click();
+  await target
+    .getByRole("tab", { name: label("desktop.ledger.section.invoices") })
+    .click();
+  await target.locator(".pane-docs .pane-head .ledger-period").click();
+  await target.locator(".ledger-period-all").click();
+  const unlinked = target.locator(".ledger-invoices .ledger-invoice-link");
+  await expect(unlinked.first()).toBeVisible();
+  await unlinked.first().click();
+  // The link is made where invoices are matched to movements.
+  await expect(target.locator(".ledger-movements")).toBeVisible();
+  await expect(queue(target)).toBeVisible();
+});
+
+test("a movement's invoice mark leads to its invoice in the inspector", async ({
+  page: target,
+}) => {
+  await target.goto(
+    "/scenarios.html?scenario=ledger&latency=0&bar=off&ledger=documents",
+  );
+  await target.locator("[data-rail=ledger]").click();
+  await expect(target.locator(".ledger-movements")).toBeVisible();
+  const mark = target.locator(".ledger-movements button.ledger-match").first();
+  await expect(mark).toBeVisible();
+  const row = mark.locator("xpath=ancestor::*[@role='row'][1]");
+  await mark.click();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(
+    target.locator('.ledger-panel [data-section-body="invoice"]'),
+  ).toBeVisible();
+});

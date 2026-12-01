@@ -563,7 +563,7 @@ export function ModeloWorkspace({
               form.filing && (
                 <GlyphMark
                   icon="check"
-                  words={t("workspace.declarations.list.group.recorded")}
+                  words={t("workspace.declarations.calendar.user.filed")}
                   className="text-success"
                 />
               ),

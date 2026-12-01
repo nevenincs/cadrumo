@@ -48,6 +48,8 @@ export type Asking = {
   split: { expenses: number; income: number };
   /** A share typed beside the control that asked. */
   share?: string;
+  /** The spending category the movements already hold, offered as chosen. */
+  category?: string;
   /** The rows a cell range covers, where they are not the selection. */
   range?: string[];
   /** A new movement's classification, filled in rather than staged. */
@@ -114,7 +116,15 @@ export function useClassifyCommand({
   ) {
     const content = stage.content;
     const version = ++draftCheckVersion.current;
-    const check = await checkOnce(port, stagedCheckRequest(content, byId));
+    // The category the new movement already has is kept where the ledger
+    // says the classification takes it.
+    const held =
+      content.drafts.find((draft) => draft.key === key)?.fields.category_id ||
+      null;
+    const check = await checkOnce(
+      port,
+      stagedCheckRequest(content, byId, { categories: held ? [held] : [] }),
+    );
     if (
       version !== draftCheckVersion.current ||
       currentStage.current !== content
@@ -135,6 +145,12 @@ export function useClassifyCommand({
         ? { expenses: 1, income: 0 }
         : { expenses: 0, income: 1 },
       draft: key,
+      ...(held &&
+      check &&
+      answer.takes_expense_category &&
+      fitsKind(check, held, kind)
+        ? { category: held }
+        : {}),
     });
   }
 
@@ -158,6 +174,22 @@ export function useClassifyCommand({
       ).business_classification;
       return !!now && !isUndecided(now) && now !== target;
     }).length;
+  };
+
+  /** The one spending category the movements of `ids` that read one hold
+   * now, stored or staged, or null where none holds one or they differ. A
+   * category income keeps is not one an expense would read. */
+  const heldCategory = (ids: readonly string[]): string | null => {
+    let held: string | null = null;
+    for (const id of ids) {
+      const row = byId.get(id);
+      if (!row?.takes_expense_category) continue;
+      const category = effectiveFacts(row, stage.content.rows[id]).category_id;
+      if (!category) continue;
+      if (held !== null && held !== category) return null;
+      held = category;
+    }
+    return held;
   };
 
   /** The ledger's answer about `ids` as they would be saved, and `category`. */
@@ -245,12 +277,32 @@ export function useClassifyCommand({
       else await stageClassified(kind, availability.ids, {});
       return;
     }
-    const answer = scope?.answer ?? {};
-    const check = await askCheck(availability.ids, answer.category);
+    const asked = scope?.answer ?? {};
+    // A category the movements already hold is kept, not asked for again,
+    // where every movement that takes one holds it and the ledger says the
+    // classification takes it.
+    const held =
+      asked.category === undefined ? heldCategory(availability.ids) : null;
+    const check = await askCheck(
+      availability.ids,
+      asked.category ?? held ?? undefined,
+    );
     if (!check) {
       say(t("desktop.ledger.apply.read_failed"));
       return;
     }
+    const keeps =
+      held !== null &&
+      fitsKind(check, held, kind) &&
+      availability.ids.every((id) => {
+        const row = byId.get(id);
+        return (
+          !row ||
+          !check.rows.get(id)?.takes_expense_category ||
+          effectiveFacts(row, stage.content.rows[id]).category_id === held
+        );
+      });
+    const answer = keeps ? { ...asked, category: held } : asked;
     const split = categorySplit(availability.ids, byId, check);
     const outcome = classifyCells(
       { kind, ids: availability.ids, ...answer, ratios, check },
@@ -286,6 +338,7 @@ export function useClassifyCommand({
             })
           : null,
       ...(answer.share ? { share: answer.share } : {}),
+      ...(keeps ? { category: held } : {}),
       ...(differs ? { range: ranged } : {}),
     });
   }
@@ -359,6 +412,18 @@ export function useClassifyCommand({
     askCategory,
     clearCategory,
   };
+}
+
+/** Whether the ledger says `category` may go with a `kind` classification. */
+function fitsKind(
+  check: StagedCheck,
+  category: string,
+  kind: ClassifyKind,
+): boolean {
+  const fit = check.categories.get(category);
+  return kind === "business"
+    ? !!fit?.business
+    : kind === "mixed" && !!fit?.mixed;
 }
 
 /** The classify command as the section holds it. */

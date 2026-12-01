@@ -35,6 +35,7 @@ See Also:
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -47,9 +48,11 @@ __all__ = [
     "CounterpartyDraftSide",
     "PrintedTotalDiscrepancy",
     "RetentionReadingDiscrepancy",
+    "UnreadConfirmField",
     "counterparty_draft_side",
     "printed_total_discrepancy",
     "retention_reading_discrepancy",
+    "unread_confirm_fields",
 ]
 
 
@@ -169,6 +172,52 @@ def counterparty_draft_side(draft: InvoiceDraft, *, kind: InvoiceKind) -> Counte
         tax_id_field="supplier_tax_id",
         name_field="supplier_name",
     )
+
+
+type UnreadConfirmField = Literal[
+    "supplier_tax_id",
+    "supplier_name",
+    "customer_tax_id",
+    "customer_name",
+    "invoice_number",
+    "invoice_date",
+    "taxable_base",
+]
+"""A draft field a confirm refuses without, unless the person states it."""
+
+
+def unread_confirm_fields(draft: InvoiceDraft, *, kind: InvoiceKind | None) -> tuple[UnreadConfirmField, ...]:
+    """Return the fields a confirm needs that the reading left empty, in reading order.
+
+    The same fields the confirm refuses as absent when neither the person nor
+    the document states them: the counterparty's identifier and name, the
+    invoice number, its date and its taxable base. A review is not ready to
+    confirm while any of them is unread, whatever its findings say.
+
+    Args:
+        draft: The pre-direction reading of the document.
+        kind: The side of the invoice the review opens on, or ``None`` when
+            nothing settles it yet. Without a side the counterparty is unknown,
+            so neither party's fields are named.
+    """
+    unread: list[UnreadConfirmField] = []
+    if kind is InvoiceKind.ISSUED:
+        if draft.customer_tax_id is None:
+            unread.append("customer_tax_id")
+        if not (draft.customer_name or "").strip():
+            unread.append("customer_name")
+    elif kind is InvoiceKind.RECEIVED:
+        if draft.supplier_tax_id is None:
+            unread.append("supplier_tax_id")
+        if not (draft.supplier_name or "").strip():
+            unread.append("supplier_name")
+    if draft.invoice_number is None:
+        unread.append("invoice_number")
+    if draft.invoice_date is None:
+        unread.append("invoice_date")
+    if draft.taxable_base is None:
+        unread.append("taxable_base")
+    return tuple(unread)
 
 
 class PrintedTotalDiscrepancy(BaseModel):

@@ -15,6 +15,7 @@ from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.i18n.render import tr
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.transactions.classification_effects import takes_expense_category
 from ...domain.transactions.models import Transaction
 from ..aggregation.received_invoice_withholding import (
     MovementWithholding,
@@ -88,6 +89,9 @@ def ledger_list_row(
             ledger_transaction_payload(transaction), language=language
         ),
         review_status=ledger_transaction_review_status(transaction),
+        takes_expense_category=takes_expense_category(
+            transaction.direction, has_purchase_evidence=transaction.purchase_invoice_evidence_id is not None
+        ),
         group_label=transaction.group_label,
         own_account_id=transaction.own_account_id,
         classification_reason_source=source,

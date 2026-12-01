@@ -371,6 +371,38 @@ def test_a_qualified_identifier_label_names_its_party(operation: PinnedAuthority
     assert envelopes["customer_tax_id"].role_evidence == "Customer VAT ID"
 
 
+def test_a_heading_word_that_names_its_party_and_identifier_on_one_line_reads_both(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    text = (
+        "FACTURA SW-8790\n"
+        "Proveedor Suministros Iberia SA  NIF A00010041\n"
+        "Fecha 20/09/2026\n"
+        "Base imponible 100,00 EUR\n"
+        "IVA 21 % 21,00 EUR\n"
+        "Total 121,00 EUR\n"
+        f"Cliente NIF {_FILER}"
+    )
+
+    draft = _grounded(text, operation)
+    envelopes = {envelope.field: envelope for envelope in draft.provenance}
+
+    assert draft.supplier_tax_id == "A00010041"
+    assert draft.supplier_name == "Suministros Iberia SA"
+    assert envelopes["supplier_tax_id"].grounding is FieldGroundingOutcome.ANCHORED
+    assert envelopes["supplier_tax_id"].origin is FieldOrigin.TEXT_RULES
+    assert not [finding for finding in draft.discrepancies if finding.field == "supplier_tax_id"]
+
+
+def test_two_party_words_on_one_colon_free_line_read_no_identity(operation: PinnedAuthorityOperation) -> None:
+    text = "FACTURA\nProveedor Cliente NIF A00010041\nBase imponible: 100,00 EUR\nTOTAL FACTURA: 100,00 EUR"
+
+    draft = _read(text, operation).draft
+
+    assert draft.supplier_tax_id is None
+    assert draft.supplier_name is None
+
+
 # --- declining ---------------------------------------------------------------
 
 

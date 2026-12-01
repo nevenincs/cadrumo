@@ -45,7 +45,11 @@ from ....domain.iva.schema import IvaTerritorialScope
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, UserProfileRecord
 from ..confirm_establishment import confirm_establishment_filer_scope
 from ..evidence_errors import PurchaseInvoiceEvidenceInputError
-from ..filer_establishment import FILER_POSTCODE_FACT_PATH, resolve_filer_territorial_scope
+from ..filer_establishment import (
+    FILER_POSTCODE_FACT_PATH,
+    filer_territory_required,
+    resolve_filer_territorial_scope,
+)
 from ..preconditions import LedgerPreconditionCondition
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
@@ -171,7 +175,7 @@ def test_confirm_boundary_preserves_the_exact_profile_precondition_refusal() -> 
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         with pytest.raises(PurchaseInvoiceEvidenceInputError) as raised:
             confirm_establishment_filer_scope(
-                _profile(None), operation=_authority_operation_for_test, effective_date=_ON_DATE
+                _profile(None), operation=_authority_operation_for_test, effective_date=_ON_DATE, category_stated=False
             )
 
         verdict = raised.value.terminal_precondition_verdict
@@ -180,6 +184,37 @@ def test_confirm_boundary_preserves_the_exact_profile_precondition_refusal() -> 
         assert verdict.evidence[0].values == {"filer_postcode_present": False}
         assert verdict.action is None
         assert verdict.no_recovery_outcome is NoRecoveryOutcome.OPERATOR_DECISION
+
+
+def test_a_stated_category_leaves_an_unplaced_filer_unresolved_rather_than_refused() -> None:
+    """The territory is read only to derive a category; a stated one derives none."""
+    with bundled_indexed_authority().operation() as _authority_operation_for_test:
+        for postcode in (None, "2801"):
+            assert confirm_establishment_filer_scope(
+                _profile(postcode),
+                operation=_authority_operation_for_test,
+                effective_date=_ON_DATE,
+                category_stated=True,
+            ) == (None, None)
+        assert confirm_establishment_filer_scope(
+            None, operation=_authority_operation_for_test, effective_date=_ON_DATE, category_stated=True
+        ) == (None, None)
+
+
+def test_a_stated_category_still_resolves_a_readable_postcode() -> None:
+    """A placed filer stays placed, so the derivation can still check the stated category."""
+    with bundled_indexed_authority().operation() as _authority_operation_for_test:
+        scope, item = confirm_establishment_filer_scope(
+            _profile("28013"), operation=_authority_operation_for_test, effective_date=_ON_DATE, category_stated=True
+        )
+
+    assert scope is not None
+    assert item is None
+
+
+def test_the_territory_is_required_exactly_when_the_category_is_derived() -> None:
+    assert filer_territory_required(category_stated=False) is True
+    assert filer_territory_required(category_stated=True) is False
 
 
 class TestTheRefusalIsActionable:

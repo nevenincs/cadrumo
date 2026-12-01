@@ -59,6 +59,7 @@ export function MovementClassifyDialog({
       movements={asking.draft ? 1 : asking.ids.length}
       split={asking.split}
       {...(asking.share ? { initialShare: asking.share } : {})}
+      {...(asking.category ? { initialCategory: asking.category } : {})}
       {...(asking.range
         ? {
             range: {

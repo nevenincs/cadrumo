@@ -340,6 +340,7 @@ export type EvidenceReviewQueueRowProjection = {
   reason_words_language: OutputLanguage | null;
   advisory_count: number;
   advisories: ReviewAdvisoryKind[];
+  unread_fields: UnreadConfirmField[];
 };
 
 /**
@@ -836,6 +837,15 @@ export type StructuredInvoiceClassificationKind =
  * What an operation supplies.
  */
 export type SupplyNature = "goods" | "services";
+
+export type UnreadConfirmField =
+  | "supplier_tax_id"
+  | "supplier_name"
+  | "customer_tax_id"
+  | "customer_name"
+  | "invoice_number"
+  | "invoice_date"
+  | "taxable_base";
 
 /** Each ledger definition's registered request and result, as the runtime's
  * contract names them; a request names the profile the host fills. */

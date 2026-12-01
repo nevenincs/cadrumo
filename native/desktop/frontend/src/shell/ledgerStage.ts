@@ -93,6 +93,10 @@ export type StagedAction =
       transactionId: string;
       evidenceId: string | null;
       attachmentIds: string[];
+      /** The catalogue invoice the person chose to attach the document to,
+       * named by its served number and counterparty; absent where the
+       * person chose the movement itself. */
+      invoice?: { invoiceId: string; number: string; counterparty: string };
     }
   | {
       /** A document from this computer, added as evidence and then

@@ -36,6 +36,14 @@ def test_a_negative_amount_names_the_magnitude_rule() -> None:
     assert _request(amount="0.01").amount == "0.01"
 
 
+@pytest.mark.parametrize("description", ["", " ", "\t \n"])
+def test_a_description_must_state_something_besides_whitespace(description: str) -> None:
+    with pytest.raises(ValidationError, match="description"):
+        _request(description=description)
+
+    assert _request(description=" Taxi ").description == " Taxi "
+
+
 @pytest.mark.parametrize("field", ["amount", "taxable_base", "iva_amount", "recargo_amount"])
 def test_amounts_carry_at_most_euro_cent_precision(field: str) -> None:
     with pytest.raises(ValidationError, match="canonical decimal text"):

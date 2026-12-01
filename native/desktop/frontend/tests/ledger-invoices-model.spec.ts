@@ -326,12 +326,8 @@ test("an add carries the answer's figures, and only with an answer to this very 
   expect(checked(draft, null).request).toBeNull();
   const check = checked(draft, "two_lines");
   expect(check.invoiceId).toBe(answer("two_lines").invoice_id);
-  expect(check.invariants).toEqual({
-    counterparty: true,
-    country: true,
-    line: true,
-    totals: true,
-  });
+  expect(check.requirements.every(({ met }) => met)).toBe(true);
+  expect(check.totals).toBe(true);
   expect(check.request).toEqual({
     kind: "issued",
     counterparty_name: "Norte Digital S. Coop.",
@@ -397,8 +393,8 @@ test("a currency or country is sent as held, and the ledger's answer is what ref
     });
   }
   expect(
-    checked(filled({ country: "ESP" }), "country_not_alpha2").invariants,
-  ).toMatchObject({ country: false });
+    checked(filled({ country: "ESP" }), "country_not_alpha2").requirements,
+  ).toContainEqual({ name: "counterparty_country", met: false });
 });
 
 test("nothing is assumed: the ledger names what a bare draft lacks", () => {
@@ -408,12 +404,34 @@ test("nothing is assumed: the ledger names what a bare draft lacks", () => {
   expect(check.problems.counterparty_country).toEqual({ kind: "missing" });
   expect(check.problems.currency).toEqual({ kind: "missing" });
   expect(check.problems.lines).toEqual({ kind: "rule", rule: "no_line" });
-  expect(check.invariants).toEqual({
-    counterparty: false,
-    country: false,
-    line: false,
-    totals: false,
-  });
+  // The checklist is the ledger's own requirement set, none of it met.
+  expect(check.requirements.map(({ name }) => name)).toEqual(
+    answer("bare_2026").required_fields,
+  );
+  expect(check.requirements.some(({ met }) => met)).toBe(false);
+  expect(check.totals).toBe(false);
+});
+
+test("the checklist names the currency the ledger still lacks, so it never reads complete while the add is held back", () => {
+  const whole = answer("two_lines");
+  // The ledger's answer to the same draft with its currency left blank.
+  const lacking = {
+    ...whole,
+    missing_fields: ["currency"],
+    verdict: "incomplete" as const,
+    invoice_id: null,
+    totals: { ...whole.totals, total: null },
+  };
+  const draft = filled({ currency: "" });
+  const check = checkDraft(draft, readDraft(draft, CORRECTIVE), lacking);
+  expect(check.request).toBeNull();
+  expect(check.requirements).toContainEqual({ name: "currency", met: false });
+  expect(check.requirements.filter(({ met }) => !met)).toHaveLength(1);
+});
+
+test("a new draft takes the currency the ledger serves as its own, and none without one", () => {
+  expect(emptyDraft("l1", SERVED.defaultClass, "EUR").currency).toBe("EUR");
+  expect(emptyDraft("l1", SERVED.defaultClass).currency).toBe("");
 });
 
 test("a stated IVA within the backend's cent is sent as stated", () => {
@@ -458,7 +476,7 @@ test("a printed total that differs warns and blocks nothing", () => {
   const check = checked(filled({ printedTotal: "1330.99" }), "printed_differs");
   expect(check.findings.warnings.printed?.code).toBe("printed_total_differs");
   expect(check.problems.printed).toBeUndefined();
-  expect(check.invariants.totals).toBe(true);
+  expect(check.totals).toBe(true);
   expect(check.request).not.toBeNull();
 });
 

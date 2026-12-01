@@ -11,6 +11,7 @@ import type {
   FieldOrigin,
   FieldProvenanceProjectionV1,
 } from "../../../shell/ledgerDocumentReviewContract";
+import { labelled, listed } from "../../../shell/compose";
 import type { Translate } from "../../../shell/strings";
 import type {
   ConfirmHold,
@@ -89,6 +90,23 @@ export function provenanceText(
     : found.grounding;
   return t("desktop.ledger.documents.provenance", { origin, grounding });
 }
+/** The fields a confirm needs that the reading left empty, as the queue
+ * serves them, in a line; null when the reading states them all. */
+export function unreadFieldsText(
+  t: Translate,
+  fields: readonly string[] | null | undefined,
+): string | null {
+  if (!fields?.length) return null;
+  return labelled(
+    t,
+    t("desktop.ledger.documents.not_read"),
+    listed(
+      t,
+      fields.map((field) => fieldLabel(t, field)),
+    ),
+  );
+}
+
 /** Whether a value's grounding asks the person to look again. */
 export const doubtful = (found: FieldProvenanceProjectionV1 | null) =>
   found !== null &&

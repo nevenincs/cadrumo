@@ -487,6 +487,7 @@ _EXTERNAL_RESULT_FIELDS: dict[str, dict[str, frozenset[str]]] = {
                 "reason_words_language",
                 "advisory_count",
                 "advisories",
+                "unread_fields",
             }
         ),
     },

@@ -119,6 +119,9 @@ export const textLimitOf = (
 ): number | null =>
   textLimit(TEXT_LIMITS[field as StageFieldName] ?? "entry_text");
 
+/** A new movement to focus once it is drawn, at the cell to fill first. */
+export type DraftFocus = { key: string; column: ColumnId };
+
 /** The choice that binds a movement to no own account: a clear of it. */
 export const NO_ACCOUNT = "none:account";
 
@@ -169,6 +172,7 @@ export type LockReason =
   | { kind: "not_active"; lifecycle: string }
   | { kind: "sealed" }
   | { kind: "transfer" }
+  | { kind: "income" }
   | { kind: "after_add" }
   | { kind: "derived" };
 
@@ -191,14 +195,17 @@ export function lockReason(
   if (!takesChanges(state)) return { kind: "not_active", lifecycle: state };
   if (subject.sealed) return { kind: "sealed" };
   const field = columnField(column, subject.row);
+  const direction = effectiveFacts(subject.row, subject.changes).direction;
+  if (field && lockedByDirection(direction, field)) return { kind: "transfer" };
+  // The ledger says whether the movement as stored reads a spending
+  // category; a direction staged since is judged by the review instead.
   if (
-    field &&
-    lockedByDirection(
-      effectiveFacts(subject.row, subject.changes).direction,
-      field,
-    )
+    subject.kind === "row" &&
+    column === "category" &&
+    !subject.row.takes_expense_category &&
+    direction === subject.row.transaction.direction
   )
-    return { kind: "transfer" };
+    return { kind: "income" };
   return null;
 }
 
@@ -1038,6 +1045,8 @@ export function draftRow(draft: Draft): LedgerTransactionReviewProjection {
     withholding: [],
     gasto_capital_inmobiliario_words: null,
     gasto_capital_inmobiliario_words_language: null,
+    // Read from the staged check's answer for the draft, never from here.
+    takes_expense_category: true,
   };
 }
 

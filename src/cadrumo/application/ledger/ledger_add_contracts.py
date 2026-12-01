@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -28,6 +29,16 @@ LEDGER_ADD_OPERATION_DEFINITION_ID = "ledger.add"
 MAX_LEDGER_ADD_EVENT_IDS = 1
 MAX_LEDGER_ADD_ATTACHMENTS = 4096
 MAX_LEDGER_ADD_VALIDATION_MESSAGES = 32
+FILLED_TEXT_PATTERN: Final = r"\S"
+"""Text is filled when it holds something besides whitespace: the one test of a filled fact."""
+_FILLED_TEXT = re.compile(FILLED_TEXT_PATTERN)
+
+
+def is_filled_text(value: str | None) -> bool:
+    """Return whether ``value`` states anything: not absent, empty or only whitespace."""
+    return value is not None and _FILLED_TEXT.search(value) is not None
+
+
 _AddText = Annotated[str, Field(max_length=4096)]
 _AddOptionalText = Annotated[str, Field(max_length=4096)] | None
 _AddDecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)]
@@ -93,7 +104,7 @@ class LedgerAddRequest(BaseModel):
         ),
     ]
     description: Annotated[
-        Annotated[str, Field(min_length=1, max_length=4096)],
+        Annotated[str, Field(min_length=1, max_length=4096, pattern=FILLED_TEXT_PATTERN)],
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.description")),
     ]
     value_date: Annotated[

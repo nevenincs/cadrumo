@@ -47,11 +47,11 @@ import { DraftLines } from "./InvoiceLines";
 import { TotalsList, Retention } from "./InvoiceTotals";
 import { nextLineKey } from "./invoiceEditorDraft";
 import {
-  CREATION_INVARIANTS,
   checkDraft,
   emptyLine,
   suggestNumber,
   type InvoiceDraft,
+  type Requirement,
 } from "./invoiceModel";
 import type { PreviewView } from "./invoicePreview";
 import { classLabel, findingText, kindChoice } from "./invoiceWords";
@@ -211,7 +211,7 @@ export function NewInvoice({
         )}
       </div>
 
-      <Invariants held={check.invariants} />
+      <Invariants requirements={check.requirements} totals={check.totals} />
 
       <EditorSection title={t("desktop.ledger.invoices.party")}>
         <div className="grid grid-cols-2 gap-3">
@@ -602,16 +602,36 @@ export function NewInvoice({
   );
 }
 
-/** The four requirements of every new invoice, each ticked once met. */
-function Invariants({ held }: { held: Record<string, boolean> }) {
+/** What the ledger requires of every new invoice, as its answer names it,
+ * each ticked once met, and the totals last. Until the ledger has answered
+ * nothing is listed, so nothing is ticked that it has not judged. */
+function Invariants({
+  requirements,
+  totals,
+}: {
+  requirements: readonly Requirement[];
+  totals: boolean;
+}) {
   const t = useStrings();
+  if (requirements.length === 0) return null;
+  const listed = [
+    ...requirements.map(({ name, met }) => ({
+      invariant: name,
+      met,
+      words: wordOrToken(t, "desktop.ledger.invoices.requirement.", name),
+    })),
+    {
+      invariant: "totals",
+      met: totals,
+      words: t("desktop.ledger.invoices.invariant.totals"),
+    },
+  ];
   return (
     <ul
       className="ledger-invoice-invariants flex flex-wrap gap-x-4 gap-y-1 text-sm"
       aria-label={t("desktop.ledger.invoices.needs")}
     >
-      {CREATION_INVARIANTS.map((invariant) => {
-        const met = held[invariant] === true;
+      {listed.map(({ invariant, met, words }) => {
         return (
           <li
             key={invariant}
@@ -627,7 +647,7 @@ function Invariants({ held }: { held: Record<string, boolean> }) {
               size="xs"
               className={met ? "text-success" : undefined}
             />
-            {t(`desktop.ledger.invoices.invariant.${invariant}`)}
+            {words}
             <span className="sr-only">
               {t(
                 met

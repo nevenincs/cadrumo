@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { showLedgerColumn } from "../support/ledgerPage";
 import { captureUnrecordedQuestions } from "../support/stagedCheckCapture";
 import { label } from "../support/strings";
+import { SCENARIO_TODAY } from "../../src/dev/assetsRegister";
 
 // Staged editing on the Ledger page over the scenario's ledger: cell
 // editors in the product's grammar, paste, fill, undo and revert, new
@@ -500,31 +501,29 @@ test("classifying is one command: hidden selections are held, Business asks a ca
   ).toContainText("40%");
 });
 
-test("the review flags an expense category on income, which no expense reads", async ({
+test("income offers no spending category, and says so in its cell", async ({
   page: target,
 }) => {
   await openLedger(target);
-  // A stored Business income, given a spending category in its cell.
+  // A stored Business income: the ledger says it reads no spending
+  // category, so its cell offers none.
   await find(target, "TRANSFERENCIA TALLERES ONDARA");
   const income = rowOf(target, "TRANSFERENCIA TALLERES ONDARA");
   await expect(income).toBeVisible();
-  await chooseIn(
-    target,
-    cellOf(income, "category"),
-    label("desktop.ledger.category.vehiculo_combustible"),
+  await expect(cellOf(income, "category")).toHaveAttribute(
+    "aria-readonly",
+    "true",
   );
-  // The same category on an expense is no mismatch.
+  await cellOf(income, "category").click();
+  await target.keyboard.press("Enter");
+  await expect(target.locator(".ledger-cell-choice")).toHaveCount(0);
+  // An expense still takes one.
   await find(target, "COMISION MANTENIMIENTO CUENTA");
-  await expect(rowOf(target, "COMISION MANTENIMIENTO CUENTA")).toBeVisible();
-  await chooseIn(
-    target,
-    cellOf(rowOf(target, "COMISION MANTENIMIENTO CUENTA"), "category"),
-    label("desktop.ledger.category.vehiculo_combustible"),
-  );
-  await openReview(target);
-  const chip = review(target).locator("[data-mismatch=income_category]");
-  await expect(chip).toHaveText(
-    label("desktop.ledger.apply.mismatch.income_category", { count: 1 }),
+  const expense = rowOf(target, "COMISION MANTENIMIENTO CUENTA");
+  await expect(expense).toBeVisible();
+  await expect(cellOf(expense, "category")).not.toHaveAttribute(
+    "aria-readonly",
+    "true",
   );
 });
 
@@ -722,7 +721,7 @@ async function fillDraft(target: Page, description: string) {
     ).toBe(true);
   // It opens on its date.
   await expect(cellOf(draft, "date")).toBeFocused();
-  await target.keyboard.type("2026-10-21");
+  await target.keyboard.type(SCENARIO_TODAY);
   await target.keyboard.press("Enter");
   await typeInto(target, cellOf(draft, "description"), description);
   await typeInto(target, cellOf(draft, "amount"), "12.40");
@@ -777,6 +776,27 @@ for (const [direction, takesCategory] of [
       label("desktop.ledger.classification.business"),
     );
   });
+
+test("the review's door to an incomplete new movement opens on the first fact it lacks", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await target.locator(".ledger-add").click();
+  const draft = dataRows(target).first();
+  await expect(cellOf(draft, "date")).toBeFocused();
+  await target.keyboard.type(SCENARIO_TODAY);
+  await target.keyboard.press("Enter");
+  await typeInto(target, cellOf(draft, "description"), "TAXI AEROPUERTO");
+  await typeInto(target, cellOf(draft, "amount"), "12.40");
+  // No direction: the ledger names it, and the door leads to its cell, not
+  // to the date the movement started on.
+  await openReview(target);
+  const blocker = review(target).locator("[data-blocker=draft_incomplete]");
+  await expect(blocker).toBeVisible();
+  await blocker.locator(".ledger-fix-go-to-draft").click();
+  await expect(review(target)).toHaveCount(0);
+  await expect(cellOf(dataRows(target).first(), "direction")).toBeFocused();
+});
 
 test("a new movement starts empty, is staged like an edit, and its add is the same add after an unknown outcome", async ({
   page: target,

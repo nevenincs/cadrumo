@@ -72,7 +72,11 @@ const amount = (locale: string, value: { decimal: string } | null) =>
     <span className="tabular-nums">{formatAmount(locale, value.decimal)}</span>
   );
 
-function catalogueColumns(t: Translate, locale: string): Column[] {
+function catalogueColumns(
+  t: Translate,
+  locale: string,
+  onLink?: () => void,
+): Column[] {
   return [
     {
       id: "number",
@@ -198,6 +202,19 @@ function catalogueColumns(t: Translate, locale: string): Column[] {
             <Icon name="link" size="xs" />
             {count}
           </span>
+        ) : onLink ? (
+          // The cell is the grid's focus stop: the press is the pointer's
+          // way to linking, Enter on the cell the keyboard's.
+          <button
+            type="button"
+            tabIndex={-1}
+            className="ledger-invoice-link min-w-0 cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            onClick={onLink}
+          >
+            <DataGridText>
+              {t("desktop.ledger.invoices.unmatched")}
+            </DataGridText>
+          </button>
         ) : (
           quiet(t("desktop.ledger.invoices.unmatched"))
         );
@@ -241,6 +258,7 @@ export function InvoicesSection({
   onPeriod,
   linked,
   onCatalogueChange,
+  onLink,
 }: {
   port: LedgerPort;
   reader: string | null;
@@ -257,6 +275,8 @@ export function InvoicesSection({
   /** Tells the page the catalogue changed, so what it offers from the
    * catalogue, as the years, is read again. */
   onCatalogueChange?: () => void;
+  /** Opens the movements' To match queue, where an invoice is linked. */
+  onLink?: () => void;
 }) {
   const t = useStrings();
   const vocabulary = useVocabulary();
@@ -296,7 +316,7 @@ export function InvoicesSection({
   );
   const columns = useMemo<GridColumn<CatalogueInvoiceSnapshot>[]>(
     () =>
-      catalogueColumns(t, locale).map((column) => ({
+      catalogueColumns(t, locale, onLink).map((column) => ({
         id: column.id,
         header: t(`desktop.ledger.invoices.column.${column.id}`),
         width: column.width,
@@ -308,7 +328,7 @@ export function InvoicesSection({
         resizable: true,
         cell: column.cell,
       })),
-    [t, locale],
+    [t, locale, onLink],
   );
   const gridRows = useMemo<GridRow<CatalogueInvoiceSnapshot>[]>(
     () =>
@@ -435,7 +455,13 @@ export function InvoicesSection({
               : { key: column as CatalogueSortKey, direction: "asc" },
           )
         }
-        onActivate={(key) => onEditor({ kind: "open", invoiceId: key })}
+        onActivate={(key, column) => {
+          const unlinked =
+            invoices?.find((invoice) => invoice.invoice_id === key)
+              ?.linked_transaction_ids.length === 0;
+          if (column === "linked" && unlinked && onLink) onLink();
+          else onEditor({ kind: "open", invoiceId: key });
+        }}
         onMenu={(key, _column, at) => setMenu({ key, at })}
         rowState={(key) =>
           editor?.kind === "open" && editor.invoiceId === key

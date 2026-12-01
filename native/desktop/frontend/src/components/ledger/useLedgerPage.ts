@@ -45,6 +45,7 @@ import type { LedgerPageProps } from "./LedgerPage";
 import { useLinkedRow } from "./RowReveal";
 import { usePagePause } from "./WritePause";
 import { useLedgerEditing } from "./editing/LedgerEditing";
+import type { DraftFocus } from "./editing/editingModel";
 import type { EditorTarget } from "./invoices/InvoiceEditor";
 import { SECTION_ICONS, periodText, sectionName } from "./ledgerWords";
 import {
@@ -225,9 +226,15 @@ export function useLedgerPage({
     setPanelMode,
     inspectorPanel,
     openInspector,
+    openMatchQueue: openQueue,
     closeInspector,
     onInspectorKey,
   } = useLedgerInspector({ view, onViewChange });
+  /** Leads to the movements' To match queue, where invoices are linked. */
+  const openMatchQueue = () => {
+    setSection("movements");
+    openQueue();
+  };
   // What an import brought in, as the person asked to see it.
   const [shownImport, setShownImport] = useState<ImportedBatches | null>(null);
   // Read with the page, so the period list never grows under the pointer.
@@ -270,7 +277,7 @@ export function useLedgerPage({
   );
   // The staged work of every section: the tray, the review and apply,
   // and the guard before leaving.
-  const [focusDraft, setFocusDraft] = useState<string | null>(null);
+  const [focusDraft, setFocusDraft] = useState<DraftFocus | null>(null);
   // The movements and the column a refusal led to, until the grid has shown
   // them. Each lead replaces the last.
   const [shownFields, setShownFields] = useState<{
@@ -306,9 +313,26 @@ export function useLedgerPage({
       });
       setShownFields({ column: wanted[0]!, ids: [...ids] });
     },
-    onGoToDraft: (key) => {
+    onGoToDraft: (key, fields) => {
       setSection("movements");
-      setFocusDraft(key);
+      // A new movement opens on the first field it lacks, in a column the
+      // person's own column choice may be hiding; with none named, on its
+      // date, where a new movement starts.
+      const column = columnsOfFields(fields ?? [])[0] ?? "date";
+      onViewChange((current) =>
+        current.columns.hidden.includes(column)
+          ? {
+              ...current,
+              columns: {
+                ...current.columns,
+                hidden: current.columns.hidden.filter(
+                  (hidden) => hidden !== column,
+                ),
+              },
+            }
+          : current,
+      );
+      setFocusDraft({ key, column });
     },
     locale,
     pause,
@@ -353,7 +377,7 @@ export function useLedgerPage({
     ? {
         run: () => {
           setSection("movements");
-          setFocusDraft(editing.addDraft());
+          setFocusDraft({ key: editing.addDraft(), column: "date" });
         },
       }
     : unavailable();
@@ -588,6 +612,7 @@ export function useLedgerPage({
     setPanelMode,
     inspectorPanel,
     openInspector,
+    openMatchQueue,
     closeInspector,
     onInspectorKey,
     shownImport,

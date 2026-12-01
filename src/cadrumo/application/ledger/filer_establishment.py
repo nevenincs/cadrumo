@@ -63,6 +63,7 @@ __all__ = [
     "FILER_TAX_ID_FACT_PATH",
     "filer_postcode_declared",
     "filer_postcode_step",
+    "filer_territory_required",
     "resolve_filer_tax_id",
     "resolve_filer_territorial_scope",
 ]
@@ -160,6 +161,22 @@ def resolve_filer_territorial_scope(
             next_step=filer_postcode_step(),
         )
     return scope
+
+
+def filer_territory_required(*, category_stated: bool) -> bool:
+    """Whether recording an invoice needs the filer's own IVA territory.
+
+    The territory is read for one purpose only: the classification rule table
+    derives an invoice's IVA category from both parties' territories. A person
+    who states the category themselves leaves nothing to derive, so the
+    territory is needed only when the category comes from the derivation. A
+    hand-entered invoice and a confirmed document answer this question the same
+    way; only the document path ever derives.
+
+    Args:
+        category_stated: Whether the person stated the invoice's IVA category.
+    """
+    return not category_stated
 
 
 def filer_postcode_declared(profile_record: UserProfileRecord | None) -> bool:

@@ -619,8 +619,9 @@ test("Business on income asks for no expense category, and on both says which is
       count: 1,
     }),
   );
-  // An expense and an income: the category is asked for the expense only.
-  await rowWith(target, "PAPELERIA TRAZO")
+  // An expense with no category and an income: the category is asked for
+  // the expense only.
+  await rowWith(target, "SUPERMERCADO HOJA VERDE")
     .locator("[data-column=status]")
     .click();
   await rowWith(target, "FRA 2026-058")
@@ -659,7 +660,7 @@ test("the movement menus show the classify chords the page binds, and pressing t
   const menu = target.getByRole("menu");
   const item = (key: string) =>
     menu.getByRole("menuitem", { name: label(key), exact: true });
-  const expense = rowWith(target, "PAPELERIA TRAZO");
+  const expense = rowWith(target, "SUPERMERCADO HOJA VERDE");
   await expense.locator("[data-column=description]").click({ button: "right" });
   for (const [kind, letter] of CLASSIFY_KEYS)
     await expect(
@@ -708,6 +709,31 @@ test("the movement menus show the classify chords the page binds, and pressing t
     label("desktop.ledger.classify.title_business_split", {
       expenses: 1,
       income: 1,
+    }),
+  );
+});
+
+test("Business keeps the spending category the movements already hold", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await choosePeriod(target, scenarioYear, "4T");
+  // The expense holds a category that goes with Business, and the income
+  // takes none: nothing is asked, the classification is staged at once.
+  await rowWith(target, "TREN ALTA VELOCIDAD BILLETE")
+    .locator("[data-column=status]")
+    .click();
+  await rowWith(target, "FRA 2026-058")
+    .locator("[data-column=status]")
+    .click({ modifiers: ["Control"] });
+  await target.keyboard.press("Alt+KeyB");
+  await expect(classify(target)).toHaveCount(0);
+  // The step names the category it kept.
+  await expect(toast(target)).toHaveText(
+    label("desktop.ledger.classify.staged_detail", {
+      classification: label("desktop.ledger.classification.business"),
+      detail: label("desktop.ledger.category.viajes_transporte"),
+      count: 2,
     }),
   );
 });

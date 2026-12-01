@@ -271,8 +271,8 @@ const refuses = (answer: InvoiceFiguresPreviewResult) =>
 
 // ---- The new invoice -----------------------------------------------------------
 
-/** A new invoice as typed. Nothing is assumed: no kind, country or currency
- * until the person gives one. */
+/** A new invoice as typed. Nothing is assumed: no kind or country until the
+ * person gives one, and no currency but the one the ledger serves as its own. */
 export type InvoiceDraft = {
   kind: InvoiceKind | null;
   invoiceClass: InvoiceClass;
@@ -301,6 +301,7 @@ export type InvoiceDraft = {
 export const emptyDraft = (
   firstLine: string,
   defaultClass: string | null,
+  defaultCurrency: string | null = null,
 ): InvoiceDraft => ({
   kind: null,
   invoiceClass: defaultClass ?? "",
@@ -311,7 +312,7 @@ export const emptyDraft = (
   counterpartyName: "",
   taxId: "",
   country: "",
-  currency: "",
+  currency: defaultCurrency ?? "",
   ivaCategory: "",
   operationType: "",
   rectifies: "",
@@ -326,14 +327,9 @@ export const emptyDraft = (
   lines: [emptyLine(firstLine)],
 });
 
-/** The four facts every new invoice needs, named before anything is sent. */
-export const CREATION_INVARIANTS = [
-  "counterparty",
-  "country",
-  "line",
-  "totals",
-] as const;
-export type CreationInvariant = (typeof CREATION_INVARIANTS)[number];
+/** One requirement the ledger judges a draft against, as it serves it, and
+ * whether the draft meets it now. */
+export type Requirement = { name: string; met: boolean };
 
 /** The retención rate a draft holds, read as points: the draft takes `15`,
  * `0.5` or `0.5%` as percentages, so a bare number is never taken for a
@@ -439,8 +435,11 @@ export function readDraft(
 }
 
 export type DraftCheck = {
-  /** Which of the four invariants hold now. */
-  invariants: Record<CreationInvariant, boolean>;
+  /** The requirements the ledger's answer names, in its order, each met or
+   * not; empty until it has answered. The very set that holds back an add. */
+  requirements: Requirement[];
+  /** The ledger worked out totals and refuses none of them. */
+  totals: boolean;
   /** Field problems, by field; a line's by `line:<key>:<field>`. */
   problems: Record<string, Problem>;
   /** What the preview found that stops nothing or has no field. */
@@ -570,19 +569,20 @@ export function checkDraft(
     accepted && wellFormed && draft.kind !== null
       ? addRequest(draft.kind, preview, accepted)
       : null;
+  // A requirement is met once the ledger no longer names it missing and
+  // nothing typed or found on its field keeps it off the wire.
+  const missing = current?.missing_fields ?? [];
+  const requirements = (current?.required_fields ?? []).map((name) => ({
+    name,
+    met: name === "lines" ? lines : !missing.includes(name) && !problems[name],
+  }));
   return {
-    invariants: {
-      counterparty:
-        preview.counterparty_name != null && !typed.counterparty_name,
-      country:
-        preview.counterparty_country != null && !problems.counterparty_country,
-      line: lines,
-      totals:
-        lines &&
-        current !== null &&
-        current.totals.total !== null &&
-        !refuses(current),
-    },
+    requirements,
+    totals:
+      lines &&
+      current !== null &&
+      current.totals.total !== null &&
+      !refuses(current),
     problems,
     findings,
     refusedUnsaid:

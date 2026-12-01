@@ -64,6 +64,7 @@ export function LedgerPageBody({
     setInvoiceEditor,
     setInspectorContext,
     openInspector,
+    openMatchQueue,
     shownImport,
     setShownImport,
     refreshYears,
@@ -97,6 +98,7 @@ export function LedgerPageBody({
         onPeriod={setPeriod}
         linked={linkedInvoice}
         onCatalogueChange={refreshYears}
+        onLink={openMatchQueue}
       />
     );
   else if (section === "rules")

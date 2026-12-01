@@ -226,7 +226,8 @@ def test_the_file_is_said_in_words_and_one_from_an_earlier_calculation_is_out_of
     assert made is not None and made.current and made.created_on in made.words
     assert stale is not None and not stale.current
     assert stale.words == tr("workspace.modelo.header.file_out_of_date", date=stale.created_on, locale="en")
-    assert file_view(current, _EN, recorded=True) is None
+    assert file_view(current, _EN, recorded=True) == made, "recording the filing keeps the file it was made from"
+    assert file_view(earlier, _EN, recorded=True) is None, "nothing is left to create again once recorded"
     assert file_view(form, _EN, recorded=False) is None
 
 

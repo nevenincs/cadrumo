@@ -984,8 +984,10 @@ export function DraftReview({
           {holds.length > 0 && (
             <span
               id={`${countryId}-holds`}
-              className="ledger-draft-holds text-sm text-muted-foreground"
+              role="status"
+              className="ledger-draft-holds inline-flex items-center gap-1 text-sm text-warning"
             >
+              <Icon name="alert" size="xs" />
               {facts(
                 t,
                 holds.map((hold) => holdText(t, hold)),

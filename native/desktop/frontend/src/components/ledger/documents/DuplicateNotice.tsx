@@ -92,6 +92,11 @@ export function DuplicateNotice({
                         transactionId: attachTarget,
                         evidenceId: record.evidence_id,
                         attachmentIds: [record.attachment_id],
+                        invoice: {
+                          invoiceId: duplicate.invoice_id,
+                          number: seriesAndNumber(duplicate),
+                          counterparty: duplicate.counterparty_name,
+                        },
                       },
                     });
                     say(t("desktop.ledger.documents.attach_staged"));

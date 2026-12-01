@@ -385,7 +385,7 @@ def state_words(row: DeclarationListRow, language: OutputLanguage) -> str:
             locale=locale,
         )
     if row.state == "recorded":
-        return tr("workspace.declarations.list.group.recorded", locale=locale)
+        return tr("workspace.declarations.calendar.user.filed", locale=locale)
     if row.state == "discarded":
         return tr("workspace.declarations.work_state.descartado", locale=locale)
     if row.state == "maybe":

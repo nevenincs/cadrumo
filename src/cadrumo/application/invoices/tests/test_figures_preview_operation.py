@@ -19,6 +19,7 @@ from ....core.aggregation import IntracomOperationType
 from ....core.errors.hierarchy import CoreValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
 from ....domain.invoices.enums import IvaRate
@@ -757,7 +758,41 @@ def test_a_correction_needs_only_the_facts_its_rules_read(operation: PinnedAutho
 
     assert answer.verdict == "incomplete"
     assert answer.missing_fields == ("kind", "issued_at", "invoice_class")
+    assert answer.required_fields == ("kind", "issued_at", "invoice_class")
     assert answer.verdict_scope == "correction_facts"
+
+
+def test_a_new_draft_names_every_requirement_it_is_judged_against(operation: PinnedAuthorityOperation) -> None:
+    empty = _preview(InvoiceFiguresPreviewRequest(profile_id=PROFILE), operation=operation)
+    no_currency = _preview(
+        InvoiceFiguresPreviewRequest(
+            profile_id=PROFILE,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Synthetic Party S.L.",
+            counterparty_country="ES",
+            invoice_number="F-1",
+            issued_at=date(filing_year_envelope().horizon, 3, 2),
+            lines=(InvoiceFiguresPreviewLine(key="a"),),
+        ),
+        operation=operation,
+    )
+
+    required = (
+        "kind",
+        "counterparty_name",
+        "counterparty_country",
+        "invoice_number",
+        "issued_at",
+        "currency",
+        "lines",
+    )
+    assert empty.required_fields == required
+    assert empty.missing_fields == required
+    # A checklist read from this answer cannot call the draft complete while
+    # the currency it lacks still holds back the add.
+    assert no_currency.required_fields == required
+    assert "currency" in no_currency.missing_fields
+    assert no_currency.verdict == "incomplete"
 
 
 @pytest.mark.parametrize(

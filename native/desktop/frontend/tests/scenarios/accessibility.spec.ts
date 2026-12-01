@@ -794,11 +794,11 @@ test("a glyph mark's label is in the accessibility tree while its icon stays hid
     name: new RegExp(`^${label("workspace.modelo.filing.title")}`),
   });
   const mark = filing.getByRole("img", {
-    name: label("workspace.declarations.list.group.recorded"),
+    name: label("workspace.declarations.calendar.user.filed"),
   });
   await expect(mark).toBeVisible();
   await expect(filing).toMatchAriaSnapshot(
-    `- tab:\n  - img "${label("workspace.declarations.list.group.recorded")}"`,
+    `- tab:\n  - img "${label("workspace.declarations.calendar.user.filed")}"`,
   );
   await expect(mark.locator("svg[data-slot=icon]")).toHaveAttribute(
     "aria-hidden",

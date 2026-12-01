@@ -63,6 +63,7 @@ from .desktop_ledger_catalogue_keys import DESKTOP_LEDGER_CATALOGUE_KEYS
 from .desktop_ledger_document_keys import DESKTOP_LEDGER_DOCUMENT_KEYS
 from .desktop_ledger_workflow_keys import DESKTOP_LEDGER_WORKFLOW_KEYS
 from .desktop_modelo_choice_keys import MODELO_CHOICE_FAMILIES, MODELO_CHOICE_KEYS
+from .desktop_modelo_lifecycle_keys import DESKTOP_MODELO_LIFECYCLE_KEYS
 from .desktop_operations_keys import DESKTOP_OPERATIONS_FAMILIES, DESKTOP_OPERATIONS_KEYS
 from .desktop_reference_keys import DESKTOP_REFERENCE_KEYS
 from .desktop_withholding_keys import DESKTOP_WITHHOLDING_KEYS
@@ -514,7 +515,16 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "payment_id",
             "fx_rate",
         ),
-        "desktop.ledger.invoices.invariant.": ("counterparty", "country", "line", "totals"),
+        "desktop.ledger.invoices.requirement.": (
+            "kind",
+            "counterparty_name",
+            "counterparty_country",
+            "invoice_number",
+            "issued_at",
+            "currency",
+            "lines",
+            "invoice_class",
+        ),
         "desktop.ledger.invoices.kind.": ("issued", "received"),
         "desktop.ledger.invoices.kind_choice.": ("issued", "received"),
         "desktop.ledger.invoices.kinds.": ("all", "issued", "received"),
@@ -686,7 +696,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "stage_action",
             "drop_action",
         ),
-        "desktop.ledger.edit.lock.": ("sealed", "transfer", "after_add", "derived"),
+        "desktop.ledger.edit.lock.": ("sealed", "transfer", "income", "after_add", "derived"),
         "desktop.ledger.edit.held.": ("cannot_clear", "needs_classification"),
         "desktop.ledger.field.": (
             "booked_date",
@@ -887,6 +897,7 @@ DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | DESKTOP_LEDGER_CATALOGUE_KEYS
     | DESKTOP_INTERFACE_KEYS
     | DESKTOP_HOME_KEYS
+    | DESKTOP_MODELO_LIFECYCLE_KEYS
     | DESKTOP_OPERATIONS_KEYS
     | DESKTOP_REFERENCE_KEYS
     | DESKTOP_WITHHOLDING_KEYS
@@ -927,7 +938,7 @@ DESKTOP_CHROME_SERVED_KEYS: Final[frozenset[str]] = (
 
 #: A whole key in quotes, or the fixed head of a template literal up to ``${``.
 _SHELL_LITERAL_KEY: Final[re.Pattern[str]] = re.compile(
-    r"""["'`]((?:desktop|workspace|ledger\.actividad_asset|tui\.ledger\.activity_asset|tui\.modelo\.export\.result\.warning|application\.modelo\.findings|application\.inventory\.labels|application\.inventory\.service|application\.ledger\.entry_options|application\.modelo\.edit_choice|auth\.sync\.requirement)\.[A-Za-z0-9_.]+|application\.inventory\.advisories\.)["'`]"""
+    r"""["'`]((?:desktop|workspace|ledger\.actividad_asset|tui\.ledger\.activity_asset|tui\.modelo\.export\.result\.warning|application\.modelo\.findings|application\.modelo\.lifecycle|application\.inventory\.labels|application\.inventory\.service|application\.ledger\.entry_options|application\.modelo\.edit_choice|auth\.sync\.requirement)\.[A-Za-z0-9_.]+|application\.inventory\.advisories\.)["'`]"""
 )
 _SHELL_TEMPLATE_HEAD: Final[re.Pattern[str]] = re.compile(
     r"`((?:desktop|workspace|ledger\.actividad_asset)\.[A-Za-z0-9_.]*)\$\{"

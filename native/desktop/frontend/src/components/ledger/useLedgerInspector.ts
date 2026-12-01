@@ -44,6 +44,11 @@ export function useLedgerInspector({
     setInspectorOpen(true);
     setInspectorFocus((held) => ({ section, index, tick: held.tick + 1 }));
   };
+  /** Opens the panel on the To match queue, where invoices are linked. */
+  const openMatchQueue = () => {
+    setPanelMode("match");
+    setInspectorOpen(true);
+  };
   const closeInspector = () => {
     setInspectorOpen(false);
     inspectorContext?.focusActive();
@@ -73,6 +78,7 @@ export function useLedgerInspector({
     setPanelMode,
     inspectorPanel,
     openInspector,
+    openMatchQueue,
     closeInspector,
     onInspectorKey,
   };

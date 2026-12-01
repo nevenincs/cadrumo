@@ -82,6 +82,7 @@ import {
   rowCells,
   type CellValue,
   type DraftEdit,
+  type DraftFocus,
   type EditRefusal,
   type EditSubject,
   type PastePlan,
@@ -175,7 +176,7 @@ export type MovementEditingInput = {
   say: (text: string) => void;
   openReview: () => void;
   /** A new movement to focus once it is drawn. */
-  focusDraft: string | null;
+  focusDraft: DraftFocus | null;
   onDraftFocused: () => void;
 };
 
@@ -371,12 +372,22 @@ export function useMovementEditing(input: MovementEditingInput) {
   );
 
   const editing: ColumnEditing = useMemo(() => {
+    // A new movement reads a spending category as the ledger last answered
+    // for it; until it has answered, the cell takes one.
+    const lockFor = (column: ColumnId, subject: EditSubject) =>
+      lockReason(column, subject) ??
+      (column === "category" &&
+      subject.kind === "draft" &&
+      checked.current?.drafts.get(subject.draft.key)?.takes_expense_category ===
+        false
+        ? ({ kind: "income" } as const)
+        : null);
     const lockOf = (
       column: ColumnId,
       row: LedgerTransactionReviewProjection,
     ) => {
       const subject = subjectOf(row.transaction.transaction_id);
-      return subject ? lockReason(column, subject) : null;
+      return subject ? lockFor(column, subject) : null;
     };
     return {
       editor: (column) => {
@@ -387,7 +398,7 @@ export function useMovementEditing(input: MovementEditingInput) {
           context: EditorContext,
         ) => {
           const subject = subjectOf(row.transaction.transaction_id);
-          if (!subject || lockReason(column, subject)) return null;
+          if (!subject || lockFor(column, subject)) return null;
           const { value } = effectiveValue(subject, column);
           const field =
             subject.kind === "draft"
@@ -931,10 +942,10 @@ export function useMovementEditing(input: MovementEditingInput) {
   );
   const { focusDraft, onDraftFocused } = input;
   useEffect(() => {
-    if (!focusDraft || !drafts.has(focusDraft)) return;
-    if (!drawnRows.includes(focusDraft)) return;
+    if (!focusDraft || !drafts.has(focusDraft.key)) return;
+    if (!drawnRows.includes(focusDraft.key)) return;
     onDraftFocused();
-    grid.current?.focusCell(focusDraft, "date");
+    grid.current?.focusCell(focusDraft.key, focusDraft.column);
   }, [focusDraft, drafts, drawnRows, grid, onDraftFocused]);
 
   // The grid opened these dialogs: closing one hands the focus back to its

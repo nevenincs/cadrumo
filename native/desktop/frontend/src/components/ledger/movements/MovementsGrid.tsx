@@ -119,6 +119,9 @@ export type ColumnContext = {
   drafting?: boolean;
   /** Staged editing, where the grid takes edits. */
   editing?: ColumnEditing;
+  /** Opens the Invoice section of the movement whose invoice cell was
+   * pressed. */
+  onOpenInvoice?: (id: string) => void;
 };
 
 const id = (row: LedgerTransactionReviewProjection) =>
@@ -288,6 +291,9 @@ function movementColumns(
       <MatchCell
         linked={row.transaction.invoice_id !== null}
         waiting={needsInvoice(row)}
+        {...(context.onOpenInvoice
+          ? { onOpen: () => context.onOpenInvoice!(id(row)) }
+          : {})}
       />
     ),
     documents: (row) => {

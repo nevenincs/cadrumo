@@ -601,6 +601,7 @@ def prepare_invoice_confirmation(
     iva_rate: Decimal | None,
     iva_amount: Decimal | None,
     supply_nature: SupplyNature | None,
+    iva_category: IvaCategory | None,
     settings: Settings | None,
     counterparty_establishment_repository: CounterpartyEstablishmentRepositoryProtocol,
     evidence_ports: LedgerEvidencePorts,
@@ -659,6 +660,7 @@ def prepare_invoice_confirmation(
             operator_restated_amounts=operator_restated_amounts,
         ),
         supply_nature=supply_nature,
+        operator_category=iva_category,
         repository=counterparty_establishment_repository,
     )
     operator_overrides: dict[str, object | None] = {
@@ -1038,6 +1040,7 @@ def prepare_invoice_confirmation_from_evidence(
         iva_rate=iva_rate,
         iva_amount=iva_amount,
         supply_nature=supply_nature,
+        iva_category=iva_category,
         settings=settings,
         counterparty_establishment_repository=counterparty_establishment_repository,
         evidence_ports=evidence_ports,
