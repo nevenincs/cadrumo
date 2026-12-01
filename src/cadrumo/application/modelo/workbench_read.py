@@ -44,6 +44,7 @@ from ...domain.modelos.work_unit import WorkUnit
 from ...domain.period import calculation_filing_date
 from ...domain.user_profile.labels import profile_field_label
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
+from ..operations.next_step import OperationOpenProfileFieldStepV1, is_profile_field_path
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..user_profile.projections import record_to_path_values
 from .calculation_preparation import ledger_hold_words, ledger_preflight_hold
@@ -55,10 +56,11 @@ from .edit_refusal_projection import ModeloEditCalculationPrerequisiteV1
 from .edit_review_wording import edit_refusal_words
 from .export_ports import M303ArrivalPorts
 from .m303_exonerado_390_applicability_attestation import (
+    modelo_390_attestation_first_day,
     modelo_390_attestation_observable_at,
     modelo_390_question_asked,
 )
-from .profile_readiness_gate import modelo_work_profile_preflight_report
+from .profile_readiness_gate import modelo_work_profile_preflight_report, open_profile_field_step
 from .reconciliation_sources import (
     ReconciliationSourceNeed,
     ReconciliationSourceRequirementV1,
@@ -124,6 +126,15 @@ class ModeloWorkbenchLedgerPorts:
     transactions: TransactionCatalogueRepositoryProtocol
     invoices: InvoiceCatalogueReader
     usage_ratios: UsageRatioProfileLoader
+
+
+class ModeloFormProfileRequirement(BaseModel):
+    """A profile detail the readiness gate asks for: its label, and the door to its field where it has one."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    label: str = Field(min_length=1)
+    next_step: OperationOpenProfileFieldStepV1 | None = None
 
 
 class ModeloFormLedgerHold(BaseModel):
@@ -228,14 +239,15 @@ class ModeloWorkbenchFormReadV1:
     #: The recorded filing's AEAT receipt state; ``None`` when the declaration is not recorded as filed.
     receipt: ModeloFormReceipt | None = None
     #: The profile details the readiness gate still asks for before this declaration is worked out or filed,
-    #: each as its label in the form's language; empty when the profile answers everything the gate asks.
-    profile_requirements: tuple[str, ...] = ()
+    #: each with its label in the form's language and the door to it; empty when the profile answers everything.
+    profile_requirements: tuple[ModeloFormProfileRequirement, ...] = ()
     #: What in the ledger holds calculating this declaration; ``None`` when its ledger is ready.
     ledger_hold: ModeloFormLedgerHold | None = None
     #: The declarations an annual summary sums whose filed figures are not there yet, each worded in the
     #: form's language with its step; the same answer its calculation's refusal names them from.
     source_requirements: tuple[ReconciliationSourceRequirementV1, ...] = ()
-    #: Why the Modelo 390 exemption the period asks cannot be confirmed now; ``None`` when it can, or is not asked.
+    #: Why the Modelo 390 exemption the period asks cannot be confirmed now, which holds calculating the
+    #: declaration until that day; ``None`` when it can, is not asked, or a calculation already recorded it.
     modelo_390_hold: ModeloFormModelo390Hold | None = None
 
     @property
@@ -537,6 +549,7 @@ def read_modelo_workbench_form(
         language=language,
     )
     is_m303 = str(unit.modelo) == form_for_role("iva.periodic")
+    asks_m303_evidence = is_m303 and _lacks_filing_instance_evidence(facts.head)
     asks_modelo_390 = is_m303 and modelo_390_question_asked(unit.period, operation=operation)
     profile = _loaded_profile(ports)
     return ModeloWorkbenchFormReadV1(
@@ -544,7 +557,7 @@ def read_modelo_workbench_form(
         admission=admission,
         calculation_revision_id=form.calculation_revision_id,
         verification_report_id=facts.verification_report_id,
-        asks_m303_evidence=is_m303 and _lacks_filing_instance_evidence(facts.head),
+        asks_m303_evidence=asks_m303_evidence,
         asks_modelo_390=asks_modelo_390,
         registry_revision_id=form.registry_revision_id,
         tax_id_format=runtime_tax_id_format(authority=operation),
@@ -555,12 +568,20 @@ def read_modelo_workbench_form(
             unit, form.registry_revision_id, profile, ports=ports, operation=operation, language=language
         ),
         source_requirements=_source_requirements(unit, facts.snapshot, ports=ports, language=language),
-        modelo_390_hold=modelo_390_confirmation_hold(unit.period, language=language) if asks_modelo_390 else None,
+        modelo_390_hold=(
+            modelo_390_confirmation_hold(unit.period, language=language)
+            if asks_m303_evidence and asks_modelo_390
+            else None
+        ),
     )
 
 
 def modelo_390_confirmation_hold(period: Period, *, language: OutputLanguage) -> ModeloFormModelo390Hold | None:
-    """Why confirming ``period``'s Modelo 390 exemption now would be refused, by the admission's own timing rule."""
+    """Why confirming ``period``'s Modelo 390 exemption now would be refused, by the admission's own timing rule.
+
+    The words name the first day the admission accepts the confirmation, so
+    they and the refusal never disagree about the period's last day.
+    """
     current = now()
     if modelo_390_attestation_observable_at(observed_at=current, captured_at=current, period=period):
         return None
@@ -570,7 +591,7 @@ def modelo_390_confirmation_hold(period: Period, *, language: OutputLanguage) ->
             "application.modelo.projection_words.modelo_390_hold.period_open",
             locale=language.value,
             period=period_words(period, language),
-            date=format_casilla_value(period.end_date, data_type="date", language=language),
+            date=format_casilla_value(modelo_390_attestation_first_day(period), data_type="date", language=language),
         ),
     )
 
@@ -725,8 +746,8 @@ def _profile_requirements(
     *,
     operation: PinnedAuthorityOperation,
     language: OutputLanguage,
-) -> tuple[str, ...]:
-    """The labels of the profile details the readiness gate refuses this declaration's work without.
+) -> tuple[ModeloFormProfileRequirement, ...]:
+    """The profile details the readiness gate refuses this declaration's work without, each with its door.
 
     Read from the same report the gate enforces, so the to-do list asks exactly what
     calculating or filing would be refused for, such as the fact deciding the period.
@@ -743,16 +764,26 @@ def _profile_requirements(
         operation=operation,
     )
     schema = profile.profile_decode_context.schema
-    labels: list[str] = []
+    requirements: list[ModeloFormProfileRequirement] = []
     for requirement in report.missing:
         section = next((item for item in schema.sections if item.key == requirement.section_key), None)
         field = None if section is None else next((f for f in section.fields if f.key == requirement.field_key), None)
-        labels.append(
+        label = (
             requirement.label
             if field is None
             else profile_field_label(requirement.section_key, field, locale=language.value)
         )
-    return tuple(labels)
+        path = f"{requirement.section_key}.{requirement.field_key}"
+        requirements.append(
+            ModeloFormProfileRequirement(
+                label=label,
+                # A requirement with no profile row of its own is still named; it offers no door.
+                next_step=open_profile_field_step(path=path, label=label)(language)
+                if is_profile_field_path(path)
+                else None,
+            )
+        )
+    return tuple(requirements)
 
 
 def _receipt(

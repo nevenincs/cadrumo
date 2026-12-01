@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { TextEditor } from "@/components/editors/TextEditor";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { formatTime } from "../../../shared/dateFormats";
 import type { ModeloAmendmentCorrectionContextV1 } from "../../../shell/modeloContract/modeloWorkAmendmentContext";
 
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
+import type { LedgerProfileStep } from "../../../shell/ledger";
 import { useStrings } from "../../../shell/strings";
 import { Heading } from "./CheckView";
 import { ScopedWriteHoldNotice } from "../WriteScope";
@@ -37,9 +39,13 @@ export type HistoryUnit = {
 export type HistoryNotice = {
   tone: "success" | "warning" | "danger";
   words: string;
-  /** The movement a refusal names for putting it right, and the words that
-   * offer opening it. */
-  movement?: { transactionId: string; words: string };
+  /** The movement a refusal names for putting it right, the Libro period
+   * that shows it where served, and the words that offer opening it. */
+  movement?: {
+    transactionId: string;
+    period: PublicPeriod | null;
+    words: string;
+  };
   /** The declaration whose opening IVA balance a refusal names, and the words
    * that offer recording it. */
   openingBalance?: {
@@ -51,6 +57,9 @@ export type HistoryNotice = {
   /** The work unit whose IVA balance a refusal names, and the words that
    * offer opening it. */
   ivaWallet?: { workUnitId: string; words: string };
+  /** Each profile detail a refusal names, opened at its field, with the
+   * words that offer filling it in. */
+  profileSteps?: LedgerProfileStep[];
   /** A further way out the refusal serves on this declaration's form, such
    * as stating an earlier return's figure, with the words that offer it and
    * the input it names. */
@@ -211,6 +220,7 @@ export function HistoryView({
   onDiscard,
   onCorrect,
   onRelated,
+  onAddReceipt,
   disabled = false,
 }: {
   /** Null while the history has not been read. */
@@ -228,12 +238,19 @@ export function HistoryView({
   onDiscard(reason: string): Promise<boolean>;
   onCorrect: ((answer: CorrectionAnswer) => Promise<CorrectionResult>) | null;
   onRelated?: () => void;
+  /** Opens the step that adds the declaration's AEAT justificante, which a
+   * correction waits on when the correction says so. */
+  onAddReceipt?: () => void;
   disabled?: boolean;
 }) {
   const t = useStrings();
   const [renaming, setRenaming] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const when = (iso: string) => formatTime(locale, iso);
+  // A correction the amendment would refuse for want of official evidence is
+  // not opened; the reason and the step that lifts it stand in its place.
+  const waiting = correction?.evidence_missing ?? null;
+  const waitingId = useId();
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <Heading
@@ -294,7 +311,8 @@ export function HistoryView({
             variant="ghost"
             size="sm"
             onClick={() => onCorrectingChange(true)}
-            disabled={disabled}
+            disabled={disabled || waiting !== null}
+            aria-describedby={waiting ? waitingId : undefined}
           >
             <Icon name="swap" size="xs" />
             {t("workspace.modelo.correction.title")}
@@ -312,6 +330,22 @@ export function HistoryView({
           </Button>
         )}
       </div>
+      {recorded && waiting && (
+        <div
+          data-correction-waits={waiting.gap}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span id={waitingId} className="text-sm text-muted-foreground">
+            {waiting.words}
+          </span>
+          {waiting.receipt_door_words && onAddReceipt && (
+            <Button variant="outline" size="sm" onClick={onAddReceipt}>
+              <Icon name="paste" size="xs" />
+              {waiting.receipt_door_words}
+            </Button>
+          )}
+        </div>
+      )}
       {renaming && (
         <RenameDialog
           open
@@ -330,7 +364,7 @@ export function HistoryView({
           disabled={disabled}
         />
       )}
-      {correcting && (
+      {correcting && !waiting && (
         <CorrectionDialog
           open
           onOpenChange={onCorrectingChange}

@@ -256,12 +256,13 @@ def test_an_unidentified_filer_is_refused_naming_each_fact_and_opening_the_first
 
     refused = raised.value
     assert get_registered_error_code(refused).code == "REFUSED_MODELO_PROFILE_READINESS"
-    # No profile is stored for the bucket, so neither its tax id nor any name is.
+    # No profile is stored: the tax id is owed, and the entity type that decides which name is.
     verdict = nested_terminal_precondition_verdict(refused)
     assert verdict is not None
-    assert verdict.evidence[0].values["missing_fields"] == "identity.tax_id, identity.legal_name"
+    assert verdict.evidence[0].values["missing_fields"] == "identity.tax_id, taxpayer_type.entity_type"
     step = error_next_step(refused, OutputLanguage.ES)
     assert isinstance(step, OperationOpenProfileFieldStepV1)
     assert step.path == "identity.tax_id"
     _assert_words_in_every_locale(refused)
-    assert "Razón social" in resolve_error_message(refused, locale="es")
+    assert "Tipo de contribuyente" in resolve_error_message(refused, locale="es")
+    assert "Razón social" not in resolve_error_message(refused, locale="es")

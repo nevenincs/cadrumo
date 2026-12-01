@@ -12,8 +12,8 @@ import { useStrings } from "../../shell/strings";
 import { AccessCheck, BrowserCheck, PreflightCard } from "./Preflight";
 
 // What stands between "Update from AEAT" and the first read. The person is
-// signed in already, so nothing is asked unless something blocks: the secure
-// browser is missing, AEAT access is not set up, AEAT waits for approval on
+// signed in already, so nothing is asked unless something blocks: AEAT access
+// is not set up, the secure browser is missing, AEAT waits for approval on
 // the phone, or the session ran out part-way through an update.
 
 type Step =
@@ -68,6 +68,10 @@ export function AeatSyncFlow({
       try {
         const prepared = await port.prepare();
         if (!alive) return;
+        // Access not set up is said first: installing the browser would not
+        // let an update run without it.
+        if (prepared.access === "needs_access")
+          return setStep({ kind: "access" });
         if (prepared.browser.state !== "ready")
           return setStep({
             kind: "browser",
@@ -76,8 +80,6 @@ export function AeatSyncFlow({
                 ? prepared.browser.bytes
                 : null,
           });
-        if (prepared.access === "needs_access")
-          return setStep({ kind: "access" });
         await port.signIn(() => {
           if (alive) setStep({ kind: "phone" });
         });

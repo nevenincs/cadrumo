@@ -33,23 +33,37 @@ _DEFAULT_MANUAL_CONFIDENCE = Decimal("1.0")
 _EntrySignature = tuple[BusinessClassification, Decimal | None, str, str, str | None, str, Decimal | None]
 
 
-def link_invoice(catalogue: TransactionCatalogue, transaction_id: str, invoice_id: str) -> TransactionCatalogue:
+def link_invoice(
+    catalogue: TransactionCatalogue,
+    transaction_id: str,
+    invoice_id: str,
+    *,
+    invoice_counterparty: str | None = None,
+) -> TransactionCatalogue:
     """Return a new catalogue with ``invoice_id`` linked to one transaction.
+
+    A linked invoice documents the movement, so the party the invoice names is
+    the movement's counterparty. A movement that names none takes the
+    invoice's; one that already names a counterparty keeps it, since that is
+    the source's or the person's statement and the link does not overrule it.
+    The counterparty does not enter the transaction id or the import
+    fingerprint, so the row keeps its identity.
 
     Args:
         catalogue: Source catalogue.
         transaction_id: Stable transaction identifier to update.
         invoice_id: Invoice foreign key to attach.
+        invoice_counterparty: The counterparty name the linked invoice records.
 
     Returns:
         A fresh immutable :class:`TransactionCatalogue` with the linked invoice.
     """
     transaction = _require_transaction(catalogue, transaction_id)
+    stored = transaction.model_dump(mode="python")
+    if transaction.raw.counterparty is None and invoice_counterparty is not None:
+        stored["raw"] = {**stored["raw"], "counterparty": invoice_counterparty}
     updated_transaction = _validate_transaction_update(
-        {
-            **transaction.model_dump(mode="python"),
-            "invoice_id": invoice_id,
-        },
+        {**stored, "invoice_id": invoice_id},
         context=f"invalid invoice link for transaction: {transaction_id}",
     )
     return _replace_transaction(catalogue, updated_transaction)

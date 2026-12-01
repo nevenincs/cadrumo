@@ -20,6 +20,7 @@ from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.hashing import content_hash_hex
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.categories.spending_category_catalogue import resolve_spending_category_catalogue
+from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import IvaCategory
 from ...domain.transactions.classification_effects import (
     advises_purchase_evidence,
@@ -46,6 +47,7 @@ from ...domain.transactions.models import Transaction
 from .actions_common import display_decimal
 from .classify_requests import CLASSIFY_FIELD_NAMES, CLASSIFY_UNCLEARABLE_FIELD_NAMES
 from .ledger_add_contracts import is_filled_text
+from .linked_invoice_kind import InvoiceLookup, linked_invoice_kind
 from .models import BULK_CLASSIFY_ALLOWED_COLUMNS
 from .staged_check_contracts import (
     LedgerStagedBlocker,
@@ -544,18 +546,25 @@ def check_stored_row(
     *,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
     operation: PinnedAuthorityOperation | None = None,
+    invoices: InvoiceLookup | None = None,
 ) -> LedgerStagedRowAnswer:
     """Answer one stored movement as it would be once its staged work is saved, in ``language``.
 
     ``operation`` is the pinned authority the registry-reading checks resolve
     their facts from; omitted, they resolve from the generation the validation
-    in progress pinned, and refuse when there is none.
+    in progress pinned, and refuse when there is none. ``invoices`` finds the
+    catalogue invoice the movement is linked to, whose kind decides whether its
+    document makes it a purchase; omitted, it is read as linked to none.
     """
     state = _staged_state(row, transaction)
     classification = state.classification
-    has_evidence = transaction.purchase_invoice_evidence_id is not None or row.evidence_staged
     direction = state.direction
-    takes_category = direction is not None and takes_expense_category(direction, has_purchase_evidence=has_evidence)
+    linked_kind = linked_invoice_kind(transaction, invoices if invoices is not None else dict[str, Invoice]())
+    takes_category = direction is not None and takes_expense_category(
+        direction,
+        has_evidence_reference=transaction.purchase_invoice_evidence_id is not None or row.evidence_staged,
+        linked_invoice_kind=linked_kind,
+    )
 
     routes, _, cannot_clear, needs_classification = _routes_of_row(row, state.classified)
     blockers, notes, identity = _row_findings(
@@ -648,7 +657,8 @@ def check_draft(
     )
     return LedgerStagedDraftAnswer(
         key=draft.key,
-        takes_expense_category=direction is not None and takes_expense_category(direction, has_purchase_evidence=False),
+        takes_expense_category=direction is not None
+        and takes_expense_category(direction, has_evidence_reference=False, linked_invoice_kind=None),
         blockers=tuple(_worded(blocked, language) for blocked in blockers),
     )
 
@@ -674,11 +684,17 @@ def check_staged_work(
     *,
     operation: PinnedAuthorityOperation,
     profile_id: UUID,
+    invoices: InvoiceLookup | None = None,
 ) -> LedgerStagedCheckResult:
-    """Answer every row, draft and category of ``request`` against the stored rows, in the request's language."""
+    """Answer every row, draft and category of ``request`` against the stored rows, in the request's language.
+
+    ``invoices`` finds the catalogue invoice a stored row is linked to.
+    """
     language = request.output_language
     rows = tuple(
-        check_stored_row(row, transactions[row.transaction_id], language=language, operation=operation)
+        check_stored_row(
+            row, transactions[row.transaction_id], language=language, operation=operation, invoices=invoices
+        )
         if row.transaction_id in transactions
         else LedgerStagedRowAnswer(transaction_id=row.transaction_id, found=False)
         for row in request.rows

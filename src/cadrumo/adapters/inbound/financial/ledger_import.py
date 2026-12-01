@@ -70,6 +70,7 @@ class FinancialProviderBoundary(FinancialProviderProtocol):
                 None if result.unavailable_optional_extra is None else dict(result.unavailable_optional_extra)
             ),
             reader_unavailable_verdict=result.reader_unavailable_verdict,
+            columns_unrecognised=result.columns_unrecognised,
         )
 
 

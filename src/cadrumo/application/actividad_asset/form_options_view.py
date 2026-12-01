@@ -10,6 +10,7 @@ from ...domain.renta.actividad_asset.election_facts import method_is_statable
 from ...domain.renta.actividad_asset.lifecycle import (
     BASIS_STAGE_FACTS,
     FURTHER_ACQUISITION_SHAPES,
+    OPENING_AMOUNT_FACTS,
     OPENING_STATUS_FACTS,
     REGISTERABLE_ACQUISITION_SHAPES,
     WHOLLY_BUSINESS_STAGE_FACTS,
@@ -40,8 +41,9 @@ def form_options_view(
     regime: DirectEstimationRegime,
     edition: ActivityAssetEdition,
     m130_periods: Callable[[int], tuple[str, ...]],
+    declared_activities: tuple[TipoActividad, ...],
 ) -> ActivityAssetFormOptionsView:
-    """Build the view from the pinned options and profile modality."""
+    """Build the view from the pinned options, the profile modality and the activities the profile declares."""
     offered = tuple(method for method in options.methods if method_is_statable(method))
     return ActivityAssetFormOptionsView(
         tax_year=tax_year,
@@ -49,7 +51,7 @@ def form_options_view(
         regime=regime,
         edition=edition,
         acquisition_shapes=REGISTERABLE_ACQUISITION_SHAPES,
-        declared_activities=tuple(TipoActividad),
+        declared_activities=declared_activities,
         methods=offered,
         method_facts=tuple(method_facts_view(method) for method in offered),
         table_groups=tuple(
@@ -83,7 +85,11 @@ def form_options_view(
             for stage, facts in BASIS_STAGE_FACTS.items()
         ),
         opening_statuses=tuple(
-            ActivityAssetOpeningStatusOption(status=status, facts=facts)
+            ActivityAssetOpeningStatusOption(
+                status=status,
+                facts=facts,
+                amount_facts=tuple(fact for fact in facts if fact in OPENING_AMOUNT_FACTS),
+            )
             for status, facts in OPENING_STATUS_FACTS.items()
         ),
         acquired_conditions=tuple(

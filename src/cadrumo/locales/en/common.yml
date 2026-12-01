@@ -88,6 +88,9 @@ aggregation:
         nothing, and its VAT identification cannot answer this.
       missing_counterparty_identification_state: An intra-community transaction requires
         the Member State in which the counterparty is VAT-identified.
+      missing_deduction_invoice: This expense has no invoice attached or linked, so
+        its IVA cuota is left out of the deductible IVA. Attach or link its invoice
+        to deduct it.
       recargo_departs_from_published_rate: The recargo de equivalencia %{declared}
         charged on base %{base} at the %{rate} IVA rate departs from the %{recargo_rate}
         the law pairs with that rate on %{date} (%{provision}), which gives %{expected}.
@@ -1127,8 +1130,8 @@ desktop:
       none: Choose at least one of each.
       unavailable: Couldn't load what you can choose, so everything is updated.
       years: Years of filed declarations
-    confirm: Cadrumo will sign in to the AEAT with your configured access and read
-      this data. Nothing is filed or changed at the AEAT.
+    confirm: Cadrumo will check your AEAT access, sign in and read this data. Nothing
+      is filed or changed at the AEAT.
     count:
       borrador_refused: '{count} can''t be used'
       expediente_declarations: '{count} in the register'
@@ -1626,6 +1629,7 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
+    aeat_sync: Sync with the AEAT
     close: Close declarations
     loading: Reading your declarations…
     maximize: Maximize declarations
@@ -1817,6 +1821,7 @@ desktop:
         stash: Set aside
         suggestion: Model approval
         unlink: Remove invoice link
+      actions_heading: Actions saved one by one
       approvals: Model approvals
       approve: approved by you
       back: Back
@@ -2056,6 +2061,8 @@ desktop:
         construction_cost: Cost of the building
         declared_acquisition_date: Purchase date
         declared_activity: Activity
+        declared_activity_none: Your profile does not declare any economic activity
+          yet. Add it in your profile and come back.
         description: Description
         digit_order: Order of the digits
         digit_period: Sum-of-digits period (years)
@@ -2086,7 +2093,7 @@ desktop:
         opening_method: Method used before
         opening_status: Amortisation before entry
         opening_status_hint: Choose known to write what was already deducted. For
-          a new element write 0 and leave the method and year empty.
+          a new element write 0.
         opening_through: Covered through tax year
         other: Other detail
         ownership_mode: How you own it
@@ -2130,6 +2137,14 @@ desktop:
       forecast: Depreciation charge {amount} · {days} days · {from} – {until}
       forecast_note: The forecast saves nothing until you record the depreciation
         charge.
+      form:
+        section:
+          acquisition: How you acquired it
+          cost: Its cost
+          element: The element
+          method: Amortisation method
+          method_optional: Optional facts of the method, only if they apply to you
+          opening: Earlier amortisation
       free: Free amortisation requested
       free_hint: Only for a free-amortisation method
       from: From
@@ -2731,6 +2746,8 @@ desktop:
       in_review: In review
       iva_by_rate: IVA by rate
       keep: Keep it
+      known_party_name_use: Use “{name}” as the name
+      known_party_names: 'Your catalogue already has this tax ID as:'
       left_out: 'Left out, not a document: {count}'
       link_offer: Link it to its movement?
       link_offer_note: '{description} · {date} · {amount} settles it.'
@@ -3192,8 +3209,9 @@ desktop:
           folders inside a folder are not read
       account: Account
       account_add: Add an own account
-      account_add_note: Closes the import and opens Registers › Own accounts. Import
-        the file again once the account is added.
+      account_add_note: 'It is optional: without an account the movements import all
+        the same. With an own account, each movement is tied to its account and you
+        can filter the ledger by it; you can also assign it later in the Account column.'
       account_choose: Choose the account…
       account_detected: detected from the file
       account_later: The preview shows which account each file belongs to.
@@ -3329,6 +3347,8 @@ desktop:
       preview: Preview
       preview_again: Preview again
       preview_failed: Couldn't be previewed.
+      preview_outcome: On import
+      preview_rows: Rows read from the file
       provider:
         auto: Detect from the file
         csv: CSV
@@ -3342,6 +3362,13 @@ desktop:
       reading_start: Reading…
       reason: Reason
       refusal:
+        columns_unrecognised: 'Not read: the built-in readers do not recognise it
+          as a bank statement. A statement needs date, amount and description columns.
+          If you want, Local AI can read it once it is ready.'
+        columns_unrecognised_here: 'Not read: the built-in readers do not recognise
+          it as a bank statement. A statement needs date, amount and description columns.
+          The model you picked to read it is not available right now; check it in
+          the agent''s model picker.'
         empty_directory: The folder holds no statement.
         file_limit: More than 128 files at once.
         format_not_installed: 'Not read: this installation can''t read this format.'
@@ -3386,6 +3413,10 @@ desktop:
         operator: Chosen by you
         unmapped: Not assigned
       row: Row
+      row_outcome:
+        already_in_ledger: Already in the ledger
+        likely_duplicate: Possible duplicate
+        new: New
       show_documents: Review in Documents
       show_failed: Couldn't read the imported movements. Try again.
       show_imported: Show imported movements
@@ -4423,6 +4454,7 @@ desktop:
       missing_category: Category
       missing_counterparty_establishment_on_export: Establishment
       missing_counterparty_identification_state: VAT state
+      missing_deduction_invoice: Invoice
       missing_eur_tax_substrate: EUR figures
       missing_home_office_afectacion: Business-use allocation
       missing_iva_amount: IVA amount
@@ -4465,6 +4497,7 @@ desktop:
         on an export
       missing_counterparty_identification_state: Counterparty's VAT identification
         not stated
+      missing_deduction_invoice: No invoice, so its IVA is not deducted
       missing_eur_tax_substrate: Euro figures missing
       missing_home_office_afectacion: Home-office business-use allocation missing
       missing_iva_amount: IVA amount missing
@@ -5246,11 +5279,16 @@ desktop:
       switch_profile: change another user account choose switch profile
     kind_casilla: Casilla
     kind_cli: Command
+    kind_document: Document
+    kind_invoice: Invoice
+    kind_movement: Movement
     kind_term: Term
     label: Search
-    no_results: No pages match “{query}”.
+    ledger_failed: Your movements, invoices and documents couldn't be searched ({code}).
+      The other results are shown. Type again to retry.
+    no_results: Nothing matches “{query}”.
     open_link: Open {view}
-    placeholder: Search the docs or run an action
+    placeholder: Search your movements, invoices and documents, the docs or an action
     searching: Searching…
     show_view: Show {view}
     type_to_search: Type to search.
@@ -6843,6 +6881,12 @@ ledger:
         listed_use: Listed business use (if any)
         private_use: Private use
         recorded_in_activity_books: Recorded in the books of the activity
+    filing_route:
+      planned: 'Modelo 130: the planned charge from 1 January to the end of each quarter
+        counts, even if you do not record it. Modelo 100: only the recorded charge
+        counts.'
+      recorded: 'With this method you choose the charge: Modelo 130 and Modelo 100
+        count only the one you record.'
     flag:
       'false': 'No'
       'true': 'Yes'
@@ -10332,6 +10376,7 @@ tui:
         declaration: Declaration
         filing: Filing
         history: Filing history
+        invoice: Invoice
         ledger_entry: Entry
         ledger_evidence: Supporting document
         modelo: Modelo
@@ -10342,6 +10387,7 @@ tui:
         declaration: Declarations
         filing: Filings
         history: Filing history
+        invoice: Invoices
         ledger_entry: Records
         ledger_evidence: Supporting documents
         modelo: Modelo catalogue
@@ -10359,6 +10405,7 @@ tui:
         filing_submitted: Submission observed
         history_not_observed: Not observed
         history_observed: Observed
+        invoice_recorded: Recorded
         ledger_entry_classified: Classified
         ledger_entry_needs_review: Needs review
         ledger_entry_ready: Ready
@@ -10584,8 +10631,8 @@ workspace:
       advice:
         applicability_undetermined: Your profile does not establish whether you must
           file this modelo. Check your obligations.
-        applicable_window_missing: This may apply to you, but Cadrumo has no filing
-          deadline for it. Check the official calendar.
+        applicable_window_missing: You have to file it, but Cadrumo does not have
+          its filing window yet. Check the official calendar.
         registry_unmodeled: Cadrumo does not yet support this obligation. Check it
           and file another way if required.
       aeat_needs_check:
@@ -10604,6 +10651,10 @@ workspace:
         period: Period
         result: Result
         state: State
+      count:
+        due: '{count} due'
+        overdue: '{count} overdue'
+        undetermined: '{count} to check'
       empty: You have no declarations yet.
       filter:
         all: All
@@ -10633,6 +10684,11 @@ workspace:
         create: Create and open
         create_declaration: Create declaration
         creating: Creating the declaration…
+        deadline_missing:
+          calendar_unread: 'No deadline shown: your profile''s calendar could not
+            be read.'
+          not_listed: No deadline in your calendar, which lists deadlines from {from_date}
+            to {to_date} only.
         exists: This declaration already exists. Open it?
         expected: Expected for you
         failed: The declaration could not be created.
@@ -10684,6 +10740,7 @@ workspace:
         blocked: Something blocks filing
         calculated: Calculated, not checked
         checked: Checked
+        deadline_unknown: Yours to file, deadline not yet available
         draft: Being filled in
         local_draft: Local draft
         not_started: Not started
@@ -10693,6 +10750,7 @@ workspace:
       unreadable:
         help: Cadrumo could not read this declaration. The rest of the list is not
           affected.
+      waiting_for: 'To know whether you have to file it, answer in your profile: {fields}.'
     notice:
       activity_start_unanswered: Your profile does not state when your activity started,
         so periods before it are listed too. State the start date in your profile
@@ -10862,6 +10920,12 @@ workspace:
         inputs: Inputs without a value
     correction:
       confirm: Prepare the correction
+      evidence_missing:
+        confirmed_declaration_missing: 'A correction cannot be prepared yet: it needs
+          the AEAT receipt of the declaration you filed. Add it first, then prepare
+          the correction.'
+        filing_instance_evidence_missing: This declaration was saved without the filing
+          data its correction needs, so no correction can be prepared from it.
       kind: Whether it is filed as a supplementary return or a rectification depends
         on the modelo and on which way the amount moves. Cadrumo works it out and
         tells you before you export.

@@ -13,6 +13,7 @@ import { answerInvoiceDuplicate } from "./ledgerDuplicateFixture";
 import { answerRuleTrial } from "./ledgerRuleTrialFixture";
 import { answerInvoiceMatch } from "./ledgerInvoiceMatchFixture";
 import { answerSplitCheck } from "./ledgerSplitCheckFixture";
+import { searchLedger } from "./ledgerSearchFixture";
 import {
   type FilePicks,
   type FilePurpose,
@@ -680,6 +681,7 @@ export function ledgerFixture(options: Options): LedgerPort {
     ...setupWork.reads,
     ...batchWork.reads,
     "ledger.known-values": (request) => knownValues(ledger, request),
+    "ledger.search": (request) => searchLedger(ledger, request),
     "ledger.rule.trial": (request) => {
       const answer = answerRuleTrial(
         request.description_pattern as string,

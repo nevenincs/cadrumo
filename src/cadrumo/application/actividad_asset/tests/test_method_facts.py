@@ -17,12 +17,14 @@ from cadrumo.application.actividad_asset.activity_asset_read_models import Activ
 from cadrumo.application.actividad_asset.register_reads import method_facts_view
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.renta.actividad_asset.election import (
+    ELECTION_CHOSEN_FACTS,
     ELECTION_REQUIRED_FACTS,
     ActivityAssetAmortizationElection,
     AmortizationMethod,
     DirectEstimationRegime,
 )
 from cadrumo.domain.renta.actividad_asset.election_facts import method_facts, method_is_statable
+from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetValidationError
 from cadrumo.domain.renta.actividad_asset.fact_leaves import FactKind
 from cadrumo.domain.renta.actividad_asset.lifecycle import AssetKind
 
@@ -73,10 +75,35 @@ def test_an_election_built_from_the_required_facts_served_is_accepted(method: Am
 
 @pytest.mark.parametrize("method", _STATABLE)
 def test_leaving_out_any_required_fact_served_is_refused(method: AmortizationMethod) -> None:
+    chosen = ELECTION_CHOSEN_FACTS.get(method, ())
     for fact in method_facts_view(method).facts:
-        if fact.required:
+        if not fact.required:
+            continue
+        document = json.dumps(_election(method, skipped=fact.path))
+        if fact.path[0] in chosen:
+            election = ActivityAssetAmortizationElection.model_validate_json(document)
+            with pytest.raises(ActividadAssetValidationError, match="election_requires_fact"):
+                election.require_chosen_facts()
+        else:
             with pytest.raises(ValueError, match=r"requires|Field required|missing"):
-                ActivityAssetAmortizationElection.model_validate_json(json.dumps(_election(method, skipped=fact.path)))
+                ActivityAssetAmortizationElection.model_validate_json(document)
+
+
+@pytest.mark.parametrize("method", [AmortizationMethod.LINEAR, AmortizationMethod.CONSTANT_PERCENTAGE])
+def test_the_table_coefficient_is_served_as_a_choice_the_taxpayer_must_make(method: AmortizationMethod) -> None:
+    by_path = {fact.path: fact for fact in method_facts_view(method).facts}
+
+    assert by_path[("linear_coefficient",)].required is True
+
+
+def test_a_recorded_election_without_a_coefficient_still_reads() -> None:
+    election = ActivityAssetAmortizationElection(
+        regime=DirectEstimationRegime.SIMPLIFIED,
+        method=AmortizationMethod.LINEAR,
+        authority_class_key="equipo-informacion-software",
+    )
+
+    assert election.linear_coefficient is None
 
 
 def test_a_method_needing_a_repeated_group_is_not_statable_and_the_others_are() -> None:
@@ -85,9 +112,10 @@ def test_a_method_needing_a_repeated_group_is_not_statable_and_the_others_are() 
 
 
 def test_every_fact_a_method_requires_is_served_for_it() -> None:
-    for method, names in ELECTION_REQUIRED_FACTS.items():
+    for method in AmortizationMethod:
+        names = {*ELECTION_REQUIRED_FACTS.get(method, ()), *ELECTION_CHOSEN_FACTS.get(method, ())}
         served = {fact.path[0] for fact in method_facts(method) if fact.required}
-        assert served == set(names), method
+        assert served == names, method
 
 
 def test_a_choice_names_its_family_and_tokens_and_a_class_names_none() -> None:

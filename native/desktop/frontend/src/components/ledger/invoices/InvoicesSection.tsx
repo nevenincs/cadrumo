@@ -304,9 +304,12 @@ export function InvoicesSection({
   // A saved invoice the period shown leaves out, with the period the backend
   // serves for its day, in the period's own kind.
   const [outside, setOutside] = useState<{
+    id: string;
     number: string;
     to: LedgerPeriod;
   } | null>(null);
+  // The invoice a jump to its period is to land on, once the grid draws it.
+  const [landing, setLanding] = useState<string | null>(null);
   const shownKey = period ? `${period.year}/${period.code}` : "";
   useEffect(() => setOutside(null), [shownKey]);
   useEffect(() => {
@@ -364,6 +367,12 @@ export function InvoicesSection({
   // the person's own view hides is announced with what shows it.
   const grid = useRef<DataGridHandle>(null);
   const within = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (landing === null || !rows.some((row) => row.invoice_id === landing))
+      return;
+    grid.current?.focusCell(landing);
+    setLanding(null);
+  }, [landing, rows]);
   useFocusTarget(
     "ledger/invoices",
     () =>
@@ -422,7 +431,12 @@ export function InvoicesSection({
       periodsHolding(invoice.issued_at) ??
       (await readPeriodsHolding(invoice.issued_at));
     const to = kind && holding ? holding[kind] : null;
-    if (to) setOutside({ number: seriesAndNumber(invoice), to });
+    if (to)
+      setOutside({
+        id: invoice.invoice_id,
+        number: seriesAndNumber(invoice),
+        to,
+      });
   };
   // What the period alone hides, so an empty list can say so and offer every
   // period instead of reading as an empty catalogue.
@@ -691,6 +705,7 @@ export function InvoicesSection({
             className="ledger-invoice-outside-go"
             onClick={() => {
               onPeriod?.(outside.to);
+              setLanding(outside.id);
               setOutside(null);
             }}
           >

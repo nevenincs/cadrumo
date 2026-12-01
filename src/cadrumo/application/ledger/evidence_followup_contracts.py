@@ -20,9 +20,12 @@ from ...core.country_code import COUNTRY_CODE_ALPHA2_PATTERN
 from ...core.draft_discrepancy import DraftDiscrepancyKind
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import OutputLanguage
+from ...core.hex import Hex16Str
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import validate_utc_aware
 from ...domain.attachments.protocols import AttachmentStoreProtocol
+from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.party_limits import INVOICE_COUNTERPARTY_NAME_MAX_LENGTH
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..operations.error_detail import MAX_OPERATION_ERROR_WORDS_LENGTH
@@ -30,6 +33,7 @@ from ..operations.next_step import OperationNextStepV1
 from .attachment_review import AttachmentReviewItem
 from .confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, ConsentWithdrawalSurvey
+from .evidence import PurchaseInvoiceEvidence
 from .evidence_draft import UnreadConfirmField
 from .evidence_followup_types import EvidenceFollowupReference, EvidenceFollowupText
 from .evidence_review_advisories import (
@@ -114,6 +118,22 @@ class LedgerTransactionsFactory(Protocol):
         ...
 
 
+class EvidenceRecordsFactory(Protocol):
+    """Read the purchase-invoice evidence records of one active profile."""
+
+    def __call__(self, bucket_id: str, /) -> tuple[PurchaseInvoiceEvidence, ...]:
+        """Return every evidence record kept for ``bucket_id``."""
+        ...
+
+
+class InvoiceCatalogueFactory(Protocol):
+    """Read the invoice catalogue of one active profile, for the parties it already names."""
+
+    def __call__(self, bucket_id: str, /) -> InvoiceCatalogue:
+        """Return the invoice catalogue kept for ``bucket_id``."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class LedgerEvidenceFollowupOperationPorts:
     """Explicit capabilities needed by the evidence follow-up reads."""
@@ -125,6 +145,8 @@ class LedgerEvidenceFollowupOperationPorts:
     consent_entries_factory: EvidenceConsentEntriesFactory
     off_host_read_askable: OffHostReadAskable
     ledger_transactions_factory: LedgerTransactionsFactory
+    evidence_records_factory: EvidenceRecordsFactory
+    invoice_catalogue_factory: InvoiceCatalogueFactory
 
 
 class LedgerEvidenceAttachmentQueueRequest(BaseModel):
@@ -442,6 +464,31 @@ class EvidenceReviewNifIvaPrefixCountryProjection(BaseModel):
         return self
 
 
+_KnownPartyName = Annotated[str, Field(min_length=1, max_length=INVOICE_COUNTERPARTY_NAME_MAX_LENGTH)]
+_KnownPartyNames = Annotated[tuple[_KnownPartyName, ...], Field(max_length=4)]
+
+
+class EvidenceReviewKnownPartyNamesProjection(BaseModel):
+    """The names the invoice catalogue already holds for each party's read identifier.
+
+    A proposal for the person to accept as the party's name in review, newest
+    invoice first. It is never written to the draft: the reading's own name
+    stays what the document printed, and a name the person accepts is a
+    correction they confirm like any other. A side is empty when the catalogue
+    holds no invoice with that party's identifier.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    supplier: _KnownPartyNames = ()
+    customer: _KnownPartyNames = ()
+
+    @model_validator(mode="after")
+    def _names_something(self) -> EvidenceReviewKnownPartyNamesProjection:
+        if not self.supplier and not self.customer:
+            raise ValueError("a known-party proposal names at least one party")
+        return self
+
+
 _UnreadFieldRows = Annotated[tuple[UnreadConfirmField, ...], Field(max_length=16)]
 
 
@@ -454,12 +501,24 @@ class EvidenceReviewUnreadFieldsProjection(BaseModel):
     reading left empty, then the figures the reading reported it could not
     finish. The queue row serves the entry for the side the review opens on, so
     the queue and the review say the same.
+
+    ``withheld`` names the figures the document prints but the reading kept
+    out because they do not add up, whatever the side; ``withheld_by`` is the
+    id of the served finding that says so. They are in none of the other lists.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     received: _UnreadFieldRows = ()
     issued: _UnreadFieldRows = ()
     undecided: _UnreadFieldRows = ()
+    withheld: _UnreadFieldRows = ()
+    withheld_by: Hex16Str | None = None
+
+    @model_validator(mode="after")
+    def _withheld_names_its_finding(self) -> EvidenceReviewUnreadFieldsProjection:
+        if bool(self.withheld) != (self.withheld_by is not None):
+            raise ValueError("withheld figures are named with the finding that withheld them")
+        return self
 
 
 class LedgerEvidenceReviewViewProjection(BaseModel):
@@ -478,6 +537,9 @@ class LedgerEvidenceReviewViewProjection(BaseModel):
     gestor mode is off and the profile is eligible. It never stands for the
     acknowledgement, which each read asks for again, and it is ``False`` unless
     the backend found every bar open.
+
+    ``known_party_names`` proposes the names the invoice catalogue holds for a
+    party whose identifier the reading read; it is a suggestion to review.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -494,6 +556,7 @@ class LedgerEvidenceReviewViewProjection(BaseModel):
     counterparty_nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | None = None
     off_host_read_offered: bool = False
     unread_fields: EvidenceReviewUnreadFieldsProjection = EvidenceReviewUnreadFieldsProjection()
+    known_party_names: EvidenceReviewKnownPartyNamesProjection | None = None
 
     @field_validator("drafted_at")
     @classmethod
@@ -607,11 +670,14 @@ __all__ = [
     "ConsentedDispatchProjection",
     "EvidenceConfirmPreconditionProjection",
     "EvidenceConsentEntriesFactory",
+    "EvidenceRecordsFactory",
     "EvidenceReviewDirectionProjection",
+    "EvidenceReviewKnownPartyNamesProjection",
     "EvidenceReviewNifIvaPrefixCountryProjection",
     "EvidenceReviewQueueRowProjection",
     "EvidenceReviewReasonWordsWire",
     "EvidenceReviewUnreadFieldsProjection",
+    "InvoiceCatalogueFactory",
     "LedgerEvidenceAttachmentQueueExecutionResult",
     "LedgerEvidenceAttachmentQueueProjection",
     "LedgerEvidenceAttachmentQueueRequest",

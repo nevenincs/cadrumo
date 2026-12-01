@@ -74,8 +74,8 @@ def _work_unit(operation: PinnedAuthorityOperation, period: Period) -> WorkUnit:
 def _attestation_reference(
     *, operation: PinnedAuthorityOperation, store: AttachmentStore, period: Period
 ) -> FilingEvidenceReference:
-    """Admit the operator's not-applicable answer on the day the period closes."""
-    observed_at = datetime.combine(period.end_date, time(12), tzinfo=UTC)
+    """Admit the operator's not-applicable answer on the first day after the period closes."""
+    observed_at = datetime.combine(period.end_date + timedelta(days=1), time(12), tzinfo=UTC)
     return record_m303_exonerado_390_applicability_attestation(
         prepare_m303_exonerado_390_applicability_attestation(
             bucket_id=_BUCKET_ID,

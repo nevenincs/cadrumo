@@ -128,12 +128,12 @@ def _declaration(
     )
 
 
-def _ledger(*, requiring_review: int = 1) -> HomeLedgerReadiness:
+def _ledger(*, to_fix: int = 1) -> HomeLedgerReadiness:
     return HomeLedgerReadiness(
         entries=4,
-        requiring_review=requiring_review,
-        unclassified=1,
-        missing_evidence=1,
+        to_fix=to_fix,
+        to_classify=1,
+        documents_to_review=1,
     )
 
 
@@ -202,7 +202,7 @@ def _ready() -> HomeProjectionV1:
             ),
         ),
         ledger_state=_available(),
-        ledger=_ledger(requiring_review=0),
+        ledger=_ledger(to_fix=0),
         agenda_state=_available(),
         agenda_evidence_state=_available(),
         agenda=(
@@ -300,7 +300,7 @@ def _empty() -> HomeProjectionV1:
         actions_state=available,
         declarations_state=available,
         ledger_state=available,
-        ledger=HomeLedgerReadiness(entries=0, requiring_review=0, unclassified=0, missing_evidence=0),
+        ledger=HomeLedgerReadiness(entries=0, to_fix=0, to_classify=0, documents_to_review=0),
         agenda_state=available,
         agenda_evidence_state=available,
         messages_state=available,
@@ -352,7 +352,7 @@ def _blocked() -> HomeProjectionV1:
             ),
         ),
         ledger_state=_available(),
-        ledger=_ledger(requiring_review=3),
+        ledger=_ledger(to_fix=3),
         agenda_state=_available(),
         agenda_evidence_state=_available(),
         agenda=(

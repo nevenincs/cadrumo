@@ -38,6 +38,10 @@ _COMPANY = {**_NIF, "taxpayer_type.entity_type": "legal_entity"}
         ),
         pytest.param(_COMPANY, ("identity.legal_name",), id="entity-without-a-name"),
         pytest.param({**_COMPANY, "identity.legal_name": "Ejemplo SL"}, (), id="entity-with-a-name"),
+        # Which name is owed depends on the entity type, so an unstated type is asked for, not a name.
+        pytest.param(_NIF, ("taxpayer_type.entity_type",), id="type-unstated"),
+        pytest.param({}, ("identity.tax_id", "taxpayer_type.entity_type"), id="nothing-stated"),
+        pytest.param({**_NIF, "identity.legal_name": "Ejemplo SL"}, (), id="type-unstated-with-a-name"),
     ],
 )
 def test_the_rule_names_what_the_export_refuses_for_and_nothing_it_admits(

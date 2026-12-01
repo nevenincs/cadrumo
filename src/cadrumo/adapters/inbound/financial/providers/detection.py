@@ -98,7 +98,12 @@ def detect_provider(path: Path) -> FinancialProvider | None:
         if blocked_by_reader is None and validation.reader_unavailable_verdict is not None:
             blocked_by_reader = provider
     if blocked_by_reader is not None:
-        _logger.warning("detect_provider: %s reads %s but its reader is unavailable", blocked_by_reader.name, path.name)
+        # An unready local reader is a setup state the refusal names, not a fault.
+        _logger.info(
+            "detect_provider: no built-in reader recognises %s; %s reads it once its reader is ready",
+            path.name,
+            blocked_by_reader.name,
+        )
         return blocked_by_reader
     _logger.warning("detect_provider: no provider matched %s", path.name)
     return None

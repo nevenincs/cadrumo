@@ -19,6 +19,7 @@ from ...core.post_filing_event import PostFilingEventKind
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ...domain.deadlines.festivos import DeadlineHolidayCoverage, HolidayJurisdiction
 from ...domain.deadlines.models import ObligationStatus, RecargoBand, Recovery
+from ..modelo.work_form_wording import period_words
 from ..operations.error_detail import MAX_OPERATION_ERROR_WORDS_LENGTH, served_words_language
 from ..operations.public_scalar import PublicDecimal
 from .calendar_models import (
@@ -183,6 +184,8 @@ class OverviewCalendarEntrySnapshot(BaseModel):
     missing_profile_information: tuple[str, ...] = ()
     filing_status_words: str = Field(min_length=1, max_length=MAX_OPERATION_ERROR_WORDS_LENGTH)
     filing_status_words_language: OutputLanguage
+    period_words: str = Field(min_length=1, max_length=MAX_OPERATION_ERROR_WORDS_LENGTH)
+    """The period as the declarations list names it, in ``filing_status_words_language``."""
 
     days_until_close: int | None
     filing_status: OverviewFilingStatus
@@ -243,6 +246,7 @@ class OverviewCalendarEntrySnapshot(BaseModel):
                 "period": str(value.period),
                 "filing_status_words": filing_status_words(value.filing_status, language),
                 "filing_status_words_language": language,
+                "period_words": period_words(value.period, language),
                 "profile_confirmation_required": profile_confirmation_required,
                 "missing_profile_information": missing_profile_information,
                 "filing_evidence": OverviewFilingEvidenceSnapshot.from_evidence(value.filing_evidence),
@@ -267,6 +271,7 @@ class OverviewCalendarEntrySnapshot(BaseModel):
                     "missing_profile_information",
                     "filing_status_words",
                     "filing_status_words_language",
+                    "period_words",
                     "days_until_close",
                     "filing_status",
                     "scopes",

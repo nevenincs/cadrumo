@@ -52,6 +52,8 @@ export function WindowOverlays({
   openDoc,
   searchDeclarations,
   openDeclarationHit,
+  searchLedger,
+  openLedgerHit,
   focusRail,
   copy,
   say,
@@ -83,6 +85,8 @@ export function WindowOverlays({
   openDeclarationHit: ComponentProps<
     typeof CommandPalette
   >["openDeclarationHit"];
+  searchLedger: ComponentProps<typeof CommandPalette>["searchLedger"];
+  openLedgerHit: ComponentProps<typeof CommandPalette>["openLedgerHit"];
   focusRail: () => void;
   copy: (text: string) => void;
   say: (text: string) => void;
@@ -174,6 +178,8 @@ export function WindowOverlays({
           openDoc={openDoc}
           searchDeclarations={searchDeclarations}
           openDeclarationHit={openDeclarationHit}
+          searchLedger={searchLedger}
+          openLedgerHit={openLedgerHit}
           close={() => setPaletteOpen(false)}
           fallbackFocus={focusRail}
         />

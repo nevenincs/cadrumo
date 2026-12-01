@@ -194,6 +194,9 @@ class ProviderValidation(BaseModel):
             could not be asked. Present only when the provider declined because
             its reader is unavailable, so the source was never looked at; the
             verdict states why.
+        columns_unrecognised: The source is a table whose columns no built-in
+            statement reader recognises, so only the lane that names columns
+            with a model reads it. Set only beside ``reader_unavailable_verdict``.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -204,6 +207,7 @@ class ProviderValidation(BaseModel):
     detected_dialect: str | None = None
     unavailable_optional_extra: Mapping[str, str | bool] | None = None
     reader_unavailable_verdict: PreconditionVerdict | None = None
+    columns_unrecognised: bool = False
 
 
 #: One import stamps every row of a file with the same resolved source path, and

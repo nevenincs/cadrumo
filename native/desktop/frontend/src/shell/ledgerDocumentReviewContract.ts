@@ -313,6 +313,21 @@ export type EvidenceReviewDirectionProjection = {
 };
 
 /**
+ * The names the invoice catalogue already holds for each party's read
+ * identifier.
+ *
+ * A proposal for the person to accept as the party's name in review, newest
+ * invoice first. It is never written to the draft: the reading's own name
+ * stays what the document printed, and a name the person accepts is a
+ * correction they confirm like any other. A side is empty when the catalogue
+ * holds no invoice with that party's identifier.
+ */
+export type EvidenceReviewKnownPartyNamesProjection = {
+  supplier: string[];
+  customer: string[];
+};
+
+/**
  * The Member State whose NIF-IVA prefix each party's identification number
  * carries.
  *
@@ -352,11 +367,17 @@ export type EvidenceReviewQueueRowProjection = {
  * empty, then the figures the reading reported it could not finish. The queue
  * row serves the entry for the side the review opens on, so the queue and the
  * review say the same.
+ *
+ * `withheld` names the figures the document prints but the reading kept out
+ * because they do not add up, whatever the side; `withheld_by` is the id of
+ * the served finding that says so. They are in none of the other lists.
  */
 export type EvidenceReviewUnreadFieldsProjection = {
   received: UnreadConfirmField[];
   issued: UnreadConfirmField[];
   undecided: UnreadConfirmField[];
+  withheld: UnreadConfirmField[];
+  withheld_by: string | null;
 };
 
 /**
@@ -691,6 +712,9 @@ export type LedgerEvidenceReviewListRequest = {
  * gestor mode is off and the profile is eligible. It never stands for the
  * acknowledgement, which each read asks for again, and it is `False` unless
  * the backend found every bar open.
+ *
+ * `known_party_names` proposes the names the invoice catalogue holds for a
+ * party whose identifier the reading read; it is a suggestion to review.
  */
 export type LedgerEvidenceReviewViewProjection = {
   profile_id: string;
@@ -706,6 +730,7 @@ export type LedgerEvidenceReviewViewProjection = {
   counterparty_nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | null;
   off_host_read_offered: boolean;
   unread_fields: EvidenceReviewUnreadFieldsProjection;
+  known_party_names: EvidenceReviewKnownPartyNamesProjection | null;
 };
 
 /**

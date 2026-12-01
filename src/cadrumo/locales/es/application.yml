@@ -3319,6 +3319,8 @@ application:
           está establecida la contraparte
         missing_counterparty_identification_state: falta dónde está identificada a
           efectos de IVA la contraparte
+        missing_deduction_invoice: no tiene ninguna factura adjunta ni vinculada,
+          así que su IVA no se deduce
         missing_eur_tax_substrate: faltan sus cifras en euros
         missing_home_office_afectacion: falta la parte de la vivienda afecta a la
           actividad
@@ -3806,16 +3808,18 @@ application:
         la declaración relacionada.'
       cross_period_activity_start_missing: El modelo %{target_modelo} de %{target_filing_year},
         periodo %{target_period}, necesita la fecha en que empezó tu actividad.
-      cross_period_dependency_attestation_conflict: Indicaste %{value} para el modelo
-        %{source_modelo} de %{source_filing_year}, periodo %{source_period}, pero
-        ahora existe una declaración suya con otra cifra. Esta declaración (modelo
-        %{target_modelo} de %{target_filing_year}, periodo %{target_period}) debe
-        seguir a aquella, así que indica la cifra de nuevo o retira tu indicación.
+      cross_period_dependency_attestation_conflict: Indicaste %{value} para la casilla
+        [%{stated_binding}] a partir del modelo %{source_modelo} de %{source_filing_year},
+        periodo %{source_period}, pero ahora existe una declaración suya con otra
+        cifra. Esta declaración (modelo %{target_modelo} de %{target_filing_year},
+        periodo %{target_period}) debe seguir a aquella, así que indica la cifra de
+        nuevo o retira tu indicación.
       cross_period_dependency_operator_attested: La aplicación no tiene ninguna declaración
         del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},
         así que la cifra %{value} que esta declaración (modelo %{target_modelo} de
-        %{target_filing_year}, periodo %{target_period}) toma de ella es la que indicaste
-        tú. Conserva esa declaración anterior como justificante.
+        %{target_filing_year}, periodo %{target_period}) toma de ella para la casilla
+        [%{stated_binding}] es la que indicaste tú. Conserva esa declaración anterior
+        como justificante.
       cross_period_dependency_unclean: Esta declaración usa datos del modelo %{source_modelo}
         de %{source_filing_year}, periodo %{source_period}, y esa declaración aún
         tiene incidencias pendientes. Resuélvelas allí primero.
@@ -4740,8 +4744,8 @@ application:
           filed: Registrada como presentada
           needs_review: Necesita revisión
           ready: Lista
-        ledger_summary: '%{entries} apuntes; %{requiring_review} necesitan revisión;
-          %{unclassified} sin clasificar; %{missing_evidence} sin justificante'
+        ledger_readiness: '%{entries} apuntes; %{to_fix} por corregir; %{to_classify}
+          por clasificar; %{documents_to_review} documentos por revisar'
         reason:
           blocked_dependency: Una dependencia de la declaración está bloqueada
           blocked_evidence: Un bloqueo necesita un justificante
@@ -4764,6 +4768,8 @@ application:
             cuando se leen por primera vez los datos de la AEAT
           home_taxpayer_profile_incomplete: No disponible - al perfil le faltan respuestas
             obligatorias; complétalas en tu perfil
+          ledger_readiness_unmeasured: No se ha podido comprobar qué movimientos de
+            tus registros hay que corregir.
           ledger_snapshot_projector_unavailable: No disponible - se muestra cuando
             se han comprobado todos tus registros
   prorrata_register:

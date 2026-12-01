@@ -105,9 +105,11 @@ from .action_errors import (
     CalculationRevisionStateError,
     ModeloRecordNotFoundError,
     WorkUnitNotFoundError,
+    amendment_evidence_missing_message_key,
     amendment_evidence_missing_precondition,
 )
 from .amendment_action_ports import AmendmentActionPorts
+from .amendment_evidence import confirmed_amendment_baseline, corrected_revision_lacks_filing_evidence
 from .amendment_kind_resolution import (
     assert_amendment_kind_permitted,
     assert_complementaria_liability_direction_permitted,
@@ -156,6 +158,7 @@ def _load_amendment_baseline[CasillaKey](
     *,
     from_filing_record_id: str,
     overrides: Mapping[CasillaKey, Decimal],
+    amendment_kind: FilingDeclarationKind,
     ports: AmendmentActionPorts,
     operation: PinnedAuthorityOperation,
 ):
@@ -184,16 +187,10 @@ def _load_amendment_baseline[CasillaKey](
             },
             precondition_verdict=amendment_baseline_record_verdict("not_in_force"),
         )
-    baseline = filing_catalogue.latest_confirmed_for(
-        bucket_id=in_force.bucket_id,
-        modelo=in_force.modelo,
-        filing_year=in_force.filing_year,
-        period=in_force.period,
-        member_nif=in_force.member_nif,
-    )
-    if baseline is None or baseline.external_evidence is None:
+    baseline = confirmed_amendment_baseline(filing_catalogue, in_force)
+    if baseline is None:
         raise AmendmentEvidenceMissingError(
-            translated_message="errors.refused.refused_modelo_amendment_evidence_missing",
+            translated_message=amendment_evidence_missing_message_key(amendment_kind),
             context={
                 "work_unit_id": in_force.work_unit_id,
                 "filing_record_id": from_filing_record_id,
@@ -229,9 +226,9 @@ def _load_amendment_baseline[CasillaKey](
     # carry a scalar a detail-row casilla cannot hold.
     for stored_revision in (source_revision, baseline_revision):
         refuse_stored_row_field_scalar_inputs(stored_revision, work_unit=work_unit, operation=operation)
-    if work_unit.modelo == form_for_role("iva.periodic") and source_revision.filing_instance_evidence is None:
+    if corrected_revision_lacks_filing_evidence(str(work_unit.modelo), source_revision):
         raise AmendmentEvidenceMissingError(
-            translated_message="errors.refused.refused_modelo_amendment_evidence_missing",
+            translated_message=amendment_evidence_missing_message_key(amendment_kind),
             context={
                 "filing_record_id": from_filing_record_id,
                 "filing_instance_evidence_present": False,
@@ -289,6 +286,7 @@ def _resolve_m303_rectificativa_motive_before_identity(
     applicable = _m303_rectificativa_motive_is_applicable(
         work_unit=work_unit,
         baseline_revision=baseline_revision,
+        amendment_kind=amendment_kind,
         operation=operation,
     )
     requires_motive = (
@@ -314,6 +312,7 @@ def _m303_rectificativa_motive_is_applicable(
     *,
     work_unit: WorkUnit,
     baseline_revision: CalculationRevision,
+    amendment_kind: FilingDeclarationKind,
     operation: PinnedAuthorityOperation,
 ) -> bool:
     if work_unit.modelo != form_for_role("iva.periodic"):
@@ -321,7 +320,7 @@ def _m303_rectificativa_motive_is_applicable(
     filing_evidence = baseline_revision.filing_instance_evidence
     if filing_evidence is None:
         raise AmendmentEvidenceMissingError(
-            translated_message="errors.refused.refused_modelo_amendment_evidence_missing",
+            translated_message=amendment_evidence_missing_message_key(amendment_kind),
             context={"work_unit_id": work_unit.work_unit_id, "filing_instance_evidence_present": False},
             precondition_verdict=amendment_evidence_missing_verdict(work_unit),
         )
@@ -547,6 +546,7 @@ def amend_modelo_revision[CasillaKey](
     ) = _load_amendment_baseline(
         from_filing_record_id=from_filing_record_id,
         overrides=overrides,
+        amendment_kind=amendment_kind,
         ports=ports,
         operation=operation,
     )

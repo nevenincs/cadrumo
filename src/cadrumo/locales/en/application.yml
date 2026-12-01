@@ -3165,6 +3165,8 @@ application:
           counterparty is established is missing
         missing_counterparty_identification_state: where the counterparty is identified
           for IVA is missing
+        missing_deduction_invoice: it has no invoice attached or linked, so its IVA
+          is not deducted
         missing_eur_tax_substrate: its figures in euros are missing
         missing_home_office_afectacion: the share of the home used for the activity
           is missing
@@ -3617,16 +3619,16 @@ application:
         are missing.'
       cross_period_activity_start_missing: Modelo %{target_modelo} for %{target_filing_year},
         period %{target_period}, needs the date your activity started.
-      cross_period_dependency_attestation_conflict: You stated %{value} for modelo
-        %{source_modelo} of %{source_filing_year}, period %{source_period}, but a
-        declaration for it now exists with another figure. This declaration (modelo
-        %{target_modelo} for %{target_filing_year}, period %{target_period}) must
-        follow that declaration, so state the figure again or remove your statement.
+      cross_period_dependency_attestation_conflict: You stated %{value} for box [%{stated_binding}]
+        from modelo %{source_modelo} of %{source_filing_year}, period %{source_period},
+        but a declaration for it now exists with another figure. This declaration
+        (modelo %{target_modelo} for %{target_filing_year}, period %{target_period})
+        must follow that declaration, so state the figure again or remove your statement.
       cross_period_dependency_operator_attested: The application holds no declaration
         of modelo %{source_modelo} for %{source_filing_year}, period %{source_period},
         so the figure %{value} that this declaration (modelo %{target_modelo} for
-        %{target_filing_year}, period %{target_period}) takes from it is the one you
-        stated. Keep that earlier declaration as your evidence.
+        %{target_filing_year}, period %{target_period}) takes from it for box [%{stated_binding}]
+        is the one you stated. Keep that earlier declaration as your evidence.
       cross_period_dependency_unclean: This declaration uses figures from modelo %{source_modelo}
         for %{source_filing_year}, period %{source_period}, and that declaration still
         has open issues. Resolve them there first.
@@ -4504,8 +4506,8 @@ application:
           filed: Recorded as filed
           needs_review: Needs review
           ready: Ready
-        ledger_summary: '%{entries} entries; %{requiring_review} need review; %{unclassified}
-          unclassified; %{missing_evidence} missing supporting documents'
+        ledger_readiness: '%{entries} entries; %{to_fix} need fixing; %{to_classify}
+          to classify; %{documents_to_review} documents to review'
         reason:
           blocked_dependency: A declaration dependency is blocked
           blocked_evidence: A blocker needs a supporting document
@@ -4528,6 +4530,8 @@ application:
             data has been read for the first time
           home_taxpayer_profile_incomplete: Unavailable - the profile is missing required
             answers; complete them in your profile
+          ledger_readiness_unmeasured: Your records could not be checked for movements
+            that need fixing.
           ledger_snapshot_projector_unavailable: Unavailable - shown once all your
             records have been checked
   prorrata_register:

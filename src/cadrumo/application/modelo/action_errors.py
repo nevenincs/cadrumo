@@ -38,6 +38,7 @@ from ...core.errors.hierarchy import CadrumoError, RecordedRegisteredError
 from ...core.errors.not_found import CoreNotFoundError
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.modelos.errors import ModeloError
+from ...domain.modelos.filing_record import FilingDeclarationKind
 from ..operations.next_step import OperationNextStepErrorMixin, OperationNextStepWording
 from ..operator_actions.models import PreconditionVerdict
 from ..workflow.abort import WorkflowAbortReason
@@ -230,6 +231,21 @@ class VerificationOutcomeIncompleteError(ModeloError):
 
 class AmendmentEvidenceMissingError(ModeloPreconditionErrorMixin, ModeloError):
     """Raised when the modelo-amend path lacks imported official evidence."""
+
+
+_AMENDMENT_EVIDENCE_MISSING_LOCALE_KEYS: Final[Mapping[FilingDeclarationKind, str]] = MappingProxyType(
+    {
+        FilingDeclarationKind.COMPLEMENTARIA: "errors.refused.refused_modelo_amendment_evidence_missing_complementaria",
+        FilingDeclarationKind.SUSTITUTIVA: "errors.refused.refused_modelo_amendment_evidence_missing_sustitutiva",
+        FilingDeclarationKind.RECTIFICATIVA: "errors.refused.refused_modelo_amendment_evidence_missing_rectificativa",
+    }
+)
+_AMENDMENT_EVIDENCE_MISSING_LOCALE_KEY: Final = "errors.refused.refused_modelo_amendment_evidence_missing"
+
+
+def amendment_evidence_missing_message_key(kind: FilingDeclarationKind) -> str:
+    """The refusal sentence for a correction of ``kind`` that lacks official evidence, naming that kind."""
+    return _AMENDMENT_EVIDENCE_MISSING_LOCALE_KEYS.get(kind, _AMENDMENT_EVIDENCE_MISSING_LOCALE_KEY)
 
 
 def amendment_evidence_missing_precondition(
@@ -537,10 +553,11 @@ class ModeloProfileReadinessError(OperationNextStepErrorMixin, ModeloPreconditio
     ``profile_precondition_verdict`` instead: the gate that raises it does not
     know which leaf called it, so it cannot honestly name a leaf scenario.
 
-    ``next_step`` is the one operation the refusal offers for putting it right -
+    ``next_step`` is the first operation the refusal offers for putting it right -
     filling in the first profile detail it names, or declaring the setup
     complete - chosen where the refusal is raised, because that is the only
-    place that knows which of the two stopped the work.
+    place that knows which of the two stopped the work. ``further_steps`` fill
+    in each other detail it names.
     """
 
     def __init__(
@@ -552,6 +569,7 @@ class ModeloProfileReadinessError(OperationNextStepErrorMixin, ModeloPreconditio
         precondition_failure: ModeloPreconditionFailure | None = None,
         profile_precondition_verdict: PreconditionVerdict | None = None,
         next_step: OperationNextStepWording | None = None,
+        further_steps: tuple[OperationNextStepWording, ...] = (),
     ) -> None:
         """Initialize the refusal with at most one leaf-scoped or profile-scoped decision."""
         if precondition_failure is not None and profile_precondition_verdict is not None:
@@ -562,6 +580,7 @@ class ModeloProfileReadinessError(OperationNextStepErrorMixin, ModeloPreconditio
             translated_message=translated_message,
             precondition_failure=precondition_failure,
             next_step=next_step,
+            further_steps=further_steps,
         )
         self._profile_precondition_verdict = profile_precondition_verdict
 
@@ -1044,6 +1063,7 @@ __all__ = [
     "WorkUnitMutationRefusedError",
     "WorkUnitNotFoundError",
     "WorkUnitRevisionDivergenceError",
+    "amendment_evidence_missing_message_key",
     "amendment_evidence_missing_precondition",
     "export_period_unmappable_error",
     "instalment_election_refusal",

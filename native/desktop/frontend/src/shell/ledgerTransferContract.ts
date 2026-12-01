@@ -151,6 +151,41 @@ export type LedgerImportFileRefusal = {
     | "statement_account_missing";
   precondition_verdict: PreconditionVerdictSnapshot | null;
   next_step: OperationNextStepV1 | null;
+  columns_unrecognised: boolean;
+};
+
+/**
+ * The rows a dry run parsed from one planned file, by its position in the
+ * plan.
+ *
+ * These are the values the same import writes, so a misread column shows
+ * before anything is saved.
+ */
+export type LedgerImportPreviewFile = {
+  file_index: number;
+  rows: LedgerImportPreviewRow[];
+};
+
+export type LedgerImportPreviewOutcome =
+  "new" | "already_in_ledger" | "likely_duplicate";
+
+/**
+ * One parsed statement row as a dry run read it, before anything is written.
+ *
+ * The fields are the parsed values the import would store: dates and the
+ * amount as canonical text, the amount a magnitude whose flow is `direction`.
+ * `counterparty` is the one the source's own column states; none is read out
+ * of the concept.
+ */
+export type LedgerImportPreviewRow = {
+  booked_date: string;
+  value_date: string | null;
+  amount: string;
+  currency: string;
+  direction: TransactionDirection;
+  description: string;
+  counterparty: string | null;
+  outcome: LedgerImportPreviewOutcome;
 };
 
 /**
@@ -200,6 +235,7 @@ export type LedgerImportResultProjection = {
   source_digests: LedgerImportSourceDigest[];
   statement_accounts: LedgerImportStatementAccount[];
   registered_own_account_id: string | null;
+  preview_files: LedgerImportPreviewFile[];
 };
 
 /**
@@ -254,6 +290,16 @@ export type LedgerImportValidationProjection = {
  */
 export type LedgerProviderID =
   "auto" | "csv" | "ofx" | "qfx" | "xlsx" | "xls" | "pdf";
+
+/**
+ * Supported transaction directions.
+ *
+ * Attributes: INCOMING: Money credited to the autónomo's account. OUTGOING:
+ * Money debited from the autónomo's account. INTERNAL_TRANSFER: Movement
+ * between two of the autónomo's own accounts; never tax-relevant on its own.
+ */
+export type TransactionDirection =
+  "INCOMING" | "OUTGOING" | "INTERNAL_TRANSFER";
 
 /** Each ledger definition's registered request and result, as the runtime's
  * contract names them; a request names the profile the host fills. */

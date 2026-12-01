@@ -385,8 +385,10 @@ test("a calendar brought back keeps a place the reader scrolled away from their 
   // An October window is chosen; the reader then goes to the end of the
   // months, and to the start of the list.
   const chosen = page
-    .locator(`.calendar-bar[data-entry="303:${fixtureYear}-3T"]`)
-    .first();
+    // The part that says the deadline, where it closes, is what is pressed.
+    .locator(
+      `.calendar-bar[data-entry="303:${fixtureYear}-3T"]:not([tabindex="-1"])`,
+    );
   await chosen.click();
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   // Scrolled as far as asked, or to the end, and reported to the page.
@@ -436,8 +438,10 @@ test("a list brought back in a pane is where it was left, though something is ch
     name: label("desktop.calendar.title"),
   });
   const chosen = page
-    .locator(`.calendar-bar[data-entry="303:${fixtureYear}-3T"]`)
-    .first();
+    // The part that says the deadline, where it closes, is what is pressed.
+    .locator(
+      `.calendar-bar[data-entry="303:${fixtureYear}-3T"]:not([tabindex="-1"])`,
+    );
   await chosen.click();
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   const list = page.getByRole("radio", {

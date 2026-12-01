@@ -654,16 +654,21 @@ def export_identity_missing_paths(
     asks too, so a check cannot pass what the export then refuses. The tax id
     is always owed. The name is owed as the entity states it: a natural person
     by surnames and name, either of which composes the "Apellidos y nombre"
-    the designs print, and any other entity by its registered name.
+    the designs print, and any other entity by its registered name. While the
+    entity type is unstated nothing says which name is owed, so the type is
+    asked first, and the name it selects after.
     """
     missing: list[str] = []
     if not str(facts.get(IDENTITY_TAX_ID_PATH) or "").strip():
         missing.append(IDENTITY_TAX_ID_PATH)
     if _taxpayer_identity_from_profile_facts(facts, schema=schema).full_name is None:
-        natural_person = str(facts.get(_ENTITY_TYPE_KEY) or "").strip().casefold() == (
-            entity_type_natural_person_token().value
-        )
-        missing.extend((IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH) if natural_person else (IDENTITY_LEGAL_NAME_PATH,))
+        entity_type = str(facts.get(_ENTITY_TYPE_KEY) or "").strip().casefold()
+        if not entity_type:
+            missing.append(_ENTITY_TYPE_KEY)
+        elif entity_type == entity_type_natural_person_token().value:
+            missing.extend((IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH))
+        else:
+            missing.append(IDENTITY_LEGAL_NAME_PATH)
     return tuple(missing)
 
 

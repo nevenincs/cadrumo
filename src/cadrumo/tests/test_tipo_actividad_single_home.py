@@ -38,6 +38,8 @@ _EXPECTED_ANNOTATIONS: Final[frozenset[tuple[str, str, str]]] = frozenset(
         ),
         ("application/actividad_asset/operation_dtos.py", "_ActivityAssetRevisionFields", "declared_activity"),
         ("application/actividad_asset/operations.py", "ActivityAssetRegisterAuthority", "agrarian_activities"),
+        # Reads the activities the profile declares, the owner this census points to; it persists nothing.
+        ("application/actividad_asset/operations.py", "ActivityAssetRegisterAuthority", "declared_activities"),
     }
 )
 

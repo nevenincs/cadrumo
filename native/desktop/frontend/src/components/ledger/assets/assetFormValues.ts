@@ -46,6 +46,13 @@ export type FieldChoice = {
   word?: string;
 };
 
+/** The part of a form a field is drawn in. A part's fields are laid out on
+ * their own, so a field that a later answer adds moves nothing in an earlier
+ * part; `method_optional` holds the facts a method takes only where the
+ * taxpayer claims them, drawn on request. */
+export type FieldSection =
+  "element" | "acquisition" | "cost" | "opening" | "method" | "method_optional";
+
 export type FormField = {
   key: string;
   label_key: string;
@@ -58,6 +65,8 @@ export type FormField = {
   hint_key?: string | null;
   /** The text the field offers as it is typed in, where the form holds any. */
   offers?: SuggestionProps;
+  /** The part of the form it is drawn in; none for a form of one part. */
+  section?: FieldSection;
 };
 
 /** The text typed into each field of a form, by field key. */

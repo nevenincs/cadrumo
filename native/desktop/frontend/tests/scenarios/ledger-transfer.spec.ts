@@ -557,6 +557,27 @@ test("registering a statement's account is previewed as the rows it binds, the r
   );
 });
 
+test("the preview lists every row it read, with the sentido, the amount and what the import does with it", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  const dialog = await previewStatements(target);
+  const rows = fileRow(dialog, STUDIO).getByRole("table", {
+    name: label("desktop.ledger.import.preview_rows"),
+  });
+  // A header and one line for each of the 14 rows the counts name.
+  await expect(rows.getByRole("row")).toHaveCount(15);
+  await expect(
+    rows.getByRole("columnheader", {
+      name: label("desktop.ledger.column.direction"),
+    }),
+  ).toBeVisible();
+  await expect(rows).toContainText(
+    label("desktop.ledger.import.row_outcome.new"),
+  );
+  await noPathShown(target);
+});
+
 test("a statement with no account to register keeps the explicit choice, and a failed preview says why", async ({
   page: target,
 }) => {
@@ -567,8 +588,12 @@ test("a statement with no account to register keeps the explicit choice, and a f
     [STUDIO, BROKEN],
   );
   await button(dialog, "desktop.ledger.import.preview").click();
+  // The choice and its reason are two facts with the separator between
+  // them, never glued into one word.
   await expect(fileRow(dialog, STUDIO)).toContainText(
-    label("desktop.ledger.import.account_no_accounts"),
+    label("desktop.ledger.import.no_account") +
+      label("desktop.compose.facts", { head: "", tail: "" }) +
+      label("desktop.ledger.import.account_no_accounts"),
   );
   await expect(fileRow(dialog, STUDIO).getByRole("combobox")).toHaveCount(0);
   // The failed preview names a reason after its lead, never a bare lead.
@@ -687,10 +712,11 @@ test("likely duplicates are imported and compared with the movement already in t
   await expect(compare).toBeHidden();
   await expect(dialog).toBeVisible();
 
-  // The imported movements are shown over their own days.
+  // The imported movements are shown in the period that holds their days,
+  // at the cadence the page showed: its quarter, not their month.
   await button(dialog, "desktop.ledger.import.show_imported").click();
   await expect(dialog).toBeHidden();
-  await expect(head(target).locator(".ledger-period")).toHaveText(/2026 · Oct/);
+  await expect(head(target).locator(".ledger-period")).toHaveText(/2026 · 4T/);
   await expect(target.locator(".ledger-shown-import")).toBeVisible();
   await noPathShown(target);
 });

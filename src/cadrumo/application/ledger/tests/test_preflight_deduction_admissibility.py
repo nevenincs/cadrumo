@@ -130,13 +130,10 @@ def test_readiness_reports_an_investment_deduction_without_its_asset_identity(
     assert report.issues[0].transaction_id == investment.transaction_id
 
 
-def test_readiness_stays_silent_for_a_row_carrying_no_deduction_facts(*, operation: PinnedAuthorityOperation) -> None:
-    """An absent classification is the ledger write's business, not this screen's.
-
-    The row cannot be inadmissible on this axis at all, and reporting an absence
-    here would block every 303 period whose purchases are not yet invoice-linked
-    -- a state the aggregation already reports as its own distinct exclusion.
-    """
+def test_readiness_stays_silent_for_a_row_holding_its_invoice_without_deduction_facts(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    """With the invoice held, an absent classification is the ledger write's business, not this screen's."""
     unclassified = preflight_transaction(
         "unclassified-purchase",
         direction=TransactionDirection.OUTGOING,
@@ -144,6 +141,38 @@ def test_readiness_stays_silent_for_a_row_carrying_no_deduction_facts(*, operati
     )
 
     assert _reasons(unclassified, operation=operation) == []
+
+
+def test_readiness_names_the_missing_invoice_of_an_expense_whose_cuota_calculation_withholds(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    """No invoice and no deduction facts: the calculation leaves the cuota out, so the row is not done.
+
+    LIVA art. 97.Uno lets only the holder of the factura deduct, and the ledger
+    mints the deduction provenance only from purchase-invoice evidence, so the
+    invoice is what readiness names.
+    """
+    invoiceless = preflight_transaction(
+        "invoiceless-purchase",
+        direction=TransactionDirection.OUTGOING,
+        iva_category=IvaCategory("domestic_general"),
+        purchase_invoice_evidence_id=None,
+    )
+
+    assert _reasons(invoiceless, operation=operation) == [LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE]
+
+
+def test_money_in_without_an_invoice_names_no_missing_deduction_invoice(*, operation: PinnedAuthorityOperation) -> None:
+    """A sale bears repercutido IVA, not a deduction, so no deduction invoice is asked of it."""
+    sale = preflight_transaction(
+        "sale-without-invoice",
+        direction=TransactionDirection.INCOMING,
+        iva_category=IvaCategory("domestic_general"),
+        category_id=None,
+        purchase_invoice_evidence_id=None,
+    )
+
+    assert LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE not in _reasons(sale, operation=operation)
 
 
 def test_readiness_does_not_report_a_row_an_earlier_gate_already_excludes(

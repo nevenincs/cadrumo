@@ -1181,9 +1181,12 @@ def build_overview_calendar(
         evaluated_on=today,
         operation=operation,
     )
+    # Only a registry window the profile positively owes surfaces a modelo. A
+    # declaration the filer started by hand answers nothing for the other
+    # periods, so its modelo is still reconciled on the profile's own answers.
     coverage = build_obligation_coverage(
         profile,
-        coverage_surface_modelos | {entry.modelo for entry in entries_tuple},
+        coverage_surface_modelos,
         today=today,
         operation=operation,
         undetermined_modelos={str(item.modelo) for item in owed_undetermined},

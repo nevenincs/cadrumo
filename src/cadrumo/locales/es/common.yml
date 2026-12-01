@@ -98,6 +98,9 @@ aggregation:
       missing_counterparty_identification_state: Una operación intracomunitaria requiere
         el Estado miembro en el que la contraparte está identificada a efectos del
         IVA.
+      missing_deduction_invoice: Este gasto no tiene ninguna factura adjunta ni vinculada,
+        así que su cuota de IVA queda fuera del IVA deducible. Adjunta o vincula su
+        factura para deducirla.
       recargo_departs_from_published_rate: El recargo de equivalencia %{declared}
         repercutido sobre la base %{base} al tipo de IVA del %{rate} no coincide con
         el %{recargo_rate} que la ley asocia a ese tipo el %{date} (%{provision}),
@@ -1178,8 +1181,8 @@ desktop:
       none: Elige al menos uno de cada.
       unavailable: No se pudo cargar qué puedes elegir, así que se actualiza todo.
       years: Años de las declaraciones presentadas
-    confirm: Cadrumo iniciará sesión en la AEAT con tu acceso configurado y leerá
-      estos datos. No se presenta ni se cambia nada en la AEAT.
+    confirm: Cadrumo comprobará tu acceso a la AEAT, iniciará sesión y leerá estos
+      datos. No se presenta ni se cambia nada en la AEAT.
     count:
       borrador_refused: '{count} no se pueden usar'
       expediente_declarations: '{count} en el registro'
@@ -1694,6 +1697,7 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
+    aeat_sync: Sincronizar con la AEAT
     close: Cerrar declaraciones
     loading: Leyendo tus declaraciones…
     maximize: Maximizar declaraciones
@@ -1886,6 +1890,7 @@ desktop:
         stash: Apartar
         suggestion: Aprobación del modelo
         unlink: Quitar vínculo con la factura
+      actions_heading: Acciones que se guardan una a una
       approvals: Aprobaciones del modelo
       approve: aprobado por ti
       back: Atrás
@@ -2128,6 +2133,8 @@ desktop:
         construction_cost: Coste de la construcción
         declared_acquisition_date: Fecha de compra
         declared_activity: Actividad
+        declared_activity_none: Tu perfil aún no declara ninguna actividad económica.
+          Añádela en tu perfil y vuelve.
         description: Descripción
         digit_order: Orden de los dígitos
         digit_period: Periodo de la suma de dígitos (años)
@@ -2158,7 +2165,7 @@ desktop:
         opening_method: Método aplicado antes
         opening_status: Amortización anterior a la entrada
         opening_status_hint: Elige conocida para escribir lo ya deducido. Para un
-          elemento nuevo escribe 0 y deja vacíos el método y el año.
+          elemento nuevo escribe 0.
         opening_through: Cubierta hasta el ejercicio
         other: Otro dato
         ownership_mode: Cómo es la titularidad
@@ -2201,6 +2208,14 @@ desktop:
         unavailable: El traspaso a la declaración no está disponible.
       forecast: Dotación {amount} · {days} días · del {from} al {until}
       forecast_note: La previsión no guarda nada hasta que registres la dotación.
+      form:
+        section:
+          acquisition: Cómo lo adquiriste
+          cost: Su coste
+          element: El elemento
+          method: Método de amortización
+          method_optional: Datos opcionales del método, solo si te aplican
+          opening: Amortización anterior
       free: Amortización libre solicitada
       free_hint: Solo para un método de amortización libre
       from: Desde
@@ -2796,6 +2811,8 @@ desktop:
       in_review: En revisión
       iva_by_rate: IVA por tipo
       keep: Conservarlo
+      known_party_name_use: Usa «{name}» como nombre
+      known_party_names: 'Tu catálogo ya tiene este NIF como:'
       left_out: 'Omitidos por no ser documentos: {count}'
       link_offer: ¿Vincularla a su movimiento?
       link_offer_note: '{description} · {date} · {amount} la liquida.'
@@ -3262,8 +3279,9 @@ desktop:
           se leen las carpetas de dentro
       account: Cuenta
       account_add: Añadir una cuenta propia
-      account_add_note: Cierra la importación y abre Registros › Cuentas propias.
-        Cuando hayas añadido la cuenta, vuelve a importar el archivo.
+      account_add_note: 'Es opcional: sin cuenta, los movimientos se importan igual.
+        Con una cuenta propia, cada movimiento queda unido a su cuenta y puedes filtrar
+        el libro por ella; también puedes asignarla más tarde en la columna Cuenta.'
       account_choose: Elige la cuenta…
       account_detected: detectada en el archivo
       account_later: La vista previa muestra a qué cuenta pertenece cada archivo.
@@ -3399,6 +3417,8 @@ desktop:
       preview: Vista previa
       preview_again: Volver a previsualizar
       preview_failed: No se ha podido previsualizar.
+      preview_outcome: Al importar
+      preview_rows: Filas leídas del archivo
       provider:
         auto: Detectar del archivo
         csv: CSV
@@ -3412,6 +3432,13 @@ desktop:
       reading_start: Leyendo…
       reason: Motivo
       refusal:
+        columns_unrecognised: 'No se ha leído: los lectores integrados no lo reconocen
+          como extracto bancario. Un extracto necesita columnas de fecha, importe
+          y concepto. Si quieres, la IA local puede leerlo cuando esté lista.'
+        columns_unrecognised_here: 'No se ha leído: los lectores integrados no lo
+          reconocen como extracto bancario. Un extracto necesita columnas de fecha,
+          importe y concepto. El modelo que elegiste para leerlo no está disponible
+          ahora mismo; revísalo en el selector de modelos del agente.'
         empty_directory: La carpeta no contiene ningún extracto.
         file_limit: Más de 128 archivos a la vez.
         format_not_installed: 'No se ha leído: esta instalación no puede leer este
@@ -3459,6 +3486,10 @@ desktop:
         operator: Elegida por ti
         unmapped: Sin asignar
       row: Fila
+      row_outcome:
+        already_in_ledger: Ya en el libro
+        likely_duplicate: Posible duplicado
+        new: Nueva
       show_documents: Revisar en Documentos
       show_failed: No se han podido leer los movimientos importados. Vuelve a intentarlo.
       show_imported: Ver movimientos importados
@@ -4509,6 +4540,7 @@ desktop:
       missing_category: Categoría
       missing_counterparty_establishment_on_export: Establecimiento
       missing_counterparty_identification_state: Estado IVA
+      missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Cifras EUR
       missing_home_office_afectacion: Afectación
       missing_iva_amount: Cuota IVA
@@ -4550,6 +4582,7 @@ desktop:
         contraparte en una exportación
       missing_counterparty_identification_state: Falta la identificación a efectos
         de IVA de la contraparte
+      missing_deduction_invoice: Sin factura, su IVA no se deduce
       missing_eur_tax_substrate: Faltan las cifras en euros
       missing_home_office_afectacion: Falta la afectación de la vivienda
       missing_iva_amount: Falta la cuota de IVA
@@ -5355,11 +5388,17 @@ desktop:
       switch_profile: cambiar otro usuario cuenta elegir perfil
     kind_casilla: Casilla
     kind_cli: Comando
+    kind_document: Documento
+    kind_invoice: Factura
+    kind_movement: Movimiento
     kind_term: Término
     label: Buscar
-    no_results: Ninguna página coincide con «{query}».
+    ledger_failed: No se pudieron buscar tus movimientos, facturas y documentos ({code}).
+      Se muestran los demás resultados. Escribe de nuevo para reintentar.
+    no_results: Nada coincide con «{query}».
     open_link: Abrir {view}
-    placeholder: Busca en la documentación o ejecuta una acción
+    placeholder: Busca tus movimientos, facturas y documentos, la documentación o
+      una acción
     searching: Buscando…
     show_view: Mostrar {view}
     type_to_search: Escribe para buscar.
@@ -7000,6 +7039,12 @@ ledger:
         listed_use: Uso profesional de la lista (si lo hay)
         private_use: Uso privado
         recorded_in_activity_books: Anotado en los libros de la actividad
+    filing_route:
+      planned: 'Modelo 130: cuenta la dotación prevista desde el 1 de enero hasta
+        el final de cada trimestre, aunque no la registres. Modelo 100: solo cuenta
+        la dotación registrada.'
+      recorded: 'Con este método la dotación la eliges tú: el Modelo 130 y el Modelo
+        100 solo cuentan la que registres.'
     flag:
       'false': 'No'
       'true': Sí
@@ -10566,6 +10611,7 @@ tui:
         declaration: Declaración
         filing: Presentación
         history: Historial de presentaciones
+        invoice: Factura
         ledger_entry: Apunte
         ledger_evidence: Justificante
         modelo: Modelo
@@ -10576,6 +10622,7 @@ tui:
         declaration: Declaraciones
         filing: Presentaciones
         history: Historial de presentaciones
+        invoice: Facturas
         ledger_entry: Registros
         ledger_evidence: Justificantes
         modelo: Catálogo de modelos
@@ -10593,6 +10640,7 @@ tui:
         filing_submitted: Presentación observada
         history_not_observed: No observada
         history_observed: Observada
+        invoice_recorded: Registrada
         ledger_entry_classified: Clasificado
         ledger_entry_needs_review: Requiere revisión
         ledger_entry_ready: Listo
@@ -10819,8 +10867,8 @@ workspace:
       advice:
         applicability_undetermined: Tu perfil no permite determinar si debes presentar
           este modelo. Comprueba tus obligaciones.
-        applicable_window_missing: Puede afectarte, pero Cadrumo no dispone de un
-          plazo de presentación. Consulta el calendario oficial.
+        applicable_window_missing: Te corresponde presentarla, pero Cadrumo aún no
+          dispone de su plazo de presentación. Consulta el calendario oficial.
         registry_unmodeled: Cadrumo todavía no admite esta obligación. Compruébala
           y, si corresponde, preséntala por otra vía.
       aeat_needs_check:
@@ -10841,6 +10889,10 @@ workspace:
         period: Periodo
         result: Resultado
         state: Estado
+      count:
+        due: '{count} en plazo'
+        overdue: '{count} fuera de plazo'
+        undetermined: '{count} por comprobar'
       empty: Aún no tienes declaraciones.
       filter:
         all: Todas
@@ -10870,6 +10922,11 @@ workspace:
         create: Crear y abrir
         create_declaration: Crear la declaración
         creating: Creando la declaración…
+        deadline_missing:
+          calendar_unread: 'No se muestra el plazo: no se ha podido leer el calendario
+            de tu perfil.'
+          not_listed: Sin plazo en tu calendario, que solo lista los plazos del {from_date}
+            al {to_date}.
         exists: Esta declaración ya existe. ¿Abrirla?
         expected: Previstos para ti
         failed: No se ha podido crear la declaración.
@@ -10921,6 +10978,7 @@ workspace:
         blocked: Algo impide presentarla
         calculated: Calculada, sin comprobar
         checked: Comprobada
+        deadline_unknown: Te corresponde, plazo aún no disponible
         draft: En preparación
         local_draft: Borrador local
         not_started: Sin empezar
@@ -10930,6 +10988,7 @@ workspace:
       unreadable:
         help: Cadrumo no ha podido leer esta declaración. El resto de la lista no
           se ve afectado.
+      waiting_for: 'Para saber si debes presentarlo, responde en tu perfil: {fields}.'
     notice:
       activity_start_unanswered: Tu perfil no indica la fecha de alta de tu actividad,
         así que se muestran también los periodos anteriores a ella. Indícala en tu
@@ -11103,6 +11162,13 @@ workspace:
         inputs: Datos sin valor
     correction:
       confirm: Preparar la corrección
+      evidence_missing:
+        confirmed_declaration_missing: 'Todavía no se puede preparar una corrección:
+          hace falta el justificante de la AEAT de la declaración que presentaste.
+          Añádelo primero y después prepara la corrección.'
+        filing_instance_evidence_missing: Esta declaración se guardó sin los datos
+          de presentación del modelo que su corrección necesita, así que no se puede
+          preparar una corrección a partir de ella.
       kind: Que se presente como complementaria o como rectificativa depende del modelo
         y del sentido en que cambia el importe. Cadrumo lo determina y te lo indica
         antes de exportar.

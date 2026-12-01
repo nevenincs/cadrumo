@@ -66,7 +66,7 @@ from .frontend_requests import (
     OperationResultProjectionRequestV1,
     OperationResultProjectionSuccessV1,
 )
-from .next_step import OperationNextStepV1, error_next_step
+from .next_step import OperationNextStepV1, error_further_steps, error_next_step
 from .registry import OperationPublicDefinitionContractV1, OperationRegistry
 from .schema_identity import OperationSchemaIdentityV1
 
@@ -92,6 +92,8 @@ MAX_OPERATION_ERROR_VERDICT_LENGTH: Final[int] = 32_768
 
 #: Longest served sentence; a longer one gives way to its code's own sentence.
 MAX_OPERATION_ERROR_WORDS_LENGTH: Final[int] = 2_048
+#: How many steps a refusal serves after its first, one for each further thing it names.
+MAX_OPERATION_ERROR_FURTHER_STEPS: Final[int] = 32
 
 #: The sentence served when neither the error's key nor its code's key can be worded from the detail.
 UNWORDED_REGISTERED_ERROR_LOCALE_KEY: Final[str] = "application.operations.error_detail.unworded"
@@ -169,6 +171,9 @@ class OperationErrorDetailV1(BaseModel):
     #: The registered operation the refusal names for putting it right, as a closed kind with the declaration
     #: it concerns and the words that offer it, in ``refusal_words_language``. ``None`` when the refusal names none.
     next_step: OperationNextStepV1 | None = None
+    #: The steps the refusal serves after ``next_step``, one for each further thing it names, such as
+    #: every other profile detail it lacks, worded like it. Empty when it serves one step or none.
+    further_steps: Annotated[tuple[OperationNextStepV1, ...], Field(max_length=MAX_OPERATION_ERROR_FURTHER_STEPS)] = ()
 
     @model_validator(mode="after")
     def _closed_shape(self) -> Self:
@@ -185,6 +190,7 @@ class OperationErrorDetailV1(BaseModel):
             or self.message_key is not None
             or self.precondition_verdict_json is not None
             or self.next_step is not None
+            or self.further_steps
         ):
             raise ValueError("a record validation detail carries only its fault context")
         self.precondition_verdict()
@@ -196,6 +202,8 @@ class OperationErrorDetailV1(BaseModel):
             raise ValueError("served words name the language they are in")
         if self.next_step is not None and self.refusal_words_language is None:
             raise ValueError("a served step is worded in the language of the refusal's own words")
+        if self.further_steps and self.next_step is None:
+            raise ValueError("further steps follow a first step")
 
     def context_mapping(self) -> dict[str, str]:
         """Return the scrubbed context as the envelope's string mapping."""
@@ -339,6 +347,7 @@ def build_operation_error_detail(error: BaseException) -> OperationErrorDetailV1
             refusal_words=words,
             refusal_words_language=language,
             next_step=error_next_step(error, language),
+            further_steps=error_further_steps(error, language)[:MAX_OPERATION_ERROR_FURTHER_STEPS],
         )
     if isinstance(error, ValidationError):
         entries, omitted = _bounded_context(scrub_error_context(internal_record_fault_context(error)))
@@ -531,6 +540,7 @@ async def resolve_operation_error_detail(
 __all__ = [
     "MAX_OPERATION_ERROR_CONTEXT_ENTRIES",
     "MAX_OPERATION_ERROR_CONTEXT_VALUE_LENGTH",
+    "MAX_OPERATION_ERROR_FURTHER_STEPS",
     "MAX_OPERATION_ERROR_VERDICT_LENGTH",
     "MAX_OPERATION_ERROR_WORDS_LENGTH",
     "OPERATION_ERROR_DETAIL_SCHEMA_ID",

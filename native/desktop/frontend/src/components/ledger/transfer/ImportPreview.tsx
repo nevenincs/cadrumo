@@ -9,12 +9,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
-import { facts } from "../../../shell/compose";
+import { DataTable, type TableColumn } from "@/components/ui/data-table";
+import { facts, factsGap } from "../../../shell/compose";
 import type { PickedFile } from "../../../shell/ledger";
-import type { LedgerImportResultProjection } from "../../../shell/ledgerTransferContract";
+import type {
+  LedgerImportPreviewRow,
+  LedgerImportResultProjection,
+} from "../../../shell/ledgerTransferContract";
 import type { InvoiceKind } from "../../../shell/ledgerInvoiceContract";
 import type { Translate } from "../../../shell/strings";
-import { formatSize } from "../../../shared/numbers";
+import { formatDay } from "../../../shared/dateFormats";
+import { formatAmount, formatSize } from "../../../shared/numbers";
 import { ReaderRemedy } from "./ReaderRemedy";
 import { FileRow } from "./ImportFileRow";
 import {
@@ -85,10 +90,93 @@ function DuplicatesChip({
   );
 }
 
+/** The rows a dry run read from one file, as the import would write them:
+ * a misread date, amount or sentido shows here before anything is saved.
+ * The values are the backend's; this only lays them out. */
+function PreviewRows({
+  t,
+  locale,
+  rows,
+}: {
+  t: Translate;
+  locale: string;
+  rows: readonly LedgerImportPreviewRow[];
+}) {
+  const columns: TableColumn<LedgerImportPreviewRow>[] = [
+    {
+      id: "date",
+      header: t("desktop.ledger.column.date"),
+      width: 7,
+      cell: (row) => (
+        <span className="tabular-nums">
+          {formatDay(locale, row.booked_date)}
+        </span>
+      ),
+    },
+    {
+      id: "description",
+      header: t("desktop.ledger.column.description"),
+      cell: (row) => (
+        <span className="[overflow-wrap:anywhere]">
+          {row.counterparty
+            ? facts(t, [row.description, row.counterparty])
+            : row.description}
+        </span>
+      ),
+    },
+    {
+      id: "direction",
+      header: t("desktop.ledger.column.direction"),
+      width: 6,
+      cell: (row) =>
+        t(`desktop.ledger.import.direction.${row.direction.toLowerCase()}`),
+    },
+    {
+      id: "amount",
+      header: t("desktop.ledger.column.amount"),
+      width: 7,
+      align: "end",
+      cell: (row) => (
+        <span className="tabular-nums">
+          {formatAmount(locale, row.amount, { currency: row.currency })}
+        </span>
+      ),
+    },
+    {
+      id: "outcome",
+      header: t("desktop.ledger.import.preview_outcome"),
+      width: 8,
+      cell: (row) => (
+        <span
+          className={
+            row.outcome === "new" ? undefined : "text-muted-foreground"
+          }
+        >
+          {t(`desktop.ledger.import.row_outcome.${row.outcome}`)}
+        </span>
+      ),
+    },
+  ];
+  return (
+    <div className="ledger-import-rows max-h-64 overflow-auto rounded-md border border-border">
+      <DataTable
+        label={t("desktop.ledger.import.preview_rows")}
+        columns={columns}
+        rows={rows.map((row, at) => ({
+          kind: "data" as const,
+          key: String(at),
+          data: row,
+        }))}
+      />
+    </div>
+  );
+}
+
 /** The bank files' preview: each file's counts and the account it imports
  * with, which the person chooses where the file does not say it. */
 export function ImportBankPreview({
   t,
+  locale,
   count,
   previews,
   progressText,
@@ -102,6 +190,7 @@ export function ImportBankPreview({
   nothingNew,
 }: {
   t: Translate;
+  locale: string;
   count(value: number): string;
   previews: BankFilePreview[];
   progressText: string | null;
@@ -275,12 +364,17 @@ export function ImportBankPreview({
                   <>
                     <span id={select} className="font-medium">
                       {t("desktop.ledger.import.no_account")}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {/* The reason is a fact of its own beside the choice,
+                          with the separator facts take, so the two never
+                          read as one word. */}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {factsGap(t)}
                         {t(`desktop.ledger.import.account_${fact.kind}`)}
                       </span>
                     </span>
-                    {/* No registered account can take these rows: the way to
-                        one is to add it, by hand, among the own accounts. */}
+                    {/* No registered account can take these rows, and none is
+                        needed: they import without one. The door adds one, by
+                        hand, among the own accounts. */}
                     <Button
                       variant="link"
                       size="xs"
@@ -333,6 +427,15 @@ export function ImportBankPreview({
                   {diagnosticText(t, diagnostic.message)}
                 </span>
               ))}
+              {!reading.has(preview.file.token) &&
+                result.preview_files.map((file) => (
+                  <PreviewRows
+                    key={file.file_index}
+                    t={t}
+                    locale={locale}
+                    rows={file.rows}
+                  />
+                ))}
             </FileRow>
           );
         })}

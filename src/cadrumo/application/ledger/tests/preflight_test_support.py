@@ -16,6 +16,9 @@ from ....domain.transactions.raw_transaction import RawProvenance, RawTransactio
 
 BUCKET_ID = "22222222-2222-4222-8222-222222222222"
 
+#: Stands for "the expense holds its purchase invoice": money out is given one unless a test says otherwise.
+HELD_INVOICE: str = "held-invoice"
+
 
 def _period(year: int, code: str) -> Period:
     return Period.from_year_and_code(year, code)
@@ -73,7 +76,18 @@ def preflight_transaction(
     booked_date: date = date(2026, 4, 5),
     currency: str = "EUR",
     lifecycle_state: TransactionLifecycleState = TransactionLifecycleState.ACTIVE,
+    purchase_invoice_evidence_id: str | None = HELD_INVOICE,
 ) -> Transaction:
+    """One ledger row; money out holds its purchase invoice unless ``purchase_invoice_evidence_id`` is ``None``.
+
+    Without it the aggregation withholds an expense's deductible cuota and readiness
+    names the missing invoice, so a row meant to be complete carries one.
+    """
+    evidence = (
+        None
+        if purchase_invoice_evidence_id is None or direction is not TransactionDirection.OUTGOING
+        else f"{purchase_invoice_evidence_id}-{provider_id}"
+    )
     return Transaction.model_validate(
         {
             "raw": raw_transaction(provider_id, booked_date=booked_date, amount=amount, currency=currency),
@@ -94,6 +108,7 @@ def preflight_transaction(
             "inmueble_ref": inmueble_ref,
             "gasto_capital_inmobiliario": gasto_capital_inmobiliario,
             "lifecycle_state": lifecycle_state,
+            "purchase_invoice_evidence_id": evidence,
             "classified_at": datetime(2026, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
         },

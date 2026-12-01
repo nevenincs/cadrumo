@@ -9,16 +9,10 @@ import pytest
 from ...core.external_constants import OutputLanguage
 from ...core.period import Period
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ...domain.deadlines.festivos import DeadlineHolidayCoverage
-from ...domain.deadlines.models import ObligationStatus
 from ..operations.error_detail import served_words_language
 from ..operations.public_mirror import project_public_mirror
-from ..overview.agenda import OverviewAgenda
 from ..overview.calendar_models import (
-    CalendarCompleteness,
     OverviewAeatSubmissionState,
-    OverviewCalendarEntry,
-    OverviewCalendarFilingEvidence,
     OverviewFilingStatus,
     OverviewLocalFilingState,
     OverviewPeriodState,
@@ -31,6 +25,7 @@ from ..overview.home import (
     HOME_REASON_EVIDENCE_MISSING,
     HOME_REASON_LEDGER_CLASSIFICATION_PENDING,
     HomeAccountSession,
+    HomeAgendaEntry,
     HomeAvailability,
     HomeDeclarationResume,
     HomeDeclarationState,
@@ -56,23 +51,16 @@ _UNIT = "a" * 64
 _LANGUAGES = tuple(OutputLanguage)
 
 
-def _entry() -> OverviewCalendarEntry:
-    return OverviewCalendarEntry(
+def _entry() -> HomeAgendaEntry:
+    return HomeAgendaEntry.worded(
         modelo="303",
-        period=_PERIOD,
-        opens_on=date(_YEAR, 10, 1),
-        closes_on=date(_YEAR, 10, 20),
-        adjusted_closes_on=date(_YEAR, 10, 20),
-        shift_reason="none",
-        holiday_coverage=DeadlineHolidayCoverage.NATIONAL_ONLY,
-        evaluated_on=date(_YEAR, 9, 3),
-        status=ObligationStatus.DUE_SOON,
-        user_state=OverviewPeriodState.DUE,
         filing_year=_YEAR,
-        filing_evidence=OverviewCalendarFilingEvidence(
-            local_filing_state=OverviewLocalFilingState.READY_TO_FILE,
-            aeat_submission_state=OverviewAeatSubmissionState.ACCEPTED,
-        ),
+        period=_PERIOD,
+        due_on=date(_YEAR, 10, 20),
+        period_state=OverviewPeriodState.DUE,
+        local_filing_state=OverviewLocalFilingState.READY_TO_FILE,
+        aeat_submission_state=OverviewAeatSubmissionState.ACCEPTED,
+        language=served_words_language(),
     )
 
 
@@ -107,16 +95,10 @@ def _projection(**updates: object) -> HomeProjectionV1:
         "declarations_state": _AVAILABLE,
         "declarations": declarations,
         "ledger_state": _AVAILABLE,
-        "ledger_readiness": HomeLedgerReadiness(entries=40, requiring_review=2, unclassified=1, missing_evidence=3),
+        "ledger_readiness": HomeLedgerReadiness(entries=40, to_fix=2, to_classify=1, documents_to_review=3),
         "agenda_state": _AVAILABLE,
         "agenda_evidence_state": _AVAILABLE,
-        "overview_agenda": OverviewAgenda(
-            as_of=date(_YEAR, 9, 3),
-            horizon_days=60,
-            generated_at=_NOW,
-            due_soon=(_entry(),),
-            completeness=CalendarCompleteness(),
-        ),
+        "agenda": (_entry(),),
         "messages_state": _AVAILABLE,
         "messages_requiring_attention": 0,
     }
@@ -219,7 +201,7 @@ def test_a_zone_that_is_not_showing_its_data_says_why_and_never_gains_rows() -> 
             actions=(),
             declarations=(),
             ledger_readiness=None,
-            overview_agenda=None,
+            agenda=(),
             messages_requiring_attention=None,
         ),
         OutputLanguage.ES,
@@ -259,4 +241,4 @@ def test_words_and_their_language_travel_together() -> None:
             availability=HomeAvailability.UNAVAILABLE, reason_code="x", reason_words="words", reason_words_language=None
         )
     with pytest.raises(ValueError, match="travel together"):
-        HomeLedgerReadiness(entries=1, requiring_review=0, unclassified=0, missing_evidence=0, summary_words="words")
+        HomeLedgerReadiness(entries=1, to_fix=0, to_classify=0, documents_to_review=0, summary_words="words")

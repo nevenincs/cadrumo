@@ -238,3 +238,55 @@ test("a fix button on a movement a declaration uses says why it cannot change, n
   );
   await expect(body(target).locator("input:focus")).toHaveCount(0);
 });
+
+test("a movement's Por corregir status opens what it misses, with the IVA worked out from a category among the fixes", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await choosePeriod(target, fixtureYear, "3T");
+  await search(target).fill(UNFIGURED);
+  const status = dataRows(target)
+    .filter({
+      has: target.locator("[data-column=description]", {
+        hasText: UNFIGURED,
+      }),
+    })
+    .first()
+    .locator(".ledger-status-door");
+  await expect(status).toHaveAttribute("data-status", "needs_fixing");
+  await status.click();
+  await expect(panel(target).locator(".ledger-inspector h2")).toContainText(
+    UNFIGURED,
+  );
+  await expect(body(target).locator(".ledger-derive")).toContainText(
+    label("desktop.ledger.inspector.derive.title"),
+  );
+});
+
+test("the review names a staged calculation beside the movement it works on", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await choosePeriod(target, fixtureYear, "3T");
+  await inspect(target, UNFIGURED);
+  await body(target)
+    .locator(".ledger-missing")
+    .getByRole("button", {
+      name: label("desktop.ledger.inspector.fix.derive_from_category"),
+    })
+    .click();
+  await tray(target).locator(".ledger-tray-review").click();
+  const review = target.locator(".ledger-review");
+  const actions = review.locator(".ledger-review-actions");
+  await expect(actions).toContainText(
+    label("desktop.ledger.apply.actions_heading"),
+  );
+  const derive = actions.locator("[data-action=iva_derive]");
+  await expect(derive).toHaveCount(1);
+  await expect(derive).toContainText(UNFIGURED);
+  await expect(derive).toContainText(
+    label("desktop.ledger.apply.action.iva_derive", {
+      category: label("desktop.ledger.iva_category.domestic_general"),
+    }),
+  );
+});

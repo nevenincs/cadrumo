@@ -88,6 +88,7 @@ from .auth.operator_probe_ports import OperatorProbePorts
 from .auth.operator_scope_ports import OperatorScopePorts
 from .auth_credentials import ActiveCertificateCredentials
 from .ledger.preflight import (
+    CALCULATION_NON_HOLDING_PREFLIGHT_REASONS,
     LedgerPreflightIssue,
     LedgerPreflightReport,
     preflight_ledger_tax_readiness,
@@ -410,7 +411,8 @@ def _build_modelo_ledger_stage(
     )
     return _ModeloReadinessLedgerStage(
         required=True,
-        ready=report.ready,
+        # A row left to fix that does not hold the calculation is listed, not refused on.
+        ready=all(issue.reason in CALCULATION_NON_HOLDING_PREFLIGHT_REASONS for issue in report.issues),
         period=report.period,
         checked_transaction_count=report.checked_transaction_count,
         issues=tuple(report.issues),

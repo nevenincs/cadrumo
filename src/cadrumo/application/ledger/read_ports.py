@@ -17,7 +17,8 @@ class LedgerReadPorts:
     """Read composition without calculation or evidence hydration.
 
     The invoice catalogue is read only to say which listed movements pay an
-    invoice that states a retención.
+    invoice that states a retención, and which kind of invoice a movement is
+    linked to.
     """
 
     operation: PinnedAuthorityOperation

@@ -1,21 +1,28 @@
+import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { Spinner } from "@/components/ui/spinner";
+import type { LedgerPort } from "../../../shell/ledger";
 import type { LedgerEvidenceRecordProjection } from "../../../shell/ledgerDocumentContract";
 import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
 import type { InvoiceDuplicateView } from "../../../shell/ledgerInvoiceDuplicate";
 import type { StageEvent, StagedAction } from "../../../shell/ledgerStage";
 import { useStrings } from "../../../shell/strings";
 import { seriesAndNumber } from "../invoices/invoiceModel";
+import { write } from "../invoices/invoiceWrites";
+import { landingSettle, useWritePause, WriteHold } from "../WritePause";
 import { invoiceLine } from "../matching/matchingWords";
 import type { DocumentReference } from "./documentsModel";
 
 /**
  * The catalogue invoice the reading would repeat, or a duplicate check that
  * failed: the document can be attached to the invoice's movement instead,
- * or confirmed anyway.
+ * or, where no movement pays it, to the invoice itself; or confirmed anyway.
  */
 export function DuplicateNotice({
+  port,
+  onAttached,
   duplicateCheck,
   asked,
   duplicate,
@@ -28,6 +35,10 @@ export function DuplicateNotice({
   onStage,
   say,
 }: {
+  port: LedgerPort;
+  /** The document now belongs to the catalogue invoice: it leaves the
+   * queue. */
+  onAttached(): void;
   duplicateCheck: InvoiceDuplicateView;
   /** The reading states enough to ask about a duplicate. */
   asked: boolean;
@@ -50,6 +61,47 @@ export function DuplicateNotice({
     ? `attach:${attachTarget}:${reference.id}`
     : null;
   const attachStaged = actions.some((action) => action.id === attachId);
+  const pause = useWritePause();
+  const [attaching, setAttaching] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // With no movement to attach it to, the document is kept with the invoice
+  // itself, as a document attached on the invoice is.
+  const invoiceTarget =
+    duplicate && record && reference.kind === "evidence" && !attachTarget
+      ? duplicate
+      : null;
+  async function attachToInvoice(invoice: CatalogueInvoiceSnapshot) {
+    setAttaching(true);
+    setFailed(false);
+    const number = seriesAndNumber(invoice);
+    try {
+      const sent = await write(port, "ledger.invoice.attach_document", {
+        invoice_id: invoice.invoice_id,
+        evidence_id: record!.evidence_id,
+      });
+      if (sent.kind === "unknown")
+        pause.hold({
+          what: number,
+          outcome: sent.saved ? "saved_unread" : "unknown",
+          // The document is kept by its content, so sending it again is safe.
+          settle: landingSettle(t, number, async () => "repeatable"),
+        });
+      if (sent.kind === "done") {
+        say(
+          t(
+            sent.result.already_linked
+              ? "desktop.ledger.invoices.document_already"
+              : "desktop.ledger.invoices.document_attached",
+          ),
+        );
+        onAttached();
+      } else setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setAttaching(false);
+    }
+  }
   return (
     <>
       {duplicateCheck.kind === "failed" && asked && (
@@ -112,7 +164,23 @@ export function DuplicateNotice({
                   {t("desktop.ledger.documents.attach_staged")}
                 </span>
               )}
-              {!attachTarget && (
+              {invoiceTarget && (
+                <WriteHold>
+                  <Button
+                    size="xs"
+                    className="ledger-draft-attach-invoice"
+                    disabled={attaching}
+                    aria-busy={attaching || undefined}
+                    onClick={() => void attachToInvoice(invoiceTarget)}
+                  >
+                    {attaching && <Spinner />}
+                    {t("desktop.ledger.documents.attach_to", {
+                      number: seriesAndNumber(invoiceTarget),
+                    })}
+                  </Button>
+                </WriteHold>
+              )}
+              {!attachTarget && !invoiceTarget && (
                 <span className="text-sm">
                   {t("desktop.ledger.documents.no_movement_to_attach")}
                 </span>
@@ -127,6 +195,11 @@ export function DuplicateNotice({
                 {t("desktop.ledger.documents.confirm_anyway")}
               </Button>
             </span>
+            {failed && (
+              <span role="alert" className="text-sm text-destructive">
+                {t("desktop.ledger.documents.not_done")}
+              </span>
+            )}
           </AlertDescription>
         </Alert>
       )}

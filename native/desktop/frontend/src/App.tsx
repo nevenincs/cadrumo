@@ -25,6 +25,11 @@ import { useViewerHistory } from "./shell/navigation/useViewerHistory";
 import type { Host } from "./shell/host";
 import type { OutputLanguage } from "./shell/modeloContract/modelo";
 import type { ModeloDeclarationsSearchHitV1 } from "./shell/modeloContract/modeloDeclarations";
+import {
+  ledgerHitView,
+  searchLedgerRecords,
+  type LedgerSearchHitV1,
+} from "./shell/ledgerSearch";
 import { paneControls } from "./shell/paneControls";
 import { ShellContexts } from "./shell/ShellContexts";
 import { useSignIn } from "./shell/signIn";
@@ -278,6 +283,35 @@ export function App({ host }: { host: Host }) {
     say,
     t,
   });
+  // The palette's search of the profile's movements, invoices and documents:
+  // only where the window has a Ledger and a profile to read.
+  const ledgerPort = setup.routedLedger;
+  const searchLedger = useMemo(
+    () =>
+      ledgerPort && reader !== null
+        ? (query: string) =>
+            searchLedgerRecords(ledgerPort, query, locale as OutputLanguage, 8)
+        : null,
+    [ledgerPort, reader, locale],
+  );
+  // A hit opens its record in the Libro, on the period the backend served
+  // as holding its day.
+  const openLedgerHit = (hit: LedgerSearchHitV1) =>
+    navigation.guarded(() => {
+      const { view, params, period } = ledgerHitView(hit);
+      openView(
+        view,
+        params,
+        null,
+        period
+          ? {
+              opened: () => {
+                memories.ledgerMemory.current.period = period;
+              },
+            }
+          : undefined,
+      );
+    });
   const logs = useLogControls({
     host,
     environment,
@@ -827,6 +861,8 @@ export function App({ host }: { host: Host }) {
               openDoc={openDoc}
               searchDeclarations={searchDeclarations}
               openDeclarationHit={openDeclarationHit}
+              searchLedger={searchLedger}
+              openLedgerHit={openLedgerHit}
               focusRail={focusRail}
               copy={copy}
               say={say}

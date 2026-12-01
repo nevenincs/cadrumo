@@ -74,6 +74,49 @@ def test_a_missing_profile_fact_offers_that_fact_s_own_row() -> None:
     assert step.words.strip() != ""
 
 
+def test_a_refusal_naming_several_details_serves_a_door_for_each() -> None:
+    """DISCRIMINATING: an empty profile names every detail it lacks, and each opens at its own row.
+
+    The person fills them in one after the other from the one refusal, rather than
+    creating the declaration again after each to learn the next.
+    """
+    with bundled_indexed_authority().operation() as operation:
+        record = create_user_profile_record(
+            context=operation.profile_create_context(),
+            profile_id=_PROFILE_ID,
+            setup_state=ProfileSetupState.INCOMPLETE,
+            facts=(),
+        )
+        period = Period.from_year_and_code(operation.supported_filing_years().horizon, "1T")
+        with pytest.raises(ModeloProfileReadinessError) as refused:
+            require_existing_profile_baseline_ready_for_modelo_work(
+                bucket_id=_PROFILE_ID,
+                modelo=_MODELO,
+                filing_year=period.filing_year,
+                period=period,
+                enforce_applicability=False,
+                profile_decode_context=operation.profile_decode_context(),
+                operation=operation,
+                profile=ModeloWorkProfile(
+                    record=record,
+                    profile_decode_context=operation.profile_decode_context(),
+                ),
+            )
+        detail = build_operation_error_detail(refused.value)
+
+    assert detail is not None
+    steps = (detail.next_step, *detail.further_steps)
+    assert all(isinstance(step, OperationOpenProfileFieldStepV1) for step in steps)
+    paths = [step.path for step in steps if isinstance(step, OperationOpenProfileFieldStepV1)]
+    assert len(paths) > 1
+    assert len(set(paths)) == len(paths)
+    # Every door is worded for the detail it opens, in the refusal's language.
+    assert len({step.words for step in steps if step is not None}) == len(paths)
+    # The refusal names exactly the details it opens.
+    words = detail.refusal_words or ""
+    assert all(step.words.removeprefix("Rellena ") in words for step in steps if step is not None)
+
+
 def test_an_undeclared_setup_offers_declaring_it_complete() -> None:
     """DISCRIMINATING: a profile missing nothing but its own completion names that action."""
     with bundled_indexed_authority().operation() as operation:

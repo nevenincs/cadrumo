@@ -1255,7 +1255,7 @@ mod tests {
         assert_eq!(
             select(
                 "cadrumo-agent",
-                &agent_arguments(&["auth", "status", "--json"])
+                &agent_arguments(&["auth", "status", "--json", "--causes"])
             )
             .unwrap()
             .name,
@@ -1263,7 +1263,15 @@ mod tests {
         );
         for arguments in [
             vec!["auth", "status"],
-            vec!["auth", "status", "--json", "--provider", "codex"],
+            vec!["auth", "status", "--json"],
+            vec![
+                "auth",
+                "status",
+                "--json",
+                "--causes",
+                "--provider",
+                "codex",
+            ],
         ] {
             assert!(select("cadrumo-agent", &agent_arguments(&arguments)).is_err());
         }

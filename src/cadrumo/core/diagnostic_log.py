@@ -309,22 +309,33 @@ def diagnostic_phase(
     event: str,
     phase: str,
     *,
-    slow_seconds: float = 1.0,
     fields: Mapping[str, DiagnosticValue] | None = None,
 ) -> Generator[dict[str, DiagnosticValue]]:
-    """Record how long one named phase took, whether or not it was slow.
+    """Record how long one named phase took, at DEBUG.
 
-    The record is DEBUG for a phase under ``slow_seconds`` and WARNING from
-    there. It carries ``phase``, the caller's fields and ``elapsed_seconds``.
-    The block receives the record's fields and may add what it measured, such
-    as ``item_count``; they must be counts, durations and fixed names, never
-    taxpayer values.
+    A completed phase is timing, however long it ran, and logs at DEBUG. A phase
+    whose block raised logs at WARNING. The record carries ``phase``, the
+    caller's fields and ``elapsed_seconds``. The block receives the record's
+    fields and may add what it measured, such as ``item_count``; they must be
+    counts, durations and fixed names, never taxpayer values.
     """
     measured: dict[str, DiagnosticValue] = {**(fields or {}), "phase": phase}
-    with diagnostic_slow_call(
-        logger, event, threshold_seconds=slow_seconds, fields=measured, prompt_level=logging.DEBUG
-    ):
+    started = time.monotonic()
+    try:
         yield measured
+    finally:
+        primary = sys.exception()
+        diagnostic_event(
+            logger,
+            event,
+            fields={
+                **measured,
+                "elapsed_seconds": round(time.monotonic() - started, 3),
+                "outcome": "completed" if primary is None else "raised",
+            },
+            level=logging.DEBUG if primary is None else logging.WARNING,
+            primary_error=primary,
+        )
 
 
 def diagnostic_error_fields(error: BaseException) -> dict[str, DiagnosticValue]:

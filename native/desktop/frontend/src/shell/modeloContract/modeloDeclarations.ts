@@ -12,6 +12,7 @@
 import type {
   ModeloFormDeadlineTone,
   ModeloRelatedFilingProjection,
+  OperationOpenProfileFieldStepV1,
   OutputLanguage,
 } from "./modelo";
 
@@ -112,10 +113,11 @@ export type ModeloDeclarationCreationTargetV1 = {
   period_words: string;
   deadline: string | null;
   deadline_text: string | null;
+  deadline_missing_words: string | null;
   expected: boolean;
   suggested: boolean;
   existing: ModeloDeclarationExistingV1 | null;
-  profile_requirements: string[];
+  profile_requirements: ModeloDeclarationProfileQuestionV1[];
   profile_requirements_words: string | null;
 };
 
@@ -162,6 +164,7 @@ export type ModeloDeclarationListRowV1 = {
   aeat_filing: ModeloDeclarationAeatFilingV1 | null;
   advice: CoverageAdviceReason | null;
   advice_words: string | null;
+  profile_questions: ModeloDeclarationProfileQuestionV1[];
   local_draft: boolean;
   local_filing_state: OverviewLocalFilingState | null;
   aeat_submission_state: OverviewAeatSubmissionState | null;
@@ -169,6 +172,15 @@ export type ModeloDeclarationListRowV1 = {
   aeat_needs_check: boolean;
   evidence_conflicted: boolean;
   related_filings: ModeloRelatedFilingProjection[];
+};
+
+/**
+ * One unanswered profile field an undetermined obligation waits on, with the
+ * door to that field.
+ */
+export type ModeloDeclarationProfileQuestionV1 = {
+  label: string;
+  next_step: OperationOpenProfileFieldStepV1;
 };
 
 /**
@@ -180,6 +192,13 @@ export type ModeloDeclarationsListProjectionV1 = {
   profile_id: string;
   output_language: OutputLanguage;
   rows: ModeloDeclarationListRowV1[];
+  pending_count: number;
+  undetermined_count: number;
+  undetermined_count_words: string | null;
+  overdue_count: number;
+  overdue_count_words: string | null;
+  due_count: number;
+  due_count_words: string | null;
   zones: ModeloDeclarationsListZoneV1[];
   sources: ModeloDeclarationsListSourceV1[];
   notices: string[];

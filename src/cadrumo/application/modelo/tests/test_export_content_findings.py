@@ -121,8 +121,11 @@ def test_a_return_whose_profile_does_not_identify_the_filer_blocks_naming_each_f
 
     assert finding.severity is ModeloVerificationFindingSeverity.BLOCKING
     assert finding.casilla_id is None
-    # No profile is stored, so neither the tax id nor a name of any entity is stated.
-    assert finding.message_facts == {"modelo": modelo_code, "profile_fields": "identity.tax_id,identity.legal_name"}
+    # No profile is stored: the tax id is owed, and the entity type that decides which name is.
+    assert finding.message_facts == {
+        "modelo": modelo_code,
+        "profile_fields": "identity.tax_id,taxpayer_type.entity_type",
+    }
     assert finding.legal_refs
     assert finding.source_refs
     assert failures[id(finding)].scenario_id == "modelo.work.verify.export_identity.missing"

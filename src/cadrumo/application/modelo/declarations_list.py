@@ -78,6 +78,8 @@ class DeclarationListRow:
     declaration: DeclarationsWorkspaceDeclarationRefV1 | None = None
     calendar: DeclarationsCalendarEntryRefV1 | None = None
     advice: CoverageAdviceReason | None = None
+    #: The unanswered profile fields whose answer decides an undetermined obligation, as schema paths.
+    profile_paths: tuple[str, ...] = ()
 
     @property
     def deadline(self) -> date | None:
@@ -183,13 +185,44 @@ def declaration_list_rows(
     rows.extend(_calendar_declaration_rows(dates, local_addresses))
     if calendar is not None:
         rows.extend(
-            DeclarationListRow(
-                f"advice:{item.modelo}", item.modelo, None, "maybe", DeclarationListGroup.MAYBE, advice=item.reason
-            )
+            _advice_row(item.modelo, item.reason, calendar)
             for item in calendar.coverage.advised
-            if not any(address[0] == item.modelo for address in local_addresses)
+            if _advice_still_open(item.modelo, item.reason, local_addresses)
         )
     return tuple(rows)
+
+
+def _advice_row(
+    modelo: str, reason: CoverageAdviceReason, calendar: DeclarationsCalendarProjectionV1
+) -> DeclarationListRow:
+    """One modelo the coverage advises: owed with its deadline unknown, or waiting on the profile.
+
+    A modelo the profile positively owes but whose filing window the registry
+    does not hold is due, not in doubt, so it is listed with the returns due;
+    only an undetermined one asks the filer to check, naming the profile
+    fields whose answer decides it.
+    """
+    if reason is CoverageAdviceReason.APPLICABLE_WINDOW_MISSING:
+        return DeclarationListRow(
+            f"advice:{modelo}", modelo, None, "deadline_unknown", DeclarationListGroup.NOT_STARTED, advice=reason
+        )
+    paths = tuple(
+        question.profile_field_path for question in calendar.profile_questions if modelo in question.affected_modelos
+    )
+    return DeclarationListRow(
+        f"advice:{modelo}", modelo, None, "maybe", DeclarationListGroup.MAYBE, advice=reason, profile_paths=paths
+    )
+
+
+def _advice_still_open(modelo: str, reason: CoverageAdviceReason, local_addresses: set[tuple[str, int, str]]) -> bool:
+    """Whether a modelo the coverage advises still needs its own row beside the filer's local work.
+
+    An undetermined modelo stays listed: a declaration started by hand for one
+    period answers nothing for the others, which still wait on the profile.
+    """
+    return reason is CoverageAdviceReason.APPLICABILITY_UNDETERMINED or not any(
+        address[0] == modelo for address in local_addresses
+    )
 
 
 def _local_declaration_row(
@@ -292,7 +325,7 @@ _DIRECTION_WORDS: Final = MappingProxyType(
         ModeloFormResultDirection.UNKNOWN: "unknown",
     }
 )
-_NO_RESULT_STATES: Final[frozenset[str]] = frozenset({"not_started", "maybe", "aeat_unlinked"})
+_NO_RESULT_STATES: Final[frozenset[str]] = frozenset({"not_started", "maybe", "deadline_unknown", "aeat_unlinked"})
 _CLOSED_STATES: Final[frozenset[str]] = frozenset({"recorded", "superseded", "discarded"})
 _OPEN_WORK_STATES: Final[frozenset[str]] = frozenset({"draft", "calculated", "checked"})
 
@@ -476,6 +509,7 @@ _HELP_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "aeat_unlinked": "workspace.declarations.list.aeat_unlinked.help.confirmed",
         "unreadable": "workspace.declarations.list.unreadable.help",
         "maybe": "workspace.declarations.list.maybe.help",
+        "deadline_unknown": "workspace.declarations.list.advice.applicable_window_missing",
         "aeat_needs_check": "workspace.declarations.list.aeat_needs_check.help",
     }
 )
@@ -656,6 +690,48 @@ def source_notices(
     return tuple(lines)
 
 
+def pending_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many rows the filer positively has to deal with: every one not recorded and not only advised."""
+    return sum(1 for row in rows if row.group not in {DeclarationListGroup.RECORDED, DeclarationListGroup.MAYBE})
+
+
+def undetermined_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many modelos the profile cannot yet say are owed, counted apart from what is pending."""
+    return sum(1 for row in rows if row.group is DeclarationListGroup.MAYBE)
+
+
+def undetermined_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
+    """The undetermined count as the list says it beside the pending one; ``None`` when nothing is undetermined."""
+    return _count_words(undetermined_count(rows), "workspace.declarations.list.count.undetermined", language)
+
+
+def overdue_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many rows have a deadline already passed and still to meet, as each row counts its own days overdue."""
+    return sum(1 for row in rows if row_days(row)[1] is not None)
+
+
+def overdue_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
+    """The overdue count as the list says it; ``None`` when nothing is overdue."""
+    return _count_words(overdue_count(rows), "workspace.declarations.list.count.overdue", language)
+
+
+def due_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many rows have a deadline still open to meet, as each row counts its own days remaining."""
+    return sum(1 for row in rows if row_days(row)[0] is not None)
+
+
+def due_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
+    """The count of open deadlines as the list says it; ``None`` when none is open."""
+    return _count_words(due_count(rows), "workspace.declarations.list.count.due", language)
+
+
+def _count_words(count: int, key: str, language: OutputLanguage) -> str | None:
+    """One of the list's counts in the filer's language, ``None`` when it is zero."""
+    if count == 0:
+        return None
+    return tr(key, count=count, locale=language.value)
+
+
 def applicable_modelos(rows: tuple[DeclarationListRow, ...]) -> frozenset[str]:
     """The modelos the list shows the filer as theirs: every one a row names, but those it only advises."""
     return frozenset(row.modelo for row in rows if row.state != "maybe")
@@ -687,20 +763,29 @@ def starting_creation_targets(
 ) -> frozenset[DeclarationTarget]:
     """For each modelo offered, the address the dialog starts on.
 
-    That is the modelo's first return due and not started; else its latest period already ended on
-    ``as_of``, the last one a filer can owe; else its earliest offered period. A period whose filing
-    family still waits on an unanswered profile fact is never the starting address, so no cadence is
-    suggested before the profile decides it.
+    That is the first return due and not started in the newest filing year the profile's obligations
+    list for the modelo; else its latest period already ended on ``as_of``, the last one a filer can
+    owe; else its earliest offered period. An older year still due stays offered, but the dialog does
+    not open on it. A period whose filing family still waits on an unanswered profile fact is never
+    the starting address, so no cadence is suggested before the profile decides it.
     """
     eligible = {(target.modelo, target.period): target for target in targets if not target.profile_requirements}
     starting: dict[str, DeclarationTarget] = {}
-    for row in sorted((row for row in rows if row.state == "not_started"), key=lambda row: row.deadline or date.max):
+    due = sorted(
+        (row for row in rows if row.state == "not_started" and row.period is not None),
+        key=lambda row: (-_filing_year(row), row.deadline or date.max),
+    )
+    for row in due:
         target = eligible.get((row.modelo, row.period)) if row.period is not None else None
         if target is not None:
             starting.setdefault(row.modelo, target)
     for modelo, own in _targets_by_modelo(eligible.values()).items():
         starting.setdefault(modelo, _latest_ended_or_first(own, as_of))
     return frozenset(starting.values())
+
+
+def _filing_year(row: DeclarationListRow) -> int:
+    return 0 if row.period is None else row.period.filing_year
 
 
 def _targets_by_modelo(targets: Iterable[DeclarationTarget]) -> dict[str, list[DeclarationTarget]]:
@@ -761,6 +846,8 @@ __all__ = [
     "deadline_note_words",
     "declaration_list_rows",
     "declaration_list_state_order_key",
+    "due_count",
+    "due_count_words",
     "existing_declaration",
     "group_words",
     "is_unlinked_local_draft",
@@ -769,6 +856,9 @@ __all__ = [
     "observed_text",
     "opens_aeat_filing",
     "opens_local_work",
+    "overdue_count",
+    "overdue_count_words",
+    "pending_count",
     "preferred_creation_target",
     "result_words",
     "row_days",
@@ -777,5 +867,7 @@ __all__ = [
     "source_words",
     "starting_creation_targets",
     "state_words",
+    "undetermined_count",
+    "undetermined_count_words",
     "zone_states",
 ]

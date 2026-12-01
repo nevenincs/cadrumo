@@ -411,7 +411,8 @@ test("what was observed stands on its own day", () => {
 // The edges of the arithmetic: the ends of the range, of the year, and data
 // that is not as it should be.
 const bars = (months: ReturnType<typeof calendarMonths>) => {
-  // Drawn whole: the first of each obligation is then its first anywhere.
+  // Drawn whole: the last of each obligation is then its last anywhere,
+  // the part that ends where it closes.
   const drawn = drawnWeeks(months, () => true);
   return months.flatMap((month) =>
     month.weeks.flatMap((week) =>
@@ -424,14 +425,14 @@ const bars = (months: ReturnType<typeof calendarMonths>) => {
         lane: bar.lane,
         opens: bar.opens,
         closes: bar.closes,
-        first: stop,
+        stop,
         modelo: bar.entry.modelo,
       })),
     ),
   );
 };
 
-test("a window that crosses the year's end is drawn in both years, and is first once", () => {
+test("a window that crosses the year's end is drawn in both years, and is named once, where it closes", () => {
   const drawn = bars(
     servedMonths(
       { from_date: isoDay(DECEMBER, 1), to_date: isoDay(YEAR_START, 31) },
@@ -449,7 +450,7 @@ test("a window that crosses the year's end is drawn in both years, and is first 
       lane: 0,
       opens: true,
       closes: false,
-      first: true,
+      stop: false,
       modelo: "303",
     },
     {
@@ -458,7 +459,7 @@ test("a window that crosses the year's end is drawn in both years, and is first 
       lane: 0,
       opens: false,
       closes: false,
-      first: false,
+      stop: false,
       modelo: "303",
     },
     {
@@ -467,7 +468,7 @@ test("a window that crosses the year's end is drawn in both years, and is first 
       lane: 0,
       opens: false,
       closes: true,
-      first: false,
+      stop: true,
       modelo: "303",
     },
   ]);
@@ -521,8 +522,9 @@ test("a window wider than the range is drawn through to its closing day, and no 
     false,
     true,
   ]);
-  expect(drawn.filter((bar) => bar.first)).toHaveLength(1);
-  expect(drawn[0]?.first).toBe(true);
+  // One deadline: named once, on the part that ends on its closing day.
+  expect(drawn.filter((bar) => bar.stop)).toHaveLength(1);
+  expect(drawn.at(-1)?.stop).toBe(true);
   // A window that is not open in the range does not stretch it.
   expect(
     servedMonths(
@@ -564,7 +566,7 @@ test("an opening after its close is not believed: the closing day alone is drawn
       lane: 0,
       opens: true,
       closes: true,
-      first: true,
+      stop: true,
       modelo: "130",
     },
   ]);
@@ -712,7 +714,7 @@ test("a week with more windows than it shows keeps the nearest deadlines and cou
   expect(last?.hidden).toEqual([]);
 });
 
-test("an obligation's one stop is the first of it that is drawn, not the first that is counted", () => {
+test("an obligation's one stop is the part drawn where it closes, counted or whole", () => {
   const months = crowd();
   const stops = (open: boolean) => {
     const drawn = drawnWeeks(months, () => open);
@@ -724,29 +726,21 @@ test("an obligation's one stop is the first of it that is drawn, not the first t
       ),
     );
   };
-  // Left out of January's crowded weeks, the long windows are first drawn
-  // where the short ones have closed: the week of the twenty-fifth. The
-  // window of three days in the month's second week closes soonest of all
-  // that cross it, and is drawn there.
-  expect(stops(false)).toEqual([
-    ["111", monthKey(CROWDED), 1],
-    ["115", monthKey(CROWDED), 1],
-    ["123", monthKey(CROWDED), 1],
+  // A deadline is named once, on its closing day: the window of three days
+  // in the month's second week there, the three that close on the twentieth
+  // in its fourth week, and the three that close on the first of February
+  // on that day, however crowded the weeks they cross.
+  const closing = [
     ["349", monthKey(CROWDED), 2],
-    ["130", monthKey(CROWDED), 4],
-    ["303", monthKey(CROWDED), 4],
-    ["390", monthKey(CROWDED), 4],
-  ]);
-  // Drawn whole, every obligation stops where it opens.
-  expect(stops(true)).toEqual([
-    ["111", monthKey(CROWDED), 1],
-    ["115", monthKey(CROWDED), 1],
-    ["123", monthKey(CROWDED), 1],
-    ["130", monthKey(CROWDED), 1],
-    ["303", monthKey(CROWDED), 1],
-    ["390", monthKey(CROWDED), 1],
-    ["349", monthKey(CROWDED), 2],
-  ]);
+    ["111", monthKey(CROWDED), 3],
+    ["115", monthKey(CROWDED), 3],
+    ["123", monthKey(CROWDED), 3],
+    ["130", monthKey(AFTER_CROWDED), 0],
+    ["303", monthKey(AFTER_CROWDED), 0],
+    ["390", monthKey(AFTER_CROWDED), 0],
+  ];
+  expect(stops(false)).toEqual(closing);
+  expect(stops(true)).toEqual(closing);
   // Every obligation has exactly one stop, counted or whole.
   for (const open of [false, true])
     expect(new Set(stops(open).map(([modelo]) => modelo)).size).toBe(7);
@@ -797,6 +791,19 @@ const shownIn = (
   };
 };
 
+// The week of the first month in which an obligation is named, and the week
+// of that month that holds a day.
+const stopWeek = (
+  months: ReturnType<typeof calendarMonths>,
+  modelo: string,
+  chosen: string | null = null,
+) =>
+  months[0]!.weeks.findIndex((_, week) =>
+    shownIn(months, week, chosen).stops.includes(modelo),
+  );
+const weekOf = (months: ReturnType<typeof calendarMonths>, iso: string) =>
+  months[0]!.weeks.findIndex((week) => week.days.some((at) => at?.iso === iso));
+
 test("a crowded week keeps what is late, then what closes soonest, whenever each opened", () => {
   const months = staggered();
   // The week of the fourth has six windows. The late one and the one due
@@ -810,7 +817,8 @@ test("a crowded week keeps what is late, then what closes soonest, whenever each
       ["303", 2],
     ],
     hidden: ["190", "390", "115"],
-    stops: ["111", "303"],
+    // None of them closes this week, so none is named in it.
+    stops: [],
   });
   // No row of what is shown is the count's: three rows of four.
   expect(
@@ -826,8 +834,13 @@ test("a crowded week keeps what is late, then what closes soonest, whenever each
       ["390", 2],
     ],
     hidden: [],
-    stops: ["180", "190", "390"],
+    stops: [],
   });
+  // Each is named in the week it closes, and only there.
+  expect(stopWeek(months, "111")).toBe(weekOf(months, isoDay(CROWDED, 15)));
+  expect(stopWeek(months, "303")).toBe(weekOf(months, isoDay(CROWDED, 20)));
+  for (const modelo of ["180", "190", "390"])
+    expect(stopWeek(months, modelo)).toBe(weekOf(months, isoDay(CROWDED, 30)));
 });
 
 test("what is chosen is always drawn, in place of what the week would keep last, and keeps its stop", () => {
@@ -842,12 +855,15 @@ test("what is chosen is always drawn, in place of what the week would keep last,
     "390",
   ]);
   expect(chosen.hidden).toEqual(["180", "190", "115"]);
-  // Its stop is still where it is drawn anyway, the week before: choosing
-  // does not move the keyboard's place to a part drawn only for the choice.
+  // Its stop is still where it is drawn anyway, the week it closes:
+  // choosing does not move the keyboard's place to a part drawn only for
+  // the choice.
   expect(chosen.stops).not.toContain("390");
-  expect(shownIn(months, 0, `390:${PERIOD}`).stops).toContain("390");
+  expect(stopWeek(months, "390", `390:${PERIOD}`)).toBe(
+    weekOf(months, isoDay(CROWDED, 30)),
+  );
   // One that is drawn nowhere unless chosen has its stop where it is
-  // first drawn for the choice.
+  // drawn for the choice.
   expect(shownIn(months, 1).hidden).toContain("115");
   const filed = shownIn(months, 1, `115:${PERIOD}`);
   expect(filed.shown.map(([modelo]) => modelo)).toContain("115");

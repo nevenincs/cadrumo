@@ -24,7 +24,11 @@ import {
   creationWriteKey,
   type ModeloWriteHolds,
 } from "../../../shell/modeloWriteHolds";
-import { isProfileStep, type LedgerProfileStep } from "../../../shell/ledger";
+import {
+  isProfileStep,
+  servedFurtherSteps,
+  type LedgerProfileStep,
+} from "../../../shell/ledger";
 import { runOperation } from "../dialogs/operationRun";
 import { WriteHoldNotice, useModeloWriteHold } from "../WriteHoldNotice";
 import type { PublicPeriod } from "../../../shell/modeloContract/modelo";
@@ -47,9 +51,10 @@ export type DeclarationReturn = { words: string; start: NewDeclarationStart };
 type Attempt =
   | { kind: "idle" }
   /** `words` is why, as the backend served it; null when it served none.
-   * `step` is the door the backend served for putting the refusal right, with
-   * its own words; null when it served none this dialog answers. */
-  | { kind: "refused"; words: string | null; step: LedgerProfileStep | null }
+   * `steps` are the doors the backend served for putting the refusal right,
+   * one for each profile detail it names, with their own words; empty when it
+   * served none this dialog answers. */
+  | { kind: "refused"; words: string | null; steps: LedgerProfileStep[] }
   | { kind: "failed" };
 
 const at = (target: Target, period: PublicPeriod | null) =>
@@ -252,7 +257,7 @@ function Chooser({
         }
       } else {
         holds.notWritten(lease);
-        if (current()) setAttempt({ kind: "refused", words: null, step: null });
+        if (current()) setAttempt({ kind: "refused", words: null, steps: [] });
       }
     } else if (outcome.kind === "unknown") {
       holds.unknown(lease, outcome.operationId);
@@ -268,19 +273,36 @@ function Chooser({
             ? {
                 kind: "refused",
                 words: outcome.words,
-                // The step is kept only where this dialog has somewhere to
-                // take it; an unanswered kind leaves the refusal's words
-                // standing on their own.
-                step:
-                  outcome.step !== null &&
-                  isProfileStep(outcome.step) &&
-                  onProfileStep
-                    ? outcome.step
-                    : null,
+                // The steps are kept only where this dialog has somewhere to
+                // take them; an unanswered kind leaves the refusal's words
+                // standing on their own. A refusal naming several profile
+                // details serves a door for each.
+                steps: onProfileStep
+                  ? [
+                      ...(outcome.step ? [outcome.step] : []),
+                      ...servedFurtherSteps(outcome.detail),
+                    ].filter(isProfileStep)
+                  : [],
               }
             : { kind: "failed" },
         );
     }
+  };
+
+  // A profile door closes the dialog and leaves the way back to the
+  // declaration being made.
+  const openProfileStep = (step: LedgerProfileStep) => {
+    if (picked === null) return;
+    onProfileStep?.(step, {
+      words: t("desktop.profile.return.to_declaration", {
+        modelo: picked.modelo_title,
+        period: picked.period_words,
+      }),
+      start: {
+        modelo: picked.modelo,
+        period: { filing_year: picked.filing_year, code: picked.period_code },
+      },
+    });
   };
 
   const q = query.trim().toLowerCase();
@@ -478,9 +500,9 @@ function Chooser({
                   <span className="text-base font-medium">
                     {target.period_words}
                   </span>
-                  {target.deadline_text && (
+                  {(target.deadline_text ?? target.deadline_missing_words) && (
                     <span className="text-sm text-muted-foreground">
-                      {target.deadline_text}
+                      {target.deadline_text ?? target.deadline_missing_words}
                     </span>
                   )}
                   <span className="text-xs text-muted-foreground">
@@ -498,8 +520,22 @@ function Chooser({
             <div className="new-declaration-requirements text-sm text-muted-foreground">
               <p>{picked.profile_requirements_words}</p>
               <ul className="list-disc pl-5">
-                {picked.profile_requirements.map((label) => (
-                  <li key={label}>{label}</li>
+                {picked.profile_requirements.map((question) => (
+                  // Each fact opens at its own field, where the dialog has
+                  // somewhere to take it.
+                  <li key={question.next_step.path}>
+                    {onProfileStep ? (
+                      <Button
+                        variant="link"
+                        className="new-declaration-requirement-step h-auto px-0"
+                        onClick={() => openProfileStep(question.next_step)}
+                      >
+                        {question.label}
+                      </Button>
+                    ) : (
+                      question.label
+                    )}
+                  </li>
                 ))}
               </ul>
             </div>
@@ -510,34 +546,23 @@ function Chooser({
                 ? (attempt.words ??
                   t("workspace.declarations.list.new.refused"))
                 : t("workspace.declarations.list.new.failed")}
-              {attempt.kind === "refused" && attempt.step !== null && (
-                // The door the backend named, offered in its own served
-                // words. The dialog closes behind it: the step is answered on
-                // the profile page, which the window shows instead.
-                <Button
-                  variant="link"
-                  className="new-declaration-refusal-step mt-1 block px-0"
-                  onClick={() => {
-                    const step = attempt.step;
-                    if (step === null || picked === null) return;
-                    onProfileStep?.(step, {
-                      words: t("desktop.profile.return.to_declaration", {
-                        modelo: picked.modelo_title,
-                        period: picked.period_words,
-                      }),
-                      start: {
-                        modelo: picked.modelo,
-                        period: {
-                          filing_year: picked.filing_year,
-                          code: picked.period_code,
-                        },
-                      },
-                    });
-                  }}
-                >
-                  {attempt.step.words}
-                </Button>
-              )}
+              {attempt.kind === "refused" &&
+                attempt.steps.map((step) => (
+                  // A door the backend named, offered in its own served
+                  // words, one for each detail the refusal names. The dialog
+                  // closes behind it: the step is answered on the profile
+                  // page, which the window shows instead.
+                  <Button
+                    key={
+                      step.kind === "open_profile_field" ? step.path : step.kind
+                    }
+                    variant="link"
+                    className="new-declaration-refusal-step mt-1 block px-0"
+                    onClick={() => openProfileStep(step)}
+                  >
+                    {step.words}
+                  </Button>
+                ))}
             </Alert>
           ) : null}
           <WriteHoldNotice

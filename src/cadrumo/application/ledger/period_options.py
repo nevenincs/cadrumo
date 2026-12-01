@@ -208,6 +208,11 @@ def _day_periods(day: date) -> LedgerDayPeriodsProjection:
     )
 
 
+def ledger_quarter_holding(day: date) -> PublicPeriod:
+    """Return the quarter the Libro shows a movement of ``day`` in, as the period list serves it."""
+    return _day_periods(day).quarterly
+
+
 def ledger_periods(
     query: LedgerPeriodsQuery,
     *,
@@ -264,4 +269,5 @@ __all__ = [
     "LedgerPeriodsQuery",
     "PeriodDay",
     "ledger_periods",
+    "ledger_quarter_holding",
 ]

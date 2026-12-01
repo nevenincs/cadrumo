@@ -36,7 +36,7 @@ from .confirmation_record import load_confirmation_records
 from .confirmation_record_repository import bind_confirmation_record_repository_factory
 from .consent_withdrawal import survey_cloud_consent
 from .country_vocabulary_advisory import CountryVocabularyAdvisory, country_vocabulary_advisory
-from .evidence_draft import unread_confirm_fields
+from .evidence_draft import unread_confirm_fields, withheld_confirm_fields
 from .evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
@@ -75,6 +75,7 @@ from .evidence_review_advisories import (
     PartyAttributionAdvisoryProjection,
     PartyAttributionWarningProjection,
 )
+from .evidence_review_known_parties import known_party_names
 from .evidence_review_summaries import LedgerEvidenceReviewSummaryProjection
 from .extraction_draft_repository import bind_extraction_draft_repository_factory
 from .extraction_draft_store import ExtractionDraftDocument, StoredExtractionDraft, load_extraction_drafts
@@ -250,6 +251,27 @@ def _confirmed_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id
     if document.bucket_id != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     return frozenset(record.evidence_reference for record in document.records)
+
+
+def _invoice_held_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
+    """The evidence and attachment ids whose document a catalogue invoice already keeps as its own.
+
+    A document attached to an invoice is that invoice's source: its reading no
+    longer waits for a review that would make a second invoice of it.
+    """
+    if require_active_bucket_id() != bucket_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    kept = frozenset(
+        manifest.attachment_id
+        for manifest in ports.attachment_store_factory(bucket_id).iter_manifests()
+        if manifest.linked_invoice_ids
+    )
+    if not kept:
+        return kept
+    records = ports.evidence_records_factory(bucket_id)
+    if any(record.bucket_id != bucket_id for record in records):
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    return kept | frozenset(record.evidence_id for record in records if record.attachment_id in kept)
 
 
 def _ledger_held_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
@@ -463,6 +485,7 @@ def _review_view_projection(
     nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | None,
     off_host_read_offered: bool,
 ) -> LedgerEvidenceReviewViewProjection:
+    blockers = confirmation_blockers(draft)
     return LedgerEvidenceReviewViewProjection(
         profile_id=profile_id,
         evidence_reference=stored.evidence_reference,
@@ -474,7 +497,7 @@ def _review_view_projection(
             if (fallback := stored.label_reading_fallback) is None
             else LabelReadingFallbackProjectionV1.from_fallback(fallback)
         ),
-        blockers=tuple(ConfirmationBlockerProjectionV1.from_blocker(row) for row in confirmation_blockers(draft)),
+        blockers=tuple(ConfirmationBlockerProjectionV1.from_blocker(row) for row in blockers),
         party_attribution_advisory=party_advisory,
         country_vocabulary_advisory=country_advisory,
         direction=EvidenceReviewDirectionProjection.of(
@@ -482,12 +505,28 @@ def _review_view_projection(
         ),
         counterparty_nif_iva_prefix_country=nif_iva_prefix_country,
         off_host_read_offered=off_host_read_offered,
-        unread_fields=EvidenceReviewUnreadFieldsProjection(
-            received=unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED, reading_unread=_reading_unread(stored)),
-            issued=unread_confirm_fields(draft, kind=InvoiceKind.ISSUED, reading_unread=_reading_unread(stored)),
-            undecided=unread_confirm_fields(draft, kind=None, reading_unread=_reading_unread(stored)),
-        ),
+        unread_fields=_unread_fields(stored, draft, blockers),
     )
+
+
+def _unread_fields(
+    stored: StoredExtractionDraft, draft: InvoiceDraft, blockers: tuple[ConfirmationBlocker, ...]
+) -> EvidenceReviewUnreadFieldsProjection:
+    """Name the unread fields for each side, apart from the figures a printed-arithmetic finding kept out."""
+    reading_unread = _reading_unread(stored)
+    sides = EvidenceReviewUnreadFieldsProjection(
+        received=unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED, reading_unread=reading_unread),
+        issued=unread_confirm_fields(draft, kind=InvoiceKind.ISSUED, reading_unread=reading_unread),
+        undecided=unread_confirm_fields(draft, kind=None, reading_unread=reading_unread),
+    )
+    withheld = withheld_confirm_fields(draft)
+    if withheld is None:
+        return sides
+    finding, fields = withheld
+    blocker = next((row for row in blockers if row.field == finding.field and row.words == finding.words), None)
+    if blocker is None:
+        return sides
+    return sides.model_copy(update={"withheld": fields, "withheld_by": blocker.blocker_id})
 
 
 def _read_review_view(
@@ -513,7 +552,8 @@ def _read_review_view(
     )
     if result.evidence_reference != payload.evidence_reference:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    return result
+    known = known_party_names(ports.invoice_catalogue_factory(bucket_id), draft)
+    return result if known is None else result.model_copy(update={"known_party_names": known})
 
 
 class LedgerEvidenceConsentListExecutor:
@@ -616,7 +656,11 @@ class LedgerEvidenceReviewListExecutor:
             if len(document.drafts) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             _require_bounded_draft_metadata(document)
-            settled = _confirmed_references(self._ports, bucket_id) | _ledger_held_references(self._ports, bucket_id)
+            settled = (
+                _confirmed_references(self._ports, bucket_id)
+                | _ledger_held_references(self._ports, bucket_id)
+                | _invoice_held_references(self._ports, bucket_id)
+            )
             with validating_governed_facts(context.authority_operation):
                 rows = tuple(
                     row

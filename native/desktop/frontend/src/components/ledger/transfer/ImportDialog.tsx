@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import {
@@ -705,6 +706,7 @@ export function ImportDialog({
       kind === "bank" ? (
         <ImportBankPreview
           t={t}
+          locale={locale}
           count={count}
           previews={previews}
           progressText={progressText}
@@ -863,7 +865,18 @@ export function ImportDialog({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader>
-          <DialogTitle>{t("desktop.ledger.import.title")}</DialogTitle>
+          {/* What is imported stays named beside the title on every step, so
+              a missed click on the chooser shows before anything is read. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <DialogTitle>{t("desktop.ledger.import.title")}</DialogTitle>
+            <Badge
+              variant="soft"
+              className="ledger-import-kind"
+              data-kind={kind}
+            >
+              {t(`desktop.ledger.import.kind.${kind}`)}
+            </Badge>
+          </div>
           <DialogDescription>
             {t("desktop.ledger.import.description")}
           </DialogDescription>

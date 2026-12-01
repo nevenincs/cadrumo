@@ -803,6 +803,11 @@ def unanswered_deciding_paths(
     enrolment fact such as the large-company condition that switches the IVA
     cadence to monthly, which stays ``None`` until the taxpayer states it.
 
+    A third kind is a declared yes/no fact of the taxpayer profile itself,
+    such as the RIRPF art. 109 withholding coverage that excludes Modelo 130:
+    ``None`` there means the taxpayer has not answered, so the window is
+    neither owed nor excluded until they do.
+
     Args:
         profile: The :class:`TaxpayerProfile` whose unanswered paths are read.
         revision: The selected registry revision of the window's modelo.
@@ -821,11 +826,18 @@ def unanswered_deciding_paths(
         and field.removeprefix(_ENROLMENT_PREFIX) in ModeloEnrollment.model_fields
         and getattr(profile.enrollment, field.removeprefix(_ENROLMENT_PREFIX)) is None
     )
-    return (*_unanswered_iva_paths(profile, read), *enrolment)
+    declared = tuple(
+        field for field in read if field in DECLARED_YES_NO_PROFILE_FACTS and getattr(profile, field) is None
+    )
+    return (*_unanswered_iva_paths(profile, read), *enrolment, *declared)
 
 
 _ENROLMENT_PREFIX = "enrollment."
 _IVA_PREFIX = "iva."
+DECLARED_YES_NO_PROFILE_FACTS: Final[frozenset[str]] = frozenset(
+    name for name, info in TaxpayerProfile.model_fields.items() if info.annotation == (bool | None)
+)
+"""The profile's own yes/no facts, where ``None`` means unanswered rather than "no"."""
 
 
 def _unanswered_iva_paths(profile: TaxpayerProfile, fields: tuple[str, ...]) -> tuple[str, ...]:
@@ -871,6 +883,7 @@ def _answer_candidates(profile: TaxpayerProfile, deciding: tuple[str, ...]) -> t
         }
         if enrolment:
             update["enrollment"] = profile.enrollment.model_copy(update=enrolment)
+        update.update({path: answer for path, answer in chosen.items() if path in DECLARED_YES_NO_PROFILE_FACTS})
         candidates.append(profile.model_copy(update=update))
     return tuple(candidates)
 

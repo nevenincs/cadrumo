@@ -18,6 +18,11 @@ from typing import NamedTuple
 import pytest
 
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
+from ...application.invoices.document_attach_operation import (
+    INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,
+    InvoiceDocumentAttachProjection,
+    InvoiceDocumentAttachRequest,
+)
 from ...application.ledger.evidence import PurchaseInvoiceEvidenceService
 from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
@@ -309,6 +314,29 @@ def test_a_document_attached_to_a_ledger_movement_leaves_the_queue_and_one_still
         ports=ports,
     )
 
+    assert [row.evidence_reference for row in _queue(runtime).rows] == [waiting.evidence_id]
+
+
+def test_a_document_attached_to_a_catalogue_invoice_leaves_the_queue_with_no_movement_to_attach_it_to(
+    runtime: OperationRuntime, operation: PinnedAuthorityOperation
+) -> None:
+    confirmed = _store_draft(runtime, operation, _FACTURAE)
+    attached = _store_draft(runtime, operation, _UBL_TWO_RATES)
+    waiting = _store_draft(runtime, operation, _UBL_SWEDISH_SUPPLIER)
+    settled = _confirm(runtime, confirmed)
+    assert isinstance(settled.published, LedgerEvidenceConfirmProjection)
+    invoice = settled.published.confirmation.invoice
+    assert invoice.linked_transaction_ids == ()
+
+    attach = runtime.settle(
+        INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,
+        InvoiceDocumentAttachRequest(
+            profile_id=runtime.profile_id, invoice_id=invoice.invoice_id, evidence_id=attached.evidence_id
+        ),
+        InvoiceDocumentAttachProjection,
+    )
+
+    assert attach.condition is OperationTerminalCondition.SUCCEEDED
     assert [row.evidence_reference for row in _queue(runtime).rows] == [waiting.evidence_id]
 
 

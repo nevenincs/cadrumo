@@ -145,7 +145,7 @@ _STATED_FACTS = {
     "whole": "8",
     "flag": "yes",
     "amount": "1000.00",
-    "share": "10",
+    "share": "0.1",
     "decimal": "16",
 }
 
@@ -583,7 +583,9 @@ def test_the_fixture_the_forms_are_drawn_against_serves_what_the_backend_serves(
 
     assert {item["method"]: item["facts"] for item in fixture["facts"]} == backend
     assert fixture["shapes"] == [shape.value for shape in REGISTERABLE_ACQUISITION_SHAPES]
-    assert fixture["activities"] == [activity.value for activity in TipoActividad]
+    # The window offers the activities its scenario profile declares, as the register serves them.
+    scenario = json.loads((REPO_ROOT / "dev/fixtures/assets-register-scenario/scenario.json").read_text("utf-8"))
+    assert fixture["activities"] == scenario["declared_activities"]
 
 
 def _forecast(made: dict[str, Any]) -> ActivityAssetForecastRequest:

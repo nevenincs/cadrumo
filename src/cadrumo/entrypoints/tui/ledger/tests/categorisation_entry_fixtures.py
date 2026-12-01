@@ -161,7 +161,8 @@ class MemoryLedger:
                     review_status=self._status(row),
                     takes_expense_category=takes_expense_category(
                         TransactionDirection(row.direction),
-                        has_purchase_evidence=row.purchase_invoice_evidence_id is not None,
+                        has_evidence_reference=row.purchase_invoice_evidence_id is not None,
+                        linked_invoice_kind=None,
                     ),
                     group_label=None,
                     own_account_id=None,

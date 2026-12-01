@@ -44,13 +44,18 @@ export type HomeDeclarationState =
   "draft" | "needs_review" | "ready" | "filed" | "discarded";
 
 /**
- * Ledger quality counts; zone availability decides whether zero is known.
+ * The ledger's own counts; zone availability decides whether zero is known.
+ *
+ * `to_fix` and `to_classify` count movements as the ledger page marks them:
+ * one the readiness check finds something to fix in, and one still to
+ * classify. `documents_to_review` counts the documents waiting in the ledger's
+ * review queue, which are not movements.
  */
 export type HomeLedgerReadiness = {
   entries: number;
-  requiring_review: number;
-  unclassified: number;
-  missing_evidence: number;
+  to_fix: number;
+  to_classify: number;
+  documents_to_review: number;
   summary_words: string | null;
   words_language: OutputLanguage | null;
 };
@@ -164,6 +169,10 @@ export type PublicHomeAgendaEntry = {
   period_words: string;
   words_language: OutputLanguage;
   filing_status_words: string | null;
+  modelo_words: string | null;
+  due_words: string | null;
+  state_words: string | null;
+  work_unit_id: string | null;
   filing_status: OverviewFilingStatus;
 };
 
@@ -180,6 +189,7 @@ export type PublicHomeDeclarationResume = {
   revision_id: string | null;
   state_words: string | null;
   period_words: string | null;
+  modelo_words: string | null;
   words_language: OutputLanguage | null;
 };
 
@@ -206,6 +216,8 @@ export type PublicHomeNextAction = {
   action_words: string | null;
   reason_words: string | null;
   period_words: string | null;
+  modelo_words: string | null;
+  work_unit_id: string | null;
   words_language: OutputLanguage | null;
 };
 

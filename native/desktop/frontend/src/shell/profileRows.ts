@@ -161,9 +161,12 @@ export function sorted(rows: Row[], sort: Sort, language: string) {
   );
 }
 
-/** A value as the page shows it: a masked one is never spelled out. */
+/** A value as the page shows it: a masked one is never spelled out, and a
+ * date reads in the words the backend serves for it. */
 export const shownValue = (field: ProfileField) =>
-  field.masked && !isEmpty(field) ? "••••" : fieldValue(field);
+  field.masked && !isEmpty(field)
+    ? "••••"
+    : (field.value_words ?? fieldValue(field));
 
 export const fieldAt = (data: UserProfile, path: string) =>
   data.sections

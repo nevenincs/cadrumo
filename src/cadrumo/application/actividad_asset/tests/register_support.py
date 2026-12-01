@@ -20,6 +20,7 @@ from cadrumo.application.actividad_asset.operations import (
 from cadrumo.core.casilla_id import CasillaId
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
+from cadrumo.core.tipos_actividad import TipoActividad
 from cadrumo.domain.calculations.registry.actividad_asset_bindings import (
     ActivityAssetDisposalBounds,
     resolve_activity_asset_schedule_authority,
@@ -153,6 +154,7 @@ def memory_register_authority(
     consumers: Mapping[str, tuple[str, ...]] | None = None,
     territory: ResidenceTerritory = ResidenceTerritory.COMMON,
     last_admitted_year: int | None = None,
+    declared_activities: tuple[TipoActividad, ...] = (),
 ) -> ActivityAssetRegisterAuthority:
     """Answer the register's profile and edition questions with fixed facts."""
 
@@ -175,6 +177,7 @@ def memory_register_authority(
         ),
         clamp_filing_year=_published_support().clamp_coordinate,
         agrarian_activities=lambda _on: frozenset(),
+        declared_activities=lambda: declared_activities,
         residence_territory=lambda _on: territory,
         claim_consumers=claim_consumers,
         today=lambda: date(filing_year_envelope().horizon, 12, 31) if today is None else today,

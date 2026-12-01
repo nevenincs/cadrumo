@@ -158,6 +158,10 @@ def _public_home_payload(filing_status: str) -> dict[str, object]:
         "period_words": "3T",
         "words_language": "es",
         "filing_status_words": None,
+        "modelo_words": None,
+        "due_words": None,
+        "state_words": None,
+        "work_unit_id": None,
         "filing_status": filing_status,
     }
 
@@ -325,6 +329,22 @@ def test_a_snapshot_stores_the_derivations_its_row_decides_and_round_trips() -> 
     assert snapshot.filing_status is _STATUS.DUE
     assert snapshot.scopes == (_SCOPE.AHEAD, _SCOPE.UPCOMING)
     assert OverviewCalendarEntrySnapshot.model_validate_json(snapshot.model_dump_json()) == snapshot
+
+
+def test_a_snapshot_names_its_period_as_the_declarations_list_does_not_by_its_code() -> None:
+    """An annual return reads as its year in words, never as the period's internal code."""
+    from ....core.i18n.render import tr
+    from ...modelo.work_form_wording import period_words
+    from ...operations.error_detail import served_words_language
+
+    annual = _entry().model_copy(update={"modelo": "390", "period": Period.from_year_and_code(_YEAR, "0A")})
+    snapshot = OverviewCalendarEntrySnapshot.from_entry(annual)
+    language = served_words_language()
+
+    assert snapshot.period_words == tr("workspace.modelo.period.annual", year=_YEAR, locale=language.value)
+    assert snapshot.period_words == period_words(annual.period, language)
+    assert "0A" not in snapshot.period_words
+    assert snapshot.to_entry() == annual
 
 
 @pytest.mark.parametrize(

@@ -264,13 +264,31 @@ def test_the_cash_accounting_projection_refuses_the_inadmissible_pairing(
 def test_an_absent_classification_stays_its_own_distinct_reason(*, operation: PinnedAuthorityOperation) -> None:
     """Absent and inadmissible are different remedies: one is supplied, the other corrected."""
     result = _aggregate(
-        _purchase("unclassified-purchase", deduction_fact_kind=None, deduction_provenance=None),
+        _purchase(
+            "unclassified-purchase",
+            deduction_fact_kind=None,
+            deduction_provenance=None,
+            purchase_invoice_evidence_id="held-invoice-evidence",
+        ),
         operation=operation,
     )
 
     assert result.observations == ()
     assert [issue.reason for issue in result.issues] == [
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
+    ]
+
+
+def test_an_expense_with_no_invoice_withholds_its_cuota_for_the_invoice(*, operation: PinnedAuthorityOperation) -> None:
+    """Without purchase-invoice evidence nothing can justify the deduction (LIVA art. 97.Uno): the invoice is named."""
+    result = _aggregate(
+        _purchase("invoiceless-purchase", deduction_fact_kind=None, deduction_provenance=None),
+        operation=operation,
+    )
+
+    assert result.observations == ()
+    assert [issue.reason for issue in result.issues] == [
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
     ]
 
 

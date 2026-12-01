@@ -170,6 +170,7 @@ def register_operations(
     today: date = date(FIRST_YEAR, 12, 31),
     consumers: dict[str, tuple[str, ...]] | None = None,
     last_admitted_year: int | None = None,
+    declared_activities: tuple[TipoActividad, ...] = (),
 ) -> tuple[ActivityAssetOperations, MemoryRepository]:
     repository = MemoryRepository()
     return (
@@ -179,7 +180,10 @@ def register_operations(
             forecast_operation=register_forecast,
             taxpayer_modality=lambda: DirectEstimationRegime.SIMPLIFIED,
             register_authority=memory_register_authority(
-                today=today, consumers=consumers, last_admitted_year=last_admitted_year
+                today=today,
+                consumers=consumers,
+                last_admitted_year=last_admitted_year,
+                declared_activities=declared_activities,
             ),
         ),
         repository,
@@ -467,7 +471,16 @@ def test_form_options_come_from_the_published_registry() -> None:
         AcquisitionShape.PRIMARY_PURCHASE,
         AcquisitionShape.ACQUIRED_OUTSIDE_LEDGER,
     }
-    assert options.declared_activities == tuple(TipoActividad)
+    assert options.declared_activities == ()
+
+
+def test_form_options_offer_only_the_activities_the_profile_declares() -> None:
+    declared = (TipoActividad.A05_PROFESIONALES,)
+    operations, _ = register_operations(declared_activities=declared)
+
+    options = operations.form_options(asset_kind=AssetKind.MATERIAL, tax_year=newest_authored_edition("100"))
+
+    assert options.declared_activities == declared
 
 
 def test_the_handoff_reads_the_accrual_route_with_or_without_claims() -> None:

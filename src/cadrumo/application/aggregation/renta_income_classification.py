@@ -65,7 +65,7 @@ def classify_income_transaction(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if _income_transaction_is_out_of_scope(transaction):
+    if _income_transaction_is_out_of_scope(transaction, invoices):
         return None
     gate_issue = _income_gate_issue(
         transaction,
@@ -117,7 +117,7 @@ def classify_income_transaction(
     )
 
 
-def _income_transaction_is_out_of_scope(transaction: Transaction) -> bool:
+def _income_transaction_is_out_of_scope(transaction: Transaction, invoices: InvoiceCatalogue) -> bool:
     """Return whether the income pass must silently skip this transaction."""
     # Operator reviewed and deliberately excluded this row from filing (a final
     # disposition): omit it before the actividad-económica category override can
@@ -131,7 +131,7 @@ def _income_transaction_is_out_of_scope(transaction: Transaction) -> bool:
         or has_savings_link(posicion_ref=transaction.posicion_ref)
         or has_rental_link(arrendamiento_ref=transaction.arrendamiento_ref, inmueble_ref=transaction.inmueble_ref)
         or transaction.direction is not TransactionDirection.INCOMING
-        or is_supplier_refund(transaction)
+        or is_supplier_refund(transaction, invoices)
     )
 
 

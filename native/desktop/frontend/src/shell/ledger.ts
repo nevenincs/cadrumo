@@ -350,6 +350,7 @@ export const LEDGER_DEFINITIONS = [
   "ledger.rule.remove",
   "ledger.rule.trial",
   "ledger.sealed.read",
+  "ledger.search",
   "ledger.split.check",
   "ledger.split.manual",
   "ledger.split.review",
@@ -491,6 +492,8 @@ export type LedgerErrorDetail = {
   /** The registered operation the refusal names for putting it right, where
    * it names one. */
   next_step?: OperationNextStepV1 | null;
+  /** The steps after `next_step`, one for each further thing it names. */
+  further_steps?: OperationNextStepV1[];
 };
 
 /** The steps the profile page answers, the two a readiness refusal serves. */
@@ -528,7 +531,25 @@ export const isProfileStep = (
  * none, or one of a kind this window does not run. */
 export function servedNextStep(detail: unknown): OperationNextStepV1 | null {
   if (typeof detail !== "object" || detail === null) return null;
-  const step = (detail as { next_step?: unknown }).next_step;
+  return servedStep((detail as { next_step?: unknown }).next_step);
+}
+
+/** The steps the backend served after a refusal's first, one for each
+ * further thing it names, such as every other profile detail it lacks;
+ * empty when it served none, and without any of a kind this window does
+ * not run. */
+export function servedFurtherSteps(detail: unknown): OperationNextStepV1[] {
+  if (typeof detail !== "object" || detail === null) return [];
+  const steps = (detail as { further_steps?: unknown }).further_steps;
+  return Array.isArray(steps)
+    ? steps.flatMap((step: unknown) => {
+        const served = servedStep(step);
+        return served === null ? [] : [served];
+      })
+    : [];
+}
+
+function servedStep(step: unknown): OperationNextStepV1 | null {
   if (typeof step !== "object" || step === null) return null;
   const served = step as Record<string, unknown>;
   const text = (key: string) =>
@@ -567,9 +588,18 @@ export function servedNextStep(detail: unknown): OperationNextStepV1 | null {
   }
   if (served.kind === "open_movement") {
     const movement = text("transaction_id");
+    // The Libro period that shows the movement, where the backend served it.
+    const place = served.period as Record<string, unknown> | null | undefined;
+    const period =
+      typeof place === "object" &&
+      place !== null &&
+      typeof place.filing_year === "number" &&
+      typeof place.code === "string"
+        ? { filing_year: place.filing_year, code: place.code }
+        : null;
     return movement === null
       ? null
-      : { kind: "open_movement", transaction_id: movement, words };
+      : { kind: "open_movement", transaction_id: movement, words, period };
   }
   if (
     served.kind === "calculate_work" ||
@@ -745,6 +775,10 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
   "ledger.invoice.attach_document": InvoiceDocumentAttachWindowRequest;
   "ledger.status": Omit<
     LedgerReadContracts["ledger.status"]["request"],
+    "profile_id"
+  >;
+  "ledger.search": Omit<
+    LedgerReadContracts["ledger.search"]["request"],
     "profile_id"
   >;
   "ledger.preflight": Omit<
@@ -936,6 +970,7 @@ export interface LedgerResults extends LedgerClassifyJobResults {
   "ledger.invoice.remove": InvoiceRemoveResult;
   "ledger.invoice.attach_document": InvoiceDocumentAttachProjection;
   "ledger.status": LedgerReadContracts["ledger.status"]["result"];
+  "ledger.search": LedgerReadContracts["ledger.search"]["result"];
   "ledger.preflight": LedgerReadContracts["ledger.preflight"]["result"];
   "ledger.import": LedgerTransferContracts["ledger.import"]["result"];
   "ledger.export": LedgerTransferContracts["ledger.export"]["result"];

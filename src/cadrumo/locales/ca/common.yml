@@ -95,6 +95,9 @@ aggregation:
         no estableix res, i la seva identificació a efectes d'IVA no pot respondre-hi.
       missing_counterparty_identification_state: Una operació intracomunitària requereix
         l'Estat membre en què la contrapart està identificada a efectes de l'IVA.
+      missing_deduction_invoice: Aquesta despesa no té cap factura adjunta ni vinculada,
+        de manera que la seva quota d'IVA queda fora de l'IVA deduïble. Adjunta o
+        vincula'n la factura per deduir-la.
       recargo_departs_from_published_rate: El recàrrec d'equivalència %{declared}
         repercutit sobre la base %{base} al tipus d'IVA del %{rate} no coincideix
         amb el %{recargo_rate} que la llei associa a aquest tipus el %{date} (%{provision}),
@@ -1170,8 +1173,8 @@ desktop:
       none: Tria'n almenys un de cada.
       unavailable: No s'ha pogut carregar què pots triar, així que s'actualitza tot.
       years: Anys de les declaracions presentades
-    confirm: Cadrumo iniciarà sessió a l'AEAT amb el teu accés configurat i llegirà
-      aquestes dades. No es presenta ni es canvia res a l'AEAT.
+    confirm: Cadrumo comprovarà el teu accés a l'AEAT, iniciarà sessió i llegirà aquestes
+      dades. No es presenta ni es canvia res a l'AEAT.
     count:
       borrador_refused: '{count} no es poden usar'
       expediente_declarations: '{count} al registre'
@@ -1685,6 +1688,7 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
+    aeat_sync: Sincronitza amb l'AEAT
     close: Tanca les declaracions
     loading: S'estan llegint les teves declaracions…
     maximize: Maximitza les declaracions
@@ -1877,6 +1881,7 @@ desktop:
         stash: Aparta
         suggestion: Aprovació del model
         unlink: Treu el vincle amb la factura
+      actions_heading: Accions que es desen una a una
       approvals: Aprovacions del model
       approve: aprovat per tu
       back: Enrere
@@ -2121,6 +2126,8 @@ desktop:
         construction_cost: Cost de la construcció
         declared_acquisition_date: Data de compra
         declared_activity: Activitat
+        declared_activity_none: El teu perfil encara no declara cap activitat econòmica.
+          Afegeix-la al teu perfil i torna.
         description: Descripció
         digit_order: Ordre dels dígits
         digit_period: Període de la suma de dígits (anys)
@@ -2151,7 +2158,7 @@ desktop:
         opening_method: Mètode aplicat abans
         opening_status: Amortització anterior a l'entrada
         opening_status_hint: Tria coneguda per escriure el que ja s'ha deduït. Per
-          a un element nou escriu 0 i deixa buits el mètode i l'any.
+          a un element nou escriu 0.
         opening_through: Coberta fins a l'exercici
         other: Una altra dada
         ownership_mode: Com és la titularitat
@@ -2194,6 +2201,14 @@ desktop:
         unavailable: El traspàs a la declaració no està disponible.
       forecast: Dotació {amount} · {days} dies · del {from} al {until}
       forecast_note: La previsió no desa res fins que registris la dotació.
+      form:
+        section:
+          acquisition: Com el vas adquirir
+          cost: El seu cost
+          element: L'element
+          method: Mètode d'amortització
+          method_optional: Dades opcionals del mètode, només si t'apliquen
+          opening: Amortització anterior
       free: Amortització lliure sol·licitada
       free_hint: Només per a un mètode d'amortització lliure
       from: Des de
@@ -2796,6 +2811,8 @@ desktop:
       in_review: En revisió
       iva_by_rate: IVA per tipus
       keep: Conserva'l
+      known_party_name_use: Fes servir «{name}» com a nom
+      known_party_names: 'El teu catàleg ja té aquest NIF com a:'
       left_out: 'Omesos per no ser documents: {count}'
       link_offer: La vincules al seu moviment?
       link_offer_note: '{description} · {date} · {amount} la liquida.'
@@ -3259,8 +3276,9 @@ desktop:
           es llegeixen les carpetes de dins
       account: Compte
       account_add: Afegir un compte propi
-      account_add_note: Tanca la importació i obre Registres › Comptes propis. Quan
-        hagis afegit el compte, torna a importar el fitxer.
+      account_add_note: 'És opcional: sense compte, els moviments s''importen igualment.
+        Amb un compte propi, cada moviment queda unit al seu compte i pots filtrar
+        el llibre per compte; també el pots assignar més endavant a la columna Compte.'
       account_choose: Tria el compte…
       account_detected: detectat al fitxer
       account_later: La previsualització mostra a quin compte pertany cada fitxer.
@@ -3396,6 +3414,8 @@ desktop:
       preview: Previsualitza
       preview_again: Torna a previsualitzar
       preview_failed: No s'ha pogut previsualitzar.
+      preview_outcome: En importar
+      preview_rows: Files llegides del fitxer
       provider:
         auto: Detecta-ho del fitxer
         csv: CSV
@@ -3409,6 +3429,13 @@ desktop:
       reading_start: S'està llegint…
       reason: Motiu
       refusal:
+        columns_unrecognised: 'No s''ha llegit: els lectors integrats no el reconeixen
+          com a extracte bancari. Un extracte necessita columnes de data, import i
+          concepte. Si vols, la IA local el pot llegir quan estigui a punt.'
+        columns_unrecognised_here: 'No s''ha llegit: els lectors integrats no el reconeixen
+          com a extracte bancari. Un extracte necessita columnes de data, import i
+          concepte. El model que has triat per llegir-lo no està disponible ara mateix;
+          revisa''l al selector de models de l''agent.'
         empty_directory: La carpeta no conté cap extracte.
         file_limit: Més de 128 fitxers alhora.
         format_not_installed: 'No s''ha llegit: aquesta instal·lació no pot llegir
@@ -3456,6 +3483,10 @@ desktop:
         operator: Triada per tu
         unmapped: Sense assignar
       row: Fila
+      row_outcome:
+        already_in_ledger: Ja al llibre
+        likely_duplicate: Possible duplicat
+        new: Nova
       show_documents: Revisa a Documents
       show_failed: No s'han pogut llegir els moviments importats. Torna-ho a provar.
       show_imported: Mostra els moviments importats
@@ -4504,6 +4535,7 @@ desktop:
       missing_category: Categoria
       missing_counterparty_establishment_on_export: Establiment
       missing_counterparty_identification_state: Estat IVA
+      missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Xifres EUR
       missing_home_office_afectacion: Afectació
       missing_iva_amount: Quota IVA
@@ -4546,6 +4578,7 @@ desktop:
         en una exportació
       missing_counterparty_identification_state: Falta la identificació a efectes
         d'IVA de la contrapart
+      missing_deduction_invoice: Sense factura, el seu IVA no es dedueix
       missing_eur_tax_substrate: Falten les xifres en euros
       missing_home_office_afectacion: Falta l'afectació de l'habitatge
       missing_iva_amount: Falta la quota d'IVA
@@ -5348,11 +5381,17 @@ desktop:
       switch_profile: canviar un altre usuari compte triar perfil
     kind_casilla: Casilla
     kind_cli: Ordre
+    kind_document: Document
+    kind_invoice: Factura
+    kind_movement: Moviment
     kind_term: Terme
     label: Cerca
-    no_results: Cap pàgina no coincideix amb «{query}».
+    ledger_failed: No s'han pogut cercar els teus moviments, factures i documents
+      ({code}). Es mostren els altres resultats. Escriu de nou per tornar-ho a provar.
+    no_results: Res no coincideix amb «{query}».
     open_link: Obre {view}
-    placeholder: Cerca a la documentació o executa una acció
+    placeholder: Cerca els teus moviments, factures i documents, la documentació o
+      una acció
     searching: S'està cercant…
     show_view: Mostra {view}
     type_to_search: Escriu per cercar.
@@ -6988,6 +7027,12 @@ ledger:
         listed_use: Ús professional de la llista (si n'hi ha)
         private_use: Ús privat
         recorded_in_activity_books: Anotat als llibres de l'activitat
+    filing_route:
+      planned: 'Model 130: compta la dotació prevista des de l''1 de gener fins al
+        final de cada trimestre, encara que no la registris. Model 100: només compta
+        la dotació registrada.'
+      recorded: 'Amb aquest mètode la dotació la tries tu: el Model 130 i el Model
+        100 només compten la que registris.'
     flag:
       'false': 'No'
       'true': Sí
@@ -10544,6 +10589,7 @@ tui:
         declaration: Declaració
         filing: Presentació
         history: Historial de presentacions
+        invoice: Factura
         ledger_entry: Apunt
         ledger_evidence: Justificant
         modelo: Model
@@ -10554,6 +10600,7 @@ tui:
         declaration: Declaracions
         filing: Presentacions
         history: Historial de presentacions
+        invoice: Factures
         ledger_entry: Registres
         ledger_evidence: Justificants
         modelo: Catàleg de models
@@ -10571,6 +10618,7 @@ tui:
         filing_submitted: Presentació observada
         history_not_observed: No observada
         history_observed: Observada
+        invoice_recorded: Registrada
         ledger_entry_classified: Classificat
         ledger_entry_needs_review: Requereix revisió
         ledger_entry_ready: Preparat
@@ -10797,8 +10845,8 @@ workspace:
       advice:
         applicability_undetermined: El teu perfil no permet determinar si has de presentar
           aquest model. Comprova les teves obligacions.
-        applicable_window_missing: Et pot afectar, però Cadrumo no disposa d'un termini
-          de presentació. Consulta el calendari oficial.
+        applicable_window_missing: L'has de presentar, però Cadrumo encara no disposa
+          del seu termini de presentació. Consulta el calendari oficial.
         registry_unmodeled: Cadrumo encara no admet aquesta obligació. Comprova-la
           i, si correspon, presenta-la per una altra via.
       aeat_needs_check:
@@ -10819,6 +10867,10 @@ workspace:
         period: Període
         result: Resultat
         state: Estat
+      count:
+        due: '{count} dins de termini'
+        overdue: '{count} fora de termini'
+        undetermined: '{count} per comprovar'
       empty: Encara no tens declaracions.
       filter:
         all: Totes
@@ -10848,6 +10900,11 @@ workspace:
         create: Crear i obrir
         create_declaration: Crear la declaració
         creating: S'està creant la declaració…
+        deadline_missing:
+          calendar_unread: 'No es mostra el termini: no s''ha pogut llegir el calendari
+            del teu perfil.'
+          not_listed: Sense termini al teu calendari, que només llista els terminis
+            del {from_date} al {to_date}.
         exists: Aquesta declaració ja existeix. Obrir-la?
         expected: Previstos per a tu
         failed: No s'ha pogut crear la declaració.
@@ -10899,6 +10956,7 @@ workspace:
         blocked: Alguna cosa n'impedeix la presentació
         calculated: Calculada, sense comprovar
         checked: Comprovada
+        deadline_unknown: Et correspon, termini encara no disponible
         draft: En preparació
         local_draft: Esborrany local
         not_started: Sense començar
@@ -10908,6 +10966,7 @@ workspace:
       unreadable:
         help: Cadrumo no ha pogut llegir aquesta declaració. La resta de la llista
           no es veu afectada.
+      waiting_for: 'Per saber si l''has de presentar, respon al teu perfil: {fields}.'
     notice:
       activity_start_unanswered: El teu perfil no indica la data d'alta de la teva
         activitat, així que també es mostren els períodes anteriors. Indica-la al
@@ -11079,6 +11138,13 @@ workspace:
         inputs: Dades sense valor
     correction:
       confirm: Preparar la correcció
+      evidence_missing:
+        confirmed_declaration_missing: 'Encara no es pot preparar una correcció: cal
+          el justificant de l''AEAT de la declaració que vas presentar. Afegeix-lo
+          primer i després prepara la correcció.'
+        filing_instance_evidence_missing: Aquesta declaració es va desar sense les
+          dades de presentació que la seva correcció necessita, així que no se'n pot
+          preparar cap correcció.
       kind: Que es presenti com a complementària o com a rectificativa depèn del model
         i del sentit en què canvia l'import. Cadrumo ho determina i t'ho indica abans
         d'exportar.

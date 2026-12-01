@@ -981,7 +981,7 @@ mod tests {
             entries[0].message,
             "operation_settle: settled in 2400 ms, 4 observes (1 cued, last woken by recheck) 120 ms, outcome read 35 ms"
         );
-        assert_eq!(entries[0].level, Some(Level::Info));
+        assert_eq!(entries[0].level, Some(Level::Debug));
         assert_eq!(entries[0].context["service_end"], "settled");
         assert_eq!(entries[0].context["service_wake"], "recheck");
         assert_eq!(entries[0].context["service_observes"], 4);

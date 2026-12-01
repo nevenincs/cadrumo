@@ -372,6 +372,19 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     ...base,
+    id: "aeat-sync-unset",
+    title: "AEAT data: neither AEAT access nor the browser is set up",
+    summary:
+      "Update from AEAT says first that AEAT access is not set up and leads to the access editor, before any browser download is offered.",
+    aeatUpdate: { before: "nothing_set_up" },
+    signIn: {
+      status: { ...signedOut, state: "present" },
+      profile: "Ana Soler",
+      submit: { kind: "accept" },
+    },
+  },
+  {
+    ...base,
     id: "aeat-sync-timeout",
     title: "AEAT data: the AEAT session times out",
     summary:

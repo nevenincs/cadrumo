@@ -108,6 +108,7 @@ _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS = frozenset(
         IvaLedgerAggregationIssueReason.MISSING_EUR_TAX_SUBSTRATE,
         IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
         IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION,
         IvaLedgerAggregationIssueReason.CUOTA_ON_ZERO_RATED_ROW,
         IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE,

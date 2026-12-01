@@ -22,12 +22,9 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.ids import ModeloId, RevisionId
 from ..modelo.work_form_wording import date_text, period_words
-from ..operations.error_detail import served_words_language
 from ..operator_actions.models import DeclaredNextAction
-from .agenda import OverviewAgenda
 from .calendar_models import (
     OverviewAeatSubmissionState,
-    OverviewCalendarEntry,
     OverviewFilingStatus,
     OverviewLocalFilingState,
     OverviewPeriodState,
@@ -36,12 +33,17 @@ from .calendar_models import (
 from .filing_status_words import filing_status_words
 
 HOME_PREVIEW_LIMIT: Final = 3
-"""How many next actions and agenda entries the Home zone previews."""
+"""How many next actions the Home zone previews.
+
+The agenda is not previewed: it lists every open deadline the declarations
+list lists, so Home never shows fewer overdue returns than that list.
+"""
 
 HOME_REASON_BLOCKED_DEPENDENCY: str = "blocked_dependency"
 HOME_REASON_BLOCKED_EVIDENCE: str = "blocked_evidence"
 HOME_REASON_BLOCKED_REVIEW: str = "blocked_review"
 HOME_REASON_DECLARATION_NEEDS_REVIEW: str = "declaration_needs_review"
+HOME_REASON_CALCULATION_OUTDATED: str = "calculation_outdated"
 HOME_REASON_EVIDENCE_MISSING: str = "evidence_missing"
 HOME_REASON_LEDGER_CLASSIFICATION_PENDING: str = "ledger_classification_pending"
 
@@ -191,12 +193,18 @@ class HomeNextAction(BaseModel):
     """Why the action is offered, said in ``words_language``; served with the projection."""
     period_words: str | None = Field(default=None, min_length=1, max_length=128)
     """The period the action names, said in ``words_language``; served with the projection."""
+    modelo_words: str | None = Field(default=None, min_length=1, max_length=256)
+    """The modelo the action names, by its number and title as the declarations list says it."""
+    work_unit_id: WorkUnitId | None = None
+    """The declaration the action opens, where it names one; its form offers the action's door."""
     words_language: OutputLanguage | None = None
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _enforce_complete_natural_address(self) -> Self:
-        _validate_words_language(self.action_words or self.reason_words or self.period_words, self.words_language)
+        _validate_words_language(
+            self.action_words or self.reason_words or self.period_words or self.modelo_words, self.words_language
+        )
         address = (self.modelo, self.filing_year, self.period)
         if any(value is not None for value in address) and not all(value is not None for value in address):
             raise ValueError("a next-action declaration address must be complete or absent")
@@ -221,26 +229,34 @@ class HomeDeclarationResume(BaseModel):
     """The state said in ``words_language``; served with the projection."""
     period_words: str | None = Field(default=None, min_length=1, max_length=128)
     """The period said in ``words_language``; served with the projection."""
+    modelo_words: str | None = Field(default=None, min_length=1, max_length=256)
+    """The modelo by its number and title, as the declarations list says it."""
     words_language: OutputLanguage | None = None
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _enforce_period_year(self) -> Self:
-        _validate_words_language(self.state_words or self.period_words, self.words_language)
+        _validate_words_language(self.state_words or self.period_words or self.modelo_words, self.words_language)
         if self.filing_year != self.period.filing_year:
             raise ValueError("declaration filing_year must match its period year")
         return self
 
 
 class HomeLedgerReadiness(BaseModel):
-    """Ledger quality counts; zone availability decides whether zero is known."""
+    """The ledger's own counts; zone availability decides whether zero is known.
+
+    ``to_fix`` and ``to_classify`` count movements as the ledger page marks
+    them: one the readiness check finds something to fix in, and one still to
+    classify. ``documents_to_review`` counts the documents waiting in the
+    ledger's review queue, which are not movements.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
     entries: NonNegativeInt
-    requiring_review: NonNegativeInt
-    unclassified: NonNegativeInt
-    missing_evidence: NonNegativeInt
+    to_fix: NonNegativeInt
+    to_classify: NonNegativeInt
+    documents_to_review: NonNegativeInt
     summary_words: str | None = Field(default=None, min_length=1, max_length=512)
     """The counts said in ``words_language``; served with the projection."""
     words_language: OutputLanguage | None = None
@@ -249,8 +265,8 @@ class HomeLedgerReadiness(BaseModel):
     @pydantic_validation_boundary
     def _enforce_subsets(self) -> Self:
         _validate_words_language(self.summary_words, self.words_language)
-        if any(value > self.entries for value in (self.requiring_review, self.unclassified, self.missing_evidence)):
-            raise ValueError("Ledger issue counts cannot exceed the entry count")
+        if any(value > self.entries for value in (self.to_fix, self.to_classify)):
+            raise ValueError("Ledger movement counts cannot exceed the entry count")
         return self
 
 
@@ -259,7 +275,9 @@ class HomeAgendaEntry(BaseModel):
 
     ``due_on_text`` and ``period_words`` say the date and the period in
     ``words_language`` the way the declarations list says them, so no frontend
-    formats a date or a period token itself.
+    formats a date or a period token itself. An entry Home takes from a
+    declarations-list row also carries that row's modelo, deadline and state
+    words, and the declaration it opens when it has local work.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -276,6 +294,14 @@ class HomeAgendaEntry(BaseModel):
     words_language: OutputLanguage
     filing_status_words: str | None = Field(default=None, min_length=1, max_length=128)
     """The filing status said in ``words_language``, from the decided status."""
+    modelo_words: str | None = Field(default=None, min_length=1, max_length=256)
+    """The modelo by its number and title, as the declarations list says it."""
+    due_words: str | None = Field(default=None, min_length=1, max_length=256)
+    """The deadline with the days left or past, as the declarations list says it."""
+    state_words: str | None = Field(default=None, min_length=1, max_length=256)
+    """Where the declaration stands, as the declarations list says it."""
+    work_unit_id: WorkUnitId | None = None
+    """The declaration's local work, where it has any."""
 
     @classmethod
     def worded(
@@ -289,6 +315,10 @@ class HomeAgendaEntry(BaseModel):
         local_filing_state: OverviewLocalFilingState,
         aeat_submission_state: OverviewAeatSubmissionState,
         language: OutputLanguage,
+        modelo_words: str | None = None,
+        due_words: str | None = None,
+        state_words: str | None = None,
+        work_unit_id: WorkUnitId | None = None,
     ) -> Self:
         """Build the row with its date, period and filing status said in ``language``."""
         status = decide_filing_status(
@@ -308,6 +338,10 @@ class HomeAgendaEntry(BaseModel):
             period_words=period_words(period, language),
             words_language=language,
             filing_status_words=filing_status_words(status, language),
+            modelo_words=modelo_words,
+            due_words=due_words,
+            state_words=state_words,
+            work_unit_id=work_unit_id,
         )
 
     @computed_field
@@ -389,8 +423,6 @@ def _validate_action_preview(actions: tuple[HomeNextAction, ...]) -> None:
 
 
 def _validate_agenda_preview(agenda: tuple[HomeAgendaEntry, ...]) -> None:
-    if len(agenda) > HOME_PREVIEW_LIMIT:
-        raise ValueError("Home may preview at most three agenda entries")
     addresses = tuple((item.modelo, item.filing_year, item.period.registry_token) for item in agenda)
     if len(set(addresses)) != len(addresses):
         raise ValueError("Home agenda entries require unique natural addresses")
@@ -429,7 +461,8 @@ class HomeProjectionInput(BaseModel):
     ledger_readiness: HomeLedgerReadiness | None = None
     agenda_state: HomeZoneState
     agenda_evidence_state: HomeZoneState
-    overview_agenda: OverviewAgenda | None = None
+    agenda: tuple[HomeAgendaEntry, ...] = ()
+    """The open filing dates, as the declarations list dates them, in chronological order."""
     messages_state: HomeZoneState
     messages_requiring_attention: int | None = None
 
@@ -458,7 +491,7 @@ def compose_home_projection(source: HomeProjectionInput) -> HomeProjectionV1:
         ledger=source.ledger_readiness,
         agenda_state=source.agenda_state,
         agenda_evidence_state=source.agenda_evidence_state,
-        agenda=_project_agenda(source.overview_agenda, evidence_state=source.agenda_evidence_state),
+        agenda=_project_agenda(source.agenda, evidence_state=source.agenda_evidence_state),
         messages_state=source.messages_state,
         messages_requiring_attention=source.messages_requiring_attention,
     )
@@ -492,42 +525,35 @@ def _project_declarations(declarations: tuple[HomeDeclarationResume, ...]) -> tu
 
 
 def _project_agenda(
-    agenda: OverviewAgenda | None,
+    agenda: tuple[HomeAgendaEntry, ...],
     *,
     evidence_state: HomeZoneState,
 ) -> tuple[HomeAgendaEntry, ...]:
-    if agenda is None:
-        return ()
-    entries_by_address: dict[tuple[str, int, str], OverviewCalendarEntry] = {}
-    for entry in (*agenda.overdue, *agenda.due_today, *agenda.due_soon):
-        key = (entry.modelo, entry.period.filing_year, entry.period.registry_token)
-        entries_by_address[key] = entry
+    """The entries in date order, claiming no AEAT state where that evidence is not observable."""
     ordered = sorted(
-        entries_by_address.values(),
-        key=lambda entry: (
-            entry.adjusted_closes_on,
-            entry.modelo,
-            entry.period.filing_year,
-            entry.period.registry_token,
-        ),
-    )[:3]
-    evidence_observable = evidence_state.availability.is_observable
-    return tuple(_project_agenda_entry(entry, evidence_observable=evidence_observable) for entry in ordered)
-
-
-def _project_agenda_entry(entry: OverviewCalendarEntry, *, evidence_observable: bool) -> HomeAgendaEntry:
-    evidence = entry.filing_evidence
-    return HomeAgendaEntry.worded(
-        modelo=entry.modelo,
-        filing_year=entry.filing_year or entry.period.filing_year,
-        period=entry.period,
-        due_on=entry.adjusted_closes_on,
-        period_state=entry.user_state,
-        local_filing_state=evidence.local_filing_state,
-        aeat_submission_state=(
-            evidence.aeat_submission_state if evidence_observable else OverviewAeatSubmissionState.NOT_OBSERVED
-        ),
-        language=served_words_language(),
+        agenda,
+        key=lambda entry: (entry.due_on, entry.modelo, entry.filing_year, entry.period.registry_token),
+    )
+    if evidence_state.availability.is_observable:
+        return tuple(ordered)
+    return tuple(
+        entry
+        if entry.aeat_submission_state is OverviewAeatSubmissionState.NOT_OBSERVED
+        else HomeAgendaEntry.worded(
+            modelo=entry.modelo,
+            filing_year=entry.filing_year,
+            period=entry.period,
+            due_on=entry.due_on,
+            period_state=entry.period_state,
+            local_filing_state=entry.local_filing_state,
+            aeat_submission_state=OverviewAeatSubmissionState.NOT_OBSERVED,
+            language=entry.words_language,
+            modelo_words=entry.modelo_words,
+            due_words=entry.due_words,
+            state_words=entry.state_words,
+            work_unit_id=entry.work_unit_id,
+        )
+        for entry in ordered
     )
 
 

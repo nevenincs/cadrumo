@@ -302,6 +302,8 @@ test("a saved invoice the period shown leaves out says which period holds it and
     await section(target).locator(".ledger-invoice-outside-go").click();
     await expect(notice).toBeHidden();
     await expect(drawn).toHaveCount(1);
+    // The saved invoice is where the focus lands.
+    await expect(drawn.locator("[data-active]")).toHaveCount(1);
   }
 });
 

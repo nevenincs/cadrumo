@@ -97,3 +97,56 @@ test("a PDF statement with no reading model picked shows the served step to the 
   await card.getByRole("button", { name: STEP, exact: true }).click();
   await expect(picker(target)).toBeVisible();
 });
+
+test("a table no built-in reader recognises says so and what a statement needs before it offers the local AI", async ({
+  page: target,
+}) => {
+  const TABLE = "facturas-emitidas.csv";
+  await target.goto(
+    "/scenarios.html?scenario=ledger&latency=0&bar=off&ledger=no_reading_model",
+  );
+  await target.evaluate((name) => {
+    window.__fixtureLedgerFiles = {
+      offered: (purpose) =>
+        purpose === "bank_statements" ? [name] : undefined,
+    };
+  }, TABLE);
+  await target.locator("[data-rail=ledger]").click();
+  await expect(target.locator(".ledger-movements")).toBeVisible();
+  await target
+    .getByRole("button", {
+      name: label("desktop.ledger.action.import"),
+      exact: true,
+    })
+    .click();
+  const dialog = target.getByRole("dialog", {
+    name: label("desktop.ledger.import.title"),
+  });
+  await dialog
+    .getByRole("button", {
+      name: label("desktop.ledger.import.choose_files"),
+      exact: true,
+    })
+    .click();
+  await dialog
+    .getByRole("button", {
+      name: label("desktop.ledger.import.preview"),
+      exact: true,
+    })
+    .click();
+  const card = dialog.getByRole("listitem").filter({ hasText: TABLE });
+  const unrecognised = label(
+    "desktop.ledger.import.refusal.columns_unrecognised",
+  );
+  await expect(card).toContainText(unrecognised);
+  await expect(card).not.toContainText(
+    label("desktop.ledger.import.refusal.reader_unavailable"),
+  );
+  // The model is offered after the sentence, as a way to read the file.
+  const step = card.getByRole("button", { name: STEP, exact: true });
+  await expect(step).toBeVisible();
+  const text = (await card.textContent()) ?? "";
+  expect(text.indexOf(unrecognised)).toBeLessThan(text.indexOf(STEP));
+  await step.click();
+  await expect(picker(target)).toBeVisible();
+});

@@ -487,6 +487,7 @@ export type ActivityAssetNotTableBoundReason =
 export type ActivityAssetOpeningStatusOption = {
   status: OpeningHistoryStatus;
   facts: string[];
+  amount_facts: string[];
 };
 
 /**
@@ -576,6 +577,8 @@ export type ActivityAssetPlanRow = {
   minimum_reason_words: string | null;
   minimum_has_no_table: boolean;
   minimum_complete: boolean;
+  filing_route_key: string | null;
+  filing_route_words: string | null;
   words_language: OutputLanguage | null;
 };
 

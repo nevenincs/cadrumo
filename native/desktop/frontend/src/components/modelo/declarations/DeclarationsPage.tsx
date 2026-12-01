@@ -336,6 +336,7 @@ export function DeclarationsPage({
   memory,
   onOpen,
   onCensus,
+  onAeatSync,
   onProfileStep,
 }: {
   port: ModeloPort;
@@ -360,6 +361,9 @@ export function DeclarationsPage({
   /** Asks for the window's one census flow; absent where the window has
    * none to offer. */
   onCensus?: () => void;
+  /** Asks the window's AEAT sync page to update what the AEAT has as filed;
+   * absent where the window has no such page. */
+  onAeatSync?: () => void;
   /** Takes the profile step a refusal served here to the profile page, with
    * the declaration being made when one was; absent where the window has no
    * profile page to take it to. */
@@ -420,8 +424,11 @@ export function DeclarationsPage({
   const list = read.list;
   const rows = useMemo(() => list?.rows ?? [], [list]);
   const cols = useMemo(() => columns(t), [t]);
-  const todo = rows.filter((row) => row.group !== "recorded").length;
-  const [help, setHelp] = useState<string | null>(null);
+  // The counts are the read model's: what is owed, and apart from it what
+  // the profile cannot yet say is owed.
+  const todo = list?.pending_count ?? 0;
+  const undetermined = list?.undetermined_count_words ?? null;
+  const [help, setHelp] = useState<Row | null>(null);
   // The list is whole only when every zone and source it reads was read.
   const complete =
     list !== null &&
@@ -509,7 +516,7 @@ export function DeclarationsPage({
       ownedMemory.returnTo = key;
       onOpen(row.work_unit_id);
     } else if (action === "aeat") setAeatRow(row);
-    else if (action === "help") setHelp(row.help_words);
+    else if (action === "help") setHelp(row);
     else if (action === "start")
       setCreating({
         modelo: row.modelo,
@@ -589,14 +596,24 @@ export function DeclarationsPage({
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
+          {onAeatSync && (
+            <Button
+              variant="outline"
+              className="declarations-aeat-sync"
+              onClick={onAeatSync}
+            >
+              <Icon name="sync" size="xs" />
+              {t("desktop.declarations.aeat_sync")}
+            </Button>
+          )}
           {onCensus && (
             <Button
               variant="outline"
               className="declarations-census"
               onClick={onCensus}
             >
-              <Icon name="sync" size="xs" />
-              {t("desktop.profile.censo.title")}
+              <Icon name="user" size="xs" />
+              {t("desktop.profile.censo.pull")}
             </Button>
           )}
           <Button
@@ -620,6 +637,11 @@ export function DeclarationsPage({
                 {v === "todo" && (
                   <span className="ml-1 text-muted-foreground tabular-nums">
                     {todo}
+                  </span>
+                )}
+                {v === "todo" && undetermined && (
+                  <span className="declarations-undetermined ml-1 text-xs text-muted-foreground">
+                    · {undetermined}
                   </span>
                 )}
               </SegmentedControlItem>
@@ -657,7 +679,31 @@ export function DeclarationsPage({
             ))}
             {help && (
               <Alert className="declarations-help" icon={<Icon name="info" />}>
-                {help}
+                {help.profile_questions.length > 0
+                  ? help.advice_words
+                  : help.help_words}
+                {/* The profile fields the read model says decide whether
+                    this obligation is owed, each a door to its own field. */}
+                {help.profile_questions.length > 0 && (
+                  <ul className="mt-1 flex flex-col">
+                    {help.profile_questions.map((question) =>
+                      onProfileStep ? (
+                        <li key={question.next_step.path}>
+                          <Button
+                            variant="link"
+                            className="declarations-help-field h-auto px-0"
+                            data-profile-field={question.next_step.path}
+                            onClick={() => onProfileStep(question.next_step)}
+                          >
+                            {question.next_step.words}
+                          </Button>
+                        </li>
+                      ) : (
+                        <li key={question.next_step.path}>{question.label}</li>
+                      ),
+                    )}
+                  </ul>
+                )}
               </Alert>
             )}
           </div>

@@ -49,7 +49,6 @@ from ...domain.categories.spending_category import (
 )
 from ...domain.categories.spending_category_catalogue import require_spending_category
 from ...domain.invoices.rectification_modification import RectificationModification
-from ...domain.transactions.classification_effects import takes_expense_category
 from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.enums import (
     BusinessClassification,
@@ -80,6 +79,7 @@ from ..aggregation.iva_ledger_classification import (
 )
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from ..user_profile.censo_sync import raw_afectacion_ratio_for_record
+from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .transaction_repository import transaction_catalogue_repository
 from .usage_ratio_repository import UsageRatioProfileLoader, usage_ratio_profile_with_censo_guard
 
@@ -125,6 +125,12 @@ class LedgerPreflightIssueReason(StrEnum):
     # on their own row, and until it was reported the taxpayer met an internal
     # defect naming a model class instead of the field to correct.
     INADMISSIBLE_DEDUCTION_CLASSIFICATION = "inadmissible_deduction_classification"
+    # A received row whose cuota the IVA aggregation leaves out of the deducible
+    # total because nothing on it justifies the deduction: no purchase-invoice
+    # evidence, from which alone the ledger mints the deduction provenance, and no
+    # linked invoice (LIVA art. 97.Uno). It does not hold the period's calculation;
+    # the row is not done until its invoice is attached or linked.
+    MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
     MISSING_PROPORTIONALITY_REFERENCE = "missing_proportionality_reference"
     UNSUPPORTED_CURRENCY = "unsupported_currency"
     UNSUPPORTED_PERIOD = "unsupported_period"
@@ -155,6 +161,16 @@ class LedgerPreflightIssueReason(StrEnum):
     INVOICE_RECTIFICATIVA_DEDUCTION_ROW_UNDECLARABLE = "invoice_rectificativa_deduction_row_undeclarable"
     INVOICE_RECTIFICATIVA_ISSUED_ROW_UNDECLARABLE = "invoice_rectificativa_issued_row_undeclarable"
     INVOICE_USED_GOODS_MARGIN_UNMODELLED = "invoice_used_goods_margin_unmodelled"
+
+
+#: Reasons that leave a row to fix without holding a period's calculation.
+#:
+#: A cuota withheld for want of its invoice is simply not deducted: the figure
+#: filed is complete without it. The calculation's hold and a Modelo's ledger
+#: readiness both read this one set, so neither refuses what the other admits.
+CALCULATION_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueReason]] = frozenset(
+    {LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE},
+)
 
 
 class LedgerPreflightIssue(BaseModel):
@@ -376,6 +392,7 @@ def preflight_transaction_catalogue(
     )
     issues: list[LedgerPreflightIssue] = []
     checked = 0
+    linked_invoices = {invoice.invoice_id: invoice for invoice in invoices}
     for transaction in _period_transactions(period=resolved_period, transactions=transactions):
         checked += 1
         issues.extend(
@@ -385,6 +402,7 @@ def preflight_transaction_catalogue(
                 operation=operation,
                 censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
                 missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+                linked_invoices=linked_invoices,
                 paid_by_invoice=transaction.transaction_id in invoice_side.payments.paid_transaction_ids,
             ),
         )
@@ -731,13 +749,11 @@ def _catalogue_uses_home_office_usage_ratio(*, period: Period, transactions: Tra
     )
 
 
-def _transaction_needs_expense_category(transaction: Transaction) -> bool:
+def _transaction_needs_expense_category(transaction: Transaction, linked_invoices: InvoiceLookup) -> bool:
     # A rental expense is routed to its casilla by its property and expense concept, never by a category.
     if transaction.inmueble_ref is not None and transaction.gasto_capital_inmobiliario is not None:
         return False
-    return takes_expense_category(
-        transaction.direction, has_purchase_evidence=transaction.purchase_invoice_evidence_id is not None
-    )
+    return movement_takes_expense_category(transaction, linked_invoices)
 
 
 def _preflight_issue(
@@ -811,9 +827,11 @@ def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPrefligh
     )
 
 
-def _ordinary_preflight_issues(transaction: Transaction) -> tuple[LedgerPreflightIssue, ...]:
+def _ordinary_preflight_issues(
+    transaction: Transaction, linked_invoices: InvoiceLookup
+) -> tuple[LedgerPreflightIssue, ...]:
     issues: list[LedgerPreflightIssue] = []
-    if _transaction_needs_expense_category(transaction) and transaction.category_id is None:
+    if _transaction_needs_expense_category(transaction, linked_invoices) and transaction.category_id is None:
         issues.append(
             _preflight_issue(
                 transaction,
@@ -926,12 +944,15 @@ def issues_for_transaction(
     operation: PinnedAuthorityOperation,
     censo_ratio_mismatch_detail: str | None = None,
     missing_home_office_afectacion_detail: str | None = None,
+    linked_invoices: InvoiceLookup,
     paid_by_invoice: bool = False,
 ) -> tuple[LedgerPreflightIssue, ...]:
     """Return the preflight issues found on one transaction for a period.
 
     A movement an invoice names is that invoice's payment: the invoice carries
     the IVA, so the movement's own IVA facts and their currency are not asked for.
+    ``linked_invoices`` finds the invoice the movement is linked to, whose kind
+    decides whether the document it holds makes it a purchase.
     """
     if transaction.direction not in {
         TransactionDirection.INCOMING,
@@ -954,7 +975,7 @@ def issues_for_transaction(
         if currency_issues:
             return currency_issues
 
-    issues = list(_ordinary_preflight_issues(transaction))
+    issues = list(_ordinary_preflight_issues(transaction, linked_invoices))
     issues.extend(
         _home_office_preflight_issues(
             transaction,
@@ -1039,6 +1060,7 @@ PREFLIGHT_REASON_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, Le
     IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION: (
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION
     ),
+    IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
 }
 
 #: The detail sentence preflight writes for each missing-fact reason.
@@ -1118,8 +1140,8 @@ _IVA_ISSUE_REASONS_NOT_REACHING_PREFLIGHT: Final[Mapping[IvaLedgerAggregationIss
     ),
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION: (
         "classification-path deduction taxonomy gate; the deduction screen reaches it and deliberately does not "
-        "report it, because an absent classification is supplied at the ledger write while this layer reports only "
-        "a present one the law does not grant"
+        "report it, because an absent classification beside held purchase-invoice evidence is supplied at the "
+        "ledger write; a row with no such evidence is MISSING_DEDUCTION_INVOICE, which it does report"
     ),
     IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_CATEGORY: (
         "projection-path category resolution; preflight screens non-declarable categories itself"
@@ -1190,6 +1212,7 @@ OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE: Mapping[
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION: (
             OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
         ),
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
         # Not COMPLETE_DOCUMENT_EVIDENCE like its absent sibling: the evidence
         # is already attached and it is one of the declared facts that is wrong,
         # so the operator resolves a disagreement rather than supplying a
@@ -1283,6 +1306,7 @@ def preflight_detail_for_iva_issue(reason: IvaLedgerAggregationIssueReason) -> s
 
 
 __all__ = [
+    "CALCULATION_NON_HOLDING_PREFLIGHT_REASONS",
     "OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE",
     "LedgerPreflightIssue",
     "LedgerPreflightIssueReason",

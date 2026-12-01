@@ -1,6 +1,10 @@
 {
   "today": "2026-10-30",
   "modality": "normal",
+  "declared_activities": [
+    "A01",
+    "B05"
+  ],
   "payments": [
     {
       "provider_id": "t-portatil",

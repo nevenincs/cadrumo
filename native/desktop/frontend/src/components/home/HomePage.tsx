@@ -50,6 +50,7 @@ function Body({
   withheld,
   onRefresh,
   onOpen,
+  onOpenDeclaration,
 }: {
   state: HomeState;
   attempt: number;
@@ -58,6 +59,7 @@ function Body({
   withheld: ReactNode;
   onRefresh: () => void;
   onOpen: (destination: HomeDestination) => void;
+  onOpenDeclaration?: (workUnitId: string) => void;
 }) {
   const t = useStrings();
   if (state.kind === "loading")
@@ -100,6 +102,7 @@ function Body({
           projection={home.projection}
           locale={locale}
           onOpen={onOpen}
+          onOpenDeclaration={onOpenDeclaration}
         />
       )}
     </div>
@@ -123,6 +126,7 @@ export function HomePage({
   withheld,
   onRefresh,
   onOpen,
+  onOpenDeclaration,
 }: {
   state: HomeState;
   /** Which read this is. A failure is announced again when a new read fails
@@ -141,6 +145,8 @@ export function HomePage({
   withheld?: ReactNode;
   onRefresh: () => void;
   onOpen: (destination: HomeDestination) => void;
+  /** Opens one declaration, where a row names one with local work. */
+  onOpenDeclaration?: (workUnitId: string) => void;
 }) {
   const t = useStrings();
   const own = useRef<HTMLElement>(null);
@@ -190,6 +196,7 @@ export function HomePage({
           withheld={withheld}
           onRefresh={onRefresh}
           onOpen={onOpen}
+          onOpenDeclaration={onOpenDeclaration}
         />
       </div>
     </section>

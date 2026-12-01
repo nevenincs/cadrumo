@@ -390,6 +390,16 @@ class PublicDeclarationsCalendarProjectionV1(BaseModel):
     entries: tuple[PublicDeclarationsCalendarEntryRefV1, ...]
     coverage: ObligationCoverageReport
     suppressed_entries: tuple[PublicDeclarationsCalendarSuppressedEntryV1, ...]
+    profile_questions: tuple[PublicDeclarationsCalendarProfileQuestionV1, ...]
+
+
+class PublicDeclarationsCalendarProfileQuestionV1(BaseModel):
+    """Typed local-human workbench view of DeclarationsCalendarProfileQuestionV1."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    profile_field_path: str
+    affected_modelos: tuple[str, ...]
 
 
 class PublicDeclarationsCalendarEntryRefV1(BaseModel):
@@ -513,6 +523,8 @@ class PublicHomeNextAction(BaseModel):
     action_words: str | None
     reason_words: str | None
     period_words: str | None
+    modelo_words: str | None
+    work_unit_id: str | None
     words_language: OutputLanguage | None
 
 
@@ -541,6 +553,10 @@ class PublicHomeAgendaEntry(BaseModel):
     period_words: str
     words_language: OutputLanguage
     filing_status_words: str | None
+    modelo_words: str | None
+    due_words: str | None
+    state_words: str | None
+    work_unit_id: str | None
     filing_status: OverviewFilingStatus
 
     @model_validator(mode="after")
@@ -572,6 +588,7 @@ class PublicHomeDeclarationResume(BaseModel):
     revision_id: str | None
     state_words: str | None
     period_words: str | None
+    modelo_words: str | None
     words_language: OutputLanguage | None
 
 

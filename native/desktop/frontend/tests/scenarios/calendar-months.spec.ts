@@ -3,6 +3,7 @@ import { label } from "../support/strings";
 import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { calendarButton } from "../support/scenarioRail";
+import { list } from "../support/scenarioModelo";
 import {
   showCalendar,
   calendarReads,
@@ -72,7 +73,7 @@ test("the calendar's months draw each filing window across the days it is open",
   const spans = weekRuns(fixtureDay(10, 1), fixtureDay(10, 20), 0);
   expect(spans.length).toBeGreaterThan(1);
   await expect(window303).toHaveCount(spans.length);
-  const continued = spans.map((_, index) => index).slice(1);
+  const continued = spans.map((_, index) => index).slice(0, -1);
   for (const [index, [from, to]] of spans.entries()) {
     const bar = await edges(window303.nth(index));
     const first = await edges(dayOf(from));
@@ -82,13 +83,14 @@ test("the calendar's months draw each filing window across the days it is open",
     // Under the days it covers, not over them.
     expect(bar.top, from).toBeGreaterThan(first.top);
   }
-  // It is one thing to hear and to reach, said once with its days and where
-  // it stands; the rest of it is for the eye.
+  // It is one deadline to see, to hear and to reach: the part that ends on
+  // its closing day says it, with its days and where it stands; the rest of
+  // it is a bare span for the eye.
   const short = new Intl.DateTimeFormat("en", {
     day: "numeric",
     month: "short",
   });
-  await expect(window303.first()).toHaveAccessibleName(
+  await expect(window303.last()).toHaveAccessibleName(
     [
       `${label("desktop.calendar.modelo", { modelo: "303" })} ${fixtureYear}-3T`,
       short.formatRange(
@@ -105,16 +107,15 @@ test("the calendar's months draw each filing window across the days it is open",
     await expect(window303.nth(index)).toHaveAttribute("aria-hidden", "true");
     await expect(window303.nth(index)).toHaveAttribute("tabindex", "-1");
   }
-  // It is named in full once in the month, where it is first drawn; the
-  // weeks it goes on across carry its Modelo alone.
-  await expect(window303.getByText("303", { exact: true })).toHaveCount(
-    spans.length,
-  );
-  await expect(window303.first().getByText(`${fixtureYear}-3T`)).toBeVisible();
+  // It is named once, on its closing day; the weeks before carry no text,
+  // so the month never reads as several deadlines.
+  await expect(window303.getByText("303", { exact: true })).toHaveCount(1);
+  await expect(
+    window303.last().getByText("303", { exact: true }),
+  ).toBeVisible();
+  await expect(window303.last().getByText(`${fixtureYear}-3T`)).toBeVisible();
   for (const index of continued)
-    await expect(
-      window303.nth(index).getByText(`${fixtureYear}-3T`),
-    ).toBeHidden();
+    await expect(window303.nth(index)).toHaveText("");
   // A window closes with a rounded pill end and has no border.
   const measures = await window303.last().evaluate((bar) => ({
     closing: getComputedStyle(bar).borderRightWidth,
@@ -126,14 +127,14 @@ test("the calendar's months draw each filing window across the days it is open",
   expect(measures.opening).toBe("0px");
   // Pressed, a part that is only for the eye chooses the obligation and
   // leaves the keyboard on the part that is its stop, the view unmoved.
-  await window303.nth(2).scrollIntoViewIfNeeded();
+  await window303.first().scrollIntoViewIfNeeded();
   const before = await page.evaluate((element) => element.scrollTop);
-  await window303.nth(2).click();
-  await expect(window303.first()).toHaveAttribute("aria-pressed", "true");
-  await expect(window303.first()).toBeFocused();
-  expect(await page.evaluate((element) => element.scrollTop)).toBe(before);
   await window303.first().click();
-  await expect(window303.first()).toHaveAttribute("aria-pressed", "false");
+  await expect(window303.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(window303.last()).toBeFocused();
+  expect(await page.evaluate((element) => element.scrollTop)).toBe(before);
+  await window303.last().click();
+  await expect(window303.last()).toHaveAttribute("aria-pressed", "false");
   // Windows open over the same days each keep a row of their own.
   const tops = new Set<number>();
   for (const key of [
@@ -276,7 +277,8 @@ test("a maximized calendar shows the months and the list together, and one marks
   await expect(row).not.toHaveAttribute("aria-current");
   await bars.first().scrollIntoViewIfNeeded();
   await bars.first().click();
-  await expect(bars.first()).toHaveAttribute("aria-pressed", "true");
+  // The part that says the deadline, where it closes, is the one pressed.
+  await expect(bars.last()).toHaveAttribute("aria-pressed", "true");
   await expect(row).toHaveAttribute("aria-current", "true");
   await expect(row).toBeInViewport();
   await expect(row.getByRole("button")).toHaveAttribute("aria-pressed", "true");
@@ -286,9 +288,9 @@ test("a maximized calendar shows the months and the list together, and one marks
   );
   // Chosen in the list, the last obligation of the range is brought into
   // view among the months, and it alone is chosen.
-  const far = page
-    .locator(`.calendar-bar[data-entry="100:${fixtureYear}"]`)
-    .first();
+  const far = page.locator(
+    `.calendar-bar[data-entry="100:${fixtureYear}"]:not([tabindex="-1"])`,
+  );
   await expect(far).not.toBeInViewport();
   await list
     .locator(`li[data-entry="100:${fixtureYear}"]`)
@@ -298,7 +300,7 @@ test("a maximized calendar shows the months and the list together, and one marks
   await expect(far).toBeInViewport();
   await expect(row).not.toHaveAttribute("aria-current");
   await expect(list.locator('[aria-current="true"]')).toHaveCount(1);
-  await expect(bars.first()).toHaveAttribute("aria-pressed", "false");
+  await expect(bars.last()).toHaveAttribute("aria-pressed", "false");
   // The window's own row of controls does not cover what was brought in.
   const head = (await page.locator(".calendar-head").boundingBox())!;
   expect((await far.boundingBox())!.y).toBeGreaterThanOrEqual(
@@ -557,9 +559,17 @@ test("the calendar says what its marks are, and has a way back to where it stand
   expect(await shape(0)).toEqual({ filled: true, edge: "0px" });
   expect(await shape(1)).toEqual({ filled: false, edge: "2px" });
   // Each count carries the mark its reading has among the months; what is
-  // simply due has none.
+  // simply due has none. The counts are the declarations list's.
+  const served = list();
+  const kinds = (
+    [
+      ["late", served.overdue_count_words],
+      ["due", served.due_count_words],
+      ["unknown", served.undetermined_count_words],
+    ] as const
+  ).flatMap(([kind, words]) => (words === null ? [] : [kind]));
   const counts = page.locator(".calendar-standing [data-slot=badge]");
-  await expect(counts).toHaveCount(4);
+  await expect(counts).toHaveCount(kinds.length);
   // Read aloud, the counts say what they are counts of.
   await expect(page.locator(".calendar-standing")).toHaveAccessibleName(
     label("desktop.calendar.standing"),
@@ -568,7 +578,7 @@ test("the calendar says what its marks are, and has a way back to where it stand
     await counts.evaluateAll((badges) =>
       badges.map((badge) => badge.querySelector("[data-slot=icon]") !== null),
     ),
-  ).toEqual([true, false, true, true]);
+  ).toEqual(kinds.map((kind) => kind !== "due"));
 
   // The way back is named in the language's word for today, since the
   // calendar was worked out today.

@@ -333,6 +333,9 @@ def link_manual_transaction_invoice(
             "invoice_id": invoice_id,
             "source_command": trimmed_source_command,
             "mutation_kind": "invoice_linkage",
+            # The link writes the invoice's counterparty on a movement that
+            # names none; the history says so without carrying the name.
+            **({"counterparty_source": "invoice"} if current.raw.counterparty is None else {}),
         },
     )
     # The event write rides the SAME batch as the two catalogues, so a crash

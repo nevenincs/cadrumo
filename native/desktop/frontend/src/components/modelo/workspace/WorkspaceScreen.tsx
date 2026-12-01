@@ -20,6 +20,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { ledgerFailure, type LedgerOutcome } from "../../../shell/ledger";
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
 import {
   createWorkRequest,
   MODELO_ACTOR,
@@ -56,7 +57,7 @@ import { runNotice } from "./runNotice";
 import {
   opensFromReview,
   opensIvaWallet,
-  StatementDoor,
+  NoticeDoors,
   useStandingNotice,
 } from "./RefusalStanding";
 import {
@@ -117,6 +118,8 @@ import { ACTION_VIEW, ModeloWorkspace, type WorkspaceView } from "./Workspace";
 import { WORKSPACE_PANE_IDS } from "./WorkspacePanes";
 import type { ModeloFormNextAction } from "../../../shell/modeloContract/modeloWork";
 
+type OpenMovement = (id: string, period?: PublicPeriod | null) => void;
+
 type Read =
   | { phase: "reading" }
   | { phase: "failed"; code: string }
@@ -175,7 +178,7 @@ function Ready({
   openLink(url: string): void;
   onOpenWork?: (workUnitId: string) => void;
   /** Opens one ledger movement in the Libro, where the shell has one. */
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenMovement;
   onOpenInvoice?: (invoiceId: string) => void;
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;
   initialView: WorkspaceView;
@@ -360,8 +363,8 @@ function Ready({
       );
   };
 
-  // What a correction of the recorded filing offers, read when it is asked
-  // for.
+  // What a correction of the recorded filing offers, read once it is
+  // recorded, so the offer says beforehand what a correction waits on.
   const filingRecord = unit?.current_filing_record_id ?? null;
   const currentCorrection =
     correctionRead?.filingRecord === filingRecord &&
@@ -371,7 +374,7 @@ function Ready({
       : null;
   const correction = currentCorrection?.context ?? null;
   useEffect(() => {
-    if (!correcting || !filingRecord) return;
+    if (envelope.form.form.edit_closure === null || !filingRecord) return;
     let current = true;
     port
       .submit("modelo.work.amendment_context", {
@@ -397,7 +400,7 @@ function Ready({
     return () => {
       current = false;
     };
-  }, [correcting, filingRecord, port, language]);
+  }, [envelope.form.form.edit_closure, filingRecord, port, language]);
 
   /** Has the application read each corrected figure as typed, then sends
    * the correction with the figures it read. */
@@ -737,6 +740,7 @@ function Ready({
     notice.openingBalance.modelo === envelope.form.form.modelo
       ? notice.openingBalance
       : null;
+  const door = notice?.movement;
   // The balance door opens only the declaration on screen; a step naming
   // another work unit offers nothing here.
   const ivaWalletDoor =
@@ -760,17 +764,14 @@ function Ready({
             icon={<Icon name={notice.tone === "success" ? "check" : "alert"} />}
           >
             <span>{notice.words}</span>
-            {notice.movement && onOpenMovement && (
+            {door && onOpenMovement && (
               <Button
                 variant="link"
                 className="min-h-control-xs"
                 data-refusal-step="open_movement"
-                onClick={() =>
-                  notice.movement &&
-                  onOpenMovement(notice.movement.transactionId)
-                }
+                onClick={() => onOpenMovement(door.transactionId, door.period)}
               >
-                {notice.movement.words}
+                {door.words}
               </Button>
             )}
             {openingBalanceDoor && (
@@ -802,12 +803,7 @@ function Ready({
                 {ivaWalletDoor.words}
               </Button>
             )}
-            {notice.statement && (
-              <StatementDoor
-                statement={notice.statement}
-                onOpenForm={() => setView("form")}
-              />
-            )}
+            <NoticeDoors notice={notice} onOpenForm={() => setView("form")} />
           </Alert>
         </div>
       )}
@@ -1072,6 +1068,7 @@ function Ready({
             onDiscard={discard}
             onCorrect={baseline && correction ? correct : null}
             onRelated={filingRecord ? () => setRelatedOpen(true) : undefined}
+            onAddReceipt={() => setView("file")}
           />
         ),
         dialogs: (
@@ -1285,7 +1282,7 @@ export function WorkspaceScreen({
   onOpenWork?: (workUnitId: string) => void;
   /** Opens one ledger movement in the Libro, where the shell has one; a
    * refusal that names a movement offers it only with this. */
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenMovement;
   /** The invoice a check line asks a document for; only a window with a Libro can open it. */
   onOpenInvoice?: (invoiceId: string) => void;
   /** The counterparty a calculation note asks a statement for; only a

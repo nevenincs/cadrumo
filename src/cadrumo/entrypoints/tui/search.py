@@ -88,6 +88,7 @@ def _host_or_none(app: object) -> TuiSearchHostV1 | None:
 _RESULT_LABEL_LOCALE_KEYS: Final[Mapping[WorkbenchSearchLabelKey, str]] = {
     WorkbenchSearchLabelKey.LEDGER_ENTRY: "tui.search.result.label.ledger_entry",
     WorkbenchSearchLabelKey.LEDGER_EVIDENCE: "tui.search.result.label.ledger_evidence",
+    WorkbenchSearchLabelKey.INVOICE: "tui.search.result.label.invoice",
     WorkbenchSearchLabelKey.DECLARATION: "tui.search.result.label.declaration",
     WorkbenchSearchLabelKey.MODELO: "tui.search.result.label.modelo",
     WorkbenchSearchLabelKey.REVISION: "tui.search.result.label.revision",
@@ -99,6 +100,7 @@ _RESULT_LABEL_LOCALE_KEYS: Final[Mapping[WorkbenchSearchLabelKey, str]] = {
 _RESULT_SOURCE_LOCALE_KEYS: Final[Mapping[WorkbenchSearchSource, str]] = {
     WorkbenchSearchSource.LEDGER_ENTRY: "tui.search.result.source.ledger_entry",
     WorkbenchSearchSource.LEDGER_EVIDENCE: "tui.search.result.source.ledger_evidence",
+    WorkbenchSearchSource.INVOICE: "tui.search.result.source.invoice",
     WorkbenchSearchSource.DECLARATION: "tui.search.result.source.declaration",
     WorkbenchSearchSource.MODELO: "tui.search.result.source.modelo",
     WorkbenchSearchSource.REVISION: "tui.search.result.source.revision",
@@ -114,6 +116,7 @@ RESULT_STATUS_LOCALE_KEYS: Final[Mapping[WorkbenchSearchStatus, str]] = {
     WorkbenchSearchStatus.LEDGER_EVIDENCE_CAPTURED: "tui.search.result.status.ledger_evidence_captured",
     WorkbenchSearchStatus.LEDGER_EVIDENCE_MISSING: "tui.search.result.status.ledger_evidence_missing",
     WorkbenchSearchStatus.LEDGER_EVIDENCE_STALE: "tui.search.result.status.ledger_evidence_stale",
+    WorkbenchSearchStatus.INVOICE_RECORDED: "tui.search.result.status.invoice_recorded",
     WorkbenchSearchStatus.DECLARATION_DRAFT: "tui.search.result.status.declaration_draft",
     WorkbenchSearchStatus.DECLARATION_IN_PROGRESS: "tui.search.result.status.declaration_in_progress",
     WorkbenchSearchStatus.DECLARATION_NEEDS_ATTENTION: "tui.search.result.status.declaration_needs_attention",

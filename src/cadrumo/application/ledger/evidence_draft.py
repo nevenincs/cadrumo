@@ -39,10 +39,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from ...core.draft_discrepancy import DraftDiscrepancyKind
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
-from .invoice_draft_records import InvoiceDraft
+from .invoice_draft_records import DraftDiscrepancyFinding, InvoiceDraft
 
 __all__ = [
     "CounterpartyDraftSide",
@@ -192,6 +193,42 @@ _READING_FIGURES: tuple[UnreadConfirmField, ...] = ("iva_amount", "grand_total",
 """The figures a label reading reports unread when its model fill did not run, beside the confirm's own needs."""
 
 
+_WITHHOLDING_FINDINGS: frozenset[tuple[DraftDiscrepancyKind, str]] = frozenset(
+    {
+        (DraftDiscrepancyKind.ARITHMETIC_CLOSURE, "grand_total"),
+        (DraftDiscrepancyKind.RATE_INCONSISTENT, "iva_rate"),
+        (DraftDiscrepancyKind.RATE_INCONSISTENT, "recargo_amount"),
+    }
+)
+"""The printed-arithmetic findings on which the label reading keeps none of the document's tax figures."""
+
+_WITHHELD_FIGURES: tuple[UnreadConfirmField, ...] = ("taxable_base", "iva_amount", "grand_total")
+"""The figures such a finding leaves empty, of those a review names as unread."""
+
+
+def withheld_confirm_fields(
+    draft: InvoiceDraft,
+) -> tuple[DraftDiscrepancyFinding, tuple[UnreadConfirmField, ...]] | None:
+    """Return the finding that kept the document's figures out of the reading, and the figures it left empty.
+
+    When the printed base and cuota do not add up to the printed total, or the
+    cuota is not the printed rate of the base, the reading takes none of those
+    figures rather than guess which one is wrong. They were printed and read,
+    so a review says why they are empty instead of naming them unread.
+    ``None`` when no such finding stands or it left nothing empty.
+    """
+    finding = next(
+        (row for row in draft.discrepancies if (row.kind, row.field) in _WITHHOLDING_FINDINGS),
+        None,
+    )
+    if finding is None:
+        return None
+    fields: tuple[UnreadConfirmField, ...] = tuple(
+        field for field in _WITHHELD_FIGURES if getattr(draft, field) is None
+    )
+    return (finding, fields) if fields else None
+
+
 def unread_confirm_fields(
     draft: InvoiceDraft,
     *,
@@ -203,7 +240,9 @@ def unread_confirm_fields(
     First the fields a confirm refuses as absent when neither the person nor
     the document states them: the counterparty's identifier and name, the
     invoice number, its date and its taxable base. Then the figures the reading
-    itself reported it could not finish, where they are still empty. A party
+    itself reported it could not finish, where they are still empty. Figures a
+    printed-arithmetic finding kept out of the reading are not named: the
+    finding says why they are empty (see :func:`withheld_confirm_fields`). A party
     field the reading reported is never named on its own account: which party
     is the counterparty depends on the side, and the filer's own side is not
     asked of the document. The queue and the review read this one answer.
@@ -216,6 +255,7 @@ def unread_confirm_fields(
         reading_unread: The fields a label reading reported unread because its
             model fill did not run.
     """
+    withheld = withheld_confirm_fields(draft)
     unread: list[UnreadConfirmField] = []
     if kind is InvoiceKind.ISSUED:
         if draft.customer_tax_id is None:
@@ -234,7 +274,7 @@ def unread_confirm_fields(
     if draft.taxable_base is None:
         unread.append("taxable_base")
     unread.extend(field for field in _READING_FIGURES if field in reading_unread and getattr(draft, field) is None)
-    return tuple(unread)
+    return tuple(field for field in unread if withheld is None or field not in withheld[1])
 
 
 class PrintedTotalDiscrepancy(BaseModel):

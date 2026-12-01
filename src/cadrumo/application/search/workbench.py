@@ -67,6 +67,7 @@ class WorkbenchSearchKind(StrEnum):
 
     LEDGER_ENTRY = "ledger_entry"
     LEDGER_EVIDENCE = "ledger_evidence"
+    INVOICE = "invoice"
     DECLARATION = "declaration"
     MODELO = "modelo"
     REVISION = "revision"
@@ -81,6 +82,7 @@ class WorkbenchSearchSource(StrEnum):
 
     LEDGER_ENTRY = "ledger.entry_projection"
     LEDGER_EVIDENCE = "ledger.evidence_projection"
+    INVOICE = "ledger.invoice_projection"
     DECLARATION = "modelo.declaration_projection"
     MODELO = "modelo.catalogue_projection"
     REVISION = "modelo.calculation_history_projection"
@@ -99,6 +101,7 @@ class WorkbenchSearchStatus(StrEnum):
     LEDGER_EVIDENCE_CAPTURED = "ledger.evidence.captured"
     LEDGER_EVIDENCE_MISSING = "ledger.evidence.missing"
     LEDGER_EVIDENCE_STALE = "ledger.evidence.stale"
+    INVOICE_RECORDED = "ledger.invoice.recorded"
     DECLARATION_DRAFT = "declaration.draft"
     DECLARATION_IN_PROGRESS = "declaration.in_progress"
     DECLARATION_NEEDS_ATTENTION = "declaration.needs_attention"
@@ -124,6 +127,7 @@ class WorkbenchSearchLabelKey(StrEnum):
 
     LEDGER_ENTRY = "search.ledger_entry"
     LEDGER_EVIDENCE = "search.ledger_evidence"
+    INVOICE = "search.invoice"
     DECLARATION = "search.declaration"
     MODELO = "search.modelo"
     REVISION = "search.revision"
@@ -138,6 +142,7 @@ _SOURCE_BY_KIND: dict[WorkbenchSearchKind, WorkbenchSearchSource] = {
     for kind, kind_source in (
         (WorkbenchSearchKind.LEDGER_ENTRY, WorkbenchSearchSource.LEDGER_ENTRY),
         (WorkbenchSearchKind.LEDGER_EVIDENCE, WorkbenchSearchSource.LEDGER_EVIDENCE),
+        (WorkbenchSearchKind.INVOICE, WorkbenchSearchSource.INVOICE),
         (WorkbenchSearchKind.DECLARATION, WorkbenchSearchSource.DECLARATION),
         (WorkbenchSearchKind.MODELO, WorkbenchSearchSource.MODELO),
         (WorkbenchSearchKind.REVISION, WorkbenchSearchSource.REVISION),
@@ -165,6 +170,7 @@ _STATUSES_BY_SOURCE: dict[WorkbenchSearchSource, frozenset[WorkbenchSearchStatus
             WorkbenchSearchStatus.LEDGER_EVIDENCE_STALE,
         }
     ),
+    WorkbenchSearchSource.INVOICE: frozenset({WorkbenchSearchStatus.INVOICE_RECORDED}),
     WorkbenchSearchSource.DECLARATION: frozenset(
         {
             WorkbenchSearchStatus.DECLARATION_DRAFT,
@@ -201,6 +207,7 @@ _OPAQUE_IDENTITY_KINDS = frozenset(
     {
         WorkbenchSearchKind.LEDGER_ENTRY,
         WorkbenchSearchKind.LEDGER_EVIDENCE,
+        WorkbenchSearchKind.INVOICE,
         WorkbenchSearchKind.HISTORY,
         WorkbenchSearchKind.RECONCILIATION,
         WorkbenchSearchKind.NOTIFICATION,
@@ -553,6 +560,16 @@ def _derived_stable_id(document: WorkbenchSearchDocument) -> Hex64Str:
     return hmac.digest(_OPAQUE_IDENTITY_KEY, canonical, hashlib.sha256).hex()
 
 
+def workbench_search_document_identity(document: WorkbenchSearchDocument) -> Hex64Str:
+    """The ``stable_id`` a result of ``document`` carries in this process.
+
+    A caller that built the snapshot keeps its own map from this identity to
+    the record it projected, so a ranked result can be traced back to that
+    record without the result ever carrying the record's own identifier.
+    """
+    return _derived_stable_id(document)
+
+
 def _score_document(document: WorkbenchSearchDocument, query: str) -> float | None:
     query_tokens = _tokens(query)
     safe_terms = _safe_search_terms(document)
@@ -627,4 +644,5 @@ __all__ = [
     "WorkbenchSearchSource",
     "WorkbenchSearchStatus",
     "require_admission_reason_matches_state",
+    "workbench_search_document_identity",
 ]

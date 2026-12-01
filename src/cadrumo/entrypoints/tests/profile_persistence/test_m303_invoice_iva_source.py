@@ -73,6 +73,7 @@ from cadrumo.application.modelo.workbench_read import (
 from cadrumo.application.operations.error_detail import OperationErrorDetailKind, OperationErrorDetailV1
 from cadrumo.application.operations.models import OperationRequest, OperationTerminalReceipt
 from cadrumo.application.operations.next_step import OperationOpenMovementStepV1
+from cadrumo.application.operations.public_period import PublicPeriod
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
@@ -514,6 +515,8 @@ def test_readiness_and_calculation_refuse_the_same_movement(
     step = refused.value.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationOpenMovementStepV1)
     assert step.transaction_id == paying
+    # The door opens the Libro on the quarter its movement was paid in, the equipment invoice's March.
+    assert step.period == PublicPeriod(filing_year=_YEAR, code="1T")
     assert refused.value.translated_message == "application.modelo.errors.ledger_preflight_blocked_movement"
     assert not quarter.calculations.load(operation=operation).revisions
 

@@ -23,7 +23,9 @@ from ....core.draft_discrepancy import DraftDiscrepancyKind
 from ....core.field_grounding import FieldGroundingOutcome
 from ....core.field_origin import FieldOrigin
 from ....domain.iva.regime_legend import resolve_regime_legends
+from ....domain.iva.schema import InvoiceKind
 from ..document_transcription import DocumentTranscription
+from ..evidence_draft import unread_confirm_fields, withheld_confirm_fields
 from ..evidence_input import EvidenceInput
 from ..evidence_input_ports import EvidenceInputPorts
 from ..evidence_textlayer import text_layer_transcriber_identity
@@ -388,10 +390,25 @@ def test_a_heading_word_that_names_its_party_and_identifier_on_one_line_reads_bo
     envelopes = {envelope.field: envelope for envelope in draft.provenance}
 
     assert draft.supplier_tax_id == "A00010041"
-    assert draft.supplier_name == "Suministros Iberia SA"
+    # No colon sets the word apart, so it may open the name: the name keeps it.
+    assert draft.supplier_name == "Proveedor Suministros Iberia SA"
     assert envelopes["supplier_tax_id"].grounding is FieldGroundingOutcome.ANCHORED
     assert envelopes["supplier_tax_id"].origin is FieldOrigin.TEXT_RULES
     assert not [finding for finding in draft.discrepancies if finding.field == "supplier_tax_id"]
+
+
+def test_a_party_word_set_apart_by_a_colon_stays_out_of_the_name(operation: PinnedAuthorityOperation) -> None:
+    text = (
+        "FACTURA SW-8790\n"
+        "Proveedor: Suministros Iberia SA  NIF A00010041\n"
+        "Base imponible: 100,00 EUR\n"
+        "TOTAL FACTURA: 100,00 EUR"
+    )
+
+    draft = _read(text, operation).draft
+
+    assert draft.supplier_tax_id == "A00010041"
+    assert draft.supplier_name == "Suministros Iberia SA"
 
 
 def test_two_party_words_on_one_colon_free_line_read_no_identity(operation: PinnedAuthorityOperation) -> None:
@@ -428,6 +445,37 @@ def test_a_title_carrying_a_date_reads_no_invoice_number(operation: PinnedAuthor
     text = "FACTURA 20/09/2026\nBase imponible: 100,00 EUR\nTOTAL FACTURA: 100,00 EUR"
 
     assert _read(text, operation).draft.invoice_number is None
+
+
+def test_figures_that_do_not_add_up_to_the_total_are_named_as_kept_out_not_as_unread(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    text = (
+        "FACTURA\n"
+        "Numero de factura: A-0007\n"
+        "Fecha: 20/09/2026\n"
+        "Proveedor NIF A00010041\n"
+        "Base imponible: 100,00 EUR\n"
+        "IVA 21 %: 21,00 EUR\n"
+        "TOTAL FACTURA: 150,00 EUR"
+    )
+
+    draft = _read(text, operation).draft
+    withheld = withheld_confirm_fields(draft)
+
+    assert withheld is not None
+    finding, fields = withheld
+    assert finding.kind is DraftDiscrepancyKind.ARITHMETIC_CLOSURE
+    assert fields == ("taxable_base", "iva_amount", "grand_total")
+    assert unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED, reading_unread=("grand_total", "iva_amount")) == (
+        "supplier_name",
+    )
+
+
+def test_figures_that_add_up_are_kept_and_nothing_is_named_as_kept_out(operation: PinnedAuthorityOperation) -> None:
+    text = "Base imponible: 100,00 EUR\nIVA 21 %: 21,00 EUR\nTOTAL FACTURA: 121,00 EUR"
+
+    assert withheld_confirm_fields(_read(text, operation).draft) is None
 
 
 # --- declining ---------------------------------------------------------------

@@ -52,6 +52,9 @@ _ZONE_REASON_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "workbench.home.declarations_resume_projector_unavailable": (
             "application.overview.served.home.zone.home_declarations_resume_projector_unavailable"
         ),
+        "workbench.home.ledger_readiness_unmeasured": (
+            "application.overview.served.home.zone.ledger_readiness_unmeasured"
+        ),
         "workbench.home.messages_never_pulled": "application.overview.served.home.zone.home_messages_never_pulled",
         "workbench.home.taxpayer_profile_incomplete": (
             "application.overview.served.home.zone.home_taxpayer_profile_incomplete"
@@ -88,7 +91,7 @@ _DECLARATION_STATE_LOCALE_KEYS: Final[Mapping[HomeDeclarationState, str]] = Mapp
 )
 """One catalogue key per closed resumable-declaration state."""
 
-_LEDGER_SUMMARY_LOCALE_KEY: Final = "application.overview.served.home.ledger_summary"
+_LEDGER_SUMMARY_LOCALE_KEY: Final = "application.overview.served.home.ledger_readiness"
 
 
 def _words(key: str | None, language: OutputLanguage, **context: object) -> str | None:
@@ -115,7 +118,18 @@ def _serve_zone_state(state: HomeZoneState, language: OutputLanguage) -> HomeZon
 
 
 def _serve_next_action(item: HomeNextAction, language: OutputLanguage) -> HomeNextAction:
-    """``item`` with its action, reason and period said in ``language``."""
+    """``item`` with its action, reason and period said in ``language``.
+
+    An action taken from a declarations-list row arrives said in the list's
+    words, which stand: Home says that row's step as the list says it. Its
+    reason is said from its code only where the row did not say one.
+    """
+    if item.words_language is not None:
+        if item.reason_words is not None:
+            return item
+        return item.model_copy(
+            update={"reason_words": _words(_REASON_LOCALE_KEYS.get(item.reason_code), item.words_language)}
+        )
     served_action = served_action_fields(str(item.action.action.action_id), language)["action_words"]
     action_words = served_action if isinstance(served_action, str) else None
     reason = _words(_REASON_LOCALE_KEYS.get(item.reason_code), language)
@@ -132,7 +146,9 @@ def _serve_next_action(item: HomeNextAction, language: OutputLanguage) -> HomeNe
 
 
 def _serve_declaration_resume(item: HomeDeclarationResume, language: OutputLanguage) -> HomeDeclarationResume:
-    """``item`` with its state and period said in ``language``."""
+    """``item`` with its state and period said in ``language``, unless the declarations list already said them."""
+    if item.words_language is not None:
+        return item
     return item.model_copy(
         update={
             "state_words": _words(_DECLARATION_STATE_LOCALE_KEYS[item.state], language),
@@ -148,9 +164,9 @@ def _serve_ledger_readiness(ledger: HomeLedgerReadiness, language: OutputLanguag
         _LEDGER_SUMMARY_LOCALE_KEY,
         language,
         entries=ledger.entries,
-        requiring_review=ledger.requiring_review,
-        unclassified=ledger.unclassified,
-        missing_evidence=ledger.missing_evidence,
+        to_fix=ledger.to_fix,
+        to_classify=ledger.to_classify,
+        documents_to_review=ledger.documents_to_review,
     )
     return ledger.model_copy(update={"summary_words": words, "words_language": None if words is None else language})
 

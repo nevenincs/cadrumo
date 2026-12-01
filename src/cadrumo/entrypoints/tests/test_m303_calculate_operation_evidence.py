@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import cast
 from uuid import UUID
@@ -65,7 +65,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _PROFILE_ID = "3a1f0b2c-4d5e-4f60-8a71-92b3c4d5e6f7"
 _CLOCK = datetime(2026, 1, 2, 10, tzinfo=UTC)
-_OBSERVED_AT = datetime(2025, 12, 31, 12, tzinfo=UTC)
+# Noon of the first day after the fourth quarter closes, before the capture clock.
+_OBSERVED_AT = _CLOCK - timedelta(hours=22)
 
 
 class _Events:

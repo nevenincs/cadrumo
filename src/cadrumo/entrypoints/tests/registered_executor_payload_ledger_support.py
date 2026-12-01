@@ -49,6 +49,7 @@ from ...application.ledger.tests.manual_transaction_support import create_manual
 from ...application.ledger.update_contracts import LedgerUpdatePatch
 from ...application.operations.public_period import PublicPeriod
 from ...application.operations.public_scalar import PublicDecimal
+from ...core.external_constants import OutputLanguage
 from ...core.ledger_known_values import LedgerKnownValueKind
 from ...core.ledger_sort import LedgerSortField
 from ...core.period import Period
@@ -352,6 +353,18 @@ def _ledger_sealed_read(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(
         ctx.profile_subject,
         {"profile_id": ctx.profile_id, "transaction_ids": (created.ref.transaction_id, "f" * 64)},
+    )
+
+
+def _ledger_search(ctx: PayloadContext) -> PayloadResult:
+    """Look for a word one stored movement's description carries."""
+    ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
+    _seed_unprocessed_outgoing(
+        ctx, ports, booked_date=_days_ago(1), amount="21.00", description="conformance search papeleria"
+    )
+    return ctx.request(
+        ctx.profile_subject,
+        {"profile_id": ctx.profile_id, "output_language": OutputLanguage.ES, "query": "papeleria", "limit": 20},
     )
 
 
@@ -866,6 +879,7 @@ LEDGER_BUILDERS: dict[str, PayloadBuilder] = {
     "ledger.merge": _ledger_merge,
     "ledger.update": _ledger_update,
     "ledger.sealed.read": _ledger_sealed_read,
+    "ledger.search": _ledger_search,
     LEDGER_BATCH_UPDATE_PREVIEW_OPERATION_DEFINITION_ID: _ledger_batch_update_preview,
     LEDGER_BATCH_UPDATE_OPERATION_DEFINITION_ID: _ledger_batch_update,
     "ledger.reset": _ledger_reset,

@@ -14,7 +14,9 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.deadlines.effective_close import DEFAULT_DUE_SOON_DAYS
 from ....domain.deadlines.festivos import DeadlineHolidayCoverage
 from ....domain.deadlines.models import ObligationStatus
+from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnitState
+from ....domain.user_profile.labels import profile_field_label_key
 from ...overview.calendar import holiday_coverage_statement
 from ...overview.calendar_models import (
     OverviewAeatSubmissionState,
@@ -29,6 +31,7 @@ from ..declaration_summary import DeclarationSummary, DeclarationSummaryState
 from ..declaration_targets import DeclarationTarget
 from ..declarations_calendar import (
     DeclarationsCalendarEntryRefV1,
+    DeclarationsCalendarProfileQuestionV1,
     DeclarationsCalendarProjectionV1,
     DeclarationsCalendarSource,
     DeclarationsCalendarSourceStateV1,
@@ -61,6 +64,7 @@ from ..declarations_workspace_contracts import (
     DeclarationsWorkspaceZoneStateV1,
 )
 from ..work_form_header import ModeloFormDeadlineTone
+from ..work_form_wording import date_text
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -285,11 +289,126 @@ def test_undetermined_and_window_missing_modelos_remain_visible_as_advice() -> N
         AdvisedObligation(modelo="349", reason=CoverageAdviceReason.APPLICABLE_WINDOW_MISSING),
     )
 
-    rows = declaration_list_rows(_workspace(), _calendar(advised=advice))
+    rows = {row.modelo: row for row in declaration_list_rows(_workspace(), _calendar(advised=advice))}
 
-    assert {row.modelo for row in rows} == {"100", "349"}
-    assert all(row.group is DeclarationListGroup.MAYBE and row.period is None for row in rows)
-    assert {row.advice for row in rows} == {item.reason for item in advice}
+    assert set(rows) == {"100", "349"}
+    assert all(row.period is None for row in rows.values())
+    assert {row.advice for row in rows.values()} == {item.reason for item in advice}
+    assert (rows["100"].group, rows["100"].state) == (DeclarationListGroup.MAYBE, "maybe")
+    # Owed, not in doubt: listed with the returns due, its window unknown.
+    assert (rows["349"].group, rows["349"].state) == (DeclarationListGroup.NOT_STARTED, "deadline_unknown")
+
+
+def test_the_list_counts_what_is_owed_apart_from_what_the_profile_leaves_undetermined() -> None:
+    advice = (
+        AdvisedObligation(modelo="130", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+        AdvisedObligation(modelo="111", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+        AdvisedObligation(modelo="100", reason=CoverageAdviceReason.APPLICABLE_WINDOW_MISSING),
+    )
+    later = _entry(external=False, period=Period.from_year_and_code(_YEAR, "2T"), close=date(_YEAR, 7, 21))
+    recorded = _local(DeclarationSummaryState.RECORDED)
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.ES
+    )
+
+    projection = project_declarations_list(request, _workspace(recorded), _calendar(later, advised=advice))
+
+    # The 303 2T due and the 100 owed without a window are pending; the recorded 1T is not.
+    assert projection.pending_count == 2
+    assert projection.undetermined_count == 2
+    assert projection.undetermined_count_words == tr(
+        "workspace.declarations.list.count.undetermined", count=2, locale="es"
+    )
+    restored = ModeloDeclarationsListProjectionV1.model_validate_json(projection.model_dump_json())
+    assert restored == projection
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_the_list_counts_its_overdue_and_open_deadlines_as_each_row_counts_its_days(language: OutputLanguage) -> None:
+    soon = _entry(external=False, period=Period.from_year_and_code(_YEAR, "2T"), close=date(_YEAR, 5, 5))
+    overdue = _entry(external=False)
+    third = Period.from_year_and_code(_YEAR, "3T")
+    recorded = _local(DeclarationSummaryState.RECORDED, work="c" * 64).model_copy(update={"period": third})
+    recorded_deadline = _entry(external=False, period=third, close=date(_YEAR, 5, 2))
+    advice = (AdvisedObligation(modelo="130", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),)
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=language
+    )
+
+    projection = project_declarations_list(
+        request, _workspace(recorded), _calendar(soon, overdue, recorded_deadline, advised=advice)
+    )
+
+    # Each count agrees with the days the rows themselves carry; a recorded return and an advised one have none.
+    assert projection.overdue_count == sum(1 for row in projection.rows if row.days_overdue is not None) == 1
+    assert projection.due_count == sum(1 for row in projection.rows if row.days_remaining is not None) == 1
+    assert projection.overdue_count_words == tr(
+        "workspace.declarations.list.count.overdue", count=1, locale=language.value
+    )
+    assert projection.due_count_words == tr("workspace.declarations.list.count.due", count=1, locale=language.value)
+
+
+def test_nothing_undetermined_says_no_undetermined_count() -> None:
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.EN
+    )
+
+    projection = project_declarations_list(request, _workspace(), _calendar(_entry(external=False)))
+
+    assert (projection.pending_count, projection.undetermined_count) == (1, 0)
+    assert projection.undetermined_count_words is None
+    assert (projection.due_count, projection.due_count_words) == (0, None)
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_an_undetermined_row_names_the_profile_fields_it_waits_on_with_a_door_to_each(
+    language: OutputLanguage,
+) -> None:
+    path = "irpf.art109_activity_income_withholding_ge_70pct"
+    advice = (
+        AdvisedObligation(modelo="130", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+        AdvisedObligation(modelo="038", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+    )
+    calendar = _calendar(advised=advice).model_copy(
+        update={
+            "profile_questions": (
+                DeclarationsCalendarProfileQuestionV1(profile_field_path=path, affected_modelos=(ModeloCode("130"),)),
+            )
+        }
+    )
+
+    rows = {row.modelo: row for row in worded_declaration_list(_workspace(), calendar, language)}
+
+    label = tr(profile_field_label_key("irpf", "art109_activity_income_withholding_ge_70pct"), locale=language.value)
+    waiting = rows["130"]
+    assert [question.label for question in waiting.profile_questions] == [label]
+    assert [question.next_step.path for question in waiting.profile_questions] == [path]
+    assert waiting.advice_words == tr("workspace.declarations.list.waiting_for", fields=label, locale=language.value)
+    # A modelo no single field decides keeps the general sentence and offers no door.
+    general = rows["038"]
+    assert general.profile_questions == ()
+    assert general.advice_words == tr(
+        "workspace.declarations.list.advice.applicability_undetermined", locale=language.value
+    )
+
+
+def test_an_undetermined_modelo_stays_advised_beside_a_period_started_by_hand() -> None:
+    advice = (AdvisedObligation(modelo="303", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),)
+
+    rows = declaration_list_rows(_workspace(_local(DeclarationSummaryState.DRAFT)), _calendar(advised=advice))
+
+    assert {(row.modelo, row.group) for row in rows} == {
+        ("303", DeclarationListGroup.IN_PROGRESS),
+        ("303", DeclarationListGroup.MAYBE),
+    }
+
+
+def test_a_window_missing_modelo_with_local_work_is_not_advised_again() -> None:
+    advice = (AdvisedObligation(modelo="303", reason=CoverageAdviceReason.APPLICABLE_WINDOW_MISSING),)
+
+    rows = declaration_list_rows(_workspace(_local(DeclarationSummaryState.DRAFT)), _calendar(advised=advice))
+
+    assert [row.group for row in rows] == [DeclarationListGroup.IN_PROGRESS]
 
 
 def test_each_row_names_its_step_and_keeps_the_aeats_facts_beside_its_own() -> None:
@@ -457,6 +576,89 @@ def test_each_modelo_starts_on_its_return_due_else_its_latest_ended_period() -> 
     }
 
     assert suggested == {("303", _YEAR, "2T"), ("390", _YEAR - 1, "0A")}
+
+
+def _annual_390_due(year: int) -> DeclarationsCalendarEntryRefV1:
+    """An annual Modelo 390 listed due and not started, its window in January of the following year."""
+    close = date(year + 1, 1, 30)
+    return DeclarationsCalendarEntryRefV1(
+        modelo="390",
+        filing_year=year,
+        period=Period.from_year_and_code(year, "0A"),
+        opens_on=date(year + 1, 1, 1),
+        closes_on=close,
+        adjusted_closes_on=close,
+        shift_reason="unchanged",
+        holiday_coverage=DeadlineHolidayCoverage.NATIONAL_ONLY,
+        evaluated_on=_AS_OF,
+        days_overdue=(_AS_OF - close).days if close < _AS_OF else None,
+        legal_status=ObligationStatus.OVERDUE if close < _AS_OF else ObligationStatus.UPCOMING,
+        user_state=OverviewPeriodState.LATE if close < _AS_OF else OverviewPeriodState.DUE,
+        local_filing_state=OverviewLocalFilingState.NOT_READY_TO_FILE,
+        aeat_submission_state=OverviewAeatSubmissionState.NOT_OBSERVED,
+        justificante_verified=False,
+        evidence_conflicted=False,
+        source=OverviewCalendarEntrySource.REGISTRY_DEADLINE,
+    )
+
+
+def test_a_modelo_with_several_years_due_starts_on_the_newest() -> None:
+    # Two annual returns are listed due and not started: the dialog opens on the newer, and the older stays offered.
+    older, newer = _annual_390_due(_YEAR - 2), _annual_390_due(_YEAR - 1)
+    rows = declaration_list_rows(_workspace(), _calendar(older, newer))
+    admitted = tuple(DeclarationTarget("390", entry.period) for entry in (older, newer))
+
+    targets = worded_creation_targets(rows, admitted, OutputLanguage.EN, as_of=_AS_OF)
+
+    assert [(target.filing_year, target.suggested) for target in targets] == [(_YEAR - 2, False), (_YEAR - 1, True)]
+
+
+@pytest.mark.parametrize("language", tuple(OutputLanguage))
+def test_every_period_offered_carries_its_deadline_or_says_why_it_has_none(language: OutputLanguage) -> None:
+    listed = _annual_390_due(_YEAR - 1)
+    unlisted = Period.from_year_and_code(_YEAR - 3, "0A")
+    workspace = _workspace().model_copy(
+        update={"creation_targets": (DeclarationTarget("390", unlisted), DeclarationTarget("390", listed.period))}
+    )
+    calendar = _calendar(listed)
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=language
+    )
+
+    targets = {
+        target.filing_year: target
+        for target in project_declarations_list(request, workspace, calendar).creation_targets
+    }
+    unread = calendar.model_copy(
+        update={
+            "sources": tuple(
+                source.model_copy(update={"availability": HomeAvailability.UNAVAILABLE, "item_count": None})
+                if source.source is DeclarationsCalendarSource.SCHEDULE
+                else source
+                for source in calendar.sources
+            )
+        }
+    )
+    unread_target = next(
+        target
+        for target in project_declarations_list(request, workspace, unread).creation_targets
+        if target.filing_year == _YEAR - 3
+    )
+
+    assert targets[_YEAR - 1].deadline == listed.adjusted_closes_on
+    assert targets[_YEAR - 1].deadline_missing_words is None
+    without = targets[_YEAR - 3]
+    assert without.deadline is None and without.deadline_text is None
+    assert without.deadline_missing_words == tr(
+        "workspace.declarations.list.new.deadline_missing.not_listed",
+        from_date=date_text(calendar.query_range.from_date, language),
+        to_date=date_text(calendar.query_range.to_date, language),
+        locale=language.value,
+    )
+    assert "{" not in without.deadline_missing_words
+    assert unread_target.deadline_missing_words == tr(
+        "workspace.declarations.list.new.deadline_missing.calendar_unread", locale=language.value
+    )
 
 
 def test_the_list_says_what_it_could_read_and_never_passes_a_partial_read_for_everything() -> None:

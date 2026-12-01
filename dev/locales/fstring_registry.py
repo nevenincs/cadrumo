@@ -808,6 +808,7 @@ def _declarations_workspace_registrations() -> tuple[FStringKeyRegistration, ...
                 "aeat_unlinked",
                 "aeat_needs_check",
                 "not_started",
+                "deadline_unknown",
             ),
         ),
         FStringKeyRegistration(

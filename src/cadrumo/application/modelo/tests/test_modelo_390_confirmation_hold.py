@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 import pytest
 
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
-from ....core.time.clock import frozen_clock
+from ....core.time.clock import MADRID_TZ, frozen_clock
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tax_id_format import runtime_tax_id_format
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..edit_admission import RESPONSIBLE_OWNER
 from ..edit_models import ModeloEditDomainRefusalV1, ModeloEditRefusalCode, ModeloEditRefusedV1
-from ..m303_exonerado_390_applicability_attestation import modelo_390_attestation_observable_at
+from ..m303_exonerado_390_applicability_attestation import (
+    modelo_390_attestation_first_day,
+    modelo_390_attestation_observable_at,
+)
 from ..work_form_service import modelo_work_form_load
 from ..workbench_projection import (
     ModeloWorkbenchFormProjectionV1,
@@ -29,24 +32,61 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _PERIOD = Period.from_year_and_code(filing_year_envelope().horizon, "4T")
 _LAST_DAY = datetime.combine(_PERIOD.end_date, time(12), tzinfo=UTC)
+_FIRST_DAY = modelo_390_attestation_first_day(_PERIOD)
+_MADRID_MIDNIGHT = datetime.combine(_FIRST_DAY, time(0), tzinfo=MADRID_TZ).astimezone(UTC)
+
+
+def test_the_last_quarter_is_first_admitted_on_new_years_day() -> None:
+    assert date(_PERIOD.filing_year + 1, 1, 1) == _FIRST_DAY
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage))
-def test_an_open_period_holds_the_confirmation_with_its_reason_in_words(language: OutputLanguage) -> None:
-    with frozen_clock(_LAST_DAY - timedelta(days=1)):
+@pytest.mark.parametrize("instant", [_LAST_DAY - timedelta(days=1), _LAST_DAY], ids=["before", "last-day"])
+def test_an_open_period_holds_the_confirmation_with_its_reason_in_words(
+    language: OutputLanguage, instant: datetime
+) -> None:
+    with frozen_clock(instant):
         hold = modelo_390_confirmation_hold(_PERIOD, language=language)
 
     assert hold is not None
     assert hold.reason == "period_open"
     assert hold.words.strip()
     assert "%{" not in hold.words
-    assert str(_PERIOD.end_date.year) in hold.words
+    # The words name the first day admitted, which falls in the next year for the last quarter.
+    assert str(_FIRST_DAY.year) in hold.words
 
 
-@pytest.mark.parametrize("instant", [_LAST_DAY, _LAST_DAY + timedelta(days=40)], ids=["last-day", "after"])
+def test_the_words_name_the_first_admitted_day_not_the_last_day_of_the_period() -> None:
+    with frozen_clock(_LAST_DAY):
+        hold = modelo_390_confirmation_hold(_PERIOD, language=OutputLanguage.ES)
+
+    assert hold is not None
+    assert str(_FIRST_DAY.year) in hold.words
+    assert str(_PERIOD.end_date.year) in hold.words  # the period's own words name its year
+    assert f"{_FIRST_DAY.day} " in hold.words
+    assert f"{_PERIOD.end_date.day} " not in hold.words
+
+
+@pytest.mark.parametrize(
+    "instant",
+    [_MADRID_MIDNIGHT, _LAST_DAY + timedelta(days=40)],
+    ids=["peninsular-midnight", "after"],
+)
 def test_once_the_period_ends_nothing_holds_the_confirmation(instant: datetime) -> None:
     with frozen_clock(instant):
         assert modelo_390_confirmation_hold(_PERIOD, language=OutputLanguage.ES) is None
+
+
+def test_the_period_ends_at_peninsular_midnight_not_utc_midnight() -> None:
+    before = _MADRID_MIDNIGHT - timedelta(minutes=1)
+    utc_midnight = datetime.combine(_FIRST_DAY, time(0), tzinfo=UTC)
+
+    assert not modelo_390_attestation_observable_at(observed_at=before, captured_at=before, period=_PERIOD)
+    assert modelo_390_attestation_observable_at(
+        observed_at=_MADRID_MIDNIGHT, captured_at=_MADRID_MIDNIGHT, period=_PERIOD
+    )
+    # UTC midnight falls after peninsular midnight, so it is admitted too.
+    assert modelo_390_attestation_observable_at(observed_at=utc_midnight, captured_at=utc_midnight, period=_PERIOD)
 
 
 @pytest.mark.parametrize("offset", [timedelta(days=-1), timedelta(0), timedelta(days=1)])

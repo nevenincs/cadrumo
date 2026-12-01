@@ -9,10 +9,12 @@ import type {
   ActivityAssetPlanClaim,
   ActivityAssetPlanRow,
 } from "../../../shell/ledgerActivityAssetReadContract";
+import { canonicalDecimal } from "../../../shell/ledgerGrammar";
 import {
   draftOf,
   seedDraft,
   type FieldChoice,
+  type FieldSection,
   type FormControl,
   type FormDraft,
   type FormField,
@@ -69,6 +71,10 @@ const choice = (
 
 const decimalOf = (found: { decimal: string } | null | undefined) =>
   found?.decimal ?? null;
+
+/** The fields, each drawn in the part of the form named. */
+const within = (section: FieldSection, fields: FormField[]): FormField[] =>
+  fields.map((found) => ({ ...found, section }));
 
 // ---- What the backend serves with the options -----------------------------
 
@@ -514,26 +520,33 @@ function methodFacts(context: FieldContext, draft: FormDraft): FormField[] {
     const required =
       fact.required || (fact.required_with_group && grouped(fact.path[0]!));
     const key = factKey(fact.path);
-    switch (fact.kind) {
-      case "class":
-        return [choice(key, label, classes, required)];
-      case "choice":
-        return [choice(key, label, factChoices(fact), required)];
-      case "flag":
-        return [flag(key, label, required)];
-      case "date":
-        return [date(key, label, required)];
-      case "whole":
-        return [whole(key, label, required)];
-      case "amount":
-        return [amount(key, label, required)];
-      case "share":
-        return [share(key, label, required)];
-      case "decimal":
-        return [quantity(key, label, required)];
-      default:
-        return [text(key, label, required)];
-    }
+    // A fact the method takes only where the taxpayer claims it is drawn
+    // apart, by what the backend serves of it rather than by what is typed,
+    // so stating it moves no field.
+    const section: FieldSection = fact.required ? "method" : "method_optional";
+    const drawn = (() => {
+      switch (fact.kind) {
+        case "class":
+          return choice(key, label, classes, required);
+        case "choice":
+          return choice(key, label, factChoices(fact), required);
+        case "flag":
+          return flag(key, label, required);
+        case "date":
+          return date(key, label, required);
+        case "whole":
+          return whole(key, label, required);
+        case "amount":
+          return amount(key, label, required);
+        case "share":
+          return share(key, label, required);
+        case "decimal":
+          return quantity(key, label, required);
+        default:
+          return text(key, label, required);
+      }
+    })();
+    return [{ ...drawn, section }];
   });
 }
 
@@ -675,17 +688,29 @@ function basisFields(context: FieldContext, stage: string): FormField[] {
   );
 }
 
-/** The facts of the opening history the status chosen can state. */
+/** Whether the accumulated amount typed is a number other than zero. */
+const statesAmount = (text: string | undefined) => {
+  const stated = canonicalDecimal(text ?? "");
+  return stated !== null && Number(stated) !== 0;
+};
+
+/** The facts of the opening history the status chosen can state. A fact the
+ * options say only a non-zero amount states is drawn once one is typed. */
 function openingFields(
   context: FieldContext,
   status: string,
   methods: readonly FieldChoice[],
+  draft: FormDraft,
 ): FormField[] {
-  const served =
-    context.options?.opening_statuses.find((found) => found.status === status)
-      ?.facts ?? [];
-  return served.flatMap((name) =>
-    Object.hasOwn(OPENING_FACT, name) ? [OPENING_FACT[name]!(methods)] : [],
+  const option = context.options?.opening_statuses.find(
+    (found) => found.status === status,
+  );
+  const withAmount = statesAmount(draft.opening_amount);
+  return (option?.facts ?? []).flatMap((name) =>
+    Object.hasOwn(OPENING_FACT, name) &&
+    (withAmount || !(option?.amount_facts ?? []).includes(name))
+      ? [OPENING_FACT[name]!(methods)]
+      : [],
   );
 }
 
@@ -713,125 +738,137 @@ function revisionFields(
   const said = (key: string) => draft[key] ?? "";
   const outside = said("acquisition_shape") === OUTSIDE;
   return [
-    ...(creating
-      ? [
-          choice(
-            "asset_kind",
-            "desktop.ledger.assets.field.kind",
-            tokenChoices(context, "asset_kind"),
-            true,
-          ),
-          text("name", "desktop.ledger.assets.field.name", true),
-          text("serial_number", "desktop.ledger.assets.field.serial"),
-        ]
-      : []),
-    date(
-      "in_service_date",
-      "desktop.ledger.assets.field.in_service_date",
-      true,
-    ),
-    ...(creating
-      ? [
-          choice(
-            "acquisition_shape",
-            "desktop.ledger.assets.field.acquisition_shape",
-            shapes,
-            true,
-          ),
-          ...(outside
-            ? [
-                date(
-                  "declared_acquisition_date",
-                  "desktop.ledger.assets.field.declared_acquisition_date",
-                  true,
-                ),
-                choice(
-                  "declared_activity",
-                  "desktop.ledger.assets.field.declared_activity",
-                  activities,
-                  true,
-                ),
-                text(
-                  "acquisition_reference",
-                  "desktop.ledger.assets.field.acquisition_reference",
-                  true,
-                ),
-                {
-                  ...field(
-                    "candidate",
-                    FURTHER_PURCHASE,
-                    "desktop.ledger.assets.field.further_purchase",
-                  ),
-                  hint_key: "desktop.ledger.assets.field.further_purchase_hint",
-                },
-                ...(said(FURTHER_PURCHASE) === ""
-                  ? []
-                  : [
-                      choice(
-                        FURTHER_SHAPE,
-                        "desktop.ledger.assets.field.further_shape",
-                        (context.options?.further_acquisition_shapes ?? []).map(
-                          (token): FieldChoice => ({
-                            token,
-                            family: "acquisition_shape",
-                          }),
-                        ),
-                        true,
-                      ),
-                    ]),
-              ]
-            : [
-                field(
-                  "candidate",
-                  "acquisition",
-                  "desktop.ledger.assets.field.acquisition",
-                  true,
-                ),
-              ]),
-        ]
-      : []),
-    choice(
-      "acquired_condition",
-      "desktop.ledger.assets.field.acquired_condition",
-      tokenChoices(context, "acquired_condition"),
-      true,
-    ),
-    ...conditionFields(context, said("acquired_condition")),
-    choice(
-      "basis_stage",
-      "desktop.ledger.assets.field.basis_stage",
-      (context.options?.basis_stages ?? []).map(({ stage }): FieldChoice => ({
-        token: stage,
-        family: "basis_stage",
-      })),
-      true,
-    ),
-    amount("basis_amount", "desktop.ledger.assets.field.basis", true),
-    {
-      ...amount(
-        "non_deductible_iva",
-        "desktop.ledger.assets.field.non_deductible_iva",
+    ...within("element", [
+      ...(creating
+        ? [
+            choice(
+              "asset_kind",
+              "desktop.ledger.assets.field.kind",
+              tokenChoices(context, "asset_kind"),
+              true,
+            ),
+            text("name", "desktop.ledger.assets.field.name", true),
+            text("serial_number", "desktop.ledger.assets.field.serial"),
+          ]
+        : []),
+      date(
+        "in_service_date",
+        "desktop.ledger.assets.field.in_service_date",
         true,
       ),
-      hint_key: "desktop.ledger.assets.field.non_deductible_iva_hint",
-    },
-    ...basisFields(context, said("basis_stage")),
-    amount("residual_value", "desktop.ledger.assets.field.residual_value"),
-    choice(
-      "opening_status",
-      "desktop.ledger.assets.field.opening_status",
-      (context.options?.opening_statuses ?? []).map(
-        ({ status }): FieldChoice => ({
-          token: status,
-          family: "opening_history_status",
-        }),
-      ),
-      true,
+    ]),
+    ...within(
+      "acquisition",
+      creating
+        ? [
+            choice(
+              "acquisition_shape",
+              "desktop.ledger.assets.field.acquisition_shape",
+              shapes,
+              true,
+            ),
+            ...(outside
+              ? [
+                  date(
+                    "declared_acquisition_date",
+                    "desktop.ledger.assets.field.declared_acquisition_date",
+                    true,
+                  ),
+                  choice(
+                    "declared_activity",
+                    "desktop.ledger.assets.field.declared_activity",
+                    activities,
+                    true,
+                  ),
+                  text(
+                    "acquisition_reference",
+                    "desktop.ledger.assets.field.acquisition_reference",
+                    true,
+                  ),
+                  {
+                    ...field(
+                      "candidate",
+                      FURTHER_PURCHASE,
+                      "desktop.ledger.assets.field.further_purchase",
+                    ),
+                    hint_key:
+                      "desktop.ledger.assets.field.further_purchase_hint",
+                  },
+                  ...(said(FURTHER_PURCHASE) === ""
+                    ? []
+                    : [
+                        choice(
+                          FURTHER_SHAPE,
+                          "desktop.ledger.assets.field.further_shape",
+                          (
+                            context.options?.further_acquisition_shapes ?? []
+                          ).map((token): FieldChoice => ({
+                            token,
+                            family: "acquisition_shape",
+                          })),
+                          true,
+                        ),
+                      ]),
+                ]
+              : [
+                  field(
+                    "candidate",
+                    "acquisition",
+                    "desktop.ledger.assets.field.acquisition",
+                    true,
+                  ),
+                ]),
+          ]
+        : [],
     ),
-    ...openingFields(context, said("opening_status"), methods),
-    choice("method", "desktop.ledger.assets.field.method", offered, true),
+    ...within("cost", [
+      choice(
+        "acquired_condition",
+        "desktop.ledger.assets.field.acquired_condition",
+        tokenChoices(context, "acquired_condition"),
+        true,
+      ),
+      ...conditionFields(context, said("acquired_condition")),
+      choice(
+        "basis_stage",
+        "desktop.ledger.assets.field.basis_stage",
+        (context.options?.basis_stages ?? []).map(({ stage }): FieldChoice => ({
+          token: stage,
+          family: "basis_stage",
+        })),
+        true,
+      ),
+      amount("basis_amount", "desktop.ledger.assets.field.basis", true),
+      {
+        ...amount(
+          "non_deductible_iva",
+          "desktop.ledger.assets.field.non_deductible_iva",
+          true,
+        ),
+        hint_key: "desktop.ledger.assets.field.non_deductible_iva_hint",
+      },
+      ...basisFields(context, said("basis_stage")),
+      amount("residual_value", "desktop.ledger.assets.field.residual_value"),
+    ]),
+    ...within("opening", [
+      choice(
+        "opening_status",
+        "desktop.ledger.assets.field.opening_status",
+        (context.options?.opening_statuses ?? []).map(
+          ({ status }): FieldChoice => ({
+            token: status,
+            family: "opening_history_status",
+          }),
+        ),
+        true,
+      ),
+      ...openingFields(context, said("opening_status"), methods, draft),
+    ]),
+    ...within("method", [
+      choice("method", "desktop.ledger.assets.field.method", offered, true),
+    ]),
     ...methodFacts(context, draft),
-    ...vehicleFields(context, draft),
+    ...within("method", vehicleFields(context, draft)),
   ];
 }
 

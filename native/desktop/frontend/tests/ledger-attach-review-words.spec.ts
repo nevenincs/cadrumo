@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionText } from "../src/components/ledger/editing/ReviewDialog";
+import { actionText } from "../src/components/ledger/editing/ReviewActions";
 import type { Translate } from "../src/shell/strings";
 import { label } from "./support/strings";
 

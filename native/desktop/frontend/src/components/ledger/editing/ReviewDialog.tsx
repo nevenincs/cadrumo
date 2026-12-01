@@ -56,11 +56,7 @@ import {
   type StagedContent,
 } from "../../../shell/ledgerStage";
 import { useStrings, type Translate } from "../../../shell/strings";
-import {
-  categoryLabel,
-  classificationText,
-  ivaCategoryLabel,
-} from "../movements/movementWords";
+import { actionLines, actionText, OtherActions } from "./ReviewActions";
 import {
   changeGroups,
   heldUnits,
@@ -75,7 +71,6 @@ import { fieldName, valueText } from "./editingWords";
 import type { useLedgerApply } from "./useLedgerApply";
 import { useWritePause } from "../WritePause";
 import { WindowedList } from "./WindowedList";
-import { formatPercent } from "../../../shared/numbers";
 import { NeedsYouFirst } from "./ReviewBlockers";
 import {
   changedElsewhere,
@@ -121,84 +116,6 @@ function planLine(t: Translate, plan: LedgerPlan, held: number): string {
       : "",
     held ? t("desktop.ledger.apply.held", { count: held }) : "",
   ]);
-}
-
-// ---- Actions in words -------------------------------------------------------
-
-/** An action as the review and the tray name it, in plain words. */
-export function actionText(
-  t: Translate,
-  locale: string,
-  action: StagedAction,
-): string {
-  switch (action.kind) {
-    case "iva_derive":
-      return t("desktop.ledger.apply.action.iva_derive", {
-        category: ivaCategoryLabel(t, action.ivaCategory),
-      });
-    case "allocate":
-      return t("desktop.ledger.apply.action.allocate", {
-        share: formatPercent(locale || "en", action.businessPct, {
-          unit: "fraction",
-        }),
-      });
-    case "attach_file":
-      return t(
-        action.supplementary
-          ? "desktop.ledger.apply.action.attach_file_other"
-          : "desktop.ledger.apply.action.attach_file_purchase",
-        { name: action.name },
-      );
-    case "attach":
-      // Where the person chose an invoice, the line names that invoice, not
-      // only the movement it is linked to.
-      if (action.invoice)
-        return t("desktop.ledger.documents.attach_to", {
-          number: facts(t, [
-            action.invoice.number,
-            action.invoice.counterparty,
-          ]),
-        });
-      return t(
-        action.evidenceId === null
-          ? "desktop.ledger.apply.action.attach_other"
-          : "desktop.ledger.apply.action.attach_purchase",
-      );
-    case "rule_apply":
-      return t("desktop.ledger.apply.action.rule_apply", {
-        count: action.transactionIds.length,
-      });
-    default:
-      return t(`desktop.ledger.apply.action.${action.kind}`);
-  }
-}
-
-/** An action's lines in the review: a split adds each part, with the
- * classification it is given once the split has made it. */
-function actionLines(
-  t: Translate,
-  locale: string,
-  action: StagedAction,
-): string[] {
-  const lines = [actionText(t, locale, action)];
-  if (action.kind === "split")
-    for (const child of action.children)
-      lines.push(
-        facts(t, [
-          valueText(t, locale, "amount", child.amount),
-          child.description,
-          child.classify
-            ? classificationText(t, locale, {
-                business_classification: child.classify.classification,
-                business_pct: child.classify.business_pct ?? null,
-              })
-            : "",
-          child.classify?.category_id
-            ? categoryLabel(t, child.classify.category_id)
-            : "",
-        ]),
-      );
-  return lines;
 }
 
 /** Rule applies, which act on movements anywhere in the ledger: each says
@@ -1047,6 +964,12 @@ export function ReviewDialog({
             />
           </section>
         )}
+        <OtherActions
+          actions={content.actions}
+          rows={rows}
+          locale={locale}
+          onDrop={(id) => onStage({ type: "drop_action", id })}
+        />
         <RuleApplies
           actions={content.actions.filter(
             (action): action is Extract<StagedAction, { kind: "rule_apply" }> =>

@@ -346,6 +346,7 @@ export type OverviewCalendarEntrySnapshot = {
   missing_profile_information: string[];
   filing_status_words: string;
   filing_status_words_language: OutputLanguage;
+  period_words: string;
   days_until_close: number | null;
   filing_status: OverviewFilingStatus;
   scopes: OverviewCalendarScope[];

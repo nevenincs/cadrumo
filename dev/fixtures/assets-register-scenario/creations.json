@@ -15,7 +15,8 @@
     "opening_status": "known",
     "opening_amount": "0.00",
     "method": "linear",
-    "amortization.authority_class_key": "maquinaria"
+    "amortization.authority_class_key": "maquinaria",
+    "amortization.linear_coefficient": "0.12"
   },
   "creations": [
     {
@@ -31,7 +32,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "maquinaria"
+          "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",
@@ -81,7 +85,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "maquinaria"
+          "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",
@@ -131,6 +138,9 @@
           "regime": "normal",
           "method": "linear",
           "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          },
           "used_original_price": {
             "determination": "expert_valuation",
             "original_price": {
@@ -192,7 +202,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "maquinaria"
+          "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",
@@ -249,7 +262,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "maquinaria"
+          "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",
@@ -317,7 +333,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "maquinaria"
+          "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",
@@ -376,7 +395,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "maquinaria"
+          "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",
@@ -434,7 +456,8 @@
         "vehicle_private_use": "none",
         "vehicle_in_books": "yes",
         "vehicle_evidence": "Libro registro de bienes de inversión",
-        "vehicle_propulsion": "bev"
+        "vehicle_propulsion": "bev",
+        "amortization.linear_coefficient": "0.16"
       },
       "revision": {
         "revision_number": 1,
@@ -446,7 +469,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "transporte-externo"
+          "authority_class_key": "transporte-externo",
+          "linear_coefficient": {
+            "decimal": "0.16"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",
@@ -503,6 +529,9 @@
           "regime": "normal",
           "method": "linear",
           "authority_class_key": "maquinaria",
+          "linear_coefficient": {
+            "decimal": "0.12"
+          },
           "shift_hours_per_day": {
             "decimal": "16"
           }
@@ -547,7 +576,8 @@
         "basis_stage": "taxpayer_owned",
         "business_use_share": "0.75",
         "opening_status": "missing",
-        "opening_amount": ""
+        "opening_amount": "",
+        "amortization.linear_coefficient": "0.07"
       },
       "revision": {
         "revision_number": 1,
@@ -559,7 +589,10 @@
         "amortization": {
           "regime": "normal",
           "method": "linear",
-          "authority_class_key": "almacen-deposito"
+          "authority_class_key": "almacen-deposito",
+          "linear_coefficient": {
+            "decimal": "0.07"
+          }
         },
         "asset_kind": "material",
         "in_service_date": "2026-06-15",

@@ -52,6 +52,7 @@ from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryPr
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.period import calculation_filing_date
+from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
@@ -61,9 +62,11 @@ from ..calculations.observations_repository import (
     IvaWalletDecisionRepositoryProtocol,
 )
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
+from ..ledger.period_options import ledger_quarter_holding
 from ..ledger.usage_ratio_repository import UsageRatioProfileLoader
 from ..operations.error_detail import served_words_language
 from ..operations.next_step import OperationNextStepWording, OperationOpenMovementStepV1
+from ..operations.public_period import PublicPeriod
 from ..user_profile.projections import record_to_path_values
 from .action_errors import ModeloAggregationInputConflictError, ModeloLedgerPreflightBlockedError
 from .calculation_helpers import load_work_unit_for_calculation, resolve_registry_snapshot_for_work_unit
@@ -443,16 +446,22 @@ def _movement_words(movement: Transaction, language: OutputLanguage) -> dict[str
     }
 
 
-def open_movement_step(transaction_id: str) -> OperationNextStepWording:
-    """Offer opening the movement the refusal names in the Libro."""
+def open_movement_step(transaction_id: str, *, period: PublicPeriod | None = None) -> OperationNextStepWording:
+    """Offer opening the movement the refusal names in the Libro, on ``period`` where it is known."""
 
     def worded(language: OutputLanguage) -> OperationOpenMovementStepV1:
         return OperationOpenMovementStepV1(
             transaction_id=transaction_id,
             words=tr(_OPEN_MOVEMENT_LOCALE_KEY, locale=language.value),
+            period=period,
         )
 
     return worded
+
+
+def open_stored_movement_step(movement: Transaction) -> OperationNextStepWording:
+    """Offer opening a stored movement in the Libro, on the quarter that shows it."""
+    return open_movement_step(movement.transaction_id, period=ledger_quarter_holding(transaction_filing_date(movement)))
 
 
 _OPEN_MOVEMENT_LOCALE_KEY = "application.modelo.projection_words.next_step.open_movement"
@@ -673,7 +682,7 @@ def raise_if_ledger_preflight_blocks_calculation(
             else "application.modelo.errors.ledger_preflight_blocked_period"
         ),
         context={**hold.context, "reason": hold.reason},
-        next_step=None if movement is None else open_movement_step(movement.transaction_id),
+        next_step=None if movement is None else open_stored_movement_step(movement),
         precondition_failure=ledger_preflight_precondition(
             work_unit_id=work_unit.work_unit_id,
             modelo=str(work_unit.modelo),
@@ -743,6 +752,10 @@ def _preflight_issue_blocks_revision(
     annual Renta calculations to proceed from the same taxable-base-only ledger
     rows that Modelo 130 already consumes.
     """
+    from ..ledger.preflight import CALCULATION_NON_HOLDING_PREFLIGHT_REASONS
+
+    if reason in CALCULATION_NON_HOLDING_PREFLIGHT_REASONS:
+        return False
     if _IVA_LEDGER_PREFLIGHT_SOURCE in ledger_preflight_sources:
         return True
     return reason not in _IVA_ONLY_PREFLIGHT_REASONS

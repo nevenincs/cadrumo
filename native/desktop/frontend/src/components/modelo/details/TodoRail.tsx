@@ -7,6 +7,7 @@ import type {
   OperationNextStepV1,
 } from "../../../shell/modeloContract/modeloWorkForm";
 
+import { useProfileStepDoor } from "../../../shell/profileStepDoor";
 import { useStrings } from "../../../shell/strings";
 import { BoxNumber } from "../form/BoxNumber";
 import { OutlineNavigator } from "../workspace/OutlineNavigator";
@@ -50,7 +51,6 @@ function TodoList({
   envelope,
   session,
   onPicked,
-  onOpenProfile,
   onOpenCheck,
   onOpenMovement,
   onSourceStep,
@@ -58,13 +58,13 @@ function TodoList({
   envelope: ModeloWorkbenchFormProjectionV1;
   session: FormSession;
   onPicked?: () => void;
-  onOpenProfile?: () => void;
   onOpenCheck?: () => void;
   onOpenMovement?: (transactionId: string) => void;
   onSourceStep?: (step: OperationNextStepV1) => void;
 }) {
   const t = useStrings();
   const [openFailed, setOpenFailed] = useState(false);
+  const profileDoor = useProfileStepDoor();
   // What in the ledger calculating would be refused for, in the read model's
   // words; its door is the movement it names, when it names one.
   const hold = envelope.ledger_hold;
@@ -87,28 +87,48 @@ function TodoList({
     </button>
   );
   // The profile facts the read model says must be answered before the period
-  // can be worked out, such as the one that decides its cadence; their door
-  // is the profile.
+  // can be worked out, such as the one that decides its cadence. Each is a
+  // door to its own field, worded by the read model, where this window opens
+  // the profile; one the profile shows no field for is named as text.
   const required = envelope.profile_requirements;
   const profileLine = required.length > 0 && (
-    <button
-      type="button"
+    <div
       data-todo-profile=""
-      onClick={onOpenProfile}
-      disabled={!onOpenProfile}
-      className="flex w-full items-start gap-2 rounded-md border border-border px-2 py-2 text-left hover:bg-accent"
+      className="flex flex-col gap-1 rounded-md border border-border px-2 py-2"
     >
-      <Icon name="alert" size="xs" className="mt-0.5 text-warning" />
-      <span className="flex flex-col">
-        <span className="text-sm">{t("workspace.modelo.todo.profile")}</span>
-        <ul className="text-xs text-muted-foreground">
-          {required.map((label) => (
-            <li key={label}>{label}</li>
-          ))}
-        </ul>
+      <span className="flex items-start gap-2 text-sm">
+        <Icon name="alert" size="xs" className="mt-0.5 text-warning" />
+        {t("workspace.modelo.todo.profile")}
       </span>
-      <Icon name="forward" size="xs" className="mt-0.5 ml-auto text-faint" />
-    </button>
+      <ul className="flex flex-col">
+        {required.map((requirement) => {
+          const step = requirement.next_step;
+          return (
+            <li key={requirement.label}>
+              {step && profileDoor ? (
+                <button
+                  type="button"
+                  data-todo-profile-field={step.path}
+                  onClick={() => profileDoor(step)}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"
+                >
+                  <span>{step.words}</span>
+                  <Icon
+                    name="forward"
+                    size="xs"
+                    className="ml-auto shrink-0 text-faint"
+                  />
+                </button>
+              ) : (
+                <span className="block px-2 py-1.5 text-xs text-muted-foreground">
+                  {requirement.label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
   // The declarations this one sums whose filed figures are not there yet,
   // each worded by the read model with the step that puts it right; the same
@@ -319,7 +339,6 @@ export function TodoRail({
             envelope={envelope}
             session={session}
             onPicked={onPicked}
-            onOpenProfile={onOpenProfile}
             onOpenCheck={onOpenCheck}
             onOpenMovement={onOpenMovement}
             onSourceStep={onSourceStep}

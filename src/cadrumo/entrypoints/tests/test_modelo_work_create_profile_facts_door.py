@@ -101,7 +101,9 @@ def test_a_missing_profile_facts_refusal_speaks_in_words_and_names_the_profile_q
     words = detail.refusal_words or ""
     assert words, detail
     assert _RAW_TOKEN.search(words) is None, words
-    assert "Ley 37/1992, art.\u00a0122" in words, words
+    # The sentence names the fields; the provisions grounding them are a detail line of their own.
+    assert "Ley 37/1992, art.\u00a0122" not in words, words
+    assert "Ley 37/1992, art.\u00a0122" in detail.context_mapping().get("legal_refs", ""), detail.context
 
     verdict = detail.precondition_verdict()
     assert verdict is not None

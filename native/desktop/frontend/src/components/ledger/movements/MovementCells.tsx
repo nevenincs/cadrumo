@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, type MouseEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/components/ui/cn";
@@ -54,6 +54,7 @@ export const StatusCell = memo(function StatusCell({
   wordy,
   duplicate = false,
   job = null,
+  onOpen,
 }: {
   row: LedgerTransactionReviewProjection;
   /** Null while readiness is not measured. */
@@ -63,18 +64,44 @@ export const StatusCell = memo(function StatusCell({
   duplicate?: boolean;
   /** Where a background classification job stands on it. */
   job?: RowJobState | null;
+  /** Opens the movement's Classify section, where what is missing is listed
+   * with its fixes, the IVA worked out from a category among them. */
+  onOpen?: () => void;
 }) {
   const t = useStrings();
   const word = statusWord(row.review_status, issues);
   const label = statusLabel(t, word, issues);
   const state = row.transaction.lifecycle_state;
+  // Only a movement with something to fix is a door; the rest only say.
+  const door = word === "needs_fixing" && onOpen !== undefined;
+  const Mark = door ? "button" : "span";
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <span
+      <Mark
         data-status={word}
+        {...(door
+          ? {
+              type: "button" as const,
+              // The cell is the grid's focus stop: the press is the
+              // pointer's way in, Enter on the cell the keyboard's.
+              tabIndex: -1,
+              // A press that adds to or extends the selection stays the
+              // grid's: only a plain press opens the movement.
+              onClick: (event: MouseEvent) => {
+                if (
+                  !event.shiftKey &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.altKey
+                )
+                  onOpen?.();
+              },
+            }
+          : {})}
         className={cn(
           "inline-flex min-w-0 items-center gap-1",
           word === "needs_fixing" ? "text-foreground" : "text-muted-foreground",
+          door && "ledger-status-door cursor-pointer hover:underline",
         )}
       >
         <Icon
@@ -99,7 +126,7 @@ export const StatusCell = memo(function StatusCell({
         ) : (
           <span className="sr-only">{label}</span>
         )}
-      </span>
+      </Mark>
       {duplicate && <DuplicateMark />}
       {job && <JobMark state={job} />}
       {state !== "ACTIVE" &&

@@ -51,7 +51,6 @@ from .modelo.declarations_workspace_contracts import (
     DeclarationsWorkspaceZone,
     DeclarationsWorkspaceZoneObservationV1,
 )
-from .overview.agenda import OverviewAgenda, build_overview_agenda
 from .overview.applicability_evidence import FilingYearApplicabilityEvidence, bind_filing_year_applicability_evidence
 from .overview.calendar import build_overview_calendar, local_work_unit_entries
 from .overview.calendar_models import OverviewCalendar, OverviewCalendarRange
@@ -150,14 +149,15 @@ _TAXPAYER_MODEL_UNDECLARED: Final = "workbench.calendar.taxpayer_model_undeclare
 class WorkbenchCalendarInputs:
     """The calendar-derived Home and Declarations inputs, or why there are none.
 
-    ``refusal`` is set exactly when the calendar could not be built at all;
-    ``agenda_refusal`` is set whenever the agenda cannot be offered, which also
-    covers a calendar that was built but has no taxpayer model to schedule.
+    Home's agenda is dated from ``declarations_calendar`` through the
+    declarations list, so it holds no calendar of its own. ``refusal`` is set
+    exactly when the calendar could not be built at all; ``agenda_refusal`` is
+    set whenever the agenda cannot be offered, which also covers a calendar
+    that was built but has no taxpayer model to schedule.
     """
 
     agenda_evidence_state: HomeZoneState
     declarations_calendar: DeclarationsCalendarProjectionV1
-    agenda: OverviewAgenda | None
     agenda_refusal: HomeZoneState | None
     refusal: HomeZoneState | None
 
@@ -254,11 +254,10 @@ def read_workbench_calendar_inputs(
             declarations_calendar=_refused_declarations_calendar(
                 refusal, as_of=as_of, observed_at=observed_at, work_units=work_units, operation=operation
             ),
-            agenda=None,
             agenda_refusal=refusal,
             refusal=refusal,
         )
-    evidence, declarations_calendar, agenda, model_declared = _build_workbench_calendar_inputs(
+    evidence, declarations_calendar, model_declared = _build_workbench_calendar_inputs(
         taxpayer=taxpayer,
         raw_values=raw_values,
         as_of=as_of,
@@ -285,7 +284,6 @@ def read_workbench_calendar_inputs(
         return WorkbenchCalendarInputs(
             agenda_evidence_state=evidence.aeat_state,
             declarations_calendar=declarations_calendar,
-            agenda=None,
             agenda_refusal=HomeZoneState(
                 availability=HomeAvailability.UNAVAILABLE,
                 reason_code=_TAXPAYER_MODEL_UNDECLARED,
@@ -295,7 +293,6 @@ def read_workbench_calendar_inputs(
     return WorkbenchCalendarInputs(
         agenda_evidence_state=evidence.aeat_state,
         declarations_calendar=declarations_calendar,
-        agenda=agenda,
         agenda_refusal=None,
         refusal=None,
     )
@@ -411,7 +408,7 @@ def _build_workbench_calendar_inputs(
     memo: CalendarMemo,
     aeat_evidence: CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources] | None = None,
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
-) -> tuple[CalendarEvidenceProjection, DeclarationsCalendarProjectionV1, OverviewAgenda, bool]:
+) -> tuple[CalendarEvidenceProjection, DeclarationsCalendarProjectionV1, bool]:
     query_range = calendar_query_range(as_of)
 
     def evidence_for(schedule_calendar: OverviewCalendar) -> CalendarEvidenceProjection:
@@ -469,15 +466,7 @@ def _build_workbench_calendar_inputs(
                 include_started_periods=True,
             )
             measured["item_count"] = len(calendar.entries)
-        with _calendar_phase("agenda"):
-            agenda = build_overview_agenda(
-                taxpayer,
-                as_of=as_of,
-                raw_values=raw_values,
-                operation=operation,
-                applicability_evidence=applicability_evidence,
-            )
-        return WorkbenchCalendarWork(schedule_calendar=schedule_calendar, calendar=calendar, agenda=agenda)
+        return WorkbenchCalendarWork(schedule_calendar=schedule_calendar, calendar=calendar)
 
     work = memo.reuse(compute)
     # The evidence rows depend only on the memo key's inputs; their observation
@@ -491,4 +480,4 @@ def _build_workbench_calendar_inputs(
             schedule_observation=_schedule_observation(work.calendar, observed_at),
         )
         measured["item_count"] = len(declarations_calendar.entries)
-    return evidence, declarations_calendar, work.agenda, work.calendar.taxpayer_model_declared
+    return evidence, declarations_calendar, work.calendar.taxpayer_model_declared

@@ -122,6 +122,9 @@ export type ColumnContext = {
   /** Opens the Invoice section of the movement whose invoice cell was
    * pressed. */
   onOpenInvoice?: (id: string) => void;
+  /** Opens the Classify section of the movement whose status, with
+   * something to fix, was pressed. */
+  onOpenIssues?: (id: string) => void;
 };
 
 const id = (row: LedgerTransactionReviewProjection) =>
@@ -211,6 +214,9 @@ function movementColumns(
         wordy={context.density === "comfortable" && !cell?.narrowed}
         duplicate={context.duplicates?.has(id(row)) ?? false}
         job={context.jobRows?.get(id(row)) ?? null}
+        {...(context.onOpenIssues
+          ? { onOpen: () => context.onOpenIssues!(id(row)) }
+          : {})}
       />
     ),
     date: missingOr("date", (row) => (

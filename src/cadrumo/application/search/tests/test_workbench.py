@@ -48,6 +48,7 @@ _ADDRESS_UNSET = object()
 _SOURCE_BY_KIND = {
     WorkbenchSearchKind.LEDGER_ENTRY: WorkbenchSearchSource.LEDGER_ENTRY,
     WorkbenchSearchKind.LEDGER_EVIDENCE: WorkbenchSearchSource.LEDGER_EVIDENCE,
+    WorkbenchSearchKind.INVOICE: WorkbenchSearchSource.INVOICE,
     WorkbenchSearchKind.DECLARATION: WorkbenchSearchSource.DECLARATION,
     WorkbenchSearchKind.MODELO: WorkbenchSearchSource.MODELO,
     WorkbenchSearchKind.REVISION: WorkbenchSearchSource.REVISION,
@@ -59,6 +60,7 @@ _SOURCE_BY_KIND = {
 _STATUS_BY_KIND = {
     WorkbenchSearchKind.LEDGER_ENTRY: WorkbenchSearchStatus.LEDGER_ENTRY_READY,
     WorkbenchSearchKind.LEDGER_EVIDENCE: WorkbenchSearchStatus.LEDGER_EVIDENCE_CAPTURED,
+    WorkbenchSearchKind.INVOICE: WorkbenchSearchStatus.INVOICE_RECORDED,
     WorkbenchSearchKind.DECLARATION: WorkbenchSearchStatus.DECLARATION_READY,
     WorkbenchSearchKind.MODELO: WorkbenchSearchStatus.MODELO_AVAILABLE,
     WorkbenchSearchKind.REVISION: WorkbenchSearchStatus.REVISION_CURRENT,
@@ -156,6 +158,7 @@ def _document(
             in {
                 WorkbenchSearchKind.LEDGER_ENTRY,
                 WorkbenchSearchKind.LEDGER_EVIDENCE,
+                WorkbenchSearchKind.INVOICE,
                 WorkbenchSearchKind.HISTORY,
                 WorkbenchSearchKind.RECONCILIATION,
                 WorkbenchSearchKind.NOTIFICATION,
@@ -338,11 +341,23 @@ def test_stable_identity_is_derived_and_duplicate_safe_projections_are_refused()
         WorkbenchSearchService([_document(), _document()])
 
 
+def test_a_snapshot_builder_can_trace_each_result_to_the_document_it_built() -> None:
+    first = _document(WorkbenchSearchKind.INVOICE, identity_basis="synthetic-invoice-a")
+    second = _document(WorkbenchSearchKind.INVOICE, identity_basis="synthetic-invoice-b")
+    traced = {workbench_module.workbench_search_document_identity(document): document for document in (first, second)}
+
+    response = WorkbenchSearchService((first, second)).search(WorkbenchSearchRequest(query="invoice"))
+
+    assert len(traced) == 2
+    assert {id(traced[result.stable_id]) for result in response.results} == {id(first), id(second)}
+
+
 @pytest.mark.parametrize(
     "kind",
     [
         WorkbenchSearchKind.LEDGER_ENTRY,
         WorkbenchSearchKind.LEDGER_EVIDENCE,
+        WorkbenchSearchKind.INVOICE,
         WorkbenchSearchKind.HISTORY,
         WorkbenchSearchKind.RECONCILIATION,
         WorkbenchSearchKind.NOTIFICATION,

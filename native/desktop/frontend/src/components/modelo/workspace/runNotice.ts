@@ -1,4 +1,8 @@
-import type { LedgerErrorDetail } from "../../../shell/ledger";
+import {
+  isProfileStep,
+  servedFurtherSteps,
+  type LedgerErrorDetail,
+} from "../../../shell/ledger";
 import { refusalWays, servedVerdictFromJson } from "../../../shell/refusal";
 import type { Translate } from "../../../shell/strings";
 import type { OperationRun } from "../dialogs/operationRun";
@@ -43,9 +47,14 @@ export function runNotice(
       return null;
     case "refused": {
       // The backend words why; the window shows it as served, with the
-      // movement it names one step away, and a further way out it serves on
-      // this declaration's form.
+      // movement or profile detail it names one step away, and a further way
+      // out it serves on this declaration's form.
       const statement = onTheForm(run.detail);
+      // A refusal naming several profile details serves a door for each.
+      const profileSteps = [
+        ...(run.step ? [run.step] : []),
+        ...servedFurtherSteps(run.detail),
+      ].filter(isProfileStep);
       return {
         tone: "warning",
         words: run.words ?? t("workspace.modelo.outcome.refused"),
@@ -53,6 +62,7 @@ export function runNotice(
           ? {
               movement: {
                 transactionId: run.step.transaction_id,
+                period: run.step.period ?? null,
                 words: run.step.words,
               },
             }
@@ -75,6 +85,7 @@ export function runNotice(
               },
             }
           : {}),
+        ...(profileSteps.length > 0 ? { profileSteps } : {}),
         ...(statement ? { statement } : {}),
       };
     }

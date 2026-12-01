@@ -698,12 +698,12 @@ def test_a_phase_is_recorded_with_its_name_its_seconds_and_what_the_block_counte
         with diagnostic_phase(logger, "synthetic_phase", "loading", fields={"definition_id": "x.y"}) as measured:
             measured["item_count"] = 3
             measured["taxpayer_name"] = _PRIVATE_INPUT_CANARY
-        with diagnostic_phase(logger, "synthetic_phase", "waiting", slow_seconds=0.0):
-            pass
+        with diagnostic_phase(logger, "synthetic_phase", "waiting"):
+            time.sleep(0.02)
 
     prompt, slow = delivered_records(caplog, logger.name)
     assert [record.getMessage() for record in (prompt, slow)] == ["synthetic_phase"] * 2
-    assert (prompt.levelno, slow.levelno) == (logging.DEBUG, logging.WARNING)
+    assert (prompt.levelno, slow.levelno) == (logging.DEBUG, logging.DEBUG)
     _, context = _context(prompt)
     assert context["phase"] == "loading" and context["definition_id"] == "x.y"
     assert context["item_count"] == 3 and context["outcome"] == "completed"
@@ -729,6 +729,7 @@ def test_a_phase_that_raises_is_recorded_and_its_exception_propagates_unchanged(
     assert caught.value is failure
     (record,) = delivered_records(caplog, logger.name)
     assert _context(record)[1]["outcome"] == "raised"
+    assert record.levelno == logging.WARNING
 
 
 @pytest.mark.parametrize("failure_site", ("clock", "log"))

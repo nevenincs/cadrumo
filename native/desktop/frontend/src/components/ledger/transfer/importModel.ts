@@ -181,7 +181,7 @@ export type BankFilePreview =
   | {
       kind: "refused";
       file: PickedFile;
-      reason: LedgerImportFileRefusal["reason_code"];
+      reason: ImportRefusalReason;
       /** The setup action the file's refusal names, if any. */
       setup?: string | null;
       /** The step the backend served for the refusal, if any. */
@@ -226,12 +226,23 @@ const rowIds = (result: LedgerImportResultProjection) =>
     .sort()
     .join(",");
 
+/** Why a file was refused, as its words are chosen: a table whose columns
+ * the backend says no built-in reader recognised is named for that before the
+ * reader that could read it. */
+export type ImportRefusalReason =
+  LedgerImportFileRefusal["reason_code"] | "columns_unrecognised";
+
+const refusalReason = (
+  refused: LedgerImportFileRefusal,
+): ImportRefusalReason =>
+  refused.columns_unrecognised ? "columns_unrecognised" : refused.reason_code;
+
 /** The file's own refusal, the setup action it names, the step the backend
  * served for it, and its digest in one dry run's answer. */
 function readOf(result: LedgerImportResultProjection) {
   const refused = result.refused_files[0] ?? null;
   return {
-    refusal: refused?.reason_code ?? null,
+    refusal: refused ? refusalReason(refused) : null,
     setup: provisionActionOf(refused),
     step: refused?.next_step ?? null,
     digest: result.source_digests[0]?.sha256 ?? null,
@@ -355,7 +366,7 @@ export async function previewForAccount(
   | {
       kind: "read";
       result: LedgerImportResultProjection;
-      refusal: LedgerImportFileRefusal["reason_code"] | null;
+      refusal: ImportRefusalReason | null;
       setup: string | null;
       step: OperationNextStepV1 | null;
       digest: string | null;
@@ -422,7 +433,7 @@ export type BankApplied =
   | {
       kind: "refused";
       file: PickedFile;
-      reason: LedgerImportFileRefusal["reason_code"] | string;
+      reason: ImportRefusalReason | string;
       /** The setup action the file's refusal names, if any. */
       setup?: string | null;
       /** The step the backend served for the refusal, if any. */
@@ -490,7 +501,7 @@ export async function applyBank(
     );
     if (sent.kind === "settled") {
       const refused = sent.result.refused_files[0];
-      const refusal = refused?.reason_code;
+      const refusal = refused ? refusalReason(refused) : undefined;
       applied.push(
         refusal === "source_changed"
           ? { kind: "changed", file }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -14,7 +14,7 @@ from ...core.filing_year import FilingYear
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
-from ...core.time.clock import now
+from ...core.time.clock import MADRID_TZ, now
 from ...core.time.utc import UtcInstant, validate_utc_aware
 from ...domain.attachments.enums import AttachmentKind, AttachmentSource
 from ...domain.attachments.errors import AttachmentValidationError
@@ -293,11 +293,22 @@ def modelo_390_attestation_observable_at(
     """Return whether an observation at ``observed_at`` may attest ``period``'s Modelo 390 answer.
 
     The observation may not be future-dated, after its capture, or before the
-    covered period closes. A read asking whether the answer can be given now
-    passes the same instant as all three.
+    covered period closes. The period closes at the end of its last day, a
+    Spanish civil date, so the first observation it admits falls on
+    :func:`modelo_390_attestation_first_day` in peninsular time. A read asking
+    whether the answer can be given now passes the same instant as all three.
     """
     current = captured_at if current_at is None else current_at
-    return not (observed_at > current or observed_at > captured_at or observed_at.date() < period.end_date)
+    return not (
+        observed_at > current
+        or observed_at > captured_at
+        or observed_at.astimezone(MADRID_TZ).date() < modelo_390_attestation_first_day(period)
+    )
+
+
+def modelo_390_attestation_first_day(period: Period) -> date:
+    """The first civil day on which ``period``'s Modelo 390 answer can be observed: the day after it closes."""
+    return period.end_date + timedelta(days=1)
 
 
 def _require_observation_timing(
@@ -388,6 +399,7 @@ __all__ = [
     "M303Exonerado390ApplicabilityAttestationRequest",
     "PreparedM303Exonerado390ApplicabilityAttestation",
     "m303_exonerado_390_filing_evidence_reference",
+    "modelo_390_attestation_first_day",
     "modelo_390_attestation_observable_at",
     "modelo_390_question_asked",
     "prepare_m303_exonerado_390_applicability_attestation",

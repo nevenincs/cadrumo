@@ -103,6 +103,7 @@ import { OffHostDialog } from "./OffHostDialog";
 import { useLedgerRead } from "./useLedgerRead";
 import { ConfirmedReading } from "./ConfirmedReading";
 import { DuplicateNotice } from "./DuplicateNotice";
+import { KnownPartyNames } from "./KnownPartyNames";
 import { Provenance, type Question } from "./ReadingProvenance";
 import { ReadingTable, shownReadingValue } from "./ReadingTable";
 import { ReviewColumns } from "./ReviewColumns";
@@ -135,6 +136,7 @@ export function DraftReview({
   stage,
   onStage,
   onWritten,
+  onLeft,
   onConfirmed,
   onLinkStaged,
   viewerShare,
@@ -159,6 +161,9 @@ export function DraftReview({
   onStage(event: StageEvent): void;
   /** Something may have been written: the section reads its lists again. */
   onWritten(): void;
+  /** The document left the queue without a confirmation (attached to its
+   * invoice): the section reads the queue again. */
+  onLeft(): void;
   /** The reading was confirmed: it leaves the queue. */
   onConfirmed(reference: string): void;
   /** The confirmed invoice's link was staged: the flow moves on to the
@@ -636,9 +641,16 @@ export function DraftReview({
     (blocker) => resolutionOf(blocker, answers[blocker.blocker_id]) === null,
   ).length;
   const findingId = (at: number) => `${countryId}-finding-${at}`;
-  /** The first finding that asks about `field`, as the way to it. */
+  /** The first finding that asks about `field`, as the way to it. A figure
+   * the reading kept out because the printed figures do not add up is asked
+   * about by the finding that says so, not shown as unread. */
   const questionOf = (field: ReadingField): Question | null => {
-    const at = blockers.findIndex((blocker) => blocker.field === field);
+    const withheld = view?.unread_fields.withheld.some((kept) => kept === field)
+      ? view.unread_fields.withheld_by
+      : null;
+    const at = blockers.findIndex((blocker) =>
+      withheld ? blocker.blocker_id === withheld : blocker.field === field,
+    );
     if (at < 0) return null;
     return {
       words: blockers[at]!.reason_words ?? null,
@@ -824,6 +836,19 @@ export function DraftReview({
                       {problemText(t, { kind: "grammar", refusal: refused })}
                     </FieldError>
                   )}
+                  {row.field === "counterparty_name" && (
+                    <KnownPartyNames
+                      known={view?.known_party_names}
+                      readField={facts.readField}
+                      shown={facts.typed ?? facts.read ?? ""}
+                      onUse={(name) =>
+                        setCorrections((held) => ({
+                          ...held,
+                          counterparty_name: name,
+                        }))
+                      }
+                    />
+                  )}
                 </td>
               </tr>
             );
@@ -990,6 +1015,8 @@ export function DraftReview({
           )}
         </div>
         <DuplicateNotice
+          port={port}
+          onAttached={onLeft}
           duplicateCheck={duplicateCheck}
           asked={duplicateAsked !== null}
           duplicate={duplicate}

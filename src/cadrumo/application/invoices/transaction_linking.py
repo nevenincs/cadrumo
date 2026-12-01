@@ -63,7 +63,13 @@ def link_invoice_transaction_catalogues(
     """
     canonical_transaction_id = _canonical_transaction_id(transactions, transaction_id)
     updated_invoices = link_transaction(invoices, invoice_id, canonical_transaction_id)
-    updated_transactions = link_invoice(transactions, canonical_transaction_id, invoice_id)
+    invoice = invoices.get(invoice_id)
+    updated_transactions = link_invoice(
+        transactions,
+        canonical_transaction_id,
+        invoice_id,
+        invoice_counterparty=None if invoice is None else invoice.counterparty_name,
+    )
     linked_invoice = updated_invoices.get(invoice_id)
     if linked_invoice is None:
         raise InvoiceLinkError(

@@ -3274,6 +3274,8 @@ application:
           telepedett le a partner
         missing_counterparty_identification_state: hiányzik, hol azonosították a partnert
           IVA-célból
+        missing_deduction_invoice: nincs hozzá csatolt vagy összekapcsolt számla,
+          ezért az IVA-ja nem vonható le
         missing_eur_tax_substrate: hiányoznak az euróban kifejezett összegei
         missing_home_office_afectacion: hiányzik, a lakás mekkora részét használod
           a tevékenységhez
@@ -3757,15 +3759,16 @@ application:
       cross_period_activity_start_missing: A Modelo %{target_modelo} bevalláshoz (%{target_filing_year},
         %{target_period} időszak) meg kell adni, mikor kezdte meg a tevékenységét.
       cross_period_dependency_attestation_conflict: A Modelo %{source_modelo} (%{source_filing_year},
-        %{source_period} időszak) esetén %{value} összeget adtál meg, de most már
-        létezik hozzá bevallás más összeggel. Ennek a bevallásnak (Modelo %{target_modelo},
-        %{target_filing_year}, %{target_period} időszak) azt kell követnie, ezért
-        add meg újra az összeget, vagy vond vissza a megadásodat.
+        %{source_period} időszak) alapján a(z) [%{stated_binding}] rovathoz %{value}
+        összeget adtál meg, de most már létezik hozzá bevallás más összeggel. Ennek
+        a bevallásnak (Modelo %{target_modelo}, %{target_filing_year}, %{target_period}
+        időszak) azt kell követnie, ezért add meg újra az összeget, vagy vond vissza
+        a megadásodat.
       cross_period_dependency_operator_attested: Az alkalmazás nem tárol bevallást
         a Modelo %{source_modelo} (%{source_filing_year}, %{source_period} időszak)
         számára, ezért a(z) %{value} összeg, amelyet ez a bevallás (Modelo %{target_modelo},
-        %{target_filing_year}, %{target_period} időszak) átvesz belőle, az általad
-        megadott érték. Őrizd meg a korábbi bevallást bizonyítékként.
+        %{target_filing_year}, %{target_period} időszak) belőle a(z) [%{stated_binding}]
+        rovatba átvesz, az általad megadott érték. Őrizd meg a korábbi bevallást bizonyítékként.
       cross_period_dependency_unclean: Ez a bevallás a Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) adatait használja, és abban még megoldatlan problémák
         vannak. Előbb ott oldd meg őket.
@@ -4681,8 +4684,8 @@ application:
           filed: Benyújtottként rögzítve
           needs_review: Ellenőrzésre vár
           ready: Kész
-        ledger_summary: '%{entries} tétel; %{requiring_review} ellenőrzésre vár; %{unclassified}
-          besorolatlan; %{missing_evidence} hiányzó bizonylat'
+        ledger_readiness: '%{entries} tétel; %{to_fix} javítandó; %{to_classify} besorolandó;
+          %{documents_to_review} ellenőrzendő dokumentum'
         reason:
           blocked_dependency: A bevallás egyik függősége blokkolva van
           blocked_evidence: Egy blokkolóhoz bizonylat kell
@@ -4706,6 +4709,8 @@ application:
             jelennek meg, amikor az AEAT-adatokat először beolvasták
           home_taxpayer_profile_incomplete: Nem érhető el - a profilból hiányoznak
             kötelező válaszok; töltsd ki őket a profilodban
+          ledger_readiness_unmeasured: Nem sikerült ellenőrizni, mely tételeidet kell
+            javítani.
           ledger_snapshot_projector_unavailable: Nem elérhető - akkor jelenik meg,
             ha a nyilvántartásaidat mind ellenőrizték
   prorrata_register:

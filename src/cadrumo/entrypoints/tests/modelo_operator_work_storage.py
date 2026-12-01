@@ -28,7 +28,9 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
+    load_test_profile_record,
     profile_authority_contexts,
+    replace_test_profile_record,
     seed_test_profile_record,
 )
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
@@ -436,7 +438,6 @@ def seeded_operator_work(
                         ),
                         *extra_facts,
                     ),
-                    without=(_ESTIMATION_REGIME_PATH,) if estimation_regime is None else (),
                 ),
                 created_at=SEEDED_AT,
                 updated_at=SEEDED_AT,
@@ -454,6 +455,15 @@ def seeded_operator_work(
             clock=SEEDED_AT,
             operation=operation,
         )
+        if estimation_regime is None:
+            # A completed profile owes the method, so one stored before it was owed is
+            # reproduced by taking it out of the stored record.
+            stored = load_test_profile_record(profile.bucket_id)
+            replace_test_profile_record(
+                stored.model_copy(
+                    update={"facts": tuple(fact for fact in stored.facts if fact.path != _ESTIMATION_REGIME_PATH)}
+                )
+            )
         if modelo == "303" and seed_iva_opening_balance:
             _seed_nil_preceding_iva_compensation(unit, operation=operation)
         yield SeededOperatorWork(

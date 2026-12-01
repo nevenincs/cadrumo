@@ -11,6 +11,7 @@ from cadrumo.domain.renta.actividad_asset.lifecycle import (
     OPENING_STATUS_FACTS,
     AssetBasisStage,
     AssetKind,
+    OpeningHistoryStatus,
 )
 
 from .test_register import NAME, register_operations, register_revision
@@ -37,6 +38,15 @@ def test_each_opening_status_serves_the_facts_it_can_state() -> None:
     assert {item.status: item.facts for item in form_options_stage_facts_options().opening_statuses} == dict(
         OPENING_STATUS_FACTS
     )
+
+
+def test_a_known_opening_serves_the_facts_only_a_non_zero_amount_states() -> None:
+    by_status = {item.status: item for item in form_options_stage_facts_options().opening_statuses}
+
+    known = by_status[OpeningHistoryStatus.KNOWN]
+    assert set(known.amount_facts) == {"amortization_method", "covered_through_tax_year"}
+    assert set(known.amount_facts) < set(known.facts)
+    assert by_status[OpeningHistoryStatus.MISSING].amount_facts == ()
 
 
 def test_the_modelo_130_periods_come_from_the_registry_selector() -> None:

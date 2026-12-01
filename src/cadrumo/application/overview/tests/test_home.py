@@ -5,22 +5,18 @@ from datetime import UTC, date, datetime
 import pytest
 from pydantic import ValidationError
 
+from ....core.external_constants import OutputLanguage
 from ....core.operator_action_enums import ActionArgumentSource, ActionArgumentStatus
 from ....core.period import Period
-from ....domain.deadlines.festivos import DeadlineHolidayCoverage
-from ....domain.deadlines.models import ObligationStatus
 from ...operator_actions.models import ActionArgumentBinding, ActionReference, DeclaredNextAction
-from ..agenda import OverviewAgenda
 from ..calendar_models import (
-    CalendarCompleteness,
     OverviewAeatSubmissionState,
-    OverviewCalendarEntry,
-    OverviewCalendarFilingEvidence,
     OverviewLocalFilingState,
     OverviewPeriodState,
 )
 from ..home import (
     HomeAccountSession,
+    HomeAgendaEntry,
     HomeAvailability,
     HomeDeclarationResume,
     HomeDeclarationState,
@@ -52,24 +48,17 @@ def _declaration(*, name: str = "return", work_unit_id: str = "a" * 64) -> HomeD
     )
 
 
-def _calendar_entry(modelo: str, due_on: date, period_code: str) -> OverviewCalendarEntry:
+def _agenda_entry(modelo: str, due_on: date, period_code: str) -> HomeAgendaEntry:
     period = Period.from_year_and_code(2026, period_code)
-    return OverviewCalendarEntry(
+    return HomeAgendaEntry.worded(
         modelo=modelo,
+        filing_year=period.filing_year,
         period=period,
-        opens_on=due_on,
-        closes_on=due_on,
-        adjusted_closes_on=due_on,
-        shift_reason="none",
-        holiday_coverage=DeadlineHolidayCoverage.NATIONAL_ONLY,
-        evaluated_on=date(2026, 1, 1),
-        status=ObligationStatus.DUE_SOON,
-        user_state=OverviewPeriodState.DUE,
-        filing_year=2026,
-        filing_evidence=OverviewCalendarFilingEvidence(
-            local_filing_state=OverviewLocalFilingState.READY_TO_FILE,
-            aeat_submission_state=OverviewAeatSubmissionState.ACCEPTED,
-        ),
+        due_on=due_on,
+        period_state=OverviewPeriodState.DUE,
+        local_filing_state=OverviewLocalFilingState.READY_TO_FILE,
+        aeat_submission_state=OverviewAeatSubmissionState.ACCEPTED,
+        language=OutputLanguage.ES,
     )
 
 
@@ -82,18 +71,13 @@ def _input(**updates: object) -> HomeProjectionInput:
         "ledger_state": _AVAILABLE,
         "ledger_readiness": HomeLedgerReadiness(
             entries=4,
-            requiring_review=2,
-            unclassified=1,
-            missing_evidence=1,
+            to_fix=2,
+            to_classify=1,
+            documents_to_review=1,
         ),
         "agenda_state": _AVAILABLE,
         "agenda_evidence_state": _AVAILABLE,
-        "overview_agenda": OverviewAgenda(
-            as_of=date(2026, 9, 3),
-            horizon_days=60,
-            generated_at=_NOW,
-            completeness=CalendarCompleteness(),
-        ),
+        "agenda": (),
         "messages_state": _AVAILABLE,
         "messages_requiring_attention": 0,
     }
@@ -110,9 +94,9 @@ def test_composes_only_exact_declaration_and_ledger_reader_outputs() -> None:
     assert projection.ledger is not None
     assert projection.ledger.model_dump() == {
         "entries": 4,
-        "requiring_review": 2,
-        "unclassified": 1,
-        "missing_evidence": 1,
+        "to_fix": 2,
+        "to_classify": 1,
+        "documents_to_review": 1,
         "summary_words": None,
         "words_language": None,
     }
@@ -179,19 +163,12 @@ def test_duplicate_action_semantic_identity_is_rejected_before_preview_trimming(
         _input(actions=(duplicate, duplicate.model_copy(update={"rank": 99})))
 
 
-def test_agenda_uses_legal_due_date_top_three_and_masks_unobservable_aeat_evidence() -> None:
-    entries = (
-        _calendar_entry("390", date(2026, 10, 23), "0A"),
-        _calendar_entry("303", date(2026, 10, 20), "3T"),
-        _calendar_entry("130", date(2026, 10, 20), "3T"),
-        _calendar_entry("111", date(2026, 10, 21), "3T"),
-    )
-    agenda = OverviewAgenda(
-        as_of=date(2026, 9, 3),
-        horizon_days=60,
-        due_soon=entries,
-        generated_at=_NOW,
-        completeness=CalendarCompleteness(),
+def test_agenda_lists_every_date_in_order_and_masks_unobservable_aeat_evidence() -> None:
+    agenda = (
+        _agenda_entry("390", date(2026, 10, 23), "0A"),
+        _agenda_entry("303", date(2026, 10, 20), "3T"),
+        _agenda_entry("130", date(2026, 10, 20), "3T"),
+        _agenda_entry("111", date(2026, 10, 21), "3T"),
     )
     never_captured = HomeZoneState(
         availability=HomeAvailability.NEVER_CAPTURED,
@@ -199,13 +176,15 @@ def test_agenda_uses_legal_due_date_top_three_and_masks_unobservable_aeat_eviden
     )
 
     projection = compose_home_projection(
-        _input(overview_agenda=agenda, agenda_evidence_state=never_captured),
+        _input(agenda=agenda, agenda_evidence_state=never_captured),
     )
 
+    # Every open date is listed: Home never shows fewer than the declarations list counts.
     assert [(item.due_on, item.modelo) for item in projection.agenda] == [
         (date(2026, 10, 20), "130"),
         (date(2026, 10, 20), "303"),
         (date(2026, 10, 21), "111"),
+        (agenda[0].due_on, "390"),
     ]
     assert all(item.aeat_submission_state is OverviewAeatSubmissionState.NOT_OBSERVED for item in projection.agenda)
 
@@ -229,6 +208,6 @@ def test_composer_contract_contains_results_not_repository_or_network_callables(
 
     assert "declarations" in fields
     assert "work_units" not in fields
-    assert "overview_agenda" in fields
+    assert "agenda" in fields
     assert "ledger_readiness" in fields
     assert all("repository" not in name and "client" not in name and "reader" not in name for name in fields)

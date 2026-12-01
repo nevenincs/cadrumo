@@ -90,6 +90,9 @@ aggregation:
         állapít meg, és az IVA-azonosítás erre nem ad választ.
       missing_counterparty_identification_state: A Közösségen belüli ügylethez meg
         kell adni azt a tagállamot, amelyben a partner héa-azonosítóval rendelkezik.
+      missing_deduction_invoice: Ehhez a kiadáshoz nincs csatolt vagy összekapcsolt
+        számla, ezért az IVA-összege kimarad a levonható IVA-ból. Csatold vagy kapcsold
+        hozzá a számláját, hogy levonhasd.
       recargo_departs_from_published_rate: A(z) %{base} alapra %{rate} ÁFA-kulccsal
         felszámított %{declared} kiegyenlítő pótlék (recargo de equivalencia) eltér
         attól a %{recargo_rate} kulcstól, amelyet a törvény %{date} napján ehhez a
@@ -1152,8 +1155,8 @@ desktop:
       none: Mindegyikből válassz legalább egyet.
       unavailable: Nem sikerült betölteni, mit választhatsz, ezért minden frissül.
       years: A benyújtott nyilatkozatok évei
-    confirm: A Cadrumo a beállított hozzáféréseddel bejelentkezik az AEAT-hoz, és
-      beolvassa ezeket az adatokat. Az AEAT-nál semmit nem nyújt be és nem módosít.
+    confirm: A Cadrumo ellenőrzi az AEAT-hozzáférésedet, bejelentkezik, és beolvassa
+      ezeket az adatokat. Az AEAT-nál semmit nem nyújt be és nem módosít.
     count:
       borrador_refused: '{count} nem használható'
       expediente_declarations: '{count} a nyilvántartásban'
@@ -1663,6 +1666,7 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
+    aeat_sync: Szinkronizálás az AEAT-tal
     close: Bevallások bezárása
     loading: A bevallásaid beolvasása…
     maximize: Bevallások teljes méretben
@@ -1854,6 +1858,7 @@ desktop:
         stash: Félretevés
         suggestion: Modell-jóváhagyás
         unlink: Számlakapcsolat eltávolítása
+      actions_heading: Egyenként mentett műveletek
       approvals: Modell-jóváhagyások
       approve: általad jóváhagyva
       back: Vissza
@@ -2099,6 +2104,8 @@ desktop:
         construction_cost: Az épület költsége
         declared_acquisition_date: A vásárlás napja
         declared_activity: Tevékenység
+        declared_activity_none: A profilod még nem ad meg egyetlen gazdasági tevékenységet
+          sem. Add hozzá a profilodban, és gyere vissza.
         description: Leírás
         digit_order: A számjegyek sorrendje
         digit_period: A számjegyek összegének időszaka (év)
@@ -2129,7 +2136,7 @@ desktop:
         opening_method: Korábban alkalmazott módszer
         opening_status: Értékcsökkenés a használatbavétel előtt
         opening_status_hint: Válaszd az ismertet, ha be akarod írni, amit már levontál.
-          Új elemnél írj 0-t, a módszert és az évet pedig hagyd üresen.
+          Új elemnél írj 0-t.
         opening_through: Fedezett adóév vége
         other: Egyéb adat
         ownership_mode: A tulajdon módja
@@ -2173,6 +2180,14 @@ desktop:
       forecast: Értékcsökkenési leírás {amount} · {days} nap · {from} – {until}
       forecast_note: Az előrejelzés addig nem ment semmit, amíg nem rögzíted az értékcsökkenési
         leírást.
+      form:
+        section:
+          acquisition: Hogyan szerezted be
+          cost: A költsége
+          element: Az elem
+          method: Értékcsökkenési módszer
+          method_optional: A módszer nem kötelező adatai, csak ha rád vonatkoznak
+          opening: Korábbi értékcsökkenés
       free: Kért szabad értékcsökkenés
       free_hint: Csak szabad értékcsökkenési módszernél
       from: Ettől
@@ -2776,6 +2791,8 @@ desktop:
       in_review: Ellenőrzés alatt
       iva_by_rate: Áfa kulcsonként
       keep: Megtartás
+      known_party_name_use: 'Használd névként: „{name}”'
+      known_party_names: 'A katalógusodban ez az adószám már így szerepel:'
       left_out: 'Kihagyva, nem dokumentum: {count}'
       link_offer: Összekapcsolod a tételével?
       link_offer_note: '{description} · {date} · {amount} kiegyenlíti.'
@@ -3241,8 +3258,9 @@ desktop:
           mappán belüli mappákat nem olvassa
       account: Számla
       account_add: Saját számla felvétele
-      account_add_note: Bezárja az importálást, és megnyitja a Nyilvántartások › Saját
-        számlák részt. A számla felvétele után importáld újra a fájlt.
+      account_add_note: 'Nem kötelező: számla nélkül is importálódnak a mozgások.
+        Saját számlával minden mozgás a számlájához kötődik, és a naplót számla szerint
+        szűrheted; később is beállíthatod a Számla oszlopban.'
       account_choose: Válaszd ki a számlát…
       account_detected: a fájlból felismerve
       account_later: Az előnézetben látod, melyik számlához tartozik az egyes fájl.
@@ -3379,6 +3397,8 @@ desktop:
       preview: Előnézet
       preview_again: Új előnézet
       preview_failed: Nem sikerült az előnézet.
+      preview_outcome: Importáláskor
+      preview_rows: A fájlból beolvasott sorok
       provider:
         auto: Felismerés a fájlból
         csv: CSV
@@ -3392,6 +3412,13 @@ desktop:
       reading_start: Beolvasás…
       reason: Ok
       refusal:
+        columns_unrecognised: 'Nincs beolvasva: a beépített olvasók nem ismerik fel
+          bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
+          kell. Ha szeretnéd, a helyi MI beolvashatja, amint készen áll.'
+        columns_unrecognised_here: 'Nincs beolvasva: a beépített olvasók nem ismerik
+          fel bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
+          kell. A beolvasásra kiválasztott modell jelenleg nem érhető el; ellenőrizd
+          az ügynök modellválasztójában.'
         empty_directory: A mappában nincs kivonat.
         file_limit: Egyszerre több mint 128 fájl.
         format_not_installed: 'Nincs beolvasva: ez a telepítés nem tudja beolvasni
@@ -3439,6 +3466,10 @@ desktop:
         operator: Te választottad
         unmapped: Nincs hozzárendelve
       row: Sor
+      row_outcome:
+        already_in_ledger: Már a naplóban
+        likely_duplicate: Lehetséges ismétlés
+        new: Új
       show_documents: Áttekintés a Dokumentumokban
       show_failed: Az importált tételeket nem sikerült beolvasni. Próbáld újra.
       show_imported: Importált tételek megjelenítése
@@ -4483,6 +4514,7 @@ desktop:
       missing_category: Kategória
       missing_counterparty_establishment_on_export: Telephely
       missing_counterparty_identification_state: IVA-azonosítás
+      missing_deduction_invoice: Számla
       missing_eur_tax_substrate: EUR-adatok
       missing_home_office_afectacion: Üzleti célú használat
       missing_iva_amount: IVA összeg
@@ -4523,6 +4555,7 @@ desktop:
       missing_counterparty_establishment_on_export: Hiányzik a partner telephelye
         exportügyleten
       missing_counterparty_identification_state: Hiányzik a partner IVA-azonosítása
+      missing_deduction_invoice: Nincs számla, ezért az IVA-ja nem vonható le
       missing_eur_tax_substrate: Hiányoznak az euróadatok
       missing_home_office_afectacion: Hiányzik az otthoni iroda üzleti célú használatának
         értéke
@@ -5326,11 +5359,17 @@ desktop:
       switch_profile: váltás másik felhasználó fiók választás profil
     kind_casilla: Casilla
     kind_cli: Parancs
+    kind_document: Dokumentum
+    kind_invoice: Számla
+    kind_movement: Tétel
     kind_term: Fogalom
     label: Keresés
-    no_results: 'Egy oldal sem felel meg ennek: „{query}”.'
+    ledger_failed: A tételeid, számláid és dokumentumaid keresése nem sikerült ({code}).
+      A többi találat látható. Írj be újra az ismétléshez.
+    no_results: 'Semmi sem felel meg ennek: „{query}”.'
     open_link: 'Megnyitás: {view}'
-    placeholder: Keress a dokumentációban, vagy futtass egy műveletet
+    placeholder: Keress a tételeid, számláid és dokumentumaid, a dokumentáció vagy
+      egy művelet között
     searching: Keresés…
     show_view: 'Megjelenítés: {view}'
     type_to_search: Írj a kereséshez.
@@ -6969,6 +7008,12 @@ ledger:
         listed_use: Listázott üzleti használat (ha van)
         private_use: Magáncélú használat
         recorded_in_activity_books: Szerepel a tevékenység könyveiben
+    filing_route:
+      planned: '130-as nyomtatvány: a január 1-jétől az egyes negyedévek végéig tervezett
+        értékcsökkenési leírás beleszámít, akkor is, ha nem rögzíted. 100-as nyomtatvány:
+        csak a rögzített leírás számít bele.'
+      recorded: 'Ennél a módszernél a leírás összegét te választod: a 130-as és a
+        100-as nyomtatványba csak az számít bele, amit rögzítesz.'
     flag:
       'false': Nem
       'true': Igen
@@ -10513,6 +10558,7 @@ tui:
         declaration: Bevallás
         filing: Benyújtás
         history: Benyújtási előzmények
+        invoice: Számla
         ledger_entry: Tétel
         ledger_evidence: Bizonylat
         modelo: Modelo
@@ -10523,6 +10569,7 @@ tui:
         declaration: Bevallások
         filing: Benyújtások
         history: Benyújtási előzmények
+        invoice: Számlák
         ledger_entry: Nyilvántartás
         ledger_evidence: Bizonylatok
         modelo: Modelo-katalógus
@@ -10540,6 +10587,7 @@ tui:
         filing_submitted: Benyújtás megfigyelve
         history_not_observed: Nem figyelték meg
         history_observed: Megfigyelt
+        invoice_recorded: Rögzítve
         ledger_entry_classified: Osztályozva
         ledger_entry_needs_review: Felülvizsgálat szükséges
         ledger_entry_ready: Kész
@@ -10766,8 +10814,8 @@ workspace:
       advice:
         applicability_undetermined: A profilod alapján nem állapítható meg, hogy be
           kell-e nyújtanod ezt a bevallást. Ellenőrizd az adókötelezettségeidet.
-        applicable_window_missing: Ez az adókötelezettség érinthet téged, de a Cadrumo
-          nem ismeri a benyújtási határidőt. Ellenőrizd a hivatalos naptárat.
+        applicable_window_missing: Be kell nyújtanod, de a Cadrumo még nem ismeri
+          a benyújtási időszakát. Ellenőrizd a hivatalos naptárat.
         registry_unmodeled: A Cadrumo még nem támogatja ezt az adókötelezettséget.
           Ellenőrizd, és szükség esetén nyújtsd be más módon.
       aeat_needs_check:
@@ -10788,6 +10836,10 @@ workspace:
         period: Időszak
         result: Eredmény
         state: Állapot
+      count:
+        due: '{count} határidőn belül'
+        overdue: '{count} lejárt határidejű'
+        undetermined: '{count} ellenőrizendő'
       empty: Még nincs bevallásod.
       filter:
         all: Mind
@@ -10817,6 +10869,10 @@ workspace:
         create: Létrehozás és megnyitás
         create_declaration: Bevallás létrehozása
         creating: A bevallás létrehozása…
+        deadline_missing:
+          calendar_unread: 'Nincs határidő: a profilod naptárát nem sikerült beolvasni.'
+          not_listed: Nincs határidő a naptáradban, amely csak {from_date} és {to_date}
+            között sorolja fel a határidőket.
         exists: Ez a bevallás már létezik. Megnyitja?
         expected: Neked várhatók
         failed: A bevallást nem sikerült létrehozni.
@@ -10868,6 +10924,7 @@ workspace:
         blocked: Valami akadályozza a benyújtást
         calculated: Kiszámítva, nincs ellenőrizve
         checked: Ellenőrizve
+        deadline_unknown: Be kell nyújtanod, a határidő még nem elérhető
         draft: Kitöltés alatt
         local_draft: Helyi piszkozat
         not_started: Nincs elkezdve
@@ -10877,6 +10934,8 @@ workspace:
       unreadable:
         help: A Cadrumo nem tudta beolvasni ezt a bevallást. A lista többi részét
           ez nem érinti.
+      waiting_for: 'Hogy kiderüljön, be kell-e nyújtanod, válaszolj a profilodban:
+        {fields}.'
     notice:
       activity_start_unanswered: A profilod nem adja meg, mikor kezdted a tevékenységedet,
         ezért a korábbi időszakok is megjelennek. Add meg a kezdés dátumát a profilodban,
@@ -11044,6 +11103,12 @@ workspace:
         inputs: Érték nélküli adatok
     correction:
       confirm: A helyesbítés előkészítése
+      evidence_missing:
+        confirmed_declaration_missing: 'Javítás még nem készíthető: szükség van a
+          benyújtott bevallás AEAT-bizonylatára. Előbb add hozzá, utána készítsd el
+          a javítást.'
+        filing_instance_evidence_missing: Ez a bevallás a javításához szükséges benyújtási
+          adatok nélkül lett mentve, ezért nem készíthető belőle javítás.
       kind: Hogy kiegészítő vagy helyesbítő bevallásként nyújtod-e be, az a modelótól
         és az összeg változásának irányától függ. A Cadrumo ezt megállapítja, és exportálás
         előtt jelzi neked.

@@ -29,7 +29,9 @@ from ....application.ledger.evidence_followup_contracts import (
     ConsentedDispatchProjection,
     ConsentWithdrawalSurveyProjection,
     EvidenceConsentEntriesFactory,
+    EvidenceRecordsFactory,
     EvidenceReviewQueueRowProjection,
+    InvoiceCatalogueFactory,
     LedgerEvidenceAttachmentQueueExecutionResult,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
@@ -248,6 +250,8 @@ def _unopened_ports() -> LedgerEvidenceFollowupOperationPorts:
         consent_entries_factory=cast(EvidenceConsentEntriesFactory, _unused_consent_entries),
         off_host_read_askable=_unused_off_host_read_askable,
         ledger_transactions_factory=cast(LedgerTransactionsFactory, _unused_attachment_store),
+        evidence_records_factory=cast(EvidenceRecordsFactory, _unused_attachment_store),
+        invoice_catalogue_factory=cast(InvoiceCatalogueFactory, _unused_attachment_store),
     )
 
 

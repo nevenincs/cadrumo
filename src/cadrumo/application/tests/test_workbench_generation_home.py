@@ -10,9 +10,8 @@ import pytest
 from pydantic import ValidationError
 
 from ...core.errors.hierarchy import InternalInvariantError
-from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
+from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from ...domain.modelos.filing_record import ModeloRecordCatalogue
 from ...domain.modelos.work_unit import WorkUnitCatalogue
 from ...domain.user_profile.values import (
@@ -280,30 +279,31 @@ def test_home_refuses_its_ledger_zone_rather_than_publishing_an_unmeasured_zero(
     UNMEASURED as "Sin medir" rather than a digit. Home has no such room: its
     readiness block is four bare numbers, and a zero there reads as a finding.
 
-    So the whole block refuses when ANY of its four areas is unmeasured, rather
-    than publishing three real counts beside one fabricated one. Partial truth
-    in a summary is indistinguishable from whole truth once rendered.
+    So the whole block refuses when ANY of its counts is unmeasured, the
+    readiness check's count of movements to fix included, rather than
+    publishing real counts beside a fabricated one. Partial truth in a summary
+    is indistinguishable from whole truth once rendered.
     """
     from ..overview.home import HomeLedgerReadiness
     from ..workbench_generation_home import home_ledger_readiness
 
     measured = _ledger_projection_with_statuses(LedgerWorkspaceStatus.READY)
-    readiness = home_ledger_readiness(measured)
+    readiness = home_ledger_readiness(measured, 1)
     assert isinstance(readiness, HomeLedgerReadiness)
-    assert (readiness.entries, readiness.requiring_review) == (2, 2)
+    assert (readiness.entries, readiness.to_fix, readiness.to_classify) == (2, 1, 2)
 
     for area in (
         LedgerWorkspaceArea.ENTRIES,
-        LedgerWorkspaceArea.REVIEW,
         LedgerWorkspaceArea.CLASSIFICATION,
         LedgerWorkspaceArea.EVIDENCE,
     ):
         partial = _ledger_projection_with_statuses(LedgerWorkspaceStatus.READY, unmeasured=area)
-        assert home_ledger_readiness(partial) is None, (
+        assert home_ledger_readiness(partial, 1) is None, (
             f"an unmeasured {area.value} area still produced a readiness block, so Home renders a zero nobody measured"
         )
 
-    assert home_ledger_readiness(None) is None
+    assert home_ledger_readiness(measured, None) is None, "an unrun readiness check must not read as nothing to fix"
+    assert home_ledger_readiness(None, 0) is None
 
 
 def test_a_zone_awaiting_a_pull_is_never_captured_not_unavailable() -> None:
@@ -331,7 +331,6 @@ def test_a_zone_awaiting_a_pull_is_never_captured_not_unavailable() -> None:
     home = secure_profile_home_input(
         observed_at=observed_at,
         account_session=HomeAccountSession(posture=HomeSessionPosture.NO_PROFILE),
-        agenda=None,
         agenda_evidence_state=HomeZoneState(
             availability=HomeAvailability.NEVER_CAPTURED,
             reason_code="workbench.home.agenda_evidence_never_pulled",
@@ -350,32 +349,28 @@ def test_a_zone_awaiting_a_pull_is_never_captured_not_unavailable() -> None:
     )
 
 
-def test_only_a_verified_calculation_reads_as_ready_on_home() -> None:
+def test_only_a_checked_declaration_reads_as_ready_on_home() -> None:
     """READY is the one Home state that must never be reached by inference.
 
     Telling an operator a declaration is ready to file when nobody verified it
     is a filing-grade harm, so the mapping errs in exactly one direction: the
-    only calculation state that becomes READY is the one whose name says
-    verified and complete. Every other state resolves to something that keeps
-    work in front of them.
-
-    The mapping is read from the domain's own vocabulary rather than invented
-    for Home, and this asserts the whole table so a new calculation state
-    cannot be added and silently default to anything.
+    only declarations-list state that becomes READY is the one the list shows
+    checked. The whole table is asserted so a new list state cannot be added
+    and silently default to anything.
     """
+    from ..modelo.declaration_summary import DeclarationSummaryState
     from ..workbench_generation_home import HOME_DECLARATION_STATES
 
-    assert set(HOME_DECLARATION_STATES) == set(CalculationRevisionState), (
-        "a calculation state has no declared Home reading, so it would raise or "
-        "default rather than being mapped deliberately"
+    assert set(HOME_DECLARATION_STATES) == {state.value for state in DeclarationSummaryState}, (
+        "a declaration state has no declared Home reading, so it would raise rather than being mapped deliberately"
     )
 
     ready = {state for state, home in HOME_DECLARATION_STATES.items() if home is HomeDeclarationState.READY}
-    assert ready == {CalculationRevisionState.VERIFICADO_COMPLETO}, (
-        f"only a verified-complete calculation may read as READY on Home; found {sorted(ready)}"
+    assert ready == {DeclarationSummaryState.CHECKED.value}, (
+        f"only a checked declaration may read as READY on Home; found {sorted(ready)}"
     )
 
-    assert HOME_DECLARATION_STATES[CalculationRevisionState.BORRADOR] is (HomeDeclarationState.NEEDS_REVIEW), (
+    assert HOME_DECLARATION_STATES[DeclarationSummaryState.CALCULATED.value] is HomeDeclarationState.NEEDS_REVIEW, (
         "an unverified calculation must keep review in front of the operator"
     )
 
@@ -428,57 +423,6 @@ def _home_reason_keys_for_test() -> frozenset[str]:
     raw = yaml.safe_load(root.read_text(encoding="utf-8"))
     reasons = raw["application"]["overview"]["served"]["home"]["reason"]
     return frozenset(f"application.overview.served.home.reason.{name}" for name in reasons)
-
-
-def test_a_declaration_needing_review_is_offered_with_its_own_address() -> None:
-    """A declaration-addressed action carries the declaration it is about.
-
-    `declaration_needs_review` without an address is advice; with modelo,
-    filing year and period it is a task the operator can act on, and Home
-    renders that address beside the row. The action is the catalogue's
-    `operator.modelo.work.revisions`, which takes the work unit id the resume
-    already carries, so nothing is minted to fill the zone.
-
-    Only NEEDS_REVIEW is offered. A verified, filed, draft or discarded
-    declaration is not work the operator has been asked to do, and offering it
-    would make the zone a list of everything rather than a list of what is
-    outstanding.
-    """
-    from ..overview.home import HomeDeclarationResume
-    from ..workbench_generation_home import home_declaration_actions
-
-    def _resume(state: HomeDeclarationState, unit: str) -> HomeDeclarationResume:
-        return HomeDeclarationResume(
-            work_unit_id=unit * 64,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "3T"),
-            name=f"{unit}-declaration",
-            state=state,
-        )
-
-    resumes = tuple(
-        _resume(state, letter)
-        for state, letter in (
-            (HomeDeclarationState.NEEDS_REVIEW, "a"),
-            (HomeDeclarationState.READY, "b"),
-            (HomeDeclarationState.FILED, "c"),
-            (HomeDeclarationState.DRAFT, "d"),
-            (HomeDeclarationState.DISCARDED, "e"),
-        )
-    )
-    offered = home_declaration_actions(resumes)
-
-    assert len(offered) == 1, (
-        f"only a declaration needing review is outstanding work; got {[item.reason_code for item in offered]}"
-    )
-    only = offered[0]
-    assert only.reason_code == "declaration_needs_review"
-    assert (only.modelo, only.filing_year) == ("303", 2026)
-    assert only.period is not None, "an addressed action without its period cannot be acted on"
-    assert only.action.action.action_id == "operator.modelo.work.revisions"
-
-    assert home_declaration_actions(None) == ()
 
 
 def test_only_a_blocking_dependency_finding_reads_as_a_blocked_declaration() -> None:

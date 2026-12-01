@@ -536,6 +536,8 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.documents.grounding.anchored_record",
         "desktop.ledger.documents.group_near",
         "desktop.ledger.documents.iva_by_rate",
+        "desktop.ledger.documents.known_party_name_use",
+        "desktop.ledger.documents.known_party_names",
         "desktop.ledger.documents.list_hide",
         "desktop.ledger.documents.list_show",
         "desktop.ledger.documents.no_movement",

@@ -45,6 +45,7 @@ def test_a_reader_that_cannot_be_asked_is_reported_rather_than_declined() -> Non
 
     assert not validation.is_valid
     assert validation.reader_unavailable_verdict == unavailable.precondition_verdict
+    assert validation.columns_unrecognised
     assert not any("could not be established" in warning for warning in validation.warnings)
     with pytest.raises(InvalidFinancialSourceError, match="not available"):
         list(lane.ingest(_UNREAD_VOCABULARY))
@@ -56,6 +57,7 @@ def test_a_declining_lane_carries_no_reader_verdict() -> None:
 
     assert not validation.is_valid
     assert validation.reader_unavailable_verdict is None
+    assert not validation.columns_unrecognised
 
 
 def test_detection_hands_a_reader_blocked_file_to_its_lane() -> None:

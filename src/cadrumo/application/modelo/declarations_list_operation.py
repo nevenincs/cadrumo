@@ -18,7 +18,7 @@ from contextlib import AbstractContextManager
 from typing import Final, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -43,8 +43,9 @@ from ..operations.profile_guard import require_access_request_profile_payload, r
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
+from ..overview.calendar_models import OverviewCalendarRange
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .declarations_calendar import DeclarationsCalendarProjectionV1
+from .declarations_calendar import DeclarationsCalendarProjectionV1, DeclarationsCalendarSource
 from .declarations_list import (
     DeclarationListInputs,
     ModeloDeclarationsListSourceV1,
@@ -52,7 +53,14 @@ from .declarations_list import (
     calendar_sources,
     deadline_note_words,
     declaration_list_rows,
+    due_count,
+    due_count_words,
+    overdue_count,
+    overdue_count_words,
+    pending_count,
     source_notices,
+    undetermined_count,
+    undetermined_count_words,
     zone_states,
 )
 from .declarations_list_projection import (
@@ -88,6 +96,20 @@ class ModeloDeclarationsListProjectionV1(BaseModel):
     profile_id: UUID
     output_language: OutputLanguage
     rows: tuple[ModeloDeclarationListRowV1, ...]
+    #: How many rows the filer positively has to deal with: every one neither recorded nor only advised.
+    pending_count: int = Field(ge=0)
+    #: How many modelos the profile cannot yet say are owed, counted apart from ``pending_count``.
+    undetermined_count: int = Field(ge=0)
+    #: ``undetermined_count`` in the filer's language; ``None`` when it is zero.
+    undetermined_count_words: str | None = None
+    #: How many rows have a deadline already passed and still to meet, each counted by its own ``days_overdue``.
+    overdue_count: int = Field(ge=0)
+    #: ``overdue_count`` in the filer's language; ``None`` when it is zero.
+    overdue_count_words: str | None = None
+    #: How many rows have a deadline still open to meet, each counted by its own ``days_remaining``.
+    due_count: int = Field(ge=0)
+    #: ``due_count`` in the filer's language; ``None`` when it is zero.
+    due_count_words: str | None = None
     #: Every area of the local declarations, in canonical order, with whether it could be read and when.
     zones: tuple[ModeloDeclarationsListZoneV1, ...]
     #: Every source of the filing calendar, with whether it could be read and when.
@@ -174,12 +196,29 @@ def project_declarations_list(
             profile_id=payload.profile_id,
             output_language=language,
             rows=tuple(worded_list_row(row, language, workspace.filings) for row in rows),
+            pending_count=pending_count(rows),
+            undetermined_count=undetermined_count(rows),
+            undetermined_count_words=undetermined_count_words(rows, language),
+            overdue_count=overdue_count(rows),
+            overdue_count_words=overdue_count_words(rows, language),
+            due_count=due_count(rows),
+            due_count_words=due_count_words(rows, language),
             zones=zone_states(workspace, language),
             sources=calendar_sources(calendar, language),
             notices=source_notices(workspace, calendar, language, activity_start_unanswered=activity_start_unanswered),
             deadline_note_words=deadline_note_words(rows, language),
-            creation_targets=worded_creation_targets(rows, workspace.creation_targets, language, as_of=calendar.as_of),
+            creation_targets=worded_creation_targets(
+                rows, workspace.creation_targets, language, as_of=calendar.as_of, listed_range=_listed_range(calendar)
+            ),
         )
+
+
+def _listed_range(calendar: DeclarationsCalendarProjectionV1) -> OverviewCalendarRange | None:
+    """The dates the calendar lists deadlines between, ``None`` when its schedule could not be read."""
+    schedule = next(
+        (source for source in calendar.sources if source.source is DeclarationsCalendarSource.SCHEDULE), None
+    )
+    return calendar.query_range if schedule is not None and schedule.availability.is_observable else None
 
 
 def build_modelo_declarations_list_definition(reader_factory: DeclarationListReaderFactory) -> OperationDefinition:

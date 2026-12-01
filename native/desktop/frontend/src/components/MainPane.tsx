@@ -10,6 +10,7 @@ import type { Action } from "../shell/actions";
 import { AgentHandoffContext, type AgentHandoff } from "../shell/agentHandoff";
 import { ModelListContext, type ModelList } from "../shell/agentModelList";
 import { ProfileStepContext } from "../shell/profileStepDoor";
+import { ledgerPeriod } from "../shell/ledgerPeriods";
 import type { useFilingCalendar } from "../shell/calendar";
 import type { useHome } from "../shell/home";
 import type { useOperations } from "../shell/operations";
@@ -17,6 +18,7 @@ import type { useReference } from "../shell/reference";
 import type { Host } from "../shell/host";
 import type { LedgerProfileStep } from "../shell/ledger";
 import type { ProfileReturn } from "../shell/useProfilePageAsks";
+import { useAeatSyncAsk } from "../shell/useAeatSyncAsk";
 import type {
   Layout,
   LedgerView,
@@ -47,6 +49,10 @@ import type { LeaveGuard } from "./ledger/editing/LedgerEditing";
 import { LedgerPage, type LedgerMemory } from "./ledger/LedgerPage";
 import { DeclarationsPane } from "./modelo/declarations/DeclarationsPane";
 import type { DeclarationsMemory } from "./modelo/declarations/DeclarationsPage";
+import {
+  DeclarationsStanding,
+  type CalendarStanding,
+} from "./calendar/DeclarationsStanding";
 import type { WorkspaceView } from "./modelo/workspace/Workspace";
 import type { PaneControl } from "./PaneHeader";
 import { UserProfilePage } from "./profile/UserProfilePage";
@@ -263,6 +269,44 @@ export function MainPane({
     () => toggleMaximize("docs"),
     [toggleMaximize],
   );
+  const aeatSyncAsk = useAeatSyncAsk({ page: layout.page, openView });
+  // The calendar page, with where the profile's returns stand as the
+  // declarations list says it, or null where that is not read.
+  const calendarView = (standing: CalendarStanding | null) => (
+    <FilingCalendarView
+      standing={standing}
+      page={calendarPage}
+      state={calendar.state}
+      profile={
+        calendarProfile.loading || calendarProfile.error
+          ? null
+          : calendarProfile.data
+      }
+      onNavigate={openViewLink}
+      attempt={calendar.attempt}
+      today={calendar.today}
+      memory={calendarMemory}
+      defaultView={layout.calendarView}
+      onViewChange={(calendarView) => patch({ calendarView })}
+      // Withheld, it says what the TUI pane says of the account, with
+      // the same ways on.
+      withheld={
+        <SignedOut
+          account={account}
+          lead={t("desktop.calendar.signed_out")}
+          quiet
+          onSignIn={askSignIn}
+        />
+      }
+      locale={locale}
+      refreshing={calendar.refreshing}
+      onRefresh={calendar.refresh}
+      year={calendar.year}
+      yearFailed={calendar.yearFailed}
+      onYearStep={calendar.step}
+      onYearCurrent={calendar.current}
+    />
+  );
   return (
     <>
       {declarationsOn && host.modelo ? (
@@ -288,6 +332,13 @@ export function MainPane({
             onCensus={
               signedIn && host.censo && host.userProfile ? askCenso : undefined
             }
+            // The AEAT sync page's own update of the AEAT's record of what
+            // was filed, asked there first, with its checks and its run.
+            onAeatSync={
+              signedIn && host.aeatSync
+                ? () => aeatSyncAsk.ask(["filed", "expedientes"])
+                : undefined
+            }
             // The door a readiness refusal here names; only the window that has
             // a profile page can offer it.
             // A step asked while making a declaration keeps the way back to
@@ -311,15 +362,24 @@ export function MainPane({
                 : undefined
             }
             // The movement a calculation refusal names; only a window with a
-            // Libro can open it.
+            // Libro can open it. The Libro opens on the period the backend
+            // served as showing the movement, where it served one.
             onOpenMovement={
               host.ledger
-                ? (transactionId) =>
+                ? (transactionId, period) =>
                     guarded(() =>
                       openView(
                         "ledger/movements",
                         { select: transactionId },
                         null,
+                        period
+                          ? {
+                              opened: () => {
+                                ledgerMemory.current.period =
+                                  ledgerPeriod(period);
+                              },
+                            }
+                          : undefined,
                       ),
                     )
                 : undefined
@@ -572,6 +632,8 @@ export function MainPane({
             onOpenAeat={() => openView("browser")}
             onOpenExternal={openLink}
             onReviewCensus={askCenso}
+            asked={aeatSyncAsk.asked}
+            onAskedHandled={aeatSyncAsk.handled}
           />
         ) : (
           <SignedOut
@@ -611,6 +673,13 @@ export function MainPane({
           }
           // A row names a view of the window and opens it as a link does.
           onOpen={(destination) => openView(destination)}
+          // A row about one declaration opens it, where its step is offered.
+          onOpenDeclaration={(workUnitId) =>
+            guarded(() => {
+              openWorkUnit(workUnitId);
+              setPage("declarations");
+            })
+          }
         />
       )}
       {withholdingOn && routedLedger && (
@@ -708,40 +777,22 @@ export function MainPane({
           onOpen={(destination) => openView(destination)}
         />
       )}
-      {calendarOn && (
-        <FilingCalendarView
-          page={calendarPage}
-          state={calendar.state}
-          profile={
-            calendarProfile.loading || calendarProfile.error
-              ? null
-              : calendarProfile.data
-          }
-          onNavigate={openViewLink}
-          attempt={calendar.attempt}
-          today={calendar.today}
-          memory={calendarMemory}
-          defaultView={layout.calendarView}
-          onViewChange={(calendarView) => patch({ calendarView })}
-          // Withheld, it says what the TUI pane says of the account, with
-          // the same ways on.
-          withheld={
-            <SignedOut
-              account={account}
-              lead={t("desktop.calendar.signed_out")}
-              quiet
-              onSignIn={askSignIn}
-            />
-          }
-          locale={locale}
-          refreshing={calendar.refreshing}
-          onRefresh={calendar.refresh}
-          year={calendar.year}
-          yearFailed={calendar.yearFailed}
-          onYearStep={calendar.step}
-          onYearCurrent={calendar.current}
-        />
-      )}
+      {calendarOn &&
+        (host.modelo ? (
+          // Where things stand is the declarations list's to say: read
+          // from the list's own memory, as the declarations page reads it.
+          <DeclarationsStanding
+            port={host.modelo}
+            reader={reader}
+            language={locale as OutputLanguage}
+            shown={firstPaneShown}
+            memory={openDeclaration.memory}
+          >
+            {(standing) => calendarView(standing)}
+          </DeclarationsStanding>
+        ) : (
+          calendarView(null)
+        ))}
       {/* Put aside, not unloaded: the page it was on is there on return. */}
       <div className={pageOn ? "hidden" : "contents"}>
         {environment.state === "ready" &&

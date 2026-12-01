@@ -127,6 +127,7 @@ from .operations import (
     pinned_edition,
     pinned_m130_periods,
 )
+from .profile_activities import declared_activities
 from .register_reads import register_years
 from .result_requirements import ActivityAssetInspectionRevision
 from .schedule_walk import error_reason_facts
@@ -236,6 +237,7 @@ def _activity_asset_operations(
             projection_coordinate=operation.supported_filing_years().projection_coordinate,
             clamp_filing_year=operation.supported_filing_years().clamp_coordinate,
             agrarian_activities=agrarian_activities,
+            declared_activities=lambda: declared_activities(profile_values()),
             residence_territory=lambda on: resident_territory(bucket_id=bucket_id, operation=operation, as_of=on),
             claim_consumers=ports.claim_consumers,
             today=today_madrid,
@@ -418,7 +420,7 @@ class ActivityAssetCreateExecutor:
                 try:
                     history = await asyncio.to_thread(
                         operations.create,
-                        payload.revision.to_domain(),
+                        admitted_creation(payload.revision),
                         payload.descriptor,
                         recorded_at=now(),
                         origin=ACTIVITY_ASSET_CREATE_OPERATION_DEFINITION_ID,
@@ -514,22 +516,37 @@ class ActivityAssetInspectExecutor:
         return await await_cancellation_complete(capture(), task_name="activity-asset-inspect")
 
 
+def admitted_creation(snapshot: ActivityAssetRevisionSnapshot) -> ActivityAssetRevision:
+    """Read a new element's first revision, refusing an election that leaves a choice of the taxpayer unstated."""
+    revision = snapshot.to_domain()
+    revision.amortization.require_chosen_facts()
+    return revision
+
+
 def assigned_correction(
     operations: ActivityAssetOperations,
     snapshot: ActivityAssetCorrectionRevisionSnapshot,
 ) -> ActivityAssetRevision:
-    """Give a correction the number after the revision it supersedes, so a retry rebuilds the same revision."""
-    if snapshot.revision_number is not None:
-        return snapshot.to_domain()
+    """Give a correction the number after the revision it supersedes, so a retry rebuilds the same revision.
+
+    A correction that changes the election states every choice it takes; one that keeps an
+    election recorded before its coefficient had to be chosen leaves it as it was.
+    """
     superseded = next(
         (item for item in operations.inspect(snapshot.asset_id) if item.revision_id == snapshot.supersedes_revision_id),
         None,
     )
-    if superseded is None:
+    if snapshot.revision_number is not None:
+        revision = snapshot.to_domain()
+    elif superseded is None:
         raise ActividadAssetValidationError(
             translated_message="ledger.actividad_asset.errors.correction_must_supersede_current"
         )
-    return snapshot.to_domain(revision_number=superseded.revision_number + 1)
+    else:
+        revision = snapshot.to_domain(revision_number=superseded.revision_number + 1)
+    if superseded is not None and revision.amortization != superseded.amortization:
+        revision.amortization.require_chosen_facts()
+    return revision
 
 
 class ActivityAssetCorrectExecutor:

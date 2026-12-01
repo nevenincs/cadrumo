@@ -2002,9 +2002,18 @@ errors:
       Aporta los registros que declara la rectificación (solo los añadidos en una
       complementaria, el conjunto corregido completo en una sustitutiva) o un conjunto
       vacío para declarar que no hay ninguno.
-    refused_modelo_amendment_evidence_missing: No se puede complementar una declaración
+    refused_modelo_amendment_evidence_missing: No se puede corregir una declaración
       que no tiene evidencia oficial importada. Importa primero el justificante de
-      la declaración original.
+      la AEAT de la declaración original.
+    refused_modelo_amendment_evidence_missing_complementaria: No se puede preparar
+      una complementaria de una declaración que no tiene evidencia oficial importada.
+      Importa primero el justificante de la AEAT de la declaración original.
+    refused_modelo_amendment_evidence_missing_rectificativa: No se puede preparar
+      una rectificativa de una declaración que no tiene evidencia oficial importada.
+      Importa primero el justificante de la AEAT de la declaración original.
+    refused_modelo_amendment_evidence_missing_sustitutiva: No se puede preparar una
+      sustitutiva de una declaración que no tiene evidencia oficial importada. Importa
+      primero el justificante de la AEAT de la declaración original.
     refused_modelo_amendment_kind_not_permitted: El tipo de rectificación solicitado
       no está legalmente disponible para el período de declaración resuelto. El conjunto
       de tipos aceptados figura en el contexto del error.

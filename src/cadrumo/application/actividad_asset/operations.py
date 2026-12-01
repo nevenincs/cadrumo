@@ -170,6 +170,7 @@ class ActivityAssetRegisterAuthority:
     projection_coordinate: Callable[[int], int | None]
     clamp_filing_year: Callable[[int], int]
     agrarian_activities: Callable[[date], frozenset[TipoActividad]]
+    declared_activities: Callable[[], tuple[TipoActividad, ...]]
     residence_territory: Callable[[date], ResidenceTerritory]
     claim_consumers: Callable[[Iterable[str]], Mapping[str, tuple[str, ...]]]
     today: Callable[[], date]
@@ -833,6 +834,7 @@ class ActivityAssetOperations:
             regime=regime,
             edition=edition,
             m130_periods=self._authority.m130_periods,
+            declared_activities=self._authority.declared_activities(),
         )
 
     def acquisition_candidates(self) -> tuple[ActivityAssetAcquisitionCandidate, ...]:

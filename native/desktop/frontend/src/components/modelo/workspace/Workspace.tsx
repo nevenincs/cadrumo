@@ -30,6 +30,7 @@ import type {
   ModeloWorkbenchFormProjectionV1,
 } from "../../../shell/modeloContract/modeloWorkForm";
 import { useStrings, type Translate } from "../../../shell/strings";
+import { calculationStart } from "./calculationEvidence";
 import { JourneySteps } from "./JourneySteps";
 import { ClippedText } from "./ClippedText";
 import { AttentionMark, DEADLINE_TONE, GlyphMark } from "./Marks";
@@ -301,6 +302,14 @@ export function ModeloWorkspace({
   const target = action ? ACTION_VIEW[action] : undefined;
   const writesNext =
     action === "calculate" || action === "recalculate" || action === "verify";
+  // While the served form says the calculation waits for a day it names,
+  // working the declaration out is not offered before that day: the step
+  // and the offer beside it are shown held, with the served reason.
+  const start = calculationStart(envelope);
+  const calculationHold = start.kind === "held" ? start.words : null;
+  const calculationHeld =
+    calculationHold !== null &&
+    (action === "calculate" || action === "recalculate");
   const levels = new Map(header.attention.map((a) => [a.level, a]));
   const day = (iso: string | null) =>
     iso ? formatInstantDay(locale, iso) : "";
@@ -371,13 +380,14 @@ export function ModeloWorkspace({
     label: string,
     words: string,
     onClick: () => void,
+    held = false,
   ) => (
     <Button
       variant="link"
       size="xs"
       {...mark}
       title={words}
-      disabled={busy || writeHeld}
+      disabled={busy || writeHeld || held}
       onClick={onClick}
       className="h-4 max-w-full min-w-0 shrink px-0 text-sm"
     >
@@ -390,8 +400,9 @@ export function ModeloWorkspace({
         offerButton(
           { "data-header-recalculate": recalculate.action },
           t(`workspace.modelo.next_button.${recalculate.action}`),
-          recalculate.words,
+          calculationHold ?? recalculate.words,
           () => onRun(recalculate.action),
+          calculationHold !== null,
         )}
       {reverify &&
         offerButton(
@@ -424,11 +435,23 @@ export function ModeloWorkspace({
     ) : action && !(target && target === view && view !== "form") ? (
       <>
         {stepButton(t(`workspace.modelo.next_button.${action}`), runNext, {
-          disabled: (busy || writeHeld) && writesNext,
+          disabled: ((busy || writeHeld) && writesNext) || calculationHeld,
           "aria-busy": busy && writesNext,
           icon: busy && writesNext ? "loader" : undefined,
         })}
-        {recalculation}
+        {calculationHeld ? (
+          <span
+            data-calculation-hold=""
+            className="row-start-2 flex max-w-full min-w-0 items-center"
+          >
+            <ClippedText
+              text={calculationHold}
+              className="max-w-full text-sm leading-4 text-muted-foreground"
+            />
+          </span>
+        ) : (
+          recalculation
+        )}
       </>
     ) : (
       recalculation

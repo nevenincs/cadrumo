@@ -132,7 +132,7 @@ def test_base_iva_rederivation_without_invoice_evidence_is_refused() -> None:
         )
         assert result.observations == ()
         assert [issue.reason for issue in result.issues] == [
-            IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
+            IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
         ] * len(cases)
 
 

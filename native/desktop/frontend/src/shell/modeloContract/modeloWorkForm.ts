@@ -16,6 +16,7 @@ import type {
   ModeloFormDeadlineTone,
   ModeloVerificationFindingKind,
   ModeloVerificationFindingSeverity,
+  OperationOpenProfileFieldStepV1,
   OutputLanguage,
   PreconditionVerdictSnapshot,
   PublicPeriod,
@@ -571,6 +572,15 @@ export type ModeloFormPriorValueWithdrawal = {
 };
 
 /**
+ * A profile detail the readiness gate asks for: its label, and the door to its
+ * field where it has one.
+ */
+export type ModeloFormProfileRequirement = {
+  label: string;
+  next_step: OperationOpenProfileFieldStepV1 | null;
+};
+
+/**
  * The unit a rate is stated in.
  */
 export type ModeloFormRateUnit = "fraction";
@@ -787,7 +797,7 @@ export type ModeloWorkbenchFormProjectionV1 = {
   tax_id_format: PublicSpanishTaxIdFormat;
   typing_effects: ModeloFormTypingEffect[];
   export_offer: PublicModeloFormExportOffer | null;
-  profile_requirements: string[];
+  profile_requirements: ModeloFormProfileRequirement[];
   source_requirements: ReconciliationSourceRequirementV1[];
   receipt: ModeloFormReceipt | null;
   ledger_hold: ModeloFormLedgerHold | null;
@@ -899,21 +909,16 @@ export type OperationOpenIvaWalletStepV1 = {
 /**
  * Open one ledger movement in the Libro, where the fact the refusal names is
  * recorded.
+ *
+ * `period` is the Libro period that shows the movement, the quarter that holds
+ * its ledger date; `None` where the step was built without the movement's
+ * date, and the Libro then keeps the period it shows.
  */
 export type OperationOpenMovementStepV1 = {
   kind: "open_movement";
   transaction_id: TransactionId;
   words: string;
-};
-
-/**
- * Fill in one profile detail the refusal named, at the schema path it lives
- * at.
- */
-export type OperationOpenProfileFieldStepV1 = {
-  kind: "open_profile_field";
-  path: string;
-  words: string;
+  period: PublicPeriod | null;
 };
 
 /**

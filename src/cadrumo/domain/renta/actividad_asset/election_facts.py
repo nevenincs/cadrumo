@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from .election import (
+    ELECTION_CHOSEN_FACTS,
     ELECTION_FACT_ADMISSION,
     ELECTION_REQUIRED_FACTS,
     ActivityAssetAmortizationElection,
@@ -27,7 +28,8 @@ _STATED_ELSEWHERE = frozenset({"regime", "method"})
 class MethodFact:
     """One leaf fact an election of a method states.
 
-    ``required`` means the election is refused without it.  ``required_with_group``
+    ``required`` means a new election is refused without it: either the model
+    refuses it, or it is a fact the taxpayer must choose.  ``required_with_group``
     means the fact's group is optional for the method, and the election is refused
     when the group is stated without this fact.
     """
@@ -41,7 +43,7 @@ class MethodFact:
 
 def method_facts(method: AmortizationMethod) -> tuple[MethodFact, ...]:
     """List the leaf facts an election of the method states, required or optional, in model order."""
-    required_groups = ELECTION_REQUIRED_FACTS.get(method, ())
+    required_groups = (*ELECTION_REQUIRED_FACTS.get(method, ()), *ELECTION_CHOSEN_FACTS.get(method, ()))
     facts: list[MethodFact] = []
     for leaf in fact_leaves(ActivityAssetAmortizationElection, descend_rows=False):
         group = leaf.path[0]

@@ -42,7 +42,6 @@ if TYPE_CHECKING:
     from .modelo.workbench_form_read_memo import WorkbenchFormReadKey
     from .modelo.workbench_projection import ModeloWorkbenchFormProjectionV1
     from .modelo.workbench_projection_memory import FormProjectionPair, FormSectionPair
-    from .overview.agenda import OverviewAgenda
     from .overview.calendar_models import OverviewCalendar
     from .user_profile.censal_readback import CensalHistoryRead
 
@@ -183,7 +182,7 @@ class WorkbenchMemoSlot[KeyT: Hashable, ValueT]:
 
 @dataclass(frozen=True, slots=True)
 class WorkbenchCalendarMemoKey:
-    """Everything the legal calendar and agenda of one capture are computed from."""
+    """Everything the legal calendar of one capture is computed from."""
 
     profile_content_digest: str
     work_units_revision: str
@@ -201,14 +200,12 @@ class WorkbenchCalendarMemoKey:
 class WorkbenchCalendarWork:
     """The registry-heavy calendar work of one capture.
 
-    ``schedule_calendar`` scopes the filing evidence, ``calendar`` carries that
-    evidence, and ``agenda`` is Home's upcoming window. Each carries the instant
-    it was actually computed.
+    ``schedule_calendar`` scopes the filing evidence and ``calendar`` carries
+    that evidence. Each carries the instant it was actually computed.
     """
 
     schedule_calendar: OverviewCalendar
     calendar: OverviewCalendar
-    agenda: OverviewAgenda
 
 
 @dataclass(frozen=True, slots=True)

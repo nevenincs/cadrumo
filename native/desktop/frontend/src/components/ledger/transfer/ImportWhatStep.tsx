@@ -139,7 +139,13 @@ export function ImportWhatStep({
         >
           {IMPORT_KINDS.map((value) => (
             <SegmentedControlItem key={value} value={value} disabled={picking}>
-              {t(`desktop.ledger.import.kind.${value}`)}
+              {/* The chosen kind carries a tick as well as its lifted surface. */}
+              <span className="inline-flex items-center gap-1">
+                {value === kind && (
+                  <Icon name="tick" size="xs" aria-hidden="true" />
+                )}
+                {t(`desktop.ledger.import.kind.${value}`)}
+              </span>
             </SegmentedControlItem>
           ))}
         </SegmentedControl>

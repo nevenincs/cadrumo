@@ -200,6 +200,14 @@ OPENING_STATUS_FACTS: Mapping[OpeningHistoryStatus, tuple[str, ...]] = {
 }
 """The facts of an opening history that each status can state; a missing history states none."""
 
+OPENING_AMOUNT_FACTS: tuple[str, ...] = ("amortization_method", "covered_through_tax_year")
+"""The opening facts that say something only about a non-zero accumulated amount.
+
+The year an opening amount covers is required with a non-zero amount and refused with
+zero, and the method it was charged under describes that amount; an element that brings
+no earlier amortization has neither.
+"""
+
 
 class ActivityAssetBasis(BaseModel):
     """Typed cost basis that applies each allocation fact at most once.
@@ -628,6 +636,7 @@ class ActivityAssetRevision(CachedIdentityModel):
 __all__ = [
     "BASIS_STAGE_FACTS",
     "FURTHER_ACQUISITION_SHAPES",
+    "OPENING_AMOUNT_FACTS",
     "OPENING_STATUS_FACTS",
     "REGISTERABLE_ACQUISITION_SHAPES",
     "WHOLLY_BUSINESS_STAGE_FACTS",

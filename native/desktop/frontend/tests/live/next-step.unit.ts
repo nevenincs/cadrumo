@@ -72,3 +72,48 @@ test("a step of a kind this window does not run is not read", () => {
     null,
   );
 });
+
+test("a movement step is read with the Libro period that shows the movement", () => {
+  assert.deepEqual(
+    servedNextStep({
+      next_step: {
+        kind: "open_movement",
+        transaction_id: "a".repeat(64),
+        words: "Abre el movimiento en el Libro",
+        period: { filing_year: YEAR, code: "3T" },
+      },
+    }),
+    {
+      kind: "open_movement",
+      transaction_id: "a".repeat(64),
+      words: "Abre el movimiento en el Libro",
+      period: { filing_year: YEAR, code: "3T" },
+    },
+  );
+});
+
+test("a movement step served without its period keeps the movement and names no period", () => {
+  for (const period of [
+    undefined,
+    null,
+    { filing_year: YEAR },
+    { code: "3T" },
+  ]) {
+    assert.deepEqual(
+      servedNextStep({
+        next_step: {
+          kind: "open_movement",
+          transaction_id: "a".repeat(64),
+          words: "Abre el movimiento en el Libro",
+          ...(period === undefined ? {} : { period }),
+        },
+      }),
+      {
+        kind: "open_movement",
+        transaction_id: "a".repeat(64),
+        words: "Abre el movimiento en el Libro",
+        period: null,
+      },
+    );
+  }
+});

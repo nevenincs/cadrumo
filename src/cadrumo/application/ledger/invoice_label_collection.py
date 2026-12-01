@@ -117,11 +117,23 @@ def _collect_party_heading(
     rest = line[heading.end() :]
     first_tax = vocabulary.TAX_ID_RE.search(fold_invoice_text(rest))
     name = (rest[: first_tax.start()] if first_tax else rest).strip(" ,;-|")
+    if inline and name and not _repeats_heading_word(heading, name):
+        # Without a colon or a line of its own, the layout does not set the
+        # party word apart from what follows it: "Proveedor Ejemplo SA" may be
+        # the party's whole name. It still places the line's identifier with
+        # that party, and the name keeps every word printed before it. Only a
+        # word printed twice ("Cliente Cliente Ejemplo SL") shows a label.
+        name = f"{line[heading.start('label') : heading.end('label')]} {name}"
     if not name and not inline and following is not None and is_invoice_name_line(following):
         name = following.strip()
     if name:
         collected.add_value(f"{context.party.value}_name", name, name)
     return heading
+
+
+def _repeats_heading_word(heading: re.Match[str], name: str) -> bool:
+    """Whether the name opens with the heading's own word again, which makes the first one a label."""
+    return re.match(rf"{re.escape(heading.group('label'))}(?![a-z])", fold_invoice_text(name)) is not None
 
 
 def _inline_party_heading(folded: str) -> re.Match[str] | None:

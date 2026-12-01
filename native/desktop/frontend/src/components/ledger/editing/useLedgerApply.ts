@@ -39,7 +39,7 @@ import { useStrings, type Translate } from "../../../shell/strings";
 import type { SealedProgress, SealedRead } from "../useSealedMovements";
 import type { Finding, WritePause } from "../WritePause";
 import { askedConflicts, type AskedConflict } from "./editingModel";
-import { actionText } from "./ReviewDialog";
+import { actionText } from "./ReviewActions";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
 /** How far a read of the staged movements' locks has got. */

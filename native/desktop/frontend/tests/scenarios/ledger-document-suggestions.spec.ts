@@ -254,3 +254,29 @@ test("a stored invoice's pick fills nothing else, and its payment id offers its 
   expect(stored).not.toContain("Imprenta");
   expect(stored).not.toMatch(/[0-9a-f]{64}/);
 });
+
+test("a read tax id the catalogue holds proposes its stored name, which only fills the field", async ({
+  page: target,
+}) => {
+  await reading(target, ARROYO);
+  const proposal = draft(target).locator(".ledger-draft-known-party");
+  // The reading's name is the catalogue's: nothing to propose.
+  await expect(cell(target, "counterparty_name")).toHaveValue(
+    "Arroyo Asesores SL",
+  );
+  await expect(proposal).toHaveCount(0);
+  // A name that lost a word, as a reading that took it for a label would.
+  await cell(target, "counterparty_name").fill("Asesores SL");
+  await cell(target, "counterparty_name").press("Escape");
+  const use = proposal.getByRole("button", {
+    name: label("desktop.ledger.documents.known_party_name_use", {
+      name: "Arroyo Asesores SL",
+    }),
+  });
+  await expect(use).toBeVisible();
+  await use.click();
+  await expect(cell(target, "counterparty_name")).toHaveValue(
+    "Arroyo Asesores SL",
+  );
+  await expect(proposal).toHaveCount(0);
+});

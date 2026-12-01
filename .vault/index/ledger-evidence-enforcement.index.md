@@ -4,13 +4,14 @@ tags:
   - '#index'
   - '#ledger-evidence-enforcement'
 date: '2026-08-16'
-modified: '2026-10-03'
+modified: '2026-12-01'
 body_schema: 'body-v2'
-body_hash: 'sha256:f700668fe62607947db906f3d0f8491329a346c0eee07774d939bf669fac1aa9'
+body_hash: 'sha256:abd6bdf843cf741f57b019974e15e1da41c80e95409326ee22fcac3288aa5585'
 related:
   - '[[2026-06-10-ledger-evidence-enforcement-adr]]'
   - '[[2026-06-10-ledger-evidence-enforcement-research]]'
   - '[[2026-06-12-ledger-evidence-enforcement-code-review-audit]]'
+  - '[[2026-12-01-ledger-evidence-enforcement-invoice-waiver-adr]]'
 ---
 
 # `ledger-evidence-enforcement` feature index
@@ -22,6 +23,7 @@ Auto-generated index of all documents tagged with `#ledger-evidence-enforcement`
 ### adr
 
 - `2026-06-10-ledger-evidence-enforcement-adr` - `ledger-evidence-enforcement` adr: `Require encrypted evidence bytes; advisory evidence gate` | (**status:** `accepted`)
+- `2026-12-01-ledger-evidence-enforcement-invoice-waiver-adr` - `ledger-evidence-enforcement` adr: `invoice waiver` | (**status:** `proposed`)
 
 ### audit
 

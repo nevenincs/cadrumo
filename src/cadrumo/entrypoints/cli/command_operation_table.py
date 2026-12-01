@@ -557,6 +557,7 @@ OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
     "ledger.evidence.review.summary",
     "ledger.history.typed",
     "ledger.sealed.read",
+    "ledger.search",
     "ledger.update.batch",
     "ledger.update.batch.preview",
     "live.borrador.100.compare",

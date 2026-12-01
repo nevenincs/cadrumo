@@ -32,6 +32,7 @@ from ...domain.identifiers import canonical_decimal_string
 from ...domain.modelos.calculation_revision_amendment import AMENDMENT_DECLARATION_KINDS, M303RectificativaMotive
 from ...domain.modelos.filing_record import FilingDeclarationKind
 from ..operations.public_scalar import PublicDecimal
+from .amendment_evidence import AmendmentEvidenceGap
 from .edit_models import ModeloEditCorrectionAddressV1
 from .edit_value_grammar import ModeloEditValueChannel, ModeloEditValueFamily, ModeloEditValueGrammarV1, ratio_unit
 from .printed_boxes import printed_box_number
@@ -66,6 +67,17 @@ _MOTIVE_LOCALE_KEYS: Final[Mapping[M303RectificativaMotive, str]] = MappingProxy
 )
 _MOTIVE_HELP_LOCALE_KEY: Final = "workspace.modelo.amend.motive_help"
 _REASON_PROMPT_LOCALE_KEY: Final = "workspace.modelo.amend.reason_prompt"
+_EVIDENCE_GAP_LOCALE_KEYS: Final[Mapping[AmendmentEvidenceGap, str]] = MappingProxyType(
+    {
+        AmendmentEvidenceGap.CONFIRMED_DECLARATION_MISSING: (
+            "workspace.modelo.correction.evidence_missing.confirmed_declaration_missing"
+        ),
+        AmendmentEvidenceGap.FILING_INSTANCE_EVIDENCE_MISSING: (
+            "workspace.modelo.correction.evidence_missing.filing_instance_evidence_missing"
+        ),
+    }
+)
+_ADD_RECEIPT_LOCALE_KEY: Final = "workspace.modelo.filing.add_receipt_pdf"
 
 
 def correction_value_grammar(casilla: CasillaDefinition) -> ModeloEditValueGrammarV1:
@@ -179,11 +191,31 @@ class ModeloAmendmentCorrectionRowV1(BaseModel):
     legal_refs: tuple[str, ...]
 
 
+class ModeloAmendmentEvidenceMissingV1(BaseModel):
+    """Why no correction of the declaration can be prepared yet, and the step that lets one be.
+
+    The amendment refuses a correction while ``gap`` holds, by the same test,
+    so a frontend states ``words`` in place of the correction instead of
+    opening a correction that would be refused. ``receipt_door_words`` names
+    the step of adding the declaration's AEAT justificante when that is what
+    the correction waits on, and is ``None`` otherwise.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    gap: AmendmentEvidenceGap
+    words: str = Field(min_length=1)
+    receipt_door_words: str | None = None
+
+
 class ModeloAmendmentCorrectionContextV1(BaseModel):
     """A correction of one filed declaration, worded in ``language``.
 
     ``motive_applies`` says whether a rectificativa of this declaration states
     a motive; ``motives`` are offered only then, and only for that kind.
+    ``evidence_missing`` is set when the amendment would refuse any correction
+    of it for want of official evidence; it is ``None`` when a correction can
+    be prepared.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -197,6 +229,21 @@ class ModeloAmendmentCorrectionContextV1(BaseModel):
     motives: tuple[ModeloAmendmentMotiveOptionV1, ...]
     reason_prompt: str = Field(min_length=1)
     rows: tuple[ModeloAmendmentCorrectionRowV1, ...]
+    evidence_missing: ModeloAmendmentEvidenceMissingV1 | None = None
+
+
+def worded_evidence_gap(gap: AmendmentEvidenceGap, language: OutputLanguage) -> ModeloAmendmentEvidenceMissingV1:
+    """Word why a correction waits on ``gap``, with the step of adding the justificante when that is the step."""
+    locale = language.value
+    return ModeloAmendmentEvidenceMissingV1(
+        gap=gap,
+        words=tr(_EVIDENCE_GAP_LOCALE_KEYS[gap], locale=locale),
+        receipt_door_words=(
+            tr(_ADD_RECEIPT_LOCALE_KEY, locale=locale)
+            if gap is AmendmentEvidenceGap.CONFIRMED_DECLARATION_MISSING
+            else None
+        ),
+    )
 
 
 def worded_amendment_context(
@@ -209,6 +256,7 @@ def worded_amendment_context(
     permitted_kinds: tuple[FilingDeclarationKind, ...],
     motive_applicable: bool,
     language: OutputLanguage,
+    evidence_gap: AmendmentEvidenceGap | None = None,
 ) -> ModeloAmendmentCorrectionContextV1:
     """Word the correction of ``record`` for a filer reading ``language``.
 
@@ -224,6 +272,7 @@ def worded_amendment_context(
         permitted_kinds: The correction kinds the period permits.
         motive_applicable: Whether the filed return takes rectificativa motives.
         language: The filer's language.
+        evidence_gap: The evidence the amendment would find missing, or ``None`` when none is.
     """
     locale = language.value
     motive_applies = motive_applicable and FilingDeclarationKind.RECTIFICATIVA in permitted_kinds
@@ -259,6 +308,7 @@ def worded_amendment_context(
         ),
         reason_prompt=tr(_REASON_PROMPT_LOCALE_KEY, locale=locale),
         rows=_correction_rows(snapshot, casilla_rows, filed_values, language, ejercicio=unit.period.filing_year),
+        evidence_missing=None if evidence_gap is None else worded_evidence_gap(evidence_gap, language),
     )
 
 
@@ -306,6 +356,7 @@ __all__ = [
     "CORRECTION_MAGNITUDE",
     "ModeloAmendmentCorrectionContextV1",
     "ModeloAmendmentCorrectionRowV1",
+    "ModeloAmendmentEvidenceMissingV1",
     "ModeloAmendmentFiledRecordV1",
     "ModeloAmendmentKindOptionV1",
     "ModeloAmendmentMotiveOptionV1",
@@ -314,4 +365,5 @@ __all__ = [
     "correction_value_grammars",
     "filed_casilla_values",
     "worded_amendment_context",
+    "worded_evidence_gap",
 ]

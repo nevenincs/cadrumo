@@ -70,6 +70,7 @@ from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.spending_category import SpendingCategory
 from ...domain.contribuyente.ccaa import CCAA
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.renta.ledger_expenses import (
@@ -585,7 +586,7 @@ def classify_gasto_transaction(
     ``invoices`` is a :class:`InvoiceCatalogue`.
     """
     transaction_id = transaction.transaction_id
-    refunded = is_supplier_refund(transaction)
+    refunded = is_supplier_refund(transaction, invoices if invoices is not None else dict[str, Invoice]())
     proportion = _owned_gasto_proportion(transaction, refunded=refunded, accept_activity_marker=accept_activity_marker)
     if proportion is None:
         return None
