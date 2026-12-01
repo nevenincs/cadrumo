@@ -136,7 +136,7 @@ def test_linked_invoice_is_named_by_number_and_counterparty_or_said_to_have_none
     named = build_review_workbook(
         sealed,
         publication_id=UUID(int=2),
-        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=lambda key: key,
         invoice_names={"invoice-1": "F-12 · Proveedora SL · 2026-01-10"},
     )

@@ -126,7 +126,7 @@ def test_a_casilla_difference_is_named_by_its_number_and_an_unknown_reason_still
     plan = build_modelo_reconciliation_export_plan(
         projection,
         publication_id=UUID(int=1),
-        exported_at=datetime(2026, 10, 7, tzinfo=UTC),
+        exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=ReconciliationWorkbookLabels(OutputLanguage.ES),
     )
     cells = {(cell.address.tab, cell.address.a1): cell.value for cell in plan.value_cells}

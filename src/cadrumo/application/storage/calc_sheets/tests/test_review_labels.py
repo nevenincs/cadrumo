@@ -164,7 +164,7 @@ def test_spanish_review_says_stored_tokens_by_the_ledger_grid_words() -> None:
     plan = build_review_workbook(
         seal_review_snapshot(content),
         publication_id=UUID(int=2),
-        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=labels,
     )
     headers = {

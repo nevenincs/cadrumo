@@ -103,7 +103,7 @@ def test_capture_attribution_missing_payload_and_manual_basis_remain_explicit(tm
     ledger = _table(plan, TabName.DETALLE)
     inventory = _table(plan, TabName.EVIDENCIA)
 
-    movement = f"2026-01-12 · {LITERAL_COUNTERPARTY}"
+    movement = f"{snapshot.ledger_rows[0].booked_date} · {LITERAL_COUNTERPARTY}"
     assert results[0]["source_kind"] == "source_kind_ledger_row\nsource_kind_adjustment"
     assert results[1]["source_kind"] == "source_kind_manual_input"
     assert sources[0] == {

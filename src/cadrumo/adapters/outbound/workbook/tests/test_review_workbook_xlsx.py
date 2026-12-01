@@ -72,7 +72,7 @@ def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest() -> No
     plan = build_review_workbook(
         sealed,
         publication_id=UUID(int=2),
-        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=ReviewWorkbookLabels(OutputLanguage.ES),
         invoice_names={"9" * 64: "F-12 · Papelería Sol · 2026-01-10"},
     )

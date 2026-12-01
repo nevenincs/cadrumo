@@ -98,7 +98,7 @@ def test_large_ledger_is_bounded_and_contains_last_captured_row() -> None:
         label=review_label,
     )
     assert next(cell.value for cell in plan.value_cells if cell.address.qualified() == "'Detalle'!A1004") == Decimal(
-        (date(2026, 1, 12) - date(1899, 12, 30)).days
+        (date.fromisoformat(str(original.booked_date)) - date(1899, 12, 30)).days
     )
     assert not any(f"{999:064x}" in str(cell.value) for cell in plan.value_cells)
     assert len(plan.value_cells) < 60_000
