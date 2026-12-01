@@ -67,7 +67,11 @@ fn schema() -> String {
             method(
                 "reset",
                 "Clears the configured method's sign-in, or every method's.",
-                vec![profile(), ("scope", scope.clone()), ("confirmed", confirmed())],
+                vec![
+                    profile(),
+                    ("scope", scope.clone()),
+                    ("confirmed", confirmed()),
+                ],
                 reset.clone(),
             ),
             method(
@@ -183,7 +187,11 @@ fn schema() -> String {
             command(
                 "profile_aeat_access_reset",
                 "",
-                args(vec![profile(), ("scope", scope), ("confirmed", flag.clone())]),
+                args(vec![
+                    profile(),
+                    ("scope", scope),
+                    ("confirmed", flag.clone()),
+                ]),
                 reset,
             ),
             command(

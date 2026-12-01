@@ -43,7 +43,11 @@ fn invalid() -> Failure {
 /// How one action ended, as its terminal receipt says.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AeatAccessOutcome_for_{T}"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatAccessOutcome_for_{T}")
+)]
 pub enum Outcome<T> {
     Completed {
         result: T,
@@ -229,7 +233,11 @@ fn names(projection: &Value, key: &str, profile: &str) -> bool {
 /// Which methods a sign-out or reset covers: the configured one, or all.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AeatTeardownScope"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatTeardownScope")
+)]
 pub enum Scope {
     Provider,
     AllProviders,
@@ -241,7 +249,11 @@ fn teardown(scope: Scope) -> Value {
 /// The on-disk session probe's state.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AeatSessionState"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSessionState")
+)]
 enum SessionState {
     Live,
     Expired,
@@ -251,7 +263,11 @@ enum SessionState {
 
 /// The local probe of the stored AEAT session.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AeatSessionRead"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSessionRead")
+)]
 pub struct SessionRead {
     provider: String,
     persisted_session_state: SessionState,
@@ -269,7 +285,11 @@ fn session_read(projection: &Value, profile: &str) -> Option<SessionRead> {
 
 /// `auth.session.logout`, as far as the window reads it.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AeatLogoutResult"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatLogoutResult")
+)]
 pub struct LogoutResult {
     providers: Vec<String>,
     removed_sessions: u64,
@@ -277,7 +297,11 @@ pub struct LogoutResult {
 }
 /// `auth.session.reset`, as far as the window reads it.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AeatResetResult"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatResetResult")
+)]
 pub struct ResetResult {
     providers: Vec<String>,
     removed_sessions: u64,
@@ -297,7 +321,11 @@ fn teardown_result<T: DeserializeOwned>(projection: &Value, profile: &str) -> Op
 /// One registered certificate source. `has_secret` says whether the secure
 /// store holds a password under its name; its value never reaches here.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateSource"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateSource")
+)]
 pub struct CertificateSource {
     name: String,
     certificate_path: String,
@@ -308,14 +336,22 @@ pub struct CertificateSource {
 }
 /// The profile's registered certificate sources.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateSourceList"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateSourceList")
+)]
 pub struct CertificateList {
     sources: Vec<CertificateSource>,
     active_source: String,
 }
 /// A certificate source registered, selected or removed.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateSourceMutation"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateSourceMutation")
+)]
 pub struct SourceMutation {
     name: String,
     certificate_path: String,
@@ -325,7 +361,11 @@ pub struct SourceMutation {
 /// The local health of one certificate file.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateProbeResult"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateProbeResult")
+)]
 enum ProbeResult {
     Ok,
     Expiring,
@@ -338,7 +378,11 @@ enum ProbeResult {
 /// One source's check, with the served one-line verdict in the window's
 /// language.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateCheckEntry"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateCheckEntry")
+)]
 pub struct CheckEntry {
     name: String,
     active: bool,
@@ -347,14 +391,22 @@ pub struct CheckEntry {
 }
 /// The check of every registered certificate source.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateCheckReport"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateCheckReport")
+)]
 pub struct CheckReport {
     entries: Vec<CheckEntry>,
     has_warnings: bool,
 }
 /// A certificate password stored or removed; never the password.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateSecretMutation"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateSecretMutation")
+)]
 pub struct SecretMutation {
     name: String,
     has_secret: bool,
@@ -379,7 +431,11 @@ fn certificate_result<T: DeserializeOwned>(
 /// The represented party's NIF is never read from a result: only the
 /// redacted display the product serves for it.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "ApoderadoStatus"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "ApoderadoStatus")
+)]
 pub struct ApoderadoStatus {
     configured: bool,
     represented_nif_display: Option<String>,
@@ -390,14 +446,22 @@ pub struct ApoderadoStatus {
 /// One scope of the published apoderamientos catalogue, with its label in
 /// the window's language.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "ApoderadoScope"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "ApoderadoScope")
+)]
 pub struct ApoderadoScope {
     code: String,
     label: String,
 }
 /// The published apoderamientos catalogue.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "ApoderadoScopeCatalogue"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "ApoderadoScopeCatalogue")
+)]
 pub struct ApoderadoScopes {
     catalogue_version: String,
     scopes: Vec<ApoderadoScope>,
@@ -411,7 +475,11 @@ pub struct ApoderadoRead {
 }
 /// A representation configured; the represented NIF only redacted.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "ApoderadoConfiguration"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "ApoderadoConfiguration")
+)]
 pub struct ApoderadoConfiguration {
     represented_nif_display: Option<String>,
     granted_scopes: Vec<String>,
@@ -419,7 +487,11 @@ pub struct ApoderadoConfiguration {
 }
 /// Whether the representation was cleared.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "ApoderadoCleared"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "ApoderadoCleared")
+)]
 pub struct Cleared {
     cleared: bool,
 }
@@ -464,7 +536,11 @@ fn apoderado_cleared(projection: &Value, profile: &str) -> Option<Cleared> {
 /// What the person saw the Cl@ve app do.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AuthDiagnosticPhoneState"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AuthDiagnosticPhoneState")
+)]
 pub enum PhoneState {
     AppPromptedAndAccepted,
     AppPromptedNotAccepted,
@@ -474,7 +550,11 @@ pub enum PhoneState {
 /// Where a diagnostic's phone state came from.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AuthDiagnosticPhoneStateSource"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AuthDiagnosticPhoneStateSource")
+)]
 enum PhoneStateSource {
     AeatAuthenticatedLanding,
     OperatorReport,
@@ -483,7 +563,11 @@ enum PhoneStateSource {
 /// `reason_words` is the product's sentence for `reason` in the window's
 /// language, where it has one.
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AuthDiagnosticRow"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AuthDiagnosticRow")
+)]
 pub struct DiagnosticRow {
     diagnostic_id: Option<String>,
     reason: String,
@@ -528,7 +612,11 @@ fn diagnostic_rows(
 }
 /// A phone state reported for one diagnostic.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "AuthDiagnosticReport"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AuthDiagnosticReport")
+)]
 pub struct DiagnosticReport {
     diagnostic_id: String,
     phone_state: PhoneState,
@@ -551,7 +639,11 @@ fn diagnostic_report(
 /// The certificate file to add, by the token the host issued for it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "CertificateRegistration"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "CertificateRegistration")
+)]
 pub struct Registration {
     name: String,
     friendly_name: Option<String>,
