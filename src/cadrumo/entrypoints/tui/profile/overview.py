@@ -151,6 +151,10 @@ class ProfileManagerScreen(
     #manager-required-only { width: auto; }
     #manager-search-empty { height: auto; }
     .manager-section-summary { color: $text-muted; }
+    /* A closed section is one line of a contents list: its rule above and its
+       title. The group gap and the padding under the title belong to an open
+       section's body, and on closed ones left two blank bands between titles. */
+    #manager-body DisclosureGroup.-collapsed { margin-bottom: 0; padding-bottom: 0; }
     #manager-field-help {
         dock: bottom;
         height: auto;
