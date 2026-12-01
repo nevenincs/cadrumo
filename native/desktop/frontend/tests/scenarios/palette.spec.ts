@@ -77,6 +77,29 @@ test("documentation results disappear immediately when the query changes, before
   );
 });
 
+test("a command-line reference entry is listed after the guide's pages", async ({
+  page: target,
+}) => {
+  await open(target);
+  await expect(target.frameLocator(".docs-frame").locator("h1")).toHaveText(
+    "Stand-in documentation",
+  );
+  // Every fixture kind mentions "fixture": a term, a casilla, a command and
+  // a page all answer it.
+  await search(target, "fixture");
+  const titles = palette(target).locator(
+    '[cmdk-item][data-value^="doc:"] .palette-title > span:first-child',
+  );
+  await expect(titles.filter({ hasText: "config sign-in-status" })).toHaveCount(
+    1,
+  );
+  const shown = await titles.allTextContents();
+  expect(shown.indexOf("Stand-in documentation")).toBeGreaterThanOrEqual(0);
+  expect(shown.indexOf("config sign-in-status")).toBeGreaterThan(
+    shown.indexOf("Stand-in documentation"),
+  );
+});
+
 test("an absent documentation provider says unavailable while shell actions remain usable", async ({
   page: target,
 }) => {

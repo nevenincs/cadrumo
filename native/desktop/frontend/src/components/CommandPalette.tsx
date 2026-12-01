@@ -50,9 +50,12 @@ const KIND_LABELS: Record<string, string> = {
   cli: "desktop.palette.kind_cli",
 };
 
-// Documentation results are grouped by kind, terms first and pages last; the
-// docs search's own ranking holds within each group.
-const KIND_ORDER = ["concept", "casilla", "cli", "page"];
+// Documentation results are grouped by kind: terms, casillas, pages, and the
+// command-line reference last, because a person searching the window for a
+// name or a number is after their records or the guide, not a terminal
+// command whose example happens to contain it. The docs search's own
+// ranking holds within each group.
+const KIND_ORDER = ["concept", "casilla", "page", "cli"];
 const kindOrder = (kind: DocsResultKind) => {
   const at = KIND_ORDER.indexOf(kind);
   return at === -1 ? KIND_ORDER.length : at;
