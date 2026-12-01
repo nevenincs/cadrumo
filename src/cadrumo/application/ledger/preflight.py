@@ -143,7 +143,7 @@ class LedgerPreflightIssueReason(StrEnum):
     # absent, and the operator is the only one who can supply it.
     MISSING_HOME_OFFICE_AFECTACION = "missing_home_office_afectacion"
     # Anomaly channel: present-but-suspicious rows (distinct from missing-fact),
-    # so an asesor sees real anomalies without first classifying every row.
+    # so a reviewer sees real anomalies without first classifying every row.
     ANOMALY_NON_DECLARABLE_IVA_CATEGORY = "anomaly_non_declarable_iva_category"
     ANOMALY_NON_DECLARABLE_RECARGO_EQUIVALENCIA = "anomaly_non_declarable_recargo_equivalencia"
     # The invoice side of the period, as calculation reads it. Each value

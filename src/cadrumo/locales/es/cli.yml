@@ -4860,7 +4860,7 @@ cli:
       session_status_command: 'Comprueba la preparación: `aeat config profile status`.'
       session_unchecked: La sesión y la preparación no se infieren del perfil seleccionado.
       tagline: Flujo local con la Agencia Estatal de Administración Tributaria (AEAT)
-        para contribuyentes y asesores.
+        para contribuyentes.
     language_help: Idioma de la salida y del texto de ayuda (`en`, `es`, `ca`, `hu`).
     profile_help: Nombre del perfil activo.
     quiet_help: Mostrar solo los errores.

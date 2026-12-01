@@ -4802,7 +4802,7 @@ cli:
       session_status_command: 'Készültség ellenőrzése: `aeat config profile status`.'
       session_unchecked: A munkamenet és készültség nem következik a kiválasztott
         profilból.
-      tagline: Helyi munkafolyamat a spanyol adóhatósággal (AEAT) adózóknak és tanácsadóknak.
+      tagline: Helyi munkafolyamat a spanyol adóhatósággal (AEAT) adózóknak.
     language_help: A kimenet és a súgószöveg nyelve (`en`, `es`, `ca`, `hu`).
     profile_help: Az aktív profil neve.
     quiet_help: Csak a hibák megjelenítése.

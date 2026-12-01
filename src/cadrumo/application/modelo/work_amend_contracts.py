@@ -50,7 +50,7 @@ class ModeloWorkAmendOverride(BaseModel):
 #:
 #: An engineering bound on a journalled request, not a legal cardinality: no
 #: official record design caps the counterparties an M347 declares, so a limit
-#: near the override cap would refuse a lawful return from a busy gestoria.
+#: near the override cap would refuse a lawful return with many counterparties.
 _MAX_AMENDMENT_DETAIL_ROWS: Final = 32_768
 
 #: How many binding values one amendment may state; the same engineering bound

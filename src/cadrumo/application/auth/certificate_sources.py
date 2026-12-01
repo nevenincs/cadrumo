@@ -1,6 +1,6 @@
 """Named multi-certificate source registry for the certificate auth provider.
 
-A gestor managing several taxpayers typically holds several PKCS#12
+A representative managing several taxpayers typically holds several PKCS#12
 certificates — their own personal certificate plus one apoderado
 certificate per represented entity. Before this module, the certificate
 auth provider carried exactly one ``certificate_path`` on

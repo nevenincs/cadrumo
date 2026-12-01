@@ -451,7 +451,7 @@ def resolve_explicit_or_active_bucket_id(bucket_id: str | None) -> str:
     """Return an explicit ``--bucket-id``, or the active profile bucket when unset.
 
     Single canonical home for the modelo CLI's ``--bucket-id`` fallback: an
-    explicit override lets an accountant scope the command to one profile bucket
+    explicit override lets an operator scope the command to one profile bucket
     on a shared machine, while omitting it addresses the active profile, which is
     the common single-operator case. A blank explicit value is treated as unset so
     an empty option never reaches storage scoping as a bucket id.

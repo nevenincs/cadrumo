@@ -4554,8 +4554,7 @@ cli:
       session_status_command: 'Check readiness: `aeat config profile status`.'
       session_unchecked: Session and readiness are not inferred from the selected
         profile.
-      tagline: Local-first workflow with the Spanish Tax Agency (AEAT) for taxpayers
-        and advisers.
+      tagline: Local-first workflow with the Spanish Tax Agency (AEAT) for taxpayers.
     language_help: Language for output and help text (`en`, `es`, `ca`, `hu`).
     profile_help: Name of the active profile.
     quiet_help: Show errors only.

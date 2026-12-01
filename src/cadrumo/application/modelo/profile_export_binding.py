@@ -457,7 +457,7 @@ def resolve_export_identity(
     :class:`PresenterIdentity` deliberately offers no taxpayer-to-presenter
     fallback of its own, so somebody must decide who is presenting. This is
     that decision, made once: the operator whose profile is filing IS the
-    presenter. Cadrumo exposes no representative or gestor identity -- a filing
+    presenter. Cadrumo exposes no representative identity -- a filing
     prepared here belongs to the profile that prepared it -- so deriving the
     presenter from anything else would invent an actor the product has no way
     to name. When a representative surface does land, it overrides here rather

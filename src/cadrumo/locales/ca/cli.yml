@@ -4837,7 +4837,7 @@ cli:
       session_status_command: 'Comprova la preparació: `aeat config profile status`.'
       session_unchecked: La sessió i la preparació no s'infereixen del perfil seleccionat.
       tagline: Flux local amb l'Agència Estatal d'Administració Tributària (AEAT)
-        per a contribuents i assessors.
+        per a contribuents.
     language_help: Idioma de la sortida i del text d'ajuda (`en`, `es`, `ca`, `hu`).
     profile_help: Nom del perfil actiu.
     quiet_help: Mostra només els errors.

@@ -762,7 +762,7 @@ def _require_export_identity(
     """Resolve the producer identity, deriving it from the profile when unset.
 
     An explicit command identity wins, so a caller that knows better -- a
-    future representative or gestor surface -- overrides without threading
+    future representative surface -- overrides without threading
     anything new through this path. Otherwise the identity is read from the
     filing profile in the work unit's OWN bucket, which is the same bucket the
     export's other profile-sourced values already resolve against; taking it
