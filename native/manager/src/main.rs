@@ -197,7 +197,7 @@ fn run_linux(intent: Intent, diagnostics: Arc<Diagnostics>) -> io::Result<()> {
         diagnostics.host_outcome(HostStage::Instance, HostOutcome::AlreadyRunning);
         if let Some(request) = intent.existing_request() {
             // The session's core may be hosted by this package's desktop instead.
-            let response = ipc::request_host(locations.package_root(), &request)?;
+            let response = ipc::request_host(&manager_id, locations.package_root(), &request)?;
             if intent == Intent::Retry
                 && response.outcome != cadrumo_manager::ipc::Outcome::ReEvaluated
             {

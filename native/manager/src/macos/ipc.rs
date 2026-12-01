@@ -59,7 +59,7 @@ impl SessionClaim {
             stream: None,
         };
         owner.revalidate(&session)?;
-        let name = super::naming::socket_name(
+        let name = crate::manager_socket::darwin(
             manager_id,
             &session.uid().to_string(),
             &session.id().to_string(),
@@ -79,7 +79,7 @@ impl SessionClaim {
     /// Binds the listener under the name this claim was acquired for.
     fn bind_socket(&self, session: &Session) -> io::Result<Socket> {
         self.owner.revalidate(&self.session)?;
-        let expected = super::naming::socket_name(
+        let expected = crate::manager_socket::darwin(
             &self.manager_id,
             &session.uid().to_string(),
             &session.id().to_string(),
@@ -381,7 +381,7 @@ fn request_any(manager_id: &str, images: &[PathBuf], request: &Request) -> io::R
     let owner = Process::open(std::process::id())?;
     let session = Login::open()?.current(&owner)?;
     let directory = Directory::installed(false)?;
-    let name = super::naming::socket_name(
+    let name = crate::manager_socket::darwin(
         manager_id,
         &session.uid().to_string(),
         &session.id().to_string(),

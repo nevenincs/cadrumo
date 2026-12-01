@@ -33,31 +33,22 @@ use std::{
 const TIMEOUT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(10);
 
-/// The caller supplies the canonical runtime socket directory, never a storage override.
-pub fn endpoint(directory: &Path, session: &ManagerSession) -> io::Result<PathBuf> {
+/// The socket of `manager_id`, the storage root's scoped identifier, in the native owner's
+/// session. The caller supplies the canonical runtime socket directory, never a storage
+/// override.
+pub fn endpoint(
+    directory: &Path,
+    manager_id: &str,
+    session: &ManagerSession,
+) -> io::Result<PathBuf> {
     if !directory.is_absolute() || session.user.parse::<u32>().ok() != Some(effective_uid()) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    for part in [
-        crate::identity::MANAGER_ID,
-        session.user.as_str(),
-        session.session.as_str(),
-    ] {
-        if part.is_empty()
-            || part.len() > 128
-            || !part
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-        {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
-    }
-    Ok(directory.join(format!(
-        "{}.{}.session.{}.sock",
-        crate::identity::MANAGER_ID,
-        session.user,
-        session.session
-    )))
+    Ok(directory.join(crate::manager_socket::logind(
+        manager_id,
+        &session.user,
+        &session.session,
+    )?))
 }
 
 struct Directory(File);
@@ -324,7 +315,7 @@ impl Server {
     fn bind(
         manager: PathBuf,
         images: Vec<PathBuf>,
-        _session_lock: &crate::session::instance::SessionLock,
+        session_lock: &crate::session::instance::SessionLock,
     ) -> io::Result<Self> {
         let session = ManagerSession::current()?;
         let process = Process::open(std::process::id())?;
@@ -334,7 +325,7 @@ impl Server {
         };
         owner.revalidate(&session)?;
         let directory = crate::session::runtime_directory()?;
-        let socket = Socket::bind(&endpoint(&directory, &session)?)?;
+        let socket = Socket::bind(&endpoint(&directory, session_lock.manager_id(), &session)?)?;
         Ok(Self {
             socket,
             state: None,
@@ -511,17 +502,28 @@ fn connect_now(path: &Path) -> io::Result<UnixStream> {
     Ok(UnixStream::from(descriptor))
 }
 
-/// Ask the session's owner, which may be the package's manager or one of its desktop
-/// hosts; the owner is authenticated as one of those exact images before any request.
-pub fn request_host(package: &Path, request: &Request) -> io::Result<Response> {
+/// Ask the session's owner of `manager_id`'s storage root, which may be the package's
+/// manager or one of its desktop hosts; the owner is authenticated as one of those exact
+/// images before any request.
+pub fn request_host(manager_id: &str, package: &Path, request: &Request) -> io::Result<Response> {
     let (_, images) = package_images(package)?;
-    exchange(&crate::session::runtime_directory()?, &images, request)
+    exchange(
+        &crate::session::runtime_directory()?,
+        manager_id,
+        &images,
+        request,
+    )
 }
 
 /// Bounded client exchange; authenticate the owner before transmitting a request.
-fn exchange(directory: &Path, images: &[PathBuf], request: &Request) -> io::Result<Response> {
+fn exchange(
+    directory: &Path,
+    manager_id: &str,
+    images: &[PathBuf],
+    request: &Request,
+) -> io::Result<Response> {
     let session = ManagerSession::current()?;
-    let path = endpoint(directory, &session)?;
+    let path = endpoint(directory, manager_id, &session)?;
     let directory = Directory::open(directory)?;
     let name = path
         .file_name()
@@ -663,13 +665,45 @@ mod tests {
             user: effective_uid().to_string(),
             session: "c42".into(),
         };
-        let path = endpoint(Path::new("/run/user/1000"), &session).unwrap();
-        assert!(path.to_str().unwrap().ends_with(".session.c42.sock"));
-        assert!(endpoint(Path::new("relative"), &session).is_err());
+        let manager = "test.cadrumo.manager";
+        let path = endpoint(Path::new("/run/user/1000"), manager, &session).unwrap();
+        assert_eq!(
+            path,
+            Path::new("/run/user/1000")
+                .join(crate::manager_socket::logind(manager, &session.user, "c42").unwrap())
+        );
+        assert!(endpoint(Path::new("relative"), manager, &session).is_err());
+        assert!(endpoint(Path::new("/run/user/1000"), "../manager", &session).is_err());
         let forged = ManagerSession {
             session: "../elsewhere".into(),
             ..session
         };
-        assert!(endpoint(Path::new("/run/user/1000"), &forged).is_err());
+        assert!(endpoint(Path::new("/run/user/1000"), manager, &forged).is_err());
+    }
+
+    #[test]
+    fn two_storage_roots_in_one_session_bind_and_serve_apart() {
+        let scratch = Scratch::new();
+        let session = ManagerSession {
+            user: effective_uid().to_string(),
+            session: "c42".into(),
+        };
+        let roots = [scratch.0.join("first"), scratch.0.join("second")];
+        let ids = roots
+            .iter()
+            .map(|root| crate::session::instance::manager_id(root).unwrap())
+            .collect::<Vec<_>>();
+        let paths = ids
+            .iter()
+            .map(|id| endpoint(&scratch.0, id, &session).unwrap())
+            .collect::<Vec<_>>();
+        assert_ne!(paths[0], paths[1]);
+        // Both owners hold their sockets at once; neither displaces the other.
+        let first = Socket::bind(&paths[0]).unwrap();
+        let second = Socket::bind(&paths[1]).unwrap();
+        assert!(Socket::bind(&paths[0]).is_err());
+        assert!(connect_now(&paths[0]).is_ok());
+        assert!(connect_now(&paths[1]).is_ok());
+        drop((first, second));
     }
 }

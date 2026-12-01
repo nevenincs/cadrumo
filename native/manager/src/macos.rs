@@ -5,7 +5,6 @@ pub mod lifecycle;
 pub mod login;
 pub mod login_start;
 pub mod menu;
-pub mod naming;
 #[cfg(target_os = "macos")]
 pub mod process;
 pub mod records;

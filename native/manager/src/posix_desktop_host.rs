@@ -393,18 +393,18 @@ fn run(
     }
 }
 
-/// Ask the session's current owner, authenticated as an exact image of this package.
+/// Ask the session's current owner of this storage root, authenticated as an exact image
+/// of this package.
 #[cfg(target_os = "macos")]
 fn request_owner(manager_id: &str, package: &Path, request: &Request) -> io::Result<Response> {
     crate::macos::ipc::request_host(manager_id, package, request)
 }
 
-/// Ask the session's current owner, authenticated as an exact image of this package.
-/// The Linux socket is named by the product and the native session, not by the storage
-/// root, so the root's manager id does not select it.
+/// Ask the session's current owner of this storage root, authenticated as an exact image
+/// of this package.
 #[cfg(target_os = "linux")]
-fn request_owner(_manager_id: &str, package: &Path, request: &Request) -> io::Result<Response> {
-    crate::linux::ipc::request_host(package, request)
+fn request_owner(manager_id: &str, package: &Path, request: &Request) -> io::Result<Response> {
+    crate::linux::ipc::request_host(manager_id, package, request)
 }
 
 #[cfg(test)]

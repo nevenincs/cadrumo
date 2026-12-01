@@ -23,6 +23,7 @@ pub mod invocation;
 pub mod ipc;
 pub mod lifecycle;
 pub mod local_engine;
+pub mod manager_socket;
 pub mod preferences;
 #[cfg(windows)]
 pub mod process_job;
