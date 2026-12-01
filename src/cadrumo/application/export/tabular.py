@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import csv
 import json
-import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -34,7 +33,7 @@ from ...core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, UTF_8_ENC
 from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
 from ..storage.calc_sheets.number_formats import DATE_FORMAT, XLSX_NUMBER_LOCALE, numeric_format
-from ..storage.calc_sheets.spreadsheet_text import is_formula_like
+from ..storage.calc_sheets.spreadsheet_text import is_formula_like, neutralise_csv_text
 from .errors import ExportFieldError, ExportFormatError
 
 if TYPE_CHECKING:
@@ -84,14 +83,6 @@ _EXTENSION_MISMATCH_REASON = "filename_extension_mismatch"
 _ROW_COUNT_MISMATCH_REASON = "row_count_mismatch"
 _PAYLOAD_DECODE_INVALID_REASON = "payload_decode_invalid"
 _JSONL_RECORD_INVALID_REASON = "jsonl_record_invalid"
-
-#: Leading characters a spreadsheet client may read as the start of a formula
-#: (``=``, ``+``, ``-``, ``@``) or that some clients strip before doing so.
-_SPREADSHEET_FORMULA_TRIGGERS = frozenset("=+-@\t\r")
-_SPREADSHEET_LITERAL_PREFIX = "'"
-#: A plain signed decimal evaluates to itself, so it stays unprefixed and
-#: numeric columns such as amounts remain numbers in the opened sheet.
-_PLAIN_DECIMAL = re.compile(r"[+-]?\d+(?:\.\d+)?")
 
 
 class TabularExportResult(BaseModel):
@@ -358,33 +349,8 @@ def _xlsx_payload_row_count(payload: bytes) -> int:
         raise _payload_decode_error(ExportSerializationFormat.XLSX) from exc
 
 
-def spreadsheet_literal(value: str) -> str:
-    """Return ``value`` encoded so a spreadsheet client opens it as inert text.
-
-    A value whose first character -- or first non-whitespace character -- could
-    start a formula gains one leading apostrophe, the spreadsheet convention for
-    literal text. A value that already starts with an apostrophe gains one more
-    when its remainder would itself be encoded, which keeps the encoding
-    reversible. Plain signed decimals are left untouched.
-    """
-    if _needs_spreadsheet_literal_prefix(value):
-        return _SPREADSHEET_LITERAL_PREFIX + value
-    return value
-
-
-def _needs_spreadsheet_literal_prefix(value: str) -> bool:
-    if value.startswith(_SPREADSHEET_LITERAL_PREFIX):
-        return _needs_spreadsheet_literal_prefix(value[1:])
-    if not value or _PLAIN_DECIMAL.fullmatch(value):
-        return False
-    if value[0] in _SPREADSHEET_FORMULA_TRIGGERS:
-        return True
-    unindented = value.lstrip()
-    return unindented != value and bool(unindented) and unindented[0] in _SPREADSHEET_FORMULA_TRIGGERS
-
-
 def _serialize_csv(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> bytes:
-    """Serialize rows as CSV with every value passed through :func:`spreadsheet_literal`.
+    """Serialize rows as CSV with every value passed through the shared formula-text rule.
 
     CSV carries no cell types, so quoting alone leaves a formula-looking value
     live in the client that opens the file.
@@ -392,7 +358,7 @@ def _serialize_csv(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, .
     buffer = StringIO()
     writer = csv.DictWriter(buffer, fieldnames=fieldnames, lineterminator="\n")
     writer.writeheader()
-    writer.writerows({field: spreadsheet_literal(value) for field, value in row.items()} for row in rows)
+    writer.writerows({field: neutralise_csv_text(value) for field, value in row.items()} for row in rows)
     return buffer.getvalue().encode(UTF_8_ENCODING)
 
 

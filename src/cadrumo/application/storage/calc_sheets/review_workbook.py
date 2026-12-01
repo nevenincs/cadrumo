@@ -29,7 +29,7 @@ from ...export.review_snapshot import (
 )
 from ...export.review_snapshot_loader import CALCULATION_NOTE_FINDING_PREFIX
 from .form_workbook import add_saved_review_form
-from .number_formats import numeric_format
+from .number_formats import DATE_FORMAT, numeric_format
 from .records import (
     SheetAutoFilter,
     SheetCellAddress,
@@ -238,7 +238,7 @@ class _ReviewLayout:
     def date(self, tab: TabName, row: int, column: int, value: Decimal | None) -> None:
         if value is not None:
             self.formats.append(
-                SheetNumberFormat(address=SheetCellAddress.at(tab, row, column), data_type="date", pattern="yyyy-mm-dd")
+                SheetNumberFormat(address=SheetCellAddress.at(tab, row, column), data_type="date", pattern=DATE_FORMAT)
             )
 
 
