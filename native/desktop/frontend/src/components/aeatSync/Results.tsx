@@ -445,6 +445,7 @@ export const Results = memo(function Results({
                     rows={data.notifications}
                     language={language}
                     onOpenAeat={onOpenAeat}
+                    documents={{ port, profile, blocked: retryBlocked }}
                   />
                 )}
               {result.area === "borrador" && (

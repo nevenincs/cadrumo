@@ -1323,6 +1323,34 @@ desktop:
       nothing_found: No se encontró nada.
       nothing_new: Nada nuevo.
       notifications:
+        document:
+          base_sancion: Base de la sanción
+          busy: Hay una actualización desde la AEAT en curso. Espera a que termine.
+          capture: Traer el documento de la AEAT
+          capture_failed: No se ha podido traer el documento.
+          capture_unknown: No se sabe si el documento llegó. Abajo se muestra lo que
+            Cadrumo tiene ahora.
+          capturing: Trayendo el documento…
+          clave_liquidacion: Clave de liquidación
+          close: Ocultar el documento
+          diferencia: Diferencia
+          fetched_on: Traído el {date}
+          importe_a_ingresar: Importe a ingresar
+          kind: Tipo
+          kind_liquidacion: Liquidación
+          kind_sancion: Sanción
+          loading: Leyendo el documento guardado…
+          not_captured: Cadrumo aún no tiene el documento de esta notificación.
+          open: Ver el documento
+          porcentaje_minimo: Porcentaje mínimo
+          reduccion_conformidad: Reducción por conformidad
+          reduccion_pronto_pago: Reducción por pronto pago
+          referencia: Referencia
+          sancion_resultante: Sanción resultante
+          title: Documento de la notificación
+          unavailable: No se ha podido leer el documento guardado. Inténtalo de nuevo.
+          unparsed: Cadrumo guarda el documento, pero no ha podido leer sus cifras.
+          unparsed_reason: 'Motivo: {reason}'
         empty: Sin notificaciones.
         group:
           read: Leídas ({count})

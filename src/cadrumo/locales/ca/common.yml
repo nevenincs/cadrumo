@@ -1314,6 +1314,34 @@ desktop:
       nothing_found: No s'ha trobat res.
       nothing_new: Res de nou.
       notifications:
+        document:
+          base_sancion: Base de la sanció
+          busy: Hi ha una actualització des de l'AEAT en curs. Espera que acabi.
+          capture: Portar el document de l'AEAT
+          capture_failed: No s'ha pogut portar el document.
+          capture_unknown: No se sap si el document ha arribat. A sota es mostra el
+            que Cadrumo té ara.
+          capturing: S'està portant el document…
+          clave_liquidacion: Clau de liquidació
+          close: Amagar el document
+          diferencia: Diferència
+          fetched_on: Portat el {date}
+          importe_a_ingresar: Import a ingressar
+          kind: Tipus
+          kind_liquidacion: Liquidació
+          kind_sancion: Sanció
+          loading: S'està llegint el document desat…
+          not_captured: Cadrumo encara no té el document d'aquesta notificació.
+          open: Veure el document
+          porcentaje_minimo: Percentatge mínim
+          reduccion_conformidad: Reducció per conformitat
+          reduccion_pronto_pago: Reducció per pagament immediat
+          referencia: Referència
+          sancion_resultante: Sanció resultant
+          title: Document de la notificació
+          unavailable: No s'ha pogut llegir el document desat. Torna-ho a provar.
+          unparsed: Cadrumo desa el document, però no n'ha pogut llegir les xifres.
+          unparsed_reason: 'Motiu: {reason}'
         empty: Sense notificacions.
         group:
           read: Llegides ({count})

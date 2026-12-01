@@ -1,14 +1,42 @@
+import { useId, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { formatDay } from "../../shared/dateFormats";
-import type { NotificationRow } from "../../shell/aeatSyncResults";
+import type {
+  AeatSyncResultsPort,
+  NotificationRow,
+} from "../../shell/aeatSyncResults";
 import { useStrings } from "../../shell/strings";
+import { NotificationDocument } from "./NotificationDocument";
 
-function Row({ row, language }: { row: NotificationRow; language: string }) {
+/** Where a read notification's document is opened: the host's port and the
+ * profile it reads, and whether an update is going on. */
+type Documents = {
+  port: AeatSyncResultsPort;
+  profile: string;
+  blocked: boolean;
+};
+
+function Row({
+  row,
+  language,
+  documents,
+}: {
+  row: NotificationRow;
+  language: string;
+  documents: Documents | null;
+}) {
   const t = useStrings();
+  const [open, setOpen] = useState(false);
+  const panel = useId();
   const received = formatDay(language, row.received_on);
   const readOn = row.read_on ? formatDay(language, row.read_on) : null;
+  const { openDocument, captureDocument } = documents?.port ?? {};
+  const door =
+    row.document !== null && documents && openDocument && captureDocument
+      ? { document: row.document, openDocument, captureDocument }
+      : null;
   return (
     <li
       data-read={row.read}
@@ -37,6 +65,36 @@ function Row({ row, language }: { row: NotificationRow; language: string }) {
             })}
           </span>
         )}
+        {door && documents && (
+          <>
+            <Button
+              size="xs"
+              variant="ghost"
+              className="notification-document-open mt-1"
+              aria-expanded={open}
+              aria-controls={open ? panel : undefined}
+              onClick={() => setOpen((was) => !was)}
+            >
+              <Icon name="page" size="xs" />
+              {t(
+                open
+                  ? "desktop.aeat_sync.results.notifications.document.close"
+                  : "desktop.aeat_sync.results.notifications.document.open",
+              )}
+            </Button>
+            {open && (
+              <div id={panel}>
+                <NotificationDocument
+                  port={door}
+                  profile={documents.profile}
+                  document={door.document}
+                  language={language}
+                  blocked={documents.blocked}
+                />
+              </div>
+            )}
+          </>
+        )}
       </span>
     </li>
   );
@@ -45,16 +103,19 @@ function Row({ row, language }: { row: NotificationRow; language: string }) {
 /**
  * The notifications AEAT lists, unread first. An unread one is only listed:
  * its document can be opened once it has been read at AEAT, and opening it
- * there can count as receiving it, so the person goes to AEAT to decide.
+ * there can count as receiving it, so the person goes to AEAT to decide. A
+ * read one opens its document here.
  */
 export function NotificationResults({
   rows,
   language,
   onOpenAeat,
+  documents = null,
 }: {
   rows: readonly NotificationRow[];
   language: string;
   onOpenAeat(): void;
+  documents?: Documents | null;
 }) {
   const t = useStrings();
   const unread = rows.filter((row) => !row.read);
@@ -101,9 +162,10 @@ export function NotificationResults({
             <ul>
               {list.map((row) => (
                 <Row
-                  key={`${row.received_on}:${row.subject}`}
+                  key={`${row.document ?? ""}:${row.received_on}:${row.subject}`}
                   row={row}
                   language={language}
+                  documents={documents}
                 />
               ))}
             </ul>

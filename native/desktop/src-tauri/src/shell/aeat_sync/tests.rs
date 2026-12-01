@@ -1941,7 +1941,11 @@ fn bracketed(text: &str, open: usize) -> &str {
 /// with whether it may be left out: the host's own state and window are
 /// injected by Tauri.
 fn host_arguments() -> BTreeMap<String, BTreeMap<String, bool>> {
-    let source = include_str!("mod.rs");
+    let source = [
+        include_str!("mod.rs"),
+        include_str!("notification_document.rs"),
+    ]
+    .concat();
     let mut commands = BTreeMap::new();
     for (at, _) in source.match_indices("#[tauri::command]") {
         let rest = &source[at..];

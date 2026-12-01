@@ -1296,6 +1296,34 @@ desktop:
       nothing_found: Nincs találat.
       nothing_new: Nincs újdonság.
       notifications:
+        document:
+          base_sancion: A bírság alapja
+          busy: Folyamatban van egy frissítés az AEAT-től. Várd meg, amíg befejeződik.
+          capture: Dokumentum lekérése az AEAT-től
+          capture_failed: A dokumentumot nem sikerült lekérni.
+          capture_unknown: Nem tudni, megérkezett-e a dokumentum. Lent látod, mi van
+            most a Cadrumóban.
+          capturing: A dokumentum lekérése…
+          clave_liquidacion: Adómegállapítási kulcs
+          close: Dokumentum elrejtése
+          diferencia: Különbözet
+          fetched_on: 'Lekérve: {date}'
+          importe_a_ingresar: Fizetendő összeg
+          kind: Típus
+          kind_liquidacion: Adómegállapítás (liquidación)
+          kind_sancion: Bírság (sanción)
+          loading: A tárolt dokumentum olvasása…
+          not_captured: A Cadrumo még nem rendelkezik ennek az értesítésnek a dokumentumával.
+          open: Dokumentum megtekintése
+          porcentaje_minimo: Minimális százalék
+          reduccion_conformidad: Csökkentés egyetértés esetén
+          reduccion_pronto_pago: Csökkentés azonnali fizetés esetén
+          referencia: Hivatkozási szám
+          sancion_resultante: Kiszabott bírság
+          title: Az értesítés dokumentuma
+          unavailable: A tárolt dokumentumot nem sikerült beolvasni. Próbáld újra.
+          unparsed: A Cadrumo megőrzi a dokumentumot, de az összegeit nem tudta beolvasni.
+          unparsed_reason: 'Ok: {reason}'
         empty: Nincs értesítés.
         group:
           read: Olvasott ({count})

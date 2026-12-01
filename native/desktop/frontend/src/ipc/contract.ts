@@ -466,10 +466,25 @@ export interface HostCommands extends AeatAccessCommands {
     };
     result: import("../shell/aeatSyncResults").FiledRowActionSettled;
   };
-  /** The notification rows with their read state, without identifiers. */
+  /** The notification rows with their read state and, where read, the AEAT
+   * reference their document is opened by. */
   aeat_sync_notifications: {
     args: { profile: string };
     result: import("../shell/aeatSyncResults").NotificationRow[];
+  };
+  /** Opens the stored document of a notification AEAT shows as read; no
+   * network. A rejection carries `{ code }`: `invalid` for a reference the
+   * latest list does not show as read. */
+  aeat_sync_notification_document: {
+    args: { profile: string; document: string };
+    result: import("../shell/aeatSyncResults").NotificationDocument;
+  };
+  /** Brings from AEAT a read notification's document the profile does not
+   * hold. A rejection carries `{ code }`: `busy` while an update goes on,
+   * `invalid` for a document that is not still to bring. */
+  aeat_sync_notification_document_capture: {
+    args: { profile: string; document: string };
+    result: import("../shell/aeatSyncResults").FiledRowActionSettled;
   };
   /** Reads one kind of data again, or one failed part of it. A rejection
    * carries `{ code }`; `unknown` is never retried. */
