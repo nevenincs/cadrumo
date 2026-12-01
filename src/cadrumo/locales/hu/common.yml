@@ -6074,8 +6074,6 @@ desktop:
     submit: Bejelentkezés
     submitting: Bejelentkezés…
     title: Jelentkezz be a Cadrumóba
-    unnameable: Nyisd meg a munkaterületet, hogy bejelentkezz ebbe a profilba.
-    unsupported: Ezen a rendszeren a munkaterületen jelentkezhetsz be.
   split:
     resize: Dokumentáció és munkaterület átméretezése
     side_by_side: Dokumentáció és munkaterület egymás mellé

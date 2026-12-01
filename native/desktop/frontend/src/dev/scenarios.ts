@@ -1041,7 +1041,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: "odd-names",
     title: "A profile the host will not name",
     summary:
-      "Several profiles, one under a name the product's command line would rewrite: it is listed, and opened only in the TUI.",
+      "Several profiles, one under a name the product's command line would rewrite: it is listed and signed in to like any other.",
     signIn: { status: signedOut, submit: { kind: "accept" } },
     profiles: "odd",
   },

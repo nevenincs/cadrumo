@@ -263,7 +263,6 @@ _AWAITING_CONSUMER_CEILING = frozenset(
         "desktop.signin.submit",
         "desktop.signin.submitting",
         "desktop.signin.title",
-        "desktop.signin.unsupported",
     }
 )
 

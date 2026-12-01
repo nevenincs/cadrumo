@@ -6101,8 +6101,6 @@ desktop:
     submit: Inicia la sessió
     submitting: S'està iniciant la sessió…
     title: Inicia la sessió a Cadrumo
-    unnameable: Obre l'espai de treball per iniciar la sessió en aquest perfil.
-    unsupported: En aquest sistema, inicia la sessió des de l'espai de treball.
   split:
     resize: Canvia la mida de la documentació i l'espai de treball
     side_by_side: Posa la documentació i l'espai de treball de costat

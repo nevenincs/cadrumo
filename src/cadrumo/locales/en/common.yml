@@ -5981,8 +5981,6 @@ desktop:
     submit: Sign in
     submitting: Signing in…
     title: Sign in to Cadrumo
-    unnameable: Open the workspace to sign in to this profile.
-    unsupported: Sign in from the workspace on this system.
   split:
     resize: Resize documentation and workspace
     side_by_side: Put documentation and workspace side by side

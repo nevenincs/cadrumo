@@ -6110,8 +6110,6 @@ desktop:
     submit: Iniciar sesión
     submitting: Iniciando sesión…
     title: Inicia sesión en Cadrumo
-    unnameable: Abre el espacio de trabajo para iniciar sesión en este perfil.
-    unsupported: En este sistema, inicia sesión desde el espacio de trabajo.
   split:
     resize: Cambiar el tamaño de documentación y espacio de trabajo
     side_by_side: Poner documentación y espacio de trabajo lado a lado

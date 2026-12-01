@@ -1560,8 +1560,6 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.signin.submit",
         "desktop.signin.submitting",
         "desktop.signin.title",
-        "desktop.signin.unnameable",
-        "desktop.signin.unsupported",
         "desktop.split.resize",
         "desktop.split.side_by_side",
         "desktop.split.stack",

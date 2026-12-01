@@ -764,21 +764,27 @@ test("creation acknowledgement names the new sign-in target without rereading th
   expect(await calls(target, "signInProfile")()).toBe(1);
 });
 
-test("a profile under a name the command line would rewrite is listed, not offered, and said to open in the TUI", async ({
+test("a profile under a name the command line would rewrite is signed in to here like any other", async ({
   page: target,
 }) => {
   await open(target, "odd-names");
   const odd = choice(target).locator("option", { hasText: "Rebajas 50%" });
   await expect(odd).toHaveCount(1);
-  await expect(odd).toBeDisabled();
-  await expect(dialog(target).locator(".profile-unnameable")).toHaveText(
-    label("desktop.signin.unnameable"),
+  await expect(odd).toBeEnabled();
+  await choice(target).selectOption({ label: "Rebajas 50%" });
+  await password(target).fill("anything");
+  await password(target).press("Enter");
+  await expect.poll(calls(target, "signIn")).toBe(1);
+  expect(await everyCall(target)).toContain("signInProfile 3");
+  await expect(target.locator(".titlebar .profile-name")).toHaveText(
+    "Rebajas 50%",
   );
-  // Heard with the choice, not only seen under it.
-  await expect(choice(target)).toHaveAccessibleDescription(
-    label("desktop.signin.unnameable"),
-  );
-  // And such a name is refused for a new profile before anything is sent.
+});
+
+test("a name the command line would rewrite is refused for a new profile before anything is sent", async ({
+  page: target,
+}) => {
+  await open(target, "odd-names");
   await dialog(target)
     .getByRole("button", { name: label("desktop.account.new_profile") })
     .click();
