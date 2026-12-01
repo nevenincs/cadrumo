@@ -90,6 +90,9 @@ aggregation:
         állapít meg, és az IVA-azonosítás erre nem ad választ.
       missing_counterparty_identification_state: A Közösségen belüli ügylethez meg
         kell adni azt a tagállamot, amelyben a partner héa-azonosítóval rendelkezik.
+      missing_deduction_invoice: Ehhez a kiadáshoz nincs csatolt vagy összekapcsolt
+        számla, ezért az IVA-összege kimarad a levonható IVA-ból. Csatold vagy kapcsold
+        hozzá a számláját, hogy levonhasd.
       recargo_departs_from_published_rate: A(z) %{base} alapra %{rate} ÁFA-kulccsal
         felszámított %{declared} kiegyenlítő pótlék (recargo de equivalencia) eltér
         attól a %{recargo_rate} kulcstól, amelyet a törvény %{date} napján ehhez a
@@ -4509,6 +4512,7 @@ desktop:
       missing_category: Kategória
       missing_counterparty_establishment_on_export: Telephely
       missing_counterparty_identification_state: IVA-azonosítás
+      missing_deduction_invoice: Számla
       missing_eur_tax_substrate: EUR-adatok
       missing_home_office_afectacion: Üzleti célú használat
       missing_iva_amount: IVA összeg
@@ -4549,6 +4553,7 @@ desktop:
       missing_counterparty_establishment_on_export: Hiányzik a partner telephelye
         exportügyleten
       missing_counterparty_identification_state: Hiányzik a partner IVA-azonosítása
+      missing_deduction_invoice: Nincs számla, ezért az IVA-ja nem vonható le
       missing_eur_tax_substrate: Hiányoznak az euróadatok
       missing_home_office_afectacion: Hiányzik az otthoni iroda üzleti célú használatának
         értéke
@@ -10811,8 +10816,6 @@ workspace:
           a benyújtási időszakát. Ellenőrizd a hivatalos naptárat.
         registry_unmodeled: A Cadrumo még nem támogatja ezt az adókötelezettséget.
           Ellenőrizd, és szükség esetén nyújtsd be más módon.
-        waiting_for: 'Hogy kiderüljön, be kell-e nyújtanod, válaszolj a profilodban:
-          {fields}.'
       aeat_needs_check:
         help: Ellenőrizd az AEAT adatait, hogy kiderüljön, benyújtották-e a bevallást.
       aeat_unlinked:
@@ -10831,17 +10834,18 @@ workspace:
         period: Időszak
         result: Eredmény
         state: Állapot
+      count:
+        due: '{count} határidőn belül'
+        overdue: '{count} lejárt határidejű'
+        undetermined: '{count} ellenőrizendő'
       empty: Még nincs bevallásod.
       filter:
         all: Mind
         attention: Figyelmet igényel
-        due_count: '{count} határidőn belül'
         not_started: Nincs elkezdve
-        overdue_count: '{count} lejárt határidejű'
         recorded: Benyújtottként rögzítve
         this_year: Idei év
         todo: Teendők
-        undetermined_count: '{count} ellenőrizendő'
       group:
         attention: Figyelmet igényel
         in_progress: Folyamatban
@@ -10928,6 +10932,8 @@ workspace:
       unreadable:
         help: A Cadrumo nem tudta beolvasni ezt a bevallást. A lista többi részét
           ez nem érinti.
+      waiting_for: 'Hogy kiderüljön, be kell-e nyújtanod, válaszolj a profilodban:
+        {fields}.'
     notice:
       activity_start_unanswered: A profilod nem adja meg, mikor kezdted a tevékenységedet,
         ezért a korábbi időszakok is megjelennek. Add meg a kezdés dátumát a profilodban,

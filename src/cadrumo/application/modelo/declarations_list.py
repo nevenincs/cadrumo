@@ -702,7 +702,7 @@ def undetermined_count(rows: tuple[DeclarationListRow, ...]) -> int:
 
 def undetermined_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
     """The undetermined count as the list says it beside the pending one; ``None`` when nothing is undetermined."""
-    return _count_words("undetermined_count", undetermined_count(rows), language)
+    return _count_words(undetermined_count(rows), "workspace.declarations.list.count.undetermined", language)
 
 
 def overdue_count(rows: tuple[DeclarationListRow, ...]) -> int:
@@ -712,7 +712,7 @@ def overdue_count(rows: tuple[DeclarationListRow, ...]) -> int:
 
 def overdue_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
     """The overdue count as the list says it; ``None`` when nothing is overdue."""
-    return _count_words("overdue_count", overdue_count(rows), language)
+    return _count_words(overdue_count(rows), "workspace.declarations.list.count.overdue", language)
 
 
 def due_count(rows: tuple[DeclarationListRow, ...]) -> int:
@@ -722,14 +722,14 @@ def due_count(rows: tuple[DeclarationListRow, ...]) -> int:
 
 def due_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
     """The count of open deadlines as the list says it; ``None`` when none is open."""
-    return _count_words("due_count", due_count(rows), language)
+    return _count_words(due_count(rows), "workspace.declarations.list.count.due", language)
 
 
-def _count_words(key: str, count: int, language: OutputLanguage) -> str | None:
+def _count_words(count: int, key: str, language: OutputLanguage) -> str | None:
     """One of the list's counts in the filer's language, ``None`` when it is zero."""
     if count == 0:
         return None
-    return tr("workspace.declarations.list.filter." + key, count=count, locale=language.value)
+    return tr(key, count=count, locale=language.value)
 
 
 def applicable_modelos(rows: tuple[DeclarationListRow, ...]) -> frozenset[str]:

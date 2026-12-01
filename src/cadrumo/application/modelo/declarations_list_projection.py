@@ -188,7 +188,7 @@ def _advice_words(
         return None
     if questions:
         return tr(
-            "workspace.declarations.list.advice.waiting_for",
+            "workspace.declarations.list.waiting_for",
             fields="; ".join(question.label for question in questions),
             locale=language.value,
         )

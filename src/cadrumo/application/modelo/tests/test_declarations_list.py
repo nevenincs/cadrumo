@@ -317,7 +317,7 @@ def test_the_list_counts_what_is_owed_apart_from_what_the_profile_leaves_undeter
     assert projection.pending_count == 2
     assert projection.undetermined_count == 2
     assert projection.undetermined_count_words == tr(
-        "workspace.declarations.list.filter.undetermined_count", count=2, locale="es"
+        "workspace.declarations.list.count.undetermined", count=2, locale="es"
     )
     restored = ModeloDeclarationsListProjectionV1.model_validate_json(projection.model_dump_json())
     assert restored == projection
@@ -343,11 +343,9 @@ def test_the_list_counts_its_overdue_and_open_deadlines_as_each_row_counts_its_d
     assert projection.overdue_count == sum(1 for row in projection.rows if row.days_overdue is not None) == 1
     assert projection.due_count == sum(1 for row in projection.rows if row.days_remaining is not None) == 1
     assert projection.overdue_count_words == tr(
-        "workspace.declarations.list.filter.overdue_count", count=1, locale=language.value
+        "workspace.declarations.list.count.overdue", count=1, locale=language.value
     )
-    assert projection.due_count_words == tr(
-        "workspace.declarations.list.filter.due_count", count=1, locale=language.value
-    )
+    assert projection.due_count_words == tr("workspace.declarations.list.count.due", count=1, locale=language.value)
 
 
 def test_nothing_undetermined_says_no_undetermined_count() -> None:
@@ -385,9 +383,7 @@ def test_an_undetermined_row_names_the_profile_fields_it_waits_on_with_a_door_to
     waiting = rows["130"]
     assert [question.label for question in waiting.profile_questions] == [label]
     assert [question.next_step.path for question in waiting.profile_questions] == [path]
-    assert waiting.advice_words == tr(
-        "workspace.declarations.list.advice.waiting_for", fields=label, locale=language.value
-    )
+    assert waiting.advice_words == tr("workspace.declarations.list.waiting_for", fields=label, locale=language.value)
     # A modelo no single field decides keeps the general sentence and offers no door.
     general = rows["038"]
     assert general.profile_questions == ()

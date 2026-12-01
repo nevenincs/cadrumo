@@ -95,6 +95,9 @@ aggregation:
         no estableix res, i la seva identificació a efectes d'IVA no pot respondre-hi.
       missing_counterparty_identification_state: Una operació intracomunitària requereix
         l'Estat membre en què la contrapart està identificada a efectes de l'IVA.
+      missing_deduction_invoice: Aquesta despesa no té cap factura adjunta ni vinculada,
+        de manera que la seva quota d'IVA queda fora de l'IVA deduïble. Adjunta o
+        vincula'n la factura per deduir-la.
       recargo_departs_from_published_rate: El recàrrec d'equivalència %{declared}
         repercutit sobre la base %{base} al tipus d'IVA del %{rate} no coincideix
         amb el %{recargo_rate} que la llei associa a aquest tipus el %{date} (%{provision}),
@@ -4530,6 +4533,7 @@ desktop:
       missing_category: Categoria
       missing_counterparty_establishment_on_export: Establiment
       missing_counterparty_identification_state: Estat IVA
+      missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Xifres EUR
       missing_home_office_afectacion: Afectació
       missing_iva_amount: Quota IVA
@@ -4572,6 +4576,7 @@ desktop:
         en una exportació
       missing_counterparty_identification_state: Falta la identificació a efectes
         d'IVA de la contrapart
+      missing_deduction_invoice: Sense factura, el seu IVA no es dedueix
       missing_eur_tax_substrate: Falten les xifres en euros
       missing_home_office_afectacion: Falta l'afectació de l'habitatge
       missing_iva_amount: Falta la quota d'IVA
@@ -10842,7 +10847,6 @@ workspace:
           del seu termini de presentació. Consulta el calendari oficial.
         registry_unmodeled: Cadrumo encara no admet aquesta obligació. Comprova-la
           i, si correspon, presenta-la per una altra via.
-        waiting_for: 'Per saber si l''has de presentar, respon al teu perfil: {fields}.'
       aeat_needs_check:
         help: Comprova l'evidència de l'AEAT per saber si aquest període està presentat.
       aeat_unlinked:
@@ -10861,17 +10865,18 @@ workspace:
         period: Període
         result: Resultat
         state: Estat
+      count:
+        due: '{count} dins de termini'
+        overdue: '{count} fora de termini'
+        undetermined: '{count} per comprovar'
       empty: Encara no tens declaracions.
       filter:
         all: Totes
         attention: Requereix atenció
-        due_count: '{count} dins de termini'
         not_started: Sense començar
-        overdue_count: '{count} fora de termini'
         recorded: Registrades com a presentades
         this_year: Aquest any
         todo: Pendents
-        undetermined_count: '{count} per comprovar'
       group:
         attention: Requereix atenció
         in_progress: En curs
@@ -10959,6 +10964,7 @@ workspace:
       unreadable:
         help: Cadrumo no ha pogut llegir aquesta declaració. La resta de la llista
           no es veu afectada.
+      waiting_for: 'Per saber si l''has de presentar, respon al teu perfil: {fields}.'
     notice:
       activity_start_unanswered: El teu perfil no indica la data d'alta de la teva
         activitat, així que també es mostren els períodes anteriors. Indica-la al

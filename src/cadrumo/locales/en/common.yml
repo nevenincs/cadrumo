@@ -88,6 +88,9 @@ aggregation:
         nothing, and its VAT identification cannot answer this.
       missing_counterparty_identification_state: An intra-community transaction requires
         the Member State in which the counterparty is VAT-identified.
+      missing_deduction_invoice: This expense has no invoice attached or linked, so
+        its IVA cuota is left out of the deductible IVA. Attach or link its invoice
+        to deduct it.
       recargo_departs_from_published_rate: The recargo de equivalencia %{declared}
         charged on base %{base} at the %{rate} IVA rate departs from the %{recargo_rate}
         the law pairs with that rate on %{date} (%{provision}), which gives %{expected}.
@@ -4449,6 +4452,7 @@ desktop:
       missing_category: Category
       missing_counterparty_establishment_on_export: Establishment
       missing_counterparty_identification_state: VAT state
+      missing_deduction_invoice: Invoice
       missing_eur_tax_substrate: EUR figures
       missing_home_office_afectacion: Business-use allocation
       missing_iva_amount: IVA amount
@@ -4491,6 +4495,7 @@ desktop:
         on an export
       missing_counterparty_identification_state: Counterparty's VAT identification
         not stated
+      missing_deduction_invoice: No invoice, so its IVA is not deducted
       missing_eur_tax_substrate: Euro figures missing
       missing_home_office_afectacion: Home-office business-use allocation missing
       missing_iva_amount: IVA amount missing
@@ -10628,8 +10633,6 @@ workspace:
           its filing window yet. Check the official calendar.
         registry_unmodeled: Cadrumo does not yet support this obligation. Check it
           and file another way if required.
-        waiting_for: 'To know whether you have to file it, answer in your profile:
-          {fields}.'
       aeat_needs_check:
         help: Check the AEAT evidence to establish whether this period has been filed.
       aeat_unlinked:
@@ -10646,17 +10649,18 @@ workspace:
         period: Period
         result: Result
         state: State
+      count:
+        due: '{count} due'
+        overdue: '{count} overdue'
+        undetermined: '{count} to check'
       empty: You have no declarations yet.
       filter:
         all: All
         attention: Needs attention
-        due_count: '{count} due'
         not_started: Not started
-        overdue_count: '{count} overdue'
         recorded: Recorded as filed
         this_year: This year
         todo: To do
-        undetermined_count: '{count} to check'
       group:
         attention: Needs attention
         in_progress: In progress
@@ -10744,6 +10748,7 @@ workspace:
       unreadable:
         help: Cadrumo could not read this declaration. The rest of the list is not
           affected.
+      waiting_for: 'To know whether you have to file it, answer in your profile: {fields}.'
     notice:
       activity_start_unanswered: Your profile does not state when your activity started,
         so periods before it are listed too. State the start date in your profile

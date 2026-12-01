@@ -98,6 +98,9 @@ aggregation:
       missing_counterparty_identification_state: Una operación intracomunitaria requiere
         el Estado miembro en el que la contraparte está identificada a efectos del
         IVA.
+      missing_deduction_invoice: Este gasto no tiene ninguna factura adjunta ni vinculada,
+        así que su cuota de IVA queda fuera del IVA deducible. Adjunta o vincula su
+        factura para deducirla.
       recargo_departs_from_published_rate: El recargo de equivalencia %{declared}
         repercutido sobre la base %{base} al tipo de IVA del %{rate} no coincide con
         el %{recargo_rate} que la ley asocia a ese tipo el %{date} (%{provision}),
@@ -4535,6 +4538,7 @@ desktop:
       missing_category: Categoría
       missing_counterparty_establishment_on_export: Establecimiento
       missing_counterparty_identification_state: Estado IVA
+      missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Cifras EUR
       missing_home_office_afectacion: Afectación
       missing_iva_amount: Cuota IVA
@@ -4576,6 +4580,7 @@ desktop:
         contraparte en una exportación
       missing_counterparty_identification_state: Falta la identificación a efectos
         de IVA de la contraparte
+      missing_deduction_invoice: Sin factura, su IVA no se deduce
       missing_eur_tax_substrate: Faltan las cifras en euros
       missing_home_office_afectacion: Falta la afectación de la vivienda
       missing_iva_amount: Falta la cuota de IVA
@@ -10864,7 +10869,6 @@ workspace:
           dispone de su plazo de presentación. Consulta el calendario oficial.
         registry_unmodeled: Cadrumo todavía no admite esta obligación. Compruébala
           y, si corresponde, preséntala por otra vía.
-        waiting_for: 'Para saber si debes presentarlo, responde en tu perfil: {fields}.'
       aeat_needs_check:
         help: Comprueba la evidencia de la AEAT para saber si este periodo está presentado.
       aeat_unlinked:
@@ -10883,17 +10887,18 @@ workspace:
         period: Periodo
         result: Resultado
         state: Estado
+      count:
+        due: '{count} en plazo'
+        overdue: '{count} fuera de plazo'
+        undetermined: '{count} por comprobar'
       empty: Aún no tienes declaraciones.
       filter:
         all: Todas
         attention: Requiere atención
-        due_count: '{count} en plazo'
         not_started: Sin empezar
-        overdue_count: '{count} fuera de plazo'
         recorded: Registradas como presentadas
         this_year: Este año
         todo: Pendientes
-        undetermined_count: '{count} por comprobar'
       group:
         attention: Requiere atención
         in_progress: En curso
@@ -10981,6 +10986,7 @@ workspace:
       unreadable:
         help: Cadrumo no ha podido leer esta declaración. El resto de la lista no
           se ve afectado.
+      waiting_for: 'Para saber si debes presentarlo, responde en tu perfil: {fields}.'
     notice:
       activity_start_unanswered: Tu perfil no indica la fecha de alta de tu actividad,
         así que se muestran también los periodos anteriores a ella. Indícala en tu

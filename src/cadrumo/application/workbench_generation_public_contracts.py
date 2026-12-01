@@ -390,6 +390,16 @@ class PublicDeclarationsCalendarProjectionV1(BaseModel):
     entries: tuple[PublicDeclarationsCalendarEntryRefV1, ...]
     coverage: ObligationCoverageReport
     suppressed_entries: tuple[PublicDeclarationsCalendarSuppressedEntryV1, ...]
+    profile_questions: tuple[PublicDeclarationsCalendarProfileQuestionV1, ...]
+
+
+class PublicDeclarationsCalendarProfileQuestionV1(BaseModel):
+    """Typed local-human workbench view of DeclarationsCalendarProfileQuestionV1."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    profile_field_path: str
+    affected_modelos: tuple[str, ...]
 
 
 class PublicDeclarationsCalendarEntryRefV1(BaseModel):
