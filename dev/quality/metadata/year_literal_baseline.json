@@ -6133,8 +6133,6 @@
     "src/cadrumo/application/storage/calc_sheets/tests/test_engine_hardening.py: year date: date(2025, 4, 1)",
     "src/cadrumo/application/storage/calc_sheets/tests/test_engine_hardening.py: year date: date(2025, 4, 1)",
     "src/cadrumo/application/storage/calc_sheets/tests/test_engine_hardening.py: year date: date(2025, 4, 1)",
-    "src/cadrumo/application/storage/calc_sheets/tests/test_export_service.py: year bound: filing_year=2025",
-    "src/cadrumo/application/storage/calc_sheets/tests/test_export_service.py: year date: date(2025, 4, 1)",
     "src/cadrumo/application/storage/calc_sheets/tests/test_form_binding_inputs.py: date text: '2025-10-05'",
     "src/cadrumo/application/storage/calc_sheets/tests/test_form_binding_inputs.py: year bound: filing_year=2025",
     "src/cadrumo/application/storage/calc_sheets/tests/test_form_binding_inputs.py: year bound: filing_year=2025",

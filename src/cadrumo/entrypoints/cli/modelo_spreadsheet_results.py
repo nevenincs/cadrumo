@@ -16,23 +16,14 @@ from ...core.json_contract import OutputSchema
 
 
 class ModeloSpreadsheetPushResult(OutputSchema):
-    """JSON envelope for ``aeat app modelo spreadsheet push``.
+    """JSON envelope for ``aeat app modelo spreadsheet push --dry-run``.
 
-    Projects :class:`CalcSheetsApplyResult`
-    after :func:`build_export_plan` creates
-    the pure :class:`SheetExportPlan` and
-    :func:`apply_export_plan`
-    materialises it in Google Sheets.
-
-    ``dry_run=True`` projects :class:`CalcSheetsExportPreview`
-    from :func:`preview_export_plan` instead: Drive and Sheets are read but
-    never written. ``folder_id``, ``spreadsheet_id`` and ``spreadsheet_url``
-    are ``None`` only on a preview against a target that does not exist yet —
-    the first export for a modelo, period and year has nothing to look up.
-    ``ranges_to_clear``, ``value_cells_changed`` and ``value_cells_unchanged``
-    are populated on a preview only: a real apply rewrites every cell the plan
-    carries unconditionally rather than diffing against current content, so
-    those fields carry no meaning there.
+    Projects :class:`CalcSheetsExportPreview` from :func:`preview_export_plan`
+    over the pure :class:`SheetExportPlan`: nothing is written to Drive or
+    Sheets. A request to write is refused; the Google workbook is written by
+    ``aeat app modelo spreadsheet publish``. ``folder_id``, ``spreadsheet_id``
+    and ``spreadsheet_url`` are ``None`` when the preview has no existing target
+    to look up.
     """
 
     operation: str = "modelo.spreadsheet.push"

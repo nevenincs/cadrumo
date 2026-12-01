@@ -5,9 +5,10 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -111,7 +112,7 @@ plan = SheetExportPlan(
     guide=SheetGuideContent(title='Fixture export', paragraphs=('Synthetic dependency fixture',)),
 )
 try:
-    prepared.execute(plan, True)
+    prepared.preview(plan)
 except ModuleNotFoundError as error:
     assert error.name == 'cadrumo.adapters.outbound.google.calc_sheets_apply'
 else:
@@ -143,19 +144,16 @@ assert not Path(sys.argv[2]).exists()
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("dry_run", [False, True])
-def test_prepared_export_forwards_current_adapter_and_normalizes_result(
-    monkeypatch: pytest.MonkeyPatch, dry_run: bool
+def test_prepared_export_previews_through_the_current_adapter_and_normalizes_result(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from cadrumo.adapters.outbound.google import calc_sheets_apply
 
     credentials = object()
-    sync_repository = object()
     plan = _plan()
     calls: list[str] = []
     monkeypatch.setattr(export_composition, "resolve_drive_root_folder_id", lambda **kwargs: "fixture-root")
     monkeypatch.setattr(export_composition, "build_google_credentials", lambda **kwargs: credentials)
-    monkeypatch.setattr(export_composition, "SyncRunRecordRepository", lambda: sync_repository)
 
     def preview(actual_plan: SheetExportPlan, *, credentials: object, root_folder_id: str):
         assert actual_plan is plan
@@ -169,60 +167,33 @@ def test_prepared_export_forwards_current_adapter_and_normalizes_result(
             formula_cells_to_write=2,
         )
 
-    def apply(actual_plan: SheetExportPlan, **kwargs: object):
-        assert actual_plan is plan
-        assert kwargs == {
-            "credentials": credentials,
-            "root_folder_id": "fixture-root",
-            "sync_run_repository": sync_repository,
-            "apply_export_plan": calc_sheets_apply.apply_export_plan,
-        }
-        calls.append("apply")
-        return calc_sheets_apply.CalcSheetsApplyResult(
-            folder_id="fixture-root",
-            spreadsheet_id="fixture-sheet",
-            spreadsheet_url="https://example.invalid/fixture-sheet",
-            value_cells_written=11,
-            formula_cells_written=12,
-            protected_ranges_written=13,
-            tab_count=2,
-        )
-
     credential_marker = credentials
     monkeypatch.setattr(calc_sheets_apply, "preview_export_plan", preview)
-    monkeypatch.setattr(export_composition, "export_modelo_to_sheets", apply)
     prepared = export_composition.build_google_sheets_export_prepare_port()(str(PROFILE_ID))
-    result = prepared.execute(plan, dry_run)
-    assert result.dry_run is dry_run
+    result = prepared.preview(plan)
+    assert calls == ["preview"]
+    assert result.dry_run is True
     assert result.root_folder_id == "fixture-root"
-    if dry_run:
-        assert calls == ["preview"]
-        assert result.value_cells_changed == 7
-        assert result.value_cells_unchanged == 3
-        assert result.formula_cells_to_write == 2
-        assert result.value_cells_written == len(plan.value_cells)
-    else:
-        assert calls == ["apply"]
-        assert result.spreadsheet_id == "fixture-sheet"
-        assert result.value_cells_written == 11
-        assert result.formula_cells_written == 12
-        assert result.protected_ranges_written == 13
-        assert result.tab_count == 2
+    assert result.value_cells_changed == 7
+    assert result.value_cells_unchanged == 3
+    assert result.formula_cells_to_write == 2
+    assert result.value_cells_written == len(plan.value_cells)
 
 
-def test_prepared_export_preserves_application_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepared_export_preserves_a_preview_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    from cadrumo.adapters.outbound.google import calc_sheets_apply
+
     marker = OutboundStorageValidationError("fixture refusal")
     monkeypatch.setattr(export_composition, "resolve_drive_root_folder_id", lambda **kwargs: "fixture-root")
     monkeypatch.setattr(export_composition, "build_google_credentials", lambda **kwargs: object())
-    monkeypatch.setattr(export_composition, "SyncRunRecordRepository", object)
 
     def refuse(*args: object, **kwargs: object) -> None:
         raise marker
 
-    monkeypatch.setattr(export_composition, "export_modelo_to_sheets", refuse)
+    monkeypatch.setattr(calc_sheets_apply, "preview_export_plan", refuse)
     prepared = export_composition.build_google_sheets_export_prepare_port()(str(PROFILE_ID))
     with pytest.raises(OutboundStorageValidationError) as caught:
-        prepared.execute(_plan(), False)
+        prepared.preview(_plan())
     assert caught.value is marker
 
 
@@ -275,9 +246,11 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
         prepared: GoogleSheetsReviewPreparedPort,
         exported_at: datetime,
         label: ReviewLabelResolver,
+        invoice_names: Mapping[str, str],
     ) -> PublicationReceipt:
         assert actual_snapshot is snapshot
         assert selection is snapshot.selection
+        assert invoice_names == {"invoice-captured": "named invoice-captured"}
         assert authorization is authorization_marker
         assert exported_at == EXPORTED_AT
         plan = SheetExportPlan[SheetReviewMetadata](
@@ -300,6 +273,17 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
     monkeypatch.setattr(api, "sheets_v4_service", lambda *args, **kwargs: sheets)
     monkeypatch.setattr(calc_sheets_apply, "publish_review_plan", publish_plan)
     monkeypatch.setattr(review_composition, "publish_google_review", publish_review)
+
+    class _Catalogue:
+        def __init__(self, *, bucket_id: str, objects: object) -> None:
+            assert bucket_id == str(PROFILE_ID)
+            assert objects is repository
+
+        def load(self) -> object:
+            return SimpleNamespace(invoices={"invoice-captured": "invoice-captured", "unlinked": "unlinked"})
+
+    monkeypatch.setattr(review_composition, "InvoiceCatalogueRepository", _Catalogue)
+    monkeypatch.setattr(review_composition, "review_invoice_name", lambda invoice: f"named {invoice}")
     ports = review_composition.build_google_review_ports(profile_id=PROFILE_ID, operation=unread_authority_operation())
     result = ports.publish(
         snapshot, publication, authorization, commit=commit, before_handoff=handoff, acknowledged=acknowledged

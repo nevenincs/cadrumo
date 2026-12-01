@@ -222,8 +222,8 @@ def test_production_composition_registers_the_application_owned_definition_and_r
             asyncio.run(dependencies.shutdown())
 
 
-def test_google_export_owner_and_composition_keep_one_hexagonal_apply_plus_provenance_route() -> None:
-    """The application owner has no adapter dependency; the outer port always calls the provenance service."""
+def test_google_export_owner_and_composition_keep_one_hexagonal_preview_route() -> None:
+    """The application owner has no adapter dependency; the outer port only previews and imports no writer."""
     owner_source = (Path(__file__).parents[3] / "application" / "export" / "google_operation.py").read_text(
         encoding="utf-8"
     )
@@ -240,19 +240,11 @@ def test_google_export_owner_and_composition_keep_one_hexagonal_apply_plus_prove
         for node in ast.walk(composition_tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
     }
-    provenance_handoffs = [
-        node
-        for node in ast.walk(composition_tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "export_modelo_to_sheets"
-    ]
-    assert {"export_modelo_to_sheets", "preview_export_plan"}.issubset(direct_calls)
-    assert any(
-        keyword.arg == "apply_export_plan"
-        and isinstance(keyword.value, ast.Name)
-        and keyword.value.id == "apply_export_plan"
-        for handoff in provenance_handoffs
-        for keyword in handoff.keywords
-    )
+    assert "preview_export_plan" in direct_calls
+    imported = {
+        alias.name for node in ast.walk(composition_tree) if isinstance(node, ast.ImportFrom) for alias in node.names
+    }
+    assert not imported & {"apply_export_plan", "export_modelo_to_sheets", "publish_review_plan"}
     assert build_google_sheets_export_service().__class__.__name__ == "GoogleSheetsExportService"
 
 

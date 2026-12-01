@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 from .....application.storage.calc_sheets.records import SheetExportPlan
 from .....core.operator_action_enums import ActionConditionality, ActionEvidenceProvenance, NoRecoveryOutcome
 from .....tests.google_credentials import unused_google_credentials
-from ...storage.errors import OutboundStorageConflictError, OutboundStorageError, OutboundStorageValidationError
-from ..calc_sheets_apply import apply_export_plan, preview_export_plan
+from ...storage.errors import OutboundStorageError, OutboundStorageValidationError
+from ..calc_sheets_apply import preview_export_plan
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.usefixtures("operation")]
 
@@ -102,32 +102,7 @@ print(json.dumps({{
     return {key: value for key, value in payload.items()}
 
 
-def test_retired_template_apply_refuses_before_client_or_plan_access() -> None:
-    with pytest.raises(OutboundStorageConflictError) as raised:
-        apply_export_plan(
-            cast(SheetExportPlan, object()), credentials=unused_google_credentials(), root_folder_id="root"
-        )
-    _assert_closed_outcome(
-        raised.value,
-        condition_id="google.managed_artifact.admitted",
-        facts={"admitted": False, "reason": "selected_review_publication_required", "effect_uncertain": False},
-        outcome=NoRecoveryOutcome.SAFETY,
-    )
-
-
-def test_apply_rejects_a_blank_root_folder_id_with_an_operator_decision() -> None:
-    with pytest.raises(OutboundStorageValidationError) as raised:
-        apply_export_plan(cast(SheetExportPlan, object()), credentials=unused_google_credentials(), root_folder_id="  ")
-
-    _assert_closed_outcome(
-        raised.value,
-        condition_id="google.calc_sheets.apply.root_folder_id_valid",
-        facts={"root_folder_id_present": False},
-        outcome=NoRecoveryOutcome.OPERATOR_DECISION,
-    )
-
-
-def test_preview_rejects_a_blank_root_folder_id_with_the_same_operator_decision() -> None:
+def test_preview_rejects_a_blank_root_folder_id_with_an_operator_decision() -> None:
     with pytest.raises(OutboundStorageValidationError) as raised:
         preview_export_plan(
             cast(SheetExportPlan, object()), credentials=unused_google_credentials(), root_folder_id="  "
