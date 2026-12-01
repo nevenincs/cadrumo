@@ -743,6 +743,8 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
         covers_current_fact_set: false,
         register_state: "current",
         register_change_count: 0,
+        invoice_state: "current",
+        invoice_change_count: 0,
       },
     ];
   }

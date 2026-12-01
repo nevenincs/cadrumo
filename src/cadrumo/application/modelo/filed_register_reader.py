@@ -1,9 +1,11 @@
-"""What the asset register yields now for the coordinates of a sealed revision.
+"""What the asset register yields now for the coordinates of a sealed revision, and how its invoices compare.
 
 The comparison runs through the same source owners a draft's verification reads, so a
 filed :class:`CalculationRevision` and a draft cannot disagree about what the register says.
 It resolves against the pinned :class:`ModeloRevision` that defines the filed form.
 The pass reads the profile's :class:`TransactionCatalogue` through its ledger source owners.
+A sealed revision's invoices, and the movements paying those an IVA revision declared,
+are compared through its stored invoice fingerprint by the same evaluation verify runs.
 """
 
 from __future__ import annotations
@@ -16,8 +18,10 @@ from typing import override
 from ...core.errors.hierarchy import CadrumoError
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.schema import ModeloRevision
+from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.calculation_revision_sources import ActivityAssetConsumption
+from ...domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ...domain.modelos.work_unit import WorkUnitCatalogue
 from ...domain.renta.actividad_asset.claims import AmortizationClaim
 from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
@@ -26,7 +30,12 @@ from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..actividad_asset.history import ActivityAssetHistory, ActivityAssetHistoryClaimResult
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
-from ..aggregation.ledger_filing_snapshot import FiledRegisterReader
+from ..aggregation.invoice_filing_fingerprint import (
+    draft_contributor_identities,
+    evaluate_invoice_fingerprint,
+    screens_invoice_iva_without_criterion,
+)
+from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader
 from ..aggregation.ledger_membership import LedgerMembershipPorts, query_ledger_membership
 from ..aggregation.modelo_bindings import (
     LedgerRentaIncomeAggregationSourceResolver,
@@ -35,7 +44,13 @@ from ..aggregation.modelo_bindings_renta_expenses import (
     LedgerRentaGastosEstimacionDirectaAggregationSourceResolver,
     LedgerRentaGastosPagoFraccionadoAggregationSourceResolver,
 )
-from ..invoices.catalogue_reads_ports import BucketBoundCatalogueReader, TransactionCatalogueReader
+from ..aggregation.renta_imputation import declared_imputation_criteria
+from ..invoices.catalogue_reads_ports import (
+    BucketBoundCatalogueReader,
+    InvoiceCatalogueReader,
+    InvoiceCatalogueReadPorts,
+    TransactionCatalogueReader,
+)
 from .profile_readiness_gate import load_modelo_work_profile
 from .work_profile import ModeloWorkProfile
 
@@ -213,6 +228,66 @@ def filed_register_reader(
     return read
 
 
+class _PassInvoiceReads:
+    """The invoice catalogue as one pass first read it."""
+
+    def __init__(self, inner: InvoiceCatalogueReader) -> None:
+        self._inner = inner
+        self._catalogue: InvoiceCatalogue | None = None
+
+    def load(self) -> InvoiceCatalogue:
+        if self._catalogue is None:
+            self._catalogue = self._inner.load()
+        return self._catalogue
+
+
+def filed_invoice_reader(
+    *,
+    bucket_id: str,
+    work_units: WorkUnitCatalogue,
+    ports: InvoiceCatalogueReadPorts,
+    operation: PinnedAuthorityOperation,
+) -> FiledInvoiceReader:
+    """Bind the invoice comparison of sealed revisions to one profile, its work units and one authority pin.
+
+    A revision with no invoice fingerprint, outside this bucket, or whose invoice scope
+    rests on the imputation criterion answers that nothing moved: the comparison covers
+    the revisions that read invoices through the IVA screen, whose fingerprint also holds
+    the movements paying a declared invoice. A registry revision or catalogue that cannot
+    be read answers ``None``. The catalogues are read at most once for the reader's
+    lifetime, so a reader serves one pass.
+
+    Returns:
+        A read-only comparison of one revision's invoices with the catalogue now.
+    """
+    pass_ports = InvoiceCatalogueReadPorts(
+        invoice_reader=_PassInvoiceReads(ports.invoice_reader),
+        transaction_reader=_PassTransactionReads(ports.transaction_reader),
+    )
+
+    def read(target: CalculationRevision) -> InvoiceFingerprintVerdict | None:
+        snapshot = target.invoice_fingerprint
+        work_unit = work_units.get(target.work_unit_id)
+        if snapshot is None or work_unit is None or work_unit.bucket_id != bucket_id:
+            return InvoiceFingerprintVerdict()
+        try:
+            revision = operation.revision(work_unit.modelo, work_unit.revision_id)
+            if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit):
+                return InvoiceFingerprintVerdict()
+            return evaluate_invoice_fingerprint(
+                snapshot,
+                work_unit=work_unit,
+                revision=revision,
+                contributors=draft_contributor_identities(target.source_transaction_ids, target.source_issues),
+                ports=pass_ports,
+                criteria=declared_imputation_criteria(None),
+            )
+        except (CadrumoError, LookupError):
+            return None
+
+    return read
+
+
 def _has_register_source(revision: ModeloRevision) -> bool:
     return bool({binding.source for binding in revision.bindings} & _REGISTER_SOURCES)
 
@@ -221,4 +296,4 @@ def _empty_register_and_consumption(ports: LedgerMembershipPorts, recorded: Acti
     return not ports.activity_asset_history_repository.load().revisions and recorded.is_empty
 
 
-__all__ = ["filed_register_reader"]
+__all__ = ["filed_invoice_reader", "filed_register_reader"]

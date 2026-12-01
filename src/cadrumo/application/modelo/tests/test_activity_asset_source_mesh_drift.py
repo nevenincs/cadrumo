@@ -16,6 +16,7 @@ from ....domain.modelos.calculation_revision import (
     derive_calculation_revision_id,
 )
 from ....domain.modelos.codes import ModeloCode
+from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ....domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from ....domain.modelos.verification_report import ModeloVerificationFinding
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
@@ -247,6 +248,7 @@ def _filed_stale(
         revisions={sealed.calculation_revision_id: sealed},
         catalogue=TransactionCatalogue(),
         register_reader=lambda _revision: membership.activity_asset_consumption,
+        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
     )
 
 

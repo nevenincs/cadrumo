@@ -8709,6 +8709,10 @@ tui:
         review_counts: 'Review: pending {pending}, reviewed {reviewed}, skipped {skipped}'
         stale_filing: 'Modelo {modelo} {period} {year} was filed on entries that changed
           since: {changed} changed, {removed} removed'
+        stale_filing_invoices: 'Modelo {modelo} {period} {year} was filed on invoices,
+          or movements paying them, that changed since: {changes} invoices'
+        stale_filing_invoices_unavailable: Modelo {modelo} {period} {year} could not
+          be compared with its invoices
         stale_filing_register: 'Modelo {modelo} {period} {year} was filed on an asset
           register that changed since: {changes} changes'
         stale_filing_register_unavailable: Modelo {modelo} {period} {year} could not

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import InternalInvariantError
 from ...domain.buckets.event import BucketEventType, bucket_event_order_key
-from ..aggregation.ledger_filing_snapshot import FiledRegisterReader, stale_filed_revisions
+from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
 from .action_ports import LedgerActionPorts
 from .attachment_review import list_attachment_review_queue
 from .confirmation_record import load_confirmation_records
@@ -45,6 +45,7 @@ def read_ledger_workspace_projection(
     calculation_revisions: Mapping[str, CalculationRevision],
     work_units: WorkUnitCatalogue,
     register_reader: FiledRegisterReader,
+    invoice_reader: FiledInvoiceReader,
     transactions: TransactionCatalogue | None = None,
     invoices: InvoiceCatalogue | None = None,
 ) -> LedgerWorkspaceProjectionV1:
@@ -72,7 +73,9 @@ def read_ledger_workspace_projection(
     def read_filing_staleness(
         *, revisions: Mapping[str, CalculationRevision], catalogue: TransactionCatalogue
     ) -> tuple[tuple[CalculationRevision, LedgerFilingStalenessVerdict], ...]:
-        return stale_filed_revisions(revisions=revisions, catalogue=catalogue, register_reader=register_reader)
+        return stale_filed_revisions(
+            revisions=revisions, catalogue=catalogue, register_reader=register_reader, invoice_reader=invoice_reader
+        )
 
     return project_ledger_workspace(
         summary=summarize_manual_transactions(

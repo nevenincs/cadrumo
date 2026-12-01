@@ -8863,6 +8863,11 @@ tui:
         review_counts: 'Átnézés: függő {pending}, átnézett {reviewed}, kihagyott {skipped}'
         stale_filing: 'A(z) {modelo} Modelo ({period} {year}) olyan tételekkel lett
           beadva, amelyek azóta változtak: {changed} módosult, {removed} törölve'
+        stale_filing_invoices: 'A(z) {modelo} {period} {year} modelót olyan számlákkal
+          vagy azokat kifizető mozgásokkal nyújtottad be, amelyek azóta megváltoztak:
+          {changes} számla'
+        stale_filing_invoices_unavailable: A(z) {modelo} {period} {year} modelót nem
+          sikerült összevetni a számláival
         stale_filing_register: 'A(z) {modelo} {period} {year} modelót olyan eszköznyilvántartással
           nyújtottad be, amely azóta megváltozott: {changes} változás'
         stale_filing_register_unavailable: A(z) {modelo} {period} {year} modelót nem

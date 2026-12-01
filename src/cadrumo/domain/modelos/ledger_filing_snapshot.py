@@ -81,7 +81,10 @@ class LedgerFilingSnapshot(BaseModel):
 
 
 class FiledRegisterState(StrEnum):
-    """How a sealed revision's recorded asset-register state compares with the register now.
+    """How a sealed revision's recorded state of one store compares with that store now.
+
+    The store is the asset register or, for the invoices a revision read, the invoice
+    catalogue and the movements paying those invoices.
 
     ``UNAVAILABLE`` means the comparison could not run, which proves neither drift
     nor currency.
@@ -93,11 +96,12 @@ class FiledRegisterState(StrEnum):
 
 
 class LedgerFilingStalenessVerdict(BaseModel):
-    """Drift between a filed snapshot and the current ledger and asset-register state.
+    """Drift between a filed snapshot and the current ledger, asset-register and invoice state.
 
     Attributes:
-        is_stale: True when any contributor changed or was removed, or the
-            asset register no longer yields what the revision recorded.
+        is_stale: True when any contributor changed or was removed, the asset
+            register no longer yields what the revision recorded, or an invoice
+            the revision read moved.
         changed: Contributor ids whose live fingerprint differs from the snapshot.
         removed: Contributor ids absent from the live catalogue.
         unchanged: Contributor ids whose live fingerprint matches the snapshot.
@@ -114,6 +118,10 @@ class LedgerFilingStalenessVerdict(BaseModel):
             sealed revision itself never changes.
         register_change_count: Claims, schedules and bajas that differ between
             the revision's record and the register now.
+        invoice_state: The comparison of the invoices the revision read, and the
+            movements paying them, with the revision's invoice fingerprint.
+        invoice_change_count: Invoices that changed, left the revision's scope
+            or entered it.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -125,6 +133,8 @@ class LedgerFilingStalenessVerdict(BaseModel):
     covers_current_fact_set: bool = True
     register_state: FiledRegisterState = FiledRegisterState.CURRENT
     register_change_count: NonNegativeInt = 0
+    invoice_state: FiledRegisterState = FiledRegisterState.CURRENT
+    invoice_change_count: NonNegativeInt = 0
 
 
 def snapshot_fingerprint(rows: tuple[LedgerRowFingerprint, ...]) -> SnapshotId:

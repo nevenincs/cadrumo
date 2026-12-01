@@ -219,6 +219,18 @@ def revision_reads_invoices(revision: ModeloRevision, *, work_unit: WorkUnit) ->
     return _read_selection(revision, work_unit=work_unit).reads_invoices
 
 
+def screens_invoice_iva_without_criterion(revision: ModeloRevision, *, work_unit: WorkUnit) -> bool:
+    """Whether the revision reads invoices through the IVA screen and its scope needs no imputation criterion.
+
+    Only the renta accrued readers consult the criterion, so a revision free of them is
+    compared with the catalogue without reading the profile's filing history.
+
+    ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
+    """
+    selection = _read_selection(revision, work_unit=work_unit)
+    return selection.iva_screen and not (selection.accrued_income or selection.accrued_expense)
+
+
 def fingerprint_scope_is_narrower(
     snapshot: InvoiceFingerprintSnapshot,
     *,
@@ -607,4 +619,5 @@ __all__ = [
     "fingerprint_scope_is_narrower",
     "invoice_row_fingerprint",
     "revision_reads_invoices",
+    "screens_invoice_iva_without_criterion",
 ]

@@ -631,6 +631,8 @@ class PublicLedgerAffectedDeclarationRefV1(BaseModel):
     removed_count: int
     register_state: str = "current"
     register_change_count: int = 0
+    invoice_state: str = "current"
+    invoice_change_count: int = 0
 
 
 class PublicSearchGenerationStateV1(BaseModel):

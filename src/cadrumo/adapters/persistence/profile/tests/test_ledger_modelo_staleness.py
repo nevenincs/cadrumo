@@ -57,6 +57,7 @@ from .....domain.modelos.calculation_revision import (
     CalculationRevisionCatalogue,
 )
 from .....domain.modelos.codes import ModeloCode
+from .....domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from .....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from .....domain.transactions.errors import TransactionValidationError
@@ -186,6 +187,7 @@ def test_modifying_contributing_row_surfaces_staleness_not_silent(*, operation: 
         revisions={revision.calculation_revision_id: revision},
         catalogue=drifted,
         register_reader=lambda revision: revision.activity_asset_consumption,
+        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
     )
     assert len(findings) == 1
     found_revision, found_verdict = findings[0]

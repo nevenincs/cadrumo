@@ -1007,6 +1007,8 @@ class LedgerStaleFilingPayload(OutputSchema):
     covers_current_fact_set: bool = True
     register_state: str = "current"
     register_change_count: NonNegativeInt = 0
+    invoice_state: str = "current"
+    invoice_change_count: NonNegativeInt = 0
 
 
 class LedgerStatusResult(OutputSchema):

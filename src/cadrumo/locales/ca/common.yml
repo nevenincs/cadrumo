@@ -8892,6 +8892,10 @@ tui:
         review_counts: 'Revisió: pendents {pending}, revisats {reviewed}, omesos {skipped}'
         stale_filing: 'El Modelo {modelo} {period} {year} es va presentar amb apunts
           que han canviat: {changed} canviats, {removed} eliminats'
+        stale_filing_invoices: 'El Model {modelo} {period} {year} es va presentar
+          amb factures, o moviments que les paguen, que han canviat: {changes} factures'
+        stale_filing_invoices_unavailable: No s'ha pogut comparar el Model {modelo}
+          {period} {year} amb les seves factures
         stale_filing_register: 'El Model {modelo} {period} {year} es va presentar
           amb un registre d''actius que ha canviat: {changes} canvis'
         stale_filing_register_unavailable: No s'ha pogut comparar el Model {modelo}

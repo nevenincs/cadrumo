@@ -10,8 +10,11 @@ import type {
 } from "./ledgerInvoiceContract";
 
 /**
- * How a sealed revision's recorded asset-register state compares with the
- * register now.
+ * How a sealed revision's recorded state of one store compares with that store
+ * now.
+ *
+ * The store is the asset register or, for the invoices a revision read, the
+ * invoice catalogue and the movements paying those invoices.
  *
  * `UNAVAILABLE` means the comparison could not run, which proves neither drift
  * nor currency.
@@ -255,6 +258,8 @@ export type LedgerStaleFilingV1 = {
   covers_current_fact_set: boolean;
   register_state: FiledRegisterState;
   register_change_count: number;
+  invoice_state: FiledRegisterState;
+  invoice_change_count: number;
 };
 
 /**

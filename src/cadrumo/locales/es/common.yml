@@ -8911,6 +8911,10 @@ tui:
           {skipped}'
         stale_filing: 'El Modelo {modelo} {period} {year} se presentó con apuntes
           que han cambiado: {changed} cambiados, {removed} eliminados'
+        stale_filing_invoices: 'El Modelo {modelo} {period} {year} se presentó con
+          facturas, o movimientos que las pagan, que han cambiado: {changes} facturas'
+        stale_filing_invoices_unavailable: No se ha podido comparar el Modelo {modelo}
+          {period} {year} con sus facturas
         stale_filing_register: 'El Modelo {modelo} {period} {year} se presentó con
           un registro de activos que ha cambiado: {changes} cambios'
         stale_filing_register_unavailable: No se ha podido comparar el Modelo {modelo}

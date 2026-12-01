@@ -28,6 +28,7 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
 )
 from ....domain.modelos.codes import ModeloCode
+from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ....domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
 from ....domain.transactions.date_partition import LedgerDatePartition
@@ -186,7 +187,12 @@ def test_a_pass_reads_the_register_once_however_many_revisions_it_compares(world
         bucket_id=BUCKET_ID, work_units=units, ports=_pass_ports(history, transactions), operation=operation
     )
 
-    findings = stale_filed_revisions(revisions=sealed, catalogue=TransactionCatalogue(), register_reader=read)
+    findings = stale_filed_revisions(
+        revisions=sealed,
+        catalogue=TransactionCatalogue(),
+        register_reader=read,
+        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
+    )
 
     assert len(sealed) == len(_YEARS)
     assert findings == ()
@@ -200,7 +206,12 @@ def test_a_later_pass_reads_the_register_again_and_sees_what_changed_in_between(
 
     def run_pass():
         read = filed_register_reader(bucket_id=BUCKET_ID, work_units=units, ports=ports, operation=operation)
-        return stale_filed_revisions(revisions=sealed, catalogue=TransactionCatalogue(), register_reader=read)
+        return stale_filed_revisions(
+            revisions=sealed,
+            catalogue=TransactionCatalogue(),
+            register_reader=read,
+            invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
+        )
 
     assert run_pass() == ()
     first_pass_loads = history.loads

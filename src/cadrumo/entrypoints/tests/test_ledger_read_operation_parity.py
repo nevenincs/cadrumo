@@ -98,6 +98,7 @@ from ...core.period import Period
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
+from ...domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ...domain.transactions.date_partition import LedgerDatePartition
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.errors import StoredTransactionDriftError, TransactionIdPrefixError
@@ -639,6 +640,7 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
     )
     stale = read_stale_ledger_filings(
         register_reader=lambda revision: revision.activity_asset_consumption,
+        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
         bucket_id=_BUCKET,
         revisions=repositories.calculation.load(operation=operation).revisions,
         work_units=repositories.work_unit.load(),

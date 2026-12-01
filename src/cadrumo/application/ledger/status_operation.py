@@ -10,7 +10,7 @@ from pydantic import BaseModel, NonNegativeInt, field_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ..modelo.filed_register_reader import filed_register_reader
+from ..modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
 from ..modelo.verification_repository_ports import VerificationRepositoryBundleFactory
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
@@ -221,6 +221,12 @@ class LedgerStatusExecutor:
                     bucket_id=bucket_id,
                     work_units=work_units,
                     ports=repositories.ledger_membership_ports,
+                    operation=operation,
+                ),
+                invoice_reader=filed_invoice_reader(
+                    bucket_id=bucket_id,
+                    work_units=work_units,
+                    ports=repositories.ledger_membership_ports.invoice_catalogue_read_ports,
                     operation=operation,
                 ),
             )
