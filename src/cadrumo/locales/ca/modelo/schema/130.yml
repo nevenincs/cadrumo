@@ -41,13 +41,13 @@ modelo:
             heading: Pàgina 1 · Pagament fraccionat
         section:
           complementaria:
-            heading: Complementària (7)
+            heading: Complementària
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           identificacion:
-            heading: Declarant (1)
+            heading: Declarant
           ingreso:
-            heading: Ingrés (4)
+            heading: Ingrés
           liquidacion-3-i-actividades-econ-estim-directa:
             heading: I. Activitats econòmiques en estimació directa
           liquidacion-3-ii-actividades-agricolas-ga-829910:

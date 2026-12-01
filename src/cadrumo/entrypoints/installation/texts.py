@@ -1,4 +1,4 @@
-"""The wording of the installation area, in the language now on screen.
+"""The wording of the installation acts, in the language now in use.
 
 An act or a request member that has no wording yet is named by its own stable
 token, so a newly added act is offered at once and reads as what the runtime
@@ -11,8 +11,8 @@ from contextlib import AbstractContextManager, nullcontext
 
 from cadrumo_client.contracts.installation_requests import InstallationAct
 
-from ....core.config import override_settings
-from ....core.i18n.render import tr
+from ...core.config import override_settings
+from ...core.i18n.render import tr
 from .acts import InstallationFamily
 
 

@@ -271,57 +271,57 @@ modelo:
             heading: Règim general
         section:
           adjudicatario:
-            heading: Adjudicatari (4)
+            heading: Adjudicatari
           aeronave:
-            heading: Característiques i dades tècniques (7) · Aeronaus
+            heading: Característiques i dades tècniques · Aeronaus
           complementaria:
-            heading: Declaració complementària (9)
+            heading: Declaració complementària
           datos-presentacion:
             heading: Dades de presentació
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           embarcacion:
-            heading: Característiques i dades tècniques (7) · Embarcacions
+            heading: Característiques i dades tècniques · Embarcacions
           firma:
-            heading: Signatura (11)
+            heading: Signatura
           hecho:
-            heading: Fet imposable (6)
+            heading: Fet imposable
           identificacion:
-            heading: Identificació (1)
+            heading: Identificació
           ingreso:
-            heading: Ingrés (10)
+            heading: Ingrés
           legacy-aeronave:
-            heading: 6. Característiques i dades tècniques (7) · Aeronaus
+            heading: Característiques i dades tècniques · Aeronaus
           legacy-complementaria:
-            heading: 8. Declaració complementària (9)
+            heading: Declaració complementària
           legacy-devengo:
-            heading: 2. Meritació (2)
+            heading: Meritació
           legacy-embarcacion:
-            heading: 6. Característiques i dades tècniques (7) · Embarcacions
+            heading: Característiques i dades tècniques · Embarcacions
           legacy-firma:
-            heading: 9. Signatura (11)
+            heading: Signatura
           legacy-hecho:
-            heading: 5. Fet imposable (6)
+            heading: Fet imposable
           legacy-identificacion:
-            heading: 1. Identificació (1)
+            heading: Identificació
           legacy-ingreso:
-            heading: 10. Ingrés (10)
+            heading: Ingrés
           legacy-liquidacion:
-            heading: 7. Liquidació (8)
+            heading: Liquidació
           legacy-situacion:
-            heading: 4. Situació tributària (5)
+            heading: Situació tributària
           legacy-transmitente:
-            heading: 3. Transmitent (3)
+            heading: Transmitent
           legacy-vehiculo:
-            heading: 6. Característiques i dades tècniques (7) · Vehicles
+            heading: Característiques i dades tècniques · Vehicles
           liquidacion:
-            heading: Liquidació (8)
+            heading: Liquidació
           situacion:
-            heading: Situació tributària (5)
+            heading: Situació tributària
           transmitente:
-            heading: Transmitent (3)
+            heading: Transmitent
           vehiculo:
-            heading: Característiques i dades tècniques (7) · Vehicles
+            heading: Característiques i dades tècniques · Vehicles
       revision:
         2004-2015:
           construct:

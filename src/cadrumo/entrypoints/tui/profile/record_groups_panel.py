@@ -37,7 +37,7 @@ from ....core.i18n.render import tr
 from ..components.language import localized
 from ..components.theme import tokenised
 from ..components.widgets import ContentScroll
-from ..ledger.entries_common import direction_label
+from ..ledger.entries_common import direction_label, entry_amount_words, entry_date_words
 from .record_groups import RecordGroupBlock, RecordGroupDoor, RecordGroupsPort, RecordGroupStream, field_doors
 
 RECORD_GROUPS_TITLE_LOCALE_KEY: Final = "tui.profile.record_groups.title"
@@ -83,10 +83,9 @@ def ledger_row_text(row: ProfileRecordLedgerRowItem) -> str:
     """One linked ledger row as a line: its date, direction, amount and description, then its served concept words."""
     line = tr(
         _LEDGER_ROW_LOCALE_KEY,
-        date=row.booked_date.isoformat(),
+        date=entry_date_words(row.booked_date.isoformat()),
         direction=direction_label(row.direction),
-        amount=row.amount.decimal,
-        currency=row.currency,
+        amount=entry_amount_words(row.amount.decimal, row.currency),
         description=row.description,
     )
     return line if row.concept_words is None else f"{line}{_WORDS_SEPARATOR}{row.concept_words}"

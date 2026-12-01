@@ -34,24 +34,24 @@ modelo:
           ascendientes:
             heading: Ascendents amb discapacitat a càrrec
           complementaria:
-            heading: 5. Autoliquidació complementària
+            heading: Autoliquidació complementària
           contribuyente:
-            heading: 1. Contribuent no obligat a presentar declaració
+            heading: Contribuent no obligat a presentar declaració
           conyuge:
             heading: Cònjuge no separat amb discapacitat
           descendientes:
-            heading: 2. Regularització per percepció indeguda de l’abonament anticipat
+            heading: Regularització per percepció indeguda de l’abonament anticipat
               de les deduccions · Descendents amb discapacitat a càrrec
           ejercicio:
             heading: Exercici
           familia-numerosa:
             heading: Família nombrosa
           ingreso:
-            heading: 4. Ingrés
+            heading: Ingrés
           liquidacion:
-            heading: 3. Liquidació
+            heading: Liquidació
           representante:
-            heading: 6. Representant
+            heading: Representant
       revision:
         2017-y-siguientes:
           casilla:

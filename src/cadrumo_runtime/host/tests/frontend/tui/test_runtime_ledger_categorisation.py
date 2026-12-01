@@ -160,7 +160,7 @@ from cadrumo.domain.transactions.classification_rule import LedgerClassification
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.entrypoints.tui.account import AccountSessionExpiredError
 from cadrumo.entrypoints.tui.ledger.categorisation_doors import LedgerCategorisationDoorsV1
-from cadrumo.entrypoints.tui.ledger.tools import tool_action_ids
+from cadrumo.entrypoints.tui.ledger.tools import tool_palette_entries
 from cadrumo.entrypoints.tui.operations.outcome import (
     OperationOutcomeUnknownError,
     SessionExpiredOutcomeUnknownError,
@@ -764,8 +764,12 @@ def test_the_composer_builds_every_tool_on_one_pinned_session(monkeypatch: pytes
         "ledger.tool.categorisation.ratios",
         "ledger.tool.categorisation.diagnostics",
     )
-    # The counterparty tool performs the party-name way out, so the Ledger admits it.
-    assert tool_action_ids(tools) == (DECLARED_PARTY_NAME_DOOR_ACTION_ID,)
+    # The counterparty tool performs the party-name way out, so the Ledger admits it under the tool's
+    # name; the classifier diagnostics are listed in the palette by their own.
+    assert tool_palette_entries(tools) == (
+        (DECLARED_PARTY_NAME_DOOR_ACTION_ID, "tui.ledger.categorisation.tool.counterparties"),
+        ("ledger.tool.categorisation.diagnostics", "tui.ledger.categorisation.tool.diagnostics"),
+    )
     assert reads == [_SESSION_ID]
 
 

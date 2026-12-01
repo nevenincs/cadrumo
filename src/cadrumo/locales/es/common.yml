@@ -1798,6 +1798,29 @@ desktop:
     internal: Se ha producido un error interno. Abre los registros para ver los detalles.
   google:
     checking: Comprobando el acceso a Google…
+    failure:
+      blocked_by_network: Tu red ha bloqueado la conexión con Google. Revisa el proxy
+        o el cortafuegos y vuelve a iniciar sesión.
+      cancelled: No has terminado el inicio de sesión en Google en tu navegador, o
+        se ha cancelado. Vuelve a iniciar sesión y termina en tu navegador.
+      effect_unknown: Puede que Google haya guardado tu permiso. Revisa las aplicaciones
+        conectadas de tu cuenta de Google o vuelve a iniciar sesión.
+      host_unreachable: No se ha podido contactar con Google. Comprueba tu conexión
+        a internet y vuelve a iniciar sesión.
+      interrupted: Se ha interrumpido el inicio de sesión en Google. Vuelve a iniciar
+        sesión.
+      needs_sign_in: El inicio de sesión en Google no ha terminado. Vuelve a iniciar
+        sesión y permite todos los accesos que pide Cadrumo.
+      not_in_this_build: El inicio de sesión con Google no está disponible en esta
+        versión de Cadrumo.
+      offline: 'No se ha podido contactar con Google: no tienes conexión a internet.
+        Conéctate y vuelve a iniciar sesión.'
+      secure_connection_failed: Ha fallado la conexión segura con Google. Comprueba
+        la fecha y la hora de este equipo y vuelve a iniciar sesión.
+      server_error: Google ha respondido con un error. Vuelve a iniciar sesión dentro
+        de unos minutos.
+      unexpected: El inicio de sesión en Google no ha terminado. Vuelve a iniciar
+        sesión; los detalles están en los registros.
     not_in_this_build: El inicio de sesión con Google no está disponible ahora.
     open_drive: Abrir la carpeta del perfil en Google Drive
     palette_sign_in: Autenticarse con Google
@@ -3084,8 +3107,8 @@ desktop:
       copied_invoices: 'Facturas copiadas: {count}'
       copied_movements: 'Movimientos copiados: {count}'
       copy_failed: No se ha podido copiar. Vuelve a intentarlo.
-      copy_invoices: Copiar también las facturas (TSV)
-      copy_selection: Copiar como TSV
+      copy_invoices: Copiar también las facturas al portapapeles
+      copy_selection: Copiar al portapapeles
       count_unknown: No se ha podido leer el número de movimientos.
       counting: Contando…
       description: 'Un archivo con los movimientos del periodo, en las columnas y
@@ -3864,8 +3887,8 @@ desktop:
         classify_first_hint: Clasifica primero · Empresarial… fija una categoría
         clear: Quitar la selección
         common: Valores comunes
-        copied: 'Copiados como TSV: {count}'
-        copy: Copiar como TSV
+        copied: 'Copiados al portapapeles: {count}'
+        copy: Copiar al portapapeles
         cost: '{count} se guardarían uno a uno, unos {minutes} min. Si clasificas
           primero, se guardan juntos.'
         make_rule: Crear una regla
@@ -8705,16 +8728,13 @@ tui:
         reason: Motivo (opcional)
         remove_child: Quitar la última parte
         review: Revisar la división
-        stage: Dividir el apunte de %{parent} %{currency} en las %{count} partes de
-          arriba.
+        stage: Dividir el apunte de %{parent} en las %{count} partes de arriba.
         suggestion_heading: División sugerida
         title: Dividir apunte
         too_few: Una división necesita al menos dos partes.
         too_many: Una división tiene como máximo %{limit} partes.
-        total: Partes %{children} de %{parent} %{currency} · pendiente de asignar
-          %{remaining}
-        unbalanced: Las partes suman %{children}, no los %{parent} %{currency} del
-          apunte.
+        total: Partes %{children} de %{parent} · pendiente de asignar %{remaining}
+        unbalanced: Las partes suman %{children}, no los %{parent} del apunte.
       tool:
         allocate: Asignar uso profesional
         bulk: Clasificación masiva
@@ -8867,7 +8887,7 @@ tui:
         lifecycle: Estado
         marked: Fusionar
       confirm: Confirmar y guardar
-      entry_label: '{date} · {amount} {currency} · {description}'
+      entry_label: '{date} · {amount} · {description}'
       export:
         again: Iniciar otra exportación
         confirming: Revisa el destino de arriba y confirma para escribir el fichero.
@@ -8898,7 +8918,7 @@ tui:
         written_facts: '{rows} apuntes, {bytes} bytes, {format}'
       field:
         reason: Motivo (opcional)
-        year: Ejercicio (AAAA)
+        year: Ejercicio
       health:
         check_heading: Comprobación de {period}
         counts: 'Apuntes: {total} (activos {active}, archivados {archived}, apartados
@@ -9016,7 +9036,7 @@ tui:
       add_label: Añade un PDF o una imagen de una factura
       added: Se ha añadido {file}.
       adding: Guardando el documento de forma segura…
-      already_confirmed: La factura {number} ya estaba registrada (total {total} {currency});
+      already_confirmed: La factura {number} ya estaba registrada (total {total});
         no se ha añadido nada.
       column:
         file: Fichero
@@ -9025,13 +9045,13 @@ tui:
         type: Tipo
       confirm: Confirmar como factura
       confirm_failed: La factura no se ha registrado.
-      confirmed: 'Factura {number} registrada: total {total} {currency}.'
+      confirmed: 'Factura {number} registrada: total {total}.'
       confirming: Registrando la factura a partir del documento…
       detail: 'Tamaño: {size} bytes · añadido {captured}'
       draft:
         adjustments: 'Recargo: {recargo} · tipo de retención: {retention_rate} · retención:
           {retention} · suplidos: {suplidos}'
-        amounts: Base {base} · IVA {rate}% = {iva} · total {total} {currency}
+        amounts: Base {base} · IVA {rate}% = {iva} · total {total}
         breakdown: '{index}. tipo: {rate} · base: {base} · IVA: {iva} · tipo de recargo:
           {recargo_rate} · recargo: {recargo}'
         breakdown_empty: No hay desglose por tipo
@@ -9514,13 +9534,13 @@ tui:
       success: 'Factura {number} registrada: base {base}, IVA {iva}, total {total}
         {currency}.'
       summary:
-        amounts: Base imponible {base} {currency} · tipo de IVA {rate}
+        amounts: Base imponible {base} · tipo de IVA {rate}
         counterparty: 'Contraparte: {name} · NIF {nif} · {country}'
         identity: Factura {kind} {number} con fecha {date}
         lease: Arrendamiento de local de negocio · situación {situacion} · referencia
           catastral {referencia}
         operation: Clave del modelo 349 {code} · fecha de la operación {date}
-        recargo: Recargo de equivalencia {amount} {currency}
+        recargo: Recargo de equivalencia {amount}
         rectifies: Rectifica la factura {number}
         retention: 'Retención de IRPF: tipo {rate} · importe {amount}'
       title: Añadir una factura
@@ -9770,7 +9790,7 @@ tui:
       staged_heading: 'Se guardarán estos cambios:'
       stale: Este registro ha cambiado después de que lo abrieras. Vuelve atrás y
         ábrelo de nuevo antes de cambiarlo.
-      totals: '{base} + {iva} = {total} {currency}'
+      totals: '{base} + {iva} = {total}'
       transaction_detail: Detalle del apunte
       transaction_field:
         accrual_date: Fecha de devengo en Renta (AAAA-MM-DD, opcional)
@@ -10374,7 +10394,7 @@ tui:
       empty: Tu perfil aún no tiene registros relacionados.
       fact_stated: '[x] {words}'
       fact_unstated: '[ ] {words}'
-      ledger_row: '{date} · {direction} {amount} {currency} · {description}'
+      ledger_row: '{date} · {direction} {amount} · {description}'
       linked_rows: Movimientos del libro vinculados
       linked_rows_none: No hay ningún movimiento del libro vinculado.
       linked_rows_shown: Se muestran {shown} de {total}

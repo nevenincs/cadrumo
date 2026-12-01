@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import override
 from uuid import UUID
 
 import pytest
+from textual.app import App, ComposeResult
 
 from .....application.ledger.period_options import LedgerPeriodsQuery
 from .....application.ledger.track_operation import LedgerTrackRequest
@@ -13,15 +15,23 @@ from .....application.ledger.tracking_projection import LedgerParticipationProje
 from .....application.operations.public_period import PublicPeriod
 from .....core.config import override_settings
 from .....core.errors.hierarchy import InternalInvariantError
-from .....core.external_constants import OutputLanguage
+from .....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLanguage
 from .....core.filing_year import FilingYear
 from .....core.i18n.render import tr
 from .....core.period import Period
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.modelos.codes import ModeloCode
 from ...aeat_sync.screen_presentation import declaration_address
+from ...tests.settling import settle
 from ..entries_trace import track_lines
-from ..served_periods import ServedPeriodWords, chosen_period, period_choices, year_choices
+from ..served_periods import (
+    ServedPeriodPicker,
+    ServedPeriodWords,
+    ServedYearSelect,
+    chosen_period,
+    period_choices,
+    year_choices,
+)
 from .entries_door_fixtures import ENTRIES_PROFILE_ID, MemoryEntriesLedger, entry_id
 from .served_period_fixtures import ServedOptionsDoor, served_entry_options
 
@@ -157,3 +167,23 @@ def test_an_aeat_sync_declaration_is_addressed_by_its_period_in_words() -> None:
 
     assert annual in address
     assert "0A" not in address.split()
+
+
+class _PickerHost(App[None]):
+    @override
+    def compose(self) -> ComposeResult:
+        yield ServedPeriodPicker(ServedOptionsDoor(_PROFILE), refused=print, prefix="host", profile_id=_PROFILE)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", SUPPORTED_OUTPUT_LANGUAGES)
+async def test_a_year_offered_as_a_choice_is_labelled_without_a_format_code(language: str) -> None:
+    with override_settings(cadrumo_output_language=language):
+        app = _PickerHost()
+        async with app.run_test() as pilot:
+            await settle(pilot)
+            prompt = str(app.query_one("#host-year", ServedYearSelect).prompt)
+
+    assert prompt == tr("tui.ledger.entry_tools.field.year", locale=language)
+    assert "(" not in prompt
+    assert not any(code in prompt for code in ("YYYY", "AAAA", "ÉÉÉÉ"))

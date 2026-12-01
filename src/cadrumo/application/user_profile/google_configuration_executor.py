@@ -15,6 +15,7 @@ from cadrumo_client.contracts.projection_pages import PROJECTION_DOCUMENT_MAX_BY
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.hashing import canonical_json_bytes, content_hash_hex, sha256_hex
+from ...core.logging import get_logger
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
 from ..operations.interactions import OperationConsumedInteraction
@@ -43,6 +44,8 @@ from .google_configuration_operation_refusal import (
     GoogleConfigurationRefusalProjection,
     GoogleConfigurationRefusedError,
 )
+
+_LOGGER = get_logger(__name__)
 
 
 def _require_profile(
@@ -134,6 +137,13 @@ class _GoogleConfigurationEffectTracker:
     async def _admit(self, action: str, writes: bool) -> None:
         async with self._context.cancellation.irreversible_section():
             _require_profile(self._request, self._context)
+            _LOGGER.info(
+                "google provider boundary admitted operation=%s definition=%s action=%s writes=%s",
+                self._context.identity.operation_id,
+                self._context.identity.definition_id,
+                action,
+                writes,
+            )
             self._pending.append((action, writes))
             await self._context.events.effect(OperationEffect.UNKNOWN)
 
@@ -145,6 +155,13 @@ class _GoogleConfigurationEffectTracker:
             raise ValueError("Google acknowledgement has no matching admitted boundary")
         self._pending.pop()
         self._remote_changed += int(writes)
+        _LOGGER.info(
+            "google provider boundary completed operation=%s definition=%s action=%s writes=%s",
+            self._context.identity.operation_id,
+            self._context.identity.definition_id,
+            action,
+            writes,
+        )
         await self._context.events.effect(self.effect())
 
     def acknowledged(self, action: str, *, writes: bool = False) -> None:
@@ -216,6 +233,11 @@ class GoogleConfigurationExecutor:
     ) -> OperationExecutorResult:
         """Run a configuration leaf or publish the exact consent checkpoint."""
         payload = _require_profile(request, context)
+        _LOGGER.info(
+            "google configuration started operation=%s definition=%s",
+            context.identity.operation_id,
+            request.definition_id,
+        )
         await context.events.phase(request.definition_id)
         await context.events.effect(OperationEffect.NONE)
         if isinstance(payload, GoogleLoginRequest):
@@ -280,6 +302,7 @@ class GoogleConfigurationExecutor:
             proposal=proposal,
         )
         terminal_admission()
+        _LOGGER.info("google sign-in consent answered; opening the browser operation=%s", context.identity.operation_id)
         return await self._run(request, context, terminal_admission=terminal_admission)
 
     async def _run(
@@ -351,6 +374,16 @@ class GoogleConfigurationExecutor:
                 if type(error) is not GoogleConfigurationRefusedError:
                     raise
                 settled = tracker.settle_refusal(provider_write_not_applied=error.provider_write_not_applied)
+                _LOGGER.warning(
+                    "google configuration refused operation=%s definition=%s provider_code=%s message_key=%s "
+                    "failure_category=%s effect=%s",
+                    context.identity.operation_id,
+                    request.definition_id,
+                    error.projection.provider_code,
+                    error.projection.message_key,
+                    error.projection.failure_category,
+                    settled.value,
+                )
                 return await self._store_refusal(request, context, error.projection, settled)
             return await self._store_success(request, context, payload, projection, tracker)
         except BaseException:

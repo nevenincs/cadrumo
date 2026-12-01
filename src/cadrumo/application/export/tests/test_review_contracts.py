@@ -23,7 +23,6 @@ from ..review_snapshot import (
     ReviewSnapshot,
     ReviewSnapshotContent,
     ReviewSourceKind,
-    ReviewStatus,
     seal_review_snapshot,
 )
 
@@ -88,7 +87,6 @@ def _amount() -> ReviewAmount:
 def test_snapshot_roundtrip_and_tampered_amount_digest_refusal() -> None:
     content = ReviewSnapshotContent(
         selection=_selection(),
-        status=ReviewStatus.PROVISIONAL,
         amounts=(_amount(),),
         contributions=(
             ReviewContribution(
@@ -108,7 +106,7 @@ def test_snapshot_roundtrip_and_tampered_amount_digest_refusal() -> None:
 
 
 def test_v1_snapshot_preserves_original_wire_digest_without_new_optional_fields() -> None:
-    content = ReviewSnapshotContent(selection=_selection(), status=ReviewStatus.PROVISIONAL)
+    content = ReviewSnapshotContent(selection=_selection())
     wire = content.model_dump(mode="json")
     assert wire["schema_version"] == 1
     assert "saved_form" not in wire and "calculation_lifecycle" not in wire and "text_values" not in wire
@@ -121,25 +119,24 @@ def test_v1_snapshot_preserves_original_wire_digest_without_new_optional_fields(
 
 def test_ledger_selection_has_no_calculation_and_refuses_invented_amounts() -> None:
     selection = LedgerReviewSelection(profile_id=_PROFILE, ledger_snapshot_id="e" * 64)
-    snapshot = seal_review_snapshot(ReviewSnapshotContent(selection=selection, status=ReviewStatus.PROVISIONAL))
+    snapshot = seal_review_snapshot(ReviewSnapshotContent(selection=selection))
     assert "calculation_revision_id" not in snapshot.selection.model_dump()
     with pytest.raises(ValidationError, match="ledger-only"):
-        ReviewSnapshotContent(selection=selection, status=ReviewStatus.PROVISIONAL, amounts=(_amount(),))
+        ReviewSnapshotContent(selection=selection, amounts=(_amount(),))
 
 
 def test_amount_cannot_claim_missing_attribution() -> None:
     with pytest.raises(ValidationError, match="missing contribution"):
-        ReviewSnapshotContent(selection=_selection(), status=ReviewStatus.PROVISIONAL, amounts=(_amount(),))
+        ReviewSnapshotContent(selection=_selection(), amounts=(_amount(),))
 
 
-def test_missing_evidence_requires_reason_and_prevents_verified_status() -> None:
+def test_missing_evidence_requires_reason() -> None:
     with pytest.raises(ValidationError, match="reason"):
         EvidenceInventoryItem(evidence_id="attachment", source_revision="r1", disposition=EvidenceDisposition.MISSING)
     missing = EvidenceInventoryItem(
         evidence_id="attachment", source_revision="r1", disposition=EvidenceDisposition.MISSING, reason="not captured"
     )
-    with pytest.raises(ValidationError, match="verified"):
-        ReviewSnapshotContent(selection=_selection(), status=ReviewStatus.VERIFIED, evidence=(missing,))
+    assert ReviewSnapshotContent(selection=_selection(), evidence=(missing,)).evidence == (missing,)
 
 
 def test_publication_requires_ordered_verification_and_is_terminal_after_publish() -> None:

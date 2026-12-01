@@ -70,6 +70,9 @@ adapters:
         consent_declined: S'ha rebutjat el consentiment de Google, de manera que no
           s'ha iniciat la sessió ni s'ha desat res. Torna a executar `cadrumo-runtime
           config google login` i aprova la sol·licitud.
+        consent_not_returned: El navegador no ha tornat de Google a temps, de manera
+          que no s'ha iniciat ni desat cap sessió. Torna a iniciar la sessió a Google
+          i acaba-la al teu navegador.
         endpoint_unreachable: El punt de connexió OAuth de Google no és accessible.
         id_token_missing: Google no ha retornat un id_token; el consentiment OAuth
           no incloïa els àmbits openid+email.

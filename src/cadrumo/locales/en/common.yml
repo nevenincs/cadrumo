@@ -1729,6 +1729,26 @@ desktop:
     internal: An internal error occurred. Open Logs for details.
   google:
     checking: Checking the Google sign-in…
+    failure:
+      blocked_by_network: Your network blocked the connection to Google. Check its
+        proxy or firewall, then sign in again.
+      cancelled: The Google sign-in was not finished in your browser, or it was cancelled.
+        Sign in again and finish it in your browser.
+      effect_unknown: Google may still have recorded your permission. Check the connected
+        apps in your Google account, or sign in again.
+      host_unreachable: Google could not be reached. Check your internet connection
+        and sign in again.
+      interrupted: The Google sign-in was interrupted. Sign in again.
+      needs_sign_in: The Google sign-in did not finish. Sign in again and allow every
+        access Cadrumo asks for.
+      not_in_this_build: Google sign-in is not available in this version of Cadrumo.
+      offline: 'Google could not be reached: you are not connected to the internet.
+        Connect and sign in again.'
+      secure_connection_failed: The secure connection to Google failed. Check this
+        computer's date and time, then sign in again.
+      server_error: Google answered with an error. Sign in again in a few minutes.
+      unexpected: The Google sign-in did not finish. Sign in again; the logs have
+        the details.
     not_in_this_build: Google sign-in isn't available right now.
     open_drive: Open profile folder in Google Drive
     palette_sign_in: Authenticate with Google
@@ -3015,8 +3035,8 @@ desktop:
       copied_invoices: 'Invoices copied: {count}'
       copied_movements: 'Movements copied: {count}'
       copy_failed: Couldn't copy. Try again.
-      copy_invoices: Also copy invoices (TSV)
-      copy_selection: Copy as TSV
+      copy_invoices: Also copy the invoices to the clipboard
+      copy_selection: Copy to the clipboard
       count_unknown: The number of movements couldn't be read.
       counting: Counting…
       description: 'A file with the period''s movements, in the ledger''s columns
@@ -3785,8 +3805,8 @@ desktop:
         classify_first_hint: Classify first · Business… sets a category
         clear: Clear selection
         common: Common values
-        copied: 'Copied as TSV: {count}'
-        copy: Copy as TSV
+        copied: 'Copied to the clipboard: {count}'
+        copy: Copy to the clipboard
         cost: '{count} would be saved one at a time, about {minutes} min. Classifying
           first saves them together.'
         make_rule: Make a rule
@@ -8509,15 +8529,13 @@ tui:
         reason: Reason (optional)
         remove_child: Remove last child
         review: Review split
-        stage: Split the entry of %{parent} %{currency} into the %{count} children
-          above.
+        stage: Split the entry of %{parent} into the %{count} children above.
         suggestion_heading: Suggested split
         title: Split entry
         too_few: A split needs at least two children.
         too_many: A split has at most %{limit} children.
-        total: Children %{children} of %{parent} %{currency} · left to assign %{remaining}
-        unbalanced: The children add up to %{children}, not to the entry's %{parent}
-          %{currency}.
+        total: Children %{children} of %{parent} · left to assign %{remaining}
+        unbalanced: The children add up to %{children}, not to the entry's %{parent}.
       tool:
         allocate: Allocate business use
         bulk: Bulk classify
@@ -8670,7 +8688,7 @@ tui:
         lifecycle: State
         marked: Merge
       confirm: Confirm and save
-      entry_label: '{date} · {amount} {currency} · {description}'
+      entry_label: '{date} · {amount} · {description}'
       export:
         again: Start another export
         confirming: Check the destination above, then confirm to write the file.
@@ -8699,7 +8717,7 @@ tui:
         written_facts: '{rows} entries, {bytes} bytes, {format}'
       field:
         reason: Reason (optional)
-        year: Filing year (YYYY)
+        year: Filing year
       health:
         check_heading: Check for {period}
         counts: 'Entries: {total} (active {active}, archived {archived}, set aside
@@ -8813,8 +8831,8 @@ tui:
       add_label: Add a PDF or image of an invoice
       added: '{file} was added.'
       adding: Storing the document securely…
-      already_confirmed: Invoice {number} was already recorded (total {total} {currency});
-        nothing was added.
+      already_confirmed: Invoice {number} was already recorded (total {total}); nothing
+        was added.
       column:
         file: File
         invoice: Invoice
@@ -8822,13 +8840,13 @@ tui:
         type: Type
       confirm: Confirm as invoice
       confirm_failed: The invoice was not recorded.
-      confirmed: 'Invoice {number} recorded: total {total} {currency}.'
+      confirmed: 'Invoice {number} recorded: total {total}.'
       confirming: Recording the invoice from the document…
       detail: 'Size: {size} bytes · added {captured}'
       draft:
         adjustments: 'Surcharge: {recargo} · withholding rate: {retention_rate} ·
           withholding: {retention} · pass-through expenses: {suplidos}'
-        amounts: Base {base} · VAT {rate}% = {iva} · total {total} {currency}
+        amounts: Base {base} · VAT {rate}% = {iva} · total {total}
         breakdown: '{index}. rate: {rate} · base: {base} · IVA: {iva} · surcharge
           rate: {recargo_rate} · surcharge: {recargo}'
         breakdown_empty: No rate breakdown
@@ -9296,13 +9314,13 @@ tui:
       situacion_none: Choose a property situation (optional)
       success: 'Invoice {number} recorded: base {base}, VAT {iva}, total {total} {currency}.'
       summary:
-        amounts: Taxable base {base} {currency} · VAT rate {rate}
+        amounts: Taxable base {base} · VAT rate {rate}
         counterparty: 'Counterparty: {name} · NIF {nif} · {country}'
         identity: '{kind} invoice {number} dated {date}'
         lease: Business premises lease · property location {situacion} · cadastral
           reference {referencia}
         operation: Modelo 349 key {code} · operation date {date}
-        recargo: Equivalence surcharge {amount} {currency}
+        recargo: Equivalence surcharge {amount}
         rectifies: Corrects invoice {number}
         retention: 'IRPF withholding: rate {rate} · amount {amount}'
       title: Add an invoice
@@ -9550,7 +9568,7 @@ tui:
       staged_heading: 'These changes will be saved:'
       stale: This record changed after you opened it. Go back and open it again before
         changing it.
-      totals: '{base} + {iva} = {total} {currency}'
+      totals: '{base} + {iva} = {total}'
       transaction_detail: Entry detail
       transaction_field:
         accrual_date: Accrual date for Renta (YYYY-MM-DD, optional)
@@ -10146,7 +10164,7 @@ tui:
       empty: Your profile has no related records yet.
       fact_stated: '[x] {words}'
       fact_unstated: '[ ] {words}'
-      ledger_row: '{date} · {direction} {amount} {currency} · {description}'
+      ledger_row: '{date} · {direction} {amount} · {description}'
       linked_rows: Linked ledger entries
       linked_rows_none: No ledger entry is linked.
       linked_rows_shown: '{shown} of {total} shown'

@@ -1590,7 +1590,7 @@ modelo:
       form:
         authored:
           activities:
-            heading: 3. Statistical information · Activities
+            heading: Statistical information · Activities
           activity-code:
             heading: Code
           activity-description:
@@ -1608,15 +1608,15 @@ modelo:
           agriculture-compensation:
             heading: Compensation · agriculture, livestock and fishing
           common-settlement:
-            heading: 7. Annual settlement · common territory
+            heading: Annual settlement · common territory
           deduction-adjustment:
             heading: Adjustment of deductions
           deduction-group-1:
-            heading: 13. Deductible VAT · Group 1
+            heading: Deductible VAT · Group 1
           deduction-group-2:
-            heading: 13. Deductible VAT · Group 2
+            heading: Deductible VAT · Group 2
           deduction-group-3:
-            heading: 13. Deductible VAT · Group 3
+            heading: Deductible VAT · Group 3
           deduction-total:
             heading: Total deductions
           domestic-current:
@@ -1676,11 +1676,11 @@ modelo:
           prior-receipt:
             heading: Previous declaration receipt number
           specific-operations:
-            heading: 11. Specific transactions
+            heading: Specific transactions
           surname:
             heading: Surnames or legal name
           territorial-settlement:
-            heading: 8. Taxation across several administrations
+            heading: Taxation across several administrations
           year:
             heading: Tax year
         column:
@@ -1810,71 +1810,71 @@ modelo:
             heading: Total intra-group current transactions
         section:
           1-sujeto-pasivo:
-            heading: 1. Taxpayer
+            heading: Taxpayer
           10-volumen-de-operaciones:
-            heading: 10. Turnover
+            heading: Turnover
           12-prorratas:
-            heading: 12. Pro rata
+            heading: Pro rata
           2-devengo:
-            heading: 2. Accrual
+            heading: Accrual
           3-datos-estadisticos:
-            heading: 3. Statistical data
+            heading: Statistical data
           4-representante-personas-fisicas-comunid-bienes:
-            heading: 4. Representative · Individuals and joint ownerships
+            heading: Representative · Individuals and joint ownerships
           4-representante-personas-juridicas:
-            heading: 4. Representative · Legal entities
+            heading: Representative · Legal entities
           5-operaciones-reg-gral:
-            heading: 5. General regime transactions
+            heading: General regime transactions
           5-operaciones-reg-gral-base-imponible-y-c-0050f7:
-            heading: 5. General regime · Output · Travel agencies special regime
+            heading: General regime · Output · Travel agencies special regime
           5-operaciones-reg-gral-base-imponible-y-c-542bb5:
-            heading: 5. General regime · Output · Intra-EU acquisitions of services
+            heading: General regime · Output · Intra-EU acquisitions of services
           5-operaciones-reg-gral-base-imponible-y-c-5505bd:
-            heading: 5. General regime · Output · Cash-accounting special regime
+            heading: General regime · Output · Cash-accounting special regime
           5-operaciones-reg-gral-base-imponible-y-c-93d4a1:
-            heading: 5. General regime · Output · Second-hand goods special regime
+            heading: General regime · Output · Second-hand goods special regime
           5-operaciones-reg-gral-base-imponible-y-c-9faf8e:
-            heading: 5. General regime · Output · Intra-EU acquisitions of goods
+            heading: General regime · Output · Intra-EU acquisitions of goods
           5-operaciones-reg-gral-base-imponible-y-c-a46fd9:
-            heading: 5. General regime · Output · Intra-group transactions
+            heading: General regime · Output · Intra-group transactions
           5-operaciones-reg-gral-base-imponible-y-c-f2cdb2:
-            heading: 5. General regime · Output · Ordinary regime
+            heading: General regime · Output · Ordinary regime
           5-operaciones-reg-gral-base-imponible-y-c-fef341:
-            heading: 5. General regime · Output · Equivalence surcharge
+            heading: General regime · Output · Equivalence surcharge
           5-operaciones-reg-gral-base-imponible-y-cuota:
-            heading: 5. General regime · Taxable base and tax
+            heading: General regime · Taxable base and tax
           5-operaciones-reg-gral-iva-deducible:
-            heading: 5. General regime · Deductible VAT
+            heading: General regime · Deductible VAT
           5-operaciones-reg-gral-iva-deducible-adqu-315b09:
-            heading: 5. General regime · Deductible · Intra-EU acquisitions of services
+            heading: General regime · Deductible · Intra-EU acquisitions of services
           5-operaciones-reg-gral-iva-deducible-adqu-812147:
-            heading: 5. General regime · Deductible · Intra-EU acquisitions of capital
+            heading: General regime · Deductible · Intra-EU acquisitions of capital
               goods
           5-operaciones-reg-gral-iva-deducible-adqu-84c649:
-            heading: 5. General regime · Deductible · Intra-EU acquisitions of current
+            heading: General regime · Deductible · Intra-EU acquisitions of current
               goods
           5-operaciones-reg-gral-iva-deducible-impo-56be24:
-            heading: 5. General regime · Deductible · Imports of capital goods
+            heading: General regime · Deductible · Imports of capital goods
           5-operaciones-reg-gral-iva-deducible-impo-f31793:
-            heading: 5. General regime · Deductible · Imports of current goods
+            heading: General regime · Deductible · Imports of current goods
           5-operaciones-reg-gral-iva-deducible-oper-0e46cf:
-            heading: 5. General regime · Deductible · Intra-group current transactions
+            heading: General regime · Deductible · Intra-group current transactions
           5-operaciones-reg-gral-iva-deducible-oper-3192c1:
-            heading: 5. General regime · Deductible · Intra-group capital goods transactions
+            heading: General regime · Deductible · Intra-group capital goods transactions
           5-operaciones-reg-gral-iva-deducible-oper-5198bd:
-            heading: 5. General regime · Deductible · Domestic capital goods transactions
+            heading: General regime · Deductible · Domestic capital goods transactions
           5-operaciones-reg-gral-iva-deducible-oper-6cb02a:
-            heading: 5. General regime · Deductible · Domestic current goods and services
+            heading: General regime · Deductible · Domestic current goods and services
           6-operaciones-reg-simplificado:
-            heading: 6. Simplified regime transactions
+            heading: Simplified regime transactions
           6-operaciones-reg-simplificado-act-agrico-8df6bd:
-            heading: 6. Simplified regime · Farming and livestock activities
+            heading: Simplified regime · Farming and livestock activities
           6-operaciones-reg-simplificado-actividad-1:
-            heading: 6. Simplified regime · Activity 1
+            heading: Simplified regime · Activity 1
           6-operaciones-reg-simplificado-actividad-2:
-            heading: 6. Simplified regime · Activity 2
+            heading: Simplified regime · Activity 2
           9-resultado-de-las-liquidaciones:
-            heading: 9. Results of the returns
+            heading: Results of the returns
       revision:
         '2021':
           casilla:

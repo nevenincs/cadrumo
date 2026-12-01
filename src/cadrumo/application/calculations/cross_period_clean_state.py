@@ -59,6 +59,7 @@ from .cross_period_models import (
     CrossPeriodExpectedMemberSet,
     Modelo202InstalmentNotOwedProvenance,
     OperatorAttestedValue,
+    StatedFigureGround,
     period_strictly_before_activity_start,
 )
 from .cross_period_suppressed_evidence import (
@@ -633,7 +634,11 @@ def _operator_attested_disposition(
         filing_catalogue=filing_catalogue,
         work_catalogue=work_catalogue,
     ):
-        return CrossPeriodDependencyEvidence(requirement=requirement, operator_attested_absent_upstream=stated)
+        return CrossPeriodDependencyEvidence(
+            requirement=requirement,
+            operator_stated_upstream=stated,
+            operator_stated_ground=StatedFigureGround.SOURCE_ABSENT,
+        )
     conflicts = _attestation_conflicts(requirement, stated, observation_repository)
     if conflicts:
         return evidence.model_copy(update={"operator_attestation_conflict": conflicts})
@@ -904,7 +909,11 @@ def _set_aside_evidence(
 ) -> CrossPeriodDependencyEvidence:
     """A carry whose held return the current return's marks set aside: only the filer's statement settles it."""
     if stated:
-        return CrossPeriodDependencyEvidence(requirement=requirement, operator_attested_absent_upstream=stated)
+        return CrossPeriodDependencyEvidence(
+            requirement=requirement,
+            operator_stated_upstream=stated,
+            operator_stated_ground=StatedFigureGround.SET_ASIDE_BY_MARKED_BOXES,
+        )
     return CrossPeriodDependencyEvidence(
         requirement=requirement,
         blockers=(CrossPeriodCleanStateBlocker.HELD_SOURCE_SET_ASIDE,),
@@ -1047,7 +1056,7 @@ def evaluate_cross_period_clean_state(
     whether the source year is inside the support envelope or not, and only when
     every origin binding of the requirement is attested for that very source
     period. The requirement then yields a clean row of kind
-    ``operator_attested_absent_upstream``. Where a source exists the dependency
+    ``operator_stated_upstream``. Where a source exists the dependency
     follows it as before; a previous-filing source whose value differs from the
     recorded figure, or any held source of a relation, is a conflict that
     blocks. A plain override or a blank binding never satisfies it.

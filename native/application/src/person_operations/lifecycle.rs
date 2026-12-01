@@ -1,11 +1,10 @@
 use super::failure::{Failure, Outcome};
 use super::protocol::{
-    CANCELLATION_REFUSALS, Contract, ERROR_DETAIL_SCHEMA_FINGERPRINT, ERROR_DETAIL_SCHEMA_ID,
-    ERROR_DETAIL_SCHEMA_VERSION, Observed, PROJECTION_DOCUMENT_MAX_BYTES, PROJECTION_PAGE_BYTES,
-    PROJECTION_PAGE_MAX_ENCODED, Projection, Review, SECRET_IDENTITY_KEYS, SECRET_REQUIREMENT_KEYS,
-    SUBJECT_REF_MAX_CHARS, closed, content_hash, contract, count, definition_id, dotted, envelope,
-    flag, hex64, members, nullable_utc, observed, one_of, refusal_code, request_hex64,
-    schema_identity, succeeded, text, version_one,
+    CANCELLATION_REFUSALS, Contract, ERROR_DETAIL_SCHEMA, Observed, PROJECTION_DOCUMENT_MAX_BYTES,
+    PROJECTION_PAGE_BYTES, PROJECTION_PAGE_MAX_ENCODED, Projection, Review, SECRET_IDENTITY_KEYS,
+    SECRET_REQUIREMENT_KEYS, SUBJECT_REF_MAX_CHARS, closed, content_hash, contract, count,
+    definition_id, dotted, envelope, flag, hex64, members, nullable_utc, observed, one_of,
+    refusal_code, request_hex64, schema_identity, succeeded, text, version_one,
 };
 use super::sensitive::sent_then_wiped;
 use super::transport::{Held, remaining};
@@ -373,12 +372,13 @@ pub(super) fn cancel(
     })))
 }
 
+/// The schema identity a stopped operation's recorded detail is read under.
 pub(super) fn error_detail_schema() -> Value {
-    json!({
-        "schema_id": ERROR_DETAIL_SCHEMA_ID,
-        "schema_version": ERROR_DETAIL_SCHEMA_VERSION,
-        "schema_fingerprint": ERROR_DETAIL_SCHEMA_FINGERPRINT,
-    })
+    static SCHEMA: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(ERROR_DETAIL_SCHEMA)
+            .expect("the generated error-detail schema identity is JSON")
+    });
+    SCHEMA.clone()
 }
 
 pub(super) fn result_request(projection: &Projection, schema: &Value) -> Value {

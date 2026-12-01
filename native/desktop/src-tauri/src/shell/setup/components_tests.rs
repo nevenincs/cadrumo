@@ -52,6 +52,7 @@ fn unread() -> Google {
         drive_folder_id: None,
         stage: wire::GoogleStage::Idle,
         failure: None,
+        effect_unknown: false,
     }
 }
 

@@ -34,24 +34,24 @@ modelo:
           ascendientes:
             heading: Eltartott fogyatékossággal élő felmenők
           complementaria:
-            heading: 5. Kiegészítő bevallás
+            heading: Kiegészítő bevallás
           contribuyente:
-            heading: 1. Bevallásra nem kötelezett adózó
+            heading: Bevallásra nem kötelezett adózó
           conyuge:
             heading: Nem különélő, fogyatékossággal élő házastárs
           descendientes:
-            heading: 2. Jogtalanul felvett adókedvezmény-előlegek rendezése · Eltartott
+            heading: Jogtalanul felvett adókedvezmény-előlegek rendezése · Eltartott
               fogyatékossággal élő leszármazók
           ejercicio:
             heading: Adóév
           familia-numerosa:
             heading: Nagycsalád
           ingreso:
-            heading: 4. Befizetés
+            heading: Befizetés
           liquidacion:
-            heading: 3. Adószámítás
+            heading: Adószámítás
           representante:
-            heading: 6. Képviselő
+            heading: Képviselő
       revision:
         2017-y-siguientes:
           casilla:

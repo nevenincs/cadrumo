@@ -18,11 +18,11 @@ modelo:
           actividades:
             heading: Activities
           anexos:
-            heading: 7. Attachments
+            heading: Attachments
           apartado:
             heading: Post office box in Spain
           banco:
-            heading: 6. Bank details
+            heading: Bank details
           bienes:
             heading: Nature of goods and services acquired
           codigo:
@@ -30,7 +30,7 @@ modelo:
           descripcion:
             heading: Description
           devolucion:
-            heading: 4. Requested refund
+            heading: Requested refund
           domicilio:
             heading: Address in Spain
           establecimiento:
@@ -74,17 +74,17 @@ modelo:
           pagina2:
             heading: Representative, refund and attachments
           prorrata:
-            heading: 5. Previous-year deductible proportion adjustment
+            heading: Previous-year deductible proportion adjustment
           proveedor:
             heading: Supplier of goods or services
           registro:
             heading: Registration number
           representante:
-            heading: 3. Representative
+            heading: Representative
           solicitante:
-            heading: 2. Applicant
+            heading: Applicant
           solicitud:
-            heading: 1. Country, year and application reason
+            heading: Country, year and application reason
       revision:
         2010-y-siguientes:
           casilla:

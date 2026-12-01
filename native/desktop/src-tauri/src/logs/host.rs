@@ -354,6 +354,17 @@ pub(super) fn entry(event: &Event) -> Entry {
         {
             message.push_str(&format!(": {} -> {}", token(cause), token(outcome)));
         }
+        if let cadrumo_application::diagnostics::service::ServiceFact::OperationDetailUnread {
+            cause,
+            answer,
+            ..
+        } = fact
+        {
+            message.push_str(&format!(": {}", token(cause)));
+            if let Some(answer) = answer {
+                message.push_str(&format!(", runtime answered {}", token(answer)));
+            }
+        }
     }
     if let Some(fact) = event.lifecycle {
         let encoded = serde_json::to_value(fact).expect("closed lifecycle fact serializes");

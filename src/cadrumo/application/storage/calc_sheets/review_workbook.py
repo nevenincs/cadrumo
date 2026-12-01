@@ -38,7 +38,7 @@ from ...modelo.calculation_summary_presentation import exported_at_words
 from ...modelo.edit_value_grammar import ratio_unit
 from ...modelo.value_presentation import ValuePresentationKind, format_casilla_value, value_presentation_kind
 from .form_workbook import add_saved_review_form
-from .number_formats import DATE_FORMAT, numeric_format
+from .number_formats import date_format, numeric_format
 from .records import (
     SheetAutoFilter,
     SheetCellAddress,
@@ -132,8 +132,9 @@ def _serial_date(value: str | None) -> Decimal | None:
 class _ReviewLayout:
     """Collect typed presentation facets, with no source reads or calculations."""
 
-    def __init__(self, label: ReviewLabelResolver) -> None:
+    def __init__(self, label: ReviewLabelResolver, language: OutputLanguage) -> None:
         self.label = label
+        self.date_pattern = date_format(language)
         self.cells: list[SheetValueCell] = []
         self.styles: list[SheetStyledRange] = []
         self.widths: list[SheetColumnWidth] = []
@@ -152,8 +153,7 @@ class _ReviewLayout:
         if row > _MAX_ROWS or len(self.cells) + len(values) > _MAX_CELLS:
             raise ValueError("review exceeds workbook output limits; select a smaller snapshot")
         for column, value in enumerate(values, 1):
-            if value is None and tab is not TabName.ENTRADAS:
-                value = self.label("not_captured")
+            # A value the calculation did not keep is a blank cell, as in every export.
             if isinstance(value, str) and len(value) > _MAX_CELL_TEXT:
                 raise ValueError("review text exceeds workbook cell limit")
             if isinstance(value, Decimal) and not value.is_finite():
@@ -246,7 +246,9 @@ class _ReviewLayout:
     def date(self, tab: TabName, row: int, column: int, value: Decimal | None) -> None:
         if value is not None:
             self.formats.append(
-                SheetNumberFormat(address=SheetCellAddress.at(tab, row, column), data_type="date", pattern=DATE_FORMAT)
+                SheetNumberFormat(
+                    address=SheetCellAddress.at(tab, row, column), data_type="date", pattern=self.date_pattern
+                )
             )
 
 
@@ -385,7 +387,7 @@ def build_review_workbook(
         > _MAX_ROWS - _HEADER_ROW
     ):
         raise ValueError("review exceeds workbook output limits; select a smaller snapshot")
-    layout = _ReviewLayout(label)
+    layout = _ReviewLayout(label, language)
     names = _Names(snapshot, layout, invoice_names or {}, language)
     selection = snapshot.selection
     _render_overview(snapshot, exported_at, layout, names, language)
@@ -430,7 +432,6 @@ def _render_overview(
     label = layout.label
     selection = snapshot.selection
     overview: list[tuple[SheetCellValue, ...]] = [
-        (label("review_quality"), label("status_" + snapshot.status.value)),
         (label("exported_at"), exported_at_words(exported_at, language)),
         (label("evidence_scope"), label("index_only_notice")),
         (label("missing_data"), label("not_captured_notice")),
@@ -445,7 +446,6 @@ def _render_overview(
         for key, count in (
             ("result_count", len(snapshot.amounts) + len(snapshot.text_values)),
             ("ledger_row_count", len(snapshot.ledger_rows)),
-            ("contribution_count", len(snapshot.contributions)),
             ("evidence_count", len(snapshot.evidence)),
             ("finding_count", len(snapshot.findings)),
         )
@@ -485,7 +485,11 @@ def _calculation_notes_by_casilla(snapshot: ReviewSnapshot, label: ReviewLabelRe
 
 
 def _source_kinds(snapshot: ReviewSnapshot, layout: _ReviewLayout, contribution_ids: Sequence[str]) -> str:
-    kinds = {item.contribution_id: item.kind for item in snapshot.contributions}
+    kinds = {
+        item.contribution_id: item.kind
+        for item in snapshot.contributions
+        if item.kind is not ReviewSourceKind.UNAVAILABLE
+    }
     words = dict.fromkeys(layout.label("source_kind_" + kinds[key].value) for key in contribution_ids if key in kinds)
     return "\n".join(words)
 
@@ -661,7 +665,9 @@ def _render_support_tables(snapshot: ReviewSnapshot, layout: _ReviewLayout, name
                 else label("not_ledger_source"),
                 Decimal(len(item.evidence_ids)),
             )
+            # A figure whose source the calculation did not keep has nothing to show here.
             for item in snapshot.contributions
+            if item.kind is not ReviewSourceKind.UNAVAILABLE
         ],
     )
     movements = _evidence_movements(snapshot, names)

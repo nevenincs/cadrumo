@@ -5,8 +5,8 @@ use super::profile_language::{
     set_profile_language, view_request,
 };
 use super::protocol::{
-    ERROR_DETAIL_SCHEMA_FINGERPRINT, PROJECTION_DOCUMENT_MAX_BYTES, PROJECTION_PAGE_BYTES,
-    SUBJECT_REF_MAX_CHARS, content_hash, contract, members, text, uuid_key,
+    PROJECTION_DOCUMENT_MAX_BYTES, PROJECTION_PAGE_BYTES, SUBJECT_REF_MAX_CHARS, content_hash,
+    contract, members, text, uuid_key,
 };
 use super::relay::{MAX_WATCHED, OperationRelay};
 use super::sensitive::{sent_then_wiped, wipe};
@@ -812,6 +812,7 @@ fn a_submission_answers_the_runtime_refusal_and_an_unacknowledged_start() {
         Err(RelayFailure::Refused {
             code,
             holder_operation_id,
+            ..
         }) => {
             assert_eq!(code, "subject_busy");
             assert_eq!(holder_operation_id.as_deref(), Some(HOLDER));
@@ -1480,6 +1481,39 @@ fn stopped(condition: &str, refusal: Option<&str>) -> Value {
     )
 }
 
+/// The error-detail schema identity the product registers, as the runtime
+/// compares a detail read against it: produced by the product's own model in
+/// the repository Python, never restated here.
+fn registered_error_detail_schema() -> Value {
+    let python = std::env::var_os("CADRUMO_TEST_PYTHON").expect("CADRUMO_TEST_PYTHON is required");
+    let output = std::process::Command::new(python)
+        .args([
+            "-B",
+            "-c",
+            "from cadrumo.application.operations.error_detail import operation_error_detail_schema; \
+             print(operation_error_detail_schema().model_dump_json())",
+        ])
+        .output()
+        .expect("the repository Python runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).expect("the registered schema identity is JSON")
+}
+
+/// What the runtime answers a detail read: the recorded detail when the read
+/// names the registered schema, and a schema mismatch otherwise.
+fn detail_read_answer(registered: &Value, detail: &Value) -> Vec<Step> {
+    if error_detail_schema() == *registered {
+        pages(&operation(), canonical_json(detail).as_bytes())
+    } else {
+        let mismatch = json!({"outcome": "refused", "code": "result_schema_mismatch"});
+        pages(&operation(), canonical_json(&mismatch).as_bytes())
+    }
+}
+
 fn error_detail_envelope(projection: Value) -> Value {
     json!({
         "outcome": "success",
@@ -1518,12 +1552,105 @@ fn a_stop_its_definition_declares_no_document_for_is_read_as_its_recorded_detail
         assert_eq!(answered["document"], detail);
         assert_eq!(
             fake.sent()[1]["result"]["result_schema"],
-            json!({
-                "schema_id": "operation.error_detail",
-                "schema_version": 1,
-                "schema_fingerprint": ERROR_DETAIL_SCHEMA_FINGERPRINT,
-            })
+            registered_error_detail_schema()
         );
+    }
+}
+
+#[test]
+fn a_refused_calculation_reads_its_detail_under_the_schema_the_product_registers() {
+    // The settled refusal of a modelo calculation whose period ledger holds an
+    // unclassified movement: the runtime releases its recorded detail only to
+    // a read under the registered schema, and refuses any other as a schema
+    // mismatch, which left the window without the reason.
+    let registered = registered_error_detail_schema();
+    let detail = json!({
+        "outcome": "success",
+        "result_projection_version": 1,
+        "result_schema": registered,
+        "definition_contract_digest": view()["definition_contract_digest"],
+        "projection": {
+            "detail_version": 1,
+            "kind": "registered_error",
+            "error_code": "REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED",
+            "message_key": "application.modelo.errors.ledger_preflight_blocked_movement",
+            "context": [],
+            "context_entries_omitted": 0,
+            "precondition_verdict_json": null,
+            "refusal_words": "Clasifica el movimiento del 3 de marzo antes de calcular.",
+            "refusal_words_language": "es",
+        },
+    });
+    let mut steps = vec![reply(observed(stopped(
+        "refused",
+        Some("REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED"),
+    )))];
+    steps.extend(detail_read_answer(&registered, &detail));
+    let fake = Fake::new(steps);
+    let answered = handle(
+        &fake,
+        &mut OperationRelay::new(),
+        "operation_result",
+        json!({"operation_id": operation()}),
+    )
+    .unwrap();
+    assert_eq!(
+        answered["document"]["projection"]["refusal_words"],
+        "Clasifica el movimiento del 3 de marzo antes de calcular."
+    );
+    assert_eq!(fake.sent()[1]["result"]["result_schema"], registered);
+}
+
+#[test]
+fn an_unread_detail_names_the_runtime_answer_beside_no_result() {
+    for code in [
+        "result_schema_mismatch",
+        "result_projection_unavailable",
+        "definition_contract_mismatch",
+    ] {
+        let refused = json!({"outcome": "refused", "code": code});
+        let mut steps = vec![reply(observed(stopped(
+            "refused",
+            Some("REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED"),
+        )))];
+        steps.extend(pages(&operation(), canonical_json(&refused).as_bytes()));
+        let fake = Fake::new(steps);
+        match handle(
+            &fake,
+            &mut OperationRelay::new(),
+            "operation_result",
+            json!({"operation_id": operation()}),
+        ) {
+            Err(RelayFailure::Refused {
+                code: relayed,
+                answer,
+                ..
+            }) => {
+                assert_eq!(relayed, "no_result", "{code}");
+                assert_eq!(answer.as_deref(), Some(code));
+            }
+            other => panic!("{code}: {other:?}"),
+        }
+        // Final at once: one observe and one read.
+        assert_eq!(fake.sent().len(), 2, "{code}");
+    }
+
+    // An answer outside the runtime's closed result-read codes is not passed on.
+    let refused = json!({"outcome": "refused", "code": "Something else"});
+    let mut steps = vec![reply(observed(stopped("refused", Some("REFUSED_X_Y"))))];
+    steps.extend(pages(&operation(), canonical_json(&refused).as_bytes()));
+    let fake = Fake::new(steps);
+    match handle(
+        &fake,
+        &mut OperationRelay::new(),
+        "operation_result",
+        json!({"operation_id": operation()}),
+    ) {
+        Err(RelayFailure::Refused { code, answer, .. }) => {
+            assert_eq!(code, "no_result");
+            assert_eq!(answer, None);
+        }
+        other => panic!("{other:?}"),
     }
 }
 

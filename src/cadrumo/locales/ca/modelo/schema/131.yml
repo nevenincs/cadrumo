@@ -241,11 +241,11 @@ modelo:
           periodo: Període
         section:
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           identificacion:
-            heading: Declarant (1)
+            heading: Declarant
           ingreso:
-            heading: Ingrés (4)
+            heading: Ingrés
       revision:
         2019-2023:
           casilla:

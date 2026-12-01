@@ -21,12 +21,12 @@ from textual.widgets import Button, Checkbox, DataTable, Select, Static
 from cadrumo.application.user_profile.login_interaction import ProfileLoginChoice
 from cadrumo.core.credentials import assess_profile_password
 from cadrumo.core.i18n.render import output_language, tr
+from cadrumo.entrypoints.installation.door import InstallationClientOpener
 from cadrumo.entrypoints.tui.components.dialogs import ConfirmScreen
 from cadrumo.entrypoints.tui.components.status import PinnedStatusBar
 from cadrumo.entrypoints.tui.installation.act_screen import InstallationActScreen
 from cadrumo.entrypoints.tui.installation.area_factory import InstallationAreaFactory
 from cadrumo.entrypoints.tui.installation.destination import InstallationScreen
-from cadrumo.entrypoints.tui.installation.door import InstallationClientOpener
 from cadrumo.entrypoints.tui.secret.registration import RegistrationAttempt, RegistrationScreen
 from cadrumo.entrypoints.tui.tests.settling import settle, settle_until
 from cadrumo_client.contracts.installation_requests import InstallationAct

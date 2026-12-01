@@ -69,6 +69,9 @@ adapters:
         consent_declined: The Google consent was declined, so nothing was signed in
           or saved. Run `cadrumo-runtime config google login` again and approve the
           request.
+        consent_not_returned: The browser did not come back from Google in time, so
+          nothing was signed in or saved. Start the Google sign-in again and finish
+          it in your browser.
         endpoint_unreachable: The Google OAuth endpoint is unreachable.
         id_token_missing: Google did not return an id_token; the OAuth consent did
           not include the openid+email scopes.

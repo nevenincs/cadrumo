@@ -14,6 +14,8 @@ from ...modelo.calculation_summary_presentation import (
     COLUMN_FACT_VALUE_LOCALE_KEY,
     COLUMN_ORIGIN_LOCALE_KEY,
     COLUMN_SECTION_LOCALE_KEY,
+    FACT_REVISION_STATE_LOCALE_KEY,
+    REVISION_STATE_LOCALE_KEYS,
 )
 from ...modelo.credit_resolution import CREDIT_RESOLUTION_APPLIED_REASON
 
@@ -32,7 +34,9 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "not_captured_notice": tr("application.storage.calc_sheets.review.labels.not_captured_notice"),
     "no_captured_rows": tr("application.storage.calc_sheets.review.labels.no_captured_rows"),
     "not_ledger_source": tr("application.storage.calc_sheets.review.labels.not_ledger_source"),
-    "calculation_state": tr("application.storage.calc_sheets.review.labels.calculation_state"),
+    # The saved calculation's state is the calculation report's fact, so every export says it one way.
+    "calculation_state": tr(FACT_REVISION_STATE_LOCALE_KEY),
+    **{"calculation_state_" + state.value: tr(key) for state, key in REVISION_STATE_LOCALE_KEYS.items()},
     "current_calculation": tr("application.storage.calc_sheets.review.labels.current_calculation"),
     "current_filing": tr("application.storage.calc_sheets.review.labels.current_filing"),
     "filing_status": tr("application.storage.calc_sheets.review.labels.filing_status"),
@@ -41,23 +45,10 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "aeat_confirmation": tr("application.storage.calc_sheets.review.labels.aeat_confirmation"),
     "yes": tr("application.storage.calc_sheets.review.labels.yes"),
     "no": tr("application.storage.calc_sheets.review.labels.no"),
-    "calculation_state_borrador": tr("application.storage.calc_sheets.review.labels.calculation_state_borrador"),
-    "calculation_state_verificado_completo": tr(
-        "application.storage.calc_sheets.review.labels.calculation_state_verificado_completo"
-    ),
-    "calculation_state_presentado": tr("application.storage.calc_sheets.review.labels.calculation_state_presentado"),
-    "calculation_state_presentado_supersedido": tr(
-        "application.storage.calc_sheets.review.labels.calculation_state_presentado_supersedido"
-    ),
-    "calculation_state_descartado": tr("application.storage.calc_sheets.review.labels.calculation_state_descartado"),
     "aeat_confirmation_pendiente": tr("application.storage.calc_sheets.review.labels.aeat_confirmation_pendiente"),
     "aeat_confirmation_confirmada": tr("application.storage.calc_sheets.review.labels.aeat_confirmation_confirmada"),
     "aeat_confirmation_discrepante": tr("application.storage.calc_sheets.review.labels.aeat_confirmation_discrepante"),
     "aeat_confirmation_descartada": tr("application.storage.calc_sheets.review.labels.aeat_confirmation_descartada"),
-    "review_quality": tr("application.storage.calc_sheets.review.labels.review_quality"),
-    "status_provisional": tr("application.storage.calc_sheets.review.labels.status_provisional"),
-    "status_verified": tr("application.storage.calc_sheets.review.labels.status_verified"),
-    "status_incomplete": tr("application.storage.calc_sheets.review.labels.status_incomplete"),
     "exported_at": tr("application.storage.calc_sheets.review.labels.exported_at"),
     "evidence_scope": tr("application.storage.calc_sheets.review.labels.evidence_scope"),
     "missing_data": tr("application.storage.calc_sheets.review.labels.missing_data"),
@@ -79,7 +70,6 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "unnumbered": tr("application.modelo.finding_fact.box_unnumbered"),
     "result_count": tr("application.storage.calc_sheets.review.labels.result_count"),
     "ledger_row_count": tr("application.storage.calc_sheets.review.labels.ledger_row_count"),
-    "contribution_count": tr("application.storage.calc_sheets.review.labels.contribution_count"),
     "evidence_count": tr("application.storage.calc_sheets.review.labels.evidence_count"),
     "finding_count": tr("application.storage.calc_sheets.review.labels.finding_count"),
     "casilla": tr("application.storage.calc_sheets.review.labels.casilla"),
@@ -107,7 +97,6 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "source_kind_invoice": tr("application.storage.calc_sheets.review.labels.source_kind_invoice"),
     "source_kind_manual_input": tr("application.storage.calc_sheets.review.labels.source_kind_manual_input"),
     "source_kind_adjustment": tr("application.storage.calc_sheets.review.labels.source_kind_adjustment"),
-    "source_kind_unavailable": tr("application.storage.calc_sheets.review.labels.source_kind_unavailable"),
     "media_type": tr("application.storage.calc_sheets.review.labels.media_type"),
     "calculation_note": tr("application.storage.calc_sheets.review.labels.calculation_note"),
     "availability": tr("application.storage.calc_sheets.review.labels.availability"),

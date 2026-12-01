@@ -20,11 +20,13 @@ import pikepdf
 import pypdfium2
 import pytest
 
+from .....application.modelo.calculation_report import report_catalogue_text
 from .....application.modelo.calculation_report_document import serialize_calculation_report_csv
 from .....application.modelo.calculation_summary_pdf_ports import (
     CSV_ATTACHMENT_NAME,
     REPORT_ATTACHMENT_NAME,
 )
+from .....application.modelo.value_presentation import VALUE_ABSENT_LOCALE_KEY
 from .....core.external_constants import OutputLanguage
 from .....tests.audited_process import run_audited_process
 from ..summary_layout import INK, MUTED_INK, PANEL, RUST_INK, SUCCESS_INK, SUCCESS_WASH, WARNING_INK
@@ -40,12 +42,12 @@ from .summary_report_support import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 #: What each language must show for the measured figure, the result, the proven
-#: zero and the two value states that are not figures.
+#: zero, a not-applicable box and a yes/no figure; a box without a figure is blank.
 _EXPECTED_PAGE_TEXT: Final[dict[OutputLanguage, tuple[str, ...]]] = {
-    OutputLanguage.ES: ("1.234.567,89 €", "\u22122.750,40 €", "0,00 €", "sin dato", "n/a · no aplicable", "Sí"),
-    OutputLanguage.EN: ("1,234,567.89 €", "\u22122,750.40 €", "0.00 €", "no data", "n/a · not applicable", "Yes"),
-    OutputLanguage.CA: ("1.234.567,89 €", "\u22122.750,40 €", "0,00 €", "sense dada", "n/a · no aplicable", "Sí"),
-    OutputLanguage.HU: ("1 234 567,89 €", "\u22122 750,40 €", "0,00 €", "nincs adat", "n/a · nem alkalmazandó", "Igen"),
+    OutputLanguage.ES: ("1.234.567,89 €", "\u22122.750,40 €", "0,00 €", "n/a · no aplicable", "Sí"),
+    OutputLanguage.EN: ("1,234,567.89 €", "\u22122,750.40 €", "0.00 €", "n/a · not applicable", "Yes"),
+    OutputLanguage.CA: ("1.234.567,89 €", "\u22122.750,40 €", "0,00 €", "n/a · no aplicable", "Sí"),
+    OutputLanguage.HU: ("1 234 567,89 €", "\u22122 750,40 €", "0,00 €", "n/a · nem alkalmazandó", "Igen"),
 }
 _WCAG_AA_TEXT: Final[float] = 4.5
 _WHITE: Final[tuple[float, float, float]] = (1.0, 1.0, 1.0)
@@ -71,6 +73,8 @@ def test_every_value_and_state_reads_off_the_page_in_the_report_language(languag
 
     for expected in _EXPECTED_PAGE_TEXT[language]:
         assert expected in text, f"{expected!r} is not on the {language.value} page"
+    # A box the calculation holds no figure for is left blank, as every export leaves a missing cell.
+    assert report_catalogue_text(VALUE_ABSENT_LOCALE_KEY, language) not in text
     assert TAXPAYER_TAX_ID in text
     assert TAXPAYER_NAME in text
 

@@ -18,11 +18,11 @@ modelo:
           actividades:
             heading: Actividades
           anexos:
-            heading: 7. Anexos
+            heading: Anexos
           apartado:
             heading: Apartado de correos en España
           banco:
-            heading: 6. Datos bancarios
+            heading: Datos bancarios
           bienes:
             heading: Naturaleza de los bienes y servicios adquiridos
           codigo:
@@ -30,7 +30,7 @@ modelo:
           descripcion:
             heading: Descripción
           devolucion:
-            heading: 4. Devolución solicitada
+            heading: Devolución solicitada
           domicilio:
             heading: Domicilio en España
           establecimiento:
@@ -74,17 +74,17 @@ modelo:
           pagina2:
             heading: Representante, devolución y anexos
           prorrata:
-            heading: 5. Modificación de la prorrata del año anterior
+            heading: Modificación de la prorrata del año anterior
           proveedor:
             heading: Proveedor de bienes o prestador de servicios
           registro:
             heading: Número de registro
           representante:
-            heading: 3. Representante
+            heading: Representante
           solicitante:
-            heading: 2. Solicitante
+            heading: Solicitante
           solicitud:
-            heading: 1. País, ejercicio y causa de presentación
+            heading: País, ejercicio y causa de presentación
       revision:
         2010-y-siguientes:
           casilla:

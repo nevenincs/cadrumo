@@ -371,7 +371,7 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.entrypoints.tui.installation.acts.ActInputError",
+        "cadrumo.entrypoints.installation.acts.ActInputError",
         ErrorCode(
             code="REFUSED_TUI_INSTALLATION_ACT_INPUT",
             category=ErrorCategory.REFUSED,

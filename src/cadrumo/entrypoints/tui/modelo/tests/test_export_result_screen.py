@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
@@ -21,6 +22,7 @@ from .....adapters.outbound.calculation_summary_pdf.summary_container import wri
 from .....adapters.persistence.profile.profile_signing_key import (
     build_profile_signing_keypair_capability,
 )
+from .....application.export.calculation_review_xlsx_operation import CalculationReviewXlsxResult
 from .....application.modelo.calculation_report_export import ModeloCalculationReportResult
 from .....application.modelo.export_contracts import ModeloExportAccountReference, ModeloExportResult
 from .....application.modelo.export_disclosure import ModeloExportDisclosedLimitation, ModeloExportDisclosure
@@ -43,6 +45,7 @@ from .....core.modelo_export_artefact import ModeloExportArtefact
 from .....core.operations import OperationEffect, OperationTerminalCondition
 from .....core.period import Period
 from .....domain.filing.software_identity import AeatSoftwareIdentityGrade
+from .....domain.modelos.calculation_revision import CalculationRevisionState
 from .....domain.modelos.verification_report import (
     ModeloVerificationFinding,
     ModeloVerificationFindingKind,
@@ -502,3 +505,32 @@ def test_every_public_result_fact_has_a_row() -> None:
     technical = set(EXPORT_RESULT_TECHNICAL_ROW_LOCALE_KEYS)
     assert ordinary.isdisjoint(technical)
     assert ordinary | technical == stated
+
+
+@pytest.mark.asyncio
+async def test_a_review_workbook_claims_no_completeness_and_states_only_that_it_is_not_official(
+    tmp_path: Path,
+) -> None:
+    """A review workbook is not a filing file: no completeness is assessed and no review quality is stated."""
+    result = CalculationReviewXlsxResult(
+        profile_id=UUID(int=1),
+        calculation_revision_id=_REVISION_ID,
+        work_unit_id="b" * 64,
+        output_path=str(tmp_path / "revision.xlsx"),
+        byte_size=4096,
+        file_sha256=_FILE_SHA256,
+        snapshot_digest="e" * 64,
+        title="Modelo 303 · 2026 2T",
+        calculation_state=CalculationRevisionState.VERIFICADO_COMPLETO,
+    )
+    app = App[None]()
+
+    async with app.run_test() as pilot:
+        await app.push_screen(ModeloExportResultScreen(result))
+        await settle(pilot)
+
+        values = _table_values(app)
+        assert values["export_format"] == "XLSX · Modelo 303 · 2026 2T"
+        assert values["completeness"] == tr("tui.modelo.export.result.completeness.not_assessed")
+        assert tr("tui.modelo.export.result.warning.not_official") in _warnings(app)
+        assert len(app.screen.query_one("#modelo-export-result-warnings").query(Static)) == 1

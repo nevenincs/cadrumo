@@ -153,6 +153,8 @@ def test_value_zero_absent_and_not_applicable_are_four_distinct_readings(
     absent = [row for row in report.rows if row.value_state is CalculationReportValueState.ABSENT]
     assert absent
     assert all(row.value is None for row in absent)
+    # A box without a figure is a blank cell, as every export leaves a missing value.
+    assert all(row.value_text == "" for row in absent)
 
 
 def test_the_csv_spells_a_zero_an_absence_and_a_non_applicability_differently(
@@ -168,7 +170,7 @@ def test_the_csv_spells_a_zero_an_absence_and_a_non_applicability_differently(
     assert len({rows[_shown(row)][3] for row in (zero, not_applicable, absent)}) == 3
     assert rows[_shown(zero)][3] == zero.value_text
     assert rows[_shown(not_applicable)][3] == not_applicable.value_text
-    assert rows[_shown(absent)][3] == absent.value_text
+    assert rows[_shown(absent)][3] == ""
     assert "0" in zero.value_text
 
 

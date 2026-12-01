@@ -163,15 +163,15 @@ modelo:
           dr303-45:
             label: Total a deduir - quota
           dr303-47:
-            label: Règim simplificat, 1T-2T-3T - suma d'ingressos a compte del conjunt
-              d'activitats
+            label: 'Règim simplificat - 1T-2T-3T: suma d''ingressos a compte del conjunt
+              d''activitats'
           dr303-48:
-            label: Règim simplificat, 4T - suma de quotes derivades del conjunt d'activitats
+            label: 'Règim simplificat - 4T: suma de quotes derivades del conjunt d''activitats'
           dr303-49:
-            label: Règim simplificat, 4T - suma d'ingressos a compte realitzats en
-              l'exercici
+            label: 'Règim simplificat - 4T: suma d''ingressos a compte realitzats
+              en l''exercici'
           dr303-50:
-            label: Règim simplificat, 4T - resultat ([48] - [49])
+            label: 'Règim simplificat - 4T: resultat ([48] - [49])'
           dr303-51:
             label: Règim simplificat - quotes meritades per adquisicions intracomunitàries
               de béns
@@ -767,9 +767,9 @@ modelo:
           ciudad-banco:
             heading: Ciutat
           complementaria:
-            heading: Complementària (5)
+            heading: Complementària
           complementaria-2022:
-            heading: Complementària (8)
+            heading: Complementària
           concurso:
             heading: Declaració de concurs en aquest període
           conjunta:
@@ -785,7 +785,7 @@ modelo:
           devengado:
             heading: IVA meritat
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           direccion-banco:
             heading: Adreça del banc
           exonerado:
@@ -803,7 +803,7 @@ modelo:
           iban:
             heading: IBAN
           identificacion:
-            heading: Identificació (1)
+            heading: Identificació
           importacion-corriente:
             heading: 'Importacions: béns corrents'
           importacion-inversion:
@@ -851,11 +851,11 @@ modelo:
           reagp:
             heading: Compensacions en règim especial d’agricultura, ramaderia i pesca
           rectificacion-devolucion:
-            heading: Rectificació (9)
+            heading: Rectificació
           rectificaciones-deducciones:
             heading: Rectificació de deduccions
           rectificativa:
-            heading: Rectificativa (5)
+            heading: Rectificativa
           redeme:
             heading: Registre de devolució mensual
           regimen:

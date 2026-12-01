@@ -16,7 +16,6 @@ from ....export.review_snapshot import (
     ReviewSnapshot,
     ReviewSnapshotContent,
     ReviewSourceKind,
-    ReviewStatus,
     seal_review_snapshot,
 )
 
@@ -41,7 +40,6 @@ def review_snapshot(*, ledger_only: bool = False, amount: str = "25.20") -> Revi
     return seal_review_snapshot(
         ReviewSnapshotContent(
             selection=selection,
-            status=ReviewStatus.PROVISIONAL,
             amounts=()
             if ledger_only
             else (

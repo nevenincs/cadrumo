@@ -1,4 +1,4 @@
-use super::protocol::RUNTIME_REFUSAL_CODES;
+use super::protocol::{RESULT_READ_REFUSALS, RUNTIME_REFUSAL_CODES};
 use crate::runtime_client::refusal::Refusal;
 
 /// Why a relay action or a language read or set did not answer.
@@ -11,6 +11,9 @@ pub enum RelayFailure {
     Refused {
         code: String,
         holder_operation_id: Option<String>,
+        /// For `no_result`, the runtime's own closed answer to the detail
+        /// read, where it gave one: the window logs it, never shows it.
+        answer: Option<String>,
     },
     /// A malformed request: the session answers `invalid` and ends.
     Invalid,
@@ -25,6 +28,7 @@ pub(super) enum Failure {
     Refused {
         code: String,
         holder_operation_id: Option<String>,
+        answer: Option<String>,
     },
     Runtime(Refusal),
     Invalid,
@@ -37,6 +41,20 @@ impl Failure {
         Self::Refused {
             code: code.to_owned(),
             holder_operation_id: None,
+            answer: None,
+        }
+    }
+
+    /// `no_result`: the stopped operation's detail was not released. The
+    /// runtime's answer is kept beside it when it is one of the closed
+    /// result-read refusals.
+    pub(super) fn unread(answer: Option<&str>) -> Self {
+        Self::Refused {
+            code: "no_result".to_owned(),
+            holder_operation_id: None,
+            answer: answer
+                .filter(|answer| RESULT_READ_REFUSALS.contains(answer))
+                .map(str::to_owned),
         }
     }
 
@@ -50,13 +68,16 @@ impl Failure {
             Self::Refused {
                 code,
                 holder_operation_id,
+                answer,
             } => RelayFailure::Refused {
                 code,
                 holder_operation_id,
+                answer,
             },
             Self::Runtime(_) => RelayFailure::Refused {
                 code: "unavailable".to_owned(),
                 holder_operation_id: None,
+                answer: None,
             },
             Self::Invalid => RelayFailure::Invalid,
         }
@@ -68,6 +89,7 @@ impl Failure {
             Self::Refused {
                 code,
                 holder_operation_id,
+                ..
             } => RelayFailure::Unavailable(Refusal::Denied {
                 code,
                 sign_in: None,
@@ -93,6 +115,7 @@ impl From<Refusal> for Failure {
             } if !RUNTIME_REFUSAL_CODES.contains(&code.as_str()) => Self::Refused {
                 code,
                 holder_operation_id,
+                answer: None,
             },
             other => Self::Runtime(other),
         }

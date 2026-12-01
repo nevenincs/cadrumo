@@ -37,6 +37,7 @@ from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintSnapshot, InvoiceRowFingerprint
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow, LedgerFilingEvidence
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitState, derive_work_unit_id
+from ..calculation_report_form import report_form_reading
 from ..export_archive import build_export_archive
 from ..export_archive_summary import ExportArchiveTaxpayer
 
@@ -185,8 +186,7 @@ def test_summary_is_the_first_member_and_reads_without_identifiers(
         members = _file_members(archive)
         summary = archive.read(members[0]).decode("utf-8")
 
-    assert members[0] == "00 Resumen.txt"
-    assert sorted(members, key=str.casefold)[0] == "00 Resumen.txt"
+    assert members[0] == "Resumen.txt"
     assert "Archivo de exportación · Modelo 303" in summary
     period_line = summary.splitlines()[2]
     assert period_line.startswith("Periodo: ")
@@ -216,7 +216,7 @@ def test_summary_follows_the_operator_language(tmp_path: Path, authority_operati
         members = _file_members(archive)
         summary = archive.read(members[0]).decode("utf-8")
 
-    assert members[0] == "00 Summary.txt"
+    assert members[0] == "Summary.txt"
     assert "Export archive · " in summary
     assert "Status: Check complete" in summary
     assert "This return is not based on movements from your records." in summary
@@ -284,3 +284,33 @@ def test_an_invoice_sourced_return_lists_its_invoices_and_no_movements(
     assert re.search(r"121,00\s?€$", invoice_line) is not None
     assert lines[heading + 2] == "Facturas que ya no están en tu catálogo: 1"
     assert _HEX_ID.search(summary) is None
+
+
+def test_summary_lists_boxes_in_printed_order_with_rates_in_percent(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """The boxes follow the printed form, as the report lists them, and a rate reads with its unit."""
+    archive_path = _build(tmp_path, authority_operation, language=OutputLanguage.ES, evidence=None, invoices={})
+    work_unit = _work_unit()
+    snapshot = published_snapshot("303", filing_year=_YEAR, period=work_unit.period.registry_token)
+    form = report_form_reading(
+        snapshot,
+        authority_operation.form_layout("303", snapshot.revision.id),
+        language=OutputLanguage.ES,
+        ejercicio=_YEAR,
+    )
+
+    with zipfile.ZipFile(archive_path) as archive:
+        summary = archive.read(_file_members(archive)[0]).decode("utf-8")
+    boxes = [match.groups() for line in summary.splitlines() if (match := re.match(r"Casilla (\S+) · .*: (.+)$", line))]
+    numbers = [number for number, _value in boxes]
+    printed_order = {
+        form.printed_numbers[casilla_id]: placement.position
+        for casilla_id, placement in form.placements.items()
+        if casilla_id in form.printed_numbers
+    }
+
+    assert _BASE_CASILLA in numbers
+    assert numbers == sorted(numbers, key=printed_order.__getitem__)
+    rates = [value for number, value in boxes if number == "02"]
+    assert rates and all(value.endswith("%") for value in rates)

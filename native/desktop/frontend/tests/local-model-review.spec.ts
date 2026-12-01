@@ -146,7 +146,7 @@ async function compiled(): Promise<Draw> {
             failure: null,
           }],
           google: { state: "signed_in", email: null, drive_folder_id: null,
-            stage: "idle", failure: null },
+            stage: "idle", failure: null, effect_unknown: false },
           details: "",
         });
         const quiet = () => undefined;

@@ -18,11 +18,11 @@ modelo:
           actividades:
             heading: Activitats
           anexos:
-            heading: 7. Annexos
+            heading: Annexos
           apartado:
             heading: Apartat de correus a Espanya
           banco:
-            heading: 6. Dades bancàries
+            heading: Dades bancàries
           bienes:
             heading: Naturalesa dels béns i serveis adquirits
           codigo:
@@ -30,7 +30,7 @@ modelo:
           descripcion:
             heading: Descripció
           devolucion:
-            heading: 4. Devolució sol·licitada
+            heading: Devolució sol·licitada
           domicilio:
             heading: Domicili a Espanya
           establecimiento:
@@ -74,17 +74,17 @@ modelo:
           pagina2:
             heading: Representant, devolució i annexos
           prorrata:
-            heading: 5. Modificació de la prorrata de l’any anterior
+            heading: Modificació de la prorrata de l’any anterior
           proveedor:
             heading: Proveïdor de béns o prestador de serveis
           registro:
             heading: Número de registre
           representante:
-            heading: 3. Representant
+            heading: Representant
           solicitante:
-            heading: 2. Sol·licitant
+            heading: Sol·licitant
           solicitud:
-            heading: 1. País, exercici i causa de presentació
+            heading: País, exercici i causa de presentació
       revision:
         2010-y-siguientes:
           casilla:

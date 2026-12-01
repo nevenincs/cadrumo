@@ -20,13 +20,13 @@ from cadrumo.application.storage_management.errors import StorageReclaimUnconfir
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.storage_taxonomy import StorageArea
+from cadrumo.entrypoints.installation.door import InstallationClientOpener
+from cadrumo.entrypoints.installation.texts import act_label
 from cadrumo.entrypoints.tui.components.dialogs import ConfirmScreen
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
 from cadrumo.entrypoints.tui.components.status import PinnedStatusBar
 from cadrumo.entrypoints.tui.installation.act_screen import InstallationActScreen
 from cadrumo.entrypoints.tui.installation.destination import InstallationScreen
-from cadrumo.entrypoints.tui.installation.door import InstallationClientOpener
-from cadrumo.entrypoints.tui.installation.texts import act_label
 from cadrumo.entrypoints.tui.tests.frame import screen_text
 from cadrumo.entrypoints.tui.tests.settling import SETTLE_TIMEOUT_SECONDS, settle, settle_until
 from cadrumo.tests.log_records import delivered_records, delivered_text

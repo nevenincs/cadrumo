@@ -18,10 +18,12 @@ from typing import Final
 
 import pytest
 
+from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.binding_value_contract import BindingDataType, BindingValueChannel
 from ....domain.calculations.registry.formula_runtime import RegistryCalculationUnresolvedOutcome
 from ....domain.calculations.registry.formula_runtime_ops import (
     OPERATOR_BOX_CONTEXT_KEY,
@@ -44,6 +46,7 @@ from ....domain.modelos.work_unit import derive_work_unit_id
 from ..finding_message_text import finding_message_text
 from ..preconditions import ModeloPreconditionFailure
 from ..printed_boxes import box_words_by_casilla_and_binding
+from ..value_presentation import money_words
 from ..verification_operator_stated_outcomes import append_operator_stated_outcome_findings
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -56,6 +59,7 @@ _CARRY: Final = "modelo-303-compensacion-pendiente-anteriores"
 _STATED_KEYS: Final = (
     "application.modelo.findings.cross_period_dependency_operator_attested",
     "application.modelo.findings.cross_period_dependency_attestation_conflict",
+    "application.modelo.findings.cross_period_dependency_operator_attested_set_aside",
 )
 
 
@@ -83,13 +87,16 @@ def _stated_carry(key: str, facts: Mapping[str, str | int]) -> ModeloVerificatio
     )
 
 
+_STATED_AMOUNT: Final = "1250.5"
+
+
 def _earlier_return_facts(binding: str) -> dict[str, str | int]:
     return {
         "source_modelo": _MODELO,
         "source_filing_year": _YEAR,
         "source_period": "1T",
         "binding_id": binding,
-        "value": "0",
+        "value": _STATED_AMOUNT,
         "target_modelo": _MODELO,
         "target_filing_year": _YEAR,
         "target_period": "2T",
@@ -120,6 +127,40 @@ def test_a_stated_carry_names_the_printed_box_it_fills(
 
     _assert_said_in_words(words)
     assert f"[{box}]" in words
+    # The stated amount is money: the language's marks, two places and the euro sign, never its stored spelling.
+    assert money_words(Decimal(_STATED_AMOUNT), language) in words
+    assert "€" in words
+    assert _STATED_AMOUNT not in words
+
+
+@pytest.mark.parametrize("language", _LANGUAGES)
+def test_a_stated_carry_without_a_source_says_no_calculated_declaration_is_held(language: OutputLanguage) -> None:
+    """The figure is stated because nothing calculated, filed or captured is held, which may still be listed as due."""
+    words = finding_message_text(
+        _stated_carry(_STATED_KEYS[0], {**_earlier_return_facts(_CARRY), "stated_binding": _CARRY}), language
+    )
+    calculated = {
+        OutputLanguage.ES: "declaración calculada",
+        OutputLanguage.EN: "calculated declaration",
+        OutputLanguage.CA: "declaració calculada",
+        OutputLanguage.HU: "kiszámított bevallást",
+    }
+
+    assert calculated[language] in words
+
+
+def test_every_carry_a_filer_can_state_is_money(operation: PinnedAuthorityOperation) -> None:
+    """The stated figure is written as euros, so no earlier-return carry the filer may state can be another quantity."""
+    stateable = {
+        (modelo, binding.id): binding.value.data_type
+        for modelo, revision_id in operation.revision_ids()
+        for binding in operation.revision(modelo, revision_id).bindings
+        if binding.source in {BindingSourceKind.PREVIOUS_FILING, BindingSourceKind.RELATION_PREFILL}
+        and binding.value.channel is not BindingValueChannel.ROW_SET
+    }
+
+    assert stateable
+    assert {key: kind for key, kind in stateable.items() if kind is not BindingDataType.MONEY} == {}
 
 
 @pytest.mark.parametrize("key", _STATED_KEYS)
@@ -143,7 +184,7 @@ def test_several_carries_stored_in_one_earlier_finding_are_each_named(
     other = next(
         binding for binding, box in box_words.items() if box != box_words[_CARRY] and binding.startswith("modelo-303-")
     )
-    facts = {**_earlier_return_facts(f"{_CARRY}|{other}"), "value": "0|0"}
+    facts = {**_earlier_return_facts(f"{_CARRY}|{other}"), "value": "0"}
 
     words = finding_message_text(_stated_carry(_STATED_KEYS[1], facts), language, box_words=box_words)
 

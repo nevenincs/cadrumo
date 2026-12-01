@@ -49,12 +49,11 @@ def test_optional_uncaptured_facts_stay_distinct_from_zero_and_empty_text() -> N
     )
     plan = _render(seal_review_snapshot(content))
     row = _row(plan, TabName.DETALLE, 5)
-    assert row["value_date"] == "not_captured"
-    assert row["fx_rate"] == "not_captured"
+    assert row["value_date"] is None
+    assert row["fx_rate"] is None
     assert row["eur_value"] == Decimal("0.00")
     assert row["recargo_amount"] == Decimal("0.000")
     assert row["description"] == ""
-    assert all(cell.value is not None for cell in plan.value_cells if cell.address.tab is not TabName.ENTRADAS)
     assert all(
         cell.value is None
         for cell in plan.value_cells
@@ -171,7 +170,7 @@ def test_non_ledger_sources_say_their_kind_and_keep_the_saved_value(kind: Review
 
 def test_empty_sections_disclose_empty_snapshot_without_dummy_data_rows() -> None:
     original = review_snapshot(ledger_only=True)
-    plan = _render(seal_review_snapshot(ReviewSnapshotContent(selection=original.selection, status=original.status)))
+    plan = _render(seal_review_snapshot(ReviewSnapshotContent(selection=original.selection)))
     for tab in (TabName.DETALLE, TabName.PROVENANCE, TabName.EVIDENCIA):
         notice = next(cell.value for cell in plan.value_cells if cell.address.tab is tab and cell.address.row == 2)
         assert isinstance(notice, str) and "no_captured_rows" in notice
@@ -185,6 +184,6 @@ def test_dense_output_refuses_instead_of_dropping_captured_rows() -> None:
     rows = tuple(
         type(original)(**{**original.model_dump(), "transaction_id": f"{index:064x}"}) for index in range(10_000)
     )
-    content = ReviewSnapshotContent(selection=snapshot.selection, status=snapshot.status, ledger_rows=rows)
+    content = ReviewSnapshotContent(selection=snapshot.selection, ledger_rows=rows)
     with pytest.raises(ValueError, match="output limits"):
         _render(seal_review_snapshot(content))

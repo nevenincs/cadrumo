@@ -66,8 +66,9 @@ const DETAIL_STILL_ARRIVING: [&str; 2] = ["operation_not_terminal", "stale_opera
 /// One read of a settled operation's result.
 enum Read {
     Done(Map<String, Value>),
-    /// The stop's detail is recorded but its read came before the worker could release it.
-    Arriving,
+    /// The stop's detail is recorded but its read came before the worker
+    /// could release it, as the runtime's answer says.
+    Arriving(String),
 }
 
 /// The registered operations one held person session submitted and still follows.
@@ -322,10 +323,10 @@ impl OperationRelay {
         loop {
             match self.result_once(held, operation_id, deadline)? {
                 Read::Done(result) => return Ok(result),
-                Read::Arriving => {
+                Read::Arriving(answer) => {
                     let left = patience.saturating_duration_since(Instant::now());
                     if left.is_zero() {
-                        return Err(Failure::code("no_result"));
+                        return Err(Failure::unread(Some(&answer)));
                     }
                     std::thread::sleep(pause.min(left));
                     pause = (pause * 2).min(DETAIL_LONGEST_PAUSE);
@@ -352,14 +353,15 @@ impl OperationRelay {
             Some(schema) if projection.terminal && documented => schema.clone(),
             // Any other stop carries the detail its executor recorded, where it recorded one.
             _ if projection.terminal && stopped => error_detail_schema(),
-            _ => return Err(Failure::code("no_result")),
+            _ => return Err(Failure::unread(None)),
         };
         let document = read_result_document(held, &result_request(&projection, &schema), deadline)?;
         if text(&document, "outcome") == Some("refused") && schema == error_detail_schema() {
-            if text(&document, "code").is_some_and(|code| DETAIL_STILL_ARRIVING.contains(&code)) {
-                return Ok(Read::Arriving);
+            let answer = text(&document, "code");
+            if let Some(code) = answer.filter(|code| DETAIL_STILL_ARRIVING.contains(code)) {
+                return Ok(Read::Arriving(code.to_owned()));
             }
-            return Err(Failure::code("no_result"));
+            return Err(Failure::unread(answer));
         }
         if document.get("result_schema") != Some(&schema)
             || text(&document, "definition_contract_digest") != Some(contract.digest.as_str())

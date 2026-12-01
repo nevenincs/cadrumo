@@ -41,7 +41,7 @@ from cadrumo.entrypoints.tui.historical_export import HistoricalFilingExportScre
 from cadrumo.entrypoints.tui.home import HomeScreen
 from cadrumo.entrypoints.tui.installation.destination import installation_screen_factory
 from cadrumo.entrypoints.tui.ledger.routes import ledger_screen_factory
-from cadrumo.entrypoints.tui.ledger.tools import tool_action_ids
+from cadrumo.entrypoints.tui.ledger.tools import tool_palette_entries
 from cadrumo.entrypoints.tui.ledger.workspace_injection import LedgerWorkspaceRefreshV1
 from cadrumo.entrypoints.tui.modelo.lifecycle import ModeloWorkspaceLifecycleDoor
 from cadrumo.entrypoints.tui.modelo.workbench.factory import compose_installed_modelo_workbench_factory
@@ -436,10 +436,12 @@ class RuntimeWorkbenchRoot(RuntimeProfileLanguage):
         # so a served way out opens that tool rather than showing disabled.
         action_candidates: tuple[TuiActionCandidateV1, ...] = ()
         if ledger is not None:
-            factories["workbench.ledger"], ledger_actions = ledger
+            factories["workbench.ledger"], ledger_entries = ledger
             action_candidates = tuple(
-                TuiActionCandidateV1(action_candidate_id=action_id, destination="workbench.ledger")
-                for action_id in ledger_actions
+                TuiActionCandidateV1(
+                    action_candidate_id=candidate_id, destination="workbench.ledger", label_key=label_key
+                )
+                for candidate_id, label_key in ledger_entries
             )
         if generation.declarations_admission.state is WorkbenchDestinationAdmissionState.AVAILABLE:
             factories["workbench.declarations"] = _DeclarationDestination(self, generation).factory
@@ -467,8 +469,10 @@ class RuntimeWorkbenchRoot(RuntimeProfileLanguage):
 
         return {"workbench.home": home, "workbench.profile": profile_factory}
 
-    def _ledger_factory(self, generation: WorkbenchGenerationV1) -> tuple[TuiScreenFactoryV1, tuple[str, ...]] | None:
-        """The Ledger's factory and the operator actions its tools perform, or ``None`` when it is not admitted."""
+    def _ledger_factory(
+        self, generation: WorkbenchGenerationV1
+    ) -> tuple[TuiScreenFactoryV1, tuple[tuple[str, str], ...]] | None:
+        """The Ledger's factory and the ways into its tools with their names, or ``None`` when it is not admitted."""
         if generation.ledger_admission.state is not WorkbenchDestinationAdmissionState.AVAILABLE:
             return None
         if generation.ledger.projection is None:
@@ -537,7 +541,7 @@ class RuntimeWorkbenchRoot(RuntimeProfileLanguage):
                 tools=tools,
             )(context)
 
-        return create, tool_action_ids(tools)
+        return create, tool_palette_entries(tools)
 
     def _aeat_sync_factory(self, generation: WorkbenchGenerationV1) -> TuiScreenFactoryV1 | None:
         if generation.aeat_sync_admission.state is not WorkbenchDestinationAdmissionState.AVAILABLE:

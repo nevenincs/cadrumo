@@ -47,6 +47,8 @@ from ....application.modelo.calculation_summary_presentation import (
     COLUMN_CONCEPT_LOCALE_KEY,
     COLUMN_ORIGIN_LOCALE_KEY,
     COLUMN_SECTION_LOCALE_KEY,
+    FACT_REVISION_STATE_LOCALE_KEY,
+    REVISION_STATE_LOCALE_KEYS,
 )
 from ....application.modelo.export_sink import ModeloExportOutputPathError
 from ....application.operations.models import OperationIdentity, OperationRequest
@@ -325,8 +327,8 @@ def _table(plan: SheetExportPlan[SheetReviewMetadata], tab: TabName) -> list[lis
     return [[cells.get((row, column)) for column in range(1, last_column + 1)] for row in range(4, last_row + 1)]
 
 
-def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -> None:
-    """The calculation and source tables use the report's headings, printed numbers and served labels, never keys."""
+def _saved_review_plan(repos: Repos) -> tuple[CalculationRevision, SheetExportPlan[SheetReviewMetadata]]:
+    """A real saved 130 calculation and its Spanish review plan, as the export builds it."""
     revision = _calculate(repos)
     with bundled_indexed_authority().operation() as operation:
         baseline = load_calculation_review_snapshot(
@@ -340,6 +342,23 @@ def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -
         label=ReviewWorkbookLabels(OutputLanguage.ES),
         language=OutputLanguage.ES,
     )
+    return revision, plan
+
+
+def test_saved_review_states_the_calculation_as_the_report_does(repos: Repos) -> None:
+    """The guide gives the saved calculation's state in the report's words, and no second review state."""
+    revision, plan = _saved_review_plan(repos)
+
+    guide = {str(row[0]): row[1] for row in _table(plan, TabName.GUIDE)[1:]}
+    state_label = report_catalogue_text(FACT_REVISION_STATE_LOCALE_KEY, OutputLanguage.ES)
+
+    assert guide[state_label] == report_catalogue_text(REVISION_STATE_LOCALE_KEYS[revision.state], OutputLanguage.ES)
+    assert "Incompleto" not in {str(value) for value in guide.values()}
+
+
+def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -> None:
+    """The calculation and source tables use the report's headings, printed numbers and served labels, never keys."""
+    _revision, plan = _saved_review_plan(repos)
 
     header, *rows = _table(plan, TabName.CALCULOS)
     assert header[:5] == [
@@ -377,3 +396,24 @@ def test_original_rendering_is_identity_bound_and_legacy_revision_remains_readab
     changed["rendering_snapshot"]["registry_digest"] = "f" * 64
     with pytest.raises(ValidationError, match="digest"):
         CalculationRevision.model_validate_json(json.dumps(changed), context={"secure_calculation_revision": True})
+
+
+def test_saved_review_speaks_plainly(repos: Repos) -> None:
+    """The guide, headings and notices carry no internal capture, snapshot or package wording."""
+    _revision, plan = _saved_review_plan(repos)
+
+    shown = [
+        str(cell.value)
+        for cell in plan.value_cells
+        if isinstance(cell.value, str)
+        and cell.address.tab is not TabName.FORM
+        and (cell.address.tab is TabName.GUIDE or cell.address.row <= 4)
+    ]
+    shown.extend(
+        str(cell.value)
+        for cell in plan.value_cells
+        if cell.address.tab in (TabName.CALCULOS, TabName.PROVENANCE) and isinstance(cell.value, str)
+    )
+
+    for fragment in ("capturad", "instantánea", "paquete", "Hallazgo", "Fuente histórica", "registrad"):
+        assert not [text for text in shown if fragment in text], fragment

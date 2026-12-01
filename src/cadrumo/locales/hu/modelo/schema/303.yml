@@ -775,9 +775,9 @@ modelo:
           ciudad-banco:
             heading: Város
           complementaria:
-            heading: Kiegészítő bevallás (5)
+            heading: Kiegészítő bevallás
           complementaria-2022:
-            heading: Kiegészítő bevallás (8)
+            heading: Kiegészítő bevallás
           concurso:
             heading: Fizetésképtelenség megállapítása ebben az időszakban
           conjunta:
@@ -793,7 +793,7 @@ modelo:
           devengado:
             heading: Fizetendő áfa
           devengo:
-            heading: Adóidőszak (2)
+            heading: Adóidőszak
           direccion-banco:
             heading: Bank címe
           exonerado:
@@ -811,7 +811,7 @@ modelo:
           iban:
             heading: IBAN
           identificacion:
-            heading: Azonosítás (1)
+            heading: Azonosítás
           importacion-corriente:
             heading: 'Import: folyó termékek'
           importacion-inversion:
@@ -859,11 +859,11 @@ modelo:
           reagp:
             heading: Mezőgazdasági, állattenyésztési és halászati rendszer kompenzációja
           rectificacion-devolucion:
-            heading: Helyesbítés miatti visszatérítés (9)
+            heading: Helyesbítés miatti visszatérítés
           rectificaciones-deducciones:
             heading: Levonások helyesbítése
           rectificativa:
-            heading: Helyesbítés (5)
+            heading: Helyesbítés
           redeme:
             heading: Havi visszatérítési nyilvántartás
           regimen:

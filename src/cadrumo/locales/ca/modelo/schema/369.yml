@@ -3949,13 +3949,13 @@ modelo:
           cuota:
             heading: Quota IVA (EUR)
           declarante:
-            heading: 1. Declarant
+            heading: Declarant
           ejercicio:
             heading: Exercici
           ejercicio-periodo:
-            heading: 2. Exercici i període
+            heading: Exercici i període
           exterior-servicios:
-            heading: 3. Prestacions de serveis
+            heading: Prestacions de serveis
           fila-1:
             heading: '1'
           fila-10:
@@ -4013,7 +4013,7 @@ modelo:
           fila-9:
             heading: '9'
           importaciones:
-            heading: 3. Importacions de béns de menys de 150 €
+            heading: Importacions de béns de menys de 150 €
           nif:
             heading: NIF / CII
           niva:
@@ -4038,13 +4038,13 @@ modelo:
           tipo-periodo:
             heading: Tipus de període
           union-bienes:
-            heading: 4. Lliuraments de béns des d’Espanya
+            heading: Lliuraments de béns des d’Espanya
           union-envio:
-            heading: 6. Lliuraments de béns des d’altres estats membres
+            heading: Lliuraments de béns des d’altres estats membres
           union-ep:
-            heading: 5. Serveis des d’establiments en altres estats membres
+            heading: Serveis des d’establiments en altres estats membres
           union-servicios:
-            heading: 3. Serveis des d’Espanya i establiments fora de la UE
+            heading: Serveis des d’Espanya i establiments fora de la UE
       revision:
         esquema-exterior:
           casilla:

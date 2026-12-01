@@ -14,6 +14,7 @@ from ....core.i18n.render import tr
 from ....domain.iva.schema import InvoiceKind
 from ..account import AccountSessionExpiredError
 from ..operations.outcome import OperationOutcomeUnknownError
+from .entries_common import entry_amount_words
 from .evidence_draft import draft_lines
 from .evidence_page import page_lines
 from .models import (
@@ -256,8 +257,7 @@ class LedgerEvidenceRecordActions(LedgerWorkspaceScreen):
             tr(
                 "tui.ledger.evidence.confirmed" if confirmed.created else "tui.ledger.evidence.already_confirmed",
                 number=confirmed.invoice_number,
-                total=format(confirmed.grand_total, "f"),
-                currency=confirmed.currency,
+                total=entry_amount_words(confirmed.grand_total, confirmed.currency),
             )
         ]
         if confirmed.printed_total_disagrees:

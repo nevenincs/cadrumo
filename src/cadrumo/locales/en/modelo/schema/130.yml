@@ -40,13 +40,13 @@ modelo:
             heading: Page 1 · Instalment payment
         section:
           complementaria:
-            heading: Supplementary return (7)
+            heading: Supplementary return
           devengo:
-            heading: Tax period (2)
+            heading: Tax period
           identificacion:
-            heading: Declarant (1)
+            heading: Declarant
           ingreso:
-            heading: Payment (4)
+            heading: Payment
           liquidacion-3-i-actividades-econ-estim-directa:
             heading: I. Business activities under direct assessment
           liquidacion-3-ii-actividades-agricolas-ga-829910:

@@ -41,13 +41,13 @@ modelo:
             heading: 1. oldal · Adóelőleg
         section:
           complementaria:
-            heading: Kiegészítő bevallás (7)
+            heading: Kiegészítő bevallás
           devengo:
-            heading: Adómegállapítási időszak (2)
+            heading: Adómegállapítási időszak
           identificacion:
-            heading: Bevalló (1)
+            heading: Bevalló
           ingreso:
-            heading: Befizetés (4)
+            heading: Befizetés
           liquidacion-3-i-actividades-econ-estim-directa:
             heading: I. Tényleges költségelszámolású gazdasági tevékenységek
           liquidacion-3-ii-actividades-agricolas-ga-829910:

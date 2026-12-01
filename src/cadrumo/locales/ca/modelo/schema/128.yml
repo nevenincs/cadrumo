@@ -34,15 +34,15 @@ modelo:
           retenciones: Retencions i ingressos a compte
         section:
           complementaria:
-            heading: Complementària (6)
+            heading: Complementària
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           identificacion:
-            heading: Identificació (1)
+            heading: Identificació
           ingreso:
-            heading: Ingrés (4)
+            heading: Ingrés
           liquidacion:
-            heading: Liquidació (3)
+            heading: Liquidació
       revision:
         2019-y-siguientes:
           casilla:

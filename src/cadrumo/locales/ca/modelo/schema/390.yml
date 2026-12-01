@@ -1584,7 +1584,7 @@ modelo:
       form:
         authored:
           activities:
-            heading: 3. Dades estadístiques · Activitats
+            heading: Dades estadístiques · Activitats
           activity-code:
             heading: Codi
           activity-description:
@@ -1602,15 +1602,15 @@ modelo:
           agriculture-compensation:
             heading: Compensacions · agricultura, ramaderia i pesca
           common-settlement:
-            heading: 7. Liquidació anual · territori comú
+            heading: Liquidació anual · territori comú
           deduction-adjustment:
             heading: Rectificació de deduccions
           deduction-group-1:
-            heading: 13. IVA deduïble · Grup 1
+            heading: IVA deduïble · Grup 1
           deduction-group-2:
-            heading: 13. IVA deduïble · Grup 2
+            heading: IVA deduïble · Grup 2
           deduction-group-3:
-            heading: 13. IVA deduïble · Grup 3
+            heading: IVA deduïble · Grup 3
           deduction-total:
             heading: Suma de deduccions
           domestic-current:
@@ -1670,11 +1670,11 @@ modelo:
           prior-receipt:
             heading: Número identificatiu de la declaració anterior
           specific-operations:
-            heading: 11. Operacions específiques
+            heading: Operacions específiques
           surname:
             heading: Cognoms o raó social
           territorial-settlement:
-            heading: 8. Tributació a diverses administracions
+            heading: Tributació a diverses administracions
           year:
             heading: Exercici
         column:
@@ -1805,75 +1805,73 @@ modelo:
             heading: Total operacions intragrup corrents
         section:
           1-sujeto-pasivo:
-            heading: 1. Subjecte passiu
+            heading: Subjecte passiu
           10-volumen-de-operaciones:
-            heading: 10. Volum d'operacions
+            heading: Volum d'operacions
           12-prorratas:
-            heading: 12. Prorrates
+            heading: Prorrates
           2-devengo:
-            heading: 2. Meritació
+            heading: Meritació
           3-datos-estadisticos:
-            heading: 3. Dades estadístiques
+            heading: Dades estadístiques
           4-representante-personas-fisicas-comunid-bienes:
-            heading: 4. Representant · Persones físiques i comunitats de béns
+            heading: Representant · Persones físiques i comunitats de béns
           4-representante-personas-juridicas:
-            heading: 4. Representant · Persones jurídiques
+            heading: Representant · Persones jurídiques
           5-operaciones-reg-gral:
-            heading: 5. Operacions en règim general
+            heading: Operacions en règim general
           5-operaciones-reg-gral-base-imponible-y-c-0050f7:
-            heading: 5. Règim general · Meritat · Règim especial d'agències de viatges
+            heading: Règim general · Meritat · Règim especial d'agències de viatges
           5-operaciones-reg-gral-base-imponible-y-c-542bb5:
-            heading: 5. Règim general · Meritat · Adquisicions intracomunitàries de
-              serveis
+            heading: Règim general · Meritat · Adquisicions intracomunitàries de serveis
           5-operaciones-reg-gral-base-imponible-y-c-5505bd:
-            heading: 5. Règim general · Meritat · Règim especial del criteri de caixa
+            heading: Règim general · Meritat · Règim especial del criteri de caixa
           5-operaciones-reg-gral-base-imponible-y-c-93d4a1:
-            heading: 5. Règim general · Meritat · Règim especial de béns usats
+            heading: Règim general · Meritat · Règim especial de béns usats
           5-operaciones-reg-gral-base-imponible-y-c-9faf8e:
-            heading: 5. Règim general · Meritat · Adquisicions intracomunitàries de
-              béns
+            heading: Règim general · Meritat · Adquisicions intracomunitàries de béns
           5-operaciones-reg-gral-base-imponible-y-c-a46fd9:
-            heading: 5. Règim general · Meritat · Operacions intragrup
+            heading: Règim general · Meritat · Operacions intragrup
           5-operaciones-reg-gral-base-imponible-y-c-f2cdb2:
-            heading: 5. Règim general · Meritat · Règim ordinari
+            heading: Règim general · Meritat · Règim ordinari
           5-operaciones-reg-gral-base-imponible-y-c-fef341:
-            heading: 5. Règim general · Meritat · Recàrrec d'equivalència
+            heading: Règim general · Meritat · Recàrrec d'equivalència
           5-operaciones-reg-gral-base-imponible-y-cuota:
-            heading: 5. Règim general · Base imposable i quota
+            heading: Règim general · Base imposable i quota
           5-operaciones-reg-gral-iva-deducible:
-            heading: 5. Règim general · IVA deduïble
+            heading: Règim general · IVA deduïble
           5-operaciones-reg-gral-iva-deducible-adqu-315b09:
-            heading: 5. Règim general · Deduïble · Adquisicions intracomunitàries
-              de serveis
+            heading: Règim general · Deduïble · Adquisicions intracomunitàries de
+              serveis
           5-operaciones-reg-gral-iva-deducible-adqu-812147:
-            heading: 5. Règim general · Deduïble · Adquisicions intracomunitàries
-              de béns d'inversió
+            heading: Règim general · Deduïble · Adquisicions intracomunitàries de
+              béns d'inversió
           5-operaciones-reg-gral-iva-deducible-adqu-84c649:
-            heading: 5. Règim general · Deduïble · Adquisicions intracomunitàries
-              de béns corrents
+            heading: Règim general · Deduïble · Adquisicions intracomunitàries de
+              béns corrents
           5-operaciones-reg-gral-iva-deducible-impo-56be24:
-            heading: 5. Règim general · Deduïble · Importacions de béns d'inversió
+            heading: Règim general · Deduïble · Importacions de béns d'inversió
           5-operaciones-reg-gral-iva-deducible-impo-f31793:
-            heading: 5. Règim general · Deduïble · Importacions de béns corrents
+            heading: Règim general · Deduïble · Importacions de béns corrents
           5-operaciones-reg-gral-iva-deducible-oper-0e46cf:
-            heading: 5. Règim general · Deduïble · Operacions intragrup corrents
+            heading: Règim general · Deduïble · Operacions intragrup corrents
           5-operaciones-reg-gral-iva-deducible-oper-3192c1:
-            heading: 5. Règim general · Deduïble · Operacions intragrup amb béns d'inversió
+            heading: Règim general · Deduïble · Operacions intragrup amb béns d'inversió
           5-operaciones-reg-gral-iva-deducible-oper-5198bd:
-            heading: 5. Règim general · Deduïble · Operacions interiors amb béns d'inversió
+            heading: Règim general · Deduïble · Operacions interiors amb béns d'inversió
           5-operaciones-reg-gral-iva-deducible-oper-6cb02a:
-            heading: 5. Règim general · Deduïble · Operacions interiors corrents de
-              béns i serveis
+            heading: Règim general · Deduïble · Operacions interiors corrents de béns
+              i serveis
           6-operaciones-reg-simplificado:
-            heading: 6. Operacions en règim simplificat
+            heading: Operacions en règim simplificat
           6-operaciones-reg-simplificado-act-agrico-8df6bd:
-            heading: 6. Règim simplificat · Activitats agrícoles i ramaderes
+            heading: Règim simplificat · Activitats agrícoles i ramaderes
           6-operaciones-reg-simplificado-actividad-1:
-            heading: 6. Règim simplificat · Activitat 1
+            heading: Règim simplificat · Activitat 1
           6-operaciones-reg-simplificado-actividad-2:
-            heading: 6. Règim simplificat · Activitat 2
+            heading: Règim simplificat · Activitat 2
           9-resultado-de-las-liquidaciones:
-            heading: 9. Resultat de les liquidacions
+            heading: Resultat de les liquidacions
       revision:
         '2021':
           casilla:

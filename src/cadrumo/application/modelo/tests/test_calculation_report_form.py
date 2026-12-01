@@ -35,7 +35,15 @@ _PRINTED_RATES = {"02": Decimal("4.00"), "05": Decimal("10.00"), "08": Decimal("
 _BOX_NUMBER = re.compile(r"\d{1,4}[A-Z]?")
 # Registry shorthand a person cannot read: "4pct" for a rate, "RG" for the
 # regimen general, "ops" and "excl" abbreviations, an English "tier".
+# A printed part number such as "Devengo (2)" or "5. Régimen general".
+_FORM_PART_NUMBER = re.compile(r"\(\d+\)|^\d+\.\s")
 _REGISTRY_NOTATION = re.compile(r"\dpct\b|\bRG\b|\bops\b|\bexcl\b|\btier\b")
+
+
+# The record design's shorthand: "RS - 4T", "Reg. Deducc. Diferenc.", "Base impon.", "Cuota deduc.".
+_DESIGN_ABBREVIATION = re.compile(
+    r"\bRS - |\b(?:Reg|Deducc|Diferenc|ded|deduc|impon|Operac|Adquisic|intracomun|Compensac|rég)\."
+)
 
 
 def _design_constant_boxes(layout: FormLayoutDefinition) -> set[str]:
@@ -99,6 +107,8 @@ def test_a_303_reads_in_printed_order_under_worded_part_headings(
     for placement in form.placements.values():
         assert placement.section_heading.strip()
         assert "_" not in placement.section_heading
+        # The form numbers its parts on paper; the report heads them in words alone.
+        assert not _FORM_PART_NUMBER.search(placement.section_heading), placement.section_heading
     assert form.labels["01"].strip()
     assert form.off_form_heading == report_catalogue_text(SECTION_OFF_FORM_LOCALE_KEY, OutputLanguage.ES)
 
@@ -130,3 +140,4 @@ def test_a_303_names_its_boxes_by_printed_number_and_served_words(
     assert form.printed_numbers["01"] == "01"
     assert all(_BOX_NUMBER.fullmatch(number) for number in form.printed_numbers.values())
     assert [label for label in form.labels.values() if _REGISTRY_NOTATION.search(label)] == []
+    assert [label for label in form.labels.values() if _DESIGN_ABBREVIATION.search(label)] == []

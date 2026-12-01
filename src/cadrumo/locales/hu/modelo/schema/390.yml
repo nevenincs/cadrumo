@@ -1588,7 +1588,7 @@ modelo:
       form:
         authored:
           activities:
-            heading: 3. Statisztikai adatok · Tevékenységek
+            heading: Statisztikai adatok · Tevékenységek
           activity-code:
             heading: Kód
           activity-description:
@@ -1606,15 +1606,15 @@ modelo:
           agriculture-compensation:
             heading: Kompenzáció · mezőgazdaság, állattenyésztés és halászat
           common-settlement:
-            heading: 7. Éves elszámolás · közös adóterület
+            heading: Éves elszámolás · közös adóterület
           deduction-adjustment:
             heading: Levonások helyesbítése
           deduction-group-1:
-            heading: 13. Levonható áfa · 1. csoport
+            heading: Levonható áfa · 1. csoport
           deduction-group-2:
-            heading: 13. Levonható áfa · 2. csoport
+            heading: Levonható áfa · 2. csoport
           deduction-group-3:
-            heading: 13. Levonható áfa · 3. csoport
+            heading: Levonható áfa · 3. csoport
           deduction-total:
             heading: Levonások összege
           domestic-current:
@@ -1674,11 +1674,11 @@ modelo:
           prior-receipt:
             heading: Az előző bevallás igazolási száma
           specific-operations:
-            heading: 11. Egyedi ügyletek
+            heading: Egyedi ügyletek
           surname:
             heading: Családi név vagy cégnév
           territorial-settlement:
-            heading: 8. Adózás több adóhatóságnál
+            heading: Adózás több adóhatóságnál
           year:
             heading: Adóév
         column:
@@ -1811,75 +1811,73 @@ modelo:
             heading: Csoporton belüli folyó ügyletek összesen
         section:
           1-sujeto-pasivo:
-            heading: 1. Adóalany
+            heading: Adóalany
           10-volumen-de-operaciones:
-            heading: 10. Forgalom
+            heading: Forgalom
           12-prorratas:
-            heading: 12. Arányosítás
+            heading: Arányosítás
           2-devengo:
-            heading: 2. Adókötelezettség időpontja
+            heading: Adókötelezettség időpontja
           3-datos-estadisticos:
-            heading: 3. Statisztikai adatok
+            heading: Statisztikai adatok
           4-representante-personas-fisicas-comunid-bienes:
-            heading: 4. Képviselő · Természetes személyek és közös tulajdonok
+            heading: Képviselő · Természetes személyek és közös tulajdonok
           4-representante-personas-juridicas:
-            heading: 4. Képviselő · Jogi személyek
+            heading: Képviselő · Jogi személyek
           5-operaciones-reg-gral:
-            heading: 5. Általános szabályok szerinti ügyletek
+            heading: Általános szabályok szerinti ügyletek
           5-operaciones-reg-gral-base-imponible-y-c-0050f7:
-            heading: 5. Általános szabályok · Fizetendő · Utazási irodák különleges
-              rendszere
+            heading: Általános szabályok · Fizetendő · Utazási irodák különleges rendszere
           5-operaciones-reg-gral-base-imponible-y-c-542bb5:
-            heading: 5. Általános szabályok · Fizetendő · Közösségen belüli szolgáltatásbeszerzések
+            heading: Általános szabályok · Fizetendő · Közösségen belüli szolgáltatásbeszerzések
           5-operaciones-reg-gral-base-imponible-y-c-5505bd:
-            heading: 5. Általános szabályok · Fizetendő · Pénzforgalmi elszámolás
+            heading: Általános szabályok · Fizetendő · Pénzforgalmi elszámolás
           5-operaciones-reg-gral-base-imponible-y-c-93d4a1:
-            heading: 5. Általános szabályok · Fizetendő · Használt cikkek különleges
+            heading: Általános szabályok · Fizetendő · Használt cikkek különleges
               rendszere
           5-operaciones-reg-gral-base-imponible-y-c-9faf8e:
-            heading: 5. Általános szabályok · Fizetendő · Közösségen belüli termékbeszerzések
+            heading: Általános szabályok · Fizetendő · Közösségen belüli termékbeszerzések
           5-operaciones-reg-gral-base-imponible-y-c-a46fd9:
-            heading: 5. Általános szabályok · Fizetendő · Csoporton belüli ügyletek
+            heading: Általános szabályok · Fizetendő · Csoporton belüli ügyletek
           5-operaciones-reg-gral-base-imponible-y-c-f2cdb2:
-            heading: 5. Általános szabályok · Fizetendő · Rendes rendszer
+            heading: Általános szabályok · Fizetendő · Rendes rendszer
           5-operaciones-reg-gral-base-imponible-y-c-fef341:
-            heading: 5. Általános szabályok · Fizetendő · Kiegyenlítő pótlék
+            heading: Általános szabályok · Fizetendő · Kiegyenlítő pótlék
           5-operaciones-reg-gral-base-imponible-y-cuota:
-            heading: 5. Általános szabályok · Adóalap és adó
+            heading: Általános szabályok · Adóalap és adó
           5-operaciones-reg-gral-iva-deducible:
-            heading: 5. Általános szabályok · Levonható áfa
+            heading: Általános szabályok · Levonható áfa
           5-operaciones-reg-gral-iva-deducible-adqu-315b09:
-            heading: 5. Általános szabályok · Levonható · Közösségen belüli szolgáltatásbeszerzések
+            heading: Általános szabályok · Levonható · Közösségen belüli szolgáltatásbeszerzések
           5-operaciones-reg-gral-iva-deducible-adqu-812147:
-            heading: 5. Általános szabályok · Levonható · Beruházási javak Közösségen
+            heading: Általános szabályok · Levonható · Beruházási javak Közösségen
               belüli beszerzése
           5-operaciones-reg-gral-iva-deducible-adqu-84c649:
-            heading: 5. Általános szabályok · Levonható · Forgóeszközök Közösségen
-              belüli beszerzése
+            heading: Általános szabályok · Levonható · Forgóeszközök Közösségen belüli
+              beszerzése
           5-operaciones-reg-gral-iva-deducible-impo-56be24:
-            heading: 5. Általános szabályok · Levonható · Beruházási javak importja
+            heading: Általános szabályok · Levonható · Beruházási javak importja
           5-operaciones-reg-gral-iva-deducible-impo-f31793:
-            heading: 5. Általános szabályok · Levonható · Forgóeszközök importja
+            heading: Általános szabályok · Levonható · Forgóeszközök importja
           5-operaciones-reg-gral-iva-deducible-oper-0e46cf:
-            heading: 5. Általános szabályok · Levonható · Csoporton belüli folyó ügyletek
+            heading: Általános szabályok · Levonható · Csoporton belüli folyó ügyletek
           5-operaciones-reg-gral-iva-deducible-oper-3192c1:
-            heading: 5. Általános szabályok · Levonható · Csoporton belüli beruházási
+            heading: Általános szabályok · Levonható · Csoporton belüli beruházási
               ügyletek
           5-operaciones-reg-gral-iva-deducible-oper-5198bd:
-            heading: 5. Általános szabályok · Levonható · Belföldi beruházási ügyletek
+            heading: Általános szabályok · Levonható · Belföldi beruházási ügyletek
           5-operaciones-reg-gral-iva-deducible-oper-6cb02a:
-            heading: 5. Általános szabályok · Levonható · Belföldi folyó termék- és
-              szolgáltatásügyletek
+            heading: Általános szabályok · Levonható · Belföldi folyó termék- és szolgáltatásügyletek
           6-operaciones-reg-simplificado:
-            heading: 6. Egyszerűsített rendszer szerinti ügyletek
+            heading: Egyszerűsített rendszer szerinti ügyletek
           6-operaciones-reg-simplificado-act-agrico-8df6bd:
-            heading: 6. Egyszerűsített rendszer · Mező- és állatgazdasági tevékenységek
+            heading: Egyszerűsített rendszer · Mező- és állatgazdasági tevékenységek
           6-operaciones-reg-simplificado-actividad-1:
-            heading: 6. Egyszerűsített rendszer · 1. tevékenység
+            heading: Egyszerűsített rendszer · 1. tevékenység
           6-operaciones-reg-simplificado-actividad-2:
-            heading: 6. Egyszerűsített rendszer · 2. tevékenység
+            heading: Egyszerűsített rendszer · 2. tevékenység
           9-resultado-de-las-liquidaciones:
-            heading: 9. Elszámolások eredménye
+            heading: Elszámolások eredménye
       revision:
         '2021':
           casilla:

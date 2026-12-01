@@ -42,17 +42,17 @@ modelo:
             heading: Rendiments en espècie
         section:
           complementaria:
-            heading: Complementària (6)
+            heading: Complementària
           contraprest-cesion-dchos-imagen:
             heading: Contraprestacions per la cessió de drets d'imatge
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           ganancias-patrim-aprovecham-forestales:
             heading: Guanys patrimonials d'aprofitaments forestals
           identificacion:
-            heading: Declarant (1)
+            heading: Declarant
           ingreso:
-            heading: Ingrés (4)
+            heading: Ingrés
           premios:
             heading: Premis
           rendim-actividades-economicas:

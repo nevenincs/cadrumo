@@ -11,6 +11,7 @@ import type {
 import {
   actionWords,
   failureWords,
+  googleWords,
   itemName,
   refusalWords,
   rowSentence,
@@ -215,4 +216,27 @@ test("a value named like an inherited property is not a member", () => {
   );
   expect(actionWords(KEYS, inherited)).toBeNull();
   expect(itemName(KEYS, inherited)).toBe("desktop.setup.title");
+});
+
+test("a failed Google sign-in is said in Google's words, never a setup or download sentence", () => {
+  const failed = (failure: SetupFailureCategory, effectUnknown: boolean) =>
+    googleWords(KEYS, {
+      state: "signed_out",
+      email: null,
+      drive_folder_id: null,
+      stage: "failed",
+      failure,
+      effect_unknown: effectUnknown,
+    });
+
+  expect(failed("host_unreachable", false)).toBe(
+    "desktop.google.failure.host_unreachable",
+  );
+  expect(failed("cancelled", false)).toBe("desktop.google.failure.cancelled");
+  // A setup-only failure has no Google sentence and reads as the general one.
+  expect(failed("disk_full", false)).toBe("desktop.google.failure.unexpected");
+  // An unknown effect says what Google may hold and what to do.
+  expect(failed("host_unreachable", true)).toBe(
+    "desktop.google.failure.host_unreachable desktop.google.failure.effect_unknown",
+  );
 });

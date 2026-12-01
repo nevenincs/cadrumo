@@ -25,15 +25,15 @@ modelo:
             heading: Városi ingatlan bérbeadásából levont adó
         section:
           complementaria:
-            heading: Kiegészítő bevallás (4)
+            heading: Kiegészítő bevallás
           devengo:
-            heading: Adómegállapítási időszak (2)
+            heading: Adómegállapítási időszak
           identificacion:
-            heading: Azonosítás (1)
+            heading: Azonosítás
           ingreso:
-            heading: Befizetés (5)
+            heading: Befizetés
           liquidacion:
-            heading: Adóelszámolás (3)
+            heading: Adóelszámolás
       revision:
         2019-y-siguientes:
           casilla:

@@ -3,20 +3,27 @@
 from __future__ import annotations
 
 import secrets
+import selectors
 import socket
 import sys
 import time
 import webbrowser
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import cast
 from urllib.parse import SplitResult, parse_qs, urlsplit
 
 from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.google_auth import GoogleAuthLoopbackBindError, GoogleAuthValidationError
 from cadrumo_client.transport.windows_desktop_logon import current_windows_desktop_logon
 
+from ....core.logging import get_logger
+
 LOOPBACK_HOST = "127.0.0.1"
 _MAX_REQUEST_BYTES = 16_384
+# Browsers open several connections to one origin, some never used.
+_MAX_OPEN_CONNECTIONS = 8
+_LOGGER = get_logger(__name__)
 
 
 class OAuthCallbackRefusedError(GoogleAuthValidationError):
@@ -109,11 +116,25 @@ def validate_callback(request: bytes, *, authority: str, state: str) -> str:
     return code
 
 
-def receive_authorization_code(authorization_url: Callable[[str], str], *, state: str, timeout_seconds: float) -> str:
-    """Open the external browser and consume exactly one callback, without logging URLs.
+def _carries_state(head: bytes, state: str) -> bool:
+    """Whether a request names this flow's state: only such a request is the browser's answer."""
+    try:
+        values = _parse_callback(head).query.get("state", [])
+    except OAuthCallbackRefusedError:
+        return False
+    return any(secrets.compare_digest(value.encode(), state.encode()) for value in values)
 
-    One monotonic deadline covers accept and every read, including slow partial
-    headers. Socket ownership ends before the caller exchanges the code.
+
+def receive_authorization_code(authorization_url: Callable[[str], str], *, state: str, timeout_seconds: float) -> str:
+    """Open the external browser and serve its connections until the answer arrives, without logging URLs.
+
+    The redirect address is the one the socket actually bound, and the socket
+    listens before the browser opens. A browser opens connections that carry
+    no request (speculative preconnects, which it may later reset) and asks
+    for other paths; none of them ends the flow. Only a request carrying this
+    flow's state is the answer: it is accepted or refused, and the listener
+    closes. One monotonic deadline covers the whole wait. Socket ownership
+    ends before the caller exchanges the code.
     """
     require_browser_desktop()
     deadline = time.monotonic() + timeout_seconds
@@ -124,29 +145,107 @@ def receive_authorization_code(authorization_url: Callable[[str], str], *, state
             listener.bind((LOOPBACK_HOST, 0))
         except OSError:
             raise OAuthCallbackBindError("OAuth loopback bind failed") from None
-        listener.listen(1)
-        authority = f"{LOOPBACK_HOST}:{listener.getsockname()[1]}"
+        listener.listen(_MAX_OPEN_CONNECTIONS)
+        port = listener.getsockname()[1]
+        authority = f"{LOOPBACK_HOST}:{port}"
         url = authorization_url(f"http://{authority}/")
+        _LOGGER.info("google sign-in loopback receiver listening host=%s port=%d", LOOPBACK_HOST, port)
         if not webbrowser.get().open(url, new=1, autoraise=True):
             raise webbrowser.Error("OS browser launcher refused")
-        listener.settimeout(_remaining(deadline))
+        try:
+            return _serve_until_answered(listener, authority=authority, state=state, deadline=deadline)
+        except TimeoutError:
+            _LOGGER.warning("google sign-in loopback receiver expired before the browser answered port=%d", port)
+            raise
+        finally:
+            _LOGGER.info("google sign-in loopback receiver closed port=%d", port)
+
+
+def _serve_until_answered(listener: socket.socket, *, authority: str, state: str, deadline: float) -> str:
+    """Multiplex every browser connection until one carries this flow's state."""
+    listener.setblocking(False)
+    pending: dict[socket.socket, bytearray] = {}
+    with selectors.DefaultSelector() as selector:
+        selector.register(listener, selectors.EVENT_READ)
+        try:
+            while True:
+                for key, _events in selector.select(timeout=_remaining(deadline)):
+                    if key.fileobj is listener:
+                        _accept(listener, selector, pending)
+                        continue
+                    connection = cast(socket.socket, key.fileobj)
+                    head = _read_head(connection, pending)
+                    if head is None:
+                        if connection not in pending:
+                            selector.unregister(connection)
+                            connection.close()
+                        continue
+                    selector.unregister(connection)
+                    del pending[connection]
+                    with connection:
+                        connection.setblocking(True)
+                        if not _carries_state(head, state):
+                            _LOGGER.info("google sign-in loopback receiver answered an unrelated request")
+                            _respond(connection, accepted=False, deadline=deadline)
+                            continue
+                        try:
+                            code = validate_callback(head, authority=authority, state=state)
+                        except OAuthCallbackRefusedError as error:
+                            _LOGGER.warning("google sign-in loopback answer refused cause=%s", type(error).__name__)
+                            _respond(connection, accepted=False, deadline=deadline)
+                            raise
+                        _respond(connection, accepted=True, deadline=deadline)
+                        _LOGGER.info("google sign-in loopback answer received")
+                        return code
+        finally:
+            for connection in pending:
+                connection.close()
+
+
+def _accept(listener: socket.socket, selector: selectors.BaseSelector, pending: dict[socket.socket, bytearray]) -> None:
+    """Take one waiting connection, making room by dropping the oldest when the bound is reached."""
+    try:
         connection, _peer = listener.accept()
-        with connection:
-            request = bytearray()
-            while b"\r\n\r\n" not in request:
-                connection.settimeout(_remaining(deadline))
-                chunk = connection.recv(min(4096, _MAX_REQUEST_BYTES - len(request)))
-                if not chunk:
-                    raise OAuthCallbackRefusedError("Incomplete or oversized OAuth callback")
-                request.extend(chunk)
-            _remaining(deadline)
-            try:
-                code = validate_callback(bytes(request).split(b"\r\n\r\n", 1)[0], authority=authority, state=state)
-            except OAuthCallbackRefusedError:
-                _respond(connection, accepted=False, deadline=deadline)
-                raise
-            _respond(connection, accepted=True, deadline=deadline)
-            return code
+    except (BlockingIOError, InterruptedError):
+        return
+    if len(pending) >= _MAX_OPEN_CONNECTIONS:
+        oldest = next(iter(pending))
+        selector.unregister(oldest)
+        del pending[oldest]
+        oldest.close()
+        _LOGGER.info("google sign-in loopback receiver dropped its oldest idle connection")
+    connection.setblocking(False)
+    pending[connection] = bytearray()
+    selector.register(connection, selectors.EVENT_READ)
+
+
+def _read_head(connection: socket.socket, pending: dict[socket.socket, bytearray]) -> bytes | None:
+    """Read what is ready; return the complete header block, else ``None``.
+
+    A connection that ends, fails or exceeds the bound is removed from
+    ``pending`` and its cause logged; it never ends the flow.
+    """
+    request = pending[connection]
+    try:
+        chunk = connection.recv(min(4096, _MAX_REQUEST_BYTES - len(request)))
+    except (BlockingIOError, InterruptedError):
+        return None
+    except OSError as error:
+        del pending[connection]
+        _LOGGER.info("google sign-in loopback connection failed before a request cause=%s", type(error).__name__)
+        return None
+    if not chunk:
+        del pending[connection]
+        _LOGGER.info("google sign-in loopback connection closed without a request")
+        return None
+    request.extend(chunk)
+    if b"\r\n\r\n" in request:
+        return bytes(request).split(b"\r\n\r\n", 1)[0]
+    if len(request) >= _MAX_REQUEST_BYTES:
+        del pending[connection]
+        _LOGGER.info("google sign-in loopback connection sent an oversized request")
+        return None
+    return None
 
 
 def require_browser_desktop() -> None:

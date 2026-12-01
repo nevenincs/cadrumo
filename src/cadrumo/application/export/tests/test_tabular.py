@@ -14,7 +14,7 @@ import pytest
 from openpyxl import load_workbook
 
 from ....core.errors.error_codes import build_error_envelope
-from ....core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE
+from ....core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE, OutputLanguage
 from ....tests.locale_catalogue import CATALOGUE_LANGUAGES, catalogue_shard_path, shard_payload
 from ..errors import ExportFieldError, ExportFormatError
 from ..tabular import (
@@ -150,6 +150,28 @@ def test_serialize_tabular_rows_writes_readable_xlsx_payload() -> None:
 
 #: Any day a workbook can hold; the column width test needs no particular one.
 _A_DAY = date.fromordinal(739_000)
+
+
+@pytest.mark.parametrize(
+    ("language", "pattern"),
+    ((OutputLanguage.ES, "dd/mm/yyyy"), (OutputLanguage.CA, "dd/mm/yyyy"), (OutputLanguage.HU, "yyyy.mm.dd.")),
+)
+def test_a_workbook_shows_a_date_as_a_reader_of_the_export_language_writes_it(
+    language: OutputLanguage, pattern: str
+) -> None:
+    result = serialize_tabular_rows(
+        ({"Fecha": _A_DAY},),
+        fieldnames=("Fecha",),
+        export_format=ExportSerializationFormat.XLSX,
+        language=language,
+    )
+
+    sheet = load_workbook(BytesIO(result.payload)).active
+    assert sheet is not None
+    cell = sheet["A2"]
+    assert cell.is_date
+    assert cell.value.date() == _A_DAY
+    assert cell.number_format == pattern
 
 
 def test_a_workbook_fits_each_column_to_its_content_and_keeps_the_heading_row_in_view() -> None:

@@ -150,7 +150,8 @@ class CalculationSummaryRow(BaseModel):
     #: The number the form prints, or empty for a working figure the form does not print.
     casilla_number: str
     label: str
-    value_text: str = Field(min_length=1)
+    #: Empty when the calculation holds no figure for the box.
+    value_text: str
     value_state: CalculationReportValueState
     row_role: CalculationReportRowRole
 

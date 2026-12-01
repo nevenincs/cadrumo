@@ -86,6 +86,7 @@ _REPRESENTATIVE: Final[Mapping[FindingFactKind, tuple[str | int | Decimal, ...]]
     FindingFactKind.MODELO: ("303", "absent"),
     FindingFactKind.YEAR: (2025,),
     FindingFactKind.MONEY: (Decimal("1234.5"), "absent"),
+    FindingFactKind.EUROS: (Decimal("1234.5"), "absent"),
     FindingFactKind.NUMBER: (Decimal("0.75"),),
     FindingFactKind.COUNT: (3,),
     FindingFactKind.OFFICIAL_CODE: ("FR",),

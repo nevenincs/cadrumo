@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from textual.widgets import Select
 
 from ....application.ledger.transaction_projection import LedgerTransactionProjection
+from ....application.modelo.calculation_report_sources import money_text
 from ....application.modelo.value_presentation import date_words, money_figure
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation, output_language, tr
@@ -33,17 +34,21 @@ def entry_date_words(text: str) -> str:
     return date_words(day, OutputLanguage(output_language()))
 
 
-def entry_amount_words(amount: str, currency: str) -> str:
-    """Write an entry's stored figure in the language's marks, as the readable export does, then its currency.
+def entry_amount_words(amount: Decimal | str, currency: str | None) -> str:
+    """Write an amount as the exports write money: the euro sign for euros, the code for another currency.
 
     The figure is the movement's magnitude; which way the money moved is the
-    direction column's to say. Text that is no figure is shown as stored.
+    direction column's to say. An amount whose currency is not known is the
+    bare figure, and text that is no figure is shown as stored.
     """
     try:
         figure = Decimal(amount)
     except InvalidOperation:
-        return f"{amount} {currency}"
-    return f"{money_figure(figure, OutputLanguage(output_language()))} {currency}"
+        return str(amount) if currency is None else f"{amount} {currency}"
+    language = OutputLanguage(output_language())
+    if currency is None:
+        return money_figure(figure, language)
+    return money_text(figure, currency, language)
 
 
 def classification_label(token: str) -> str:
@@ -60,9 +65,8 @@ def entry_label(transaction: LedgerTransactionProjection) -> str:
     """Name one entry the way the operator recorded it: date, amount and description."""
     return tr(
         "tui.ledger.entry_tools.entry_label",
-        date=transaction.date,
-        amount=transaction.amount,
-        currency=transaction.currency,
+        date=entry_date_words(transaction.date),
+        amount=entry_amount_words(transaction.amount, transaction.currency),
         description=transaction.description,
     )
 

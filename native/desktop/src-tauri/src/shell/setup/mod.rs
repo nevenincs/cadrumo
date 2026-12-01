@@ -124,6 +124,7 @@ fn no_account() -> Google {
         drive_folder_id: None,
         stage: GoogleStage::Idle,
         failure: None,
+        effect_unknown: false,
     }
 }
 
@@ -136,6 +137,7 @@ fn unread_account() -> Google {
         drive_folder_id: None,
         stage: GoogleStage::Idle,
         failure: None,
+        effect_unknown: false,
     }
 }
 
@@ -930,7 +932,7 @@ mod tests {
         serde_json::from_value(json!({
             "rows": [], "rows_mode": null, "complete": null, "hardware_limited": null,
             "check": null, "runs": [],
-            "google": {"state": null, "email": null, "drive_folder_id": null, "stage": "idle", "failure": null},
+            "google": {"state": null, "email": null, "drive_folder_id": null, "stage": "idle", "failure": null, "effect_unknown": false},
             "details": details,
         }))
         .unwrap()
@@ -1099,6 +1101,7 @@ mod tests {
             drive_folder_id: None,
             stage: wire::GoogleStage::Idle,
             failure: None,
+            effect_unknown: false,
         };
         assert!(compose(view(), unread()).is_some());
         let mut failed = unread();
@@ -1281,6 +1284,7 @@ mod tests {
                 drive_folder_id: None,
                 stage: GoogleStage::Idle,
                 failure: None,
+                effect_unknown: false,
             };
             let signed_in = host.show(false, account.clone(), None).unwrap();
             assert!(signed_in.revision > running.revision);
@@ -1476,6 +1480,7 @@ mod tests {
                 drive_folder_id: None,
                 stage: GoogleStage::Idle,
                 failure: None,
+                effect_unknown: false,
             };
             let back = host.show(false, account.clone(), None).unwrap();
             assert!(back.revision > underway.revision);

@@ -28,10 +28,10 @@ from zipfile import BadZipFile
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
 
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
-from ...core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE
+from ...core.external_constants import CSV_MIME_TYPE, DEFAULT_OUTPUT_LANGUAGE, XLSX_MIME_TYPE, OutputLanguage
 from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
-from ..storage.calc_sheets.number_formats import DATE_FORMAT, XLSX_NUMBER_LOCALE, numeric_format
+from ..storage.calc_sheets.number_formats import XLSX_NUMBER_LOCALE, date_format, numeric_format
 from ..storage.calc_sheets.spreadsheet_text import is_formula_like, neutralise_csv_text
 from ..storage.calc_sheets.styling import fitted_column_width
 from .errors import ExportFieldError, ExportFormatError
@@ -163,13 +163,15 @@ def serialize_tabular_rows(
     fieldnames: Sequence[str],
     export_format: ExportSerializationFormat,
     sheet_title: str = _DEFAULT_SHEET_TITLE,
+    language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
 ) -> TabularExportResult:
     """Serialize string-keyed rows as deterministic CSV or XLSX.
 
     Field order follows ``fieldnames`` and row order follows ``rows``.
     Text formats coerce values to strings; a workbook keeps a
     :class:`~decimal.Decimal` as a number and a :class:`~datetime.date` as a
-    date on the sheet named ``sheet_title``. Missing fields become empty strings,
+    date on the sheet named ``sheet_title``, the date shown as a reader of
+    ``language`` writes it. Missing fields become empty strings,
     and unknown fields raise
     :class:`~application.export.errors.ExportFieldError`. Returns a
     :class:`~application.export.tabular.TabularExportResult` with encoded bytes,
@@ -181,7 +183,9 @@ def serialize_tabular_rows(
     if export_format is ExportSerializationFormat.CSV:
         payload = _serialize_csv(_text_rows(normalized_rows), fieldnames=normalized_fields)
     elif export_format is ExportSerializationFormat.XLSX:
-        payload = _serialize_xlsx(normalized_rows, fieldnames=normalized_fields, sheet_title=sheet_title)
+        payload = _serialize_xlsx(
+            normalized_rows, fieldnames=normalized_fields, sheet_title=sheet_title, date_pattern=date_format(language)
+        )
     else:
         raise ExportFormatError(
             translated_message=_REFUSED_EXPORT_FORMAT_MESSAGE,
@@ -379,7 +383,7 @@ def _money_pattern() -> str:
     return selected[1]
 
 
-def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCell) -> Cell:
+def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCell, date_pattern: str) -> Cell:
     if isinstance(value, str):
         return _xlsx_string_cell(worksheet, row=row, column=column, value=value)
     from openpyxl.cell.cell import Cell
@@ -388,30 +392,30 @@ def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCel
     if isinstance(value, Decimal):
         cell.number_format = XLSX_NUMBER_LOCALE + _money_pattern()
     else:
-        cell.number_format = DATE_FORMAT
+        cell.number_format = date_pattern
     return cell
 
 
-def _fit_columns(worksheet: Worksheet, records: tuple[list[TabularCell], ...]) -> None:
+def _fit_columns(worksheet: Worksheet, records: tuple[list[TabularCell], ...], *, date_pattern: str) -> None:
     """Size each column to its longest heading or value."""
     from openpyxl.utils import get_column_letter
 
     for column_index, values in enumerate(zip(*records, strict=True), start=1):
-        longest = max(_shown_width(value) for value in values)
+        longest = max(_shown_width(value, date_pattern=date_pattern) for value in values)
         worksheet.column_dimensions[get_column_letter(column_index)].width = fitted_column_width(longest)
 
 
-def _shown_width(value: TabularCell) -> int:
+def _shown_width(value: TabularCell, *, date_pattern: str) -> int:
     """How many characters a cell shows: a figure with its grouping and two places, a date in the date pattern."""
     if isinstance(value, Decimal):
         return len(f"{value:,.2f}")
     if isinstance(value, date):
-        return len(DATE_FORMAT)
+        return len(date_pattern)
     return max((len(line) for line in value.splitlines()), default=0)
 
 
 def _serialize_xlsx(
-    rows: tuple[dict[str, TabularCell], ...], *, fieldnames: tuple[str, ...], sheet_title: str
+    rows: tuple[dict[str, TabularCell], ...], *, fieldnames: tuple[str, ...], sheet_title: str, date_pattern: str
 ) -> bytes:
     """Serialize rows into a single-worksheet XLSX workbook (header + data rows).
 
@@ -436,11 +440,11 @@ def _serialize_xlsx(
     for row_index, record in enumerate(records, start=1):
         worksheet.append(
             [
-                _xlsx_cell(worksheet, row=row_index, column=column_index, value=value)
+                _xlsx_cell(worksheet, row=row_index, column=column_index, value=value, date_pattern=date_pattern)
                 for column_index, value in enumerate(record, start=1)
             ],
         )
-    _fit_columns(worksheet, records)
+    _fit_columns(worksheet, records, date_pattern=date_pattern)
     worksheet.freeze_panes = "A2"
     buffer = BytesIO()
     workbook.save(buffer)

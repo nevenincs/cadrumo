@@ -10,7 +10,7 @@ performs whichever one is chosen.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from types import MappingProxyType
 from typing import ClassVar, Final, cast, override
@@ -47,6 +47,9 @@ class HomeTarget:
 
     kind: HomeTargetKind
     identity: str
+    #: The declaration a next-action row opens, where the projection names one.
+    #: It is where the action is taken, not part of the row's identity.
+    work_unit_id: str | None = field(default=None, compare=False)
 
 
 class HomeTargetSelected(Message):
@@ -554,7 +557,12 @@ class HomeScreen(AccountChromeScreen):
         for item in items:
             reason, label, context = _action_cells(item)
             text, height = _fitted(label, room)
-            table.add_row(text, height=height, key=self._remember(HomeTargetKind.ACTION, home_action_identity(item)))
+            key = self._remember(
+                HomeTargetKind.ACTION,
+                home_action_identity(item),
+                work_unit_id=None if item.work_unit_id is None else str(item.work_unit_id),
+            )
+            table.add_row(text, height=height, key=key)
             contexts.append(tr("tui.home.action_context", label=label, reason=reason, context=context))
         table.display = bool(items)
         self.query_one("#home-action-contexts", Static).update("\n".join(contexts))
@@ -643,8 +651,8 @@ class HomeScreen(AccountChromeScreen):
         """Return the page to its opening heading after focus has settled."""
         self.query_one("#home-page", ContentScroll).scroll_home(animate=False)
 
-    def _remember(self, kind: HomeTargetKind, identity: str) -> str:
-        self._targets[identity] = HomeTarget(kind=kind, identity=identity)
+    def _remember(self, kind: HomeTargetKind, identity: str, *, work_unit_id: str | None = None) -> str:
+        self._targets[identity] = HomeTarget(kind=kind, identity=identity, work_unit_id=work_unit_id)
         return identity
 
     def _restore(self, tables: tuple[ContentDataTable[str], ...]) -> bool:

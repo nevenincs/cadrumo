@@ -268,6 +268,10 @@ export type GoogleAccount = {
   stage: GoogleActStage;
   /** Present exactly when `stage` is "failed". */
   failure: SetupFailureCategory | null;
+  /** Whether the failed act's effect is unknown: Google may hold a grant
+   * for it although the profile stored no sign-in. False unless `stage` is
+   * "failed". */
+  effect_unknown: boolean;
 };
 
 export type SetupSnapshot = {

@@ -525,6 +525,10 @@ pub struct Google {
     /// Why the sign-in or sign-out failed; present exactly when `stage` is
     /// `failed`.
     pub failure: Option<Failure>,
+    /// Whether the failed act's effect is unknown: Google may hold a grant
+    /// for it although the profile stored no sign-in. `false` unless `stage`
+    /// is `failed`.
+    pub effect_unknown: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -968,7 +972,7 @@ mod tests {
                 "failure": null, "refusal": null,
             },
             "runs": [run("review")],
-            "google": {"state": "signed_out", "email": null, "drive_folder_id": null, "stage": "idle", "failure": null},
+            "google": {"state": "signed_out", "email": null, "drive_folder_id": null, "stage": "idle", "failure": null, "effect_unknown": false},
             "details": "Cadrumo setup details\nitem: browser; state: absent; check: quick\n",
         })
     }

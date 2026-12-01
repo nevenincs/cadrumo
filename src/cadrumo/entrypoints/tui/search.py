@@ -381,7 +381,12 @@ def _command_entries(
                 ),
                 action_candidate_id=candidate.action_candidate_id,
             )
-            entries.append((workbench_action_label(candidate.action_candidate_id), action_target))
+            label = (
+                workbench_action_label(candidate.action_candidate_id)
+                if candidate.label_key is None
+                else tr(candidate.label_key)
+            )
+            entries.append((label, action_target))
     return tuple(entries)
 
 

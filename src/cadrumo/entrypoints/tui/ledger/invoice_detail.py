@@ -32,6 +32,7 @@ from ..components.theme import tokenised
 from ..components.workspace_host import replace_workspace_body
 from ..operations.outcome import unknown_outcome_of
 from .controller import LedgerWorkspaceController
+from .entries_common import entry_amount_words
 from .models import LedgerRecordDoorsV1
 from .record_views import LedgerInvoiceCatalogueScreen, invoice_kind_label
 from .workspace_presentation import door_refusal_text, ledger_workspace_page
@@ -113,7 +114,10 @@ def _invoice_supplemental_rows(invoice: CatalogueInvoiceSnapshot) -> list[str]:
         )
     if invoice.recargo_amount is not None:
         rows.append(
-            tr("tui.ledger.invoice.summary.recargo", amount=invoice.recargo_amount.decimal, currency=invoice.currency)
+            tr(
+                "tui.ledger.invoice.summary.recargo",
+                amount=entry_amount_words(invoice.recargo_amount.decimal, invoice.currency),
+            )
         )
     if invoice.rectifies_invoice_number is not None:
         rows.append(tr("tui.ledger.invoice.summary.rectifies", number=invoice.rectifies_invoice_number))
@@ -133,10 +137,9 @@ def _invoice_detail_rows(invoice: CatalogueInvoiceSnapshot) -> list[str]:
         f"{invoice.counterparty_name} · {invoice.counterparty_tax_id or '-'} · {invoice.counterparty_country}",
         tr(
             "tui.ledger.records.totals",
-            base=invoice.base_total.decimal,
-            iva=invoice.iva_total.decimal,
-            total=invoice.grand_total.decimal,
-            currency=invoice.currency,
+            base=entry_amount_words(invoice.base_total.decimal, invoice.currency),
+            iva=entry_amount_words(invoice.iva_total.decimal, invoice.currency),
+            total=entry_amount_words(invoice.grand_total.decimal, invoice.currency),
         ),
         f"{tr('tui.ledger.records.field.payment_status')}: {_payment_label(invoice.payment_status)}",
         tr("tui.ledger.records.lines"),
@@ -386,7 +389,7 @@ class LedgerInvoiceDetailScreen(LedgerWorkspaceScreen):
                     "tui.ledger.records.remove_message",
                     number=baseline.invoice_number,
                     counterparty=baseline.counterparty_name,
-                    total=f"{baseline.grand_total.decimal} {baseline.currency}",
+                    total=entry_amount_words(baseline.grand_total.decimal, baseline.currency),
                 ),
                 confirm_label=lambda: tr("tui.ledger.records.remove"),
                 cancel_label=lambda: tr("tui.ledger.records.cancel"),

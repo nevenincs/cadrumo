@@ -109,7 +109,8 @@ def export_result_values(result: ModeloExportPublicResultV3 | CalculationReviewX
                     ModeloExportEvidenceStatus.LOCAL_CALCULATION_REPORT_NOT_OFFICIAL_AEAT_FILING_EVIDENCE
                 ]
             ),
-            "completeness": tr(f"application.storage.calc_sheets.review.labels.status_{result.review_status.value}"),
+            # A review workbook is not a filing file, so its completeness is not assessed.
+            "completeness": tr("tui.modelo.export.result.completeness.not_assessed"),
             "output_path": result.output_path,
             "byte_size": str(result.byte_size),
             "file_sha256": result.file_sha256,
@@ -141,12 +142,6 @@ def export_result_warnings(
         return (NoticePresentation(severity="warning", message=tr("tui.modelo.export.result.unavailable")),)
     warnings = [NoticePresentation(severity="warning", message=tr("tui.modelo.export.result.warning.not_official"))]
     if isinstance(result, CalculationReviewXlsxResult):
-        warnings.append(
-            NoticePresentation(
-                severity="warning",
-                message=tr(f"application.storage.calc_sheets.review.labels.status_{result.review_status.value}"),
-            )
-        )
         return tuple(warnings)
     if result.software_identity_grade is AeatSoftwareIdentityGrade.DEVELOPMENT_MOCK:
         # A report carries no header of its own: the grade is the one the

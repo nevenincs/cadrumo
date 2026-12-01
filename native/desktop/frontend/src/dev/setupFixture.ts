@@ -413,6 +413,7 @@ export function setupFixture({
     drive_folder_id: signedIn ? "profile-drive-folder" : null,
     stage: "idle",
     failure: null,
+    effect_unknown: false,
   };
   let check: SetupSnapshot["check"] = null;
   let mode: SetupSnapshot["rows_mode"] = "quick";
@@ -473,6 +474,7 @@ export function setupFixture({
             drive_folder_id: null,
             stage: "idle",
             failure: null,
+            effect_unknown: false,
           }
       : {
           state: "signed_out",
@@ -480,6 +482,7 @@ export function setupFixture({
           drive_folder_id: null,
           stage: "idle",
           failure: null,
+          effect_unknown: false,
         };
   const snapshot = (): SetupSnapshot => {
     const now = unread ? [] : rows();
@@ -1033,11 +1036,13 @@ export function setupFixture({
             drive_folder_id: "profile-drive-folder",
             stage: "idle",
             failure: null,
+            effect_unknown: false,
           }
         : {
             ...google,
             stage: "failed",
             failure: "needs_sign_in",
+            effect_unknown: false,
           };
       publish();
     },
@@ -1337,6 +1342,7 @@ export function setupFixture({
         ...google,
         stage: "signing_in",
         failure: null,
+        effect_unknown: false,
       };
       const next = publish();
       later(() => controls.finishGoogle(true));
@@ -1353,6 +1359,7 @@ export function setupFixture({
         drive_folder_id: null,
         stage: "idle",
         failure: null,
+        effect_unknown: false,
       };
       return Promise.resolve(publish());
     },

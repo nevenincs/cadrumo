@@ -30,6 +30,7 @@ class GoogleAuthPreconditionCondition(StrEnum):
     PROFILE_RECORD_SESSION_AVAILABLE = "google.auth.profile_record_session.available"
     REQUIRED_SCOPES_GRANTED = "google.auth.required_scopes.granted"
     CONSENT_GRANTED = "google.auth.consent.granted"
+    CONSENT_RETURNED = "google.auth.consent.returned"
     REFRESH_CREDENTIAL_ISSUED = "google.auth.refresh_credential.issued"
     SIGN_IN_CLIENT_BOUND = "google.auth.sign_in_client.bound"
     GRANT_ACTIVE = "google.auth.grant.active"

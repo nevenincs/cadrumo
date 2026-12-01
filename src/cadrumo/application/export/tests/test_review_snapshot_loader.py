@@ -37,7 +37,6 @@ from ..review_snapshot import (
     EvidenceDisposition,
     ReviewSnapshot,
     ReviewSourceKind,
-    ReviewStatus,
 )
 from ..review_snapshot_loader import CALCULATION_NOTE_FINDING_PREFIX, build_calculation_review_snapshot
 
@@ -119,7 +118,6 @@ def test_saved_decimal_is_preserved_without_inventing_attribution() -> None:
     assert snapshot.amounts[0].currency is None
     assert snapshot.amounts[0].legal_refs == ("test-law",)
     assert snapshot.contributions[0].kind is ReviewSourceKind.UNAVAILABLE
-    assert snapshot.status is ReviewStatus.INCOMPLETE
     assert not snapshot.ledger_rows
 
 
@@ -212,7 +210,6 @@ def test_draft_review_captures_current_selection_without_claiming_filing() -> No
     assert snapshot.calculation_lifecycle.state is CalculationRevisionState.BORRADOR
     assert snapshot.calculation_lifecycle.aeat_confirmation is None
     assert snapshot.calculation_lifecycle.filing_record_id is None
-    assert snapshot.status is ReviewStatus.INCOMPLETE
 
 
 def _with_captured_ledger(revision: CalculationRevision) -> CalculationRevision:

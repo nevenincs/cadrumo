@@ -10,7 +10,10 @@ import pytest
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
+from cadrumo.application.modelo.calculation_report import report_catalogue_text
+from cadrumo.application.modelo.calculation_summary_presentation import REVISION_STATE_LOCALE_KEYS
 from cadrumo.application.user_profile.login_session import resolve_login_target
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
 from cadrumo.domain.modelos.filing_record import (
@@ -94,7 +97,13 @@ def test_selected_historical_filing_exports_its_retained_calculation(
     workbook = openpyxl.load_workbook(output)
     try:
         strings = [str(cell.value) for sheet in workbook for row in sheet for cell in row if cell.value is not None]
-        assert revision_id in strings
+        # The workbook states the retained calculation's state in words and shows no identifier.
+        state_words = {
+            report_catalogue_text(REVISION_STATE_LOCALE_KEYS[CalculationRevisionState.PRESENTADO], language)
+            for language in OutputLanguage
+        }
+        assert state_words & set(strings)
+        assert not any(revision_id in value for value in strings)
         assert not any(cell.data_type == "f" for sheet in workbook for row in sheet for cell in row)
     finally:
         workbook.close()

@@ -53,8 +53,8 @@ export type CalculationReviewXlsxRequest = {
 };
 
 /**
- * Published-byte identity, saved lifecycle and review quality without taxpayer
- * values.
+ * Published-byte identity and the saved calculation's lifecycle, without
+ * taxpayer values.
  */
 export type CalculationReviewXlsxResult = {
   profile_id: string;
@@ -66,7 +66,6 @@ export type CalculationReviewXlsxResult = {
   snapshot_digest: ContentDigest;
   title: string;
   calculation_state: CalculationRevisionState;
-  review_status: ReviewStatus;
 };
 
 /**
@@ -276,8 +275,3 @@ export type PaymentInstalmentElection =
  */
 export type ReadablePayloadCategory =
   "calculation" | "ledger" | "original_attachment" | "evidence_package";
-
-/**
- * Review quality does not confer filing or audit certification.
- */
-export type ReviewStatus = "provisional" | "verified" | "incomplete";

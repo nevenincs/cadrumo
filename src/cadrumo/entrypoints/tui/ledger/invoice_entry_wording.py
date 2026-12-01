@@ -7,6 +7,7 @@ from typing import Final
 from ....core.i18n.render import tr
 from ....domain.invoices.business_premises import SituacionInmueble
 from ....domain.invoices.models import InvoiceLine
+from .entries_common import entry_amount_words
 from .models import LedgerInvoiceEntryV1, LedgerInvoiceLineEntryV1
 
 
@@ -38,8 +39,7 @@ def _recargo_summary_line(entry: LedgerInvoiceEntryV1) -> str | None:
     if entry.recargo_amount is not None:
         return tr(
             "tui.ledger.invoice.summary.recargo",
-            amount=format(entry.recargo_amount, "f"),
-            currency=entry.currency,
+            amount=entry_amount_words(entry.recargo_amount, entry.currency),
         )
     return None
 
@@ -55,7 +55,9 @@ def _retention_summary_line(entry: LedgerInvoiceEntryV1) -> str | None:
         return tr(
             "tui.ledger.invoice.summary.retention",
             rate="-" if entry.retention_rate is None else format(entry.retention_rate, "f"),
-            amount="-" if entry.retention_amount is None else format(entry.retention_amount, "f"),
+            amount="-"
+            if entry.retention_amount is None
+            else entry_amount_words(entry.retention_amount, entry.currency),
         )
     return None
 

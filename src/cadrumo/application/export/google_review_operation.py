@@ -149,6 +149,9 @@ def build_google_review_operation_definition(factory: GoogleReviewOperationPorts
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         ),
         reconciliation_policy=OperationReconciliationPolicy.RESUME_FROM_CHECKPOINT,
+        # A refusal such as a profile with no Google account keeps its served
+        # sentence and sign-in step, so a surface can say why and what to do.
+        public_error_detail=True,
     )
 
 

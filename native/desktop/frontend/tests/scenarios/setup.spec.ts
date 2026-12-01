@@ -1385,6 +1385,7 @@ test("Drive stays hidden without a usable folder and while Google authentication
           ...google,
           email: null,
           failure: null,
+          effect_unknown: false,
         }),
       google,
     );

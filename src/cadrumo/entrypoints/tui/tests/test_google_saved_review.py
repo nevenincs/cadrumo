@@ -50,6 +50,7 @@ from ....application.operations.models import OperationIdentity
 from ....application.operations.persistence.replay import OperationReplayStatus
 from ....application.operations.registry import OperationPublicContractSetV1
 from ....core.config import override_settings
+from ....core.diagnostic_log import stamp_diagnostic_scalar_fields
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import output_language, tr
 from ....core.operations import (
@@ -367,6 +368,8 @@ async def test_installed_screen_requires_exact_human_review_before_showing_regis
         )
         link = screen.query_one(Link)
         assert link.disabled is (defect != "none")
+        # No link to a sheet is offered unless a verified publication named one.
+        assert link.display is (defect == "none")
         if defect == "none":
             assert link.url == "https://docs.google.com/spreadsheets/d/saved-review/edit"
         else:
@@ -418,7 +421,8 @@ async def test_a_profile_without_google_is_told_why_nothing_was_published(monkey
         notice = str(screen.query_one("#saved-google-review-notice", Static).content)
         assert notice == tr("google_review.account_required", locale=output_language())
         assert controllers[0].starts == 1 and controllers[0].applies == controllers[0].reads == 0
-        assert screen.query_one(Link).disabled and not screen.query_one(Link).url
+        link = screen.query_one(Link)
+        assert link.disabled and not link.url and not link.display
 
 
 @pytest.mark.asyncio
@@ -460,15 +464,22 @@ async def test_the_workbench_button_without_a_google_account_says_why_offers_sig
             review = app.screen
             notice = str(review.query_one("#saved-google-review-notice", Static).content)
             step = str(review.query_one("#saved-google-review-next-step", Static).content)
+            link_shown = review.query_one(Link).display
             app.exit(None)
 
         assert notice == tr("google_review.account_required", locale="es")
         assert step == tr("google_review.next_step.sign_in", locale="es")
+        assert not link_shown
     stopped = [record for record in caplog.records if record.getMessage() == "tui_google_review_stopped"]
     assert len(stopped) == 1
-    assert stopped[0].levelno == logging.WARNING
-    assert stopped[0].__dict__["cause"] == "REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED"
-    assert stopped[0].__dict__["next_step"] == "sign_in_google"
+    record = stopped[0]
+    assert record.levelno == logging.WARNING
+    assert record.__dict__["reason_code"] == "REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED"
+    assert record.__dict__["status"] == "refused"
+    assert record.__dict__["action"] == "sign_in_google"
+    # The log writer keeps only these names; a cause under any other name never reaches the file.
+    stamp_diagnostic_scalar_fields(record)
+    assert {"reason_code", "status", "action"} <= set(record.__dict__["_cadrumo_scalar_fields"])
 
 
 @pytest.mark.parametrize("defect", ["profile", "filing", "operation", "category"])

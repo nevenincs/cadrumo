@@ -1766,6 +1766,26 @@ desktop:
     internal: Belső hiba történt. A részleteket a naplóban találod.
   google:
     checking: A Google-bejelentkezés ellenőrzése…
+    failure:
+      blocked_by_network: A hálózatod letiltotta a kapcsolatot a Google-lal. Ellenőrizd
+        a proxyt vagy a tűzfalat, majd jelentkezz be újra.
+      cancelled: Nem fejezted be a Google-bejelentkezést a böngésződben, vagy megszakítottad.
+        Jelentkezz be újra, és fejezd be a böngésződben.
+      effect_unknown: Lehet, hogy a Google már rögzítette az engedélyedet. Nézd meg
+        a Google-fiókodhoz kapcsolt alkalmazásokat, vagy jelentkezz be újra.
+      host_unreachable: Nem sikerült elérni a Google-t. Ellenőrizd az internetkapcsolatot,
+        majd jelentkezz be újra.
+      interrupted: A Google-bejelentkezés megszakadt. Jelentkezz be újra.
+      needs_sign_in: A Google-bejelentkezés nem fejeződött be. Jelentkezz be újra,
+        és engedélyezz minden hozzáférést, amit a Cadrumo kér.
+      not_in_this_build: A Google-bejelentkezés nem érhető el a Cadrumo ezen verziójában.
+      offline: 'Nem sikerült elérni a Google-t: nincs internetkapcsolatod. Csatlakozz,
+        majd jelentkezz be újra.'
+      secure_connection_failed: A biztonságos kapcsolat a Google-lal nem jött létre.
+        Ellenőrizd a számítógép dátumát és idejét, majd jelentkezz be újra.
+      server_error: A Google hibával válaszolt. Jelentkezz be újra néhány perc múlva.
+      unexpected: A Google-bejelentkezés nem fejeződött be. Jelentkezz be újra; a
+        részletek a naplókban vannak.
     not_in_this_build: A Google-bejelentkezés most nem érhető el.
     open_drive: A profil mappájának megnyitása a Google Drive-ban
     palette_sign_in: Hitelesítés a Google-lel
@@ -3063,8 +3083,8 @@ desktop:
       copied_invoices: 'Kimásolt számlák: {count}'
       copied_movements: 'Kimásolt tételek: {count}'
       copy_failed: Nem sikerült másolni. Próbáld újra.
-      copy_invoices: Számlák másolása is (TSV)
-      copy_selection: Másolás TSV-ként
+      copy_invoices: A számlák vágólapra másolása is
+      copy_selection: Másolás a vágólapra
       count_unknown: A tételek számát nem sikerült beolvasni.
       counting: Számolás…
       description: 'Fájl az időszak tételeivel, a könyv oszlopaival és szavaival:
@@ -3842,8 +3862,8 @@ desktop:
         classify_first_hint: Előbb sorold be · az Üzleti… kategóriát is ad
         clear: Kijelölés törlése
         common: Közös értékek
-        copied: 'TSV-ként másolva: {count}'
-        copy: Másolás TSV-ként
+        copied: 'Vágólapra másolva: {count}'
+        copy: Másolás a vágólapra
         cost: '{count} tétel egyenként mentődne, kb. {minutes} perc. Előbb besorolva
           együtt mentődnek.'
         make_rule: Szabály létrehozása
@@ -8664,15 +8684,13 @@ tui:
         reason: Indok (nem kötelező)
         remove_child: Utolsó rész törlése
         review: Felosztás áttekintése
-        stage: A(z) %{parent} %{currency} összegű tétel felosztása a fenti %{count}
-          részre.
+        stage: A(z) %{parent} összegű tétel felosztása a fenti %{count} részre.
         suggestion_heading: Javasolt felosztás
         title: Tétel felosztása
         too_few: Egy felosztáshoz legalább két rész kell.
         too_many: Egy felosztás legfeljebb %{limit} részből állhat.
-        total: 'Részek: %{children} / %{parent} %{currency} · még kiosztandó %{remaining}'
-        unbalanced: A részek összege %{children}, nem a tétel %{parent} %{currency}
-          összege.
+        total: 'Részek: %{children} / %{parent} · még kiosztandó %{remaining}'
+        unbalanced: A részek összege %{children}, nem a tétel %{parent} összege.
       tool:
         allocate: Üzleti használat felosztása
         bulk: Tömeges besorolás
@@ -8823,7 +8841,7 @@ tui:
         lifecycle: Állapot
         marked: Összevonás
       confirm: Megerősítés és mentés
-      entry_label: '{date} · {amount} {currency} · {description}'
+      entry_label: '{date} · {amount} · {description}'
       export:
         again: Új exportálás indítása
         confirming: Ellenőrizd a fenti célt, majd erősítsd meg a fájl írásához.
@@ -8853,7 +8871,7 @@ tui:
         written_facts: '{rows} tétel, {bytes} bájt, {format}'
       field:
         reason: Indoklás (nem kötelező)
-        year: Adóév (ÉÉÉÉ)
+        year: Adóév
       health:
         check_heading: 'Ellenőrzés: {period}'
         counts: 'Tételek: {total} (aktív {active}, archivált {archived}, félretett
@@ -8971,8 +8989,8 @@ tui:
       add_label: Számla PDF-jének vagy képének hozzáadása
       added: '{file} hozzáadva.'
       adding: A dokumentum biztonságos tárolása…
-      already_confirmed: A(z) {number} számla már rögzítve volt (összesen {total}
-        {currency}); semmi sem került hozzáadásra.
+      already_confirmed: A(z) {number} számla már rögzítve volt (összesen {total});
+        semmi sem került hozzáadásra.
       column:
         file: Fájl
         invoice: Számla
@@ -8980,13 +8998,13 @@ tui:
         type: Típus
       confirm: Megerősítés számlaként
       confirm_failed: A számla nem került rögzítésre.
-      confirmed: 'A(z) {number} számla rögzítve: összesen {total} {currency}.'
+      confirmed: 'A(z) {number} számla rögzítve: összesen {total}.'
       confirming: A számla rögzítése a dokumentum alapján…
       detail: 'Méret: {size} bájt · hozzáadva: {captured}'
       draft:
         adjustments: 'Áfapótlék: {recargo} · forrásadó kulcsa: {retention_rate} ·
           forrásadó-levonás: {retention} · ügyfél nevében kifizetett költségek: {suplidos}'
-        amounts: Alap {base} · IVA {rate}% = {iva} · összesen {total} {currency}
+        amounts: Alap {base} · IVA {rate}% = {iva} · összesen {total}
         breakdown: '{index}. adókulcs: {rate} · adóalap: {base} · áfa: {iva} · áfapótlék
           kulcsa: {recargo_rate} · áfapótlék: {recargo}'
         breakdown_empty: Nincs adókulcsonkénti bontás
@@ -9465,13 +9483,13 @@ tui:
       success: 'A(z) {number} számla rögzítve: alap {base}, IVA {iva}, összesen {total}
         {currency}.'
       summary:
-        amounts: Adóalap {base} {currency} · IVA-kulcs {rate}
+        amounts: Adóalap {base} · IVA-kulcs {rate}
         counterparty: 'Partner: {name} · NIF {nif} · {country}'
         identity: '{kind} számla: {number}, kelte {date}'
         lease: 'Üzleti célú helyiség bérlete · ingatlan fekvése: {situacion} · kataszteri
           azonosító: {referencia}'
         operation: '349-es ügyletkód: {code} · teljesítés dátuma: {date}'
-        recargo: 'Kiegyenlítő pótlék: {amount} {currency}'
+        recargo: 'Kiegyenlítő pótlék: {amount}'
         rectifies: Helyesbíti a(z) {number} számlát
         retention: 'IRPF-levonás: kulcs {rate} · összeg {amount}'
       title: Számla hozzáadása
@@ -9719,7 +9737,7 @@ tui:
       staged_heading: 'Ezeket a módosításokat menti:'
       stale: Ez a rekord megváltozott, mióta megnyitottad. Lépj vissza, és nyisd meg
         újra, mielőtt módosítod.
-      totals: '{base} + {iva} = {total} {currency}'
+      totals: '{base} + {iva} = {total}'
       transaction_detail: Tétel részletei
       transaction_field:
         accrual_date: IRPF szerinti elszámolás dátuma (ÉÉÉÉ-HH-NN, nem kötelező)
@@ -10327,7 +10345,7 @@ tui:
       empty: A profilodban még nincsenek kapcsolódó rekordok.
       fact_stated: '[x] {words}'
       fact_unstated: '[ ] {words}'
-      ledger_row: '{date} · {direction} {amount} {currency} · {description}'
+      ledger_row: '{date} · {direction} {amount} · {description}'
       linked_rows: Kapcsolt főkönyvi tételek
       linked_rows_none: Nincs kapcsolt főkönyvi tétel.
       linked_rows_shown: '{total} közül {shown} látható'

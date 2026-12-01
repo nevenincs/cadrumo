@@ -19,14 +19,14 @@ from cadrumo_client.contracts.installation_requests import InstallationAct
 from cadrumo_client.transport.installation_client import open_installed_installation_client
 
 from ....core.i18n.render import output_language, tr
+from ...installation.acts import OfferedAct, offered_acts
+from ...installation.door import InstallationClientOpener
+from ...installation.texts import act_label, act_summary, family_label, worded_in
 from ..components.account_chrome import AccountChromeScreen
 from ..components.language import repaint_tables
 from ..components.theme import BASE_CSS, tokenised
 from ..components.widgets import ContentDataTable, ContentScroll
 from ..navigation import TuiScreenContextV1
-from .acts import OfferedAct, offered_acts
-from .door import InstallationClientOpener
-from .texts import act_label, act_summary, family_label, worded_in
 
 
 class InstallationScreen(AccountChromeScreen):

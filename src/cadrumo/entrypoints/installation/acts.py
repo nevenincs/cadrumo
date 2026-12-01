@@ -1,9 +1,10 @@
-"""The installation acts this interface offers, derived from the runtime's own table.
+"""The installation acts a frontend offers, derived from the runtime's own table.
 
 Nothing here names an act to offer it. The catalogue is the runtime's
 :data:`INSTALLATION_ACT_CONTRACTS`, and each act's form is read from its request
 model, so an act the runtime gains is offered here with a working form before
-anyone writes a screen for it.
+anyone writes a screen for it. It names no frontend: each one that offers the
+acts shares this one derivation.
 """
 
 from __future__ import annotations
@@ -30,8 +31,8 @@ from cadrumo_client.contracts.installation_requests import (
     installation_request_facts,
 )
 
-from ....core.errors.hierarchy import CadrumoError
-from ....core.operations import OperationFrontendProjection
+from ...core.errors.hierarchy import CadrumoError
+from ...core.operations import OperationFrontendProjection
 
 #: Members every request carries that the interface fills in itself.
 _COORDINATE_FIELDS: Final[frozenset[str]] = frozenset({"request_id", "frontend", "action"})
@@ -223,12 +224,19 @@ class OfferedAct:
         """Whether no request for this act can change a record."""
         return not self.contract.facts.changes_records
 
-    def request(self, values: Mapping[str, object], *, confirmed: bool = False) -> InstallationActRequest:
+    def request(
+        self,
+        values: Mapping[str, object],
+        *,
+        frontend: OperationFrontendProjection,
+        confirmed: bool = False,
+    ) -> InstallationActRequest:
         """Build this act's request from the form's values.
 
         Args:
             values: Each offered member's value as the form holds it: a
                 boolean for a switch, text for everything else.
+            frontend: The frontend the request records it came from.
             confirmed: Whether the person has confirmed a changing act.
 
         Raises:
@@ -236,7 +244,7 @@ class OfferedAct:
         """
         document: dict[str, object] = {
             "request_id": str(uuid4()),
-            "frontend": OperationFrontendProjection.TUI.value,
+            "frontend": frontend.value,
         }
         if self.asks_confirmation:
             document[CONFIRMATION_FIELD] = confirmed

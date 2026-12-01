@@ -19,8 +19,8 @@ from cadrumo_client.contracts.installation_requests import INSTALLATION_ACT_CONT
 
 from ....core.config import override_settings
 from ....core.directory_scan import scan_directory
-from ..installation.acts import InstallationFamily, offered_acts
-from ..installation.texts import act_label, act_summary, family_label, field_label
+from ...installation.acts import InstallationFamily, offered_acts
+from ...installation.texts import act_label, act_summary, family_label, field_label
 from ..reference.filters import filters_of
 from ..reference.reads import ReferenceRead
 from ..reference.texts import filter_label, read_label, read_summary
@@ -31,15 +31,17 @@ _LOCALES = ("en", "es", "ca", "hu")
 _NAMESPACES = ("tui.installation.", "tui.reference.")
 _TUI_PACKAGE = Path(__file__).resolve().parents[1]
 _RUNTIME_TUI_PACKAGE = _TUI_PACKAGE.parents[2] / "cadrumo_runtime" / "host" / "frontend" / "tui"
+#: The installation acts the terminal interface shares with the command line the desktop runs.
+_SHARED_INSTALLATION_PACKAGE = _TUI_PACKAGE.parent / "installation"
 _LOCALES_ROOT = Path(__file__).resolve().parents[3] / "locales"
 
 
 def _called_keys() -> frozenset[str]:
-    """Every literal key of the two namespaces a terminal-interface module passes to ``tr``."""
+    """Every literal key of the two namespaces a terminal-interface or shared installation module passes to ``tr``."""
     keys: set[str] = set()
     paths = (
         path
-        for root in (_TUI_PACKAGE, _RUNTIME_TUI_PACKAGE)
+        for root in (_TUI_PACKAGE, _RUNTIME_TUI_PACKAGE, _SHARED_INSTALLATION_PACKAGE)
         for path in scan_directory(root, pattern="*.py", recursive=True)
     )
     for path in paths:

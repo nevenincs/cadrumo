@@ -273,57 +273,57 @@ modelo:
             heading: Régimen general
         section:
           adjudicatario:
-            heading: Adjudicatario (4)
+            heading: Adjudicatario
           aeronave:
-            heading: Características y datos técnicos (7) · Aeronaves
+            heading: Características y datos técnicos · Aeronaves
           complementaria:
-            heading: Declaración complementaria (9)
+            heading: Declaración complementaria
           datos-presentacion:
             heading: Datos de presentación
           devengo:
-            heading: Devengo (2)
+            heading: Devengo
           embarcacion:
-            heading: Características y datos técnicos (7) · Embarcaciones
+            heading: Características y datos técnicos · Embarcaciones
           firma:
-            heading: Firma (11)
+            heading: Firma
           hecho:
-            heading: Hecho imponible (6)
+            heading: Hecho imponible
           identificacion:
-            heading: Identificación (1)
+            heading: Identificación
           ingreso:
-            heading: Ingreso (10)
+            heading: Ingreso
           legacy-aeronave:
-            heading: 6. Características y datos técnicos (7) · Aeronaves
+            heading: Características y datos técnicos · Aeronaves
           legacy-complementaria:
-            heading: 8. Declaración complementaria (9)
+            heading: Declaración complementaria
           legacy-devengo:
-            heading: 2. Devengo (2)
+            heading: Devengo
           legacy-embarcacion:
-            heading: 6. Características y datos técnicos (7) · Embarcaciones
+            heading: Características y datos técnicos · Embarcaciones
           legacy-firma:
-            heading: 9. Firma (11)
+            heading: Firma
           legacy-hecho:
-            heading: 5. Hecho imponible (6)
+            heading: Hecho imponible
           legacy-identificacion:
-            heading: 1. Identificación (1)
+            heading: Identificación
           legacy-ingreso:
-            heading: 10. Ingreso (10)
+            heading: Ingreso
           legacy-liquidacion:
-            heading: 7. Liquidación (8)
+            heading: Liquidación
           legacy-situacion:
-            heading: 4. Situación tributaria (5)
+            heading: Situación tributaria
           legacy-transmitente:
-            heading: 3. Transmitente (3)
+            heading: Transmitente
           legacy-vehiculo:
-            heading: 6. Características y datos técnicos (7) · Vehículos
+            heading: Características y datos técnicos · Vehículos
           liquidacion:
-            heading: Liquidación (8)
+            heading: Liquidación
           situacion:
-            heading: Situación tributaria (5)
+            heading: Situación tributaria
           transmitente:
-            heading: Transmitente (3)
+            heading: Transmitente
           vehiculo:
-            heading: Características y datos técnicos (7) · Vehículos
+            heading: Características y datos técnicos · Vehículos
       revision:
         2004-2015:
           construct:
