@@ -41,17 +41,17 @@ modelo:
             heading: Income in kind
         section:
           complementaria:
-            heading: Supplementary return (6)
+            heading: Supplementary return
           contraprest-cesion-dchos-imagen:
             heading: Consideration for image rights
           devengo:
-            heading: Tax period (2)
+            heading: Tax period
           ganancias-patrim-aprovecham-forestales:
             heading: Capital gains from forestry use
           identificacion:
-            heading: Declarant (1)
+            heading: Declarant
           ingreso:
-            heading: Payment (4)
+            heading: Payment
           premios:
             heading: Prizes
           rendim-actividades-economicas:

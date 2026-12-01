@@ -36,15 +36,15 @@ modelo:
           retenciones: Levont adó és adóelőleg
         section:
           complementaria:
-            heading: Kiegészítő bevallás (6)
+            heading: Kiegészítő bevallás
           devengo:
-            heading: Adómegállapítási időszak (2)
+            heading: Adómegállapítási időszak
           identificacion:
-            heading: Azonosítás (1)
+            heading: Azonosítás
           ingreso:
-            heading: Befizetés (4)
+            heading: Befizetés
           liquidacion:
-            heading: Adóelszámolás (3) · A) Levont adó és adóelőleg
+            heading: Adóelszámolás · A) Levont adó és adóelőleg
           pago-cuenta:
             heading: B) Adóelőleg
           total:

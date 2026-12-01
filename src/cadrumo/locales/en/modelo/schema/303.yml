@@ -765,9 +765,9 @@ modelo:
           ciudad-banco:
             heading: City
           complementaria:
-            heading: Supplementary return (5)
+            heading: Supplementary return
           complementaria-2022:
-            heading: Supplementary return (8)
+            heading: Supplementary return
           concurso:
             heading: Insolvency declared in this period
           conjunta:
@@ -783,7 +783,7 @@ modelo:
           devengado:
             heading: Output VAT
           devengo:
-            heading: Tax period (2)
+            heading: Tax period
           direccion-banco:
             heading: Bank address
           exonerado:
@@ -801,7 +801,7 @@ modelo:
           iban:
             heading: IBAN
           identificacion:
-            heading: Identification (1)
+            heading: Identification
           importacion-corriente:
             heading: 'Imports: current goods'
           importacion-inversion:
@@ -849,11 +849,11 @@ modelo:
           reagp:
             heading: Agriculture, livestock and fishing scheme compensation
           rectificacion-devolucion:
-            heading: Correction refund (9)
+            heading: Correction refund
           rectificaciones-deducciones:
             heading: Adjustment of deductions
           rectificativa:
-            heading: Amendment (5)
+            heading: Amendment
           redeme:
             heading: Monthly refund register
           regimen:

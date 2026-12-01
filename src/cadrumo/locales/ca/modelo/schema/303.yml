@@ -767,9 +767,9 @@ modelo:
           ciudad-banco:
             heading: Ciutat
           complementaria:
-            heading: Complementària (5)
+            heading: Complementària
           complementaria-2022:
-            heading: Complementària (8)
+            heading: Complementària
           concurso:
             heading: Declaració de concurs en aquest període
           conjunta:
@@ -785,7 +785,7 @@ modelo:
           devengado:
             heading: IVA meritat
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           direccion-banco:
             heading: Adreça del banc
           exonerado:
@@ -803,7 +803,7 @@ modelo:
           iban:
             heading: IBAN
           identificacion:
-            heading: Identificació (1)
+            heading: Identificació
           importacion-corriente:
             heading: 'Importacions: béns corrents'
           importacion-inversion:
@@ -851,11 +851,11 @@ modelo:
           reagp:
             heading: Compensacions en règim especial d’agricultura, ramaderia i pesca
           rectificacion-devolucion:
-            heading: Rectificació (9)
+            heading: Rectificació
           rectificaciones-deducciones:
             heading: Rectificació de deduccions
           rectificativa:
-            heading: Rectificativa (5)
+            heading: Rectificativa
           redeme:
             heading: Registre de devolució mensual
           regimen:

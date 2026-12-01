@@ -243,11 +243,11 @@ modelo:
           periodo: Időszak
         section:
           devengo:
-            heading: Adómegállapítási időszak (2)
+            heading: Adómegállapítási időszak
           identificacion:
-            heading: Bevalló (1)
+            heading: Bevalló
           ingreso:
-            heading: Befizetés (4)
+            heading: Befizetés
       revision:
         2019-2023:
           casilla:

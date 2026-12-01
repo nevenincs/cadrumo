@@ -3594,13 +3594,13 @@ modelo:
           cuota:
             heading: Áfaösszeg (EUR)
           declarante:
-            heading: 1. Adóalany
+            heading: Adóalany
           ejercicio:
             heading: Év
           ejercicio-periodo:
-            heading: 2. Adóév és időszak
+            heading: Adóév és időszak
           exterior-servicios:
-            heading: 3. Szolgáltatásnyújtás
+            heading: Szolgáltatásnyújtás
           fila-1:
             heading: '1'
           fila-10:
@@ -3658,7 +3658,7 @@ modelo:
           fila-9:
             heading: '9'
           importaciones:
-            heading: 3. 150 euró alatti termékimport
+            heading: 150 euró alatti termékimport
           nif:
             heading: Adóazonosító / CII
           niva:
@@ -3683,13 +3683,13 @@ modelo:
           tipo-periodo:
             heading: Időszak típusa
           union-bienes:
-            heading: 4. Spanyolországból történő termékértékesítés
+            heading: Spanyolországból történő termékértékesítés
           union-envio:
-            heading: 6. Más tagállamokból történő termékértékesítés
+            heading: Más tagállamokból történő termékértékesítés
           union-ep:
-            heading: 5. Más tagállami telephelyekről nyújtott szolgáltatások
+            heading: Más tagállami telephelyekről nyújtott szolgáltatások
           union-servicios:
-            heading: 3. Spanyolországból és EU-n kívüli telephelyekről nyújtott szolgáltatások
+            heading: Spanyolországból és EU-n kívüli telephelyekről nyújtott szolgáltatások
       revision:
         esquema-exterior:
           casilla:

@@ -235,11 +235,11 @@ modelo:
           periodo: Period
         section:
           devengo:
-            heading: Tax period (2)
+            heading: Tax period
           identificacion:
-            heading: Declarant (1)
+            heading: Declarant
           ingreso:
-            heading: Payment (4)
+            heading: Payment
       revision:
         2019-2023:
           casilla:

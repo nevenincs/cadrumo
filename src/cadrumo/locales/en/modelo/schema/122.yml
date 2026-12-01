@@ -33,24 +33,24 @@ modelo:
           ascendientes:
             heading: Dependent ascendants with disabilities
           complementaria:
-            heading: 5. Supplementary return
+            heading: Supplementary return
           contribuyente:
-            heading: 1. Taxpayer not required to file an income tax return
+            heading: Taxpayer not required to file an income tax return
           conyuge:
             heading: Non-separated spouse with disabilities
           descendientes:
-            heading: 2. Repayment of excess advance deductions · Dependent descendants
+            heading: Repayment of excess advance deductions · Dependent descendants
               with disabilities
           ejercicio:
             heading: Tax year
           familia-numerosa:
             heading: Large family
           ingreso:
-            heading: 4. Payment
+            heading: Payment
           liquidacion:
-            heading: 3. Tax calculation
+            heading: Tax calculation
           representante:
-            heading: 6. Representative
+            heading: Representative
       revision:
         2017-y-siguientes:
           casilla:

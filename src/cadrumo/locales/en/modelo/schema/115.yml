@@ -24,15 +24,15 @@ modelo:
             heading: Withholding on urban property rentals
         section:
           complementaria:
-            heading: Supplementary return (4)
+            heading: Supplementary return
           devengo:
-            heading: Tax period (2)
+            heading: Tax period
           identificacion:
-            heading: Identification (1)
+            heading: Identification
           ingreso:
-            heading: Payment (5)
+            heading: Payment
           liquidacion:
-            heading: Tax calculation (3)
+            heading: Tax calculation
       revision:
         2019-y-siguientes:
           casilla:

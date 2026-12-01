@@ -1593,7 +1593,7 @@ modelo:
       form:
         authored:
           activities:
-            heading: 3. Datos estadísticos · Actividades
+            heading: Datos estadísticos · Actividades
           activity-code:
             heading: Código
           activity-description:
@@ -1611,15 +1611,15 @@ modelo:
           agriculture-compensation:
             heading: Compensaciones · agricultura, ganadería y pesca
           common-settlement:
-            heading: 7. Liquidación anual · territorio común
+            heading: Liquidación anual · territorio común
           deduction-adjustment:
             heading: Rectificación de deducciones
           deduction-group-1:
-            heading: 13. IVA deducible · Grupo 1
+            heading: IVA deducible · Grupo 1
           deduction-group-2:
-            heading: 13. IVA deducible · Grupo 2
+            heading: IVA deducible · Grupo 2
           deduction-group-3:
-            heading: 13. IVA deducible · Grupo 3
+            heading: IVA deducible · Grupo 3
           deduction-total:
             heading: Suma de deducciones
           domestic-current:
@@ -1679,11 +1679,11 @@ modelo:
           prior-receipt:
             heading: Número identificativo de la declaración anterior
           specific-operations:
-            heading: 11. Operaciones específicas
+            heading: Operaciones específicas
           surname:
             heading: Apellidos o razón social
           territorial-settlement:
-            heading: 8. Tributación a varias Administraciones
+            heading: Tributación a varias Administraciones
           year:
             heading: Ejercicio
         column:
@@ -1816,79 +1816,79 @@ modelo:
             heading: Total operaciones intragrupo corrientes
         section:
           1-sujeto-pasivo:
-            heading: 1. Sujeto pasivo
+            heading: Sujeto pasivo
           10-volumen-de-operaciones:
-            heading: 10. Volumen de operaciones
+            heading: Volumen de operaciones
           12-prorratas:
-            heading: 12. Prorratas
+            heading: Prorratas
           2-devengo:
-            heading: 2. Devengo
+            heading: Devengo
           3-datos-estadisticos:
-            heading: 3. Datos estadísticos
+            heading: Datos estadísticos
           4-representante-personas-fisicas-comunid-bienes:
-            heading: 4. Representante · Personas físicas y comunidades de bienes
+            heading: Representante · Personas físicas y comunidades de bienes
           4-representante-personas-juridicas:
-            heading: 4. Representante · Personas jurídicas
+            heading: Representante · Personas jurídicas
           5-operaciones-reg-gral:
-            heading: 5. Operaciones en régimen general
+            heading: Operaciones en régimen general
           5-operaciones-reg-gral-base-imponible-y-c-0050f7:
-            heading: 5. Régimen general · Devengado · Régimen especial de agencias
-              de viajes
+            heading: Régimen general · Devengado · Régimen especial de agencias de
+              viajes
           5-operaciones-reg-gral-base-imponible-y-c-542bb5:
-            heading: 5. Régimen general · Devengado · Adquisiciones intracomunitarias
+            heading: Régimen general · Devengado · Adquisiciones intracomunitarias
               de servicios
           5-operaciones-reg-gral-base-imponible-y-c-5505bd:
-            heading: 5. Régimen general · Devengado · Régimen especial del criterio
-              de caja
+            heading: Régimen general · Devengado · Régimen especial del criterio de
+              caja
           5-operaciones-reg-gral-base-imponible-y-c-93d4a1:
-            heading: 5. Régimen general · Devengado · Régimen especial de bienes usados
+            heading: Régimen general · Devengado · Régimen especial de bienes usados
           5-operaciones-reg-gral-base-imponible-y-c-9faf8e:
-            heading: 5. Régimen general · Devengado · Adquisiciones intracomunitarias
+            heading: Régimen general · Devengado · Adquisiciones intracomunitarias
               de bienes
           5-operaciones-reg-gral-base-imponible-y-c-a46fd9:
-            heading: 5. Régimen general · Devengado · Operaciones intragrupo
+            heading: Régimen general · Devengado · Operaciones intragrupo
           5-operaciones-reg-gral-base-imponible-y-c-f2cdb2:
-            heading: 5. Régimen general · Devengado · Régimen ordinario
+            heading: Régimen general · Devengado · Régimen ordinario
           5-operaciones-reg-gral-base-imponible-y-c-fef341:
-            heading: 5. Régimen general · Devengado · Recargo de equivalencia
+            heading: Régimen general · Devengado · Recargo de equivalencia
           5-operaciones-reg-gral-base-imponible-y-cuota:
-            heading: 5. Régimen general · Base imponible y cuota
+            heading: Régimen general · Base imponible y cuota
           5-operaciones-reg-gral-iva-deducible:
-            heading: 5. Régimen general · IVA deducible
+            heading: Régimen general · IVA deducible
           5-operaciones-reg-gral-iva-deducible-adqu-315b09:
-            heading: 5. Régimen general · Deducible · Adquisiciones intracomunitarias
+            heading: Régimen general · Deducible · Adquisiciones intracomunitarias
               de servicios
           5-operaciones-reg-gral-iva-deducible-adqu-812147:
-            heading: 5. Régimen general · Deducible · Adquisiciones intracomunitarias
+            heading: Régimen general · Deducible · Adquisiciones intracomunitarias
               de bienes de inversión
           5-operaciones-reg-gral-iva-deducible-adqu-84c649:
-            heading: 5. Régimen general · Deducible · Adquisiciones intracomunitarias
+            heading: Régimen general · Deducible · Adquisiciones intracomunitarias
               de bienes corrientes
           5-operaciones-reg-gral-iva-deducible-impo-56be24:
-            heading: 5. Régimen general · Deducible · Importaciones de bienes de inversión
+            heading: Régimen general · Deducible · Importaciones de bienes de inversión
           5-operaciones-reg-gral-iva-deducible-impo-f31793:
-            heading: 5. Régimen general · Deducible · Importaciones de bienes corrientes
+            heading: Régimen general · Deducible · Importaciones de bienes corrientes
           5-operaciones-reg-gral-iva-deducible-oper-0e46cf:
-            heading: 5. Régimen general · Deducible · Operaciones intragrupo corrientes
+            heading: Régimen general · Deducible · Operaciones intragrupo corrientes
           5-operaciones-reg-gral-iva-deducible-oper-3192c1:
-            heading: 5. Régimen general · Deducible · Operaciones intragrupo con bienes
+            heading: Régimen general · Deducible · Operaciones intragrupo con bienes
               de inversión
           5-operaciones-reg-gral-iva-deducible-oper-5198bd:
-            heading: 5. Régimen general · Deducible · Operaciones interiores con bienes
+            heading: Régimen general · Deducible · Operaciones interiores con bienes
               de inversión
           5-operaciones-reg-gral-iva-deducible-oper-6cb02a:
-            heading: 5. Régimen general · Deducible · Operaciones interiores corrientes
+            heading: Régimen general · Deducible · Operaciones interiores corrientes
               de bienes y servicios
           6-operaciones-reg-simplificado:
-            heading: 6. Operaciones en régimen simplificado
+            heading: Operaciones en régimen simplificado
           6-operaciones-reg-simplificado-act-agrico-8df6bd:
-            heading: 6. Régimen simplificado · Actividades agrícolas y ganaderas
+            heading: Régimen simplificado · Actividades agrícolas y ganaderas
           6-operaciones-reg-simplificado-actividad-1:
-            heading: 6. Régimen simplificado · Actividad 1
+            heading: Régimen simplificado · Actividad 1
           6-operaciones-reg-simplificado-actividad-2:
-            heading: 6. Régimen simplificado · Actividad 2
+            heading: Régimen simplificado · Actividad 2
           9-resultado-de-las-liquidaciones:
-            heading: 9. Resultado de las liquidaciones
+            heading: Resultado de las liquidaciones
       revision:
         '2021':
           casilla:

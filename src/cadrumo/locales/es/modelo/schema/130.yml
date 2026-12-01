@@ -41,13 +41,13 @@ modelo:
             heading: Página 1 · Pago fraccionado
         section:
           complementaria:
-            heading: Complementaria (7)
+            heading: Complementaria
           devengo:
-            heading: Devengo (2)
+            heading: Devengo
           identificacion:
-            heading: Declarante (1)
+            heading: Declarante
           ingreso:
-            heading: Ingreso (4)
+            heading: Ingreso
           liquidacion-3-i-actividades-econ-estim-directa:
             heading: I. Actividades económicas en estimación directa
           liquidacion-3-ii-actividades-agricolas-ga-829910:

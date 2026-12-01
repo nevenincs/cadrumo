@@ -39,19 +39,19 @@ modelo:
               heading: Descendent 4
           section:
             acuse:
-              heading: 7. Justificant de recepció
+              heading: Justificant de recepció
             ascendientes:
-              heading: 3. Ascendents
+              heading: Ascendents
             descendientes:
-              heading: 2. Fills i altres descendents
+              heading: Fills i altres descendents
             firma:
-              heading: 6. Data i signatura de la comunicació
+              heading: Data i signatura de la comunicació
             pensiones:
-              heading: 4. Pensions compensatòries i aliments
+              heading: Pensions compensatòries i aliments
             perceptor:
-              heading: 1. Dades del perceptor
+              heading: Dades del perceptor
             vivienda:
-              heading: 5. Habitatge habitual
+              heading: Habitatge habitual
       revision:
         2012-01-31-y-siguientes:
           casilla:

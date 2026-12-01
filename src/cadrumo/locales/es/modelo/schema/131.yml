@@ -240,11 +240,11 @@ modelo:
           periodo: Período
         section:
           devengo:
-            heading: Devengo (2)
+            heading: Devengo
           identificacion:
-            heading: Declarante (1)
+            heading: Declarante
           ingreso:
-            heading: Ingreso (4)
+            heading: Ingreso
       revision:
         2019-2023:
           casilla:

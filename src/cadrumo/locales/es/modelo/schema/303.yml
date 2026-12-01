@@ -161,29 +161,37 @@ modelo:
           dr303-45:
             label: Total a deducir - Cuota
           dr303-47:
-            label: RS - 1T-2T-3T - Suma ingresos a cuenta conjunto actividades
+            label: Régimen simplificado, 1T-2T-3T - Suma de ingresos a cuenta del
+              conjunto de actividades
           dr303-48:
-            label: RS - 4T - Suma cuotas derivadas régimen simplificado conjunto actividades
+            label: Régimen simplificado, 4T - Suma de cuotas derivadas del conjunto
+              de actividades
           dr303-49:
-            label: RS - 4T - Suma ingresos a cuenta realizados en el ejercicio
+            label: Régimen simplificado, 4T - Suma de ingresos a cuenta realizados
+              en el ejercicio
           dr303-50:
-            label: RS - 4T - Resultado ([48]-[49])
+            label: Régimen simplificado, 4T - Resultado ([48] - [49])
           dr303-51:
-            label: RS - Cuotas devengadas adquisiciones intracomunitarias bienes
+            label: Régimen simplificado - Cuotas devengadas por adquisiciones intracomunitarias
+              de bienes
           dr303-52:
-            label: RS - Cuotas devengadas entregas activos fijos
+            label: Régimen simplificado - Cuotas devengadas por entregas de activos
+              fijos
           dr303-53:
-            label: RS - Cuotas devengadas IVA devengado inversión sujeto pasivo
+            label: Régimen simplificado - Cuotas de IVA devengado por inversión del
+              sujeto pasivo
           dr303-54:
-            label: RS - Total cuota resultante
+            label: Régimen simplificado - Total de la cuota resultante
           dr303-55:
-            label: RS - IVA deducible adquisición o importación activos fijos
+            label: Régimen simplificado - IVA deducible por adquisición o importación
+              de activos fijos
           dr303-56:
-            label: RS - IVA deducible regularización bienes inversión
+            label: Régimen simplificado - IVA deducible por regularización de bienes
+              de inversión
           dr303-57:
-            label: RS - Total IVA deducible régimen simplificado ([55]+[56])
+            label: Régimen simplificado - Total de IVA deducible ([55] + [56])
           dr303-58:
-            label: RS - Resultado régimen simplificado ([54]-[57])
+            label: Resultado del régimen simplificado ([54] - [57])
           dr303-59:
             label: Información adicional - Entregas intracomunitarias bienes y servicios
           dr303-60:
@@ -403,144 +411,146 @@ modelo:
             label: Resultado del régimen general (cuota devengada - cuota deducible)
           m303-deducciones-sector-1-domestic-current-base:
             help: Casilla 700 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Operac. Interiores - Bienes
-              y servicios corrientes - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, operaciones
+              interiores - Bienes y servicios corrientes - Base imponible
           m303-deducciones-sector-1-domestic-current-cuota:
             help: Casilla 701 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Operac. Interiores - Bienes
-              y servicios corrientes - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, operaciones
+              interiores - Bienes y servicios corrientes - Cuota deducible
           m303-deducciones-sector-1-domestic-investment-base:
             help: Casilla 702 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Operac. Interiores - Bienes
-              inversión - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, operaciones
+              interiores - Bienes de inversión - Base imponible
           m303-deducciones-sector-1-domestic-investment-cuota:
             help: Casilla 703 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Operac. Interiores - Bienes
-              inversión - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, operaciones
+              interiores - Bienes de inversión - Cuota deducible
           m303-deducciones-sector-1-import-current-base:
             help: Casilla 704 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Importaciones - Bienes
-              corrientes - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, importaciones
+              - Bienes corrientes - Base imponible
           m303-deducciones-sector-1-import-current-cuota:
             help: Casilla 705 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Importaciones - Bienes
-              corrientes - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, importaciones
+              - Bienes corrientes - Cuota deducible
           m303-deducciones-sector-1-import-investment-base:
             help: Casilla 706 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Importaciones - Bienes
-              inversión - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, importaciones
+              - Bienes de inversión - Base imponible
           m303-deducciones-sector-1-import-investment-cuota:
             help: Casilla 707 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Importaciones - Bienes
-              inversión - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, importaciones
+              - Bienes de inversión - Cuota deducible
           m303-deducciones-sector-1-intra-eu-current-base:
             help: Casilla 708 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Adquisic. intracomun.
-              - Bienes corrientes y servicios - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes corrientes y servicios - Base imponible
           m303-deducciones-sector-1-intra-eu-current-cuota:
             help: Casilla 709 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Adquisic. intracomun.
-              - Bienes corrientes y servicios - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes corrientes y servicios - Cuota deducible
           m303-deducciones-sector-1-intra-eu-investment-base:
             help: Casilla 710 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Adquisic. intracomun.
-              - Bienes inversión - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes de inversión - Base imponible
           m303-deducciones-sector-1-intra-eu-investment-cuota:
             help: Casilla 711 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - IVA ded. Adquisic. intracomun.
-              - Bienes inversión - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 1 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes de inversión - Cuota deducible
           m303-deducciones-sector-1-investment-regularisation:
             help: Casilla 716 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - Regularización de bienes de inversión
+            label: 13. Regímenes de deducción diferenciados - 1 - Regularización de
+              bienes de inversión
           m303-deducciones-sector-1-reagp-base:
             help: Casilla 712 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - Compensac. rég. especial agric./ganad./pesca
-              - Base impon.
+            label: 13. Regímenes de deducción diferenciados - 1 - Compensación, régimen
+              especial de agricultura, ganadería y pesca - Base imponible
           m303-deducciones-sector-1-reagp-cuota:
             help: Casilla 713 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - Compensac. rég. especial agric./ganad./pesca
-              - Cuota deduc.
+            label: 13. Regímenes de deducción diferenciados - 1 - Compensación, régimen
+              especial de agricultura, ganadería y pesca - Cuota deducible
           m303-deducciones-sector-1-rectification-base:
             help: Casilla 714 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - Rectificación de deducciones -
-              Base impon.
+            label: 13. Regímenes de deducción diferenciados - 1 - Rectificación de
+              deducciones - Base imponible
           m303-deducciones-sector-1-rectification-cuota:
             help: Casilla 715 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - Rectificación de deducciones -
-              Cuota deduc.
+            label: 13. Regímenes de deducción diferenciados - 1 - Rectificación de
+              deducciones - Cuota deducible
           m303-deducciones-sector-1-total:
             help: Casilla 717 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 1 - Suma de deducciones
+            label: 13. Regímenes de deducción diferenciados - 1 - Suma de deducciones
           m303-deducciones-sector-2-domestic-current-base:
             help: Casilla 718 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Operac. Interiores - Bienes
-              y servicios corrientes - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, operaciones
+              interiores - Bienes y servicios corrientes - Base imponible
           m303-deducciones-sector-2-domestic-current-cuota:
             help: Casilla 719 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Operac. Interiores - Bienes
-              y servicios corrientes - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, operaciones
+              interiores - Bienes y servicios corrientes - Cuota deducible
           m303-deducciones-sector-2-domestic-investment-base:
             help: Casilla 720 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Operac. Interiores - Bienes
-              inversión - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, operaciones
+              interiores - Bienes de inversión - Base imponible
           m303-deducciones-sector-2-domestic-investment-cuota:
             help: Casilla 721 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Operac. Interiores - Bienes
-              inversión - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, operaciones
+              interiores - Bienes de inversión - Cuota deducible
           m303-deducciones-sector-2-import-current-base:
             help: Casilla 722 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Importaciones - Bienes
-              corrientes - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, importaciones
+              - Bienes corrientes - Base imponible
           m303-deducciones-sector-2-import-current-cuota:
             help: Casilla 723 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Importaciones - Bienes
-              corrientes - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, importaciones
+              - Bienes corrientes - Cuota deducible
           m303-deducciones-sector-2-import-investment-base:
             help: Casilla 724 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Importaciones - Bienes
-              inversión - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, importaciones
+              - Bienes de inversión - Base imponible
           m303-deducciones-sector-2-import-investment-cuota:
             help: Casilla 725 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Importaciones - Bienes
-              inversión - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, importaciones
+              - Bienes de inversión - Cuota deducible
           m303-deducciones-sector-2-intra-eu-current-base:
             help: Casilla 726 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Adquisic. intracomun.
-              - Bienes corrientes y servicios - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes corrientes y servicios - Base imponible
           m303-deducciones-sector-2-intra-eu-current-cuota:
             help: Casilla 727 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Adquisic. intracomun.
-              - Bienes corrientes y servicios - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes corrientes y servicios - Cuota deducible
           m303-deducciones-sector-2-intra-eu-investment-base:
             help: Casilla 728 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Adquisic. intracomun.
-              - Bienes inversión - Base imponible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes de inversión - Base imponible
           m303-deducciones-sector-2-intra-eu-investment-cuota:
             help: Casilla 729 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - IVA ded. Adquisic. intracomun.
-              - Bienes inversión - Cuota deducible
+            label: 13. Regímenes de deducción diferenciados - 2 - IVA deducible, adquisiciones
+              intracomunitarias - Bienes de inversión - Cuota deducible
           m303-deducciones-sector-2-investment-regularisation:
             help: Casilla 734 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - Regularización de bienes de inversión
+            label: 13. Regímenes de deducción diferenciados - 2 - Regularización de
+              bienes de inversión
           m303-deducciones-sector-2-reagp-base:
             help: Casilla 730 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - Compensac. rég. especial agric./ganad./pesca
-              - Base impon.
+            label: 13. Regímenes de deducción diferenciados - 2 - Compensación, régimen
+              especial de agricultura, ganadería y pesca - Base imponible
           m303-deducciones-sector-2-reagp-cuota:
             help: Casilla 731 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - Compensac. rég. especial agric./ganad./pesca
-              - Cuota deduc.
+            label: 13. Regímenes de deducción diferenciados - 2 - Compensación, régimen
+              especial de agricultura, ganadería y pesca - Cuota deducible
           m303-deducciones-sector-2-rectification-base:
             help: Casilla 732 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - Rectificación de deducciones -
-              Base impon.
+            label: 13. Regímenes de deducción diferenciados - 2 - Rectificación de
+              deducciones - Base imponible
           m303-deducciones-sector-2-rectification-cuota:
             help: Casilla 733 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - Rectificación de deducciones -
-              Cuota deduc.
+            label: 13. Regímenes de deducción diferenciados - 2 - Rectificación de
+              deducciones - Cuota deducible
           m303-deducciones-sector-2-total:
             help: Casilla 735 del modelo 303, ejercicio 2022.
-            label: 13. Reg. Deducc. Diferenc.- 2 - Suma de deducciones
+            label: 13. Regímenes de deducción diferenciados - 2 - Suma de deducciones
           m303-exonerado-390-107:
             help: Casilla 107 del modelo 303, ejercicio 2022.
             label: 'Información de la tributación por razón de territorio: Territorio
@@ -766,9 +776,9 @@ modelo:
           ciudad-banco:
             heading: Ciudad
           complementaria:
-            heading: Complementaria (5)
+            heading: Complementaria
           complementaria-2022:
-            heading: Complementaria (8)
+            heading: Complementaria
           concurso:
             heading: Declaración de concurso en este período
           conjunta:
@@ -784,7 +794,7 @@ modelo:
           devengado:
             heading: IVA devengado
           devengo:
-            heading: Devengo (2)
+            heading: Devengo
           direccion-banco:
             heading: Dirección del banco
           exonerado:
@@ -802,7 +812,7 @@ modelo:
           iban:
             heading: IBAN
           identificacion:
-            heading: Identificación (1)
+            heading: Identificación
           importacion-corriente:
             heading: 'Importaciones: bienes corrientes'
           importacion-inversion:
@@ -851,11 +861,11 @@ modelo:
             heading: Compensaciones en régimen especial de agricultura, ganadería
               y pesca
           rectificacion-devolucion:
-            heading: Rectificación (9)
+            heading: Rectificación
           rectificaciones-deducciones:
             heading: Rectificación de deducciones
           rectificativa:
-            heading: Rectificativa (5)
+            heading: Rectificativa
           redeme:
             heading: Registro de devolución mensual
           regimen:

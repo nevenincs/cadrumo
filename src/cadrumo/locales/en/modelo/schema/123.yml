@@ -64,15 +64,15 @@ modelo:
           retenciones: Withholdings and payments on account
         section:
           complementaria:
-            heading: Supplementary return (6)
+            heading: Supplementary return
           devengo:
-            heading: Tax period (2)
+            heading: Tax period
           identificacion:
-            heading: Identification (1)
+            heading: Identification
           ingreso:
-            heading: Payment (4)
+            heading: Payment
           liquidacion:
-            heading: Tax calculation (3)
+            heading: Tax calculation
       revision:
         2019-2023:
           casilla:

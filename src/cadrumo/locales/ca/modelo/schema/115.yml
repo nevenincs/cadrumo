@@ -25,15 +25,15 @@ modelo:
             heading: Retencions per arrendament d’immobles urbans
         section:
           complementaria:
-            heading: Complementària (4)
+            heading: Complementària
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           identificacion:
-            heading: Identificació (1)
+            heading: Identificació
           ingreso:
-            heading: Ingrés (5)
+            heading: Ingrés
           liquidacion:
-            heading: Liquidació (3)
+            heading: Liquidació
       revision:
         2019-y-siguientes:
           casilla:

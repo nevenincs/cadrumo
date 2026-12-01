@@ -39,19 +39,19 @@ modelo:
               heading: Descendiente 4
           section:
             acuse:
-              heading: 7. Acuse de recibo
+              heading: Acuse de recibo
             ascendientes:
-              heading: 3. Ascendientes
+              heading: Ascendientes
             descendientes:
-              heading: 2. Hijos y otros descendientes
+              heading: Hijos y otros descendientes
             firma:
-              heading: 6. Fecha y firma de la comunicación
+              heading: Fecha y firma de la comunicación
             pensiones:
-              heading: 4. Pensiones compensatorias y alimentos
+              heading: Pensiones compensatorias y alimentos
             perceptor:
-              heading: 1. Datos del perceptor
+              heading: Datos del perceptor
             vivienda:
-              heading: 5. Vivienda habitual
+              heading: Vivienda habitual
       revision:
         2012-01-31-y-siguientes:
           casilla:

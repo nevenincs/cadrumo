@@ -3594,13 +3594,13 @@ modelo:
           cuota:
             heading: VAT amount (EUR)
           declarante:
-            heading: 1. Taxpayer
+            heading: Taxpayer
           ejercicio:
             heading: Year
           ejercicio-periodo:
-            heading: 2. Tax year and period
+            heading: Tax year and period
           exterior-servicios:
-            heading: 3. Supplies of services
+            heading: Supplies of services
           fila-1:
             heading: '1'
           fila-10:
@@ -3658,7 +3658,7 @@ modelo:
           fila-9:
             heading: '9'
           importaciones:
-            heading: 3. Imports of goods below €150
+            heading: Imports of goods below €150
           nif:
             heading: Tax ID / CII
           niva:
@@ -3683,13 +3683,13 @@ modelo:
           tipo-periodo:
             heading: Period type
           union-bienes:
-            heading: 4. Supplies of goods from Spain
+            heading: Supplies of goods from Spain
           union-envio:
-            heading: 6. Supplies of goods from other Member States
+            heading: Supplies of goods from other Member States
           union-ep:
-            heading: 5. Services from establishments in other Member States
+            heading: Services from establishments in other Member States
           union-servicios:
-            heading: 3. Services from Spain and establishments outside the EU
+            heading: Services from Spain and establishments outside the EU
       revision:
         esquema-exterior:
           casilla:

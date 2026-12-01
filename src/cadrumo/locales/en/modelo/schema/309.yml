@@ -266,57 +266,57 @@ modelo:
             heading: General regime
         section:
           adjudicatario:
-            heading: Successful bidder (4)
+            heading: Successful bidder
           aeronave:
-            heading: Technical details (7) · Aircraft
+            heading: Technical details · Aircraft
           complementaria:
-            heading: Supplementary return (9)
+            heading: Supplementary return
           datos-presentacion:
             heading: Filing details
           devengo:
-            heading: Tax period (2)
+            heading: Tax period
           embarcacion:
-            heading: Technical details (7) · Vessels
+            heading: Technical details · Vessels
           firma:
-            heading: Signature (11)
+            heading: Signature
           hecho:
-            heading: Taxable event (6)
+            heading: Taxable event
           identificacion:
-            heading: Identification (1)
+            heading: Identification
           ingreso:
-            heading: Payment (10)
+            heading: Payment
           legacy-aeronave:
-            heading: 6. Technical details (7) · Aircraft
+            heading: Technical details · Aircraft
           legacy-complementaria:
-            heading: 8. Supplementary return (9)
+            heading: Supplementary return
           legacy-devengo:
-            heading: 2. Tax period (2)
+            heading: Tax period
           legacy-embarcacion:
-            heading: 6. Technical details (7) · Vessels
+            heading: Technical details · Vessels
           legacy-firma:
-            heading: 9. Signature (11)
+            heading: Signature
           legacy-hecho:
-            heading: 5. Taxable event (6)
+            heading: Taxable event
           legacy-identificacion:
-            heading: 1. Identification (1)
+            heading: Identification
           legacy-ingreso:
-            heading: 10. Payment (10)
+            heading: Payment
           legacy-liquidacion:
-            heading: 7. Tax calculation (8)
+            heading: Tax calculation
           legacy-situacion:
-            heading: 4. Tax status (5)
+            heading: Tax status
           legacy-transmitente:
-            heading: 3. Transferor (3)
+            heading: Transferor
           legacy-vehiculo:
-            heading: 6. Technical details (7) · Vehicles
+            heading: Technical details · Vehicles
           liquidacion:
-            heading: Tax calculation (8)
+            heading: Tax calculation
           situacion:
-            heading: Tax status (5)
+            heading: Tax status
           transmitente:
-            heading: Transferor (3)
+            heading: Transferor
           vehiculo:
-            heading: Technical details (7) · Vehicles
+            heading: Technical details · Vehicles
       revision:
         2004-2015:
           construct:

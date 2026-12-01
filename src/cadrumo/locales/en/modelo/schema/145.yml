@@ -39,19 +39,19 @@ modelo:
               heading: Descendant 4
           section:
             acuse:
-              heading: 7. Acknowledgement of receipt
+              heading: Acknowledgement of receipt
             ascendientes:
-              heading: 3. Ascendants
+              heading: Ascendants
             descendientes:
-              heading: 2. Children and other descendants
+              heading: Children and other descendants
             firma:
-              heading: 6. Communication date and signature
+              heading: Communication date and signature
             pensiones:
-              heading: 4. Spousal maintenance and child support
+              heading: Spousal maintenance and child support
             perceptor:
-              heading: 1. Recipient details
+              heading: Recipient details
             vivienda:
-              heading: 5. Main residence
+              heading: Main residence
       revision:
         2012-01-31-y-siguientes:
           casilla:

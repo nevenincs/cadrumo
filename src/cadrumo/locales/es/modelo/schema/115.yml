@@ -25,15 +25,15 @@ modelo:
             heading: Retenciones por arrendamiento de inmuebles urbanos
         section:
           complementaria:
-            heading: Complementaria (4)
+            heading: Complementaria
           devengo:
-            heading: Devengo (2)
+            heading: Devengo
           identificacion:
-            heading: Identificación (1)
+            heading: Identificación
           ingreso:
-            heading: Ingreso (5)
+            heading: Ingreso
           liquidacion:
-            heading: Liquidación (3)
+            heading: Liquidación
       revision:
         2019-y-siguientes:
           casilla:

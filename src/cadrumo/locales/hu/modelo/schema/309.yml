@@ -269,57 +269,57 @@ modelo:
             heading: Általános rendszer
         section:
           adjudicatario:
-            heading: Nyertes ajánlattevő (4)
+            heading: Nyertes ajánlattevő
           aeronave:
-            heading: Műszaki adatok (7) · Légi járművek
+            heading: Műszaki adatok · Légi járművek
           complementaria:
-            heading: Kiegészítő bevallás (9)
+            heading: Kiegészítő bevallás
           datos-presentacion:
             heading: Benyújtási adatok
           devengo:
-            heading: Adómegállapítási időszak (2)
+            heading: Adómegállapítási időszak
           embarcacion:
-            heading: Műszaki adatok (7) · Vízi járművek
+            heading: Műszaki adatok · Vízi járművek
           firma:
-            heading: Aláírás (11)
+            heading: Aláírás
           hecho:
-            heading: Adóköteles ügylet (6)
+            heading: Adóköteles ügylet
           identificacion:
-            heading: Azonosítás (1)
+            heading: Azonosítás
           ingreso:
-            heading: Befizetés (10)
+            heading: Befizetés
           legacy-aeronave:
-            heading: 6. Műszaki adatok (7) · Légi járművek
+            heading: Műszaki adatok · Légi járművek
           legacy-complementaria:
-            heading: 8. Kiegészítő bevallás (9)
+            heading: Kiegészítő bevallás
           legacy-devengo:
-            heading: 2. Adómegállapítási időszak (2)
+            heading: Adómegállapítási időszak
           legacy-embarcacion:
-            heading: 6. Műszaki adatok (7) · Vízi járművek
+            heading: Műszaki adatok · Vízi járművek
           legacy-firma:
-            heading: 9. Aláírás (11)
+            heading: Aláírás
           legacy-hecho:
-            heading: 5. Adóköteles ügylet (6)
+            heading: Adóköteles ügylet
           legacy-identificacion:
-            heading: 1. Azonosítás (1)
+            heading: Azonosítás
           legacy-ingreso:
-            heading: 10. Befizetés (10)
+            heading: Befizetés
           legacy-liquidacion:
-            heading: 7. Adóelszámolás (8)
+            heading: Adóelszámolás
           legacy-situacion:
-            heading: 4. Adózási helyzet (5)
+            heading: Adózási helyzet
           legacy-transmitente:
-            heading: 3. Átruházó (3)
+            heading: Átruházó
           legacy-vehiculo:
-            heading: 6. Műszaki adatok (7) · Járművek
+            heading: Műszaki adatok · Járművek
           liquidacion:
-            heading: Adóelszámolás (8)
+            heading: Adóelszámolás
           situacion:
-            heading: Adózási helyzet (5)
+            heading: Adózási helyzet
           transmitente:
-            heading: Átruházó (3)
+            heading: Átruházó
           vehiculo:
-            heading: Műszaki adatok (7) · Járművek
+            heading: Műszaki adatok · Járművek
       revision:
         2004-2015:
           construct:

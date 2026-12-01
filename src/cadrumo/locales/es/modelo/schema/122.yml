@@ -35,24 +35,24 @@ modelo:
           ascendientes:
             heading: Ascendientes con discapacidad a cargo
           complementaria:
-            heading: 5. Autoliquidación complementaria
+            heading: Autoliquidación complementaria
           contribuyente:
-            heading: 1. Contribuyente no obligado a presentar declaración
+            heading: Contribuyente no obligado a presentar declaración
           conyuge:
             heading: Cónyuge no separado con discapacidad
           descendientes:
-            heading: 2. Regularización por percepción indebida del abono anticipado
-              de las deducciones · Descendientes con discapacidad a cargo
+            heading: Regularización por percepción indebida del abono anticipado de
+              las deducciones · Descendientes con discapacidad a cargo
           ejercicio:
             heading: Ejercicio
           familia-numerosa:
             heading: Familia numerosa
           ingreso:
-            heading: 4. Ingreso
+            heading: Ingreso
           liquidacion:
-            heading: 3. Liquidación
+            heading: Liquidación
           representante:
-            heading: 6. Representante
+            heading: Representante
       revision:
         2017-y-siguientes:
           casilla:

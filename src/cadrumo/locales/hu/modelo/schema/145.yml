@@ -40,19 +40,19 @@ modelo:
               heading: Leszármazott 4
           section:
             acuse:
-              heading: 7. Átvételi elismervény
+              heading: Átvételi elismervény
             ascendientes:
-              heading: 3. Felmenők
+              heading: Felmenők
             descendientes:
-              heading: 2. Gyermekek és más leszármazottak
+              heading: Gyermekek és más leszármazottak
             firma:
-              heading: 6. Az adatközlés dátuma és aláírása
+              heading: Az adatközlés dátuma és aláírása
             pensiones:
-              heading: 4. Házastársi és gyermektartás
+              heading: Házastársi és gyermektartás
             perceptor:
-              heading: 1. A jövedelem jogosultjának adatai
+              heading: A jövedelem jogosultjának adatai
             vivienda:
-              heading: 5. Állandó lakóhely
+              heading: Állandó lakóhely
       revision:
         2012-01-31-y-siguientes:
           casilla:

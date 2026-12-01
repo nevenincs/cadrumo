@@ -42,17 +42,17 @@ modelo:
             heading: Természetbeni jövedelmek
         section:
           complementaria:
-            heading: Kiegészítő bevallás (6)
+            heading: Kiegészítő bevallás
           contraprest-cesion-dchos-imagen:
             heading: Képmáshoz fűződő jogok átengedésének ellenértéke
           devengo:
-            heading: Adómegállapítási időszak (2)
+            heading: Adómegállapítási időszak
           ganancias-patrim-aprovecham-forestales:
             heading: Erdőhasznosításból származó vagyonnyereség
           identificacion:
-            heading: Bevalló (1)
+            heading: Bevalló
           ingreso:
-            heading: Befizetés (4)
+            heading: Befizetés
           premios:
             heading: Nyeremények
           rendim-actividades-economicas:

@@ -35,15 +35,15 @@ modelo:
           retenciones: Retencions i ingressos a compte
         section:
           complementaria:
-            heading: Complementària (6)
+            heading: Complementària
           devengo:
-            heading: Meritació (2)
+            heading: Meritació
           identificacion:
-            heading: Identificació (1)
+            heading: Identificació
           ingreso:
-            heading: Ingrés (4)
+            heading: Ingrés
           liquidacion:
-            heading: Liquidació (3) · A) Retencions i ingressos a compte
+            heading: Liquidació · A) Retencions i ingressos a compte
           pago-cuenta:
             heading: B) Pagament a compte
           total:
