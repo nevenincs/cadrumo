@@ -43,6 +43,7 @@ from ..operations.registry import (
 )
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..storage.calc_sheets.engine import build_export_plan
+from ..storage.calc_sheets.human_workbook import human_workbook
 from ..storage.calc_sheets.records import OperatorInputs, RelationValues, SheetExportPlan, SheetReviewMetadata
 from ..storage.calc_sheets.review_workbook import ReviewLabelResolver, build_review_workbook
 from ..storage.calc_sheets.workbook_export import resolve_published_snapshot
@@ -424,16 +425,19 @@ class GoogleSheetsExportService:
 
     def _build_plan(self, snapshot: RegistrySnapshot, *, prefill_relations: bool) -> SheetExportPlan:
         if prefill_relations:
-            return self._plan_builder(
+            plan = self._plan_builder(
                 snapshot,
                 operator_inputs=OperatorInputs(),
                 relation_resolver=resolve_relations_from_local_store,
             )
-        return self._plan_builder(
-            snapshot,
-            operator_inputs=OperatorInputs(),
-            relation_values=RelationValues(),
-        )
+        else:
+            plan = self._plan_builder(
+                snapshot,
+                operator_inputs=OperatorInputs(),
+                relation_values=RelationValues(),
+            )
+        # The workbook leaves the machine: only the person-readable projection is sent.
+        return human_workbook(plan, snapshot)
 
 
 class GoogleSheetsExportOperationExecutor:

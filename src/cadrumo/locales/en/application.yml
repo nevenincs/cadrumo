@@ -4664,6 +4664,56 @@ application:
         communication_guide: Change the data in %{inputs_tab}. Modelo displays the
           communication; it does not calculate withholding.
         reported_data_caption: Reported data · edit the inputs in the source sheets
+      human:
+        constraint:
+          allowed_values: 'allowed values: %{values}'
+          maximum: maximum %{value}
+          maximum_length: at most %{length} characters
+          minimum: minimum %{value}
+          minimum_length: at least %{length} characters
+          unbounded: no numeric limit
+        guide:
+          blank_cell: An empty cell is a missing value. Fill in the data you need
+            before you use the result.
+          scenario_inputs: Edit the data in %{inputs_tab}. %{calculations_tab} shows
+            the result and %{tariffs_tab} the parameters it applies.
+          working_document: Working document. It does not prove that a return was
+            filed.
+        headers:
+          amount: Amount
+          counterparty: Counterparty
+          currency: Currency
+          data_origin: Where the value comes from
+          declared_value: Declared value
+          eur_amount: Amount in euros
+          explanation: Explanation
+          fx_rate: Exchange rate to euros
+          iva_amount: IVA amount
+          iva_rate: IVA rate
+          legal_basis: Legal basis
+          official_source: Official source
+          taxable_base: Taxable base
+        ledger_income:
+          cash_received: Payments received
+          declared_withholding: Withholding stated on income invoices
+          ingresos_integros: Gross income counted for tax
+          taxable_base: Taxable base of income
+        legal_article: article %{article}
+        origin:
+          calculated_value: Calculated
+          entered_value: Value you entered
+          input_value: Input value
+          ledger_movement: Recorded movement
+          replaced_value: Value you replaced
+          source_value: Source value
+        parameter_for: 'Parameter for: %{concepts}'
+        previous:
+          filing_year: 'Modelo %{modelo} · tax year %{year} · boxes: %{casillas}'
+          period_offset: 'Modelo %{modelo} · shifted by %{periods} periods · boxes:
+            %{casillas}'
+        protected:
+          calculated: Calculated data and references
+          reference: Data and references
       layout:
         errors:
           undeclared_reference: The spreadsheet layout references an item not declared

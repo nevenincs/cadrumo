@@ -4845,6 +4845,56 @@ application:
         communication_guide: Módosítsd az adatokat az %{inputs_tab} lapon. A Modelo
           az adatközlést mutatja; adóelőleget nem számít.
         reported_data_caption: Bevallott adatok · szerkeszd a bemeneteket a forráslapokon
+      human:
+        constraint:
+          allowed_values: 'megengedett értékek: %{values}'
+          maximum: legfeljebb %{value}
+          maximum_length: legfeljebb %{length} karakter
+          minimum: legalább %{value}
+          minimum_length: legalább %{length} karakter
+          unbounded: nincs számszerű korlát
+        guide:
+          blank_cell: Az üres cella hiányzó adatot jelent. Töltsd ki a szükséges adatokat,
+            mielőtt az eredményt használod.
+          scenario_inputs: Az adatokat a(z) %{inputs_tab} lapon szerkeszd. A(z) %{calculations_tab}
+            lap mutatja az eredményt, a(z) %{tariffs_tab} lap pedig az alkalmazott
+            paramétereket.
+          working_document: Munkadokumentum. Nem igazolja a bevallás benyújtását.
+        headers:
+          amount: Összeg
+          counterparty: Partner
+          currency: Pénznem
+          data_origin: Az adat eredete
+          declared_value: Bevallott érték
+          eur_amount: Összeg euróban
+          explanation: Magyarázat
+          fx_rate: Átváltási árfolyam euróra
+          iva_amount: IVA összege
+          iva_rate: IVA-kulcs
+          legal_basis: Jogszabályi alap
+          official_source: Hivatalos forrás
+          taxable_base: Adóalap
+        ledger_income:
+          cash_received: Beérkezett befizetések
+          declared_withholding: A bevételi számlákon feltüntetett levonások
+          ingresos_integros: Adóügyileg figyelembe vett bruttó bevétel
+          taxable_base: A bevételek adóalapja
+        legal_article: '%{article}. cikk'
+        origin:
+          calculated_value: Számítás
+          entered_value: Általad megadott adat
+          input_value: Bemeneti adat
+          ledger_movement: Rögzített tétel
+          replaced_value: Általad felülírt adat
+          source_value: Forrásadat
+        parameter_for: 'Paraméter ehhez: %{concepts}'
+        previous:
+          filing_year: 'Modelo %{modelo} · %{year}. adóév · mezők: %{casillas}'
+          period_offset: 'Modelo %{modelo} · %{periods} időszakos eltolás · mezők:
+            %{casillas}'
+        protected:
+          calculated: Számított adatok és hivatkozások
+          reference: Adatok és hivatkozások
       layout:
         errors:
           undeclared_reference: A táblázatelrendezés olyan elemre hivatkozik, amelyet

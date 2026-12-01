@@ -4909,6 +4909,56 @@ application:
           comunicación; no calcula retenciones.
         reported_data_caption: Datos declarados · edita las entradas en las hojas
           de origen
+      human:
+        constraint:
+          allowed_values: 'valores admitidos: %{values}'
+          maximum: máximo %{value}
+          maximum_length: 'longitud máxima: %{length} caracteres'
+          minimum: mínimo %{value}
+          minimum_length: 'longitud mínima: %{length} caracteres'
+          unbounded: sin límite numérico
+        guide:
+          blank_cell: Una celda vacía es un dato pendiente. Completa los datos necesarios
+            antes de usar el resultado.
+          scenario_inputs: Edita los datos en %{inputs_tab}. %{calculations_tab} muestra
+            el resultado y %{tariffs_tab}, los parámetros que aplica.
+          working_document: Documento de trabajo. No acredita la presentación de una
+            declaración.
+        headers:
+          amount: Importe
+          counterparty: Contraparte
+          currency: Moneda
+          data_origin: Origen del dato
+          declared_value: Valor declarado
+          eur_amount: Importe en euros
+          explanation: Explicación
+          fx_rate: Cambio a euros
+          iva_amount: Cuota de IVA
+          iva_rate: Tipo de IVA
+          legal_basis: Normativa
+          official_source: Fuente oficial
+          taxable_base: Base imponible
+        ledger_income:
+          cash_received: Cobros recibidos
+          declared_withholding: Retenciones declaradas en las facturas de ingresos
+          ingresos_integros: Ingresos íntegros fiscalmente computables
+          taxable_base: Base imponible de los ingresos
+        legal_article: artículo %{article}
+        origin:
+          calculated_value: Cálculo
+          entered_value: Dato que has introducido
+          input_value: Dato de entrada
+          ledger_movement: Movimiento registrado
+          replaced_value: Dato que has sustituido
+          source_value: Dato de origen
+        parameter_for: 'Parámetro para: %{concepts}'
+        previous:
+          filing_year: 'Modelo %{modelo} · ejercicio %{year} · casillas: %{casillas}'
+          period_offset: 'Modelo %{modelo} · desplazamiento de %{periods} períodos
+            · casillas: %{casillas}'
+        protected:
+          calculated: Datos calculados y referencias de consulta
+          reference: Datos y referencias de consulta
       layout:
         errors:
           undeclared_reference: El diseño de la hoja de cálculo referencia un elemento

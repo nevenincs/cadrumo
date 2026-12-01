@@ -4896,6 +4896,56 @@ application:
         communication_guide: Canvia les dades a %{inputs_tab}. Modelo mostra la comunicació;
           no calcula retencions.
         reported_data_caption: Dades declarades · edita les entrades als fulls d’origen
+      human:
+        constraint:
+          allowed_values: 'valors admesos: %{values}'
+          maximum: màxim %{value}
+          maximum_length: 'longitud màxima: %{length} caràcters'
+          minimum: mínim %{value}
+          minimum_length: 'longitud mínima: %{length} caràcters'
+          unbounded: sense límit numèric
+        guide:
+          blank_cell: Una cel·la buida és una dada pendent. Completa les dades necessàries
+            abans de fer servir el resultat.
+          scenario_inputs: Edita les dades a %{inputs_tab}. %{calculations_tab} mostra
+            el resultat i %{tariffs_tab}, els paràmetres que aplica.
+          working_document: Document de treball. No acredita la presentació de cap
+            declaració.
+        headers:
+          amount: Import
+          counterparty: Contrapart
+          currency: Moneda
+          data_origin: Origen de la dada
+          declared_value: Valor declarat
+          eur_amount: Import en euros
+          explanation: Explicació
+          fx_rate: Canvi a euros
+          iva_amount: Quota d'IVA
+          iva_rate: Tipus d'IVA
+          legal_basis: Normativa
+          official_source: Font oficial
+          taxable_base: Base imposable
+        ledger_income:
+          cash_received: Cobraments rebuts
+          declared_withholding: Retencions declarades a les factures d'ingressos
+          ingresos_integros: Ingressos íntegres fiscalment computables
+          taxable_base: Base imposable dels ingressos
+        legal_article: article %{article}
+        origin:
+          calculated_value: Càlcul
+          entered_value: Dada que has introduït
+          input_value: Dada d'entrada
+          ledger_movement: Moviment registrat
+          replaced_value: Dada que has substituït
+          source_value: Dada d'origen
+        parameter_for: 'Paràmetre per a: %{concepts}'
+        previous:
+          filing_year: 'Model %{modelo} · exercici %{year} · caselles: %{casillas}'
+          period_offset: 'Model %{modelo} · desplaçament de %{periods} períodes ·
+            caselles: %{casillas}'
+        protected:
+          calculated: Dades calculades i referències de consulta
+          reference: Dades i referències de consulta
       layout:
         errors:
           undeclared_reference: El disseny del full de càlcul referència un element
