@@ -203,6 +203,7 @@ const ADMITTED: &[(&str, Kind)] = &[
     ("ledger.rule.remove", Write),
     ("ledger.rule.trial", Read),
     ("ledger.sealed.read", Read),
+    ("ledger.search", Read),
     ("ledger.split.check", Read),
     ("ledger.split.manual", Write),
     ("ledger.split.review", Review),

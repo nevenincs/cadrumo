@@ -200,6 +200,7 @@ FAMILIES: dict[str, tuple[str, tuple[str, ...]]] = {
             "ledger.known-values",
             "ledger.list",
             "ledger.preflight",
+            "ledger.search",
             "ledger.status",
             "ledger.view",
         ),

@@ -529,3 +529,42 @@ test("a declarations search that fails says why instead of reading as no matches
       }),
   ).toBeVisible();
 });
+
+test("a counterparty's movements and invoices are listed before the documentation and open their record", async ({
+  page: target,
+}) => {
+  await target.goto("/scenarios.html?scenario=ledger&latency=0&bar=off");
+  await target.locator("[data-rail=ledger]").click();
+  await expect(
+    target.locator(".ledger-movements [role=grid] [data-kind=data]").first(),
+  ).toBeVisible();
+  await target
+    .locator(".rail")
+    .getByRole("button", { name: label("desktop.profile.title"), exact: true })
+    .click();
+  await search(target, "Coworking Ribera");
+  const invoices = palette(target).locator(
+    '[cmdk-item][data-value^="ledger:invoice:"]',
+  );
+  await expect(invoices.first()).toBeVisible();
+  await expect(invoices.first()).toContainText(
+    label("desktop.palette.kind_invoice"),
+  );
+  // The person's records come before any documentation page.
+  const values = await palette(target)
+    .locator("[cmdk-item]")
+    .evaluateAll((items) =>
+      items.map((item) => item.getAttribute("data-value")),
+    );
+  const firstRecord = values.findIndex((value) => value?.startsWith("ledger:"));
+  const firstPage = values.findIndex((value) => value?.startsWith("doc:"));
+  expect(firstRecord).toBeGreaterThanOrEqual(0);
+  if (firstPage >= 0) expect(firstRecord).toBeLessThan(firstPage);
+  const chosen = await invoices.first().getAttribute("data-value");
+  const id = chosen!.split(":")[2]!;
+  await invoices.first().click();
+  await expect(palette(target)).toHaveCount(0);
+  await expect(
+    target.locator(`.ledger-invoices [role=grid] [data-key="${id}"]`),
+  ).toHaveAttribute("aria-selected", "true");
+});

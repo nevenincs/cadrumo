@@ -350,6 +350,7 @@ export const LEDGER_DEFINITIONS = [
   "ledger.rule.remove",
   "ledger.rule.trial",
   "ledger.sealed.read",
+  "ledger.search",
   "ledger.split.check",
   "ledger.split.manual",
   "ledger.split.review",
@@ -756,6 +757,10 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
     LedgerReadContracts["ledger.status"]["request"],
     "profile_id"
   >;
+  "ledger.search": Omit<
+    LedgerReadContracts["ledger.search"]["request"],
+    "profile_id"
+  >;
   "ledger.preflight": Omit<
     LedgerReadContracts["ledger.preflight"]["request"],
     "profile_id"
@@ -945,6 +950,7 @@ export interface LedgerResults extends LedgerClassifyJobResults {
   "ledger.invoice.remove": InvoiceRemoveResult;
   "ledger.invoice.attach_document": InvoiceDocumentAttachProjection;
   "ledger.status": LedgerReadContracts["ledger.status"]["result"];
+  "ledger.search": LedgerReadContracts["ledger.search"]["result"];
   "ledger.preflight": LedgerReadContracts["ledger.preflight"]["result"];
   "ledger.import": LedgerTransferContracts["ledger.import"]["result"];
   "ledger.export": LedgerTransferContracts["ledger.export"]["result"];

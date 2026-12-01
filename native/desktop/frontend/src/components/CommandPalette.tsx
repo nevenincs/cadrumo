@@ -18,7 +18,14 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
+import type { IconName } from "@/components/ui/icon";
 import type { DocsResultKind, DocsSearchResult } from "../ipc/docsBridge";
+import type {
+  LedgerSearchHitV1,
+  LedgerSearchResultV1,
+} from "../shell/ledgerSearch";
+import { formatDayFigures } from "../shared/dateFormats";
+import { formatAmount } from "../shared/numbers";
 import type {
   ModeloDeclarationsSearchHitV1,
   ModeloDeclarationsSearchResultV1,
@@ -35,6 +42,11 @@ export type DocsSearch =
  * search. */
 export type DeclarationsSearch =
   ((query: string) => Promise<ModeloDeclarationsSearchResultV1>) | null;
+
+/** Ledger records search provider; null where the window has no Ledger or
+ * no profile to search. */
+export type LedgerSearch =
+  ((query: string) => Promise<LedgerSearchResultV1>) | null;
 
 /** What a pasted `cadrumo:` link offers: the one entry that opens it, or,
  * with no `open`, the reason it cannot. */
@@ -61,6 +73,16 @@ const kindOrder = (kind: DocsResultKind) => {
   return at === -1 ? KIND_ORDER.length : at;
 };
 
+// A ledger hit's kind: the word on its badge and its icon.
+const LEDGER_KIND: Record<
+  LedgerSearchHitV1["kind"],
+  { label: string; icon: IconName }
+> = {
+  movement: { label: "desktop.palette.kind_movement", icon: "ledger" },
+  invoice: { label: "desktop.palette.kind_invoice", icon: "page" },
+  document: { label: "desktop.palette.kind_document", icon: "fileArchive" },
+};
+
 const SEARCH_DEBOUNCE_MS = 120;
 const MIN_QUERY = 2;
 // While a query also searches the documentation, only the best few actions
@@ -69,6 +91,52 @@ const ACTIONS_WHEN_SEARCHING = 6;
 // Documentation yields the list to the actions: only its best few results
 // are shown while searching.
 const DOCS_WHEN_SEARCHING = 5;
+
+/**
+ * A search the backend answers beside the documentation's: debounced, a newer
+ * query superseding an older one, and an answer kept only for the query and
+ * provider that produced it. A failed search says why, apart from "no
+ * matches".
+ */
+function useServedSearch<Hit>(
+  query: string,
+  active: boolean,
+  provider: ((query: string) => Promise<{ hits: Hit[] }>) | null,
+): { hits: Hit[]; failure: string | null } {
+  const [answer, setAnswer] = useState<{
+    query: string;
+    source: unknown;
+    hits: Hit[];
+    failure: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!active || !provider) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      const identity = { query, source: provider };
+      provider(query)
+        .then(
+          (result) =>
+            current &&
+            setAnswer({ ...identity, hits: result.hits, failure: null }),
+        )
+        .catch(
+          (error: unknown) =>
+            current &&
+            setAnswer({ ...identity, hits: [], failure: failureCode(error) }),
+        );
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, active, provider]);
+  const held =
+    active && answer?.query === query && answer.source === provider
+      ? answer
+      : null;
+  return { hits: held?.hits ?? [], failure: held?.failure ?? null };
+}
 
 function Highlighted({
   text,
@@ -116,6 +184,8 @@ export function CommandPalette({
   openDoc,
   searchDeclarations = null,
   openDeclarationHit,
+  searchLedger = null,
+  openLedgerHit,
   close,
   fallbackFocus,
   language,
@@ -131,11 +201,15 @@ export function CommandPalette({
   /** Opens the local work a hit names, or the Declaraciones list at its
    * row. */
   openDeclarationHit?: (hit: ModeloDeclarationsSearchHitV1) => void;
+  searchLedger?: LedgerSearch;
+  /** Opens the movement, invoice or document a hit names in the Libro. */
+  openLedgerHit?: (hit: LedgerSearchHitV1) => void;
   close: () => void;
   /** Where focus goes when what the palette was opened from is gone. */
   fallbackFocus?: () => void;
 }) {
   const t = useStrings();
+  const locale = t.locale ?? "en";
   // Closing returns focus to where the palette was opened from, which may be
   // the documentation frame.
   const [returnTo] = useState(() => document.activeElement);
@@ -150,13 +224,6 @@ export function CommandPalette({
     results: DocsSearchResult[];
     query: string;
     source: DocsSearch;
-  } | null>(null);
-  const [declarations, setDeclarations] = useState<{
-    query: string;
-    source: DeclarationsSearch;
-    hits: ModeloDeclarationsSearchHitV1[];
-    /** Why the search failed, where it did; its hits are then empty. */
-    failure: string | null;
   } | null>(null);
   const trimmed = query.trim();
   // A pasted link is the whole answer: neither actions nor the
@@ -191,52 +258,25 @@ export function CommandPalette({
       window.clearTimeout(timer);
     };
   }, [trimmed, searching, searchDocs]);
-  // The declarations search runs beside the documentation's. An unavailable
-  // provider hides its section; a failed search says why beside the list,
-  // apart from "no matches".
-  const searchingDeclarations =
-    pasted === null &&
-    trimmed.length >= MIN_QUERY &&
-    searchDeclarations !== null &&
-    openDeclarationHit !== undefined;
-  useEffect(() => {
-    if (!searchingDeclarations || !searchDeclarations) return;
-    let current = true;
-    const timer = window.setTimeout(() => {
-      const identity = { query: trimmed, source: searchDeclarations };
-      searchDeclarations(trimmed)
-        .then(
-          (result) =>
-            current &&
-            setDeclarations({ ...identity, hits: result.hits, failure: null }),
-        )
-        .catch(
-          (error: unknown) =>
-            current &&
-            setDeclarations({
-              ...identity,
-              hits: [],
-              failure: failureCode(error),
-            }),
-        );
-    }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-    };
-  }, [trimmed, searchingDeclarations, searchDeclarations]);
-  const hits =
-    searchingDeclarations &&
-    declarations?.query === trimmed &&
-    declarations.source === searchDeclarations
-      ? declarations.hits
-      : [];
-  const declarationsFailure =
-    searchingDeclarations &&
-    declarations?.query === trimmed &&
-    declarations.source === searchDeclarations
-      ? declarations.failure
-      : null;
+  // The declarations and ledger searches run beside the documentation's. An
+  // unavailable provider hides its section; a failed search says why beside
+  // the list, apart from "no matches".
+  const searchingRecords = pasted === null && trimmed.length >= MIN_QUERY;
+  const declarations = useServedSearch(
+    trimmed,
+    searchingRecords &&
+      searchDeclarations !== null &&
+      openDeclarationHit !== undefined,
+    searchDeclarations,
+  );
+  const hits = declarations.hits;
+  const declarationsFailure = declarations.failure;
+  const ledger = useServedSearch(
+    trimmed,
+    searchingRecords && searchLedger !== null && openLedgerHit !== undefined,
+    searchLedger,
+  );
+  const ledgerHits = ledger.hits;
 
   // A completed answer belongs to the query and provider that produced it,
   // including the debounce interval before the next request starts.
@@ -285,7 +325,11 @@ export function CommandPalette({
 
   // What the list cannot show as rows is said beside it, outside the listbox:
   // a listbox holds options and nothing else.
-  const nothingFound = searching && found.length === 0 && hits.length === 0;
+  const nothingFound =
+    searching &&
+    found.length === 0 &&
+    hits.length === 0 &&
+    ledgerHits.length === 0;
   const awaited =
     nothingFound &&
     currentDocs?.state !== "done" &&
@@ -380,6 +424,14 @@ export function CommandPalette({
               })}
             </p>
           )}
+          {ledger.failure !== null && (
+            <p
+              className="palette-note flex shrink-0 items-center gap-2 px-4 py-2.5 text-muted-foreground"
+              role="alert"
+            >
+              {t("desktop.palette.ledger_failed", { code: ledger.failure })}
+            </p>
+          )}
           {note && (
             <p
               className="palette-note flex shrink-0 items-center gap-2 px-4 py-2.5 text-muted-foreground"
@@ -391,8 +443,11 @@ export function CommandPalette({
           )}
           <CommandList
             hidden={
-              found.length + matched.length + hits.length === 0 &&
-              pasted === null
+              found.length +
+                matched.length +
+                hits.length +
+                ledgerHits.length ===
+                0 && pasted === null
             }
           >
             <div className="palette-results grid gap-1">
@@ -435,6 +490,43 @@ export function CommandPalette({
                           </span>
                           <span className="truncate text-xs text-muted-foreground">
                             {hit.state_words}
+                          </span>
+                        </span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </section>
+              )}
+              {ledgerHits.length > 0 && openLedgerHit && (
+                <section>
+                  <CommandGroup heading={t("navigation.view.ledger.label")}>
+                    {ledgerHits.map((hit) => (
+                      <CommandItem
+                        key={`${hit.kind}:${hit.record_id}`}
+                        value={`ledger:${hit.kind}:${hit.record_id}`}
+                        onSelect={() => run(() => openLedgerHit(hit))}
+                      >
+                        <Icon
+                          name={LEDGER_KIND[hit.kind].icon}
+                          size="md"
+                          className={ROW_ICON}
+                        />
+                        <span className="grid min-w-0 flex-1 gap-0.5">
+                          <span className="palette-title flex items-baseline gap-2 font-medium">
+                            <span className="truncate">{hit.title}</span>
+                            <Badge>{t(LEDGER_KIND[hit.kind].label)}</Badge>
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {[
+                              hit.detail,
+                              hit.day && formatDayFigures(locale, hit.day),
+                              hit.amount &&
+                                formatAmount(locale, hit.amount, {
+                                  currency: hit.currency ?? undefined,
+                                }),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
                         </span>
                       </CommandItem>

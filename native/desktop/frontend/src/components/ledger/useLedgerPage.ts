@@ -146,6 +146,17 @@ export function useLedgerPage({
   const readable = reader !== null;
   const linkedMovement = useLinkedRow("ledger/movements");
   const linkedInvoice = useLinkedRow("ledger/invoices");
+  // A link that opens a movement or an invoice from elsewhere, such as a
+  // palette hit, leaves the period that holds it in the page's memory; the
+  // page takes it as the ask arrives, before any grid looks for the row.
+  const askedPeriod = memory.current.period;
+  if (
+    (linkedMovement.ask || linkedInvoice.ask) &&
+    askedPeriod !== undefined &&
+    askedPeriod !== null &&
+    (chosen?.year !== askedPeriod.year || chosen?.code !== askedPeriod.code)
+  )
+    setChosen(askedPeriod);
   // Only the sections that show a period's records have a period to choose.
   const periodShown =
     section === "movements" || section === "invoices" || section === "health";

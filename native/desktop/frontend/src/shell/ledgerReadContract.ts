@@ -149,6 +149,49 @@ export type LedgerPreflightRequest = {
 export type LedgerReasonSource = "none" | "stated" | "command";
 
 /**
+ * Which ledger record a hit is, and so which Ledger section opens it.
+ */
+export type LedgerSearchHitKind = "movement" | "invoice" | "document";
+
+/**
+ * One matching record: the words shown for it, the record it opens and the
+ * period holding its day.
+ */
+export type LedgerSearchHitV1 = {
+  rank: number;
+  score: number;
+  kind: LedgerSearchHitKind;
+  record_id: string;
+  title: string;
+  detail: string | null;
+  day: string | null;
+  amount: string | null;
+  currency: string | null;
+  period: PublicPeriod | null;
+};
+
+/**
+ * The exact profile, the language the hits are said in, and what to look for.
+ */
+export type LedgerSearchRequest = {
+  profile_id: string;
+  output_language: OutputLanguage;
+  query: string;
+  limit?: number;
+};
+
+/**
+ * Ranked hits for one query over one profile's ledger records.
+ */
+export type LedgerSearchResultV1 = {
+  result_version: 1;
+  profile_id: string;
+  output_language: OutputLanguage;
+  hits: LedgerSearchHitV1[];
+  total_matches: number;
+};
+
+/**
  * The closed set of fields a `ledger list` result may be sorted by.
  *
  * `date` is the effective value date (value_date or booked_date); `value_date`
@@ -339,6 +382,10 @@ export type LedgerReadContracts = {
     request: LedgerPreflightRequest;
     result: LedgerPreflightProjection;
   };
+  "ledger.search": {
+    request: LedgerSearchRequest;
+    result: LedgerSearchResultV1;
+  };
   "ledger.status": {
     request: LedgerStatusRequest;
     result: LedgerStatusProjection;
@@ -357,6 +404,8 @@ export type LedgerPreflightWindowRequest = Omit<
   LedgerPreflightRequest,
   "profile_id"
 >;
+
+export type LedgerSearchWindowRequest = Omit<LedgerSearchRequest, "profile_id">;
 
 export type LedgerStatusWindowRequest = Omit<LedgerStatusRequest, "profile_id">;
 
