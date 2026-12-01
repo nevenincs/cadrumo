@@ -2840,17 +2840,30 @@ cli:
         push_help: Puja els espais de dades locals a Google Drive
         push_limit_help: Nombre màxim de fitxers que es pujaran
         push_namespace_help: Espai de dades que vols pujar; es pot repetir
-        push_unmanifested_object_warning: '{count} objecte(s) no s''han pogut eliminar
-          després de retenir el manifest del seu espai de noms; queden de manera durable
-          al proveïdor remot sense cap manifest que els pugui enumerar ni reconciliar.
-          Investiga''ls i elimina''ls manualment, o repeteix la pujada un cop resolt
-          el fallo subjacent.'
-        reconcile_cleared_info: S'han netejat {count} exportació(ns) de perfil interrompudes.
-          S'ha eliminat qualsevol fitxer temporal sense xifrar i les exportacions
-          ja escrites al disc han rebut el seu registre d'auditoria pendent.
-        reconcile_failures_warning: No s'han pogut netejar {count} exportació(ns)
-          de perfil interrompudes i s'han conservat per a un intent posterior. Pot
-          quedar al disc un fitxer temporal sense xifrar per a cadascuna.
+        push_unmanifested_object_warning:
+          one: '{count} objecte no s''ha pogut eliminar després de retenir el manifest
+            del seu espai de noms; queda de manera durable al proveïdor remot sense
+            cap manifest que el pugui enumerar ni reconciliar. Investiga''l i elimina''l
+            manualment, o repeteix la pujada un cop resolt el fallo subjacent.'
+          other: '{count} objectes no s''han pogut eliminar després de retenir el
+            manifest del seu espai de noms; queden de manera durable al proveïdor
+            remot sense cap manifest que els pugui enumerar ni reconciliar. Investiga''ls
+            i elimina''ls manualment, o repeteix la pujada un cop resolt el fallo
+            subjacent.'
+        reconcile_cleared_info:
+          one: S'ha netejat {count} exportació de perfil interrompuda. S'ha eliminat
+            qualsevol fitxer temporal sense xifrar i, si ja estava escrita al disc,
+            ha rebut el seu registre d'auditoria pendent.
+          other: S'han netejat {count} exportacions de perfil interrompudes. S'ha
+            eliminat qualsevol fitxer temporal sense xifrar i les exportacions ja
+            escrites al disc han rebut el seu registre d'auditoria pendent.
+        reconcile_failures_warning:
+          one: No s'ha pogut netejar {count} exportació de perfil interrompuda i s'ha
+            conservat per a un intent posterior. Pot quedar al disc un fitxer temporal
+            sense xifrar.
+          other: No s'han pogut netejar {count} exportacions de perfil interrompudes
+            i s'han conservat per a un intent posterior. Pot quedar al disc un fitxer
+            temporal sense xifrar per a cadascuna.
         reconcile_help: Neteja les exportacions de perfil que una fallada va deixar
           a mitges, eliminant qualsevol fitxer temporal sense xifrar i registrant
           els esdeveniments d'auditoria pendents.
@@ -2898,7 +2911,9 @@ cli:
           mostra `list`.
         help: Declara els ascendents del contribuent per a la secció de família del
           model 100.
-        index_out_of_range: Índex %{index} fora de rang; el perfil té %{total} ascendent(s).
+        index_out_of_range:
+          one: Índex %{index} fora de rang; el perfil té %{total} ascendent.
+          other: Índex %{index} fora de rang; el perfil té %{total} ascendents.
         invalid_row: No s'ha pogut llegir la fila de --ascendiente. Fes servir parells
           CLAU=VALOR amb les claus NACIMIENTO, NIF, APELLIDOS_NOMBRE, FALLECIMIENTO,
           CONVIVIENTES, CONVIVENCIA_MITAD_PERIODO, RENTAS, DECLARACION_PROPIA, DISCAPACIDAD,
@@ -2996,21 +3011,31 @@ cli:
           i l'AEAT mai no les ha verificat; l'alta censal es manté al nivell no oficial.
         pull_apply_help: Adquireix una vegada i obre la proposta censal exacta revisada
           abans d'aplicar-la.
-        pull_cleared_notice: 'L''autoritat censal encara conserva un valor per a {count}
-          camp(s) que vas esborrar: {axes}. S''han deixat buits; esborrar-los aquí
-          no canvia el registre de l''autoritat.'
-        pull_divergences_notice: 'L''autoritat censal informa de {count} camp(s) amb
-          valors diferents dels que has declarat: {axes}. La teva resposta es manté;
-          resol cada discrepància tu mateix.'
+        pull_cleared_notice:
+          one: 'L''autoritat censal encara conserva un valor per a {count} camp que
+            vas esborrar: {axes}. S''ha deixat buit; esborrar-lo aquí no canvia el
+            registre de l''autoritat.'
+          other: 'L''autoritat censal encara conserva un valor per a {count} camps
+            que vas esborrar: {axes}. S''han deixat buits; esborrar-los aquí no canvia
+            el registre de l''autoritat.'
+        pull_divergences_notice:
+          one: 'L''autoritat censal informa de {count} camp amb un valor diferent
+            del que has declarat: {axes}. La teva resposta es manté; resol la discrepància
+            tu mateix.'
+          other: 'L''autoritat censal informa de {count} camps amb valors diferents
+            dels que has declarat: {axes}. La teva resposta es manté; resol cada discrepància
+            tu mateix.'
         pull_help: Previsualitza la identitat i el domicili de les dades censals de
           l’AEAT, o revisa i aplica una proposta exacta mitjançant l’operació canònica
           reprenable.
         pull_preview_notice: 'Només previsualització: no s''ha escrit res al perfil.'
         pull_verified_tier_notice: Aquests fets s'han llegit directament de l'autoritat
           censal, de manera que la incorporació al cens compta com a verificada.
-        pull_withheld_notice: 'Els valors de {count} camp(s) s''oculten a la sortida:
-          {axes}. Compara''ls tu mateix amb l''autoritat censal; aquesta eina no els
-          mostrarà.'
+        pull_withheld_notice:
+          one: 'El valor de {count} camp s''oculta a la sortida: {axes}. Compara''l
+            tu mateix amb l''autoritat censal; aquesta eina no el mostrarà.'
+          other: 'Els valors de {count} camps s''oculten a la sortida: {axes}. Compara''ls
+            tu mateix amb l''autoritat censal; aquesta eina no els mostrarà.'
         show_help: Llegeix totes les dades censals desades sense connectar amb l'AEAT.
       complete_setup:
         already_complete: El perfil ja estava declarat a punt; no s'ha escrit res.
@@ -3066,7 +3091,9 @@ cli:
         guarderia_spend_shapes_conflict: Per a un descendent, declara GASTOS_GUARDERIA
           o GASTOS_GUARDERIA_MENSUAL, però no tots dos.
         help: Declara descendents per al mínim per descendents de l'art. 58/61 LIRPF.
-        index_out_of_range: Índex %{index} fora de rang; el perfil té %{total} descendent(s).
+        index_out_of_range:
+          one: Índex %{index} fora de rang; el perfil té %{total} descendent.
+          other: Índex %{index} fora de rang; el perfil té %{total} descendents.
         invalid_flag: El valor de --descendiente no és vàlid. Cada fila ha de declarar
           NACIMIENTO=YYYY-MM-DD; altres claus com RELACION, DISCAPACIDAD o CONVIVENCIA
           són opcionals.
@@ -3112,9 +3139,9 @@ cli:
         none_flag_help: Declara que el contribuent no en té cap, en lloc d'afegir
           files. És una resposta, no una dada desconeguda. Es rebutja al costat d'una
           fila i mentre hi hagi files desades.
-        none_with_stored_rows: El perfil ja conté aquest grup familiar (%{rows} fila/es
-          desades, recompte declarat %{stated_count}). Elimina primer les files amb
-          l'ordre `remove`.
+        none_with_stored_rows: 'El perfil ja conté aquest grup familiar (files desades:
+          %{rows}; recompte declarat: %{stated_count}). Elimina primer les files amb
+          l''ordre `remove`.'
         rows_or_none_required: Indica almenys una fila %{flag}, o %{none} per declarar
           que no n'hi ha cap.
       inmueble:
@@ -3255,8 +3282,9 @@ cli:
       sessions:
         help: Enumera les sessions actuals d'aquest perfil a l'entorn local.
       show:
-        summary_invalid: 'El registre del perfil no és vàlid: %{count} incidència(es)
-          bloquejant(s).'
+        summary_invalid:
+          one: 'El registre del perfil no és vàlid: %{count} incidència bloquejant.'
+          other: 'El registre del perfil no és vàlid: %{count} incidències bloquejants.'
         summary_valid: El registre del perfil és vàlid.
       show_name_help: Id del perfil a mostrar (per defecte el perfil actiu)
       unknown_profile: 'Perfil desconegut: %{name}. Executa ''aeat config profile

@@ -5311,8 +5311,11 @@ application:
     next_step:
       correct_profile_field: 'Javítsd: %{field}'
     notices:
-      censo_divergences_open: '{count} profil- vagy tanúsítványadat továbbra is eltér
-        a Certificado de Situación Censal tanúsítványtól és megoldatlan: {axes}.'
+      censo_divergences_open:
+        one: '{count} profil- vagy tanúsítványadat továbbra is eltér a Certificado
+          de Situación Censal tanúsítványtól és megoldatlan: {axes}.'
+        other: '{count} profil- vagy tanúsítványadat továbbra is eltér a Certificado
+          de Situación Censal tanúsítványtól és megoldatlan: {axes}.'
       entity_type_unstated: 'Add meg ezt az adatot: {field}, hogy lásd a rád vonatkozó
         részeket. Addig nem jelennek meg azok a részek, amelyek csak egyféle adózóra
         vonatkoznak.'

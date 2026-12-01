@@ -2260,8 +2260,8 @@ errors:
       o no conté cap taula amb fila de capçalera.
     refused_taxation_comparison: La comparació tributària conjunta/individual no es
       pot realitzar per a aquest model o instantània.
-    refused_unread_setting: 'L''entorn defineix {count} variable(s) que no són ajustos
-      que Cadrumo llegeixi: {names}. Treu-les de l''entorn.'
+    refused_unread_setting: 'L''entorn defineix variables que no són ajustos que Cadrumo
+      llegeixi ({count}): {names}. Treu-les de l''entorn.'
     refused_user_profile_validation: Un valor del perfil d'usuari no és vàlid. Corregeix
       la dada indicada.
     refused_wizard_answer_type: Un camp de resposta de l'assistent ha rebut un tipus

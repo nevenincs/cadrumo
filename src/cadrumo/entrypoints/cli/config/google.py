@@ -145,7 +145,9 @@ def _profile_archive_push_notices(report: ProfileArchivePushReport) -> list[Noti
             severity=NoticeSeverity.WARNING,
             code="config.profile.archive.push.unmanifested_object",
             message=tr(
-                "cli.config.profile.archive.push_unmanifested_object_warning",
+                "cli.config.profile.archive.push_unmanifested_object_warning.one"
+                if len(cleanup_failed) == 1
+                else "cli.config.profile.archive.push_unmanifested_object_warning.other",
                 count=str(len(cleanup_failed)),
             ),
             context={"namespaces": ",".join(sorted({row.namespace for row in cleanup_failed}))},

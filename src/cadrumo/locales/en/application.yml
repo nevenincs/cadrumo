@@ -5124,8 +5124,11 @@ application:
     next_step:
       correct_profile_field: Correct %{field}
     notices:
-      censo_divergences_open: '{count} profile or certificate field(s) still diverge
-        from the Certificado de Situación Censal and remain unresolved: {axes}.'
+      censo_divergences_open:
+        one: '{count} profile or certificate field still diverges from the Certificado
+          de Situación Censal and remains unresolved: {axes}.'
+        other: '{count} profile or certificate fields still diverge from the Certificado
+          de Situación Censal and remain unresolved: {axes}.'
       entity_type_unstated: Fill in “{field}” to see the sections that concern you.
         Until then, sections that concern only one type of taxpayer are not shown.
       kdf_at_fallback: This profile's password has the minimum protection, because

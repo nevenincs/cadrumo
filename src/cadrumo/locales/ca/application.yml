@@ -5367,8 +5367,11 @@ application:
     next_step:
       correct_profile_field: Corregeix %{field}
     notices:
-      censo_divergences_open: '{count} dada/es del perfil o del certificat encara
-        difereixen del Certificat de Situació Censal i resten sense resoldre: {axes}.'
+      censo_divergences_open:
+        one: '{count} dada del perfil o del certificat encara difereix del Certificat
+          de Situació Censal i resta sense resoldre: {axes}.'
+        other: '{count} dades del perfil o del certificat encara difereixen del Certificat
+          de Situació Censal i resten sense resoldre: {axes}.'
       entity_type_unstated: Indica la dada «{field}» per veure els apartats que et
         corresponen. Fins aleshores no es mostren els apartats propis d'un sol tipus
         de contribuent.

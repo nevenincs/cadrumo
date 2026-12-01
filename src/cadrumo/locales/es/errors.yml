@@ -2242,8 +2242,8 @@ errors:
       o no contiene ninguna tabla con fila de encabezado.
     refused_taxation_comparison: La comparación tributaria conjunta/individual no
       puede realizarse para este modelo o instantánea.
-    refused_unread_setting: 'El entorno define {count} variable(s) que no son ajustes
-      que Cadrumo lea: {names}. Quítalas del entorno.'
+    refused_unread_setting: 'El entorno define variables que no son ajustes que Cadrumo
+      lea ({count}): {names}. Quítalas del entorno.'
     refused_user_profile_validation: Un valor del perfil de usuario no es válido.
       Corrige el dato indicado.
     refused_wizard_answer_type: Un campo de respuesta del asistente recibió un tipo

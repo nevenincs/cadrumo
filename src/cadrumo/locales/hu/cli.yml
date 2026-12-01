@@ -2822,17 +2822,31 @@ cli:
         push_limit_help: 'Feltolható fájlok maximális száma (alapértelmezés: korlátlan).'
         push_namespace_help: 'Feltolható névtér (ismételhető; alapértelmezés: minden
           névtér).'
-        push_unmanifested_object_warning: '{count} objektumot nem sikerült eltávolítani,
-          miután a névterük jegyzéke visszatartásra került; tartósan megmaradnak a
-          távoli szolgáltatónál olyan jegyzék nélkül, amely felsorolhatná vagy egyeztethetné
-          őket. Vizsgáld meg és távolítsd el őket manuálisan, vagy próbáld meg újra
-          a feltöltést, miután a mögöttes hiba megoldódott.'
-        reconcile_cleared_info: '{count} félbemaradt profilcsomag-export kitakarítva.
-          A visszamaradt titkosítatlan ideiglenes fájlok törölve lettek, a lemezre
-          már kiírt exportok pedig megkapták a hiányzó naplóbejegyzésüket.'
-        reconcile_failures_warning: '{count} félbemaradt profilcsomag-exportot nem
-          sikerült kitakarítani, ezért későbbi újrapróbálkozásra megmaradtak. Mindegyikhez
-          maradhat a lemezen egy titkosítatlan ideiglenes fájl.'
+        push_unmanifested_object_warning:
+          one: '{count} objektumot nem sikerült eltávolítani, miután a névterük jegyzéke
+            visszatartásra került; tartósan megmaradnak a távoli szolgáltatónál olyan
+            jegyzék nélkül, amely felsorolhatná vagy egyeztethetné őket. Vizsgáld
+            meg és távolítsd el őket manuálisan, vagy próbáld meg újra a feltöltést,
+            miután a mögöttes hiba megoldódott.'
+          other: '{count} objektumot nem sikerült eltávolítani, miután a névterük
+            jegyzéke visszatartásra került; tartósan megmaradnak a távoli szolgáltatónál
+            olyan jegyzék nélkül, amely felsorolhatná vagy egyeztethetné őket. Vizsgáld
+            meg és távolítsd el őket manuálisan, vagy próbáld meg újra a feltöltést,
+            miután a mögöttes hiba megoldódott.'
+        reconcile_cleared_info:
+          one: '{count} félbemaradt profilcsomag-export kitakarítva. A visszamaradt
+            titkosítatlan ideiglenes fájlok törölve lettek, a lemezre már kiírt exportok
+            pedig megkapták a hiányzó naplóbejegyzésüket.'
+          other: '{count} félbemaradt profilcsomag-export kitakarítva. A visszamaradt
+            titkosítatlan ideiglenes fájlok törölve lettek, a lemezre már kiírt exportok
+            pedig megkapták a hiányzó naplóbejegyzésüket.'
+        reconcile_failures_warning:
+          one: '{count} félbemaradt profilcsomag-exportot nem sikerült kitakarítani,
+            ezért későbbi újrapróbálkozásra megmaradtak. Mindegyikhez maradhat a lemezen
+            egy titkosítatlan ideiglenes fájl.'
+          other: '{count} félbemaradt profilcsomag-exportot nem sikerült kitakarítani,
+            ezért későbbi újrapróbálkozásra megmaradtak. Mindegyikhez maradhat a lemezen
+            egy titkosítatlan ideiglenes fájl.'
         reconcile_help: Kitakarítja az összeomlás miatt félbemaradt profilcsomag-exportokat,
           eltávolítva a visszamaradt titkosítatlan ideiglenes fájlokat és rögzítve
           az elmaradt naplóbejegyzéseket.
@@ -2879,8 +2893,11 @@ cli:
         edit_index_help: A módosítandó felmenő 0-tól kezdődő indexe, ahogy a `list`
           mutatja.
         help: A adózó felmenőinek megadása a 100-as modell családi szakaszához.
-        index_out_of_range: A(z) %{index} index tartományon kívül esik; a profilon
-          %{total} felmenő van.
+        index_out_of_range:
+          one: A(z) %{index} index tartományon kívül esik; a profilon %{total} felmenő
+            van.
+          other: A(z) %{index} index tartományon kívül esik; a profilon %{total} felmenő
+            van.
         invalid_row: Az --ascendiente sor nem olvasható. KULCS=ÉRTÉK párokat használj
           a NACIMIENTO, NIF, APELLIDOS_NOMBRE, FALLECIMIENTO, CONVIVIENTES, CONVIVENCIA_MITAD_PERIODO,
           RENTAS, DECLARACION_PROPIA, DISCAPACIDAD, DISCAPACIDAD_ASISTENCIA és INCAPACIDAD_JUDICIAL
@@ -2977,21 +2994,33 @@ cli:
           sosem ellenőrizte őket; a censal nyilvántartás nem hivatalos szinten marad.
         pull_apply_help: Egyszer olvas, majd alkalmazás előtt megnyitja a pontos ellenőrzött
           javaslatot.
-        pull_cleared_notice: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz
-          értéket {count}, általad törölt mezőhöz: {axes}. Üresen maradtak; az itt
-          végzett törlés nem módosítja a hatóság nyilvántartását.'
-        pull_divergences_notice: 'A népesség-nyilvántartó hatóság {count} mezőnél
-          eltérő értéket jelez az általad megadott válaszhoz képest: {axes}. A válaszod
-          változatlan marad; minden eltérést neked kell rendezned.'
+        pull_cleared_notice:
+          one: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz értéket {count},
+            általad törölt mezőhöz: {axes}. Üresen maradtak; az itt végzett törlés
+            nem módosítja a hatóság nyilvántartását.'
+          other: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz értéket {count},
+            általad törölt mezőhöz: {axes}. Üresen maradtak; az itt végzett törlés
+            nem módosítja a hatóság nyilvántartását.'
+        pull_divergences_notice:
+          one: 'A népesség-nyilvántartó hatóság {count} mezőnél eltérő értéket jelez
+            az általad megadott válaszhoz képest: {axes}. A válaszod változatlan marad;
+            minden eltérést neked kell rendezned.'
+          other: 'A népesség-nyilvántartó hatóság {count} mezőnél eltérő értéket jelez
+            az általad megadott válaszhoz képest: {axes}. A válaszod változatlan marad;
+            minden eltérést neked kell rendezned.'
         pull_help: Előnézetet ad az AEAT nyilvántartási személyazonosságáról és címéről,
           vagy a kanonikus folytatható művelettel ellenőriz és alkalmaz egy pontos
           javaslatot.
         pull_preview_notice: 'Csak előnézet: a profilba semmi nem került.'
         pull_verified_tier_notice: Ezeket a tényeket közvetlenül a népesség-nyilvántartó
           hatóságtól olvastuk, ezért a censo felvétele ellenőrzöttnek számít.
-        pull_withheld_notice: 'A(z) {count} mező értéke ki van takarva a kimenetben:
-          {axes}. Hasonlítsd össze őket a népesség-nyilvántartó hatóság adataival;
-          ez az eszköz nem írja ki őket.'
+        pull_withheld_notice:
+          one: 'A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd
+            össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem
+            írja ki őket.'
+          other: 'A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd
+            össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem
+            írja ki őket.'
         show_help: A teljes mentett nyilvántartási pillanatkép megjelenítése AEAT-kapcsolat
           nélkül.
       complete_setup:
@@ -3049,8 +3078,11 @@ cli:
         guarderia_spend_shapes_conflict: Egy leszármazottnál a GASTOS_GUARDERIA vagy
           a GASTOS_GUARDERIA_MENSUAL értéket add meg, ne mindkettőt.
         help: Leszármazottak megadása a LIRPF 58/61. cikk szerinti leszármazotti minimumhoz.
-        index_out_of_range: A(z) %{index} index tartományon kívül esik; a profilon
-          %{total} leszármazott van.
+        index_out_of_range:
+          one: A(z) %{index} index tartományon kívül esik; a profilon %{total} leszármazott
+            van.
+          other: A(z) %{index} index tartományon kívül esik; a profilon %{total} leszármazott
+            van.
         invalid_flag: A --descendiente értéke érvénytelen. Minden sornak tartalmaznia
           kell a NACIMIENTO=YYYY-MM-DD mezőt; a többi kulcs, például RELACION, DISCAPACIDAD
           vagy CONVIVENCIA, opcionális.
@@ -3238,7 +3270,9 @@ cli:
       sessions:
         help: A profil aktuális helyi futtatókörnyezeti munkameneteinek listázása.
       show:
-        summary_invalid: 'A profil rekordja érvénytelen: %{count} blokkoló probléma.'
+        summary_invalid:
+          one: 'A profil rekordja érvénytelen: %{count} blokkoló probléma.'
+          other: 'A profil rekordja érvénytelen: %{count} blokkoló probléma.'
         summary_valid: A profil rekordja érvényes.
       show_name_help: 'A megjelenítendő profil azonosítója (alapértelmezés: az aktív
         profil).'

@@ -2857,18 +2857,30 @@ cli:
         push_help: Sube los espacios de datos locales a Google Drive
         push_limit_help: Número máximo de archivos que se subirán
         push_namespace_help: Espacio de datos que quieres subir; se puede repetir
-        push_unmanifested_object_warning: '{count} objeto(s) no se pudieron eliminar
-          tras retener el manifiesto de su espacio de nombres; permanecen de forma
-          durable en el proveedor remoto sin un manifiesto que pueda enumerarlos ni
-          reconciliarlos. Investígalos y elimínalos manualmente, o repite el envío
-          una vez resuelto el fallo subyacente.'
-        reconcile_cleared_info: Se han limpiado {count} exportación(es) de perfil
-          interrumpidas. Se ha eliminado cualquier fichero temporal sin cifrar y las
-          exportaciones ya escritas en disco han recibido su registro de auditoría
-          pendiente.
-        reconcile_failures_warning: No se han podido limpiar {count} exportación(es)
-          de perfil interrumpidas y se han conservado para un intento posterior. Puede
-          quedar en disco un fichero temporal sin cifrar por cada una.
+        push_unmanifested_object_warning:
+          one: '{count} objeto no se pudo eliminar tras retener el manifiesto de su
+            espacio de nombres; permanece de forma durable en el proveedor remoto
+            sin un manifiesto que pueda enumerarlo ni reconciliarlo. Investígalo y
+            elimínalo manualmente, o repite el envío una vez resuelto el fallo subyacente.'
+          other: '{count} objetos no se pudieron eliminar tras retener el manifiesto
+            de su espacio de nombres; permanecen de forma durable en el proveedor
+            remoto sin un manifiesto que pueda enumerarlos ni reconciliarlos. Investígalos
+            y elimínalos manualmente, o repite el envío una vez resuelto el fallo
+            subyacente.'
+        reconcile_cleared_info:
+          one: Se ha limpiado {count} exportación de perfil interrumpida. Se ha eliminado
+            cualquier fichero temporal sin cifrar y, si ya estaba escrita en disco,
+            ha recibido su registro de auditoría pendiente.
+          other: Se han limpiado {count} exportaciones de perfil interrumpidas. Se
+            ha eliminado cualquier fichero temporal sin cifrar y las exportaciones
+            ya escritas en disco han recibido su registro de auditoría pendiente.
+        reconcile_failures_warning:
+          one: No se ha podido limpiar {count} exportación de perfil interrumpida
+            y se ha conservado para un intento posterior. Puede quedar en disco un
+            fichero temporal sin cifrar.
+          other: No se han podido limpiar {count} exportaciones de perfil interrumpidas
+            y se han conservado para un intento posterior. Puede quedar en disco un
+            fichero temporal sin cifrar por cada una.
         reconcile_help: Limpia las exportaciones de perfil que un fallo dejó a medias,
           eliminando cualquier fichero temporal sin cifrar y registrando los eventos
           de auditoría pendientes.
@@ -2916,8 +2928,9 @@ cli:
           como lo muestra `list`.
         help: Declara los ascendientes del contribuyente para la sección de familia
           del modelo 100.
-        index_out_of_range: Índice %{index} fuera de rango; el perfil tiene %{total}
-          ascendiente(s).
+        index_out_of_range:
+          one: Índice %{index} fuera de rango; el perfil tiene %{total} ascendiente.
+          other: Índice %{index} fuera de rango; el perfil tiene %{total} ascendientes.
         invalid_row: No se ha podido leer la fila de --ascendiente. Usa pares CLAVE=VALOR
           con las claves NACIMIENTO, NIF, APELLIDOS_NOMBRE, FALLECIMIENTO, CONVIVIENTES,
           CONVIVENCIA_MITAD_PERIODO, RENTAS, DECLARACION_PROPIA, DISCAPACIDAD, DISCAPACIDAD_ASISTENCIA
@@ -3015,21 +3028,30 @@ cli:
           no oficial.
         pull_apply_help: Adquiere una vez y abre la propuesta censal exacta revisada
           antes de aplicarla.
-        pull_cleared_notice: 'La autoridad censal aún mantiene un valor para {count}
-          campo(s) que borraste: {axes}. Se dejaron vacíos; borrarlos aquí no cambia
-          el registro de la autoridad.'
-        pull_divergences_notice: 'La autoridad censal informa de {count} campo(s)
-          con valores distintos de los declarados: {axes}. Se mantiene tu respuesta;
-          resuelve cada discrepancia tú mismo.'
+        pull_cleared_notice:
+          one: 'La autoridad censal aún mantiene un valor para {count} campo que borraste:
+            {axes}. Se dejó vacío; borrarlo aquí no cambia el registro de la autoridad.'
+          other: 'La autoridad censal aún mantiene un valor para {count} campos que
+            borraste: {axes}. Se dejaron vacíos; borrarlos aquí no cambia el registro
+            de la autoridad.'
+        pull_divergences_notice:
+          one: 'La autoridad censal informa de {count} campo con un valor distinto
+            del declarado: {axes}. Se mantiene tu respuesta; resuelve la discrepancia
+            tú mismo.'
+          other: 'La autoridad censal informa de {count} campos con valores distintos
+            de los declarados: {axes}. Se mantiene tu respuesta; resuelve cada discrepancia
+            tú mismo.'
         pull_help: Previsualiza la identidad y el domicilio de los datos censales
           de la AEAT, o revisa y aplica una propuesta exacta mediante la operación
           canónica reanudable.
         pull_preview_notice: 'Solo previsualización: no se ha escrito nada en el perfil.'
         pull_verified_tier_notice: Estos datos se leyeron directamente de la autoridad
           censal, por lo que la incorporación al censo cuenta como verificada.
-        pull_withheld_notice: 'Los valores de {count} campo(s) se ocultan en la salida:
-          {axes}. Compáralos tú mismo con la autoridad censal; esta herramienta no
-          los mostrará.'
+        pull_withheld_notice:
+          one: 'El valor de {count} campo se oculta en la salida: {axes}. Compáralo
+            tú mismo con la autoridad censal; esta herramienta no lo mostrará.'
+          other: 'Los valores de {count} campos se ocultan en la salida: {axes}. Compáralos
+            tú mismo con la autoridad censal; esta herramienta no los mostrará.'
         show_help: Lee los datos censales guardados completos sin conectar con la
           AEAT.
       complete_setup:
@@ -3087,8 +3109,9 @@ cli:
           o GASTOS_GUARDERIA_MENSUAL, pero no ambos.
         help: Declarar descendientes para el mínimo por descendientes del art. 58/61
           LIRPF.
-        index_out_of_range: Índice %{index} fuera de rango; el perfil tiene %{total}
-          descendiente(s).
+        index_out_of_range:
+          one: Índice %{index} fuera de rango; el perfil tiene %{total} descendiente.
+          other: Índice %{index} fuera de rango; el perfil tiene %{total} descendientes.
         invalid_flag: El valor de --descendiente no es válido. Cada fila debe declarar
           NACIMIENTO=YYYY-MM-DD; otras claves como RELACION, DISCAPACIDAD o CONVIVENCIA
           son opcionales.
@@ -3134,9 +3157,9 @@ cli:
         none_flag_help: Declara que el contribuyente no tiene ninguno, en lugar de
           añadir filas. Es una respuesta, no un dato desconocido. Se rechaza junto
           a una fila y mientras haya filas guardadas.
-        none_with_stored_rows: El perfil ya contiene este grupo familiar (%{rows}
-          fila(s) guardadas, recuento declarado %{stated_count}). Elimina primero
-          las filas con el comando `remove`.
+        none_with_stored_rows: 'El perfil ya contiene este grupo familiar (filas guardadas:
+          %{rows}; recuento declarado: %{stated_count}). Elimina primero las filas
+          con el comando `remove`.'
         rows_or_none_required: Indica al menos una fila %{flag}, o %{none} para declarar
           que no hay ninguna.
       inmueble:
@@ -3277,8 +3300,9 @@ cli:
       sessions:
         help: Enumera las sesiones actuales de este perfil en el entorno local.
       show:
-        summary_invalid: 'El registro del perfil no es válido: %{count} incidencia(s)
-          bloqueante(s).'
+        summary_invalid:
+          one: 'El registro del perfil no es válido: %{count} incidencia bloqueante.'
+          other: 'El registro del perfil no es válido: %{count} incidencias bloqueantes.'
         summary_valid: El registro del perfil es válido.
       show_name_help: Id del perfil a mostrar (por defecto el perfil activo)
       unknown_profile: 'Perfil desconocido: %{name}. Ejecuta ''aeat config profile

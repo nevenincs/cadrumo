@@ -5378,8 +5378,11 @@ application:
     next_step:
       correct_profile_field: Corrige %{field}
     notices:
-      censo_divergences_open: '{count} dato(s) del perfil o del certificado siguen
-        difiriendo del Certificado de Situación Censal y quedan sin resolver: {axes}.'
+      censo_divergences_open:
+        one: '{count} dato del perfil o del certificado sigue difiriendo del Certificado
+          de Situación Censal y queda sin resolver: {axes}.'
+        other: '{count} datos del perfil o del certificado siguen difiriendo del Certificado
+          de Situación Censal y quedan sin resolver: {axes}.'
       entity_type_unstated: Indica el dato «{field}» para ver los apartados que te
         corresponden. Hasta entonces no se muestran los apartados propios de un solo
         tipo de contribuyente.

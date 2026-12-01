@@ -2665,17 +2665,29 @@ cli:
         push_help: Push the local data namespaces to the configured Google Drive folder
         push_limit_help: Maximum number of files to push (defaults to no limit)
         push_namespace_help: Namespace to push (repeatable; defaults to every namespace)
-        push_unmanifested_object_warning: '{count} object(s) could not be removed
-          after their namespace''s manifest was withheld; they remain durable on the
-          remote provider with no manifest that can enumerate or reconcile them. Investigate
-          and remove them manually, or retry the push once the underlying failure
-          is resolved.'
-        reconcile_cleared_info: Cleared {count} interrupted profile-bundle export(s).
-          Any leftover unencrypted temporary file was removed, and an export that
-          had already been written to disk received its missing audit record.
-        reconcile_failures_warning: '{count} interrupted profile-bundle export(s)
-          could not be cleared and were kept for a later attempt. An unencrypted temporary
-          file may remain on disk for each.'
+        push_unmanifested_object_warning:
+          one: '{count} object could not be removed after its namespace''s manifest
+            was withheld; it remains durable on the remote provider with no manifest
+            that can enumerate or reconcile it. Investigate and remove it manually,
+            or retry the push once the underlying failure is resolved.'
+          other: '{count} objects could not be removed after their namespace''s manifest
+            was withheld; they remain durable on the remote provider with no manifest
+            that can enumerate or reconcile them. Investigate and remove them manually,
+            or retry the push once the underlying failure is resolved.'
+        reconcile_cleared_info:
+          one: Cleared {count} interrupted profile-bundle export. Any leftover unencrypted
+            temporary file was removed, and an export that had already been written
+            to disk received its missing audit record.
+          other: Cleared {count} interrupted profile-bundle exports. Any leftover
+            unencrypted temporary file was removed, and an export that had already
+            been written to disk received its missing audit record.
+        reconcile_failures_warning:
+          one: '{count} interrupted profile-bundle export could not be cleared and
+            was kept for a later attempt. An unencrypted temporary file may remain
+            on disk for it.'
+          other: '{count} interrupted profile-bundle exports could not be cleared
+            and were kept for a later attempt. An unencrypted temporary file may remain
+            on disk for each.'
         reconcile_help: Clear profile-bundle exports left unfinished by a crash, removing
           any leftover unencrypted temporary file and recording owed audit events.
         reconcile_none_info: No interrupted profile-bundle export was found. Nothing
@@ -2718,8 +2730,9 @@ cli:
           by 0-based index; the facts you do not name stay as they are.
         edit_index_help: 0-based index of the ascendant to change, as list shows it.
         help: Declare the taxpayer's ascendants for the Modelo 100 household section.
-        index_out_of_range: Index %{index} is out of range; the profile has %{total}
-          ascendant(s).
+        index_out_of_range:
+          one: Index %{index} is out of range; the profile has %{total} ascendant.
+          other: Index %{index} is out of range; the profile has %{total} ascendants.
         invalid_row: The --ascendiente row could not be read. Use KEY=VALUE pairs
           with the keys NACIMIENTO, NIF, APELLIDOS_NOMBRE, FALLECIMIENTO, CONVIVIENTES,
           CONVIVENCIA_MITAD_PERIODO, RENTAS, DECLARACION_PROPIA, DISCAPACIDAD, DISCAPACIDAD_ASISTENCIA
@@ -2812,21 +2825,30 @@ cli:
           verified by AEAT; the censo enrolment stays at the non-official tier.
         pull_apply_help: Acquire once and open the exact reviewed censo proposal before
           applying.
-        pull_cleared_notice: 'The census authority still holds a value for {count}
-          field(s) you cleared: {axes}. They were left empty; clearing them here does
-          not change the authority''s record.'
-        pull_divergences_notice: 'The census authority reports {count} field(s) differently
-          from your declared answer: {axes}. Your answer stands; resolve each one
-          yourself.'
+        pull_cleared_notice:
+          one: 'The census authority still holds a value for {count} field you cleared:
+            {axes}. It was left empty; clearing it here does not change the authority''s
+            record.'
+          other: 'The census authority still holds a value for {count} fields you
+            cleared: {axes}. They were left empty; clearing them here does not change
+            the authority''s record.'
+        pull_divergences_notice:
+          one: 'The census authority reports {count} field differently from your declared
+            answer: {axes}. Your answer stands; resolve it yourself.'
+          other: 'The census authority reports {count} fields differently from your
+            declared answer: {axes}. Your answer stands; resolve each one yourself.'
         pull_help: Preview your identity and address from the AEAT tax-registration
           record, or review and apply one exact proposal through the canonical resumable
           operation.
         pull_preview_notice: 'Preview only: nothing was written to the profile.'
         pull_verified_tier_notice: These facts were read from the census authority
           itself, so the censo enrolment counts as verified.
-        pull_withheld_notice: 'The values for {count} field(s) are withheld from output:
-          {axes}. Compare them yourself against the census authority; this tool will
-          not print them.'
+        pull_withheld_notice:
+          one: 'The value for {count} field is withheld from output: {axes}. Compare
+            it yourself against the census authority; this tool will not print it.'
+          other: 'The values for {count} fields are withheld from output: {axes}.
+            Compare them yourself against the census authority; this tool will not
+            print them.'
         show_help: Read the complete saved census snapshot without contacting AEAT.
       complete_setup:
         already_complete: The profile was already declared ready; nothing was written.
@@ -2881,8 +2903,9 @@ cli:
         guarderia_spend_shapes_conflict: For one descendant, declare GASTOS_GUARDERIA
           or GASTOS_GUARDERIA_MENSUAL, but not both.
         help: Declare descendants for the Art. 58/61 LIRPF minimum allowance for descendants.
-        index_out_of_range: Index %{index} is out of range; the profile has %{total}
-          descendant(s).
+        index_out_of_range:
+          one: Index %{index} is out of range; the profile has %{total} descendant.
+          other: Index %{index} is out of range; the profile has %{total} descendants.
         invalid_flag: The --descendiente value is invalid. Every row must declare
           NACIMIENTO=YYYY-MM-DD; other keys such as RELACION, DISCAPACIDAD or CONVIVENCIA
           are optional.
@@ -2926,9 +2949,9 @@ cli:
         none_flag_help: State that the taxpayer has none, instead of adding rows.
           This is an answer, not an unknown. Refused next to a row and while rows
           are stored.
-        none_with_stored_rows: The profile already holds this household (%{rows} row(s)
-          stored, stated count %{stated_count}). Remove the rows first with the remove
-          command.
+        none_with_stored_rows: 'The profile already holds this household (rows stored:
+          %{rows}; stated count: %{stated_count}). Remove the rows first with the
+          remove command.'
         rows_or_none_required: Give at least one %{flag} row, or %{none} to state
           there are none.
       inmueble:
@@ -3058,7 +3081,9 @@ cli:
       sessions:
         help: List this profile's current runtime sessions.
       show:
-        summary_invalid: 'Profile record is invalid: %{count} blocking issue(s).'
+        summary_invalid:
+          one: 'Profile record is invalid: %{count} blocking issue.'
+          other: 'Profile record is invalid: %{count} blocking issues.'
         summary_valid: Profile record is valid.
       show_name_help: Profile id to show (defaults to the active profile)
       unknown_profile: 'Unknown profile: %{name}. Run ''aeat config profile list''

@@ -357,7 +357,7 @@ def _divergence_notice(
     rows: tuple[CensoPullDivergencePayload, ...],
     *,
     code: str,
-    locale_key: str,
+    locale_keys: tuple[str, str],
 ) -> Notice | None:
     """Build one divergence warning, or ``None`` when no row falls in its class.
 
@@ -373,7 +373,7 @@ def _divergence_notice(
     return Notice(
         severity=NoticeSeverity.WARNING,
         code=code,
-        message=tr(locale_key, count=len(rows), axes=axes),
+        message=tr(locale_keys[0] if len(rows) == 1 else locale_keys[1], count=len(rows), axes=axes),
         context={"count": str(len(rows)), "axes": axes},
     )
 
@@ -408,24 +408,30 @@ def _divergence_notices(divergences: tuple[CensoPullDivergencePayload, ...]) -> 
     they never declared.
     """
     notices: list[Notice] = []
-    for rows, code, locale_key in (
+    for rows, code, locale_keys in (
         (
             tuple(row for row in divergences if row.profile_value is not None),
             "config.profile.censo.pull.divergences",
-            "cli.config.profile.censo.pull_divergences_notice",
+            (
+                "cli.config.profile.censo.pull_divergences_notice.one",
+                "cli.config.profile.censo.pull_divergences_notice.other",
+            ),
         ),
         (
             tuple(row for row in divergences if values_are_withheld(row)),
             "config.profile.censo.pull.values_withheld",
-            "cli.config.profile.censo.pull_withheld_notice",
+            (
+                "cli.config.profile.censo.pull_withheld_notice.one",
+                "cli.config.profile.censo.pull_withheld_notice.other",
+            ),
         ),
         (
             tuple(row for row in divergences if row.profile_value is None),
             "config.profile.censo.pull.cleared",
-            "cli.config.profile.censo.pull_cleared_notice",
+            ("cli.config.profile.censo.pull_cleared_notice.one", "cli.config.profile.censo.pull_cleared_notice.other"),
         ),
     ):
-        notice = _divergence_notice(rows, code=code, locale_key=locale_key)
+        notice = _divergence_notice(rows, code=code, locale_keys=locale_keys)
         if notice is not None:
             notices.append(notice)
     return notices

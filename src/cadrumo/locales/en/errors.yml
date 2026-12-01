@@ -2076,8 +2076,8 @@ errors:
       no table with a header row.
     refused_taxation_comparison: The conjunta-vs-individual taxation comparison cannot
       be performed for this modelo or snapshot.
-    refused_unread_setting: 'The environment sets {count} variable(s) that are not
-      settings Cadrumo reads: {names}. Remove them from the environment.'
+    refused_unread_setting: 'The environment sets variables that are not settings
+      Cadrumo reads ({count}): {names}. Remove them from the environment.'
     refused_user_profile_validation: A user profile value is not valid. Correct the
       field shown.
     refused_wizard_answer_type: A wizard answer field received an unexpected type

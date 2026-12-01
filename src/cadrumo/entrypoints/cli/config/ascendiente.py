@@ -228,7 +228,9 @@ def ascendiente_edit(
     existing = decode_ascendants(client, baseline)
     if index < 0 or index >= len(existing):
         raise CliRefusedBoundaryError(
-            translated_message="cli.config.profile.ascendiente.index_out_of_range",
+            translated_message="cli.config.profile.ascendiente.index_out_of_range.one"
+            if len(existing) == 1
+            else "cli.config.profile.ascendiente.index_out_of_range.other",
             context={"index": str(index), "total": str(len(existing))},
         )
     before = _row_values(existing[index])
@@ -281,7 +283,9 @@ def ascendiente_remove(
     existing = decode_ascendants(client, baseline)
     if index < 0 or index >= len(existing):
         raise CliRefusedBoundaryError(
-            translated_message="cli.config.profile.ascendiente.index_out_of_range",
+            translated_message="cli.config.profile.ascendiente.index_out_of_range.one"
+            if len(existing) == 1
+            else "cli.config.profile.ascendiente.index_out_of_range.other",
             context={"index": str(index), "total": str(len(existing))},
         )
     remaining = tuple(row for position, row in enumerate(existing) if position != index)

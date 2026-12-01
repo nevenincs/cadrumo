@@ -37,7 +37,7 @@ from .....application.user_profile.censal_operation import (
     CensalReviewProjectionV1,
 )
 from .....application.user_profile.censo_sync import CENSO_SOURCE_TAG
-from .....core.config import Settings
+from .....core.config import Settings, override_settings
 from ...main import cli_app
 from ...tests.cli_runner import invoke_cached_cli
 from .. import censo_commands
@@ -236,6 +236,32 @@ def test_a_clear_and_a_value_conflict_raise_separate_notices() -> None:
     # And a run with only one kind raises only that one.
     only_cleared = {n.code for n in censo_commands.pull_notices(applied=False, adopted=(), divergences=(cleared,))}
     assert "config.profile.censo.pull.divergences" not in only_cleared
+
+
+@pytest.mark.parametrize(
+    ("paths", "expected"),
+    (
+        (("contact.postcode",), "The census authority reports 1 field differently from your declared answer"),
+        (
+            ("contact.postcode", "contact.city"),
+            "The census authority reports 2 fields differently from your declared answer",
+        ),
+    ),
+)
+def test_a_value_conflict_counts_its_fields_in_the_singular_or_the_plural(
+    paths: tuple[str, ...], expected: str
+) -> None:
+    contested = tuple(
+        CensoPullDivergencePayload(path=path, profile_value="08001", aeat_value="28001") for path in paths
+    )
+
+    with override_settings(cadrumo_output_language="en"):
+        notices = censo_commands.pull_notices(applied=False, adopted=(), divergences=contested)
+
+    notice = next(notice for notice in notices if notice.code == "config.profile.censo.pull.divergences")
+
+    assert notice.message.startswith(expected), notice.message
+    assert "(s)" not in notice.message
 
 
 def test_a_divergence_whose_values_are_masked_says_so() -> None:

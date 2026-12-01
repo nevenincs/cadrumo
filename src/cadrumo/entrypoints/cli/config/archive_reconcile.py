@@ -117,7 +117,9 @@ def _reconcile_notices(outcome: ProfileBundleReconcileResult) -> tuple[Notice, .
                 severity=NoticeSeverity.INFO,
                 code="config.profile.archive.reconcile.cleared",
                 message=tr(
-                    "cli.config.profile.archive.reconcile_cleared_info",
+                    "cli.config.profile.archive.reconcile_cleared_info.one"
+                    if len(outcome.reconciled) == 1
+                    else "cli.config.profile.archive.reconcile_cleared_info.other",
                     count=str(len(outcome.reconciled)),
                 ),
                 context={"reconciled_count": str(len(outcome.reconciled))},
@@ -129,7 +131,9 @@ def _reconcile_notices(outcome: ProfileBundleReconcileResult) -> tuple[Notice, .
                 severity=NoticeSeverity.WARNING,
                 code="config.profile.archive.reconcile.failures",
                 message=tr(
-                    "cli.config.profile.archive.reconcile_failures_warning",
+                    "cli.config.profile.archive.reconcile_failures_warning.one"
+                    if len(outcome.failed) == 1
+                    else "cli.config.profile.archive.reconcile_failures_warning.other",
                     count=str(len(outcome.failed)),
                 ),
                 action=resolve_notice_action(action=ActionReference(action_id="operator.profile.archive.reconcile")),

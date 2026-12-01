@@ -82,7 +82,12 @@ def _profile_view_presentation(
         facts=[ProfileFactPayload(path=path, value=value) for path, value in ordered_values],
     )
     if blocking_count:
-        prose = tr("cli.config.profile.show.summary_invalid", count=blocking_count)
+        prose = tr(
+            "cli.config.profile.show.summary_invalid.one"
+            if blocking_count == 1
+            else "cli.config.profile.show.summary_invalid.other",
+            count=blocking_count,
+        )
         verdict = f"record_validity\tinvalid\tissues={blocking_count}"
     else:
         prose = tr("cli.config.profile.show.summary_valid")
