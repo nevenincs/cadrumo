@@ -194,10 +194,12 @@ class FormBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePre
         period_suffix = f" · {self.frame.code}" if isinstance(self.frame, Period) else ""
         self.line(f"Modelo {self.modelo_id} · {self.frame.filing_year}{period_suffix}", StyleRole.TITLE)
         self.line(self._caption())
-        if self.layout.review.state is FormLayoutReviewState.GENERATED:
-            self.line("Distribución generada desde el registro; pendiente de revisión visual del formulario oficial.")
-        else:
-            self.line("Distribución revisada. Documento de trabajo; no es un justificante de presentación.")
+        note = (
+            "application.storage.calc_sheets.form.layout_note_generated"
+            if self.layout.review.state is FormLayoutReviewState.GENERATED
+            else "application.storage.calc_sheets.form.layout_note_reviewed"
+        )
+        self.line(tr(note, locale="es"))
         for page_index, page in enumerate(self.layout.pages, 1):
             self._render_page(page, page_index)
         self._render_unplaced()

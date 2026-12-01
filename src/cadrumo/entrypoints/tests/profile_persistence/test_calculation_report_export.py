@@ -525,9 +525,17 @@ def test_csv_rows_parse_back_to_the_builder_rows(repos: Repos) -> None:
     parsed = _table_rows(text)
 
     assert parsed == tuple(
-        [row.section_heading, row.number, row.label, row.value_text, calculation_summary_row_origin(row, language)]
+        [
+            row.section_heading,
+            row.printed_number or "",
+            row.label,
+            row.value_text,
+            calculation_summary_row_origin(row, language),
+        ]
         for row in report.rows
     )
+    # A working figure the form does not print shows its label, never a registry key, in the number column.
+    assert {cells[1] for cells in parsed} - {row.printed_number for row in report.rows} == {""}
     assert document.row_count == len(report.rows)
     assert _csv_blocks(text)[0][1:] == [[fact.label, fact.value] for fact in calculation_summary_document_facts(report)]
     for token in (report.report_sha256, report.header.calculation_revision_id, report.header.work_unit_id):
@@ -540,14 +548,15 @@ def test_csv_distinguishes_absent_from_zero_in_the_published_bytes(repos: Repos,
     output_path = tmp_path / "modelo-130-report.csv"
     result = _publish_csv(repos, work_unit, revision, output_path)
 
-    rows = {cells[1]: cells for cells in _table_rows(output_path.read_text(encoding="utf-8"))}
+    parsed = _table_rows(output_path.read_text(encoding="utf-8"))
+    rows = {cells[1]: cells for cells in parsed if cells[1]}
     not_applicable = report_catalogue_text(VALUE_NOT_APPLICABLE_LOCALE_KEY, OutputLanguage.ES)
     assert rows[_PRIOR_QUARTER_CARRY_CASILLA][3] == not_applicable
 
     zero_rows = [cells for cells in rows.values() if cells[3] == "0,00\u00a0€"]
     assert zero_rows
     assert not_applicable not in {cells[3] for cells in zero_rows}
-    assert result.row_count == len(rows)
+    assert result.row_count == len(parsed)
 
 
 def test_publication_reports_the_landed_file_and_the_report_identity(repos: Repos, tmp_path: Path) -> None:

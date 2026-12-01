@@ -114,6 +114,7 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=labels,
+        language=OutputLanguage.ES,
     )
     cells = {cell.address.qualified(): cell.value for cell in plan.value_cells}
     if ledger_only:
@@ -133,9 +134,8 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
         assert TabName.CALCULOS not in plan.tabs
         assert cells["'Detalle'!W5"] == labels("unattributed")
     else:
-        assert cells["'Cálculos'!A5"] == "29"
-        assert cells["'Cálculos'!D5"] == Decimal("25.20")
-        assert cells["'Cálculos'!E5"] == "25.20"
+        assert cells["'Cálculos'!B5"] == "29"
+        assert cells["'Cálculos'!E5"] == Decimal("25.20")
         assert cells["'Detalle'!W5"] == labels("casilla") + " 29"
     visible = " ".join(str(cell.value) for cell in plan.value_cells)
     for identifier in ("a" * 12, "b" * 12, "c" * 12, "d" * 12, "e" * 12, "f" * 12, "1" * 12, "law", "official-source"):
@@ -166,6 +166,7 @@ def test_spanish_review_says_stored_tokens_by_the_ledger_grid_words() -> None:
         publication_id=UUID(int=2),
         exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=labels,
+        language=OutputLanguage.ES,
     )
     headers = {
         cell.address.column: cell.value

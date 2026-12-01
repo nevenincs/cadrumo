@@ -13,6 +13,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from ....core.external_constants import OutputLanguage
 from ...storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata, TabName
 from ...storage.calc_sheets.workbook_cells import SheetCellValue, plan_value_blocks
 from .. import google_operation
@@ -49,6 +50,7 @@ def _prepare(snapshot: ReviewSnapshot, publication: PublicationReceipt) -> Sheet
         authorization=acceptance_authorization(publication, ledger_only=snapshot.selection.kind == "ledger"),
         exported_at=EXPORTED_AT,
         label=acceptance_label,
+        language=OutputLanguage.ES,
         invoice_names={},
     )
 
@@ -78,15 +80,10 @@ def test_selected_saved_baseline_survives_newer_local_record_and_projects_indepe
     plan = _prepare(selected, acceptance_publication(selected))
     results = _table(plan, TabName.CALCULOS)
     expected = EXPECTED_SELECTED_AMOUNTS
-    assert {row["casilla"]: row["exact_value"] for row in results} == {
-        "29": expected["recorded-iva"],
-        "30": expected["proven-zero"],
-        "31": expected["adjustment"],
-    }
-    assert {row["casilla"]: row["value"] for row in results} == {
-        "29": Decimal("99.75"),
-        "30": Decimal("0.00"),
-        "31": Decimal("-3.50"),
+    assert {row["casilla"]: row["result_amount"] for row in results} == {
+        "29": Decimal(expected["recorded-iva"]),
+        "30": Decimal(expected["proven-zero"]),
+        "31": Decimal(expected["adjustment"]),
     }
     assert selected.selection != newer.selection
     assert newer.amounts[0].value == Decimal("888.88")

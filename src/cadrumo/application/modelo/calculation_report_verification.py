@@ -409,7 +409,7 @@ def _casilla_gaps(page: str, presentation: CalculationSummaryPresentation, curso
             number_at = page.find(number, cursor)
             value_at = -1 if number_at < 0 else page.find(value, number_at + len(number))
             if value_at < 0:
-                gaps.append(f"casilla {row.casilla_number}")
+                gaps.append(f"casilla {row.casilla_number}" if row.casilla_number else row.label)
                 continue
             cursor = value_at + len(value)
     return gaps

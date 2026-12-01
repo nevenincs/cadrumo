@@ -4,26 +4,28 @@ modelo:
       casilla:
         continuidad:
           dr303-01:
-            label: IVA devengado RG tipo super-reducido 4pct - Base imponible
+            label: IVA devengado, régimen general, tipo superreducido del 4% - Base
+              imponible
           dr303-02:
-            label: IVA devengado RG tipo super-reducido 4pct - Tipo porcentaje
+            label: IVA devengado, régimen general, tipo superreducido del 4% - Tipo
+              porcentaje
           dr303-02-tipo-operador:
             label: Tipo indicado para la casilla 02 cuando las cuotas al 4% y al 5%
               son iguales (parte de la casilla oficial 02)
           dr303-03:
-            label: IVA devengado RG tipo super-reducido 4pct - Cuota
+            label: IVA devengado, régimen general, tipo superreducido del 4% - Cuota
           dr303-04:
-            label: IVA devengado RG tipo reducido 10pct - Base imponible
+            label: IVA devengado, régimen general, tipo reducido del 10% - Base imponible
           dr303-05:
-            label: IVA devengado RG tipo reducido 10pct - Tipo porcentaje
+            label: IVA devengado, régimen general, tipo reducido del 10% - Tipo porcentaje
           dr303-06:
-            label: IVA devengado RG tipo reducido 10pct - Cuota
+            label: IVA devengado, régimen general, tipo reducido del 10% - Cuota
           dr303-07:
-            label: IVA devengado RG tipo general 21pct - Base imponible
+            label: IVA devengado, régimen general, tipo general del 21% - Base imponible
           dr303-08:
-            label: IVA devengado RG tipo general 21pct - Tipo porcentaje
+            label: IVA devengado, régimen general, tipo general del 21% - Tipo porcentaje
           dr303-09:
-            label: IVA devengado RG tipo general 21pct - Cuota
+            label: IVA devengado, régimen general, tipo general del 21% - Cuota
           dr303-10:
             label: IVA devengado adquisiciones intracomunitarias bienes y servicios
               - Base
@@ -43,11 +45,11 @@ modelo:
               tras ultimación del régimen de depósito distinto del aduanero (Administración
               del Estado)
           dr303-12:
-            label: IVA devengado otras ops inversión sujeto pasivo excl intracom -
-              Base
+            label: IVA devengado, otras operaciones con inversión del sujeto pasivo,
+              salvo adquisiciones intracomunitarias - Base
           dr303-120:
-            label: Información adicional - Ops no sujetas reglas localización (excl
-              casilla 123)
+            label: Información adicional - Operaciones no sujetas por las reglas de
+              localización, salvo la casilla 123
           dr303-122:
             label: Información adicional - Ops sujetas inversión sujeto pasivo
           dr303-123:
@@ -57,24 +59,24 @@ modelo:
             label: Información adicional - Ops sujetas regímenes especiales ventanilla
               única
           dr303-13:
-            label: IVA devengado otras ops inversión sujeto pasivo excl intracom -
-              Cuota
+            label: IVA devengado, otras operaciones con inversión del sujeto pasivo,
+              salvo adquisiciones intracomunitarias - Cuota
           dr303-14:
             label: Modificación bases y cuotas IVA devengado - Base imponible
           dr303-15:
             label: Modificación bases y cuotas IVA devengado - Cuota
           dr303-150:
-            label: IVA devengado régimen general nuevo tipo tier 1 - Base imponible
+            label: IVA devengado, régimen general, nuevo tipo, tramo 1 - Base imponible
           dr303-151:
-            label: IVA devengado régimen general nuevo tipo tier 1 - Tipo porcentaje
+            label: IVA devengado, régimen general, nuevo tipo, tramo 1 - Tipo porcentaje
           dr303-152:
-            label: IVA devengado régimen general nuevo tipo tier 1 - Cuota
+            label: IVA devengado, régimen general, nuevo tipo, tramo 1 - Cuota
           dr303-153:
-            label: IVA devengado régimen general nuevo tipo tier 2 - Base imponible
+            label: IVA devengado, régimen general, nuevo tipo, tramo 2 - Base imponible
           dr303-154:
-            label: IVA devengado régimen general nuevo tipo tier 2 - Tipo porcentaje
+            label: IVA devengado, régimen general, nuevo tipo, tramo 2 - Tipo porcentaje
           dr303-155:
-            label: IVA devengado régimen general nuevo tipo tier 2 - Cuota
+            label: IVA devengado, régimen general, nuevo tipo, tramo 2 - Cuota
           dr303-156:
             label: Recargo de equivalencia al 1,75% - Base imponible
           dr303-157:
@@ -84,11 +86,11 @@ modelo:
           dr303-16:
             label: Recargo de equivalencia - Base imponible
           dr303-165:
-            label: IVA devengado régimen general tipo 2pct desde 2024 - Base imponible
+            label: IVA devengado, régimen general, tipo del 2% desde 2024 - Base imponible
           dr303-166:
-            label: IVA devengado régimen general tipo 2pct desde 2024 - Tipo porcentaje
+            label: IVA devengado, régimen general, tipo del 2% desde 2024 - Tipo porcentaje
           dr303-167:
-            label: IVA devengado régimen general tipo 2pct desde 2024 - Cuota
+            label: IVA devengado, régimen general, tipo del 2% desde 2024 - Cuota
           dr303-168:
             label: Recargo equivalencia nuevo tipo desde 2024 - Base imponible
           dr303-169:
@@ -100,17 +102,17 @@ modelo:
           dr303-18:
             label: Recargo de equivalencia - Cuota
           dr303-19:
-            label: Recargo equivalencia tipo 1.4pct - Base imponible
+            label: Recargo de equivalencia al 1,4% - Base imponible
           dr303-20:
-            label: Recargo equivalencia tipo 1.4pct - Tipo porcentaje
+            label: Recargo de equivalencia al 1,4% - Tipo porcentaje
           dr303-21:
-            label: Recargo equivalencia tipo 1.4pct - Cuota
+            label: Recargo de equivalencia al 1,4% - Cuota
           dr303-22:
-            label: Recargo equivalencia tipo 5.2pct - Base imponible
+            label: Recargo de equivalencia al 5,2% - Base imponible
           dr303-23:
-            label: Recargo equivalencia tipo 5.2pct - Tipo porcentaje
+            label: Recargo de equivalencia al 5,2% - Tipo porcentaje
           dr303-24:
-            label: Recargo equivalencia tipo 5.2pct - Cuota
+            label: Recargo de equivalencia al 5,2% - Cuota
           dr303-25:
             label: Modificación bases y cuotas recargo equivalencia - Base imponible
           dr303-26:
@@ -118,13 +120,15 @@ modelo:
           dr303-27:
             label: Total cuota devengada
           dr303-28:
-            label: IVA deducible ops interiores corrientes - Base
+            label: IVA deducible, operaciones interiores corrientes - Base
           dr303-29:
-            label: IVA deducible ops interiores corrientes - Cuota
+            label: IVA deducible, operaciones interiores corrientes - Cuota
           dr303-30:
-            label: IVA deducible ops interiores bienes inversión - Base
+            label: IVA deducible, operaciones interiores con bienes de inversión -
+              Base
           dr303-31:
-            label: IVA deducible ops interiores bienes inversión - Cuota
+            label: IVA deducible, operaciones interiores con bienes de inversión -
+              Cuota
           dr303-32:
             label: IVA deducible importaciones bienes corrientes - Base
           dr303-33:

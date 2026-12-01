@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -39,11 +40,19 @@ from ....application.export.review_snapshot import ReviewSnapshot
 from ....application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
+from ....application.modelo.calculation_report import report_catalogue_text
+from ....application.modelo.calculation_summary_presentation import (
+    COLUMN_AMOUNT_LOCALE_KEY,
+    COLUMN_CASILLA_LOCALE_KEY,
+    COLUMN_CONCEPT_LOCALE_KEY,
+    COLUMN_ORIGIN_LOCALE_KEY,
+    COLUMN_SECTION_LOCALE_KEY,
+)
 from ....application.modelo.export_sink import ModeloExportOutputPathError
 from ....application.operations.models import OperationIdentity, OperationRequest
 from ....application.operations.owner import OperationExecutorContext
 from ....application.operations.registry import OperationRegistry
-from ....application.storage.calc_sheets.records import TabName
+from ....application.storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata, TabName
 from ....application.storage.calc_sheets.review_labels import ReviewWorkbookLabels
 from ....application.storage.calc_sheets.review_workbook import build_review_workbook
 from ....application.user_profile.access_errors import ProfileAccessRefusedError
@@ -53,6 +62,7 @@ from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistrySnapshotError
 from ....domain.calculations.registry.schema import RegistrySnapshot
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision import CalculationRevision
 from ...calculation_review_snapshot_composition import load_calculation_review_snapshot
 from ...calculation_review_xlsx_operation_composition import build_calculation_review_xlsx_ports
@@ -67,6 +77,10 @@ from .file_flow_test_support import (
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
+
+_PRINTED_BOX = re.compile(r"\d{1,4}[A-Z]?")
+# A registry key a person cannot read: dotted or underscored identifiers, or "4pct" rates.
+_REGISTRY_KEY = re.compile(r"[a-z]\.[a-z]|[a-z]_[a-z]|\dpct\b")
 
 
 def _calculate(repos: Repos, *, income: str = "1000") -> CalculationRevision:
@@ -242,6 +256,7 @@ def test_new_current_calculation_does_not_replace_historical_export_values(repos
         publication_id=UUID(int=1),
         exported_at=datetime(2026, 10, 7, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.ES),
+        language=OutputLanguage.ES,
     )
     form_values = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM]
     assert Decimal("1000") in form_values and Decimal("2000") not in form_values
@@ -260,6 +275,7 @@ def test_real_saved_form_uses_same_native_transport_plan_and_preserves_notes(rep
         publication_id=UUID(int=123),
         exported_at=datetime(2026, 10, 7, 14, 30, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.ES),
+        language=OutputLanguage.ES,
     )
     assert baseline.saved_form is not None and not plan.formula_cells
     with (
@@ -297,6 +313,57 @@ def test_real_saved_form_uses_same_native_transport_plan_and_preserves_notes(rep
         assert publish_review_plan(plan, publication=publication, artifacts=artifacts, sheets=sheets.service) == result
         assert not sheets.calls
         assert sheets.cells[identifier][(TabName.ENTRADAS.value, 5, 2)] == "Review note"
+
+
+def _table(plan: SheetExportPlan[SheetReviewMetadata], tab: TabName) -> list[list[object]]:
+    """The header and body rows of one review table, as the cells read."""
+    cells = {
+        (cell.address.row, cell.address.column): cell.value for cell in plan.value_cells if cell.address.tab is tab
+    }
+    last_row = max(row for row, _column in cells)
+    last_column = max(column for _row, column in cells)
+    return [[cells.get((row, column)) for column in range(1, last_column + 1)] for row in range(4, last_row + 1)]
+
+
+def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -> None:
+    """The calculation and source tables use the report's headings, printed numbers and served labels, never keys."""
+    revision = _calculate(repos)
+    with bundled_indexed_authority().operation() as operation:
+        baseline = load_calculation_review_snapshot(
+            revision.calculation_revision_id, profile_id=UUID(repos[0].bucket_id), operation=operation
+        )
+    assert baseline.saved_form is not None
+    plan = build_review_workbook(
+        baseline,
+        publication_id=UUID(int=9),
+        exported_at=datetime(filing_year_envelope().horizon, 1, 1, tzinfo=UTC),
+        label=ReviewWorkbookLabels(OutputLanguage.ES),
+        language=OutputLanguage.ES,
+    )
+
+    header, *rows = _table(plan, TabName.CALCULOS)
+    assert header[:5] == [
+        report_catalogue_text(key, OutputLanguage.ES)
+        for key in (
+            COLUMN_SECTION_LOCALE_KEY,
+            COLUMN_CASILLA_LOCALE_KEY,
+            COLUMN_CONCEPT_LOCALE_KEY,
+            "application.storage.calc_sheets.review.labels.row",
+            COLUMN_AMOUNT_LOCALE_KEY,
+        )
+    ]
+    assert header[5] == report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES)
+    assert rows
+    printed = [row for row in rows if row[1]]
+    assert printed and all(_PRINTED_BOX.fullmatch(str(row[1])) for row in printed)
+    assert all(str(row[0]).strip() and str(row[2]).strip() for row in rows)
+    # The printed boxes come first, in the form's own order, as the report lists them.
+    assert rows[: len(printed)] == printed
+    _source_header, *sources = _table(plan, TabName.PROVENANCE)
+    named = [str(text) for row in sources for text in str(row[0]).split("\n")]
+    words = [str(value) for row in (*rows, *sources) for value in row if isinstance(value, str)]
+    assert not [text for text in words if _REGISTRY_KEY.search(text)]
+    assert all(text.startswith("Casilla ") or not _REGISTRY_KEY.search(text) for text in named)
 
 
 def test_original_rendering_is_identity_bound_and_legacy_revision_remains_readable(repos: Repos) -> None:

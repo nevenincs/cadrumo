@@ -216,7 +216,7 @@ def _casillas_block(report: ModeloCalculationReport) -> _CsvBlock:
                     fieldnames,
                     (
                         row.section_heading,
-                        row.number,
+                        row.printed_number or "",
                         row.label,
                         row.value_text,
                         calculation_summary_row_origin(row, language),

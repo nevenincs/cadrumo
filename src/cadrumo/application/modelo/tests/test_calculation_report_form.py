@@ -7,6 +7,7 @@ whether its design prints the IVA rates beside the bases.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 
 import pytest
@@ -31,6 +32,10 @@ _RATE_BOXES = ("02", "05", "08")
 # The super-reduced, reduced and general IVA rates the official Modelo 303
 # design prints beside the bases in boxes 01, 04 and 07.
 _PRINTED_RATES = {"02": Decimal("4.00"), "05": Decimal("10.00"), "08": Decimal("21.00")}
+_BOX_NUMBER = re.compile(r"\d{1,4}[A-Z]?")
+# Registry shorthand a person cannot read: "4pct" for a rate, "RG" for the
+# regimen general, "ops" and "excl" abbreviations, an English "tier".
+_REGISTRY_NOTATION = re.compile(r"\dpct\b|\bRG\b|\bops\b|\bexcl\b|\btier\b")
 
 
 def _design_constant_boxes(layout: FormLayoutDefinition) -> set[str]:
@@ -113,3 +118,15 @@ def test_a_revision_without_a_layout_keeps_one_general_heading(operation: Pinned
     assert not form.design_values
     assert form.labels
     assert form.off_form_heading == report_catalogue_text(SECTION_UNNAMED_LOCALE_KEY, OutputLanguage.EN)
+
+
+@pytest.mark.parametrize("year", filing_year_envelope().years)
+def test_a_303_names_its_boxes_by_printed_number_and_served_words(
+    operation: PinnedAuthorityOperation, year: int
+) -> None:
+    """Only a box the form prints carries a number, and no served Spanish label reads in registry shorthand."""
+    form, _ = _form_303(operation, year)
+
+    assert form.printed_numbers["01"] == "01"
+    assert all(_BOX_NUMBER.fullmatch(number) for number in form.printed_numbers.values())
+    assert [label for label in form.labels.values() if _REGISTRY_NOTATION.search(label)] == []

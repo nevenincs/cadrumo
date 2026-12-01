@@ -125,14 +125,14 @@ def test_sections_are_the_printed_parts_in_order_and_hold_every_row(
 
     assert presentation.sections
     assert [row.casilla_number for section in presentation.sections for row in section.rows] == [
-        row.number for row in report.rows
+        row.printed_number or "" for row in report.rows
     ]
     for section in presentation.sections:
         assert section.heading not in tokens
         assert all(
             row.section_heading == section.heading
             for row in report.rows
-            if row.number in {shown.casilla_number for shown in section.rows}
+            if (row.printed_number or "", row.label) in {(shown.casilla_number, shown.label) for shown in section.rows}
         )
 
 

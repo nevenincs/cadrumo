@@ -2,8 +2,11 @@
 
 The review is read by people: the person and anyone they give it to, such as
 their gestor. Every heading and every stored token is said in the person's
-language through the locale catalogue; a casilla is named by its printed number
-and, where the saved form kept it, its concept; a movement by its date and
+language through the locale catalogue; a casilla is named by the number the
+form prints and the label the workbench serves, in the form's own order and
+under the heading of the part that prints it, as the calculation report names
+it; a working figure the form does not print goes by its label alone; a
+movement by its date and
 description; a linked invoice by its number and counterparty; an attached
 document by the movement it belongs to. The workbook carries no internal
 identifier, digest, revision or schema field: the saved snapshot keeps those,
@@ -13,21 +16,28 @@ and the operation's receipt reports them.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Final
 from uuid import UUID
 
-from ....core.casilla_id import CasillaId
+from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ....domain.invoices.models import Invoice
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow
 from ...export.review_snapshot import (
     CalculationReviewSelection,
+    ReviewAmount,
     ReviewFinding,
     ReviewSnapshot,
     ReviewSourceKind,
 )
 from ...export.review_snapshot_loader import CALCULATION_NOTE_FINDING_PREFIX
+from ...modelo.calculation_report_form import report_form_reading
+from ...modelo.calculation_summary_presentation import exported_at_words
+from ...modelo.edit_value_grammar import ratio_unit
+from ...modelo.value_presentation import ValuePresentationKind, format_casilla_value, value_presentation_kind
 from .form_workbook import add_saved_review_form
 from .number_formats import DATE_FORMAT, numeric_format
 from .records import (
@@ -88,16 +98,15 @@ _LEDGER_HEADERS: Final[tuple[str, ...]] = (
 )
 _LEDGER_COLUMN: Final[dict[str, int]] = {header: index for index, header in enumerate(_LEDGER_HEADERS, 1)}
 _RESULT_HEADERS: Final[tuple[str, ...]] = (
+    "section",
     "casilla",
     "concept",
     "row",
-    "value",
-    "exact_value",
-    "currency",
+    "result_amount",
     "source_kind",
     "calculation_note",
 )
-_RESULT_VALUE_COLUMN: Final = _RESULT_HEADERS.index("value") + 1
+_RESULT_VALUE_COLUMN: Final = _RESULT_HEADERS.index("result_amount") + 1
 
 type ReviewLabelResolver = Callable[[str], str]
 
@@ -109,7 +118,7 @@ def _column_width(header: str) -> int:
         return 16
     if header in {"finding", "scenario", "description", "calculation_note", "concept", "movement"}:
         return 60
-    if header in {"value", "results", "evidence", "reference"}:
+    if header in {"section", "value", "result_amount", "results", "evidence", "reference"}:
         return 38
     return 26
 
@@ -242,24 +251,50 @@ class _ReviewLayout:
             )
 
 
+@dataclass(frozen=True, slots=True)
+class _CasillaName:
+    """How the review names one casilla: as the calculation report does, from the saved form's registry."""
+
+    #: The number the form prints, or empty for a working figure the form does not print.
+    number: str
+    concept: str | None
+    section: str | None
+    #: Printed boxes in the form's order first, then the rest in registry order.
+    order: tuple[int, int]
+    definition: CasillaDefinition | None
+    #: The figure the official design fixes for the box, such as a printed tipo.
+    design_value: Decimal | None
+
+
 class _Names:
     """How the review names a casilla, a movement and an invoice, from captured facts only."""
 
-    def __init__(self, snapshot: ReviewSnapshot, layout: _ReviewLayout, invoice_names: Mapping[str, str]) -> None:
+    def __init__(
+        self,
+        snapshot: ReviewSnapshot,
+        layout: _ReviewLayout,
+        invoice_names: Mapping[str, str],
+        language: OutputLanguage,
+    ) -> None:
         self._label = layout.label
-        self._casillas = _casilla_names(snapshot)
+        self._casillas = _casilla_names(snapshot, language)
         self._invoices = invoice_names
         self._movements = {row.transaction_id: row for row in snapshot.ledger_rows}
 
-    def casilla_number(self, casilla_id: str) -> str:
-        return self._casillas.get(casilla_id, (casilla_id, ""))[0]
-
-    def casilla_concept(self, casilla_id: str) -> str | None:
-        concept = self._casillas.get(casilla_id, ("", ""))[1]
-        return concept or None
+    def name(self, casilla_id: str) -> _CasillaName:
+        known = self._casillas.get(casilla_id)
+        if known is not None:
+            return known
+        # Without a saved form only an id that is itself a box number names a printed box.
+        number = casilla_id if casilla_id.isdigit() else ""
+        return _CasillaName(number, None, None, (1, 0), None, None)
 
     def casilla(self, casilla_id: str) -> str:
-        return f"{self._label('casilla')} {self.casilla_number(casilla_id)}"
+        """A casilla in a sentence: ``Casilla 27``, or a working figure by its label."""
+        name = self.name(casilla_id)
+        if name.number:
+            return f"{self._label('casilla')} {name.number}"
+        return name.concept or f"{self._label('casilla')} {self._label('unnumbered')}"
 
     def movement(self, transaction_id: str) -> str | None:
         row = self._movements.get(transaction_id)
@@ -274,19 +309,39 @@ class _Names:
         return self._invoices.get(invoice_id) or self._label("linked_invoice_unnamed")
 
 
-def _casilla_names(snapshot: ReviewSnapshot) -> dict[str, tuple[str, str]]:
-    """Each casilla's printed number and saved concept, as the saved form captured them."""
+def _casilla_names(snapshot: ReviewSnapshot, language: OutputLanguage) -> dict[str, _CasillaName]:
+    """Each casilla's printed number, served label, form part and design figure, read as the report reads them.
+
+    The saved form keeps the registry the calculation used; its layout gives the
+    printed numbers, the order and the part headings, and the catalogue gives
+    the label in ``language``. A label the catalogue lacks falls back to the
+    wording the form saved.
+    """
     saved = snapshot.saved_form
     if saved is None:
         return {}
+    registry = saved.rendering.registry_snapshot
+    layouts = registry.revision.form_layouts
+    form = report_form_reading(
+        registry,
+        layouts[0] if len(layouts) == 1 else None,
+        language=language,
+        ejercicio=registry.filing_year,
+    )
     wording = {item.key: item.text for item in saved.rendering.labels}
-    return {
-        str(casilla.id): (
-            casilla.number,
-            next((wording[key] for key in casilla.localization_keys if key in wording), ""),
+    names: dict[str, _CasillaName] = {}
+    for index, casilla in enumerate(registry.revision.casillas):
+        placement = form.placements.get(casilla.id)
+        names[str(casilla.id)] = _CasillaName(
+            number=form.printed_numbers.get(casilla.id, ""),
+            concept=form.labels.get(casilla.id)
+            or next((wording[key] for key in casilla.localization_keys if key in wording), None),
+            section=form.off_form_heading if placement is None else placement.section_heading,
+            order=(1, index) if placement is None else (0, placement.position),
+            definition=casilla,
+            design_value=form.design_values.get(casilla.id),
         )
-        for casilla in saved.rendering.registry_snapshot.revision.casillas
-    }
+    return names
 
 
 def review_invoice_name(invoice: Invoice) -> str:
@@ -306,6 +361,7 @@ def build_review_workbook(
     publication_id: UUID,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    language: OutputLanguage,
     invoice_names: Mapping[str, str] | None = None,
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Render captured facts only; labels are supplied by the localized caller.
@@ -316,7 +372,8 @@ def build_review_workbook(
     proximity. No live formulas or external acquisition are generated.
     ``invoice_names`` names each linked invoice by its number and counterparty,
     keyed by the invoice the movement links; an invoice it does not name is
-    said to be linked without a number.
+    said to be linked without a number. ``language`` is the language ``label``
+    speaks; casilla labels, part headings and rates are read in it.
     """
     if (
         max(
@@ -330,10 +387,10 @@ def build_review_workbook(
     ):
         raise ValueError("review exceeds workbook output limits; select a smaller snapshot")
     layout = _ReviewLayout(label)
-    names = _Names(snapshot, layout, invoice_names or {})
+    names = _Names(snapshot, layout, invoice_names or {}, language)
     selection = snapshot.selection
-    _render_overview(snapshot, exported_at, layout, names)
-    _render_results(snapshot, layout, names)
+    _render_overview(snapshot, exported_at, layout, names, language)
+    _render_results(snapshot, layout, names, language)
     _render_ledger_table(snapshot, layout, names)
     _render_support_tables(snapshot, layout, names)
     plan = SheetExportPlan[SheetReviewMetadata](
@@ -368,14 +425,15 @@ def build_review_workbook(
     return add_saved_review_form(plan, snapshot.saved_form) if snapshot.saved_form is not None else plan
 
 
-def _render_overview(snapshot: ReviewSnapshot, exported_at: datetime, layout: _ReviewLayout, names: _Names) -> None:
+def _render_overview(
+    snapshot: ReviewSnapshot, exported_at: datetime, layout: _ReviewLayout, names: _Names, language: OutputLanguage
+) -> None:
     label = layout.label
     selection = snapshot.selection
     overview: list[tuple[SheetCellValue, ...]] = [
         (label("review_quality"), label("status_" + snapshot.status.value)),
-        (label("exported_at"), f"{exported_at:%Y-%m-%d %H:%M} UTC"),
+        (label("exported_at"), exported_at_words(exported_at, language)),
         (label("evidence_scope"), label("index_only_notice")),
-        (label("numeric_notice"), label("exact_decimal_notice")),
         (label("missing_data"), label("not_captured_notice")),
     ]
     if isinstance(selection, CalculationReviewSelection):
@@ -433,54 +491,74 @@ def _source_kinds(snapshot: ReviewSnapshot, layout: _ReviewLayout, contribution_
     return "\n".join(words)
 
 
-def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Names) -> None:
+def _result_value(
+    value: Decimal | str, name: _CasillaName, language: OutputLanguage
+) -> tuple[SheetCellValue, str | None]:
+    """A saved figure as the report shows it, and the data type its number format follows.
+
+    Money, counts and plain decimals stay numbers so a reader can add them up;
+    a rate reads as the report reads it, such as ``1,4 %``, and a text value as
+    stored. A box whose figure the official design fixes shows the design's
+    figure, as the report does.
+    """
+    shown: Decimal | str = name.design_value if name.design_value is not None else value
+    if isinstance(shown, str):
+        return shown, None
+    definition = name.definition
+    if definition is None:
+        return shown, "decimal"
+    if value_presentation_kind(definition.data_type) is ValuePresentationKind.RATIO:
+        maximum = None if definition.constraints is None else definition.constraints.max_value
+        text = format_casilla_value(
+            shown,
+            data_type=definition.data_type,
+            language=language,
+            ratio_unit=ratio_unit(definition.data_type, maximum),
+        )
+        return text, None
+    return shown, definition.data_type
+
+
+def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Names, language: OutputLanguage) -> None:
     label = layout.label
     if not isinstance(snapshot.selection, CalculationReviewSelection):
         return
     notes = _calculation_notes_by_casilla(snapshot, label)
-
-    def casilla_cells(casilla_id: CasillaId) -> tuple[str, str | None]:
-        return names.casilla_number(str(casilla_id)), names.casilla_concept(str(casilla_id))
-
-    layout.table(
-        TabName.CALCULOS,
-        "results",
-        "baseline_notice",
-        _RESULT_HEADERS,
-        [
+    items: list[tuple[tuple[int, int, int], tuple[SheetCellValue, ...], str | None, str | None]] = []
+    for index, item in enumerate((*snapshot.amounts, *snapshot.text_values)):
+        casilla_id = str(item.casilla_id)
+        name = names.name(casilla_id)
+        cell, data_type = _result_value(item.value, name, language)
+        amount = item if isinstance(item, ReviewAmount) else None
+        items.append(
             (
-                *casilla_cells(item.casilla_id),
-                item.row_id or "",
-                item.value,
-                str(item.value),
-                item.currency or "",
-                _source_kinds(snapshot, layout, item.contribution_ids),
-                notes.get(str(item.casilla_id), ""),
+                (*name.order, index),
+                (
+                    name.section or "",
+                    name.number,
+                    name.concept or ("" if name.number else names.casilla(casilla_id)),
+                    (amount.row_id if amount is not None else None) or "",
+                    cell,
+                    _source_kinds(snapshot, layout, item.contribution_ids),
+                    notes.get(casilla_id, ""),
+                ),
+                data_type,
+                amount.currency if amount is not None else None,
             )
-            for item in snapshot.amounts
-        ]
-        + [
-            (
-                *casilla_cells(item.casilla_id),
-                "",
-                item.value,
-                item.value,
-                "",
-                _source_kinds(snapshot, layout, item.contribution_ids),
-                notes.get(str(item.casilla_id), ""),
-            )
-            for item in snapshot.text_values
-        ],
-    )
-    for index, amount in enumerate(snapshot.amounts, _FIRST_ROW):
-        layout.numeric(
-            TabName.CALCULOS, index, _RESULT_VALUE_COLUMN, amount.value, unit=amount.unit, currency=amount.currency
         )
-    if snapshot.amounts:
+    items.sort(key=lambda entry: entry[0])
+    layout.table(TabName.CALCULOS, "results", "baseline_notice", _RESULT_HEADERS, [entry[1] for entry in items])
+    for row, (_order, cells, data_type, currency) in enumerate(items, _FIRST_ROW):
+        value = cells[_RESULT_VALUE_COLUMN - 1]
+        if isinstance(value, Decimal) and data_type is not None:
+            layout.numeric(
+                TabName.CALCULOS, row, _RESULT_VALUE_COLUMN, value, unit=data_type, currency=currency or "EUR"
+            )
+    if items:
         layout.style(
             TabName.CALCULOS,
             _FIRST_ROW,
-            _HEADER_ROW + len(snapshot.amounts),
+            _HEADER_ROW + len(items),
             _RESULT_VALUE_COLUMN,
             StyleRole.COMPUTED,
             start_column=_RESULT_VALUE_COLUMN,

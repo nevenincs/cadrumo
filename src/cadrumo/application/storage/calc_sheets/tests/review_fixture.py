@@ -115,7 +115,6 @@ def review_label(key: str) -> str:
         "no_captured_rows": "This snapshot contains no rows for this section.",
         "not_ledger_source": "Source is not a ledger row",
         "no_inventory_reference": "No captured inventory reference",
-        "exact_decimal_notice": "Exact decimal text preserves the saved value and scale beside the numeric display.",
         "not_captured_notice": "Not captured means the snapshot has no value; it does not mean zero or not applicable.",
     }
     return notices.get(key, key.replace("_", " ").capitalize())

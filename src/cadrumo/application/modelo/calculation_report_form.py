@@ -33,6 +33,7 @@ from ...domain.calculations.registry.schema_form_layouts import (
     FormSectionDefinition,
 )
 from .calculation_report import SECTION_OFF_FORM_LOCALE_KEY, SECTION_UNNAMED_LOCALE_KEY, report_catalogue_text
+from .printed_boxes import printed_boxes
 from .work_form_context import export_decimal_index
 from .work_form_localization import localized_casilla_label, localized_heading
 from .work_form_rates import read_design_value
@@ -48,15 +49,18 @@ class ReportFormPlacement:
 
 @dataclass(frozen=True, slots=True)
 class ReportFormReading:
-    """The printed sequence, part headings, served labels and design-fixed figures of one revision's form.
+    """The printed sequence, numbers, part headings, served labels and design-fixed figures of one revision's form.
 
     ``placements`` and ``design_values`` are empty for a revision without a
     usable layout; ``labels`` holds the served label of every casilla that has
-    one in the report's language. ``off_form_heading`` heads the rows the form
-    does not print, or every row when there is no layout.
+    one in the report's language. ``printed_numbers`` holds the number the form
+    prints for each box; a working figure the form does not print has none, so
+    no registry key stands in for a box number. ``off_form_heading`` heads the
+    rows the form does not print, or every row when there is no layout.
     """
 
     placements: Mapping[CasillaId, ReportFormPlacement]
+    printed_numbers: Mapping[CasillaId, str]
     design_values: Mapping[CasillaId, Decimal]
     labels: Mapping[CasillaId, str]
     off_form_heading: str
@@ -125,9 +129,11 @@ def report_form_reading(
         label = localized_casilla_label(casilla, language, ejercicio=ejercicio)
         if label is not None:
             labels[casilla.id] = label.text
+    printed_numbers = MappingProxyType(dict(printed_boxes(snapshot.revision, layout).numbers))
     if layout is None:
         return ReportFormReading(
             placements=MappingProxyType({}),
+            printed_numbers=printed_numbers,
             design_values=MappingProxyType({}),
             labels=MappingProxyType(labels),
             off_form_heading=unnamed_heading,
@@ -152,6 +158,7 @@ def report_form_reading(
             design_values[casilla_id] = value
     return ReportFormReading(
         placements=MappingProxyType(placements),
+        printed_numbers=printed_numbers,
         design_values=MappingProxyType(design_values),
         labels=MappingProxyType(labels),
         off_form_heading=report_catalogue_text(SECTION_OFF_FORM_LOCALE_KEY, language),

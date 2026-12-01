@@ -110,6 +110,7 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
             prepared=Prepared(),
             exported_at=now(),
             label=ReviewWorkbookLabels(OutputLanguage(output_language())),
+            language=OutputLanguage(output_language()),
             invoice_names=linked_invoice_names(snapshot),
         )
 

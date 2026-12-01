@@ -92,7 +92,12 @@ def _hyphenated_rows() -> tuple[ModeloCalculationReportRow, ...]:
     template = next(row for row in synthetic_report_rows() if row.casilla_id == "01")
     return tuple(
         template.model_copy(
-            update={"casilla_id": f"h{index}", "number": number, "label": _LABELS[index % len(_LABELS)]},
+            update={
+                "casilla_id": f"h{index}",
+                "number": number,
+                "printed_number": number,
+                "label": _LABELS[index % len(_LABELS)],
+            },
         )
         for index, number in enumerate(_IDENTIFIERS)
     )
@@ -142,3 +147,30 @@ def test_a_hyphen_left_at_a_line_end_is_lost_to_extraction_and_the_layout_keeps_
     assert _compact(identifier) not in _compact(naive_text)
     assert _PDFIUM_HYPHENATION_MARK not in wrapped_text
     assert _compact(identifier) in _compact(wrapped_text)
+
+
+def test_a_working_figure_without_a_printed_number_is_laid_out_tagged_and_verified() -> None:
+    """A row the form does not print shows its label alone; its registry key never reaches the page."""
+    template = next(row for row in synthetic_report_rows() if row.casilla_id == "01")
+    working = template.model_copy(
+        update={
+            "casilla_id": "iva.autoconsumo.promotor.base",
+            "number": "iva.autoconsumo.promotor.base",
+            "printed_number": None,
+            "label": "Base del autoconsumo del promotor",
+        },
+    )
+    payload = render_summary(
+        synthetic_report(OutputLanguage.ES, rows=(*synthetic_report_rows(), working)), keypair=_KEY
+    ).payload
+
+    page_text = read_calculation_summary_pdf(payload).page_text
+    verification = verify_calculation_summary(
+        payload,
+        reader=read_calculation_summary_pdf,
+        trusted_public_key_hex=_KEY.public_key_hex,
+    )
+
+    assert "autoconsumo.promotor" not in page_text
+    assert _compact(working.label) in _compact(page_text)
+    assert verification.outcome is CalculationSummaryVerificationOutcome.VERIFIED

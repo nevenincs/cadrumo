@@ -4907,6 +4907,10 @@ application:
         communication_caption: Adatlap · az adatokat a forráslapokon módosíthatod
         communication_guide: Módosítsd az adatokat az %{inputs_tab} lapon. A Modelo
           az adatközlést mutatja; adóelőleget nem számít.
+        layout_note_generated: Ez a lap a bevallási mezőket a hivatalos nyomtatvány
+          sorrendjében mutatja, a nyomtatott megjelenés nélkül. Munkadokumentum; a
+          bevallás benyújtására nem használható.
+        layout_note_reviewed: Munkadokumentum; a bevallás benyújtására nem használható.
         reported_data_caption: Bevallott adatok · szerkeszd a bemeneteket a forráslapokon
       human:
         constraint:
@@ -4983,7 +4987,7 @@ application:
           aeat_confirmation_descartada: Az AEAT-visszaigazolás előtt elvetve
           aeat_confirmation_discrepante: Eltér az AEAT-bizonyítéktól
           aeat_confirmation_pendiente: 'Függőben: nincs megfigyelt AEAT-elfogadás'
-          amount: Összeg (numerikus megjelenítés)
+          amount: Összeg
           attribution_notice: Csak a rögzített hozzárendelés köti a forrásokat a mentett
             eredményekhez. A sorok közelsége nem igazol hozzájárulást.
           availability: Bizonyítékválasztás és elérhetőség
@@ -5013,7 +5017,7 @@ application:
           direction: Rögzített pénzmozgási irány
           document: Dokumentum
           documents: Csatolt dokumentumok
-          eur_value: EUR-érték (numerikus megjelenítés)
+          eur_value: Összeg euróban
           evidence: Bizonyítékjegyzék
           evidence_count: Bizonyítékjegyzék tételeinek száma
           evidence_excluded: Kizárva a fájlválasztásból
@@ -5021,10 +5025,6 @@ application:
           evidence_missing: Hiányzó korábbi fájl
           evidence_scope: A bizonyítékok köre
           evidence_unavailable: Nem elérhető korábbi fájl
-          exact_decimal_notice: A numerikus cellák megjelenítési értékek. A pontos
-            tizedes szöveg megőrzi a mentett értéket és tizedeshelyeit; itt nem történik
-            kerekítés vagy újraszámítás.
-          exact_value: Pontos tizedes érték (szöveg)
           exported_at: Az exportálás időpontja
           external_notes_notice: Ide írd az észrevételeidet és a forgatókönyveidet.
             A Cadrumo soha nem importálja a módosításaidat. A mentett helyi adatok
@@ -5055,7 +5055,7 @@ application:
             fájlokhoz külön csomag szükséges. A hiányzó korábbi fájlok továbbra is
             hiányoznak.
           irpf_category: Rögzített IRPF-kategória
-          iva_amount: IVA-összeg (numerikus megjelenítés)
+          iva_amount: IVA-összeg
           iva_category: Rögzített IVA-kategória
           iva_rate: Rögzített IVA-kulcs
           ledger: Rögzített főkönyv
@@ -5077,12 +5077,11 @@ application:
           not_captured_notice: A nincs rögzítve azt jelenti, hogy a kiválasztott pillanatképben
             nincs érték az adott adathoz. Ez nem jelent nullát vagy alkalmazhatatlanságot.
           not_ledger_source: A forrás nem főkönyvi sor
-          numeric_notice: Numerikus megjelenítés
           overview: Az áttekintés összefoglalója
           overview_hint: A Guía lap összefoglalja ezt az áttekintést.
           period: Év és időszak
           recargo_amount: Recargo de equivalencia összege
-          reference: Mentett adatok hivatkozása / cellakoordináta
+          reference: Bevallási mező, tétel vagy dokumentum
           result_count: Mentett eredmények száma
           results: Mentett eredmények
           review: Áttekintési jegyzeteid
@@ -5094,7 +5093,6 @@ application:
           scenario: A forgatókönyved
           scope: A kiválasztás köre
           size_kb: Méret (KB)
-          source_kind: Forrástípus
           source_kind_adjustment: Korrekció
           source_kind_invoice: Számla
           source_kind_ledger_row: Főkönyvi sor
@@ -5104,9 +5102,8 @@ application:
           status_incomplete: Hiányos
           status_provisional: Előzetes
           status_verified: Ellenőrzött helyi adatok
-          taxable_base: Adóalap (numerikus megjelenítés)
+          taxable_base: Adóalap
           unattributed: Nincs rögzített számítási hozzárendelés
-          value: Mentett érték / numerikus megjelenítés
           value_date: Értéknap
           'yes': Igen
       translator:

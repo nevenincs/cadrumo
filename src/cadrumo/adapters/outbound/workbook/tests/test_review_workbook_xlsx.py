@@ -19,14 +19,17 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 def test_review_serialization_preserves_literals_dates_values_and_editable_notes() -> None:
     plan = build_review_workbook(
-        review_snapshot(), publication_id=UUID(int=2), exported_at=datetime(2026, 10, 5, tzinfo=UTC), label=review_label
+        review_snapshot(),
+        publication_id=UUID(int=2),
+        exported_at=datetime(2026, 10, 5, tzinfo=UTC),
+        label=review_label,
+        language=OutputLanguage.ES,
     )
     payload = materialize_export_plan(plan)
     workbook = load_workbook(BytesIO(payload))
     assert workbook.sheetnames == ["Guía", "Cálculos", "Detalle", "Procedencia", "Evidencia", "Entradas"]
-    assert workbook["Cálculos"]["D5"].value == 25.2
-    assert workbook["Cálculos"]["E5"].value == "25.20"
-    assert workbook["Cálculos"]["A5"].value == "29"
+    assert workbook["Cálculos"]["E5"].value == 25.2
+    assert workbook["Cálculos"]["B5"].value == "29"
     assert workbook["Detalle"]["D5"].data_type == "s"
     assert workbook["Detalle"]["D5"].value == '=IMPORTXML("https://example.invalid", "x")'
     assert workbook["Detalle"]["A5"].value == datetime(2026, 1, 12)
@@ -44,6 +47,7 @@ def test_ledger_materialization_has_no_fake_modelo_metadata() -> None:
         publication_id=UUID(int=2),
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))
     assert "Cálculos" not in workbook.sheetnames
@@ -74,6 +78,7 @@ def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest() -> No
         publication_id=UUID(int=2),
         exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=ReviewWorkbookLabels(OutputLanguage.ES),
+        language=OutputLanguage.ES,
         invoice_names={"9" * 64: "F-12 · Papelería Sol · 2026-01-10"},
     )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))
@@ -87,7 +92,15 @@ def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest() -> No
     assert values["Factura vinculada"] == "F-12 · Papelería Sol · 2026-01-10"
     assert values["Resultados guardados"] == "Casilla 29"
     calculos = workbook["Cálculos"]
-    assert [cell.value for cell in calculos[4]][:2] == ["Casilla", "Concepto"]
+    assert [cell.value for cell in calculos[4]] == [
+        "Apartado",
+        "Casilla",
+        "Concepto",
+        "Fila",
+        "Importe",
+        "Cómo se obtuvo",
+        "Nota del cálculo",
+    ]
     text = " ".join(str(cell.value) for sheet in workbook for line in sheet for cell in line if cell.value is not None)
     for hidden in ("9" * 12, "1" * 12, "f" * 12, "c" * 12, "e" * 12, sealed.snapshot_digest[:12], "invoice-1"):
         assert hidden not in text

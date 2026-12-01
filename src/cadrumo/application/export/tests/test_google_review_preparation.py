@@ -78,6 +78,7 @@ def test_preparation_binds_sealed_baseline_and_publication() -> None:
         authorization=_authorization(receipt),
         exported_at=_EXPORTED_AT,
         label=review_label,
+        language=OutputLanguage.ES,
         invoice_names={},
     )
     assert plan.metadata.snapshot_digest == snapshot.snapshot_digest
@@ -96,6 +97,7 @@ def test_stale_saved_revision_is_refused() -> None:
             authorization=_authorization(receipt),
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -112,6 +114,7 @@ def test_exact_active_profile_is_required(monkeypatch: pytest.MonkeyPatch) -> No
             authorization=_authorization(receipt),
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -129,6 +132,7 @@ def test_uncertain_create_is_not_reprepared_for_population() -> None:
             authorization=_authorization(receipt),
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -147,6 +151,7 @@ def test_ledger_disclosure_is_required_for_supporting_rows() -> None:
             authorization=authorization,
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -174,6 +179,7 @@ def test_published_copy_cannot_be_reprepared_for_overwrite() -> None:
             authorization=_authorization(receipt),
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -192,6 +198,7 @@ def test_wrong_root_disclosure_is_refused() -> None:
             authorization=authorization,
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -224,6 +231,7 @@ def test_partial_transport_outcome_is_retained_as_partial() -> None:
         prepared=port,
         exported_at=_EXPORTED_AT,
         label=review_label,
+        language=OutputLanguage.ES,
         invoice_names={},
     )
     assert result == uncertain
@@ -243,6 +251,7 @@ def test_unrelated_transport_receipt_cannot_be_settled_as_this_export() -> None:
             prepared=port,
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -269,6 +278,7 @@ def test_allocated_id_alone_is_not_a_completed_publication() -> None:
             prepared=port,
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -296,6 +306,7 @@ def test_prepared_label_cannot_hide_existing_artifact_effects() -> None:
             prepared=port,
             exported_at=_EXPORTED_AT,
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
     assert port.calls == 0
@@ -319,6 +330,7 @@ def test_a_linked_invoice_reaches_the_google_review_by_its_name() -> None:
         authorization=_authorization(receipt),
         exported_at=_EXPORTED_AT,
         label=review_label,
+        language=OutputLanguage.ES,
         invoice_names={"invoice-1": name},
     )
     detail = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.DETALLE]
@@ -337,6 +349,7 @@ def test_the_google_review_title_says_the_copy_date_in_words_without_an_identifi
             authorization=_authorization(receipt),
             exported_at=_EXPORTED_AT.replace(hour=12),
             label=review_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
         title = plan.metadata.document_title

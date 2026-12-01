@@ -94,8 +94,13 @@ def _csv_blocks(payload: bytes) -> list[list[list[str]]]:
 
 
 def _table_rows(payload: bytes) -> dict[str, list[str]]:
-    """The casilla block, keyed by the printed casilla number, header row dropped."""
-    return {cells[1]: cells for cells in _csv_blocks(payload)[1][1:]}
+    """The casilla block, keyed by the printed number or, for a working figure, its label; header row dropped."""
+    return {cells[1] or cells[2]: cells for cells in _csv_blocks(payload)[1][1:]}
+
+
+def _shown(row: ModeloCalculationReportRow) -> str:
+    """How the CSV keys a row: its printed number, or its label when the form prints none."""
+    return row.printed_number or row.label
 
 
 def _csv(report: ModeloCalculationReport) -> bytes:
@@ -160,10 +165,10 @@ def test_the_csv_spells_a_zero_an_absence_and_a_non_applicability_differently(
     zero = _row(report, ZERO_CASILLA)
     not_applicable = _row(report, NOT_APPLICABLE_CASILLA)
 
-    assert len({rows[row.number][3] for row in (zero, not_applicable, absent)}) == 3
-    assert rows[zero.number][3] == zero.value_text
-    assert rows[not_applicable.number][3] == not_applicable.value_text
-    assert rows[absent.number][3] == absent.value_text
+    assert len({rows[_shown(row)][3] for row in (zero, not_applicable, absent)}) == 3
+    assert rows[_shown(zero)][3] == zero.value_text
+    assert rows[_shown(not_applicable)][3] == not_applicable.value_text
+    assert rows[_shown(absent)][3] == absent.value_text
     assert "0" in zero.value_text
 
 
@@ -272,8 +277,8 @@ def test_every_row_carries_the_role_that_separates_a_result_from_an_input(
 
     csv_rows = _table_rows(_csv(report))
     for row in report.rows:
-        assert csv_rows[row.number][4] == calculation_summary_row_origin(row, OutputLanguage.ES)
-        assert row.row_role.value not in csv_rows[row.number]
+        assert csv_rows[_shown(row)][4] == calculation_summary_row_origin(row, OutputLanguage.ES)
+        assert row.row_role.value not in csv_rows[_shown(row)]
 
 
 def test_every_declared_input_kind_maps_to_exactly_one_row_role() -> None:
@@ -484,11 +489,13 @@ def test_csv_shows_every_casilla_in_words_and_no_identifier_or_digest(operation:
     for cells, row in zip(blocks[1][1:], report.rows, strict=True):
         assert cells == [
             row.section_heading,
-            row.number,
+            row.printed_number or "",
             row.label,
             row.value_text,
             calculation_summary_row_origin(row, OutputLanguage.ES),
         ]
+        # A working figure the form does not print shows no registry key in place of a box number.
+        assert row.printed_number is not None or row.number not in cells
     header = report.header
     for token in (
         report.report_sha256,

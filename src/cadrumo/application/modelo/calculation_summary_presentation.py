@@ -29,6 +29,7 @@ See Also:
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from types import MappingProxyType
 from typing import Final
 
@@ -146,7 +147,8 @@ class CalculationSummaryRow(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
-    casilla_number: str = Field(min_length=1)
+    #: The number the form prints, or empty for a working figure the form does not print.
+    casilla_number: str
     label: str
     value_text: str = Field(min_length=1)
     value_state: CalculationReportValueState
@@ -218,7 +220,7 @@ def _sections(report: ModeloCalculationReport) -> tuple[CalculationSummarySectio
     grouped: list[tuple[str, list[CalculationSummaryRow]]] = []
     for row in report.rows:
         presented = CalculationSummaryRow(
-            casilla_number=row.number,
+            casilla_number=row.printed_number or "",
             label=row.label,
             value_text=row.value_text,
             value_state=row.value_state,
@@ -288,10 +290,9 @@ def _software_identity_notice(grade: AeatSoftwareIdentityGrade | None, language:
     return _text(IDENTITY_NONE_LOCALE_KEY, language)
 
 
-def _exported_at_text(report: ModeloCalculationReport) -> str:
-    """Return the export instant in Spain's civil time, as the report's language writes a date."""
-    language = report.header.report_language
-    local = report.header.exported_at.astimezone(MADRID_TZ)
+def exported_at_words(moment: datetime, language: OutputLanguage) -> str:
+    """An export instant in Spain's civil time, as ``language`` writes a date; every export says it this way."""
+    local = moment.astimezone(MADRID_TZ)
     return _text(EXPORTED_AT_VALUE_LOCALE_KEY, language, date=date_words(local.date(), language), time=f"{local:%H:%M}")
 
 
@@ -318,7 +319,10 @@ def calculation_summary_facts(report: ModeloCalculationReport) -> tuple[Calculat
                 FILING_NONE_LOCALE_KEY if header.filing_record_id is None else FILING_RECORDED_LOCALE_KEY, language
             ),
         ),
-        CalculationSummaryFact(label=_text(FACT_EXPORTED_AT_LOCALE_KEY, language), value=_exported_at_text(report)),
+        CalculationSummaryFact(
+            label=_text(FACT_EXPORTED_AT_LOCALE_KEY, language),
+            value=exported_at_words(report.header.exported_at, language),
+        ),
         CalculationSummaryFact(
             label=_text(FACT_TAXPAYER_LOCALE_KEY, language),
             value=f"{header.taxpayer_tax_id} · {header.taxpayer_name}",
@@ -408,4 +412,5 @@ __all__ = [
     "calculation_summary_resolutions",
     "calculation_summary_row_origin",
     "calculation_summary_sources",
+    "exported_at_words",
 ]

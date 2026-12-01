@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 
+from ....core.external_constants import OutputLanguage
 from ...storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata
 from .. import google_operation
 from ..google_operation import (
@@ -70,6 +71,7 @@ def test_exact_saved_work_revision_and_authority_mismatch_refuses_before_transpo
             prepared=_ForbiddenTransport(),
             exported_at=EXPORTED_AT,
             label=acceptance_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -87,6 +89,7 @@ def test_changed_active_profile_refuses_before_transport(monkeypatch: pytest.Mon
             prepared=_ForbiddenTransport(),
             exported_at=EXPORTED_AT,
             label=acceptance_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -113,6 +116,7 @@ def test_incomplete_or_completed_receipt_is_never_blindly_populated(state: Publi
             prepared=_ForbiddenTransport(),
             exported_at=EXPORTED_AT,
             label=acceptance_label,
+            language=OutputLanguage.ES,
             invoice_names={},
         )
 
@@ -133,6 +137,7 @@ def test_review_preparation_cannot_reassemble_or_recalculate_current_sources(mon
         authorization=acceptance_authorization(publication),
         exported_at=EXPORTED_AT,
         label=acceptance_label,
+        language=OutputLanguage.ES,
         invoice_names={},
     )
     assert plan.metadata.snapshot_digest == snapshot.snapshot_digest

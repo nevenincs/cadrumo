@@ -390,7 +390,8 @@ def _lay_section(
         emphasised = row.row_role in (CalculationReportRowRole.SUBTOTAL, CalculationReportRowRole.RESULT)
         label_face = SummaryFace.TEXT_BOLD if emphasised else SummaryFace.TEXT
         value_face, value_colour = _value_style(row)
-        number_lines = wrap_text(row.casilla_number, SummaryFace.FIGURE, 9, _NUMBER_WIDTH)
+        # A working figure the form does not print has no number, and an empty cell draws no text.
+        number_lines = wrap_text(row.casilla_number, SummaryFace.FIGURE, 9, _NUMBER_WIDTH) if row.casilla_number else ()
         label_lines = wrap_text(row.label, label_face, 9, _LABEL_WIDTH) if row.label else ()
         value_lines = wrap_text(row.value_text, value_face, 9, _VALUE_COLUMN_WIDTH)
         height = 5 + _LINE * max(len(number_lines), len(label_lines), len(value_lines))

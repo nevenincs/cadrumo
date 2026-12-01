@@ -277,6 +277,9 @@ class ModeloCalculationReportRow(BaseModel):
 
     casilla_id: CasillaId
     number: str = Field(min_length=1)
+    #: The number the official form prints for the box, or ``None`` for a
+    #: working figure the form does not print; a page shows this, never ``number``.
+    printed_number: str | None
     section_path: tuple[str, ...]
     #: The heading of the official form part that prints the box, in the
     #: report's language; the rows a form does not place share one heading.
@@ -638,6 +641,7 @@ def _report_rows(
                 ModeloCalculationReportRow(
                     casilla_id=row.casilla_id,
                     number=row.number,
+                    printed_number=form.printed_numbers.get(row.casilla_id),
                     section_path=row.section_path,
                     section_heading=form.off_form_heading if placement is None else placement.section_heading,
                     label=form.labels.get(row.casilla_id, row.label),
@@ -778,13 +782,20 @@ def _report_resolution(
         accepted_role=record.accepted_role.value,
         reason=record.reason,
         resolved_at=record.resolved_at,
-        subject=(
-            report_catalogue_text(RESOLUTION_OTHER_LOCALE_KEY, language)
-            if row is None
-            else report_catalogue_text(RESOLUTION_LABEL_LOCALE_KEY, language).format(number=row.number, label=row.label)
-        ),
+        subject=_resolution_subject(row, language),
         accepted_text=value_words(accepted.value, language),
         sources_text=sources_words(fact.sources, language),
+    )
+
+
+def _resolution_subject(row: ModeloCalculationReportRow | None, language: OutputLanguage) -> str:
+    """The box a resolution settled, by its printed number and label; a working figure by its label alone."""
+    if row is None or (row.printed_number is None and not row.label):
+        return report_catalogue_text(RESOLUTION_OTHER_LOCALE_KEY, language)
+    if row.printed_number is None:
+        return row.label
+    return report_catalogue_text(RESOLUTION_LABEL_LOCALE_KEY, language).format(
+        number=row.printed_number, label=row.label
     )
 
 

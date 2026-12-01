@@ -160,6 +160,7 @@ def _long_rows() -> tuple[ModeloCalculationReportRow, ...]:
                 update={
                     "casilla_id": f"L{index:03d}",
                     "number": f"{index + 1:03d}" if base.number != template[-1].number else base.number,
+                    "printed_number": f"{index + 1:03d}" if base.number != template[-1].number else base.printed_number,
                     "section_path": (f"seccion_{index // 35}",),
                     "section_heading": f"Apartado {index // 35 + 1}",
                     "value": base.value + Decimal(index) if isinstance(base.value, Decimal) else base.value,

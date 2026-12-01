@@ -4960,6 +4960,10 @@ application:
           d’origen
         communication_guide: Canvia les dades a %{inputs_tab}. Modelo mostra la comunicació;
           no calcula retencions.
+        layout_note_generated: Aquest full mostra les caselles del model en l'ordre
+          del formulari oficial, sense reproduir-ne l'aspecte imprès. És un document
+          de treball; no serveix per presentar la declaració.
+        layout_note_reviewed: Document de treball; no serveix per presentar la declaració.
         reported_data_caption: Dades declarades · edita les entrades als fulls d’origen
       human:
         constraint:
@@ -5039,7 +5043,7 @@ application:
           aeat_confirmation_descartada: Descartada abans de la confirmació de l’AEAT
           aeat_confirmation_discrepante: Discrepància amb l’evidència de l’AEAT
           aeat_confirmation_pendiente: 'Pendent: sense acceptació observada de l’AEAT'
-          amount: Import (visualització numèrica)
+          amount: Import
           attribution_notice: Només l'atribució capturada connecta les fonts amb els
             resultats desats. La proximitat entre files no acredita una contribució.
           availability: Selecció i disponibilitat d'evidència
@@ -5070,7 +5074,7 @@ application:
           direction: Sentit del moviment registrat
           document: Document
           documents: Documents adjunts
-          eur_value: Valor en EUR (visualització numèrica)
+          eur_value: Import en euros
           evidence: Índex d'evidències
           evidence_count: Nombre d'evidències inventariades
           evidence_excluded: Exclosa de la selecció de fitxers
@@ -5078,10 +5082,6 @@ application:
           evidence_missing: Fitxer històric absent
           evidence_scope: Abast de les evidències
           evidence_unavailable: Fitxer històric no disponible
-          exact_decimal_notice: Les cel·les numèriques són valors de visualització.
-            El text decimal exacte conserva el valor desat i la seva escala; aquí
-            no s'arrodoneix ni es recalcula.
-          exact_value: Valor decimal exacte (text)
           exported_at: Data d'exportació
           external_notes_notice: Escriu aquí les teves troballes i escenaris. Cadrumo
             no importa mai els teus canvis. Les dades locals desades es mantenen a
@@ -5111,7 +5111,7 @@ application:
             seleccionats requereixen un paquet separat. Els fitxers històrics absents
             continuen absents.
           irpf_category: Categoria d'IRPF registrada
-          iva_amount: Quota d'IVA (visualització numèrica)
+          iva_amount: Quota d'IVA
           iva_category: Categoria d'IVA registrada
           iva_rate: Tipus d'IVA registrat
           ledger: Llibre capturat
@@ -5133,12 +5133,11 @@ application:
           not_captured_notice: No capturat vol dir que la instantània seleccionada
             no té un valor per a aquesta dada. No vol dir zero ni no aplicable.
           not_ledger_source: La font no és una fila del llibre
-          numeric_notice: Visualització numèrica
           overview: Resum de la revisió
           overview_hint: La pestanya Guía resumeix aquesta revisió.
           period: Any i període
           recargo_amount: Quota de recàrrec d'equivalència
-          reference: Referència de dades desades / coordenada de cel·la
+          reference: Casella, moviment o document
           result_count: Nombre de resultats desats
           results: Resultats desats
           review: Les teves notes de revisió
@@ -5150,7 +5149,6 @@ application:
           scenario: El teu escenari
           scope: Abast de la selecció
           size_kb: Mida (KB)
-          source_kind: Tipus de font
           source_kind_adjustment: Ajust
           source_kind_invoice: Factura
           source_kind_ledger_row: Fila del llibre
@@ -5160,9 +5158,8 @@ application:
           status_incomplete: Incomplet
           status_provisional: Provisional
           status_verified: Dades locals verificades
-          taxable_base: Base imposable (visualització numèrica)
+          taxable_base: Base imposable
           unattributed: Sense atribució de càlcul capturada
-          value: Valor desat / visualització numèrica
           value_date: Data valor
           'yes': Sí
       translator:

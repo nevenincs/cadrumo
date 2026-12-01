@@ -4728,6 +4728,10 @@ application:
         communication_caption: Information form · change inputs in their source sheets
         communication_guide: Change the data in %{inputs_tab}. Modelo displays the
           communication; it does not calculate withholding.
+        layout_note_generated: This sheet shows the boxes in the order of the official
+          form, without reproducing its printed look. It is a working document; it
+          cannot be used to file the return.
+        layout_note_reviewed: Working document; it cannot be used to file the return.
         reported_data_caption: Reported data · edit the inputs in the source sheets
       human:
         constraint:
@@ -4805,7 +4809,7 @@ application:
           aeat_confirmation_descartada: Discarded before AEAT confirmation
           aeat_confirmation_discrepante: Discrepant with AEAT evidence
           aeat_confirmation_pendiente: 'Pending: no observed AEAT acceptance'
-          amount: Amount (numeric display)
+          amount: Amount
           attribution_notice: Only captured attribution connects sources to saved
             results. Row proximity does not establish contribution.
           availability: Evidence selection and availability
@@ -4835,7 +4839,7 @@ application:
           direction: Recorded flow direction
           document: Document
           documents: Attached documents
-          eur_value: EUR value (numeric display)
+          eur_value: Amount in euros
           evidence: Evidence index
           evidence_count: Evidence inventory count
           evidence_excluded: Excluded from payload selection
@@ -4843,10 +4847,6 @@ application:
           evidence_missing: Missing historical payload
           evidence_scope: Evidence scope
           evidence_unavailable: Historical payload unavailable
-          exact_decimal_notice: Numeric cells are display values. Exact decimal text
-            preserves the saved value and scale; no rounding or recalculation is applied
-            here.
-          exact_value: Exact decimal value (text)
           exported_at: Exported at
           external_notes_notice: Edit your findings and scenarios here. Cadrumo never
             imports your edits. The saved local baseline stays separate.
@@ -4873,7 +4873,7 @@ application:
           index_only_notice: This index contains no original files. Selected payloads
             require a separate package. Missing historical files remain missing.
           irpf_category: Recorded IRPF category
-          iva_amount: IVA amount (numeric display)
+          iva_amount: IVA amount
           iva_category: Recorded IVA category
           iva_rate: Recorded IVA rate
           ledger: Captured ledger
@@ -4895,12 +4895,11 @@ application:
           not_captured_notice: Not captured means the selected snapshot has no value
             for that fact. It does not mean zero or not applicable.
           not_ledger_source: Source is not a ledger row
-          numeric_notice: Numeric display
           overview: Review overview
           overview_hint: The Guía tab summarises this review.
           period: Year and period
           recargo_amount: Recargo de equivalencia amount
-          reference: Baseline reference / cell coordinate
+          reference: Box, movement or document
           result_count: Saved result count
           results: Saved results
           review: Your review notes
@@ -4912,7 +4911,6 @@ application:
           scenario: Your scenario
           scope: Selection scope
           size_kb: Size (KB)
-          source_kind: Source kind
           source_kind_adjustment: Adjustment
           source_kind_invoice: Invoice
           source_kind_ledger_row: Ledger row
@@ -4922,9 +4920,8 @@ application:
           status_incomplete: Incomplete
           status_provisional: Provisional
           status_verified: Verified local baseline
-          taxable_base: Taxable base (numeric display)
+          taxable_base: Taxable base
           unattributed: No captured calculation attribution
-          value: Saved value / numeric display
           value_date: Value date
           'yes': 'Yes'
       translator:

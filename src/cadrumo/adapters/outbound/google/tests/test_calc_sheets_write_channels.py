@@ -12,6 +12,7 @@ import pytest
 from .....application.storage.calc_sheets.engine import build_export_plan
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....application.storage.calc_sheets.tests.review_fixture import review_label, review_snapshot
+from .....core.external_constants import OutputLanguage
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..api import RequestRetryPolicy
 from ..calc_sheets_apply import apply_plan_structural_requests, write_plan_values
@@ -54,6 +55,7 @@ def _review_plan():
         publication_id=UUID(int=2),
         exported_at=datetime(filing_year_envelope().horizon, 10, 5, tzinfo=UTC),
         label=review_label,
+        language=OutputLanguage.ES,
     )
 
 

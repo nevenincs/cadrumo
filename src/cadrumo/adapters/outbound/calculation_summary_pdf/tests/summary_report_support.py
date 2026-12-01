@@ -120,6 +120,7 @@ def _row(
     return ModeloCalculationReportRow(
         casilla_id=casilla_id,
         number=number or casilla_id,
+        printed_number=number or casilla_id,
         section_path=(section,),
         section_heading=_SECTION_HEADINGS[section],
         label=label,
