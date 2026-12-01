@@ -237,6 +237,24 @@ def _plan_claim(
     )
 
 
+_FILING_ROUTE_PLANNED_KEY = "ledger.actividad_asset.filing_route.planned"
+"""Modelo 130 takes the charge accrued from the schedule without a record (RIRPF art. 110.1.a); Modelo 100 takes
+only the recorded one."""
+_FILING_ROUTE_RECORDED_KEY = "ledger.actividad_asset.filing_route.recorded"
+"""A free method has no computable accrual, so both returns take only the recorded charge."""
+FILING_ROUTE_KEYS: tuple[str, ...] = (_FILING_ROUTE_PLANNED_KEY, _FILING_ROUTE_RECORDED_KEY)
+"""Every sentence a plan year can serve for the charge each return takes."""
+
+
+def filing_route_key(method: AmortizationMethod) -> str:
+    """Name the sentence saying which of a year's charges Modelo 130 and Modelo 100 take under ``method``.
+
+    It follows the route the Modelo 130 accrual and the Modelo 100 handoff read: a method whose
+    charge the schedule works out reaches Modelo 130 as planned, a free method only once recorded.
+    """
+    return _FILING_ROUTE_RECORDED_KEY if method in FREE_AMOUNT_METHODS else _FILING_ROUTE_PLANNED_KEY
+
+
 def element_plan(revision: ActivityAssetRevision, context: RegisterReadContext) -> tuple[ActivityAssetPlanRow, ...]:
     """Work out one element's plan, one row per tax year until it settles.
 
@@ -295,6 +313,7 @@ def _plan_row(
         minimum_reason_key=minimum_reason_key,
         minimum_has_no_table=minimum_reason_key == NO_TABLE_MINIMUM_REASON_KEY,
         minimum_complete=minimum_reason_key is None,
+        filing_route_key=filing_route_key(revision.amortization.method),
     )
 
 
@@ -559,12 +578,14 @@ def _left_service(revision: ActivityAssetRevision, today: date) -> bool:
 
 
 __all__ = [
+    "FILING_ROUTE_KEYS",
     "RegisterReadContext",
     "default_claim_year",
     "default_register_year",
     "election_limits",
     "element_list",
     "element_plan",
+    "filing_route_key",
     "method_facts_view",
     "register_years",
 ]

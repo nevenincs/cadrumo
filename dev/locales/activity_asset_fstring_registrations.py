@@ -15,6 +15,7 @@ def activity_asset_dynamic_registrations() -> tuple[FStringKeyRegistration, ...]
         TIMELINE_FIELD_PATHS,
         timeline_field_word_key,
     )
+    from cadrumo.application.actividad_asset.register_reads import FILING_ROUTE_KEYS
 
     from .fstring_registry import FStringKeyRegistration
 
@@ -28,5 +29,10 @@ def activity_asset_dynamic_registrations() -> tuple[FStringKeyRegistration, ...]
             description="ledger.actividad_asset.disposal_finding.method_has_no_minimum (a plan minimum reason)",
             key_factory=lambda key: key,
             values=(NO_TABLE_MINIMUM_REASON_KEY,),
+        ),
+        FStringKeyRegistration(
+            description="ledger.actividad_asset.filing_route.* (the charge Modelo 130 and 100 take of a plan year)",
+            key_factory=lambda key: key,
+            values=FILING_ROUTE_KEYS,
         ),
     )

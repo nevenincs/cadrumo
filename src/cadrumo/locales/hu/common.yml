@@ -2100,6 +2100,8 @@ desktop:
         construction_cost: Az épület költsége
         declared_acquisition_date: A vásárlás napja
         declared_activity: Tevékenység
+        declared_activity_none: A profilod még nem ad meg egyetlen gazdasági tevékenységet
+          sem. Add hozzá a profilodban, és gyere vissza.
         description: Leírás
         digit_order: A számjegyek sorrendje
         digit_period: A számjegyek összegének időszaka (év)
@@ -2130,7 +2132,7 @@ desktop:
         opening_method: Korábban alkalmazott módszer
         opening_status: Értékcsökkenés a használatbavétel előtt
         opening_status_hint: Válaszd az ismertet, ha be akarod írni, amit már levontál.
-          Új elemnél írj 0-t, a módszert és az évet pedig hagyd üresen.
+          Új elemnél írj 0-t.
         opening_through: Fedezett adóév vége
         other: Egyéb adat
         ownership_mode: A tulajdon módja
@@ -2174,6 +2176,14 @@ desktop:
       forecast: Értékcsökkenési leírás {amount} · {days} nap · {from} – {until}
       forecast_note: Az előrejelzés addig nem ment semmit, amíg nem rögzíted az értékcsökkenési
         leírást.
+      form:
+        section:
+          acquisition: Hogyan szerezted be
+          cost: A költsége
+          element: Az elem
+          method: Értékcsökkenési módszer
+          method_optional: A módszer nem kötelező adatai, csak ha rád vonatkoznak
+          opening: Korábbi értékcsökkenés
       free: Kért szabad értékcsökkenés
       free_hint: Csak szabad értékcsökkenési módszernél
       from: Ettől
@@ -6990,6 +7000,12 @@ ledger:
         listed_use: Listázott üzleti használat (ha van)
         private_use: Magáncélú használat
         recorded_in_activity_books: Szerepel a tevékenység könyveiben
+    filing_route:
+      planned: '130-as nyomtatvány: a január 1-jétől az egyes negyedévek végéig tervezett
+        értékcsökkenési leírás beleszámít, akkor is, ha nem rögzíted. 100-as nyomtatvány:
+        csak a rögzített leírás számít bele.'
+      recorded: 'Ennél a módszernél a leírás összegét te választod: a 130-as és a
+        100-as nyomtatványba csak az számít bele, amit rögzítesz.'
     flag:
       'false': Nem
       'true': Igen

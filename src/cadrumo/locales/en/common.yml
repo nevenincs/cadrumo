@@ -2057,6 +2057,8 @@ desktop:
         construction_cost: Cost of the building
         declared_acquisition_date: Purchase date
         declared_activity: Activity
+        declared_activity_none: Your profile does not declare any economic activity
+          yet. Add it in your profile and come back.
         description: Description
         digit_order: Order of the digits
         digit_period: Sum-of-digits period (years)
@@ -2087,7 +2089,7 @@ desktop:
         opening_method: Method used before
         opening_status: Amortisation before entry
         opening_status_hint: Choose known to write what was already deducted. For
-          a new element write 0 and leave the method and year empty.
+          a new element write 0.
         opening_through: Covered through tax year
         other: Other detail
         ownership_mode: How you own it
@@ -2131,6 +2133,14 @@ desktop:
       forecast: Depreciation charge {amount} · {days} days · {from} – {until}
       forecast_note: The forecast saves nothing until you record the depreciation
         charge.
+      form:
+        section:
+          acquisition: How you acquired it
+          cost: Its cost
+          element: The element
+          method: Amortisation method
+          method_optional: Optional facts of the method, only if they apply to you
+          opening: Earlier amortisation
       free: Free amortisation requested
       free_hint: Only for a free-amortisation method
       from: From
@@ -6863,6 +6873,12 @@ ledger:
         listed_use: Listed business use (if any)
         private_use: Private use
         recorded_in_activity_books: Recorded in the books of the activity
+    filing_route:
+      planned: 'Modelo 130: the planned charge from 1 January to the end of each quarter
+        counts, even if you do not record it. Modelo 100: only the recorded charge
+        counts.'
+      recorded: 'With this method you choose the charge: Modelo 130 and Modelo 100
+        count only the one you record.'
     flag:
       'false': 'No'
       'true': 'Yes'

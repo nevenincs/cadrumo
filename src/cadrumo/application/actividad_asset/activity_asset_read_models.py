@@ -389,6 +389,10 @@ class ActivityAssetPlanRow(_ReadModel):
     reduction of cost, not a figure left unknown."""
     minimum_complete: bool = True
     """False when a year up to this one has no minimum authority."""
+    filing_route_key: str | None = None
+    """The catalogue key saying which of this year's charges Modelo 130 and Modelo 100 take: planned or recorded."""
+    filing_route_words: ServedWords | None = None
+    """The sentence for ``filing_route_key``."""
     words_language: OutputLanguage | None = None
     """The language of every sentence this year carries."""
 
@@ -400,6 +404,7 @@ class ActivityAssetPlanRow(_ReadModel):
             self.claimable_refusal_words,
             self.claimable_refusal_remedy_words,
             self.minimum_reason_words,
+            self.filing_route_words,
         )
         if any(words is not None for words in served) and self.words_language is None:
             raise ValueError("served words name the language they are in")
@@ -659,6 +664,8 @@ class ActivityAssetOpeningStatusOption(_ReadModel):
 
     status: OpeningHistoryStatus
     facts: tuple[str, ...]
+    amount_facts: tuple[str, ...] = ()
+    """The facts among ``facts`` that apply only once the accumulated amount stated is not zero."""
 
 
 class ActivityAssetConditionOption(_ReadModel):

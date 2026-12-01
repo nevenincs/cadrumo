@@ -2122,6 +2122,8 @@ desktop:
         construction_cost: Cost de la construcció
         declared_acquisition_date: Data de compra
         declared_activity: Activitat
+        declared_activity_none: El teu perfil encara no declara cap activitat econòmica.
+          Afegeix-la al teu perfil i torna.
         description: Descripció
         digit_order: Ordre dels dígits
         digit_period: Període de la suma de dígits (anys)
@@ -2152,7 +2154,7 @@ desktop:
         opening_method: Mètode aplicat abans
         opening_status: Amortització anterior a l'entrada
         opening_status_hint: Tria coneguda per escriure el que ja s'ha deduït. Per
-          a un element nou escriu 0 i deixa buits el mètode i l'any.
+          a un element nou escriu 0.
         opening_through: Coberta fins a l'exercici
         other: Una altra dada
         ownership_mode: Com és la titularitat
@@ -2195,6 +2197,14 @@ desktop:
         unavailable: El traspàs a la declaració no està disponible.
       forecast: Dotació {amount} · {days} dies · del {from} al {until}
       forecast_note: La previsió no desa res fins que registris la dotació.
+      form:
+        section:
+          acquisition: Com el vas adquirir
+          cost: El seu cost
+          element: L'element
+          method: Mètode d'amortització
+          method_optional: Dades opcionals del mètode, només si t'apliquen
+          opening: Amortització anterior
       free: Amortització lliure sol·licitada
       free_hint: Només per a un mètode d'amortització lliure
       from: Des de
@@ -7009,6 +7019,12 @@ ledger:
         listed_use: Ús professional de la llista (si n'hi ha)
         private_use: Ús privat
         recorded_in_activity_books: Anotat als llibres de l'activitat
+    filing_route:
+      planned: 'Model 130: compta la dotació prevista des de l''1 de gener fins al
+        final de cada trimestre, encara que no la registris. Model 100: només compta
+        la dotació registrada.'
+      recorded: 'Amb aquest mètode la dotació la tries tu: el Model 130 i el Model
+        100 només compten la que registris.'
     flag:
       'false': 'No'
       'true': Sí

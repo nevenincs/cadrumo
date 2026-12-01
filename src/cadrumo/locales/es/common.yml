@@ -2129,6 +2129,8 @@ desktop:
         construction_cost: Coste de la construcción
         declared_acquisition_date: Fecha de compra
         declared_activity: Actividad
+        declared_activity_none: Tu perfil aún no declara ninguna actividad económica.
+          Añádela en tu perfil y vuelve.
         description: Descripción
         digit_order: Orden de los dígitos
         digit_period: Periodo de la suma de dígitos (años)
@@ -2159,7 +2161,7 @@ desktop:
         opening_method: Método aplicado antes
         opening_status: Amortización anterior a la entrada
         opening_status_hint: Elige conocida para escribir lo ya deducido. Para un
-          elemento nuevo escribe 0 y deja vacíos el método y el año.
+          elemento nuevo escribe 0.
         opening_through: Cubierta hasta el ejercicio
         other: Otro dato
         ownership_mode: Cómo es la titularidad
@@ -2202,6 +2204,14 @@ desktop:
         unavailable: El traspaso a la declaración no está disponible.
       forecast: Dotación {amount} · {days} días · del {from} al {until}
       forecast_note: La previsión no guarda nada hasta que registres la dotación.
+      form:
+        section:
+          acquisition: Cómo lo adquiriste
+          cost: Su coste
+          element: El elemento
+          method: Método de amortización
+          method_optional: Datos opcionales del método, solo si te aplican
+          opening: Amortización anterior
       free: Amortización libre solicitada
       free_hint: Solo para un método de amortización libre
       from: Desde
@@ -7021,6 +7031,12 @@ ledger:
         listed_use: Uso profesional de la lista (si lo hay)
         private_use: Uso privado
         recorded_in_activity_books: Anotado en los libros de la actividad
+    filing_route:
+      planned: 'Modelo 130: cuenta la dotación prevista desde el 1 de enero hasta
+        el final de cada trimestre, aunque no la registres. Modelo 100: solo cuenta
+        la dotación registrada.'
+      recorded: 'Con este método la dotación la eliges tú: el Modelo 130 y el Modelo
+        100 solo cuentan la que registres.'
     flag:
       'false': 'No'
       'true': Sí

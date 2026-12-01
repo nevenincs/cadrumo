@@ -127,6 +127,7 @@ from .operations import (
     pinned_edition,
     pinned_m130_periods,
 )
+from .profile_activities import declared_activities
 from .register_reads import register_years
 from .result_requirements import ActivityAssetInspectionRevision
 from .schedule_walk import error_reason_facts
@@ -236,6 +237,7 @@ def _activity_asset_operations(
             projection_coordinate=operation.supported_filing_years().projection_coordinate,
             clamp_filing_year=operation.supported_filing_years().clamp_coordinate,
             agrarian_activities=agrarian_activities,
+            declared_activities=lambda: declared_activities(profile_values()),
             residence_territory=lambda on: resident_territory(bucket_id=bucket_id, operation=operation, as_of=on),
             claim_consumers=ports.claim_consumers,
             today=today_madrid,

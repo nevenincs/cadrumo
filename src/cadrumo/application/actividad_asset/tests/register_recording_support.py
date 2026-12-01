@@ -18,6 +18,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
+from ....core.tipos_actividad import TipoActividad
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryError
 from ....domain.renta.actividad_asset.disposal import ActivityAssetDisposal, ActivityAssetDisposalReason
@@ -241,7 +242,10 @@ def replayed_register(
         ledger=MemoryLedger(*owned.values(), *loose.values()),
         forecast_operation=_published_forecast,
         taxpayer_modality=lambda: DirectEstimationRegime(frame["modality"]),
-        register_authority=memory_register_authority(today=today),
+        register_authority=memory_register_authority(
+            today=today,
+            declared_activities=tuple(TipoActividad(token) for token in frame.get("declared_activities", ())),
+        ),
     )
     for element in elements:
         _replay_element(operations, repository, element, owned[element["asset_id"]].transaction_id)

@@ -1033,3 +1033,99 @@ test("the one dotación a refusal names as in the way is offered for correction;
   for (const interval of furgoneta.claimable_intervals)
     expect(interval.covered_through < interval.covered_until).toBe(true);
 });
+
+// ---- The new-element form: served choices and parts that do not move ---------
+
+const newElementOptions = (): ActivityAssetFormOptionsView => ({
+  tax_year: servedSupport.horizon,
+  asset_kind: "material",
+  regime: "normal",
+  edition: servedEditionOf(servedSupport.horizon)!,
+  acquisition_shapes: [...ACQUISITION_SHAPES],
+  declared_activities: [...DECLARED_ACTIVITIES],
+  methods: ["linear"],
+  method_facts: METHOD_FACTS.material!.filter(
+    (found) => found.method === "linear",
+  ) as unknown as ActivityAssetFormOptionsView["method_facts"],
+  table_groups: TABLE_GROUPS.material!.slice(0, 2),
+  disposal_reasons: [...DISPOSAL_REASONS],
+  basis_stages: [...BASIS_STAGES],
+  opening_statuses: [...OPENING_STATUSES],
+  acquired_conditions: [...ACQUIRED_CONDITIONS],
+  further_acquisition_shapes: [...FURTHER_ACQUISITION_SHAPES],
+  m130_periods: servedM130PeriodsOf(servedSupport.horizon),
+});
+
+const newElementFields = (draft: Record<string, string>) =>
+  fieldsFor(
+    {
+      kind: "element",
+      row: null,
+      descriptor: null,
+      revision: null,
+      tokens: (family) =>
+        family === "asset_kind" ? ["material", "intangible"] : [],
+      options: newElementOptions(),
+    },
+    draft,
+  );
+
+test("a linear element's coefficient is a choice the form requires, as the backend serves it", () => {
+  const coefficient = newElementFields({ method: "linear" }).find(
+    (found) => found.key === factKey(["linear_coefficient"]),
+  );
+  expect(coefficient?.required).toBe(true);
+  expect(coefficient?.section).toBe("method");
+});
+
+test("the facts a method takes only when claimed sit in their own part, apart from the required ones", () => {
+  const fields = newElementFields({ method: "linear" });
+  const sectionOf = (key: string) =>
+    fields.find((found) => found.key === key)?.section;
+  expect(sectionOf(factKey(["shift_hours_per_day"]))).toBe("method_optional");
+  expect(sectionOf(factKey(["small_enterprise", "evidence_reference"]))).toBe(
+    "method_optional",
+  );
+  // Typing one of them neither makes it required nor moves it.
+  const typed = newElementFields({
+    method: "linear",
+    [factKey(["small_enterprise", "evidence_reference"])]: "ERD-1",
+  });
+  expect(
+    typed.find(
+      (found) =>
+        found.key ===
+        factKey(["small_enterprise", "prior_period_net_turnover"]),
+    )?.section,
+  ).toBe("method_optional");
+});
+
+test("a later answer adds fields only in its own part or later, never before it", () => {
+  const order = (fields: readonly FormField[], section: string) =>
+    fields
+      .filter((found) => found.section === section)
+      .map((found) => found.key);
+  const before = newElementFields({ opening_status: "known" });
+  const after = newElementFields({
+    opening_status: "known",
+    method: "linear",
+    acquired_condition: "used",
+  });
+  for (const section of ["element", "acquisition", "opening"])
+    expect(order(after, section)).toEqual(order(before, section));
+});
+
+test("an opening of zero asks neither the method nor the year it covered, and a non-zero one does", () => {
+  const keys = (opening_amount: string) =>
+    newElementFields({ opening_status: "known", opening_amount })
+      .filter((found) => found.section === "opening")
+      .map((found) => found.key);
+  expect(keys("0.00")).toEqual(["opening_status", "opening_amount"]);
+  expect(keys("")).toEqual(["opening_status", "opening_amount"]);
+  expect(keys("300.00")).toEqual([
+    "opening_status",
+    "opening_amount",
+    "opening_method",
+    "opening_through",
+  ]);
+});

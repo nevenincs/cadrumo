@@ -223,6 +223,19 @@ export function AssetForm({
       setDraft({ acquisition_shape: firstShape });
   }, [kind, shape, firstShape, setDraft]);
 
+  // An element's activity is one the profile declares; where it declares
+  // exactly one, that is the element's.
+  const declared = loaded?.declared_activities ?? [];
+  const soleActivity = declared.length === 1 ? declared[0]! : "";
+  const asksActivity = fields.some(
+    (field) => field.key === "declared_activity",
+  );
+  const activity = form.draft.declared_activity ?? "";
+  useEffect(() => {
+    if (asksActivity && activity === "" && soleActivity !== "")
+      setDraft({ declared_activity: soleActivity });
+  }, [asksActivity, activity, soleActivity, setDraft]);
+
   const picked = candidates.find(
     (candidate) => candidate.transaction_id === form.draft.acquisition,
   );
@@ -430,6 +443,10 @@ export function AssetForm({
             business_use_share: whollyBusiness,
             method: waiting,
             acquisition_shape: waiting,
+            declared_activity:
+              loaded !== null && declared.length === 0
+                ? t("desktop.ledger.assets.field.declared_activity_none")
+                : null,
             non_deductible_iva:
               picked === undefined
                 ? null

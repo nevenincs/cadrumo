@@ -154,6 +154,7 @@ def worded_plan_row(row: ActivityAssetPlanRow, language: OutputLanguage) -> Acti
             "claimable_refusal_words": reason_words(row.claimable_refusal_key, row.claimable_refusal_facts, language),
             "claimable_refusal_remedy_words": remedy_words(row.claimable_refusal_remedy_field_key, language),
             "minimum_reason_words": reason_words(row.minimum_reason_key, (), language),
+            "filing_route_words": reason_words(row.filing_route_key, (), language),
             "words_language": language,
         }
     )

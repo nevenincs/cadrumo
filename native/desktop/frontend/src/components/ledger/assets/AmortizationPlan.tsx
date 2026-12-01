@@ -79,9 +79,21 @@ export function AmortizationPlan({
   const unrecorded = rows.some(
     (row) => row.claim_state === "missing" || row.claim_state === "partial",
   );
+  // Which charge each return takes, as the backend says it for the method of
+  // each year; a method changed mid-plan can say two things.
+  const routes = [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.filing_route_words ? [row.filing_route_words] : [],
+      ),
+    ),
+  ];
   return (
     <>
-      {(advisories.length > 0 || estimated || unrecorded) && (
+      {(advisories.length > 0 ||
+        estimated ||
+        unrecorded ||
+        routes.length > 0) && (
         <div className="flex flex-col gap-2 border-b p-3">
           {advisories.map((advisory) => (
             <Alert
@@ -100,6 +112,15 @@ export function AmortizationPlan({
               {t(ASSET_KEYS.plan.projected_summary)}
             </Alert>
           )}
+          {routes.map((route) => (
+            <Alert
+              key={route}
+              icon={<Icon name="info" />}
+              className="ledger-assets-filing-route"
+            >
+              {route}
+            </Alert>
+          ))}
           {unrecorded && (
             <Alert
               icon={<Icon name="info" />}
