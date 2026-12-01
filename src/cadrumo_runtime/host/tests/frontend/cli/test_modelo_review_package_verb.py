@@ -118,20 +118,25 @@ def test_review_package_build_then_verify_end_to_end(tmp_path: Path, *, operatio
     assert build_payload["calculation_revision_id"] == calculation_revision_id
     assert build_payload["modelo"] == "111"
     assert build_payload["filing_year"] == 2026
-    assert build_payload["member_count"] == 4
+    assert build_payload["member_count"] == 5
+    assert "bucket_id" not in build_payload
     assert build_payload["has_ledger_evidence"] is False
     assert build_payload["built_by"] == "Ana"
     assert package_path.exists()
 
     with zipfile.ZipFile(package_path, "r") as archive:
-        names = set(archive.namelist())
-    assert names == {
+        names = archive.namelist()
+    machine_members = {
         "corpus.manifest.json",
         "draft.fichero-boe",
         "revision.json",
         "evidence.json",
         "package-info.json",
     }
+    assert machine_members <= set(names)
+    (summary,) = set(names) - machine_members
+    assert summary.endswith(".txt")
+    assert sorted(names, key=str.casefold)[0] == summary
 
     verify_result = _invoke(
         [

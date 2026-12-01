@@ -32,7 +32,6 @@ _BUILT_AT = datetime(2026, 6, 1, 8, 0, tzinfo=UTC)
 
 def _build_kwargs(tmp_path: Path, **overrides: object) -> dict[str, object]:
     base: dict[str, object] = {
-        "bucket_id": "a" * 64,
         "work_unit_id": "b" * 64,
         "calculation_revision_id": "c" * 64,
         "modelo": "130",
@@ -65,7 +64,6 @@ def test_build_result_accepts_a_real_projection(tmp_path: Path) -> None:
         ("member_count", -1),
         ("built_by", ""),
         ("built_at", "not-a-date"),
-        ("bucket_id", ""),
         ("work_unit_id", "bad"),
         ("calculation_revision_id", "bad"),
     ],

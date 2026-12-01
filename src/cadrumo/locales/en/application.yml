@@ -4176,6 +4176,34 @@ application:
         row_attestation: Your statement of the carry on one row
         value_attestation: The figure you stated for an earlier return this app does
           not hold
+    review_package_summary:
+      casilla_line: 'Box {number} · {label}: {value}'
+      casillas_heading: Boxes of the return
+      casillas_none: This calculation recorded no values.
+      direction_incoming: Money in
+      direction_internal_transfer: Transfer between your accounts
+      direction_outgoing: Money out
+      evidence_heading: Movements it is based on, by date
+      evidence_none: This return is not based on movements from your records.
+      file_name: 00 Summary.txt
+      files_draft: '«{file}»: the return file in AEAT''s official design. Cadrumo
+        does not file it; filing it is your decision.'
+      files_heading: Files in the package
+      files_machine: The .json files let Cadrumo check that the package arrived unchanged;
+        you do not need to open them.
+      invoice: Invoice {number}
+      invoice_missing: linked invoice no longer in your catalogue
+      invoices_heading: Invoices it is based on, by date
+      invoices_missing: 'Invoices no longer in your catalogue: {count}'
+      manual_heading: Values entered by hand
+      manual_line: 'Box {number}: {value}'
+      manual_line_note: 'Box {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Period: {period}'
+      prepared: Prepared on {date} at {time}
+      state: 'Status: {state}'
+      taxpayer: 'Taxpayer: {name} ({tax_id})'
+      title: Review package · {modelo}
     taxation_comparison_words:
       below_materiality: The two results differ by {difference}, less than {threshold},
         so either filing mode is acceptable.

@@ -11131,7 +11131,9 @@ workspace:
           detail: Every box with its formula, as a spreadsheet file.
         package:
           action: Prepare package
-          detail: Encrypted for one person, who can send comments back.
+          detail: 'An unencrypted ZIP: a summary to read, the official file and the
+            data Cadrumo checks it with. It carries your tax ID and figures; share
+            it only over a channel you trust.'
           title: Package for your accountant
       export_again: Export again
       export_again_warning: Exporting again makes a new file; only do it for a correction.

@@ -193,7 +193,6 @@ export type ModeloReviewPackageImportFeedbackRequest = {
  */
 export type ModeloReviewPackageManifestPublic = {
   package_info_version: number;
-  bucket_id: string;
   work_unit_id: WorkUnitId;
   calculation_revision_id: CalculationRevisionId;
   registry_snapshot_ref: ModeloRegistrySnapshotCoordinates;

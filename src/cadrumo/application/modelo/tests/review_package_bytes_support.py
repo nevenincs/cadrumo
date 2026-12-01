@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ....core.casilla_id import validated_casilla_id
+from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -147,6 +148,9 @@ def build_package_path(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=draft_bytes,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=operation,

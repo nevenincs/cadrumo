@@ -23,6 +23,7 @@ import pytest
 
 from ....core import atomic_write
 from ....core.casilla_id import validated_casilla_id
+from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import CasillaObservation
@@ -35,7 +36,7 @@ from ....domain.modelos.calculation_revision import (
     derive_calculation_revision_id,
 )
 from ....domain.modelos.codes import ModeloCode
-from ....domain.modelos.ledger_filing_snapshot import LedgerFilingEvidence
+from ....domain.modelos.ledger_filing_snapshot import LedgerFilingEvidence, ManualFactBasisEntry
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitState, derive_work_unit_id
 from ..review_package import (
     ReviewPackageError,
@@ -148,6 +149,9 @@ def test_build_review_package_then_verify_clean(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,
@@ -156,10 +160,9 @@ def test_build_review_package_then_verify_clean(
 
     assert build_result.output_path == output_path
     assert output_path.exists()
-    assert build_result.member_count == 4
+    assert build_result.member_count == 5
     assert build_result.manifest.calculation_revision_id == revision.calculation_revision_id
     assert build_result.manifest.work_unit_id == work_unit.work_unit_id
-    assert build_result.manifest.bucket_id == work_unit.bucket_id
     assert build_result.manifest.modelo == "303"
     assert build_result.manifest.filing_year == _YEAR
     assert build_result.manifest.registry_snapshot_ref == revision.registry_snapshot_ref
@@ -184,7 +187,19 @@ def test_build_review_package_bundles_ledger_evidence_when_present(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     work_unit = _work_unit()
-    evidence = LedgerFilingEvidence(snapshot_fingerprint="a" * 64, rows=(), manual_entries=(), captured_at=_NOW)
+    evidence = LedgerFilingEvidence(
+        snapshot_fingerprint="a" * 64,
+        rows=(),
+        manual_entries=(
+            ManualFactBasisEntry(
+                casilla_id=_BASE_CASILLA,
+                value="100.00",
+                legal_refs=("ley-37-1992:art-99",),
+                source_refs=("test-review-package",),
+            ),
+        ),
+        captured_at=_NOW,
+    )
     revision = _revision(work_unit, ledger_filing_evidence=evidence)
     output_path = tmp_path / "review-package-with-evidence.zip"
 
@@ -192,6 +207,9 @@ def test_build_review_package_bundles_ledger_evidence_when_present(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,
@@ -225,6 +243,9 @@ def test_build_review_package_refuses_borrador_revision(
             revision=revision,
             work_unit=work_unit,
             draft_bytes=_DRAFT_BYTES,
+            invoices={},
+            taxpayer=None,
+            language=OutputLanguage.ES,
             output_path=output_path,
             built_by="operator",
             operation=authority_operation,
@@ -254,6 +275,9 @@ def test_build_review_package_refuses_superseded_revision(
             revision=revision,
             work_unit=work_unit,
             draft_bytes=_DRAFT_BYTES,
+            invoices={},
+            taxpayer=None,
+            language=OutputLanguage.ES,
             output_path=output_path,
             built_by="operator",
             operation=authority_operation,
@@ -277,6 +301,9 @@ def test_build_review_package_refuses_work_unit_revision_mismatch(
             revision=revision,
             work_unit=other_work_unit,
             draft_bytes=_DRAFT_BYTES,
+            invoices={},
+            taxpayer=None,
+            language=OutputLanguage.ES,
             output_path=tmp_path / "mismatch.zip",
             built_by="operator",
             operation=authority_operation,
@@ -294,6 +321,9 @@ def test_verify_review_package_flags_mismatched_member_by_name(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,
@@ -324,6 +354,9 @@ def test_verify_review_package_flags_missing_member_by_name(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,
@@ -352,6 +385,9 @@ def test_verify_review_package_flags_unexpected_extra_member(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,
@@ -381,6 +417,9 @@ def test_verify_review_package_raises_on_tampered_package_info_descriptor(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,
@@ -430,6 +469,9 @@ def test_review_package_manifest_survives_json_roundtrip(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,
@@ -498,6 +540,9 @@ def test_build_review_package_never_stages_members_as_plaintext_files(
         revision=revision,
         work_unit=work_unit,
         draft_bytes=_DRAFT_BYTES,
+        invoices={},
+        taxpayer=None,
+        language=OutputLanguage.ES,
         output_path=output_path,
         built_by="operator",
         operation=authority_operation,

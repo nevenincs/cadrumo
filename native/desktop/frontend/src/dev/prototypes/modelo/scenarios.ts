@@ -102,7 +102,8 @@ export const ARTEFACTS: Artefact[] = [
   {
     id: "package",
     title: "Package for your accountant",
-    detail: "Encrypted for one person, who can send comments back.",
+    detail:
+      "An unencrypted ZIP: a summary to read, the official file and the data Cadrumo checks it with. It carries your tax ID and figures; share it only over a channel you trust.",
     icon: "fileArchive",
     action: "Prepare package",
     needs: null,

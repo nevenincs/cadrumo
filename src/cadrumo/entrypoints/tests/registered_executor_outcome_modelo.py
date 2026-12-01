@@ -269,7 +269,7 @@ def assert_modelo_review_package_build_outcome(ctx: ExecutorOutcome) -> None:
     assert package_path.is_file()
     expected_revision = CalculationRevisionCatalogueRepository().load().get(ctx.payload.calculation_revision_id)
     assert expected_revision is not None
-    assert result.manifest.bucket_id == str(ctx.profile_id)
+    assert "bucket_id" not in result.manifest.model_dump()
     assert result.manifest.work_unit_id == expected_revision.work_unit_id
     assert result.manifest.calculation_revision_id == ctx.payload.calculation_revision_id
     assert result.member_count >= 1

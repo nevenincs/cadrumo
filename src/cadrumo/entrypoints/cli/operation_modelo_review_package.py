@@ -39,7 +39,6 @@ def run_modelo_review_package_build(
     result = completed.projection
     if (
         not isinstance(result, ModeloReviewPackageBuildPublicResultV1)
-        or result.manifest.bucket_id != str(client.profile_id)
         or result.manifest.work_unit_id != work_unit_id
         or result.manifest.calculation_revision_id != request.calculation_revision_id
         or result.output_path != request.output_path

@@ -2,10 +2,12 @@
 
 A review package is a shareable, checksum-verifiable ZIP archive assembled
 from an already-verified or filed :class:`~CalculationRevision`:
-the fichero-BOE draft export bytes, the revision's typed casilla observations
-(regulatory grounding included), its bundled ledger filing evidence (when
-present), and a small package-info descriptor binding everything to the
-source work unit / bucket / modelo / period.
+a summary a person reads first, in the operator's language, the fichero-BOE
+draft export bytes, the revision's typed casilla observations (regulatory
+grounding included), its bundled ledger filing evidence (when present), and a
+small package-info descriptor binding everything to the source work unit /
+modelo / period. The descriptor names no profile: a package leaves the
+machine, and the profile's storage identity has no reader on the other side.
 
 This module builds and verifies review packages. It reuses the corpus-bundle
 checksum-manifest primitive (:func:`~core.corpus_manifest.manifest.build_corpus_bundle`
@@ -41,23 +43,24 @@ See Also:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, model_validator
 
 from ...core.corpus_manifest.errors import CorpusBundleError, CorpusManifestTamperError
 from ...core.corpus_manifest.manifest import build_corpus_bundle, verify_corpus_bundle
 from ...core.errors.hierarchy import CadrumoError, TerminalPreconditionErrorMixin, pydantic_validation_boundary
-from ...core.external_constants import UTF_8_ENCODING
+from ...core.external_constants import UTF_8_ENCODING, OutputLanguage
 from ...core.filing_year import FilingYear
-from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
+from ...domain.invoices.models import Invoice
 from ...domain.modelos.calculation_revision import CURRENT_SEALED_REVISION_STATES, CalculationRevision
 from ...domain.modelos.filing_text import ACTOR_LABEL_MAX_LENGTH
 from ...domain.modelos.work_unit import WorkUnit
@@ -69,14 +72,24 @@ from .refusal_door_verdicts import (
     safety_stop_verdict,
     stored_defect_verdict,
 )
+from .review_package_summary import ReviewPackageTaxpayer, review_package_summary
 from .review_package_text import ReviewPackageNote
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 #: Wire-format version of the review-package descriptor. Bumped when the
-#: package-info schema changes shape.
-_PACKAGE_INFO_VERSION = 1
+#: package-info schema changes shape. Version 2 stopped naming the profile.
+_PACKAGE_INFO_VERSION = 2
+
+#: The descriptor version that still named the profile's storage identity. A
+#: package built under it verifies unchanged; the identity it carries is read
+#: past, because nothing on either side of the handoff needs it.
+_PROFILE_NAMING_PACKAGE_INFO_VERSION = 1
+_PROFILE_NAMING_FIELD = "bucket_id"
+
+#: The descriptor read as plain JSON fields, before its model validates it.
+_DESCRIPTOR_FIELDS: TypeAdapter[dict[str, object]] = TypeAdapter(dict[str, object])
 
 #: Canonical member names inside every review package. Fixed so a receiving
 #: side (a future counter-sign import verb) can address members by name
@@ -136,15 +149,16 @@ class ReviewPackageManifest(BaseModel):
     Distinct from the reused :class:`~core.corpus_manifest.manifest.CorpusManifest`
     (which only knows file names, sizes, and digests): this descriptor
     carries the review-domain identity — which work unit, calculation
-    revision, bucket, modelo, and period the package represents — so a
-    receiving side can address the package without re-parsing the fichero
-    bytes.
+    revision, modelo, and period the package represents — so a receiving side
+    can address the package without re-parsing the fichero bytes. A recipient
+    returning feedback addresses it by ``work_unit_id`` and
+    ``calculation_revision_id``; ``registry_snapshot_ref`` lets verification
+    re-confirm the registry revision. It names no profile.
     """
 
     model_config = STRICT_FROZEN_CONFIG
 
     package_info_version: int = Field(default=_PACKAGE_INFO_VERSION, ge=1)
-    bucket_id: BucketId
     work_unit_id: WorkUnitId
     calculation_revision_id: CalculationRevisionId
     registry_snapshot_ref: RegistrySnapshotRef
@@ -214,6 +228,9 @@ def build_review_package(
     output_path: Path,
     built_by: str,
     operation: PinnedAuthorityOperation,
+    invoices: Mapping[str, Invoice],
+    taxpayer: ReviewPackageTaxpayer | None,
+    language: OutputLanguage,
     notes: str = "",
     generated_at: datetime | None = None,
 ) -> ReviewPackageBuildResult:
@@ -221,7 +238,7 @@ def build_review_package(
 
     ``revision`` must be in a filing-grade state (``VERIFICADO_COMPLETO`` or
     ``PRESENTADO``); see :data:`CURRENT_SEALED_REVISION_STATES`. ``work_unit`` is
-    the revision's parent (carries ``bucket_id`` / ``modelo`` / ``filing_year``
+    the revision's parent (carries ``modelo`` / ``filing_year``
     / ``period``, which :class:`CalculationRevision` itself does not store);
     the caller must confirm ``work_unit.work_unit_id == revision.work_unit_id``
     before calling — this function trusts that binding rather than
@@ -233,10 +250,16 @@ def build_review_package(
     state, IVA wallet reconciliation — so this function does not re-validate
     export eligibility beyond the revision-state check above).
 
-    The package bundles four members under a checksum manifest built by
+    The package bundles five members under a checksum manifest built by
     :func:`~core.corpus_manifest.manifest.build_corpus_bundle` (reused verbatim,
     not re-derived):
 
+    * the summary, named in ``language`` so it sorts first, which a person
+      reads: the modelo, period and state in words, ``taxpayer``, when it was
+      prepared, every box the revision sets and the movements it rests on,
+      each linked invoice named from ``invoices`` by its number and
+      counterparty (see
+      :func:`~application.modelo.review_package_summary.review_package_summary`).
     * ``draft.fichero-boe`` — the rendered filing artefact bytes.
     * ``revision.json`` — the full :class:`CalculationRevision`, including
       its typed ``observations`` (legal_refs / source_refs grounding for
@@ -302,7 +325,6 @@ def build_review_package(
 
     built_at = generated_at or now()
     manifest = ReviewPackageManifest(
-        bucket_id=work_unit.bucket_id,
         work_unit_id=work_unit.work_unit_id,
         calculation_revision_id=revision.calculation_revision_id,
         registry_snapshot_ref=revision.registry_snapshot_ref,
@@ -310,7 +332,7 @@ def build_review_package(
         filing_year=work_unit.filing_year,
         period=work_unit.period,
         revision_state=revision.state.value,
-        has_ledger_evidence=revision.ledger_filing_evidence is not None,
+        has_ledger_evidence=_carries_ledger_evidence(revision),
         built_at=built_at,
         built_by=built_by,
         notes=notes,
@@ -325,7 +347,19 @@ def build_review_package(
     # The members are plaintext filing evidence, so they are handed to the
     # bundle builder as bytes: none of them exists as a file of its own that a
     # hard process stop could strand beside the destination.
+    summary = review_package_summary(
+        revision=revision,
+        work_unit=work_unit,
+        invoices=invoices,
+        taxpayer=taxpayer,
+        built_at=built_at,
+        notes=notes,
+        draft_file_name=_DRAFT_MEMBER,
+        language=language,
+        operation=operation,
+    )
     members = {
+        summary.file_name: summary.encoded(),
         _DRAFT_MEMBER: draft_bytes,
         _REVISION_MEMBER: revision.model_dump_json(indent=2).encode(UTF_8_ENCODING),
         _EVIDENCE_MEMBER: evidence_payload.encode(UTF_8_ENCODING),
@@ -345,6 +379,16 @@ def build_review_package(
         corpus_root_name=corpus_root_name,
         member_count=len(corpus_manifest.entries),
     )
+
+
+def _carries_ledger_evidence(revision: CalculationRevision) -> bool:
+    """Whether the revision's bundled evidence names any movement or hand-entered fact.
+
+    An evidence record captured over an empty ledger selection exists but shows
+    nothing, so the descriptor does not claim it as ledger evidence.
+    """
+    evidence = revision.ledger_filing_evidence
+    return evidence is not None and bool(evidence.rows or evidence.manual_entries)
 
 
 def verify_review_package(
@@ -441,13 +485,29 @@ def _recover_package_manifest(
         # output) so pydantic's own JSON-mode datetime/period parsing applies;
         # the strict frozen config used across this module rejects a bare ISO
         # datetime *string* handed to ``model_validate`` via a plain dict.
-        return ReviewPackageManifest.model_validate_json(raw)
+        return ReviewPackageManifest.model_validate_json(_without_profile_naming(raw))
     except (KeyError, zipfile.BadZipFile, json.JSONDecodeError, ValidationError) as exc:
         raise ReviewPackageIntegrityError(
             translated_message="application.modelo.errors.review_package_integrity",
             context={"package_path": str(package_path), "detail": str(exc)},
             precondition_verdict=safety_stop_verdict("review_package_integrity"),
         ) from exc
+
+
+def _without_profile_naming(raw: bytes) -> bytes:
+    """A version-one descriptor without the profile identity it named, else ``raw`` unchanged.
+
+    The archive's checksum manifest covers the member as it was built; only the
+    parsed descriptor drops the field.
+    """
+    document = _DESCRIPTOR_FIELDS.validate_json(raw)
+    if (
+        document.get("package_info_version") == _PROFILE_NAMING_PACKAGE_INFO_VERSION
+        and _PROFILE_NAMING_FIELD in document
+    ):
+        del document[_PROFILE_NAMING_FIELD]
+        return _DESCRIPTOR_FIELDS.dump_json(document)
+    return raw
 
 
 def assert_review_package_verifies(

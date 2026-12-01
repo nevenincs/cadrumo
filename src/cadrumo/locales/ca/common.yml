@@ -11352,7 +11352,9 @@ workspace:
           detail: Cada casella amb la seva fórmula, en un full de càlcul.
         package:
           action: Preparar el paquet
-          detail: Xifrat per a una sola persona, que et pot tornar comentaris.
+          detail: 'Un ZIP sense xifrar: un resum per llegir, el fitxer oficial i les
+            dades amb què Cadrumo el comprova. Porta el teu NIF i les teves xifres;
+            comparteix-lo només per un canal de confiança.'
           title: Paquet per al teu gestor
       export_again: Tornar a exportar
       export_again_warning: Tornar a exportar genera un altre fitxer; fes-ho només

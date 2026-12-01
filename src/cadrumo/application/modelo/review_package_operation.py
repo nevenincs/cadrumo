@@ -17,7 +17,6 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.filing_year import FilingYear
 from ...core.hashing import sha256_hex
-from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
@@ -47,6 +46,7 @@ from ..operations.capabilities import (
     OperationRequestStoragePolicy,
     OperationSensitiveInputPolicy,
 )
+from ..operations.error_detail import served_words_language
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
@@ -63,6 +63,7 @@ from .export import export_modelo_revision
 from .export_contracts import ModeloExportCommand, ModeloExportResult
 from .export_ports import ModeloExportPortsFactory
 from .lifecycle_view_refusal_doors import unit_status_verdict
+from .profile_export_binding import resolve_export_identity
 from .refusal_door_verdicts import caller_defect_verdict
 from .review_package import (
     ReviewPackageActor,
@@ -71,6 +72,7 @@ from .review_package import (
     ReviewPackageManifest,
     build_review_package,
 )
+from .review_package_summary import ReviewPackageTaxpayer
 from .review_package_text import ReviewPackageNote
 from .verification_projection import ModeloRegistrySnapshotCoordinates
 from .verification_repository_ports import VerificationRepositoryBundleFactory
@@ -111,7 +113,6 @@ class ModeloReviewPackageManifestPublic(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     package_info_version: int = Field(ge=1)
-    bucket_id: BucketId
     work_unit_id: WorkUnitId
     calculation_revision_id: CalculationRevisionId
     registry_snapshot_ref: ModeloRegistrySnapshotCoordinates
@@ -134,7 +135,6 @@ class ModeloReviewPackageManifestPublic(BaseModel):
         """Project all canonical descriptor fields without coercive registry types."""
         return cls(
             package_info_version=manifest.package_info_version,
-            bucket_id=manifest.bucket_id,
             work_unit_id=manifest.work_unit_id,
             calculation_revision_id=manifest.calculation_revision_id,
             registry_snapshot_ref=ModeloRegistrySnapshotCoordinates(
@@ -157,7 +157,6 @@ class ModeloReviewPackageManifestPublic(BaseModel):
         """Restore the exact registry reference through its canonical model."""
         return ReviewPackageManifest(
             package_info_version=self.package_info_version,
-            bucket_id=self.bucket_id,
             work_unit_id=self.work_unit_id,
             calculation_revision_id=self.calculation_revision_id,
             registry_snapshot_ref=RegistrySnapshotRef(
@@ -225,6 +224,17 @@ def _require_review_package_export_identity(
         or exported.calculation_revision_id != calculation_revision_id
     ):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+
+
+def _package_taxpayer(profile_id: str, *, operation: PinnedAuthorityOperation) -> ReviewPackageTaxpayer | None:
+    """The filer the fichero names, through the one export identity resolver; ``None`` without a name."""
+    identity = resolve_export_identity(bucket_id=profile_id, operation=operation)
+    if identity is None:
+        return None
+    presenter, taxpayer = identity
+    if taxpayer.full_name is None:
+        return None
+    return ReviewPackageTaxpayer(tax_id=presenter.tax_id, name=taxpayer.full_name)
 
 
 class _DraftPayloadCollector:
@@ -301,6 +311,11 @@ class ModeloReviewPackageBuildExecutor:
                 # The fichero bytes stay in memory until they are archived: the
                 # package at ``output`` is the only artefact that carries them.
                 draft = _DraftPayloadCollector()
+                export_ports = self._export_ports_factory(
+                    bucket_id=profile_id,
+                    m303_rectificativa_taxpayer_tax_id=workflow_profile.tax_id,
+                    operation=context.authority_operation,
+                )
                 exported = export_modelo_revision(
                     ModeloExportCommand(
                         calculation_revision_id=payload.calculation_revision_id,
@@ -314,11 +329,7 @@ class ModeloReviewPackageBuildExecutor:
                     ),
                     workflow_profile=workflow_profile,
                     operation=context.authority_operation,
-                    export_ports=self._export_ports_factory(
-                        bucket_id=profile_id,
-                        m303_rectificativa_taxpayer_tax_id=workflow_profile.tax_id,
-                        operation=context.authority_operation,
-                    ),
+                    export_ports=export_ports,
                     payload_consumer=draft,
                 )
                 _require_review_package_export_identity(
@@ -347,6 +358,9 @@ class ModeloReviewPackageBuildExecutor:
                     output_path=output,
                     built_by=actor,
                     operation=context.authority_operation,
+                    invoices=export_ports.invoices.load().invoices,
+                    taxpayer=_package_taxpayer(profile_id, operation=context.authority_operation),
+                    language=served_words_language(),
                     notes=payload.notes,
                 )
             return ModeloReviewPackageBuildPublicResultV1.from_results(

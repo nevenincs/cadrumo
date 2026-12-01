@@ -4398,6 +4398,34 @@ application:
         row_attestation: Tu indicación del saldo pendiente de una fila
         value_attestation: La cifra que indicaste para una declaración anterior que
           la aplicación no tiene
+    review_package_summary:
+      casilla_line: 'Casilla {number} · {label}: {value}'
+      casillas_heading: Casillas de la declaración
+      casillas_none: Este cálculo no registró ningún valor.
+      direction_incoming: Cobro
+      direction_internal_transfer: Traspaso entre tus cuentas
+      direction_outgoing: Pago
+      evidence_heading: Movimientos en que se basa, por fecha
+      evidence_none: Esta declaración no se basa en movimientos de tus registros.
+      file_name: 00 Resumen.txt
+      files_draft: '«{file}»: el fichero de la declaración en el diseño oficial de
+        la AEAT. Cadrumo no lo presenta; presentarlo es decisión tuya.'
+      files_heading: Archivos del paquete
+      files_machine: Los archivos .json permiten a Cadrumo comprobar que el paquete
+        llegó sin cambios; no hace falta abrirlos.
+      invoice: Factura {number}
+      invoice_missing: factura vinculada que ya no está en tu catálogo
+      invoices_heading: Facturas en que se basa, por fecha
+      invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
+      manual_heading: Datos introducidos a mano
+      manual_line: 'Casilla {number}: {value}'
+      manual_line_note: 'Casilla {number}: {value} · {note}'
+      notes: 'Notas: {notes}'
+      period: 'Periodo: {period}'
+      prepared: Preparado el {date} a las {time}
+      state: 'Estado: {state}'
+      taxpayer: 'Contribuyente: {name} ({tax_id})'
+      title: Paquete de revisión · {modelo}
     taxation_comparison_words:
       below_materiality: Los dos resultados difieren en {difference}, menos de {threshold},
         así que da igual cuál de las dos modalidades elijas.

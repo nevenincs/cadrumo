@@ -542,7 +542,6 @@ class ReviewPackageVerifyReply(InstallationCompleted):
     missing: list[str]
     unexpected: list[str]
     mismatched: list[str]
-    bucket_id: BucketId
     work_unit_id: WorkUnitId
     calculation_revision_id: CalculationRevisionId
     modelo: str

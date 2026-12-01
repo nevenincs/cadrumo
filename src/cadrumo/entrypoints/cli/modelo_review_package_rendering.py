@@ -55,7 +55,6 @@ def review_package_build_result_payload(build_result: ReviewPackageBuildResult) 
     """Project a review-package build result into the JSON envelope payload."""
     manifest = build_result.manifest
     return ModeloReviewPackageBuildResult(
-        bucket_id=manifest.bucket_id,
         work_unit_id=manifest.work_unit_id,
         calculation_revision_id=manifest.calculation_revision_id,
         modelo=ModeloCode(manifest.modelo),
@@ -81,7 +80,6 @@ def review_package_build_result_lines(
         "operation\tmodelo.review_package.build",
         f"work_unit_id\t{manifest.work_unit_id}",
         f"calculation_revision_id\t{manifest.calculation_revision_id}",
-        f"bucket\t{manifest.bucket_id}",
         f"modelo\t{manifest.modelo}",
         f"filing_year\t{manifest.filing_year}",
         f"period\t{manifest.period}",
@@ -104,7 +102,6 @@ def review_package_verify_result(
         missing=list(verification.missing),
         unexpected=list(verification.unexpected),
         mismatched=list(verification.mismatched),
-        bucket_id=manifest.bucket_id,
         work_unit_id=manifest.work_unit_id,
         calculation_revision_id=manifest.calculation_revision_id,
         modelo=ModeloCode(manifest.modelo),

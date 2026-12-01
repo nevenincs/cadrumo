@@ -11373,7 +11373,9 @@ workspace:
           detail: Cada casilla con su fórmula, en una hoja de cálculo.
         package:
           action: Preparar el paquete
-          detail: Cifrado para una sola persona, que puede devolverte comentarios.
+          detail: 'Un ZIP sin cifrar: un resumen para leer, el fichero oficial y los
+            datos con que Cadrumo lo comprueba. Lleva tu NIF y tus cifras; compártelo
+            solo por un canal de confianza.'
           title: Paquete para tu gestor
       export_again: Exportar de nuevo
       export_again_warning: Exportar de nuevo genera otro fichero; hazlo solo para

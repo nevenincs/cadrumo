@@ -4389,6 +4389,34 @@ application:
         row_attestation: La teva indicació del saldo pendent d'una fila
         value_attestation: La xifra que vas indicar per a una declaració anterior
           que l'aplicació no té
+    review_package_summary:
+      casilla_line: 'Casella {number} · {label}: {value}'
+      casillas_heading: Caselles de la declaració
+      casillas_none: Aquest càlcul no va registrar cap valor.
+      direction_incoming: Cobrament
+      direction_internal_transfer: Traspàs entre els teus comptes
+      direction_outgoing: Pagament
+      evidence_heading: Moviments en què es basa, per data
+      evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
+      file_name: 00 Resum.txt
+      files_draft: '«{file}»: el fitxer de la declaració en el disseny oficial de
+        l''AEAT. Cadrumo no el presenta; presentar-lo és decisió teva.'
+      files_heading: Fitxers del paquet
+      files_machine: Els fitxers .json permeten a Cadrumo comprovar que el paquet
+        ha arribat sense canvis; no cal que els obris.
+      invoice: Factura {number}
+      invoice_missing: factura vinculada que ja no és al teu catàleg
+      invoices_heading: Factures en què es basa, per data
+      invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
+      manual_heading: Dades introduïdes a mà
+      manual_line: 'Casella {number}: {value}'
+      manual_line_note: 'Casella {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Període: {period}'
+      prepared: Preparat el {date} a les {time}
+      state: 'Estat: {state}'
+      taxpayer: 'Contribuent: {name} ({tax_id})'
+      title: Paquet de revisió · {modelo}
     taxation_comparison_words:
       below_materiality: Els dos resultats difereixen en {difference}, menys de {threshold},
         així que tant se val quina de les dues modalitats triïs.

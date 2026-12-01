@@ -9,6 +9,7 @@ from pathlib import Path
 
 from cadrumo.application.modelo.review_package import build_review_package
 from cadrumo.core.casilla_id import validated_casilla_id
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation
@@ -115,6 +116,9 @@ def build_package_path(
             revision=revision,
             work_unit=work_unit,
             draft_bytes=draft_bytes,
+            invoices={},
+            taxpayer=None,
+            language=OutputLanguage.ES,
             output_path=output_path,
             built_by="operator",
             operation=operation,
