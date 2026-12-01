@@ -41,7 +41,6 @@ from .entries_common import entry_amount_words
 
 #: The currency the classifier's providers price their calls in.
 _COST_CURRENCY = "USD"
-_PREFIX = "tui.ledger.categorisation.diagnostics."
 _HUNDRED = Decimal(100)
 
 
@@ -86,7 +85,7 @@ def read_threshold(typed: str) -> PublicDecimal:
         return PublicDecimal(decimal=str(DEFAULT_LOW_CONFIDENCE_THRESHOLD))
     percent = coerce_finite_european_decimal(stripped)
     if percent is None or not Decimal(0) <= percent <= _HUNDRED:
-        raise ValueError(tr(f"{_PREFIX}threshold_invalid"))
+        raise ValueError(tr("tui.ledger.categorisation.diagnostics.threshold_invalid"))
     return PublicDecimal(decimal=str(percent / _HUNDRED))
 
 
@@ -94,26 +93,33 @@ def totals_text(report: LedgerLlmDiagnosticsProjection) -> str:
     """Summarise the whole report, one measure per line, leaving out counts that are zero."""
     snapshot = report.report
     lines = [
-        tr(f"{_PREFIX}totals.calls", count=count_words(snapshot.total_calls)),
-        tr(f"{_PREFIX}totals.cache_hits", count=count_words(snapshot.total_cache_hits)),
+        tr("tui.ledger.categorisation.diagnostics.totals.calls", count=count_words(snapshot.total_calls)),
+        tr("tui.ledger.categorisation.diagnostics.totals.cache_hits", count=count_words(snapshot.total_cache_hits)),
     ]
     if snapshot.total_input_tokens or snapshot.total_output_tokens:
         lines.append(
             tr(
-                f"{_PREFIX}totals.text",
+                "tui.ledger.categorisation.diagnostics.totals.text",
                 input=count_words(snapshot.total_input_tokens),
                 output=count_words(snapshot.total_output_tokens),
             )
         )
     if snapshot.total_cost_estimate_usd is None:
-        lines.append(tr(f"{_PREFIX}totals.cost_unknown"))
+        lines.append(tr("tui.ledger.categorisation.diagnostics.totals.cost_unknown"))
     else:
-        lines.append(tr(f"{_PREFIX}totals.cost", cost=cost_words(snapshot.total_cost_estimate_usd)))
+        lines.append(
+            tr("tui.ledger.categorisation.diagnostics.totals.cost", cost=cost_words(snapshot.total_cost_estimate_usd))
+        )
     if snapshot.total_unpriced_calls:
-        lines.append(tr(f"{_PREFIX}totals.unpriced", count=count_words(snapshot.total_unpriced_calls)))
+        lines.append(
+            tr(
+                "tui.ledger.categorisation.diagnostics.totals.unpriced",
+                count=count_words(snapshot.total_unpriced_calls),
+            )
+        )
     lines.append(
         tr(
-            f"{_PREFIX}totals.confidence",
+            "tui.ledger.categorisation.diagnostics.totals.confidence",
             classified=count_words(snapshot.total_classified),
             low=count_words(snapshot.total_low_confidence),
             threshold=percent_words(snapshot.low_confidence_threshold),
