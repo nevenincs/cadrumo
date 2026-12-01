@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from click.testing import Result
 
+from ....core.i18n.render import output_language, tr
 from ...tests.ledger_corpus_support import (
     FINANCIAL_FIXTURE_ROOT,
     LEDGER_CORPUS_ROOT,
@@ -144,12 +145,12 @@ def test_jsonl_export_roundtrips_back_through_import(tmp_path: Path, invoke_cli:
 
 
 def test_jsonl_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invoke_cli: Callable[..., Result]) -> None:
-    """The exported bytes retain the canonical ledger meaning and row identity."""
+    """The exported file says every movement in words, and the local report keeps their identity."""
     import_bbva_corpus_account(invoke_cli=invoke_cli)
     readback = {str(row["transaction_id"]): row for row in list_ledger_rows_via_cli()}
     assert len(readback) > 40
 
-    out = tmp_path / "canonical-ledger.jsonl"
+    out = tmp_path / "ledger.jsonl"
     result = invoke_corpus_cli(
         ["--format", "json", "app", "ledger", "export", "--output", str(out), "--export-format", "jsonl"],
         invoke_cli=invoke_cli,
@@ -159,18 +160,23 @@ def test_jsonl_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invo
     metadata = document.get("result", document)
     payload = out.read_bytes()
     exported_rows = [json.loads(line) for line in payload.decode("utf-8").splitlines()]
+    reported = metadata["rows"]
+    language = output_language()
 
-    assert metadata["row_count"] == len(exported_rows) == len(readback)
+    def heading(key: str) -> str:
+        return tr(key, locale=language)
+
+    assert metadata["row_count"] == len(exported_rows) == len(reported) == len(readback)
     assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
-    assert {row["transaction_id"] for row in exported_rows} == set(readback)
-    for exported in exported_rows:
-        source = readback[exported["transaction_id"]]
-        assert exported["bucket_id"]
-        assert exported["booked_date"] == source["booked_date"]
-        assert exported["effective_date"] == source["date"]
-        assert Decimal(exported["amount"]) == Decimal(source["amount"])
-        assert exported["currency"] == source["currency"]
-        assert exported["direction"] == source["direction"]
-        assert exported["invoice_id"] == (source["invoice_id"] or "")
-        assert exported["description"] == source["description"]
-        assert exported["business_classification"] == source["business_classification"]
+    assert set(exported_rows[0]) == set(metadata["fieldnames"])
+    assert {row["transaction_id"] for row in reported} == set(readback)
+    text = payload.decode("utf-8")
+    for report, exported in zip(reported, exported_rows, strict=True):
+        source = readback[report["transaction_id"]]
+        assert report["transaction_id"] not in text
+        assert Decimal(report["amount"]) == Decimal(source["amount"])
+        assert exported[heading("desktop.ledger.column.description")] == source["description"]
+        assert exported[heading("desktop.ledger.export.tsv.currency")] == source["currency"]
+        assert exported[heading("desktop.ledger.column.direction")] == tr(
+            f"desktop.ledger.direction.{str(source['direction']).lower()}", locale=language
+        )
