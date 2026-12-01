@@ -4108,8 +4108,10 @@ application:
         m210_convenio_rate_missing: This box needs the tax-treaty rate for the country
           and the kind of income, which is not available, so it has no value.
         m303_tipo_02_cuota_tie: Rows 01 to 03 hold operations at 4 % and electricity
-          supplies at 5 % with equal cuotas, and the instructions do not say which
-          rate box 02 states in that case, so box 02 stays open.
+          supplies at 5 % with equal tax amounts, and the instructions do not say
+          which rate box 02 states in that case. State that rate yourself, 4 or 5,
+          in the input for the box 02 rate on equal tax amounts. Until then box 02
+          stays open and the return cannot be verified.
         other: This box could not be worked out, so it has no value. It is never shown
           as zero.
         unresolved_operand: This box adds up or reads a figure that has no value yet,

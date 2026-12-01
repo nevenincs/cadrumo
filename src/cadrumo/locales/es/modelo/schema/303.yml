@@ -7,6 +7,9 @@ modelo:
             label: IVA devengado RG tipo super-reducido 4pct - Base imponible
           dr303-02:
             label: IVA devengado RG tipo super-reducido 4pct - Tipo porcentaje
+          dr303-02-tipo-operador:
+            label: Tipo indicado para la casilla 02 cuando las cuotas al 4% y al 5%
+              son iguales (parte de la casilla oficial 02)
           dr303-03:
             label: IVA devengado RG tipo super-reducido 4pct - Cuota
           dr303-04:

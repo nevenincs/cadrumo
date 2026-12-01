@@ -8,6 +8,9 @@ modelo:
           dr303-02:
             label: IVA meritat, règim general tipus superreduït 4% - percentatge del
               tipus
+          dr303-02-tipo-operador:
+            label: Tipus indicat per a la casella 02 quan les quotes al 4% i al 5%
+              són iguals (part de la casella oficial 02)
           dr303-03:
             label: IVA meritat, règim general tipus superreduït 4% - quota
           dr303-04:

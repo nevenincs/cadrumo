@@ -846,8 +846,10 @@ required_text = ["se indicará el tipo al que corresponda una mayor cuota"]
 
 # Electricity at 5 per cent shares rows [01]-[03] with the 4 per cent
 # operations, and [02] states the rate with the larger cuota. With no
-# electricity cuota the row is the 4 per cent row. Equal cuotas leave [02] open
-# with the tie as its reason: the instructions name no rate for a tie.
+# electricity cuota the row is the 4 per cent row. The instructions name no
+# rate for equal cuotas, so a tie takes the rate the person states in
+# iva.tipo-02.operador, 4 or 5; until then [02] stays open with the tie as its
+# reason and that input as the box to state.
 [revisions.2022.formulas.expression]
 op = "if_then_else"
 args = [
@@ -859,7 +861,15 @@ args = [
         { op = "if_then_else", args = [
             { op = "equal", args = [{ casilla_id = "iva.repercutido.reducido.transitorio-electricidad" }, { literal = "0" }] },
             { parameter = "m303-dr303-02-tipo-porcentaje" },
-            { op = "unresolved_outcome", args = [{ text_literal = "m303-tipo-02-cuota-tie" }] },
+            { op = "if_then_else", args = [
+                { op = "equal", args = [{ casilla_id = "iva.tipo-02.operador" }, { parameter = "m303-dr303-02-tipo-porcentaje-electricidad" }] },
+                { casilla_id = "iva.tipo-02.operador" },
+                { op = "if_then_else", args = [
+                    { op = "equal", args = [{ casilla_id = "iva.tipo-02.operador" }, { parameter = "m303-dr303-02-tipo-porcentaje" }] },
+                    { casilla_id = "iva.tipo-02.operador" },
+                    { op = "unresolved_outcome", args = [{ text_literal = "m303-tipo-02-cuota-tie" }, { casilla_id = "iva.tipo-02.operador" }] },
+                ] },
+            ] },
         ] },
     ] },
 ]

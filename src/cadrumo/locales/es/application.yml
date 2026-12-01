@@ -4326,7 +4326,9 @@ application:
           disponible, así que no tiene valor.
         m303_tipo_02_cuota_tie: Las filas 01 a 03 recogen operaciones al 4 % y suministros
           de electricidad al 5 % con cuotas iguales, y las instrucciones no dicen
-          qué tipo indica la casilla 02 en ese caso, así que la casilla 02 queda abierta.
+          qué tipo indica la casilla 02 en ese caso. Indica tú mismo ese tipo, 4 o
+          5, en el dato del tipo de la casilla 02 con cuotas iguales. Hasta entonces
+          la casilla 02 queda abierta y no se puede verificar la declaración.
         other: Esta casilla no se ha podido calcular, así que no tiene valor. Nunca
           se muestra como cero.
         unresolved_operand: Esta casilla suma o lee una cifra que todavía no tiene

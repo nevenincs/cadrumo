@@ -555,3 +555,8 @@ number = "iva.repercutido.reducido.transitorio-electricidad"
 [[revisions.2022.completeness_manifest.casillas]]
 casilla_id = "iva.repercutido.reducido.transitorio-electricidad.base"
 number = "iva.repercutido.reducido.transitorio-electricidad.base"
+
+# The rate the person states for box [02] on equal cuotas.
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "iva.tipo-02.operador"
+number = "iva.tipo-02.operador"

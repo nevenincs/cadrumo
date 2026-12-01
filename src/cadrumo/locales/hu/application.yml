@@ -4272,7 +4272,9 @@ application:
           ezért nincs értéke.
         m303_tipo_02_cuota_tie: A 01-03. sorban 4 %-os ügyletek és 5 %-os villamosenergia-szolgáltatások
           szerepelnek egyenlő adóval, és az útmutató ilyenkor nem mondja meg, melyik
-          kulcsot tünteti fel a 02 mező, ezért a 02 mező nyitva marad.
+          kulcsot tünteti fel a 02 mező. Add meg magad ezt a kulcsot, 4 vagy 5, a
+          02 mező egyenlő adók esetén megadott kulcsánál. Addig a 02 mező nyitva marad,
+          és a bevallás nem ellenőrizhető.
         other: Ezt a rovatot nem sikerült kiszámolni, ezért nincs értéke. Soha nem
           jelenik meg nullaként.
         unresolved_operand: Ez a rovat olyan értéket ad össze vagy olvas, amelynek
