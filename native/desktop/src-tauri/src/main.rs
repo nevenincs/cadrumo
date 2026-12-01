@@ -22,7 +22,7 @@ mod window_fixtures;
 
 use cadrumo_application::{
     child::ChildConfiguration,
-    diagnostics::{Diagnostics, EventKind, HostOutcome, HostStage, panic},
+    diagnostics::{Diagnostics, EventKind, ExitPath, HostOutcome, HostStage, panic},
     error::application::{ApplicationError, ErrorCode, Operation, Result},
     process,
 };
@@ -247,9 +247,26 @@ fn main() {
     // Every panic, on any thread and including one that cannot unwind, is recorded
     // before unwinding; the record never carries the payload the default hook prints.
     panic::install(diagnostics.clone());
+    // A console the host is attached to can end it from outside; the default
+    // handling still ends it, after the last record is written.
+    #[cfg(windows)]
+    {
+        let ending = diagnostics.clone();
+        if let Err(error) = cadrumo_platform::process_ending::on_console_control(move |_| {
+            ending.host_ending(
+                ExitPath::ConsoleControl,
+                cadrumo_platform::process_ending::CONSOLE_CONTROL_EXIT_CODE,
+            );
+        }) {
+            diagnostics.failure(launch_error().caused_by(error));
+        }
+    }
     let outcome =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(diagnostics.clone())))
-            .unwrap_or_else(|_| Err(ApplicationError::new(ErrorCode::Panic, Operation::Launch)));
+            .unwrap_or_else(|_| {
+                diagnostics.exit_by(ExitPath::Panic);
+                Err(ApplicationError::new(ErrorCode::Panic, Operation::Launch))
+            });
     let code = match outcome {
         Ok(code) => code,
         Err(error) => {

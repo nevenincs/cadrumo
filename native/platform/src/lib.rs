@@ -33,6 +33,8 @@ pub mod keychain;
 pub mod launch;
 #[cfg(all(test, unix))]
 mod posix_tests;
+#[cfg(windows)]
+pub mod process_ending;
 pub mod process_exit;
 #[cfg(unix)]
 pub mod process_scope;

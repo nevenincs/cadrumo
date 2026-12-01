@@ -75,6 +75,7 @@ impl HostEvents {
                 notice.webview_failure = None;
                 notice.outcome = None;
                 notice.host_exit_code = None;
+                notice.exit_path = None;
                 notice.panic = None;
                 notice.desktop_diagnostic = None;
                 fresh.push(entry(&notice));
@@ -142,6 +143,9 @@ pub(super) fn entry(event: &Event) -> Entry {
     }
     if let Some(code) = event.host_exit_code {
         context.insert("exit_code".into(), Value::from(code));
+    }
+    if let Some(path) = event.exit_path {
+        context.insert("exit_path".into(), Value::from(token(path)));
     }
     if let Some(role) = event.role
         && event.status.is_none()
