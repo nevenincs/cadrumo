@@ -2,11 +2,22 @@
 //!
 //! A helper that hands a secret to its parent, or reads one back, does it on
 //! a descriptor pair it is told the numbers of: a Windows HANDLE value or a
-//! POSIX descriptor. The parent's end is never inheritable. The child's end
-//! is made inheritable when it is created, so any process this one spawns
-//! while that end is open inherits it as well: the parent must drop its copy
-//! of the child's end as soon as the child is known to hold its own.
-use std::io::{self, PipeReader, PipeWriter};
+//! POSIX descriptor. No end is ever inheritable in this process at large, so
+//! no other process this one starts can receive one:
+//!
+//! - On POSIX the child's ends stay close-on-exec here; the flag is cleared
+//!   only in the forked child, between fork and exec.
+//! - On Windows the child's ends are inheritable only while the one creation
+//!   that passes them runs, inside the caller's process-creation lock, which
+//!   every other creation of this process also takes. The flag is cleared
+//!   again before the lock is released.
+//!
+//! This process's copies of the child's ends close as soon as that creation
+//! has returned.
+use std::{
+    io::{self, PipeReader, PipeWriter},
+    process::Command,
+};
 
 #[cfg(windows)]
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
@@ -26,11 +37,6 @@ pub struct ChildEnd {
 }
 
 impl ChildEnd {
-    fn inheritable(end: Owned) -> io::Result<Self> {
-        make_inheritable(&end)?;
-        Ok(Self { end })
-    }
-
     /// The number the child names this end by: its HANDLE value on Windows,
     /// its descriptor number elsewhere. The child holds the same value.
     pub fn number(&self) -> u64 {
@@ -49,13 +55,97 @@ impl ChildEnd {
 /// A pipe the child writes and this process reads.
 pub fn from_child() -> io::Result<(PipeReader, ChildEnd)> {
     let (reader, writer) = io::pipe()?;
-    Ok((reader, ChildEnd::inheritable(Owned::from(writer))?))
+    Ok((
+        reader,
+        ChildEnd {
+            end: Owned::from(writer),
+        },
+    ))
 }
 
 /// A pipe this process writes and the child reads.
 pub fn to_child() -> io::Result<(PipeWriter, ChildEnd)> {
     let (reader, writer) = io::pipe()?;
-    Ok((writer, ChildEnd::inheritable(Owned::from(reader))?))
+    Ok((
+        writer,
+        ChildEnd {
+            end: Owned::from(reader),
+        },
+    ))
+}
+
+/// The ends one command's process inherits, and that nothing else does.
+#[derive(Debug)]
+pub struct Inheritance {
+    ends: Vec<ChildEnd>,
+}
+
+impl Inheritance {
+    /// Bind `ends` to `command`: the process it creates inherits them.
+    pub fn new(command: &mut Command, ends: Vec<ChildEnd>) -> Self {
+        #[cfg(unix)]
+        inherit_after_fork(command, &ends);
+        #[cfg(windows)]
+        let _ = command;
+        Self { ends }
+    }
+
+    /// Create the process with `create`, then close this process's copies of
+    /// the ends, whether or not it was created.
+    ///
+    /// Call it only inside the process-creation lock that every creation of
+    /// this process takes: on Windows the ends are inheritable for exactly as
+    /// long as `create` runs, and a creation outside the lock could inherit
+    /// them.
+    pub fn create<T>(self, create: impl FnOnce() -> T) -> io::Result<T> {
+        #[cfg(windows)]
+        {
+            let marked = self
+                .ends
+                .iter()
+                .try_for_each(|end| set_inherit(&end.end, true));
+            let created = marked.map(|()| create());
+            let cleared = self
+                .ends
+                .iter()
+                .try_for_each(|end| set_inherit(&end.end, false));
+            drop(self);
+            let created = created?;
+            cleared?;
+            Ok(created)
+        }
+        #[cfg(unix)]
+        {
+            let created = create();
+            drop(self.ends);
+            Ok(created)
+        }
+    }
+}
+
+#[cfg(unix)]
+fn inherit_after_fork(command: &mut Command, ends: &[ChildEnd]) {
+    use std::os::unix::process::CommandExt;
+    let descriptors: Vec<i32> = ends.iter().map(|end| end.end.as_raw_fd()).collect();
+    let clear = move || -> io::Result<()> {
+        for &descriptor in &descriptors {
+            // SAFETY: this runs in the forked child before exec, where only
+            // async-signal-safe calls are allowed. fcntl is one and allocates
+            // nothing. `descriptor` is open in the child, because the parent
+            // holds it open until the creation returns. Clearing FD_CLOEXEC
+            // changes only the child's copy of the flag.
+            if unsafe { libc::fcntl(descriptor, libc::F_SETFD, 0) } < 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        Ok(())
+    };
+    // SAFETY: the hook only calls fcntl on descriptors it captured by value,
+    // which is async-signal-safe, and touches no lock or allocation of the
+    // parent.
+    unsafe {
+        command.pre_exec(clear);
+    }
 }
 
 #[cfg(windows)]
@@ -70,33 +160,12 @@ unsafe extern "system" {
 }
 
 #[cfg(windows)]
-fn make_inheritable(end: &OwnedHandle) -> io::Result<()> {
+fn set_inherit(end: &OwnedHandle, inherit: bool) -> io::Result<()> {
+    let flags = if inherit { HANDLE_FLAG_INHERIT } else { 0 };
     // SAFETY: `end` is an open handle this process owns for the whole call;
     // the call changes only its inheritance flag and reads no memory of ours.
-    let changed = unsafe {
-        SetHandleInformation(
-            end.as_raw_handle(),
-            HANDLE_FLAG_INHERIT,
-            HANDLE_FLAG_INHERIT,
-        )
-    };
+    let changed = unsafe { SetHandleInformation(end.as_raw_handle(), HANDLE_FLAG_INHERIT, flags) };
     if changed == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
-}
-
-#[cfg(unix)]
-fn make_inheritable(end: &OwnedFd) -> io::Result<()> {
-    let descriptor = end.as_raw_fd();
-    // SAFETY: `descriptor` is open and owned by `end` for the whole call;
-    // F_GETFD reads only the descriptor's flags.
-    let flags = unsafe { libc::fcntl(descriptor, libc::F_GETFD) };
-    if flags < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: as above; F_SETFD changes only the close-on-exec flag.
-    if unsafe { libc::fcntl(descriptor, libc::F_SETFD, flags & !libc::FD_CLOEXEC) } < 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(())
@@ -107,28 +176,32 @@ mod tests {
     use super::*;
     use std::io::{Read, Write};
 
-    fn inherits(end: &ChildEnd) -> bool {
+    /// Whether the end numbered `number`, open in this process, is inheritable here.
+    fn inherits(number: u64) -> bool {
         #[cfg(windows)]
         {
             let mut flags = 0u32;
-            // SAFETY: the handle is open for the call and `flags` is a valid out pointer.
-            let read = unsafe { GetHandleInformation(end.end.as_raw_handle(), &mut flags) };
+            // SAFETY: the caller holds the handle open for the call and
+            // `flags` is a valid out pointer.
+            let read = unsafe {
+                GetHandleInformation(number as usize as *mut std::ffi::c_void, &mut flags)
+            };
             assert_ne!(read, 0);
             flags & HANDLE_FLAG_INHERIT != 0
         }
         #[cfg(unix)]
         {
-            // SAFETY: the descriptor is open for the call.
-            let flags = unsafe { libc::fcntl(end.end.as_raw_fd(), libc::F_GETFD) };
+            // SAFETY: the caller holds the descriptor open for the call.
+            let flags = unsafe { libc::fcntl(number as i32, libc::F_GETFD) };
             assert!(flags >= 0);
             flags & libc::FD_CLOEXEC == 0
         }
     }
 
     #[test]
-    fn only_the_childs_end_is_inheritable_and_both_ends_carry_the_bytes() {
+    fn no_end_is_inheritable_outside_its_creation_and_both_ends_carry_the_bytes() {
         let (mut writer, child) = to_child().unwrap();
-        assert!(inherits(&child));
+        assert!(!inherits(child.number()));
         assert_ne!(child.number(), 0);
         writer.write_all(b"to the child\n").unwrap();
         drop(writer);
@@ -139,12 +212,28 @@ mod tests {
         assert_eq!(received, "to the child\n");
 
         let (mut reader, child) = from_child().unwrap();
-        assert!(inherits(&child));
+        assert!(!inherits(child.number()));
         PipeWriter::from(child.end)
             .write_all(b"from the child")
             .unwrap();
         let mut received = String::new();
         reader.read_to_string(&mut received).unwrap();
         assert_eq!(received, "from the child");
+    }
+
+    #[test]
+    fn an_end_is_inheritable_only_while_its_creation_runs_and_then_closes() {
+        let (mut reader, child) = from_child().unwrap();
+        let number = child.number();
+        let mut command = Command::new("unused");
+        let during = Inheritance::new(&mut command, vec![child])
+            .create(|| inherits(number))
+            .unwrap();
+        // On POSIX the flag is cleared only in the forked child, never here.
+        assert_eq!(during, cfg!(windows));
+        // This process's copy of the write end is closed, so the reader ends.
+        let mut received = Vec::new();
+        reader.read_to_end(&mut received).unwrap();
+        assert!(received.is_empty());
     }
 }

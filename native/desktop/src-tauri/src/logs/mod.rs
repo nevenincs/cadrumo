@@ -409,7 +409,7 @@ async fn logs_reveal(hub: State<'_, Arc<LogHub>>) -> Result<()> {
             .parent()
             .filter(|parent| parent.is_dir())
             .ok_or_else(|| ApplicationError::new(ErrorCode::ReadFailed, Operation::Logging))?;
-        opener::open(directory).map_err(|e| {
+        cadrumo_application::process::creation::run(|| opener::open(directory)).map_err(|e| {
             ApplicationError::new(ErrorCode::SpawnFailed, Operation::Logging).caused_by(e)
         })
     })

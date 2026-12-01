@@ -73,7 +73,7 @@ fn mail_fields(query: &str) -> bool {
 /// Hands an admitted URL to the system's registered handler. The `BROWSER`
 /// variable is not consulted.
 pub fn open(url: &Url) -> Result<()> {
-    opener::open(url.as_str())
+    cadrumo_application::process::creation::run(|| opener::open(url.as_str()))
         .map_err(|e| ApplicationError::new(ErrorCode::SpawnFailed, Operation::Webview).caused_by(e))
 }
 
@@ -85,16 +85,16 @@ pub fn reveal(path: &Path) -> std::io::Result<()> {
     // Explorer reads its own command line: the path is quoted after the
     // switch, never as one argument with it. It can answer a failing status
     // even when it showed the file, so only a failure to start it counts.
-    std::process::Command::new("explorer.exe")
-        .raw_arg(format!("/select,\"{}\"", path.display()))
-        .spawn()
-        .map(drop)
+    let mut command = std::process::Command::new("explorer.exe");
+    command.raw_arg(format!("/select,\"{}\"", path.display()));
+    cadrumo_application::process::creation::run(|| command.spawn()).map(drop)
 }
 /// No portable call selects a file, so the folder holding it is opened.
 #[cfg(not(windows))]
 pub fn reveal(path: &Path) -> std::io::Result<()> {
     let folder = path.parent().ok_or(std::io::ErrorKind::NotFound)?;
-    opener::open(folder).map_err(std::io::Error::other)
+    cadrumo_application::process::creation::run(|| opener::open(folder))
+        .map_err(std::io::Error::other)
 }
 
 #[cfg(test)]

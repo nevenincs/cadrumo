@@ -2,10 +2,9 @@
 //! wait for whichever comes first: the code on the handoff pipe, or the
 //! helper's end.
 //!
-//! The helper's ends are inheritable while this process holds them, so any
-//! process started meanwhile inherits them too. They are dropped as soon as
-//! the helper is known to hold its own copies: when its code arrives, or
-//! when it has ended.
+//! The helper's ends go to the run that creates the helper, which passes
+//! them to that process alone and closes this process's copies once it is
+//! created.
 use super::{failure, request};
 use crate::shell::sign_in::process::Output;
 use cadrumo_application::error::application::{ErrorCode, Result};
@@ -51,6 +50,15 @@ impl Pipes {
 
     pub fn verification_number(&self) -> u64 {
         self.verification_child.number()
+    }
+
+    /// The handoff reader and both child ends, closing the verification writer.
+    #[cfg(test)]
+    pub fn into_parts(self) -> (PipeReader, Vec<ChildEnd>) {
+        (
+            self.handoff,
+            vec![self.handoff_child, self.verification_child],
+        )
     }
 }
 
@@ -126,10 +134,11 @@ fn read_line(mut handoff: impl Read, events: &Sender<Event>) {
     }
 }
 
-/// Run the helper and wait for its code or its end, whichever comes first.
+/// Run the helper, handing it the ends it inherits, and wait for its code or
+/// its end, whichever comes first.
 pub fn start(
     pipes: Pipes,
-    run: impl FnOnce() -> Result<Output> + Send + 'static,
+    run: impl FnOnce(Vec<ChildEnd>) -> Result<Output> + Send + 'static,
 ) -> Result<Started> {
     let Pipes {
         handoff,
@@ -146,15 +155,12 @@ pub fn start(
     thread::Builder::new()
         .name("installation-act".into())
         .spawn(move || {
-            let _ = events.send(Event::Settled(run()));
+            let _ = events.send(Event::Settled(run(vec![handoff_child, verification_child])));
         })
         .map_err(|error| failure(ErrorCode::EnvironmentFailed).caused_by(error))?;
     let first = received
         .recv()
         .map_err(|_| failure(ErrorCode::ReadFailed).with_reason("installation_act_lost"))?;
-    // Either the helper wrote, so it holds its ends, or it has ended.
-    drop(handoff_child);
-    drop(verification_child);
     match first {
         Event::Settled(output) => Ok(Started::Settled(output)),
         Event::Line(line) => match request::delivered_code(&line) {
@@ -193,7 +199,12 @@ mod tests {
 
     /// A stand-in helper that delivers `code` on its handoff pipe and settles
     /// with the copy it read back, as the command line does.
-    fn helper(code: &'static [u8]) -> (Pipes, impl FnOnce() -> Result<Output> + Send + 'static) {
+    fn helper(
+        code: &'static [u8],
+    ) -> (
+        Pipes,
+        impl FnOnce(Vec<ChildEnd>) -> Result<Output> + Send + 'static,
+    ) {
         let (handoff_reader, mut handoff_writer) = std::io::pipe().unwrap();
         let (verification_reader, verification_writer) = std::io::pipe().unwrap();
         let pipes = Pipes::open().unwrap();
@@ -202,7 +213,7 @@ mod tests {
             verification: verification_writer,
             ..pipes
         };
-        let run = move || {
+        let run = move |_ends: Vec<ChildEnd>| {
             handoff_writer.write_all(code).unwrap();
             drop(handoff_writer);
             let mut copy = String::new();
@@ -244,7 +255,7 @@ mod tests {
     #[test]
     fn a_helper_that_ends_without_a_code_settles_at_once() {
         let pipes = Pipes::open().unwrap();
-        let settled = start(pipes, || Ok(output(b"done"))).unwrap();
+        let settled = start(pipes, |_ends| Ok(output(b"done"))).unwrap();
         let Started::Settled(Ok(output)) = settled else {
             panic!("the act did not settle");
         };

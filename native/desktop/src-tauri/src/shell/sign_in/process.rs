@@ -8,7 +8,10 @@ use cadrumo_application::{
     process::status::{ProcessPhase, ProcessRole},
     shutdown::is_host_closing,
 };
-use cadrumo_platform::process_exit::ProcessExitWatch;
+use cadrumo_platform::{
+    inherited_pipe::{ChildEnd, Inheritance},
+    process_exit::ProcessExitWatch,
+};
 use std::{
     io::{Read, Write},
     process::{Child, Command, ExitStatus, Stdio},
@@ -259,6 +262,29 @@ impl Children {
         self.execute(identity, command, secret, HelperKind::Mutation, deadline)
     }
 
+    /// Run a mutation whose process alone inherits `ends`, under the caller's
+    /// deadline. The ends are passed to it inside the creation lock that every
+    /// creation of this process takes, and this process's copies close once
+    /// the process is created.
+    pub fn run_within_inheriting(
+        &self,
+        identity: HelperIdentity,
+        mut command: Command,
+        secret: Option<Zeroizing<Vec<u8>>>,
+        deadline: Duration,
+        ends: Vec<ChildEnd>,
+    ) -> Result<Output> {
+        let inheritance = Inheritance::new(&mut command, ends);
+        self.execute_inheriting(
+            identity,
+            command,
+            secret,
+            HelperKind::Mutation,
+            deadline,
+            Some(inheritance),
+        )
+    }
+
     /// Read-only commands wait only for another read, independently of mutations.
     pub fn read(&self, identity: HelperIdentity, command: Command) -> Result<Output> {
         self.execute(identity, command, None, HelperKind::Read, TIMEOUT)
@@ -341,10 +367,28 @@ impl Children {
         kind: HelperKind,
         timeout: Duration,
     ) -> Result<Output> {
+        self.execute_inheriting(identity, command, secret, kind, timeout, None)
+    }
+
+    fn execute_inheriting(
+        &self,
+        identity: HelperIdentity,
+        command: Command,
+        secret: Option<Zeroizing<Vec<u8>>>,
+        kind: HelperKind,
+        timeout: Duration,
+        inheritance: Option<Inheritance>,
+    ) -> Result<Output> {
         let deadline = self.clock.now() + timeout;
         let mut measurement = Measurement::new(kind);
-        let outcome =
-            self.execute_measured(identity, command, secret, kind, deadline, &mut measurement);
+        let outcome = self.execute_measured(
+            identity,
+            (command, inheritance),
+            secret,
+            kind,
+            deadline,
+            &mut measurement,
+        );
         {
             let mut fact = match &outcome {
                 Ok(output) => {
@@ -387,7 +431,8 @@ impl Children {
     fn execute_measured(
         &self,
         identity: HelperIdentity,
-        mut command: Command,
+        // The command, and the ends only its process inherits.
+        (mut command, inheritance): (Command, Option<Inheritance>),
         secret: Option<Zeroizing<Vec<u8>>>,
         kind: HelperKind,
         deadline: Instant,
@@ -445,11 +490,20 @@ impl Children {
             measurement.timing.outcome = HelperOutcome::SpawnFailed;
             let spawn_started = Instant::now();
             // The window's process scope holds the child and what it starts.
+            // Inherited ends are passed only inside the creation lock.
+            let create = |command: &mut Command| {
+                cadrumo_application::process::creation::run(|| match inheritance {
+                    Some(inheritance) => inheritance
+                        .create(|| command.spawn())
+                        .and_then(|spawned| spawned),
+                    None => command.spawn(),
+                })
+            };
             #[cfg(unix)]
             let spawned = cadrumo_application::process::group::place(&mut command)
-                .and_then(|()| cadrumo_application::process::creation::run(|| command.spawn()));
+                .and_then(|()| create(&mut command));
             #[cfg(windows)]
-            let spawned = cadrumo_application::process::creation::run(|| command.spawn());
+            let spawned = create(&mut command);
             measurement.timing.spawn_ms = Some(milliseconds(spawn_started.elapsed()));
             let mut child = match spawned {
                 Ok(child) => child,

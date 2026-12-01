@@ -8,6 +8,8 @@
 //! a second inherited pipe, or closes it to decline. Nothing here keeps a
 //! secret, reads a value out of a form, or words an outcome.
 mod exchange;
+#[cfg(test)]
+mod inheritance_tests;
 mod request;
 #[cfg(test)]
 mod window_schema;
@@ -137,8 +139,8 @@ impl Installation {
         let pipes = exchange::Pipes::open()?;
         let command = self.handover_command(act, &pipes)?;
         let children = self.children.clone();
-        match exchange::start(pipes, move || {
-            children.run_within(ACT, command, Some(secret), ACT_DEADLINE)
+        match exchange::start(pipes, move |ends| {
+            children.run_within_inheriting(ACT, command, Some(secret), ACT_DEADLINE, ends)
         })? {
             exchange::Started::Delivered { code, handover } => {
                 *pending = Some(handover);
