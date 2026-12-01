@@ -29,21 +29,23 @@ from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.ledger_filing_snapshot import LedgerFilingEvidence
 from ...domain.modelos.work_unit import WorkUnit
 from .calculation_report import (
+    CalculationReportValueState,
+    ModeloCalculationReportRow,
     ModeloCalculationReportSourceLine,
     ModeloCalculationReportSources,
+    calculation_report_rows,
+    casilla_value_words,
     local_calculation_report_notice,
 )
+from .calculation_report_form import report_form_reading
 from .calculation_report_sources import calculation_report_sources
 from .calculation_summary_presentation import REVISION_STATE_LOCALE_KEYS
-from .value_presentation import date_words, format_casilla_value
-from .work_form_localization import localized_casilla_label
+from .value_presentation import date_words
 from .work_form_wording import modelo_title, period_words
 from .work_review import build_modelo_work_review_casillas
 
 if TYPE_CHECKING:
-    from ...core.casilla_id import CasillaId
     from ...domain.calculations.registry.schema import RegistrySnapshot
-    from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
     from .work_review import ModeloWorkReviewCasilla
 
 _LINE_END: Final[str] = "\r\n"
@@ -136,11 +138,17 @@ def export_archive_summary(
         lines.append(tr("application.modelo.export_archive_summary.notes", notes=notes, locale=locale))
     lines.extend(("", local_calculation_report_notice(language), ""))
     casillas = build_modelo_work_review_casillas(snapshot=snapshot, revision=revision, operation=operation)
-    definitions = {casilla.id: casilla for casilla in snapshot.revision.casillas}
-    lines.extend(_casilla_lines(casillas, definitions=definitions, work_unit=work_unit, language=language))
+    form = report_form_reading(
+        snapshot,
+        operation.form_layout(modelo, snapshot.revision.id),
+        language=language,
+        ejercicio=work_unit.period.filing_year,
+    )
+    rows = calculation_report_rows(casillas, form=form, language=language)
+    lines.extend(_casilla_lines(rows, language=language))
     lines.append("")
     sources = calculation_report_sources(revision, invoices=invoices, language=language)
-    lines.extend(_movement_lines(sources, revision.ledger_filing_evidence, casillas, language=language))
+    lines.extend(_movement_lines(sources, revision.ledger_filing_evidence, casillas, rows, language=language))
     lines.extend(_invoice_lines(sources, language=language))
     lines.extend(
         (
@@ -155,32 +163,19 @@ def export_archive_summary(
     )
 
 
-def _casilla_lines(
-    casillas: tuple[ModeloWorkReviewCasilla, ...],
-    *,
-    definitions: Mapping[CasillaId, CasillaDefinition],
-    work_unit: WorkUnit,
-    language: OutputLanguage,
-) -> list[str]:
+def _casilla_lines(rows: tuple[ModeloCalculationReportRow, ...], *, language: OutputLanguage) -> list[str]:
+    """Every printed box the calculation set, in the form's order, named and worded as the report does."""
     locale = language.value
     lines = [tr("application.modelo.export_archive_summary.casillas_heading", locale=locale)]
-    for casilla in casillas:
-        value = casilla.value
-        if value is None:
+    for row in rows:
+        if row.printed_number is None or row.value_state is not CalculationReportValueState.VALUE:
             continue
-        definition = definitions.get(casilla.casilla_id)
-        localized = (
-            None
-            if definition is None
-            else localized_casilla_label(definition, language, ejercicio=work_unit.period.filing_year)
-        )
-        label = casilla.label if localized is None else localized.text
         lines.append(
             tr(
                 "application.modelo.export_archive_summary.casilla_line",
-                number=casilla.number,
-                label=label,
-                value=format_casilla_value(value, data_type=casilla.data_type, language=language),
+                number=row.printed_number,
+                label=row.label,
+                value=row.value_text,
                 locale=locale,
             )
         )
@@ -197,6 +192,7 @@ def _movement_lines(
     sources: ModeloCalculationReportSources,
     evidence: LedgerFilingEvidence | None,
     casillas: tuple[ModeloWorkReviewCasilla, ...],
+    rows: tuple[ModeloCalculationReportRow, ...],
     *,
     language: OutputLanguage,
 ) -> list[str]:
@@ -208,31 +204,25 @@ def _movement_lines(
     lines.extend(_source_line(line) for line in sources.movements)
     manual = () if evidence is None else evidence.manual_entries
     if manual:
-        numbers = {casilla.casilla_id: casilla for casilla in casillas}
+        by_id = {casilla.casilla_id: casilla for casilla in casillas}
+        shown = {row.casilla_id: row for row in rows}
         lines.extend(("", tr("application.modelo.export_archive_summary.manual_heading", locale=locale)))
         for entry in manual:
-            casilla = numbers.get(entry.casilla_id)
-            number = entry.casilla_id if casilla is None else casilla.number
-            value = entry.value if casilla is None else _manual_value(entry.value, casilla.data_type, language)
-            if entry.note:
-                lines.append(
-                    tr(
-                        "application.modelo.export_archive_summary.manual_line_note",
-                        number=number,
-                        value=value,
-                        note=entry.note,
-                        locale=locale,
-                    )
+            casilla = by_id.get(entry.casilla_id)
+            row = shown.get(entry.casilla_id)
+            value = entry.value if casilla is None else _manual_value(entry.value, casilla, language)
+            # A working figure the form does not print goes by its concept, never by a registry key.
+            key = "manual_line" if row is not None and row.printed_number is not None else "manual_line_unnumbered"
+            lines.append(
+                tr(
+                    "application.modelo.export_archive_summary." + (key + "_note" if entry.note else key),
+                    number=row.printed_number if row is not None else "",
+                    label=row.label if row is not None else "",
+                    value=value,
+                    note=entry.note or "",
+                    locale=locale,
                 )
-            else:
-                lines.append(
-                    tr(
-                        "application.modelo.export_archive_summary.manual_line",
-                        number=number,
-                        value=value,
-                        locale=locale,
-                    )
-                )
+            )
     return lines
 
 
@@ -254,14 +244,14 @@ def _invoice_lines(sources: ModeloCalculationReportSources, *, language: OutputL
     return lines
 
 
-def _manual_value(value: str, data_type: str, language: OutputLanguage) -> str:
+def _manual_value(value: str, casilla: ModeloWorkReviewCasilla, language: OutputLanguage) -> str:
     try:
         number = Decimal(value)
     except InvalidOperation:
         return value
     if not number.is_finite():
         return value
-    return format_casilla_value(number, data_type=data_type, language=language)
+    return casilla_value_words(number, casilla, language=language)
 
 
 __all__ = ["ExportArchiveSummary", "ExportArchiveTaxpayer", "export_archive_summary"]

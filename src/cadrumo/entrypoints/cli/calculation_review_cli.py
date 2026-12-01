@@ -78,7 +78,6 @@ def export_calculation_review_cli(
             f"title\t{result.title}",
             f"output_path\t{result.output_path}",
             f"calculation_state\t{result.calculation_state.value}",
-            f"review_status\t{result.review_status.value}",
             f"byte_size\t{result.byte_size}",
         ),
     )

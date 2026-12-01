@@ -2713,16 +2713,8 @@ application:
       resolutions_heading: Discrepancias entre fuentes aceptadas
       section_off_form: Otras cifras del cálculo
       section_unnamed: Casillas
-      signature_meaning: La firma de integridad de Cadrumo adjunta a este PDF acredita
-        que la clave de este perfil declaró que, en el instante de exportación según
-        el reloj de esta instalación, el cálculo guardado, el informe de comprobación,
-        las definiciones del modelo y la versión de las reglas produjeron exactamente
-        este informe, este CSV y estas páginas. No acredita la aceptación ni la presentación
-        ante la AEAT, la corrección jurídica, la veracidad de los datos, la identidad
-        ni el consentimiento del contribuyente, una hora de confianza ni que la clave
-        pertenezca a una persona concreta. La comprobación del informe de Cadrumo
-        verifica este archivo; quien lo reciba puede pedirte tu clave pública por
-        otro canal para comprobar que la firma es tuya.
+      signature_meaning: Cadrumo firmó este PDF con la clave de tu perfil, así que
+        cualquier cambio posterior se detecta al comprobarlo.
       sources_heading: En qué se basa el cálculo
       sources_invoices: 'Facturas en las que se basa:'
       sources_invoices_missing: 'Facturas que el cálculo leyó y que ya no están en
@@ -3752,7 +3744,7 @@ application:
       casillas_none: Este cálculo no registró ningún valor.
       evidence_heading: Movimientos en que se basa, por fecha
       evidence_none: Esta declaración no se basa en movimientos de tus registros.
-      file_name: 00 Resumen.txt
+      file_name: Resumen.txt
       files_filing: '«{file}»: el fichero de la declaración en el diseño oficial de
         la AEAT. Cadrumo no lo presenta; presentarlo es decisión tuya.'
       files_heading: Contenido
@@ -3762,6 +3754,8 @@ application:
       manual_heading: Datos introducidos a mano
       manual_line: 'Casilla {number}: {value}'
       manual_line_note: 'Casilla {number}: {value} · {note}'
+      manual_line_unnumbered: '{label}: {value}'
+      manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notas: {notes}'
       period: 'Periodo: {period}'
       prepared: Preparado el {date} a las {time}
@@ -5033,51 +5027,49 @@ application:
           aeat_confirmation_pendiente: 'Pendiente: sin aceptación observada de la
             AEAT'
           amount: Importe
-          attribution_notice: Solo la atribución capturada conecta las fuentes con
-            los resultados guardados. La proximidad entre filas no acredita una contribución.
-          availability: Selección y disponibilidad de evidencia
+          attribution_notice: Cada fila indica de dónde procede una cifra del cálculo.
+          availability: Disponibilidad del archivo
           baseline_notice: Datos locales guardados. Esta copia sirve para revisar;
             no certifica una presentación ni una verificación.
           booked_date: Fecha contable
-          business_pct: Proporción empresarial registrada
+          business_pct: Proporción empresarial
           calculation_note: Nota del cálculo
           casilla: Casilla
           category: Categoría
           classification: Clasificación empresarial
           concept: Concepto
-          contribution_count: Número de contribuciones capturadas
           counterparty: Contraparte
           counterparty_country: País de la contraparte
           currency: Moneda
           current_calculation: Cálculo actual al exportar
           current_filing: Presentación local actual al exportar
           deduction_fact_kind: Tipo de dato de deducción
-          description: Descripción capturada
-          direction: Sentido del movimiento registrado
+          description: Descripción
+          direction: Entrada o salida
           document: Documento
           documents: Documentos adjuntos
           eur_value: Importe en euros
-          evidence: Índice de evidencias
-          evidence_count: Número de evidencias inventariadas
-          evidence_excluded: Excluida de la selección de archivos
-          evidence_included: Seleccionada para el paquete separado de archivos
-          evidence_missing: Archivo histórico ausente
-          evidence_scope: Alcance de las evidencias
-          evidence_unavailable: Archivo histórico no disponible
+          evidence: Documentos
+          evidence_count: Número de documentos
+          evidence_excluded: Archivo no incluido en esta exportación
+          evidence_included: Archivo disponible
+          evidence_missing: Archivo ausente
+          evidence_scope: Documentos
+          evidence_unavailable: Archivo no disponible
           exported_at: Fecha de exportación
-          external_notes_notice: Escribe aquí tus hallazgos y escenarios. Cadrumo
-            nunca importa tus cambios. Los datos locales guardados se mantienen aparte.
+          external_notes_notice: Escribe aquí tus observaciones y escenarios. Cadrumo
+            no lee lo que escribas aquí.
           field: Campo
           filing_status: Estado del registro de presentación guardado
           filing_status_supersedido: 'Sustituido: histórico'
           filing_status_vigente: Vigente
-          finding: Hallazgo
+          finding: Observación
           finding_amount_attribution_unavailable: Algunos resultados no indican de
             qué movimientos proceden; son resultados guardados, no totales deducidos
             de filas cercanas.
           finding_captured_ledger_unavailable: Este cálculo no conservó los movimientos
             del libro que lo alimentaron; no se han sustituido por los actuales.
-          finding_count: Número de hallazgos
+          finding_count: Número de observaciones
           finding_original_authority_generation_unavailable: Este cálculo guardado
             no conserva la versión exacta de las normas con la que se hizo; se muestra
             tal como se guardó.
@@ -5087,19 +5079,18 @@ application:
           finding_saved_form_layout_unavailable: El cálculo guardado no conserva el
             diseño original del formulario; esta revisión muestra tablas, no el formulario
             actual.
-          fx_rate: Tipo de cambio registrado
-          index_only_notice: Este índice no contiene archivos originales. Los archivos
-            seleccionados requieren un paquete separado. Los archivos históricos ausentes
-            siguen ausentes.
-          irpf_category: Categoría de IRPF registrada
+          fx_rate: Tipo de cambio
+          index_only_notice: Esta hoja enumera los documentos de los movimientos;
+            los archivos no van dentro del libro.
+          irpf_category: Categoría de IRPF
           iva_amount: Cuota de IVA
-          iva_category: Categoría de IVA registrada
-          iva_rate: Tipo de IVA registrado
-          ledger: Libro capturado
-          ledger_row_count: Número de filas del libro capturadas
-          ledger_scope_notice: Instantánea explícita del libro. No implica que las
-            filas contribuyan a un cálculo.
-          lifecycle_state: Estado del ciclo de vida registrado
+          iva_category: Categoría de IVA
+          iva_rate: Tipo de IVA
+          ledger: Movimientos
+          ledger_row_count: Número de movimientos
+          ledger_scope_notice: Movimientos de tu libro tal como se exportaron; no
+            indica que formen parte de un cálculo.
+          lifecycle_state: Estado
           linked_invoice: Factura vinculada
           linked_invoice_unnamed: Factura vinculada sin número en tu catálogo
           media_type: Tipo de archivo
@@ -5109,11 +5100,11 @@ application:
           movements_notice: Movimientos del libro guardados con el cálculo. Los importes
             son magnitudes; el sentido se indica aparte.
           'no': 'No'
-          no_captured_rows: Esta instantánea no contiene filas para esta sección.
-          not_captured: No capturado
-          not_captured_notice: No capturado significa que la instantánea seleccionada
-            no tiene un valor para ese dato. No significa cero ni no aplicable.
-          not_ledger_source: La fuente no es una fila del libro
+          no_captured_rows: Este cálculo no guardó filas para esta parte.
+          not_captured: No consta
+          not_captured_notice: Una celda vacía indica que este cálculo no guardó ese
+            dato; no significa cero ni que no se aplique.
+          not_ledger_source: No procede de un movimiento
           overview: Resumen de la revisión
           overview_hint: La pestaña Guía resume esta revisión.
           period: Año y período
@@ -5131,12 +5122,11 @@ application:
           size_kb: Tamaño (KB)
           source_kind_adjustment: Ajuste
           source_kind_invoice: Factura
-          source_kind_ledger_row: Fila del libro
+          source_kind_ledger_row: Movimiento
           source_kind_manual_input: Entrada manual
-          source_kind_unavailable: Fuente histórica no disponible
-          sources: Atribución de fuentes
+          sources: Procedencia de las cifras
           taxable_base: Base imponible
-          unattributed: Sin atribución de cálculo capturada
+          unattributed: Sin casilla asociada
           value_date: Fecha valor
           'yes': Sí
       translator:

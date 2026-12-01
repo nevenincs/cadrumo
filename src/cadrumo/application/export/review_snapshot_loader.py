@@ -41,7 +41,6 @@ from .review_snapshot import (
     ReviewSnapshot,
     ReviewSnapshotContent,
     ReviewSourceKind,
-    ReviewStatus,
     ReviewTextValue,
     seal_review_snapshot,
 )
@@ -95,7 +94,6 @@ def build_calculation_review_snapshot(
         ReviewSnapshotContent(
             schema_version=2,
             selection=selection,
-            status=ReviewStatus.INCOMPLETE,
             saved_form=saved_form,
             calculation_lifecycle=_calculation_lifecycle(revision, work_unit, filing_record),
             amounts=tuple(amounts),

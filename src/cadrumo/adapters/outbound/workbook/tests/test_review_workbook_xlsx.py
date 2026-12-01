@@ -85,10 +85,10 @@ def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest() -> No
     detalle = workbook["Detalle"]
     headers = [cell.value for cell in detalle[4]]
     values = dict(zip(headers, (cell.value for cell in detalle[5]), strict=True))
-    assert headers[:4] == ["Fecha contable", "Fecha valor", "Descripción capturada", "Contraparte"]
-    assert values["Sentido del movimiento registrado"] == "Salida"
+    assert headers[:4] == ["Fecha contable", "Fecha valor", "Descripción", "Contraparte"]
+    assert values["Entrada o salida"] == "Salida"
     assert values["Clasificación empresarial"] == "Empresarial"
-    assert values["Estado del ciclo de vida registrado"] == "Activo"
+    assert values["Estado"] == "Activo"
     assert values["Factura vinculada"] == "F-12 · Papelería Sol · 2026-01-10"
     assert values["Resultados guardados"] == "Casilla 29"
     calculos = workbook["Cálculos"]

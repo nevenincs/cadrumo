@@ -18,11 +18,12 @@ from typing import Final
 import pytest
 from reportlab.pdfbase import pdfmetrics
 
-from .....application.modelo.calculation_report import ModeloCalculationReportRow
+from .....application.modelo.calculation_report import ModeloCalculationReportRow, report_catalogue_text
 from .....application.modelo.calculation_report_verification import (
     CalculationSummaryVerificationOutcome,
     verify_calculation_summary,
 )
+from .....application.modelo.calculation_summary_presentation import SIGNATURE_MEANING_LOCALE_KEY
 from .....core.external_constants import OutputLanguage
 from ..summary_fonts import SummaryFace, register_summary_fonts
 from ..summary_layout import INK, DrawText, SummaryPage, draw_summary_pages, wrap_text
@@ -174,3 +175,13 @@ def test_a_working_figure_without_a_printed_number_is_laid_out_tagged_and_verifi
     assert "autoconsumo.promotor" not in page_text
     assert _compact(working.label) in _compact(page_text)
     assert verification.outcome is CalculationSummaryVerificationOutcome.VERIFIED
+
+
+@pytest.mark.parametrize("language", tuple(OutputLanguage))
+def test_the_signature_is_explained_in_one_plain_sentence(language: OutputLanguage) -> None:
+    """The page says what the signature is for in one sentence, with no recipient or key instructions."""
+    meaning = report_catalogue_text(SIGNATURE_MEANING_LOCALE_KEY, language)
+    payload = render_summary(synthetic_report(language), keypair=_KEY).payload
+
+    assert meaning.endswith(".") and meaning.count(".") == 1 and "\n" not in meaning
+    assert _compact(meaning) in _compact(read_calculation_summary_pdf(payload).page_text)

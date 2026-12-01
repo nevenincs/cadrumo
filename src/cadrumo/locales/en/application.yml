@@ -2587,15 +2587,8 @@ application:
       resolutions_heading: Accepted source disagreements
       section_off_form: Other figures of the calculation
       section_unnamed: Boxes
-      signature_meaning: The Cadrumo integrity signature embedded in this PDF attests
-        that this profile's key declared that, at the export instant by this installation's
-        clock, the saved calculation, check report, modelo definitions and rule-set
-        version produced exactly this report, this CSV and these pages. It does not
-        attest AEAT acceptance or filing, legal correctness, the truth of the inputs,
-        the taxpayer's identity or consent, a trusted time, or that the key belongs
-        to a named person. Cadrumo's report check verifies this file; whoever receives
-        it can ask you for your public key through another channel to confirm the
-        signature is yours.
+      signature_meaning: Cadrumo signed this PDF with your profile's key, so any later
+        change to it shows when it is checked.
       sources_heading: What the calculation rests on
       sources_invoices: 'Invoices it rests on:'
       sources_invoices_missing: 'Invoices the calculation read that are no longer
@@ -3566,7 +3559,7 @@ application:
       casillas_none: This calculation recorded no values.
       evidence_heading: Movements it is based on, by date
       evidence_none: This return is not based on movements from your records.
-      file_name: 00 Summary.txt
+      file_name: Summary.txt
       files_filing: '«{file}»: the return file in AEAT''s official design. Cadrumo
         does not file it; filing it is your decision.'
       files_heading: Contents
@@ -3576,6 +3569,8 @@ application:
       manual_heading: Values entered by hand
       manual_line: 'Box {number}: {value}'
       manual_line_note: 'Box {number}: {value} · {note}'
+      manual_line_unnumbered: '{label}: {value}'
+      manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notes: {notes}'
       period: 'Period: {period}'
       prepared: Prepared on {date} at {time}
@@ -4788,51 +4783,50 @@ application:
           aeat_confirmation_discrepante: Discrepant with AEAT evidence
           aeat_confirmation_pendiente: 'Pending: no observed AEAT acceptance'
           amount: Amount
-          attribution_notice: Only captured attribution connects sources to saved
-            results. Row proximity does not establish contribution.
-          availability: Evidence selection and availability
+          attribution_notice: Each row shows where a figure of the calculation comes
+            from.
+          availability: File availability
           baseline_notice: Saved local baseline. This copy is for review; it does
             not certify a filing or verification.
           booked_date: Booking date
-          business_pct: Recorded business proportion
+          business_pct: Business proportion
           calculation_note: Calculation note
           casilla: Casilla
           category: Category
           classification: Business classification
           concept: Concept
-          contribution_count: Captured contribution count
           counterparty: Counterparty
           counterparty_country: Counterparty country
           currency: Currency
           current_calculation: Current calculation at export
           current_filing: Current local filing at export
           deduction_fact_kind: Deduction fact kind
-          description: Captured description
-          direction: Recorded flow direction
+          description: Description
+          direction: In or out
           document: Document
           documents: Attached documents
           eur_value: Amount in euros
-          evidence: Evidence index
-          evidence_count: Evidence inventory count
-          evidence_excluded: Excluded from payload selection
-          evidence_included: Selected for separate payload package
-          evidence_missing: Missing historical payload
-          evidence_scope: Evidence scope
-          evidence_unavailable: Historical payload unavailable
+          evidence: Documents
+          evidence_count: Number of documents
+          evidence_excluded: File not included in this export
+          evidence_included: File available
+          evidence_missing: File missing
+          evidence_scope: Documents
+          evidence_unavailable: File unavailable
           exported_at: Exported at
-          external_notes_notice: Edit your findings and scenarios here. Cadrumo never
-            imports your edits. The saved local baseline stays separate.
+          external_notes_notice: Write your notes and scenarios here. Cadrumo does
+            not read what you write here.
           field: Field
           filing_status: Saved filing record status
           filing_status_supersedido: 'Superseded: historical'
           filing_status_vigente: Current
-          finding: Finding
+          finding: Note
           finding_amount_attribution_unavailable: Some results do not say which movements
             they come from; they are saved results, not totals inferred from nearby
             rows.
           finding_captured_ledger_unavailable: This calculation did not keep the ledger
             movements behind it; today's movements were not put in their place.
-          finding_count: Finding count
+          finding_count: Number of notes
           finding_original_authority_generation_unavailable: This saved calculation
             does not keep the exact version of the rules it was made with; it is shown
             as saved.
@@ -4841,32 +4835,32 @@ application:
             currency, unit and rounding are not inferred.
           finding_saved_form_layout_unavailable: The saved calculation does not keep
             its original form layout; this review shows tables, not today's form.
-          fx_rate: Recorded exchange rate
-          index_only_notice: This index contains no original files. Selected payloads
-            require a separate package. Missing historical files remain missing.
-          irpf_category: Recorded IRPF category
+          fx_rate: Exchange rate
+          index_only_notice: This sheet lists the movements' documents; the files
+            are not inside the workbook.
+          irpf_category: IRPF category
           iva_amount: IVA amount
-          iva_category: Recorded IVA category
-          iva_rate: Recorded IVA rate
-          ledger: Captured ledger
-          ledger_row_count: Captured ledger row count
-          ledger_scope_notice: Explicit ledger snapshot. No calculation contribution
-            is implied.
-          lifecycle_state: Recorded lifecycle state
+          iva_category: IVA category
+          iva_rate: IVA rate
+          ledger: Movements
+          ledger_row_count: Number of movements
+          ledger_scope_notice: Your ledger movements as exported; this does not mean
+            they are part of a calculation.
+          lifecycle_state: Status
           linked_invoice: Linked invoice
           linked_invoice_unnamed: Linked invoice with no number in your catalogue
-          media_type: Media type
+          media_type: File type
           missing_data: Missing data
           modelo: Modelo
           movement: Movement
           movements_notice: Ledger movements saved with the calculation. Amounts are
             magnitudes; the direction is shown separately.
           'no': 'No'
-          no_captured_rows: This snapshot contains no rows for this section.
-          not_captured: Not captured
-          not_captured_notice: Not captured means the selected snapshot has no value
-            for that fact. It does not mean zero or not applicable.
-          not_ledger_source: Source is not a ledger row
+          no_captured_rows: This calculation saved no rows for this part.
+          not_captured: Not recorded
+          not_captured_notice: An empty cell means this calculation did not save that
+            fact; it does not mean zero or not applicable.
+          not_ledger_source: Not from a movement
           overview: Review overview
           overview_hint: The Guía tab summarises this review.
           period: Year and period
@@ -4884,12 +4878,11 @@ application:
           size_kb: Size (KB)
           source_kind_adjustment: Adjustment
           source_kind_invoice: Invoice
-          source_kind_ledger_row: Ledger row
+          source_kind_ledger_row: Movement
           source_kind_manual_input: Manual input
-          source_kind_unavailable: Unavailable historical source
-          sources: Source attribution
+          sources: Where the figures come from
           taxable_base: Taxable base
-          unattributed: No captured calculation attribution
+          unattributed: Not linked to a box
           value_date: Value date
           'yes': 'Yes'
       translator:

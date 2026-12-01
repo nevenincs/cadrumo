@@ -153,8 +153,7 @@ class _ReviewLayout:
         if row > _MAX_ROWS or len(self.cells) + len(values) > _MAX_CELLS:
             raise ValueError("review exceeds workbook output limits; select a smaller snapshot")
         for column, value in enumerate(values, 1):
-            if value is None and tab is not TabName.ENTRADAS:
-                value = self.label("not_captured")
+            # A value the calculation did not keep is a blank cell, as in every export.
             if isinstance(value, str) and len(value) > _MAX_CELL_TEXT:
                 raise ValueError("review text exceeds workbook cell limit")
             if isinstance(value, Decimal) and not value.is_finite():
@@ -447,7 +446,6 @@ def _render_overview(
         for key, count in (
             ("result_count", len(snapshot.amounts) + len(snapshot.text_values)),
             ("ledger_row_count", len(snapshot.ledger_rows)),
-            ("contribution_count", len(snapshot.contributions)),
             ("evidence_count", len(snapshot.evidence)),
             ("finding_count", len(snapshot.findings)),
         )
@@ -487,7 +485,11 @@ def _calculation_notes_by_casilla(snapshot: ReviewSnapshot, label: ReviewLabelRe
 
 
 def _source_kinds(snapshot: ReviewSnapshot, layout: _ReviewLayout, contribution_ids: Sequence[str]) -> str:
-    kinds = {item.contribution_id: item.kind for item in snapshot.contributions}
+    kinds = {
+        item.contribution_id: item.kind
+        for item in snapshot.contributions
+        if item.kind is not ReviewSourceKind.UNAVAILABLE
+    }
     words = dict.fromkeys(layout.label("source_kind_" + kinds[key].value) for key in contribution_ids if key in kinds)
     return "\n".join(words)
 
@@ -663,7 +665,9 @@ def _render_support_tables(snapshot: ReviewSnapshot, layout: _ReviewLayout, name
                 else label("not_ledger_source"),
                 Decimal(len(item.evidence_ids)),
             )
+            # A figure whose source the calculation did not keep has nothing to show here.
             for item in snapshot.contributions
+            if item.kind is not ReviewSourceKind.UNAVAILABLE
         ],
     )
     movements = _evidence_movements(snapshot, names)

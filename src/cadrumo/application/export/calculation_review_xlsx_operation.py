@@ -46,7 +46,7 @@ from ..storage.calc_sheets.review_labels import ReviewWorkbookLabels
 from ..storage.calc_sheets.review_workbook import build_review_workbook, review_invoice_name
 from ..storage.calc_sheets.workbook_export import SheetWorkbookMaterializer
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .review_snapshot import CalculationReviewSelection, ReviewSnapshot, ReviewStatus
+from .review_snapshot import CalculationReviewSelection, ReviewSnapshot
 from .terminal_result_validation import terminal_receipt_has_result_only
 
 CALCULATION_REVIEW_XLSX_OPERATION_DEFINITION_ID = "export.calculation-review-xlsx"
@@ -71,7 +71,7 @@ class CalculationReviewXlsxRequest(CredentialFreeOperationRequest):
 
 
 class CalculationReviewXlsxResult(BaseModel):
-    """Published-byte identity, saved lifecycle and review quality without taxpayer values."""
+    """Published-byte identity and the saved calculation's lifecycle, without taxpayer values."""
 
     model_config = STRICT_FROZEN_CONFIG
     profile_id: UUID
@@ -83,7 +83,6 @@ class CalculationReviewXlsxResult(BaseModel):
     snapshot_digest: ContentDigest
     title: str = Field(min_length=1)
     calculation_state: CalculationRevisionState
-    review_status: ReviewStatus
 
 
 class CalculationReviewXlsxExecutionResult(BaseModel):
@@ -177,7 +176,6 @@ class CalculationReviewXlsxExecutor:
                 snapshot_digest=snapshot.snapshot_digest,
                 title=plan.metadata.title,
                 calculation_state=lifecycle.state,
-                review_status=snapshot.status,
             )
             return CalculationReviewXlsxExecutionResult(identity=context.identity, result=result)
 

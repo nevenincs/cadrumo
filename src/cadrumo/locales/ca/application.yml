@@ -2709,16 +2709,8 @@ application:
       resolutions_heading: Discrepàncies entre fonts acceptades
       section_off_form: Altres xifres del càlcul
       section_unnamed: Caselles
-      signature_meaning: La signatura d'integritat de Cadrumo adjunta a aquest PDF
-        acredita que la clau d'aquest perfil va declarar que, en l'instant d'exportació
-        segons el rellotge d'aquesta instal·lació, el càlcul desat, l'informe de comprovació,
-        les definicions del model i la versió de les regles van produir exactament
-        aquest informe, aquest CSV i aquestes pàgines. No acredita l'acceptació ni
-        la presentació davant l'AEAT, la correcció jurídica, la veracitat de les dades,
-        la identitat ni el consentiment del contribuent, una hora de confiança ni
-        que la clau pertanyi a una persona concreta. La comprovació de l'informe de
-        Cadrumo verifica aquest fitxer; qui el rebi et pot demanar la teva clau pública
-        per un altre canal per comprovar que la signatura és teva.
+      signature_meaning: Cadrumo ha signat aquest PDF amb la clau del teu perfil,
+        de manera que qualsevol canvi posterior es detecta en comprovar-lo.
       sources_heading: En què es basa el càlcul
       sources_invoices: 'Factures en què es basa:'
       sources_invoices_missing: 'Factures que el càlcul va llegir i que ja no són
@@ -3746,7 +3738,7 @@ application:
       casillas_none: Aquest càlcul no va registrar cap valor.
       evidence_heading: Moviments en què es basa, per data
       evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
-      file_name: 00 Resum.txt
+      file_name: Resum.txt
       files_filing: '«{file}»: el fitxer de la declaració en el disseny oficial de
         l''AEAT. Cadrumo no el presenta; presentar-lo és decisió teva.'
       files_heading: Contingut
@@ -3756,6 +3748,8 @@ application:
       manual_heading: Dades introduïdes a mà
       manual_line: 'Casella {number}: {value}'
       manual_line_note: 'Casella {number}: {value} · {note}'
+      manual_line_unnumbered: '{label}: {value}'
+      manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notes: {notes}'
       period: 'Període: {period}'
       prepared: Preparat el {date} a les {time}
@@ -5022,52 +5016,49 @@ application:
           aeat_confirmation_discrepante: Discrepància amb l’evidència de l’AEAT
           aeat_confirmation_pendiente: 'Pendent: sense acceptació observada de l’AEAT'
           amount: Import
-          attribution_notice: Només l'atribució capturada connecta les fonts amb els
-            resultats desats. La proximitat entre files no acredita una contribució.
-          availability: Selecció i disponibilitat d'evidència
+          attribution_notice: Cada fila indica d'on prové una xifra del càlcul.
+          availability: Disponibilitat del fitxer
           baseline_notice: Dades locals desades. Aquesta còpia serveix per revisar;
             no certifica una presentació ni una verificació.
           booked_date: Data comptable
-          business_pct: Proporció empresarial registrada
+          business_pct: Proporció empresarial
           calculation_note: Nota del càlcul
           casilla: Casella
           category: Categoria
           classification: Classificació empresarial
           concept: Concepte
-          contribution_count: Nombre de contribucions capturades
           counterparty: Contrapart
           counterparty_country: País de la contrapart
           currency: Moneda
           current_calculation: Càlcul actual en exportar
           current_filing: Presentació local actual en exportar
           deduction_fact_kind: Tipus de dada de deducció
-          description: Descripció capturada
-          direction: Sentit del moviment registrat
+          description: Descripció
+          direction: Entrada o sortida
           document: Document
           documents: Documents adjunts
           eur_value: Import en euros
-          evidence: Índex d'evidències
-          evidence_count: Nombre d'evidències inventariades
-          evidence_excluded: Exclosa de la selecció de fitxers
-          evidence_included: Seleccionada per al paquet separat de fitxers
-          evidence_missing: Fitxer històric absent
-          evidence_scope: Abast de les evidències
-          evidence_unavailable: Fitxer històric no disponible
+          evidence: Documents
+          evidence_count: Nombre de documents
+          evidence_excluded: Fitxer no inclòs en aquesta exportació
+          evidence_included: Fitxer disponible
+          evidence_missing: Fitxer absent
+          evidence_scope: Documents
+          evidence_unavailable: Fitxer no disponible
           exported_at: Data d'exportació
-          external_notes_notice: Escriu aquí les teves troballes i escenaris. Cadrumo
-            no importa mai els teus canvis. Les dades locals desades es mantenen a
-            part.
+          external_notes_notice: Escriu aquí les teves observacions i escenaris. Cadrumo
+            no llegeix el que hi escriguis.
           field: Camp
           filing_status: Estat del registre de presentació desat
           filing_status_supersedido: 'Substituït: històric'
           filing_status_vigente: Vigent
-          finding: Troballa
+          finding: Observació
           finding_amount_attribution_unavailable: Alguns resultats no indiquen de
             quins moviments procedeixen; són resultats desats, no totals deduïts de
             files properes.
           finding_captured_ledger_unavailable: Aquest càlcul no va conservar els moviments
             del llibre que el van alimentar; no s'han substituït pels actuals.
-          finding_count: Nombre de troballes
+          finding_count: Nombre d'observacions
           finding_original_authority_generation_unavailable: Aquest càlcul desat no
             conserva la versió exacta de les normes amb què es va fer; es mostra tal
             com es va desar.
@@ -5077,19 +5068,18 @@ application:
           finding_saved_form_layout_unavailable: El càlcul desat no conserva el disseny
             original del formulari; aquesta revisió mostra taules, no el formulari
             actual.
-          fx_rate: Tipus de canvi registrat
-          index_only_notice: Aquest índex no conté fitxers originals. Els fitxers
-            seleccionats requereixen un paquet separat. Els fitxers històrics absents
-            continuen absents.
-          irpf_category: Categoria d'IRPF registrada
+          fx_rate: Tipus de canvi
+          index_only_notice: Aquest full enumera els documents dels moviments; els
+            fitxers no van dins del llibre.
+          irpf_category: Categoria d'IRPF
           iva_amount: Quota d'IVA
-          iva_category: Categoria d'IVA registrada
-          iva_rate: Tipus d'IVA registrat
-          ledger: Llibre capturat
-          ledger_row_count: Nombre de files del llibre capturades
-          ledger_scope_notice: Instantània explícita del llibre. No implica que les
-            files contribueixin a un càlcul.
-          lifecycle_state: Estat del cicle de vida registrat
+          iva_category: Categoria d'IVA
+          iva_rate: Tipus d'IVA
+          ledger: Moviments
+          ledger_row_count: Nombre de moviments
+          ledger_scope_notice: Moviments del teu llibre tal com es van exportar; no
+            indica que formin part d'un càlcul.
+          lifecycle_state: Estat
           linked_invoice: Factura vinculada
           linked_invoice_unnamed: Factura vinculada sense número al teu catàleg
           media_type: Tipus de fitxer
@@ -5099,11 +5089,11 @@ application:
           movements_notice: Moviments del llibre desats amb el càlcul. Els imports
             són magnituds; el sentit s'indica a part.
           'no': 'No'
-          no_captured_rows: Aquesta instantània no conté files per a aquesta secció.
-          not_captured: No capturat
-          not_captured_notice: No capturat vol dir que la instantània seleccionada
-            no té un valor per a aquesta dada. No vol dir zero ni no aplicable.
-          not_ledger_source: La font no és una fila del llibre
+          no_captured_rows: Aquest càlcul no va desar files per a aquesta part.
+          not_captured: No consta
+          not_captured_notice: Una cel·la buida indica que aquest càlcul no va desar
+            aquella dada; no vol dir zero ni que no s'apliqui.
+          not_ledger_source: No prové d'un moviment
           overview: Resum de la revisió
           overview_hint: La pestanya Guía resumeix aquesta revisió.
           period: Any i període
@@ -5121,12 +5111,11 @@ application:
           size_kb: Mida (KB)
           source_kind_adjustment: Ajust
           source_kind_invoice: Factura
-          source_kind_ledger_row: Fila del llibre
+          source_kind_ledger_row: Moviment
           source_kind_manual_input: Entrada manual
-          source_kind_unavailable: Font històrica no disponible
-          sources: Atribució de fonts
+          sources: Procedència de les xifres
           taxable_base: Base imposable
-          unattributed: Sense atribució de càlcul capturada
+          unattributed: Sense casella associada
           value_date: Data valor
           'yes': Sí
       translator:

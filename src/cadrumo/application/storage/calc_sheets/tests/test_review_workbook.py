@@ -58,7 +58,7 @@ def test_ledger_review_never_invents_a_calculation() -> None:
 
 def test_empty_ledger_has_headers_and_editable_review_rows() -> None:
     snapshot = review_snapshot(ledger_only=True)
-    content = ReviewSnapshotContent(selection=snapshot.selection, status=snapshot.status)
+    content = ReviewSnapshotContent(selection=snapshot.selection)
     plan = build_review_workbook(
         seal_review_snapshot(content),
         publication_id=UUID(int=2),
@@ -101,7 +101,7 @@ def test_large_ledger_is_bounded_and_contains_last_captured_row() -> None:
     rows = tuple(
         type(original)(**{**original.model_dump(), "transaction_id": f"{index:064x}"}) for index in range(1_000)
     )
-    content = ReviewSnapshotContent(selection=snapshot.selection, status=snapshot.status, ledger_rows=rows)
+    content = ReviewSnapshotContent(selection=snapshot.selection, ledger_rows=rows)
     plan = build_review_workbook(
         seal_review_snapshot(content),
         publication_id=UUID(int=2),

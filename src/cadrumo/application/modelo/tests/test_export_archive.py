@@ -169,7 +169,7 @@ def test_the_archive_holds_only_the_summary_and_the_filing_file(
         filing = archive.read(filing_name)
         summary = archive.read(summary_name).decode("utf-8")
 
-    assert summary_name == "00 Resumen.txt"
+    assert summary_name == "Resumen.txt"
     assert filing_name.startswith("Modelo 303 - ")
     assert filing_name.endswith(f" - fichero para la AEAT.{_expected_extension()}")
     assert str(_YEAR) in filing_name
@@ -203,7 +203,7 @@ def test_the_filing_file_is_named_in_the_operator_language(
     with zipfile.ZipFile(output_path) as archive:
         summary_name, filing_name = archive.namelist()
 
-    assert summary_name == "00 Summary.txt"
+    assert summary_name == "Summary.txt"
     assert filing_name.endswith(f" - file for the AEAT.{_expected_extension()}")
 
 

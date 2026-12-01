@@ -13,7 +13,6 @@ def validate_review_snapshot_content(content: ReviewSnapshotContent) -> None:
     _validate_schema(content)
     _validate_saved_form(content)
     _validate_identities_and_references(content)
-    _validate_completeness(content)
 
 
 def _validate_schema(content: ReviewSnapshotContent) -> None:
@@ -97,13 +96,3 @@ def _validate_unique_identities(
         or len({item.value_id for item in content.text_values}) != len(content.text_values)
     ):
         raise ValueError("snapshot identities must be unique within each record family")
-
-
-def _validate_completeness(content: ReviewSnapshotContent) -> None:
-    from .review_snapshot import EvidenceDisposition, ReviewSourceKind, ReviewStatus
-
-    incomplete = any(
-        item.disposition in {EvidenceDisposition.MISSING, EvidenceDisposition.UNAVAILABLE} for item in content.evidence
-    ) or any(item.kind is ReviewSourceKind.UNAVAILABLE for item in content.contributions)
-    if incomplete and content.status is ReviewStatus.VERIFIED:
-        raise ValueError("unavailable evidence or provenance cannot be a verified complete review")

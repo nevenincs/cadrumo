@@ -25,7 +25,6 @@ from ..review_snapshot import (
     ReviewSnapshot,
     ReviewSnapshotContent,
     ReviewSourceKind,
-    ReviewStatus,
     seal_review_snapshot,
 )
 
@@ -167,7 +166,6 @@ def acceptance_snapshot(*, ledger_only: bool = False, newer_revision: bool = Fal
     return seal_review_snapshot(
         ReviewSnapshotContent(
             selection=selection,
-            status=ReviewStatus.PROVISIONAL,
             amounts=amounts,
             ledger_rows=rows,
             contributions=contributions,

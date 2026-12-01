@@ -33,7 +33,7 @@ def _build_kwargs(tmp_path: Path, **overrides: object) -> dict[str, object]:
         "period": Period.model_validate({"filing_year": _YEAR, "code": "1T"}),
         "revision_state": "VERIFICADO_COMPLETO",
         "output_path": str(tmp_path / "archive.zip"),
-        "file_names": ["00 Resumen.txt", "Modelo 130 - fichero para la AEAT.boe"],
+        "file_names": ["Resumen.txt", "Modelo 130 - fichero para la AEAT.boe"],
         "built_by": "operator",
         "built_at": _BUILT_AT,
     }
@@ -45,7 +45,7 @@ def test_build_result_accepts_a_real_projection(tmp_path: Path) -> None:
     result = ModeloExportArchiveBuildResult.model_validate(_build_kwargs(tmp_path))
 
     assert result.modelo == "130"
-    assert result.file_names[0] == "00 Resumen.txt"
+    assert result.file_names[0] == "Resumen.txt"
 
 
 @pytest.mark.parametrize(

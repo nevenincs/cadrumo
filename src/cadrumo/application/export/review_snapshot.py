@@ -141,14 +141,6 @@ class ReviewAmount(BaseModel):
     source_refs: tuple[SourceRefId, ...] = ()
 
 
-class ReviewStatus(StrEnum):
-    """Review quality does not confer filing or audit certification."""
-
-    PROVISIONAL = "provisional"
-    VERIFIED = "verified"
-    INCOMPLETE = "incomplete"
-
-
 class ReviewFinding(BaseModel):
     """A retained completeness or provenance limitation."""
 
@@ -204,7 +196,6 @@ class ReviewSnapshotContent(BaseModel):
 
     schema_version: Literal[1, 2] = 1
     selection: ReviewSelection
-    status: ReviewStatus
     calculation_lifecycle: ReviewCalculationLifecycle | None = None
     saved_form: ReviewSavedForm | None = None
     amounts: tuple[ReviewAmount, ...] = ()

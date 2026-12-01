@@ -79,24 +79,24 @@ def test_all_required_review_labels_are_authored_in_packaged_catalogue(locale: O
 @pytest.mark.parametrize(
     ("locale", "overview", "review", "missing"),
     (
-        (OutputLanguage.EN, "Review overview", "Your review notes", "Missing historical payload"),
+        (OutputLanguage.EN, "Review overview", "Your review notes", "File missing"),
         (
             OutputLanguage.ES,
             "Resumen de la revisión",
             "Tus notas de revisión",
-            "Archivo histórico ausente",
+            "Archivo ausente",
         ),
         (
             OutputLanguage.CA,
             "Resum de la revisió",
             "Les teves notes de revisió",
-            "Fitxer històric absent",
+            "Fitxer absent",
         ),
         (
             OutputLanguage.HU,
             "Az áttekintés összefoglalója",
             "Áttekintési jegyzeteid",
-            "Hiányzó korábbi fájl",
+            "A fájl hiányzik",
         ),
     ),
 )
@@ -125,7 +125,8 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
     assert cells["'Entradas'!B5"] is None
     assert cells["'Evidencia'!E5"] == missing
     assert cells["'Detalle'!D5"] == '=IMPORTXML("https://example.invalid", "x")'
-    assert labels("not_captured") == cells["'Detalle'!B5"]
+    # A value the movement does not state is a blank cell, as in every export.
+    assert cells.get("'Detalle'!B5") is None
     assert not plan.formula_cells
     assert not plan.protected_ranges
     if ledger_only:
@@ -176,12 +177,12 @@ def test_spanish_review_says_stored_tokens_by_the_ledger_grid_words() -> None:
         for cell in plan.value_cells
         if cell.address.qualified().startswith("'Detalle'!") and cell.address.row == 5
     }
-    assert values["Sentido del movimiento registrado"] == "Salida"
+    assert values["Entrada o salida"] == "Salida"
     assert values["Clasificación empresarial"] == "Empresarial"
-    assert values["Categoría de IVA registrada"] == "Tipo general"
+    assert values["Categoría de IVA"] == "Tipo general"
     assert values["Tipo de dato de deducción"] == "Operaciones interiores corrientes"
-    assert values["Estado del ciclo de vida registrado"] == "Activo"
-    assert values["Descripción capturada"] == "Material de oficina"
+    assert values["Estado"] == "Activo"
+    assert values["Descripción"] == "Material de oficina"
     assert values["Resultados guardados"] == "Casilla 29"
     guide = [cell.value for cell in plan.value_cells if cell.address.qualified().startswith("'Guía'!")]
     assert labels("finding_other") in guide

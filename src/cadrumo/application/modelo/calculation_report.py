@@ -609,6 +609,11 @@ def _value_text(
         return report_catalogue_text(VALUE_NOT_APPLICABLE_LOCALE_KEY, language)
     if state is CalculationReportValueState.ABSENT or value is None:
         return report_catalogue_text(VALUE_ABSENT_LOCALE_KEY, language)
+    return casilla_value_words(value, row, language=language)
+
+
+def casilla_value_words(value: ModeloScalar, row: ModeloWorkReviewCasilla, *, language: OutputLanguage) -> str:
+    """A box's figure as every export writes it: money as money, and a rate with its unit, such as ``4 %``."""
     maximum = None if row.constraints is None else row.constraints.max_value
     return format_casilla_value(
         value,
@@ -664,6 +669,20 @@ def _report_rows(
             )
         )
     return tuple(row for _order, row in sorted(projected, key=lambda item: item[0]))
+
+
+def calculation_report_rows(
+    review_casillas: tuple[ModeloWorkReviewCasilla, ...],
+    *,
+    form: ReportFormReading,
+    language: OutputLanguage,
+) -> tuple[ModeloCalculationReportRow, ...]:
+    """The report's rows in the printed form's order, without source provenance.
+
+    Every export that lists a return's boxes reads them from here, so each one
+    names, orders and words a box as the calculation report does.
+    """
+    return _report_rows(review_casillas, form=form, provenance={}, language=language)
 
 
 def build_modelo_calculation_report(
@@ -821,6 +840,8 @@ __all__ = [
     "ModeloCalculationReportSources",
     "build_modelo_calculation_report",
     "calculation_report_row_role",
+    "calculation_report_rows",
+    "casilla_value_words",
     "local_calculation_report_notice",
     "report_catalogue_text",
 ]
