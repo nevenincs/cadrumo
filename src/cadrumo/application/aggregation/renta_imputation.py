@@ -20,6 +20,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Final
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome
+from ...core.casilla_id import CasillaId
 from ...core.parsing.utils import parse_bool
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.cash_election_minimum_years import cash_election_minimum_years
@@ -30,12 +31,15 @@ from ...domain.categories.spending_category import SpendingCategory
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 from ...domain.transactions.dates import transaction_operation_date
-from ...domain.transactions.enums import TransactionDirection
+from ...domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
+from ..modelo.printed_boxes import first_printed_box_from
 from ..user_profile.profile_read_recorder import profile_facts_at
+from .renta_income_evidence import settlement_comparison
 from .source_mesh import DIAGNOSTIC_MESSAGE_MAX_LENGTH, CalculationSourceDiagnostic
 from .source_resolution_operations import unresolved_binding_diagnostics
 
@@ -666,6 +670,43 @@ def rows_left_out_summary(
     )
 
 
+def criterion_dependent_invoices(
+    invoices: Iterable[Invoice],
+    rows_of: Callable[[Invoice], Iterable[Transaction]],
+    *,
+    kind: InvoiceKind,
+    bucket_id: str,
+    start: date,
+    end: date,
+) -> tuple[str, ...]:
+    """Describe each invoice of ``kind`` accruing in the window that the rows banked in the window leave unpaid.
+
+    Accrual computes such an invoice in the window and cash computes it, or the unpaid part of it,
+    in another (RIRPF art. 7), so while no criterion is declared the window's figure depends on the
+    election. ``rows_of`` gives the ledger rows linked to an invoice.
+    """
+    found: list[str] = []
+    for invoice in invoices:
+        if invoice.kind is not kind or invoice.bucket_id != bucket_id:
+            continue
+        accrual = invoice_accrual_date(invoice)
+        if accrual is None or not start <= accrual <= end:
+            continue
+        banked = [
+            row
+            for row in rows_of(invoice)
+            if row.lifecycle_state is TransactionLifecycleState.ACTIVE
+            and start <= (row.raw.value_date or row.raw.booked_date) <= end
+        ]
+        comparison = settlement_comparison(invoice, banked)
+        if comparison is None or not comparison.settled:
+            found.append(
+                f"{ImputationUnresolved.CRITERION_UNDECLARED.value}: {kind.value} invoice {invoice.invoice_number} "
+                f"accrues on {accrual} and the window's rows do not pay it in full"
+            )
+    return tuple(found)
+
+
 def imputation_blocking_diagnostics(
     *,
     source_kind: str,
@@ -676,34 +717,83 @@ def imputation_blocking_diagnostics(
     year: int,
     activity_present: bool,
     unresolved_details: Sequence[str],
+    criterion_dependent: Sequence[str] = (),
+    routed_casillas: Mapping[BindingId, CasillaId] | None = None,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Withhold a year's activity boxes while its criterion is unknown or a row cannot be placed.
+    """Withhold a year's activity boxes while its election is shut or a row cannot be placed.
 
-    An unset criterion picks no year, so any activity in the window keeps the
-    boxes from check, export and recording; the calculation still shows them.
-    A year with no activity has nothing to place and raises nothing.
+    A declared criterion that RIRPF art. 7.2 shuts places nothing, so any activity in
+    the window withholds the boxes. A criterion that is not declared withholds only
+    what the two criteria would place differently: the rows reported
+    ``criterion_undeclared`` and the ``criterion_dependent`` invoices. A row both
+    criteria place in the same window is computed there either way, so it raises
+    nothing. Such a note names the profile fact that settles it. A year with no
+    activity has nothing to place and raises nothing.
+
+    ``routed_casillas`` names the box a binding no casilla binds is handed to, so its note names that box.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    undeclared = activity_present and criteria.usable(year) is None
-    if not undeclared and not unresolved_details:
-        return ()
     refusal = criteria.refusal(year)
+    shut = activity_present and refusal is not None
+    hinges = (
+        *criterion_dependent,
+        *(
+            detail
+            for detail in unresolved_details
+            if detail.startswith(ImputationUnresolved.CRITERION_UNDECLARED.value)
+        ),
+    )
+    if not shut and not hinges and not unresolved_details:
+        return ()
     message = (
         f"ejercicio {year} cannot be placed: {refusal}; correct the declared facts or rectify that return"
-        if undeclared and refusal is not None
-        else f"ejercicio {year} has no usable income imputation criterion (irpf.activity_income_imputation_criterion, "
-        "RIRPF art. 7); declare devengo or cobros_y_pagos dated for that year"
-        if undeclared
+        if shut
+        else f"{len(hinges)} item(s) fall in different windows under devengo and under cobros_y_pagos, and no "
+        f"usable income imputation criterion ({_CRITERION_PATH}, RIRPF art. 7) is declared for the year they "
+        "touch; declare devengo or cobros_y_pagos dated for that year: " + "; ".join(hinges[:3])
+        if hinges
         else f"{len(unresolved_details)} row(s) cannot be placed in an ejercicio under RIRPF art. 7: "
         + "; ".join(unresolved_details[:3])
     )
-    return unresolved_binding_diagnostics(
-        revision=revision,
-        source_kind=source_kind,
-        binding_ids=tuple(binding_ids),
-        resolver_id=resolver_id,
-        message=message[:DIAGNOSTIC_MESSAGE_MAX_LENGTH],
+    diagnostics = tuple(
+        _at_routed_casilla(diagnostic, routed_casillas or {})
+        for diagnostic in unresolved_binding_diagnostics(
+            revision=revision,
+            source_kind=source_kind,
+            binding_ids=tuple(binding_ids),
+            resolver_id=resolver_id,
+            message=message[:DIAGNOSTIC_MESSAGE_MAX_LENGTH],
+        )
+    )
+    if shut or not hinges:
+        return diagnostics
+    return tuple(_naming_the_criterion(diagnostic, revision) for diagnostic in diagnostics)
+
+
+def _at_routed_casilla(
+    diagnostic: CalculationSourceDiagnostic, routed: Mapping[BindingId, CasillaId]
+) -> CalculationSourceDiagnostic:
+    """Name the box a binding no casilla binds is handed to, when the calculation hands it to one."""
+    binding_id = diagnostic.binding_id
+    if diagnostic.casilla_id is not None or binding_id is None or binding_id not in routed:
+        return diagnostic
+    return diagnostic.model_copy(update={"casilla_id": routed[binding_id]})
+
+
+def _naming_the_criterion(
+    diagnostic: CalculationSourceDiagnostic, revision: ModeloRevision
+) -> CalculationSourceDiagnostic:
+    """State the note as the profile fact it waits on, by the box the form prints for it or nearest above it."""
+    box = None if diagnostic.casilla_id is None else first_printed_box_from(revision, diagnostic.casilla_id)
+    if box is None:
+        return diagnostic
+    return diagnostic.model_copy(
+        update={
+            "fact": CalculationNoteFact.of(
+                CalculationNoteSentence.PROFILE_FACT_UNRECORDED, field=_CRITERION_PATH, box=box
+            )
+        }
     )
 
 
@@ -715,6 +805,7 @@ __all__ = [
     "ImputationUnresolved",
     "accrual_entry_date",
     "accruing_invoices",
+    "criterion_dependent_invoices",
     "declared_imputation_criteria",
     "imputation_blocking_diagnostics",
     "imputation_filing_history",

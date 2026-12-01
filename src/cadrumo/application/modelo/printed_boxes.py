@@ -110,6 +110,27 @@ def first_printed_dependent(snapshot: RegistrySnapshot, binding_id: BindingId) -
     return None
 
 
+def first_printed_box_from(revision: ModeloRevision, casilla_id: CasillaId) -> str | None:
+    """The number the form prints for ``casilla_id``, else for the nearest printed box worked out from it.
+
+    A working figure has no number of its own, so a note about it names the first printed box that waits
+    on it. Among boxes at the same distance the lowest casilla id is taken. ``None`` when no printed box
+    reads it.
+
+    ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
+    """
+    printed = printed_boxes(revision, None)
+    frontier = [casilla_id]
+    seen: set[CasillaId] = set()
+    while frontier:
+        reached = [candidate for candidate in frontier if printed.prints(candidate)]
+        if reached:
+            return printed.number(reached[0])
+        seen.update(frontier)
+        frontier = _next_dependents(revision.formulas, seen)
+    return None
+
+
 def _next_dependents(formulas: Sequence[FormulaDefinition], seen: set[CasillaId]) -> list[CasillaId]:
     """The unseen formula targets that read any casilla already reached, in casilla id order."""
     return sorted(
@@ -124,6 +145,7 @@ def _next_dependents(formulas: Sequence[FormulaDefinition], seen: set[CasillaId]
 
 __all__ = [
     "PrintedBoxes",
+    "first_printed_box_from",
     "first_printed_dependent",
     "printed_box_number",
     "printed_boxes",

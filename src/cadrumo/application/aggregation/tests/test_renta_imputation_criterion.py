@@ -396,6 +396,24 @@ def test_an_unset_criterion_picks_no_year_and_keeps_the_box_withheld(operation: 
         assert INCOME_0171 in unresolved_bindings(resolution)
 
 
+def test_an_unset_criterion_places_a_receipt_both_criteria_put_in_the_quarter(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Accrued and collected in the same quarter, the receipt is computed there under either criterion."""
+    row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 7, 20))
+    resolution = resolve(operation, (), rows=(row,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
+    assert not unresolved_bindings(resolution)
+    assert resolution.binding_values[INCOME_M130_01] == BASE
+
+
+def test_an_unset_criterion_withholds_an_invoice_the_quarter_leaves_uncollected(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Accrual computes an unpaid invoice in its quarter and cash does not, so the box waits on the criterion."""
+    resolution = resolve(operation, (), invoices=(issued(date(LATER, 7, 10)),), year=LATER, modelo="130", period="3T")
+    assert INCOME_M130_01 in unresolved_bindings(resolution)
+
+
 def test_a_year_with_no_activity_needs_no_criterion(operation: PinnedAuthorityOperation) -> None:
     resolution = resolve(operation, (), year=LATER)
     assert resolution.binding_values[INCOME_0171] == ZERO
@@ -408,8 +426,11 @@ M130_AGRARIAN_BINDINGS = frozenset({"modelo-130-volumen-ingresos-agrario", "mode
 def test_an_unset_criterion_leaves_the_agrarian_quarter_alone_with_no_agrarian_row(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Box 08 admits only rows of an agrarian activity, so a professional's receipt has nothing to place there."""
-    row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 7, 20))
+    """Box 08 admits only rows of an agrarian activity, so a professional's receipt has nothing to place there.
+
+    Accrued in the quarter and collected after it, the receipt is placed by the criterion, so box 01 waits on it.
+    """
+    row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 10, 20))
     resolution = resolve(operation, (), rows=(row,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
     flagged = unresolved_bindings(resolution)
     assert INCOME_M130_01 in flagged
@@ -422,7 +443,7 @@ def test_an_unset_criterion_withholds_the_agrarian_quarter_of_an_agrarian_row(
     """A receipt tagged with an activity of RIRPF art. 110.1.c reaches box 08, so it needs placing there."""
     period_end = Period.from_year_and_code(LATER, "3T").end_date
     agrarian = min(agrarian_instalment_activity_codes(effective_date=period_end, authority=operation))
-    row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 7, 20))
+    row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 10, 20))
     tagged = row.model_copy(update={"tipo_actividad": TipoActividad(agrarian)})
     resolution = resolve(operation, (), rows=(tagged,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
     assert M130_AGRARIAN_BINDINGS.issubset(unresolved_bindings(resolution))
@@ -724,7 +745,9 @@ def test_an_expense_row_with_no_invoice_under_accrual_stays_unresolved(operation
 
 
 def test_an_unset_criterion_withholds_the_expense_box(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = expense_ledger(date(2025, 4, 1), date(2025, 4, 2))
+    """Accrued in the quarter and paid after it, the expense is placed by the criterion."""
+    accrued = date(2025, 4, 1)
+    row, invoices = expense_ledger(accrued, accrued.replace(month=7, day=2))
     resolution = resolve_m130(
         ActivityAssetHistory(),
         "2T",
