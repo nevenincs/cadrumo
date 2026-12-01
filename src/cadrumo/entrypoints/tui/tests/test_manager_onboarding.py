@@ -10,6 +10,7 @@ fails here.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 
 import pytest
 from textual.widgets import Button, Checkbox, DataTable, Input, OptionList, Static
@@ -24,6 +25,8 @@ from ....application.wizard.catalogue import build_setup_flow
 from ....core.bucket_pointer import require_active_bucket_id
 from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.user_profile.schema import ProfileFieldType
 from ....domain.user_profile.values import ProfileSetupState
 from ..components.host import ScreenHostApp
 from ..components.status import ProgressLine
@@ -112,6 +115,13 @@ def _shown_folds(app: ProfileManagerScreen) -> set[str]:
     }
 
 
+def _typed_answer(field_type: ProfileFieldType) -> str:
+    """What an operator types for a field of ``field_type``: a day inside the supported years for a date."""
+    if field_type is ProfileFieldType.DATE:
+        return date(filing_year_envelope().horizon, 1, 1).isoformat()
+    return _SYNTHETIC_NIF
+
+
 async def _answer(app: ProfileManagerScreen, pilot) -> str:
     """Answer the open question the way an operator does, and return its path.
 
@@ -136,7 +146,7 @@ async def _answer(app: ProfileManagerScreen, pilot) -> str:
         dialog.query_one("#edit-options", OptionList).highlighted = 0
         await pilot.click("#btn-edit-save")
     else:
-        dialog.query_one("#edit-input", Input).value = _SYNTHETIC_NIF
+        dialog.query_one("#edit-input", Input).value = _typed_answer(field.field_type)
         await pilot.click("#btn-edit-save")
     await wait_until_settled(app, pilot)
     return field.path
@@ -304,13 +314,16 @@ async def test_continue_walks_every_required_answer_then_finishes_setup(tmp_path
             for _ in range(len(overview.missing_required) * 3):
                 if not isinstance(app.app.screen, FieldEditScreen | RepeatableRowAddScreen):
                     break
+                owed = app.overview.missing_required
                 answered.append(await _answer(app, pilot))
+                # The walk asks only what the profile owes when it asks.
+                assert answered[-1] in owed, (answered[-1], owed)
                 await settle(pilot, workers=False)
             # An answer can withdraw a later question (an income category without an
-            # economic activity owes no IVA regime), so the walk asks a subset of the
-            # opening list and still leaves nothing owed.
+            # economic activity owes no IVA regime) or owe a new one (an economic
+            # activity owes its start date and regimes), so the walk follows what is
+            # owed after each answer and ends owing nothing.
             assert answered
-            assert set(answered) <= set(overview.missing_required)
             assert not app.overview.missing_required
             assert app._setup_stage is ProfileSetupStage.REVIEW
             assert app.overview.setup_state is ProfileSetupState.INCOMPLETE
