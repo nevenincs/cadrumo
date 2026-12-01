@@ -1,7 +1,9 @@
 use cadrumo_application::diagnostics::{
     Diagnostics, EventKind,
     delivery_wait::delivered,
-    service::{AdmissionRead, AdmissionReadOutcome, ServiceFact, SettleEnd, SettleWake},
+    service::{
+        AdmissionRead, AdmissionReadOutcome, OperationRef, ServiceFact, SettleEnd, SettleWake,
+    },
 };
 use serde_json::{Value, json};
 use std::fs;
@@ -40,8 +42,31 @@ fn an_admission_read_persists_only_its_closed_name_outcome_and_milliseconds() {
 }
 
 #[test]
+fn an_operation_reference_admits_only_the_runtimes_identity_shape() {
+    let operation = "0123456789abcdef".repeat(4);
+    let parsed = OperationRef::parse(&operation).unwrap();
+    assert_eq!(parsed.to_string(), operation);
+    assert_eq!(
+        serde_json::from_value::<OperationRef>(json!(operation)).unwrap(),
+        parsed
+    );
+    for refused in [
+        operation.to_uppercase(),
+        operation[..62].to_owned(),
+        format!("{operation}0"),
+        format!("+f{}", &operation[2..]),
+        format!("c:/{}", &operation[3..]),
+    ] {
+        assert!(OperationRef::parse(&refused).is_none(), "{refused}");
+        assert!(serde_json::from_value::<OperationRef>(json!(refused)).is_err());
+    }
+}
+
+#[test]
 fn an_operation_settle_persists_only_its_classes_counts_and_milliseconds() {
+    let operation = "ab".repeat(32);
     let record = persisted(ServiceFact::OperationSettle {
+        operation: OperationRef::parse(&operation),
         end: SettleEnd::Unobserved,
         wake: SettleWake::Cue,
         observes: 9,
@@ -54,6 +79,7 @@ fn an_operation_settle_persists_only_its_classes_counts_and_milliseconds() {
         record,
         json!({
             "event": "operation_settle",
+            "operation": operation,
             "end": "unobserved",
             "wake": "cue",
             "observes": 9,

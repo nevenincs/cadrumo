@@ -324,6 +324,7 @@ pub(super) fn entry(event: &Event) -> Entry {
             ));
         }
         if let cadrumo_application::diagnostics::service::ServiceFact::OperationSettle {
+            operation,
             end,
             wake,
             observes,
@@ -338,6 +339,9 @@ pub(super) fn entry(event: &Event) -> Entry {
                 token(end),
                 token(wake)
             ));
+            if let Some(operation) = operation {
+                message.push_str(&format!(", operation {operation}"));
+            }
         }
         if let cadrumo_application::diagnostics::service::ServiceFact::PersonRestore {
             cause,
@@ -961,11 +965,15 @@ mod tests {
 
     #[test]
     fn an_operation_settle_is_visible_with_its_wake_and_times_as_closed_scalars() {
-        use cadrumo_application::diagnostics::service::{ServiceFact, SettleEnd, SettleWake};
+        use cadrumo_application::diagnostics::service::{
+            OperationRef, ServiceFact, SettleEnd, SettleWake,
+        };
+        let operation = "0123456789abcdef".repeat(4);
         let diagnostics = Diagnostics::default();
         diagnostics.service(
             None,
             ServiceFact::OperationSettle {
+                operation: OperationRef::parse(&operation),
                 end: SettleEnd::Settled,
                 wake: SettleWake::Recheck,
                 observes: 4,
@@ -979,8 +987,11 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(
             entries[0].message,
-            "operation_settle: settled in 2400 ms, 4 observes (1 cued, last woken by recheck) 120 ms, outcome read 35 ms"
+            format!(
+                "operation_settle: settled in 2400 ms, 4 observes (1 cued, last woken by recheck) 120 ms, outcome read 35 ms, operation {operation}"
+            )
         );
+        assert_eq!(entries[0].context["service_operation"], operation.as_str());
         assert_eq!(entries[0].level, Some(Level::Debug));
         assert_eq!(entries[0].context["service_end"], "settled");
         assert_eq!(entries[0].context["service_wake"], "recheck");

@@ -180,6 +180,56 @@ pub enum SettleEnd {
     Unobserved,
 }
 
+/// The runtime's identity of one operation: its 64 lowercase hexadecimal
+/// digits and nothing the operation carried. A text of any other shape is no
+/// operation reference.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct OperationRef([u8; 32]);
+
+impl OperationRef {
+    pub fn parse(text: &str) -> Option<Self> {
+        let digits = text.as_bytes();
+        if digits.len() != 64
+            || !digits
+                .iter()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return None;
+        }
+        let nibble = |b: u8| {
+            if b.is_ascii_digit() {
+                b - b'0'
+            } else {
+                b - b'a' + 10
+            }
+        };
+        let mut bytes = [0u8; 32];
+        for (byte, pair) in bytes.iter_mut().zip(digits.chunks_exact(2)) {
+            *byte = nibble(pair[0]) << 4 | nibble(pair[1]);
+        }
+        Some(Self(bytes))
+    }
+}
+
+impl std::fmt::Display for OperationRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+    }
+}
+
+impl Serialize for OperationRef {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for OperationRef {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| serde::de::Error::custom("not an operation reference"))
+    }
+}
+
 /// Why the window could not read the detail a settled refusal or failure
 /// recorded. The window then says that the reason could not be read; the
 /// relay's own record names the operation and the exact codes.
@@ -274,6 +324,8 @@ pub enum ServiceFact {
     /// many of their waits a change cue ended, their time, the time to read its
     /// outcome (a settled operation's result document), and the whole wait.
     OperationSettle {
+        /// The operation followed, where the runtime named it as one.
+        operation: Option<OperationRef>,
         end: SettleEnd,
         wake: SettleWake,
         observes: u32,
@@ -307,6 +359,7 @@ pub enum ServiceFact {
     /// A followed operation stopped, and the detail it recorded for the window
     /// could not be read: `mutation` says whether it was a write, `cause` why.
     OperationDetailUnread {
+        operation: Option<OperationRef>,
         mutation: bool,
         cause: DetailUnread,
     },

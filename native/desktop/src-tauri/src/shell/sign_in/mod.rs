@@ -594,10 +594,9 @@ impl SignIn {
             return Ok(SignInStatus::unsupported());
         }
         loop {
-            // Await only outside any mutation or person-cache lock.
-            log::debug!("sign-in awaiting fresh observation");
+            // Await only outside any mutation or person-cache lock. The window
+            // asks this on every poll, so its steps are not logged.
             let observed = self.watch.current().await?;
-            log::debug!("sign-in fresh observation read");
             if observed.status.state == Presence::Present
                 && observed.status.runtime_ready()
                 && let Some(profile_id) = observed.profile_id.clone()
@@ -606,7 +605,6 @@ impl SignIn {
                 // A runtime's stored presence alone does not grant this new
                 // desktop a session. Establish it before announcing usability.
                 let _ = super::blocking(move || Ok(owner.person(&profile_id))).await?;
-                log::debug!("sign-in person preparation settled");
             }
             match self.watch.latest() {
                 Ok(latest) if latest == observed => return Ok(self.shown(&observed)),

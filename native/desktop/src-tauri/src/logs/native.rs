@@ -2,7 +2,9 @@
 use cadrumo_application::{
     diagnostics::{
         Diagnostics,
-        desktop::{DesktopDiagnostic, DesktopEvent, DiagnosticOrigin},
+        desktop::{
+            DesktopDiagnostic, DesktopEvent, DesktopSummary, DiagnosticOrigin, redact_template,
+        },
         service::LogLevel,
     },
     error::application::{ApplicationError, ErrorCode, Operation},
@@ -63,6 +65,15 @@ impl log::Log for NativeLogger {
             log::Level::Info => LogLevel::Info,
             log::Level::Debug | log::Level::Trace => LogLevel::Debug,
         };
+        // This binary's own literal message holds no runtime value, so its
+        // words are kept as a template; a formatted one is never rendered.
+        let summary = matches!(origin, DiagnosticOrigin::Rust)
+            .then(|| record.args().as_str().and_then(redact_template))
+            .flatten()
+            .map(|template| DesktopSummary {
+                template: Some(template),
+                module: None,
+            });
         self.0.desktop_diagnostic(DesktopDiagnostic {
             origin,
             logger: Some(module.to_owned()),
@@ -74,7 +85,7 @@ impl log::Log for NativeLogger {
             line: record.line(),
             column: None,
             reason: None,
-            summary: None,
+            summary,
         });
     }
 
@@ -140,6 +151,45 @@ mod tests {
         let encoded = serde_json::to_string(&snapshot).unwrap();
         assert!(!encoded.contains("private-target-canary"));
         assert!(!encoded.contains("private-argument-canary"));
+    }
+
+    #[test]
+    fn this_binarys_literal_records_carry_their_words_and_others_none() {
+        let diagnostics = Arc::new(Diagnostics::default());
+        let logger = NativeLogger(diagnostics.clone());
+        logger.log(
+            &log::Record::builder()
+                .level(log::Level::Debug)
+                .module_path_static(Some(module_path!()))
+                .line(Some(7))
+                .args(format_args!("person stored sign-in restored"))
+                .build(),
+        );
+        logger.log(
+            &log::Record::builder()
+                .level(log::Level::Debug)
+                .module_path_static(Some("tauri::window"))
+                .args(format_args!("window created"))
+                .build(),
+        );
+        let snapshot = diagnostics.snapshot(u64::MAX);
+        let templates: Vec<Option<String>> = snapshot
+            .events
+            .iter()
+            .map(|event| {
+                event
+                    .desktop_diagnostic
+                    .as_ref()
+                    .unwrap()
+                    .summary
+                    .as_ref()
+                    .and_then(|summary| summary.template.clone())
+            })
+            .collect();
+        assert_eq!(
+            templates,
+            [Some("person stored … restored".to_owned()), None]
+        );
     }
 
     #[test]

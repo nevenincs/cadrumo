@@ -12,7 +12,7 @@ use super::user_profile::ProfileHost;
 use crate::agent::person::{HeldPerson, PersonEvent};
 use cadrumo_application::diagnostics::{
     Diagnostics,
-    service::{DetailUnread, ServiceFact, SettleEnd},
+    service::{DetailUnread, OperationRef, ServiceFact, SettleEnd},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -220,6 +220,7 @@ impl Tracked {
             diagnostics.service(
                 None,
                 ServiceFact::OperationSettle {
+                    operation: OperationRef::parse(&self.operation),
                     end,
                     wake: trace.wake,
                     observes: trace.observes,
@@ -239,6 +240,7 @@ impl Tracked {
             diagnostics.service(
                 None,
                 ServiceFact::OperationDetailUnread {
+                    operation: OperationRef::parse(&self.operation),
                     mutation: self.definition.mutation,
                     cause,
                 },
@@ -1726,9 +1728,10 @@ mod tests {
                     .iter()
                     .filter_map(|event| match event.service {
                         Some(ServiceFact::OperationDetailUnread {
+                            operation: Some(operation),
                             mutation: false,
                             cause,
-                        }) => Some(cause),
+                        }) if operation.to_string() == OPERATION => Some(cause),
                         _ => None,
                     })
                     .collect();
@@ -1969,6 +1972,7 @@ mod tests {
                     .collect();
                 let [
                     ServiceFact::OperationSettle {
+                        operation: Some(operation),
                         end: SettleEnd::Settled,
                         wake: woken,
                         observes: 2,
@@ -1981,6 +1985,7 @@ mod tests {
                 else {
                     panic!("one settle record: {facts:?}");
                 };
+                assert_eq!(operation.to_string(), OPERATION);
                 assert_eq!(woken, wake);
                 assert_eq!(cues, u32::from(cued));
                 assert!(observe_ms + outcome_ms <= elapsed_ms);
