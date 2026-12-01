@@ -651,6 +651,7 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.summary.imported",
         "workspace.modelo.summary.needs_you",
         "workspace.modelo.summary.not_calculated",
+        "workspace.modelo.summary.of_which_failed",
         "workspace.modelo.summary.title",
         "workspace.modelo.todo.failed",
         "workspace.modelo.todo.failed_lead",
