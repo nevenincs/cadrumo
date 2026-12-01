@@ -19,6 +19,7 @@ from ....core.aggregation import IntracomOperationType
 from ....core.errors.hierarchy import CoreValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
 from ....domain.invoices.enums import IvaRate
@@ -770,7 +771,7 @@ def test_a_new_draft_names_every_requirement_it_is_judged_against(operation: Pin
             counterparty_name="Synthetic Party S.L.",
             counterparty_country="ES",
             invoice_number="F-1",
-            issued_at=date(2026, 3, 2),
+            issued_at=date(filing_year_envelope().horizon, 3, 2),
             lines=(InvoiceFiguresPreviewLine(key="a"),),
         ),
         operation=operation,

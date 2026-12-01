@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
 from ..evidence_draft import unread_confirm_fields
 from ..invoice_draft_records import InvoiceDraft
@@ -18,7 +20,7 @@ _READ = InvoiceDraft(
     customer_tax_id="12345678Z",
     customer_name="Javier Ortega Llorens",
     invoice_number="SW-8790",
-    invoice_date="2026-09-20",
+    invoice_date=date(filing_year_envelope().horizon, 9, 20).isoformat(),
     taxable_base=Decimal("100.00"),
 )
 

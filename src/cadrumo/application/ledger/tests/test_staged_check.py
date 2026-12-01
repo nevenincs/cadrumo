@@ -32,6 +32,7 @@ from ..update_contracts import LedgerUpdatePatch, LedgerUpdateRequest
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
 _NOW = datetime(2026, 3, 2, 10, tzinfo=UTC)
+_DAY = _NOW.date().isoformat()
 
 
 def _stored(
@@ -226,7 +227,7 @@ def test_a_staged_direction_decides_who_takes_a_category() -> None:
 def test_draft_category_projection_uses_direction_and_preserves_blockers(
     direction: str | None, expected: bool, missing: tuple[str, ...]
 ) -> None:
-    fields = {"booked_date": "2026-03-02", "amount": "10", "currency": "EUR"}
+    fields = {"booked_date": _DAY, "amount": "10", "currency": "EUR"}
     if direction is not None:
         fields["direction"] = direction
     draft = LedgerStagedDraft(
@@ -244,7 +245,7 @@ def test_draft_category_projection_uses_direction_and_preserves_blockers(
 @pytest.mark.parametrize("description", ["", "   ", "\t\n"])
 def test_a_description_of_only_whitespace_is_missing_as_the_add_would_refuse_it(description: str) -> None:
     fields = {
-        "booked_date": "2026-03-02",
+        "booked_date": _DAY,
         "amount": "10",
         "currency": "EUR",
         "direction": "OUTGOING",
@@ -344,7 +345,7 @@ def test_the_writer_refuses_the_core_of_what_a_transfer_is_held_back_for() -> No
         ((("amount", "36.3"),), ()),
         ((("amount", "40"),), ("amount",)),
         ((("description", "OTRA"),), ("description",)),
-        ((("value_date", "2026-03-02"),), ()),
+        ((("value_date", _DAY),), ()),
         ((("value_date", "2026-03-03"),), ("value_date",)),
         ((("booked_date", "2026-03-09"),), ("booked_date",)),
         ((("own_account_id", "acc-02"),), ("own_account_id",)),
@@ -371,7 +372,7 @@ def test_a_draft_names_what_it_lacks_and_what_a_transfer_cannot_carry() -> None:
     assert bare.blockers[0].kind == "draft_incomplete"
     assert bare.blockers[0].fields == ("booked_date", "amount", "currency", "direction", "description")
     fields = {
-        "booked_date": "2026-03-02",
+        "booked_date": _DAY,
         "amount": "10",
         "currency": "EUR",
         "direction": "INTERNAL_TRANSFER",
