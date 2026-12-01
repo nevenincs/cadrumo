@@ -4,6 +4,8 @@
 
 > This page describes the analyzed source snapshot. Its findings and limitations are not a certification of the current branch.
 
+> History: until 2026-12-01 the analyzed source also contained the review package, its signing, recipient encryption, trusted-recipient registry and feedback exchange, and the evidence bundle service with its audit operations. Those features were removed and are not current behavior; the file lists on this page record what the snapshot contained.
+
 **Topic:** [Operator interfaces: command graph and principal workflows](../topics/operator-interfaces-command-graph.md)
 
 <!-- preserved:article -->
@@ -19,7 +21,7 @@ Specialized builders connect high-impact workflows. Filing and verification rece
 
 Credential and external-provider flows have explicit admission points. Google configuration binds an exact profile, checks the request identity again per run, invokes terminal admission before OAuth handoff, and uses commit/handoff callbacks around credential writes. Invoice intake runs provider admission before constructing the rate provider and again before each rate lookup. Invoice evidence composition checks the active profile, records paired consent-save callbacks, classifies off-host consent, and binds the resulting token to evidence content identity. LLM classification composition supplies local text/vision readers, evidence resolvers, run records, and typed error translation; it records provider, duration, success, and error class rather than prompt contents (Google dispatch (`src/cadrumo/entrypoints/google_configuration_operation_composition.py`), invoice provider admission (`src/cadrumo/entrypoints/invoice_intake_operation_composition.py`), evidence consent (`src/cadrumo/entrypoints/invoice_evidence_operation_composition.py`), LLM composition (`src/cadrumo/entrypoints/ledger_llm_composition.py`)).
 
-Many dedicated operation builders enforce equality between the active bucket and the immutable worker profile before composing repositories. The check is present for auth/apoderado work, invoice evidence and inspection, evidence ingestion, ledger export/linkage, M036 lifecycle, maritime preview, audit, dependency, query, and diagnostics operations. This establishes a consistent exact-profile pattern at much of the registered-operation boundary (worker check (`src/cadrumo/entrypoints/auth_apoderado_composition.py`), query boundary (`src/cadrumo/entrypoints/modelo_query_read_operation_composition.py`)).
+Many dedicated operation builders enforce equality between the active bucket and the immutable worker profile before composing repositories. The check is present for auth/apoderado work, invoice evidence and inspection, evidence ingestion, ledger export/linkage, M036 lifecycle, maritime preview, dependency, query, and diagnostics operations. This establishes a consistent exact-profile pattern at much of the registered-operation boundary (worker check (`src/cadrumo/entrypoints/auth_apoderado_composition.py`), query boundary (`src/cadrumo/entrypoints/modelo_query_read_operation_composition.py`)).
 
 ## Security and quality assessment
 

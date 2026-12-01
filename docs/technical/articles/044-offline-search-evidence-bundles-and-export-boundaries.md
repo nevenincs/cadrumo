@@ -1,8 +1,10 @@
-# Offline search, evidence bundles, and export boundaries
+# Offline search, legal holds, and export boundaries
 
 [Technical overview](../architecture.md) · [Article index](catalogue.md) · [Snapshot and reading guide](../reading-guide.md)
 
 > This page describes the analyzed source snapshot. Its findings and limitations are not a certification of the current branch.
+
+> History: until 2026-12-01 the analyzed source also contained the review package, its signing, recipient encryption, trusted-recipient registry and feedback exchange, and the evidence bundle service. Those features were removed and are not current behavior; the file lists on this page record what the snapshot contained.
 
 **Topic:** [Application orchestration and diagnostics](../topics/application-orchestration-and-diagnostics.md)
 
@@ -21,11 +23,7 @@ The cache identity hashes schema versions plus sorted relative paths and exact e
 
 Terminology search loads bundled TOML concepts, projects the requested locale with Spanish fallback, and defaults to approved lifecycle only. Unknown lifecycle values are refused instead of silently disappearing. Matching prioritizes exact IDs/labels, then prefix and substring label matches, then descriptions/definitions; it is deterministic by score and concept ID and is a small in-memory lexical matcher, not semantic retrieval. The function permits a caller to pass another lifecycle set, so the transport/caller admission should be checked to ensure taxpayer-facing surfaces retain the approved-only default. Terminology loading (`src/cadrumo/application/corpus_search/terminology.py`) Terminology ranking (`src/cadrumo/application/corpus_search/terminology.py`)
 
-## Evidence bundles and deletion holds
-
-Evidence bundles group bucket-local object references with content hashes and sizes. Their stable identifier covers manifest version, bucket/work-unit IDs, optional revision/filing IDs, and ordered object type/ID/digest triples. `show` performs exact lookup then bucket-scoped prefix lookup, refusing ambiguous prefixes. `check` verifies the manifest ID, bucket and work-unit binding, object reachability, and digests; reachability is byte-weighted for completeness. Missing objects yield `INCOMPLETE`, while digest disagreement or failed integrity checks yield `FAILED`. `export` always refuses failed verification; incomplete export needs the explicit override, and its ZIP writes record payloads before `manifest.json`. Bundle identity (`src/cadrumo/application/evidence/models.py`) Lookup and verification (`src/cadrumo/application/evidence/service.py`) Export checks and archive (`src/cadrumo/application/evidence/service.py`)
-
-Two boundary checks deserve follow-up. First, `EvidenceRecordRef.object_id` is only length-bounded in the model, while ZIP member names interpolate that value directly. Trace object-ID admission; if separators or traversal components can reach this service, reject or encode them before archive creation. This is a path-safety concern in the local serialization boundary, not proof that a normal repository can produce such an ID. Second, `build` persists a manifest without consulting the supplied work-unit port; `check` detects a missing work unit later. Verify the build caller supplies a known work unit or decide whether construction should reject it up front. The service’s operator-directed ZIP is plaintext by design and can contain the referenced object bytes, so its output path and recipient remain an explicit caller choice.
+## Deletion holds
 
 The legal-hold owner stores a bounded canonical snapshot of sorted open-case IDs, profile identity, timestamp, and a self-digest in the local custody record store. Projection checks the UUID/path binding, canonical bytes, digest and UTC time; a missing or malformed record raises rather than clearing a hold. The public projection derives `blocks_local_deletion` from whether any cases are listed, and the mutation interface has no caller-supplied held/cleared boolean. Its documented lifecycle gap is material: today’s best-effort producer runs at profile registration with an empty case list, and the module says no producer refreshes it when filings/expedientes or external litigation later arise. That can leave a once-true “no known cases” snapshot stale; trace freshness and refresh ownership in deletion admission before treating this projection as current legal clearance. Snapshot validation and projection (`src/cadrumo/application/evidence/profile_legal_hold.py`) Owner API (`src/cadrumo/application/evidence/profile_legal_hold.py`) Registration snapshot limitation (`src/cadrumo/application/evidence/profile_legal_hold.py`)
 

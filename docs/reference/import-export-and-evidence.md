@@ -169,12 +169,9 @@ process-local state, and derived files that can be recreated. Restore it with th
 passphrase. A restored profile starts without a recovery code; enable one
 again afterwards if you want it.
 
-## Reading the audit trail
+## Showing what was filed
 
-`aeat app modelo audit view` shows the records behind a filing, and `aeat app
-modelo audit check` reruns the checks on them. Neither contacts AEAT or
-recalculates the tax result, and neither writes a file. To keep a readable copy
-of a calculation, write an export archive.
+To keep a readable copy of a calculation, write an export archive.
 
 To show that a return was actually filed, you need the official AEAT receipt
 (justificante) or the captured filed copy. To show what facts, rules and
@@ -195,7 +192,6 @@ authoritative layouts and real evidence. Consequently:
   AEAT receipts.
 - Supporting documents are encrypted in normal custody. An export archive is a
   deliberate plaintext export; where it goes afterwards is your choice.
-- `audit check` does not reproduce or recalculate the tax decision.
 
 For storage, recovery, and external-access boundaries, see
 [Protect access to taxpayer data](../how-to/protect-data-access.md) and
