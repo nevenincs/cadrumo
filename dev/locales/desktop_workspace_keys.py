@@ -566,7 +566,6 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.outcome.failed",
         "workspace.modelo.outcome.not_done",
         "workspace.modelo.outcome.refused",
-        "workspace.modelo.outcome.refused_unread",
         "workspace.modelo.outcome.request_not_accepted",
         "workspace.modelo.page.calculation_details",
         "workspace.modelo.page.does_not_apply",

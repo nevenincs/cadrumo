@@ -180,22 +180,6 @@ pub enum SettleEnd {
     Unobserved,
 }
 
-/// Why the window could not read the detail a settled refusal or failure
-/// recorded. The window then says that the reason could not be read; the
-/// relay's own record names the operation and the exact codes.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DetailUnread {
-    /// The relay answered that the operation released no detail.
-    NoResult,
-    /// The relay refused the read with another closed code.
-    Refused,
-    /// The exchange with the relay failed or answered out of contract.
-    Lost,
-    /// The released document carried no detail object.
-    Malformed,
-}
-
 /// What woke the last observe of a followed operation.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -303,11 +287,5 @@ pub enum ServiceFact {
         feature: RefusedFeature,
         refusal: FeatureRefusal,
         item: Option<ItemId>,
-    },
-    /// A followed operation stopped, and the detail it recorded for the window
-    /// could not be read: `mutation` says whether it was a write, `cause` why.
-    OperationDetailUnread {
-        mutation: bool,
-        cause: DetailUnread,
     },
 }

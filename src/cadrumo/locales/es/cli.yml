@@ -1851,10 +1851,15 @@ cli:
             (resúmenes anuales, arrastre de trimestres anteriores, etc.).
           root_folder_required: No se ha creado ninguna carpeta de Drive para este
             perfil; ejecuta `cadrumo-runtime config google login` primero
+          saved_review_required: Esta orden solo previsualiza el libro con `--dry-run`;
+            no escribe en Google. Para guardar el libro en Google, publica la revisión
+            de un cálculo guardado con `aeat app modelo spreadsheet publish --calculation-revision-id
+            <id>`.
           snapshot_failure: No se puede construir la instantánea de las definiciones
             de los modelos para el modelo {modelo} ({period} {year}).
-        push_help: Exporta el cálculo de un modelo y periodo, tal como lo fijan las
-          definiciones de los modelos, a una hoja de Google Sheets dentro de tu `cadrumo-vault/`
+        push_help: Previsualiza con `--dry-run` cómo quedaría el cálculo de un modelo
+          y periodo en una hoja de Google Sheets dentro de tu `cadrumo-vault/`; el
+          libro se escribe en Google con `aeat app modelo spreadsheet publish`.
         review_help: Exportar un cálculo guardado, borrador o completado, como libro
           local de revisión inmutable.
         year_help: Año de declaración (p. ej. 2025)

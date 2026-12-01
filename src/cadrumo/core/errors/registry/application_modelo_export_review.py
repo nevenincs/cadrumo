@@ -24,6 +24,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.export.google_operation.GoogleSheetsExportSavedReviewRequiredError",
+        ErrorCode(
+            code="REFUSED_GOOGLE_SHEETS_EXPORT_SAVED_REVIEW_REQUIRED",
+            category=ErrorCategory.REFUSED,
+            message_key="cli.app.modelo.spreadsheet.push.saved_review_required",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.export.google_operation.GoogleSheetsExportActiveProfileRequiredError",
         ErrorCode(
             code="REFUSED_GOOGLE_SHEETS_EXPORT_ACTIVE_PROFILE_REQUIRED",

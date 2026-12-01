@@ -48,8 +48,7 @@ export function runNotice(
     case "refused": {
       // The backend words why; the window shows it as served, with the
       // movement or profile detail it names one step away, and a further way
-      // out it serves on this declaration's form. A refusal whose words could
-      // not be read says so; the host recorded why it could not read them.
+      // out it serves on this declaration's form.
       const statement = onTheForm(run.detail);
       // A refusal naming several profile details serves a door for each.
       const profileSteps = [
@@ -58,7 +57,7 @@ export function runNotice(
       ].filter(isProfileStep);
       return {
         tone: "warning",
-        words: run.words ?? t("workspace.modelo.outcome.refused_unread"),
+        words: run.words ?? t("workspace.modelo.outcome.refused"),
         ...(run.step?.kind === "open_movement"
           ? {
               movement: {

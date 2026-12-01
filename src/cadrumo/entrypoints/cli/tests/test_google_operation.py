@@ -54,6 +54,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
         ("REFUSED_GOOGLE_SHEETS_EXPORT_CAPABILITY_DISABLED", "cli.app.modelo.spreadsheet.push.capability_disabled"),
         ("REFUSED_GOOGLE_SHEETS_EXPORT_ROOT_FOLDER_REQUIRED", "cli.app.modelo.spreadsheet.push.root_folder_required"),
         (
+            "REFUSED_GOOGLE_SHEETS_EXPORT_SAVED_REVIEW_REQUIRED",
+            "cli.app.modelo.spreadsheet.push.saved_review_required",
+        ),
+        (
             "REFUSED_GOOGLE_SHEETS_EXPORT_CLIENT_MISSING",
             "errors.refused.refused_google_client_metadata_unavailable",
         ),
@@ -148,7 +152,7 @@ def test_default_owner_builds_a_real_registry_plan_then_refuses_uncomposed_remot
                 modelo="130",
                 filing_year=2025,
                 period="1T",
-                dry_run=False,
+                dry_run=True,
             ),
         )
         try:
@@ -167,6 +171,37 @@ def test_default_owner_builds_a_real_registry_plan_then_refuses_uncomposed_remot
     assert tuple(event.phase_code for event in replay.events if event.kind is OperationEventKind.PHASE) == (
         GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT,
         GOOGLE_SHEETS_EXPORT_PHASE_PLAN,
+    )
+
+
+def test_a_write_request_is_refused_before_any_plan_or_effect_and_names_the_saved_review_publish(
+    tmp_path: Path,
+) -> None:
+    """Only the preview runs here, so a write request says why at once instead of failing later."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        services, journal, _ = _services(profile.storage_root)
+        request = OperationRequest(
+            definition_id=GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID,
+            subject_ref=f"profile:{profile.bucket_id}",
+            payload=GoogleSheetsExportOperationRequest(
+                profile_id=UUID(profile.bucket_id),
+                modelo="130",
+                filing_year=2025,
+                period="1T",
+                dry_run=False,
+            ),
+        )
+        try:
+            terminal, replay = asyncio.run(_submit_and_start(services, journal, request))
+        finally:
+            asyncio.run(services.shutdown())
+
+    assert terminal.terminal_condition is OperationTerminalCondition.REFUSED
+    assert terminal.effect is OperationEffect.NONE
+    assert terminal.terminal_receipt is not None
+    assert terminal.terminal_receipt.refusal_ref == "REFUSED_GOOGLE_SHEETS_EXPORT_SAVED_REVIEW_REQUIRED"
+    assert tuple(event.phase_code for event in replay.events if event.kind is OperationEventKind.PHASE) == (
+        GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT,
     )
 
 

@@ -12,7 +12,7 @@ use super::user_profile::ProfileHost;
 use crate::agent::person::{HeldPerson, PersonEvent};
 use cadrumo_application::diagnostics::{
     Diagnostics,
-    service::{DetailUnread, ServiceFact, SettleEnd},
+    service::{ServiceFact, SettleEnd},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -230,39 +230,6 @@ impl Tracked {
                 },
             );
         }
-    }
-    /// Records that the detail a stopped operation recorded could not be
-    /// read, where its window records it. The relay's own record names the
-    /// operation and its codes; this one says the window went without it.
-    fn detail_unread(&self, cause: DetailUnread) {
-        if let Some(diagnostics) = &self.timing.0 {
-            diagnostics.service(
-                None,
-                ServiceFact::OperationDetailUnread {
-                    mutation: self.definition.mutation,
-                    cause,
-                },
-            );
-        }
-    }
-    /// The stopped operation's detail as the window is given it, or `None`,
-    /// recorded with its cause, when it could not be read.
-    fn read_detail(&self, read: Result<Value>) -> Option<Value> {
-        match read {
-            Ok(document) => {
-                let detail = self.reduced(&document["projection"]);
-                if detail.is_object() {
-                    return Some(detail);
-                }
-                self.detail_unread(DetailUnread::Malformed);
-            }
-            Err(failure) => self.detail_unread(match failure.reason.as_deref() {
-                Some("no_result") => DetailUnread::NoResult,
-                Some(_) => DetailUnread::Refused,
-                None => DetailUnread::Lost,
-            }),
-        }
-        None
     }
     /// Notes what following the operation answered. A review, a running
     /// operation and a write of unknown outcome stay to be followed; one the
@@ -544,9 +511,9 @@ async fn outcome(relayed: &Relayed<'_>, p: &Value, tracked: &Tracked) -> Result<
             if let Some(mut stopped) = terminal_failure(p, tracked) {
                 // RESULT authority and the declared error schema own this
                 // sentence. No exception/context is copied into the failure.
-                stopped.refusal_words = tracked
-                    .read_detail(relay::result(relayed).await)
-                    .and_then(|detail| served_failure_words(&json!({ "projection": detail })));
+                if let Ok(document) = relay::result(relayed).await {
+                    stopped.refusal_words = served_failure_words(&document);
+                }
                 unresolved.terminal_failure = Some(Box::new(stopped));
             }
             return Err(unresolved);
@@ -558,7 +525,11 @@ async fn outcome(relayed: &Relayed<'_>, p: &Value, tracked: &Tracked) -> Result<
             // none. The window shows that sentence as served.
             let detail =
                 if p["terminal_condition"] == "refused" || p["terminal_condition"] == "failed" {
-                    tracked.read_detail(relay::result(relayed).await)
+                    relay::result(relayed)
+                        .await
+                        .ok()
+                        .map(|document| tracked.reduced(&document["projection"]))
+                        .filter(Value::is_object)
                 } else {
                     None
                 };
@@ -1664,76 +1635,6 @@ mod tests {
             let detail = detail.unwrap();
             assert_eq!(detail["refusal_words"], words);
             assert_eq!(detail["refusal_words_language"], "en");
-        }
-
-        #[tokio::test]
-        async fn a_detail_the_window_cannot_read_is_recorded_with_its_cause_once() {
-            use cadrumo_application::diagnostics::service::DetailUnread;
-            let refused = |code: &str| {
-                json!({"kind":"operation_refused","profile_id":PROFILE,"session_id":"s",
-                    "code":code})
-            };
-            for (reply, cause) in [
-                (refused("no_result"), Some(DetailUnread::NoResult)),
-                (
-                    refused("result_projection_unavailable"),
-                    Some(DetailUnread::Refused),
-                ),
-                (
-                    json!({"kind":"operation_result","operation_id":"another",
-                        "definition_id":READ.id,"document":{}}),
-                    Some(DetailUnread::Lost),
-                ),
-                (
-                    resulted(READ.id, json!("words")),
-                    Some(DetailUnread::Malformed),
-                ),
-                (resulted(READ.id, json!({"refusal_words":"Served."})), None),
-            ] {
-                let held = holder(|_| {
-                    vec![
-                        step(
-                            "operation_observe",
-                            json!([]),
-                            observed(
-                                READ.id,
-                                &subject(),
-                                "terminal",
-                                json!({"terminal_condition":"refused",
-                                    "refusal_ref":"REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED"}),
-                            ),
-                            false,
-                        ),
-                        step("operation_result", json!([]), reply.clone(), false),
-                    ]
-                });
-                let diagnostics = Arc::new(Diagnostics::default());
-                let operations = Operations::measured(diagnostics.clone());
-                let read = operations.timed(tracked(READ, &held.identity));
-                let mut events = held.events.subscribe();
-                let outcome = settle(&mut events, &read, &held.person).await.unwrap();
-                let Outcome::Refused { reason, detail, .. } = outcome else {
-                    panic!("the refusal settled: {reply}");
-                };
-                assert_eq!(
-                    reason.as_deref(),
-                    Some("REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED")
-                );
-                assert_eq!(detail.is_some(), cause.is_none(), "{reply}");
-                let unread: Vec<DetailUnread> = diagnostics
-                    .snapshot(u64::MAX)
-                    .events
-                    .iter()
-                    .filter_map(|event| match event.service {
-                        Some(ServiceFact::OperationDetailUnread {
-                            mutation: false,
-                            cause,
-                        }) => Some(cause),
-                        _ => None,
-                    })
-                    .collect();
-                assert_eq!(unread, cause.into_iter().collect::<Vec<_>>(), "{reply}");
-            }
         }
 
         #[tokio::test]

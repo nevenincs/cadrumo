@@ -1814,10 +1814,16 @@ cli:
             átvitt értékek stb.).
           root_folder_required: 'Ehhez a profilhoz még nem jött létre Drive-mappa;
             futtasd először: `cadrumo-runtime config google login`.'
+          saved_review_required: 'Ez a parancs csak előnézetet mutat a munkafüzetről
+            a `--dry-run` kapcsolóval; nem ír a Google-ba. Ha a munkafüzetet a Google-ba
+            szeretnéd tenni, tedd közzé egy mentett számítás áttekintését ezzel: `aeat
+            app modelo spreadsheet publish --calculation-revision-id <id>`.'
           snapshot_failure: A Modelo {modelo} nyomtatvány ({period}, {year}) nyomtatványdefiníciós
             pillanatképe nem készíthető el.
-        push_help: Egy nyomtatvány és időszak számításának exportálása a nyomtatványdefiníciók
-          szerint egy Google Sheets munkafüzetbe a `cadrumo-vault/` mappádban.
+        push_help: Előnézet a `--dry-run` kapcsolóval arról, hogyan nézne ki egy nyomtatvány
+          és időszak számítása egy Google Sheets munkafüzetben a `cadrumo-vault/`
+          mappádban; a munkafüzet az `aeat app modelo spreadsheet publish` paranccsal
+          kerül a Google-ba.
         review_help: Mentett vázlat vagy kész számítás exportálása változatlan helyi
           áttekintő munkafüzetként.
         year_help: Benyújtási év (pl. 2025).

@@ -1836,10 +1836,15 @@ cli:
             arrossegament de trimestres anteriors, etc.)
           root_folder_required: No s'ha creat cap carpeta de Drive per a aquest perfil;
             executa `cadrumo-runtime config google login` primer
+          saved_review_required: Aquesta ordre només previsualitza el llibre amb `--dry-run`;
+            no escriu a Google. Per desar el llibre a Google, publica la revisió d'un
+            càlcul desat amb `aeat app modelo spreadsheet publish --calculation-revision-id
+            <id>`.
           snapshot_failure: No es pot construir la instantània de les definicions
             dels models per al model {modelo} ({period} {year}).
-        push_help: Exporta el càlcul d'un model i període, tal com el fixen les definicions
-          dels models, a un full de Google Sheets dins del teu `cadrumo-vault/`
+        push_help: Previsualitza amb `--dry-run` com quedaria el càlcul d'un model
+          i període en un full de Google Sheets dins del teu `cadrumo-vault/`; el
+          llibre s'escriu a Google amb `aeat app modelo spreadsheet publish`.
         review_help: Exportar un càlcul desat, esborrany o completat, com a llibre
           local de revisió immutable.
         year_help: Any de declaració (p. ex. 2025)

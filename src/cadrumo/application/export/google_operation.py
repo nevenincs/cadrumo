@@ -103,6 +103,10 @@ class GoogleSheetsExportSubjectMismatchError(CadrumoError):
     """The supervised subject contradicts the export payload profile."""
 
 
+class GoogleSheetsExportSavedReviewRequiredError(CadrumoError):
+    """Only a preview runs here; a Google workbook write is a saved-review publish."""
+
+
 class GoogleSheetsExportOperationRequest(CredentialFreeOperationRequest):
     """Immutable target for one active-profile Google Sheets export."""
 
@@ -462,21 +466,18 @@ class GoogleSheetsExportOperationExecutor:
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT)
 
         active_bucket_id = self._service.admit(payload)
+        if not payload.dry_run:
+            # The workbook a person keeps in Google is published from a saved
+            # calculation review; this scenario export can only preview.
+            raise GoogleSheetsExportSavedReviewRequiredError("Google Sheets export writes through a saved review")
         snapshot = self._service.snapshot(payload)
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PLAN)
         plan = self._service.plan(snapshot, prefill_relations=payload.prefill_relations)
         prepared = await asyncio.to_thread(self._service.prepare, active_bucket_id)
 
-        if payload.dry_run:
-            await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW)
-            remote = await asyncio.to_thread(self._service.remote, prepared, plan, dry_run=True)
-            await context.events.effect(OperationEffect.NONE)
-        else:
-            await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_APPLY)
-            await context.events.effect(OperationEffect.UNKNOWN)
-            async with context.cancellation.irreversible_section():
-                remote = await asyncio.to_thread(self._service.remote, prepared, plan, dry_run=False)
-            await context.events.effect(OperationEffect.UPDATED)
+        await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW)
+        remote = await asyncio.to_thread(self._service.remote, prepared, plan, dry_run=True)
+        await context.events.effect(OperationEffect.NONE)
 
         result = self._service.result(payload, snapshot, plan, remote)
         result_ref = await context.operands.put(result, written_at=now())
@@ -602,6 +603,7 @@ __all__ = [
     "GoogleSheetsExportPublicResultV1",
     "GoogleSheetsExportRemoteResult",
     "GoogleSheetsExportRootFolderRequiredError",
+    "GoogleSheetsExportSavedReviewRequiredError",
     "GoogleSheetsExportService",
     "GoogleSheetsExportSubjectMismatchError",
     "GoogleSheetsExportTokenMissingError",

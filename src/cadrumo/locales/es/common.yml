@@ -11854,8 +11854,6 @@ workspace:
       failed: No se ha podido hacer. Inténtalo de nuevo.
       not_done: No se ha hecho; no ha cambiado nada.
       refused: No se ha hecho. No ha cambiado nada.
-      refused_unread: No se ha hecho y no ha cambiado nada, pero Cadrumo no ha podido
-        leer el motivo.
       request_not_accepted: 'No se ha hecho y no ha cambiado nada: Cadrumo no ha aceptado
         lo que pidió esta ventana. Es un fallo de la aplicación, no de tus datos.'
     page:

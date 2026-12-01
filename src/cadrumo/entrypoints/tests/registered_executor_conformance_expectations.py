@@ -480,7 +480,7 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
         ),
         RegisteredExecutorConformanceCase(
             # The isolated settings name no Drive root folder, so the production
-            # transport refuses while planning, before any remote call.
+            # transport refuses the preview while planning, before any remote call.
             "export.google-sheets",
             OperationTerminalCondition.REFUSED,
             OperationEffect.NONE,

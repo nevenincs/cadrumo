@@ -420,13 +420,6 @@ pub(crate) async fn result(relayed: &Relayed<'_>) -> Result<Value> {
         json!({"action":"operation_result", "operation_id":relayed.operation}),
     )
     .await?;
-    if result["kind"] == "operation_refused" {
-        // The relay's closed code says why nothing could be read; the failure
-        // stays `unavailable` for every caller.
-        let mut refused = protocol();
-        refused.reason = result["code"].as_str().map(str::to_owned);
-        return Err(refused);
-    }
     if result["kind"] != "operation_result"
         || result["operation_id"] != relayed.operation
         || result["definition_id"] != relayed.definition
