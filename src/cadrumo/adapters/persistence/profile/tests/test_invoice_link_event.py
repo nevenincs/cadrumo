@@ -25,6 +25,7 @@ from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueReposi
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.errors import SecureObjectRevisionConflictError
+from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.invoices.transaction_linking import (
     link_invoice_transaction_catalogues,
@@ -173,10 +174,69 @@ def test_event_rolls_back_with_the_catalogues_on_a_mid_batch_failure(tmp_path: P
         assert set(events.load().events) == baseline
 
 
-def _seed(bucket_id: str) -> tuple[Invoice, Transaction]:
+def _link(
+    profile_bucket_id: str,
+    objects: SecureObjectRepository,
+    events: BucketEventHistoryRepository,
+    invoice: Invoice,
+    transaction: Transaction,
+) -> None:
+    with ledger_ports_for_test(bucket_id=profile_bucket_id, objects=objects, bucket_event_repository=events) as ports:
+        link_manual_transaction_invoice(
+            bucket_id=profile_bucket_id,
+            transaction_id=transaction.transaction_id,
+            invoice_id=invoice.invoice_id,
+            actor="operator",
+            ports=ports,
+            occurred_at=_NOW,
+        )
+
+
+def test_link_gives_a_movement_without_counterparty_the_invoice_counterparty(tmp_path: Path) -> None:
+    """A movement that names no counterparty takes the linked invoice's, keeping its identity.
+
+    The history records that the counterparty came from the invoice, never the name itself.
+    """
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        invoice, transaction = _seed(profile.bucket_id, counterparty=None)
+        events = BucketEventHistoryRepository(objects=profile.repository)
+        baseline = set(events.load().events)
+
+        _link(profile.bucket_id, profile.repository, events, invoice, transaction)
+
+        stored = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load().get(transaction.transaction_id)
+        assert stored is not None
+        assert stored.invoice_id == invoice.invoice_id
+        assert invoice.counterparty_name
+        assert stored.raw.counterparty == invoice.counterparty_name
+        assert stored.import_fingerprint == transaction.import_fingerprint
+        (event,) = (event for key, event in events.load().events.items() if key not in baseline)
+        assert event.payload["counterparty_source"] == "invoice"
+        assert all(invoice.counterparty_name not in value for value in event.payload.values())
+
+
+def test_link_keeps_the_counterparty_a_movement_already_names(tmp_path: Path) -> None:
+    """The link never overrules a counterparty the source or the person stated."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        invoice, transaction = _seed(profile.bucket_id, counterparty="Otro nombre")
+        events = BucketEventHistoryRepository(objects=profile.repository)
+        baseline = set(events.load().events)
+        assert invoice.counterparty_name != "Otro nombre"
+
+        _link(profile.bucket_id, profile.repository, events, invoice, transaction)
+
+        stored = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load().get(transaction.transaction_id)
+        assert stored is not None
+        assert stored.invoice_id == invoice.invoice_id
+        assert stored.raw.counterparty == "Otro nombre"
+        (event,) = (event for key, event in events.load().events.items() if key not in baseline)
+        assert "counterparty_source" not in event.payload
+
+
+def _seed(bucket_id: str, *, counterparty: str | None = "Cliente SL") -> tuple[Invoice, Transaction]:
     """Persist one unlinked invoice and one unlinked transaction."""
     invoice = _invoice()
-    transaction = _transaction()
+    transaction = _transaction(counterparty=counterparty)
     InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]))
     TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions([transaction]))
     return invoice, transaction
@@ -186,14 +246,14 @@ def _invoice() -> Invoice:
     return paid_servicios_invoice("INV-EVENT-1", issued_at=date(2026, 5, 1))
 
 
-def _transaction() -> Transaction:
+def _transaction(*, counterparty: str | None = "Cliente SL") -> Transaction:
     raw = RawTransaction(
         provider_transaction_id="bank-row-event-1",
         booked_date=date(2026, 5, 2),
         value_date=date(2026, 5, 2),
         amount=Decimal("121.00"),
         currency="EUR",
-        counterparty="Cliente SL",
+        counterparty=counterparty,
         description="Cliente SL",
         provenance=RawProvenance(
             source_path=Path("statement.csv"),
