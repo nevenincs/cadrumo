@@ -1061,6 +1061,8 @@ desktop:
       scope: Perfiles guardados en tu cuenta del sistema.
       sign_out_create: Cerrar sesión para crear un perfil
       title: Gestionar perfiles
+      undeletable: 'No se puede borrar desde aquí: su nombre no se puede pasar tal
+        cual a la orden con la que Cadrumo borra un perfil.'
     new_profile: Nuevo perfil
     no_profile: Ningún perfil activo
     no_profile_lead: Todavía no hay ningún perfil en este equipo.

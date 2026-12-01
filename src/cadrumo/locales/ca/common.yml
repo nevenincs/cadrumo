@@ -1052,6 +1052,8 @@ desktop:
       scope: Perfils desats al teu compte del sistema.
       sign_out_create: Tanca la sessió per crear un perfil
       title: Gestiona els perfils
+      undeletable: 'No es pot esborrar des d''aquí: el seu nom no es pot passar tal
+        com està escrit a l''ordre amb què Cadrumo esborra un perfil.'
     new_profile: Perfil nou
     no_profile: Cap perfil actiu
     no_profile_lead: Encara no hi ha cap perfil en aquest ordinador.

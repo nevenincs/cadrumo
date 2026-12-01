@@ -1011,6 +1011,8 @@ desktop:
       scope: Profiles stored in your OS account.
       sign_out_create: Sign out to create a profile
       title: Manage profiles
+      undeletable: 'It cannot be deleted here: its name cannot be passed as written
+        to the command Cadrumo deletes a profile with.'
     new_profile: New profile
     no_profile: No active profile
     no_profile_lead: There's no profile on this computer yet.

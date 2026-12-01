@@ -228,3 +228,28 @@ for (const locale of ["es", "ca", "hu"]) {
     );
   });
 }
+
+test("a profile whose name the delete command cannot take says why its deletion is off", async ({
+  page,
+}) => {
+  const manager = await manage(page, "odd-names");
+  const odd = manager.getByRole("listitem").filter({ hasText: "Rebajas 50%" });
+  const remove = odd.getByRole("button", {
+    name: label("desktop.account.manage.delete_title", {
+      name: "Rebajas 50%",
+    }),
+  });
+  await expect(remove).toBeDisabled();
+  await expect(odd.locator(".profile-undeletable")).toHaveText(
+    label("desktop.account.manage.undeletable"),
+  );
+  // Heard with the control it disables, not only seen beside it.
+  await expect(remove).toHaveAccessibleDescription(
+    label("desktop.account.manage.undeletable"),
+  );
+  const plain = manager
+    .getByRole("listitem")
+    .filter({ hasText: "Ana Soler Vidal" });
+  await expect(plain.getByRole("button")).toBeEnabled();
+  await expect(plain.locator(".profile-undeletable")).toHaveCount(0);
+});
