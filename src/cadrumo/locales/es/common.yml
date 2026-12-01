@@ -3421,10 +3421,13 @@ desktop:
           formato.'
         other: No importado. Revisa el archivo y vuelve a intentarlo.
         own_account_mismatch: Sus filas indican otra cuenta.
-        reader_unavailable: 'No se ha leído: la IA local, que lee este archivo, no
-          está lista.'
-        reader_unavailable_here: 'No se ha leído: el modelo que elegiste no está disponible
-          ahora mismo. Revísalo en el selector de modelos del agente.'
+        reader_unavailable: 'No se ha leído: los lectores integrados no lo reconocen
+          como extracto bancario. Un extracto necesita columnas de fecha, importe
+          y concepto. Si quieres, la IA local puede leerlo cuando esté lista.'
+        reader_unavailable_here: 'No se ha leído: los lectores integrados no lo reconocen
+          como extracto bancario. Un extracto necesita columnas de fecha, importe
+          y concepto. El modelo que elegiste para leerlo no está disponible ahora
+          mismo; revísalo en el selector de modelos del agente.'
         result_limit: 'Más de 4.096 filas: impórtalo por partes.'
         source_changed: El fichero ha cambiado desde la vista previa; vuelve a generarla.
         statement_account_missing: 'No importado: el archivo no indica ninguna cuenta
@@ -10826,10 +10829,11 @@ workspace:
       advice:
         applicability_undetermined: Tu perfil no permite determinar si debes presentar
           este modelo. Comprueba tus obligaciones.
-        applicable_window_missing: Puede afectarte, pero Cadrumo no dispone de un
-          plazo de presentación. Consulta el calendario oficial.
+        applicable_window_missing: Te corresponde presentarla, pero Cadrumo aún no
+          dispone de su plazo de presentación. Consulta el calendario oficial.
         registry_unmodeled: Cadrumo todavía no admite esta obligación. Compruébala
           y, si corresponde, preséntala por otra vía.
+        waiting_for: 'Para saber si debes presentarlo, responde en tu perfil: {fields}.'
       aeat_needs_check:
         help: Comprueba la evidencia de la AEAT para saber si este periodo está presentado.
       aeat_unlinked:
@@ -10856,6 +10860,7 @@ workspace:
         recorded: Registradas como presentadas
         this_year: Este año
         todo: Pendientes
+        undetermined_count: '{count} por comprobar'
       group:
         attention: Requiere atención
         in_progress: En curso
@@ -10928,6 +10933,7 @@ workspace:
         blocked: Algo impide presentarla
         calculated: Calculada, sin comprobar
         checked: Comprobada
+        deadline_unknown: Te corresponde, plazo aún no disponible
         draft: En preparación
         local_draft: Borrador local
         not_started: Sin empezar

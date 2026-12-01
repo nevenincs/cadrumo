@@ -116,6 +116,8 @@ def test_the_result_lists_each_row_once() -> None:
         profile_id=_PROFILE,
         output_language=OutputLanguage.EN,
         rows=(_row("due:a"), _row("due:b")),
+        pending_count=2,
+        undetermined_count=0,
         zones=(),
         sources=(),
     )
@@ -126,6 +128,8 @@ def test_the_result_lists_each_row_once() -> None:
             profile_id=_PROFILE,
             output_language=OutputLanguage.EN,
             rows=(_row("due:a"),) * 2,
+            pending_count=2,
+            undetermined_count=0,
             zones=(),
             sources=(),
         )

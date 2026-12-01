@@ -15,11 +15,13 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.user_profile.labels import profile_field_label_key
+from ..operations.next_step import OperationOpenProfileFieldStepV1
 from ..overview.calendar_models import OverviewAeatSubmissionState, OverviewLocalFilingState
 from ..overview.coverage import CoverageAdviceReason
 from .declaration_targets import DeclarationTarget
@@ -47,6 +49,7 @@ from .declarations_list import (
 )
 from .declarations_workspace_contracts import DeclarationsWorkspaceFilingRefV1
 from .filing_projection import ModeloRelatedFilingProjection
+from .profile_readiness_gate import open_profile_path_step
 from .work_form_header import ModeloFormDeadlineTone, deadline_tone, deadline_words
 from .work_form_wording import date_text, modelo_number, modelo_title, period_words
 
@@ -58,6 +61,16 @@ class ModeloDeclarationAeatFilingV1(BaseModel):
 
     #: That the AEAT confirms the filing, that it need not be filed again, and what cannot be done here yet.
     notes: tuple[str, ...] = Field(min_length=1)
+
+
+class ModeloDeclarationProfileQuestionV1(BaseModel):
+    """One unanswered profile field an undetermined obligation waits on, with the door to that field."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    #: The field's label in the filer's language.
+    label: str = Field(min_length=1)
+    next_step: OperationOpenProfileFieldStepV1
 
 
 class ModeloDeclarationListRowV1(BaseModel):
@@ -105,7 +118,10 @@ class ModeloDeclarationListRowV1(BaseModel):
     #: The details the row opens of a return the AEAT holds; set exactly when ``opens_aeat_filing`` is.
     aeat_filing: ModeloDeclarationAeatFilingV1 | None = None
     advice: CoverageAdviceReason | None = None
+    #: What the coverage advises, naming the profile fields the obligation waits on where it knows them.
     advice_words: str | None = None
+    #: The unanswered profile fields whose answer decides whether this obligation is owed, each with its door.
+    profile_questions: tuple[ModeloDeclarationProfileQuestionV1, ...] = ()
     #: Original local work beside a return the AEAT already holds.
     local_draft: bool = False
     local_filing_state: OverviewLocalFilingState | None = None
@@ -155,6 +171,30 @@ def _step_details(
     return (None if step is None else next_step_words(row, step, language), step is not None and opens_local_work(step))
 
 
+def _profile_question(path: str, language: OutputLanguage) -> ModeloDeclarationProfileQuestionV1:
+    step = open_profile_path_step(path)(language)
+    if not isinstance(step, OperationOpenProfileFieldStepV1):
+        raise InternalInvariantError("a profile path step opens a profile field")
+    return ModeloDeclarationProfileQuestionV1(label=_profile_field_words(path, language), next_step=step)
+
+
+def _advice_words(
+    row: DeclarationListRow,
+    questions: tuple[ModeloDeclarationProfileQuestionV1, ...],
+    language: OutputLanguage,
+) -> str | None:
+    """The coverage's advice, naming the fields the obligation waits on instead of the generic sentence when known."""
+    if row.advice is None:
+        return None
+    if questions:
+        return tr(
+            "workspace.declarations.list.advice.waiting_for",
+            fields="; ".join(question.label for question in questions),
+            locale=language.value,
+        )
+    return tr("workspace.declarations.list.advice." + row.advice.value, locale=language.value)
+
+
 def worded_list_row(
     row: DeclarationListRow,
     language: OutputLanguage,
@@ -169,6 +209,7 @@ def worded_list_row(
     filing_year, period_code, period_label = _period_details(row.period, language)
     step_label, open_work = _step_details(row, step, language)
     notes = aeat_filing_notes(row, language)
+    questions = tuple(_profile_question(path, language) for path in row.profile_paths)
     return ModeloDeclarationListRowV1(
         key=row.key,
         group=row.group,
@@ -198,9 +239,8 @@ def worded_list_row(
         calculation_notes=calculation_note_words(row, language),
         aeat_filing=None if notes is None else ModeloDeclarationAeatFilingV1(notes=notes),
         advice=row.advice,
-        advice_words=None
-        if row.advice is None
-        else tr("workspace.declarations.list.advice." + row.advice.value, locale=language.value),
+        advice_words=_advice_words(row, questions, language),
+        profile_questions=questions,
         local_draft=is_unlinked_local_draft(row),
         local_filing_state=local_state,
         aeat_submission_state=submission_state,

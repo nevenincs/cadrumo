@@ -14,7 +14,9 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.deadlines.effective_close import DEFAULT_DUE_SOON_DAYS
 from ....domain.deadlines.festivos import DeadlineHolidayCoverage
 from ....domain.deadlines.models import ObligationStatus
+from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnitState
+from ....domain.user_profile.labels import profile_field_label_key
 from ...overview.calendar import holiday_coverage_statement
 from ...overview.calendar_models import (
     OverviewAeatSubmissionState,
@@ -29,6 +31,7 @@ from ..declaration_summary import DeclarationSummary, DeclarationSummaryState
 from ..declaration_targets import DeclarationTarget
 from ..declarations_calendar import (
     DeclarationsCalendarEntryRefV1,
+    DeclarationsCalendarProfileQuestionV1,
     DeclarationsCalendarProjectionV1,
     DeclarationsCalendarSource,
     DeclarationsCalendarSourceStateV1,
@@ -285,11 +288,83 @@ def test_undetermined_and_window_missing_modelos_remain_visible_as_advice() -> N
         AdvisedObligation(modelo="349", reason=CoverageAdviceReason.APPLICABLE_WINDOW_MISSING),
     )
 
-    rows = declaration_list_rows(_workspace(), _calendar(advised=advice))
+    rows = {row.modelo: row for row in declaration_list_rows(_workspace(), _calendar(advised=advice))}
 
-    assert {row.modelo for row in rows} == {"100", "349"}
-    assert all(row.group is DeclarationListGroup.MAYBE and row.period is None for row in rows)
-    assert {row.advice for row in rows} == {item.reason for item in advice}
+    assert set(rows) == {"100", "349"}
+    assert all(row.period is None for row in rows.values())
+    assert {row.advice for row in rows.values()} == {item.reason for item in advice}
+    assert (rows["100"].group, rows["100"].state) == (DeclarationListGroup.MAYBE, "maybe")
+    # Owed, not in doubt: listed with the returns due, its window unknown.
+    assert (rows["349"].group, rows["349"].state) == (DeclarationListGroup.NOT_STARTED, "deadline_unknown")
+
+
+def test_the_list_counts_what_is_owed_apart_from_what_the_profile_leaves_undetermined() -> None:
+    advice = (
+        AdvisedObligation(modelo="130", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+        AdvisedObligation(modelo="111", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+        AdvisedObligation(modelo="100", reason=CoverageAdviceReason.APPLICABLE_WINDOW_MISSING),
+    )
+    later = _entry(external=False, period=Period.from_year_and_code(_YEAR, "2T"), close=date(_YEAR, 7, 21))
+    recorded = _local(DeclarationSummaryState.RECORDED)
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.ES
+    )
+
+    projection = project_declarations_list(request, _workspace(recorded), _calendar(later, advised=advice))
+
+    # The 303 2T due and the 100 owed without a window are pending; the recorded 1T is not.
+    assert projection.pending_count == 2
+    assert projection.undetermined_count == 2
+    assert projection.undetermined_count_words == tr(
+        "workspace.declarations.list.filter.undetermined_count", count=2, locale="es"
+    )
+    restored = ModeloDeclarationsListProjectionV1.model_validate_json(projection.model_dump_json())
+    assert restored == projection
+
+
+def test_nothing_undetermined_says_no_undetermined_count() -> None:
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.EN
+    )
+
+    projection = project_declarations_list(request, _workspace(), _calendar(_entry(external=False)))
+
+    assert (projection.pending_count, projection.undetermined_count) == (1, 0)
+    assert projection.undetermined_count_words is None
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_an_undetermined_row_names_the_profile_fields_it_waits_on_with_a_door_to_each(
+    language: OutputLanguage,
+) -> None:
+    path = "irpf.art109_activity_income_withholding_ge_70pct"
+    advice = (
+        AdvisedObligation(modelo="130", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+        AdvisedObligation(modelo="038", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),
+    )
+    calendar = _calendar(advised=advice).model_copy(
+        update={
+            "profile_questions": (
+                DeclarationsCalendarProfileQuestionV1(profile_field_path=path, affected_modelos=(ModeloCode("130"),)),
+            )
+        }
+    )
+
+    rows = {row.modelo: row for row in worded_declaration_list(_workspace(), calendar, language)}
+
+    label = tr(profile_field_label_key("irpf", "art109_activity_income_withholding_ge_70pct"), locale=language.value)
+    waiting = rows["130"]
+    assert [question.label for question in waiting.profile_questions] == [label]
+    assert [question.next_step.path for question in waiting.profile_questions] == [path]
+    assert waiting.advice_words == tr(
+        "workspace.declarations.list.advice.waiting_for", fields=label, locale=language.value
+    )
+    # A modelo no single field decides keeps the general sentence and offers no door.
+    general = rows["038"]
+    assert general.profile_questions == ()
+    assert general.advice_words == tr(
+        "workspace.declarations.list.advice.applicability_undetermined", locale=language.value
+    )
 
 
 def test_an_undetermined_modelo_stays_advised_beside_a_period_started_by_hand() -> None:

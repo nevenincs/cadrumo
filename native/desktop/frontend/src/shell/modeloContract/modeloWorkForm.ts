@@ -16,6 +16,7 @@ import type {
   ModeloFormDeadlineTone,
   ModeloVerificationFindingKind,
   ModeloVerificationFindingSeverity,
+  OperationOpenProfileFieldStepV1,
   OutputLanguage,
   PreconditionVerdictSnapshot,
   PublicPeriod,
@@ -43,6 +44,7 @@ import type {
   ModeloFormExportHold,
   ModeloFormFileView,
   ModeloFormFiling,
+  ModeloFormJourney,
   ModeloFormNextStep,
   ModeloFormReceipt,
   ModeloFormResultDirection,
@@ -53,7 +55,6 @@ import type {
   SourceSurface,
 } from "./modeloWork";
 import type {
-  PublicModeloWorkFormLoadV1,
   PublicRefundEligibility,
   PublicScalarValueV1,
   PublicSpanishTaxIdFormat,
@@ -907,16 +908,6 @@ export type OperationOpenMovementStepV1 = {
 };
 
 /**
- * Fill in one profile detail the refusal named, at the schema path it lives
- * at.
- */
-export type OperationOpenProfileFieldStepV1 = {
-  kind: "open_profile_field";
-  path: string;
-  words: string;
-};
-
-/**
  * Open the declaration one work unit holds, where its own form says what it
  * still lacks.
  */
@@ -1300,4 +1291,14 @@ export type PublicModeloWorkForm = {
   modelo_name: string | null;
   modelo_number: string | null;
   period_words: string | null;
+};
+
+/**
+ * Typed local-human workbench view of ModeloWorkFormLoadV1.
+ */
+export type PublicModeloWorkFormLoadV1 = {
+  form: PublicModeloWorkForm;
+  verified: boolean;
+  filed: boolean;
+  journey: ModeloFormJourney;
 };

@@ -260,6 +260,29 @@ def _validate_calendar_aeat_certainty(entry: DeclarationsCalendarEntryRefV1) -> 
         raise ValueError("AEAT justificante state and verification flag disagree")
 
 
+class DeclarationsCalendarProfileQuestionV1(BaseModel):
+    """One profile field still unanswered, and the obligations its answer decides."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    profile_field_path: str = Field(min_length=1, max_length=128)
+    affected_modelos: tuple[ModeloCode, ...] = Field(min_length=1)
+
+
+def _profile_questions(calendar: OverviewCalendar) -> tuple[DeclarationsCalendarProfileQuestionV1, ...]:
+    """The calendar's unanswered profile fields that name one field each, in the calendar's order."""
+    questions: dict[str, set[ModeloCode]] = {}
+    for warning in calendar.warnings:
+        if warning.profile_field_path is not None and warning.affected_modelos:
+            questions.setdefault(warning.profile_field_path, set()).update(
+                ModeloCode(modelo) for modelo in warning.affected_modelos
+            )
+    return tuple(
+        DeclarationsCalendarProfileQuestionV1(profile_field_path=path, affected_modelos=tuple(sorted(modelos)))
+        for path, modelos in questions.items()
+    )
+
+
 class DeclarationsCalendarProjectionV1(BaseModel):
     """Immutable safe full calendar suitable for a frontend."""
 
@@ -279,6 +302,8 @@ class DeclarationsCalendarProjectionV1(BaseModel):
     positively found applicable. An obligation the calendar could not decide is
     in neither list; ``coverage`` names it as undetermined.
     """
+    profile_questions: tuple[DeclarationsCalendarProfileQuestionV1, ...] = ()
+    """The unanswered profile fields that decide whether an obligation is owed, each with the modelos it decides."""
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -311,6 +336,7 @@ def project_declarations_calendar(
         entries=tuple(rows),
         coverage=calendar.coverage,
         suppressed_entries=project_suppressed_calendar_entries(calendar.suppressed_entries),
+        profile_questions=_profile_questions(calendar),
     )
 
 
@@ -614,6 +640,7 @@ def _validate_recovery_action(
 __all__ = [
     "DECLARATIONS_CALENDAR_CONTRACT_VERSION",
     "DeclarationsCalendarEntryRefV1",
+    "DeclarationsCalendarProfileQuestionV1",
     "DeclarationsCalendarProjectionError",
     "DeclarationsCalendarProjectionV1",
     "DeclarationsCalendarSource",

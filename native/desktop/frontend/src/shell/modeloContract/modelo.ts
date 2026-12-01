@@ -1033,6 +1033,16 @@ export type ObservationSourceKind =
 export type OperationEffect = "none" | "updated" | "partial" | "unknown";
 
 /**
+ * Fill in one profile detail the refusal named, at the schema path it lives
+ * at.
+ */
+export type OperationOpenProfileFieldStepV1 = {
+  kind: "open_profile_field";
+  path: string;
+  words: string;
+};
+
+/**
  * Closed enumeration of CLI / API output language BCP-47 tags.
  *
  * The four members match the locale catalogues committed under

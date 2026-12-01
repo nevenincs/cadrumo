@@ -18,7 +18,7 @@ from contextlib import AbstractContextManager
 from typing import Final, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -52,7 +52,10 @@ from .declarations_list import (
     calendar_sources,
     deadline_note_words,
     declaration_list_rows,
+    pending_count,
     source_notices,
+    undetermined_count,
+    undetermined_count_words,
     zone_states,
 )
 from .declarations_list_projection import (
@@ -88,6 +91,12 @@ class ModeloDeclarationsListProjectionV1(BaseModel):
     profile_id: UUID
     output_language: OutputLanguage
     rows: tuple[ModeloDeclarationListRowV1, ...]
+    #: How many rows the filer positively has to deal with: every one neither recorded nor only advised.
+    pending_count: int = Field(ge=0)
+    #: How many modelos the profile cannot yet say are owed, counted apart from ``pending_count``.
+    undetermined_count: int = Field(ge=0)
+    #: ``undetermined_count`` in the filer's language; ``None`` when it is zero.
+    undetermined_count_words: str | None = None
     #: Every area of the local declarations, in canonical order, with whether it could be read and when.
     zones: tuple[ModeloDeclarationsListZoneV1, ...]
     #: Every source of the filing calendar, with whether it could be read and when.
@@ -174,6 +183,9 @@ def project_declarations_list(
             profile_id=payload.profile_id,
             output_language=language,
             rows=tuple(worded_list_row(row, language, workspace.filings) for row in rows),
+            pending_count=pending_count(rows),
+            undetermined_count=undetermined_count(rows),
+            undetermined_count_words=undetermined_count_words(rows, language),
             zones=zone_states(workspace, language),
             sources=calendar_sources(calendar, language),
             notices=source_notices(workspace, calendar, language, activity_start_unanswered=activity_start_unanswered),

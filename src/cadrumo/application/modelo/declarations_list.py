@@ -78,6 +78,8 @@ class DeclarationListRow:
     declaration: DeclarationsWorkspaceDeclarationRefV1 | None = None
     calendar: DeclarationsCalendarEntryRefV1 | None = None
     advice: CoverageAdviceReason | None = None
+    #: The unanswered profile fields whose answer decides an undetermined obligation, as schema paths.
+    profile_paths: tuple[str, ...] = ()
 
     @property
     def deadline(self) -> date | None:
@@ -183,13 +185,33 @@ def declaration_list_rows(
     rows.extend(_calendar_declaration_rows(dates, local_addresses))
     if calendar is not None:
         rows.extend(
-            DeclarationListRow(
-                f"advice:{item.modelo}", item.modelo, None, "maybe", DeclarationListGroup.MAYBE, advice=item.reason
-            )
+            _advice_row(item.modelo, item.reason, calendar)
             for item in calendar.coverage.advised
             if _advice_still_open(item.modelo, item.reason, local_addresses)
         )
     return tuple(rows)
+
+
+def _advice_row(
+    modelo: str, reason: CoverageAdviceReason, calendar: DeclarationsCalendarProjectionV1
+) -> DeclarationListRow:
+    """One modelo the coverage advises: owed with its deadline unknown, or waiting on the profile.
+
+    A modelo the profile positively owes but whose filing window the registry
+    does not hold is due, not in doubt, so it is listed with the returns due;
+    only an undetermined one asks the filer to check, naming the profile
+    fields whose answer decides it.
+    """
+    if reason is CoverageAdviceReason.APPLICABLE_WINDOW_MISSING:
+        return DeclarationListRow(
+            f"advice:{modelo}", modelo, None, "deadline_unknown", DeclarationListGroup.NOT_STARTED, advice=reason
+        )
+    paths = tuple(
+        question.profile_field_path for question in calendar.profile_questions if modelo in question.affected_modelos
+    )
+    return DeclarationListRow(
+        f"advice:{modelo}", modelo, None, "maybe", DeclarationListGroup.MAYBE, advice=reason, profile_paths=paths
+    )
 
 
 def _advice_still_open(modelo: str, reason: CoverageAdviceReason, local_addresses: set[tuple[str, int, str]]) -> bool:
@@ -303,7 +325,7 @@ _DIRECTION_WORDS: Final = MappingProxyType(
         ModeloFormResultDirection.UNKNOWN: "unknown",
     }
 )
-_NO_RESULT_STATES: Final[frozenset[str]] = frozenset({"not_started", "maybe", "aeat_unlinked"})
+_NO_RESULT_STATES: Final[frozenset[str]] = frozenset({"not_started", "maybe", "deadline_unknown", "aeat_unlinked"})
 _CLOSED_STATES: Final[frozenset[str]] = frozenset({"recorded", "superseded", "discarded"})
 _OPEN_WORK_STATES: Final[frozenset[str]] = frozenset({"draft", "calculated", "checked"})
 
@@ -487,6 +509,7 @@ _HELP_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "aeat_unlinked": "workspace.declarations.list.aeat_unlinked.help.confirmed",
         "unreadable": "workspace.declarations.list.unreadable.help",
         "maybe": "workspace.declarations.list.maybe.help",
+        "deadline_unknown": "workspace.declarations.list.advice.applicable_window_missing",
         "aeat_needs_check": "workspace.declarations.list.aeat_needs_check.help",
     }
 )
@@ -667,6 +690,24 @@ def source_notices(
     return tuple(lines)
 
 
+def pending_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many rows the filer positively has to deal with: every one not recorded and not only advised."""
+    return sum(1 for row in rows if row.group not in {DeclarationListGroup.RECORDED, DeclarationListGroup.MAYBE})
+
+
+def undetermined_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many modelos the profile cannot yet say are owed, counted apart from what is pending."""
+    return sum(1 for row in rows if row.group is DeclarationListGroup.MAYBE)
+
+
+def undetermined_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
+    """The undetermined count as the list says it beside the pending one; ``None`` when nothing is undetermined."""
+    count = undetermined_count(rows)
+    if count == 0:
+        return None
+    return tr("workspace.declarations.list.filter.undetermined_count", count=count, locale=language.value)
+
+
 def applicable_modelos(rows: tuple[DeclarationListRow, ...]) -> frozenset[str]:
     """The modelos the list shows the filer as theirs: every one a row names, but those it only advises."""
     return frozenset(row.modelo for row in rows if row.state != "maybe")
@@ -780,6 +821,7 @@ __all__ = [
     "observed_text",
     "opens_aeat_filing",
     "opens_local_work",
+    "pending_count",
     "preferred_creation_target",
     "result_words",
     "row_days",
@@ -788,5 +830,7 @@ __all__ = [
     "source_words",
     "starting_creation_targets",
     "state_words",
+    "undetermined_count",
+    "undetermined_count_words",
     "zone_states",
 ]

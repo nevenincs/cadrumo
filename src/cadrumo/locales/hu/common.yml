@@ -3401,10 +3401,13 @@ desktop:
           ezt a formátumot.'
         other: Nincs importálva. Ellenőrizd a fájlt, és próbáld újra.
         own_account_mismatch: A sorai másik számlát neveznek meg.
-        reader_unavailable: 'Nincs beolvasva: a helyi MI, amely ezt a fájlt olvassa,
-          nem áll készen.'
-        reader_unavailable_here: 'Nincs beolvasva: a kiválasztott modell jelenleg
-          nem érhető el. Ellenőrizd az ügynök modellválasztójában.'
+        reader_unavailable: 'Nincs beolvasva: a beépített olvasók nem ismerik fel
+          bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
+          kell. Ha szeretnéd, a helyi MI beolvashatja, amint készen áll.'
+        reader_unavailable_here: 'Nincs beolvasva: a beépített olvasók nem ismerik
+          fel bankszámlakivonatként. Egy kivonathoz dátum, összeg és közlemény oszlop
+          kell. A beolvasásra kiválasztott modell jelenleg nem érhető el; ellenőrizd
+          az ügynök modellválasztójában.'
         result_limit: 'Több mint 4096 sor: importáld részletekben.'
         source_changed: 'Az előnézet óta megváltozott: nézd meg újra.'
         statement_account_missing: 'Nincs importálva: a fájl nem nevez meg felvehető
@@ -10773,10 +10776,12 @@ workspace:
       advice:
         applicability_undetermined: A profilod alapján nem állapítható meg, hogy be
           kell-e nyújtanod ezt a bevallást. Ellenőrizd az adókötelezettségeidet.
-        applicable_window_missing: Ez az adókötelezettség érinthet téged, de a Cadrumo
-          nem ismeri a benyújtási határidőt. Ellenőrizd a hivatalos naptárat.
+        applicable_window_missing: Be kell nyújtanod, de a Cadrumo még nem ismeri
+          a benyújtási időszakát. Ellenőrizd a hivatalos naptárat.
         registry_unmodeled: A Cadrumo még nem támogatja ezt az adókötelezettséget.
           Ellenőrizd, és szükség esetén nyújtsd be más módon.
+        waiting_for: 'Hogy kiderüljön, be kell-e nyújtanod, válaszolj a profilodban:
+          {fields}.'
       aeat_needs_check:
         help: Ellenőrizd az AEAT adatait, hogy kiderüljön, benyújtották-e a bevallást.
       aeat_unlinked:
@@ -10803,6 +10808,7 @@ workspace:
         recorded: Benyújtottként rögzítve
         this_year: Idei év
         todo: Teendők
+        undetermined_count: '{count} ellenőrizendő'
       group:
         attention: Figyelmet igényel
         in_progress: Folyamatban
@@ -10875,6 +10881,7 @@ workspace:
         blocked: Valami akadályozza a benyújtást
         calculated: Kiszámítva, nincs ellenőrizve
         checked: Ellenőrizve
+        deadline_unknown: Be kell nyújtanod, a határidő még nem elérhető
         draft: Kitöltés alatt
         local_draft: Helyi piszkozat
         not_started: Nincs elkezdve
