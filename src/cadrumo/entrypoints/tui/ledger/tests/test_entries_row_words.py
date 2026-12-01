@@ -1,4 +1,4 @@
-"""Apuntes reads each movement in the operator's own words: the day, the signed money and the way it moved."""
+"""Apuntes reads each movement in the words the ledger grid and the readable export use: day, figure, direction."""
 
 from __future__ import annotations
 
@@ -54,29 +54,30 @@ async def test_apuntes_lists_the_newest_movement_first() -> None:
 
 
 @pytest.mark.asyncio
-async def test_apuntes_signs_money_in_and_out_and_names_the_direction() -> None:
+async def test_apuntes_writes_each_figure_and_says_which_way_the_money_moved() -> None:
     rows = dict(await _painted_rows())
     entries = {entry.transaction_id: entry for entry in ledger_projection().entries}
     by_direction = {entries[key].direction: cells for key, cells in rows.items()}
 
     with override_settings(cadrumo_output_language="es"):
-        incoming = tr("tui.ledger.entry_tools.direction.incoming")
-        outgoing = tr("tui.ledger.entry_tools.direction.outgoing")
+        incoming = tr("desktop.ledger.direction.incoming")
+        outgoing = tr("desktop.ledger.direction.outgoing")
 
-    # The figures are written out by hand: Spanish grouping, decimal comma, a hard space before the euro.
-    assert by_direction["outgoing"]["amount"] == "\u22121.250,00\u00a0\u20ac"
-    assert by_direction["incoming"]["amount"] == "+480,50\u00a0\u20ac"
+    # The figures are written out by hand: Spanish grouping and decimal comma, then the currency code.
+    assert by_direction["outgoing"]["amount"] == "1.250,00 EUR"
+    assert by_direction["incoming"]["amount"] == "480,50 EUR"
     assert by_direction["outgoing"]["direction"] == outgoing
     assert by_direction["incoming"]["direction"] == incoming
+    assert incoming != outgoing
     for key, cells in rows.items():
         assert cells["date"] != entries[key].date
 
 
 def test_an_amount_the_ledger_cannot_read_stays_as_stored() -> None:
-    assert entry_amount_words("n/a", "EUR", "outgoing") == "n/a EUR"
+    assert entry_amount_words("n/a", "EUR") == "n/a EUR"
 
 
-def test_a_transfer_between_own_accounts_is_unsigned_and_a_foreign_currency_keeps_its_code() -> None:
+def test_a_figure_keeps_its_places_and_a_foreign_currency_keeps_its_code() -> None:
     with override_settings(cadrumo_output_language="es"):
-        assert entry_amount_words("15.5", "EUR", "INTERNAL_TRANSFER") == "15,50\u00a0\u20ac"
-        assert entry_amount_words("15.5", "USD", "outgoing") == "\u221215,5 USD"
+        assert entry_amount_words("15.5", "USD") == "15,50 USD"
+        assert entry_amount_words("0.125", "EUR") == "0,125 EUR"

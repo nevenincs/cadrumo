@@ -50,7 +50,7 @@ def _entry_cells(row: LedgerEntryRowV1) -> dict[str, str]:
     return {
         "date": entry_date_words(entry.date),
         "description": entry.description,
-        "amount": entry_amount_words(entry.amount, entry.currency, entry.direction),
+        "amount": entry_amount_words(entry.amount, entry.currency),
         "review_status": review_status_label(row.review_status),
         "counterparty": entry.counterparty,
         "classification": classification_label(entry.business_classification),
@@ -86,8 +86,8 @@ class LedgerEntriesScreen(LedgerWorkspaceScreen):
     80-column floor, so narrow terminals drop the lowest-priority columns
     rather than overflowing the right edge, where content is unreachable. The
     order in `_COLUMNS` is that priority: date and description first because
-    they identify the entry, review status last-but-kept because it is what the
-    operator is acting on.
+    they identify the entry, then the amount with the direction that says
+    which way it moved, then the review status the operator is acting on.
 
     Nothing is withheld -- every column returns as the terminal widens, and the
     projection behind it always carries the full record.
@@ -99,10 +99,11 @@ class LedgerEntriesScreen(LedgerWorkspaceScreen):
         ("date", "tui.ledger.column.date", 10),
         ("description", "tui.ledger.column.description", 24),
         ("amount", "tui.ledger.column.amount", 14),
+        # The amount is a magnitude: the direction beside it says whether the money came in or went out.
+        ("direction", "tui.ledger.column.direction", 10),
         ("review_status", "tui.ledger.column.review_status", 10),
         ("counterparty", "tui.ledger.column.counterparty", 18),
         ("classification", "tui.ledger.column.classification", 12),
-        ("direction", "tui.ledger.column.direction", 10),
     )
 
     def __init__(self, controller: LedgerWorkspaceController) -> None:

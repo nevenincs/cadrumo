@@ -8416,15 +8416,6 @@ tui:
       cancelled: A módosítás visszavonva; semmi sem lett mentve.
       choose_entry: Előbb válassz egy tételt a Tételek vagy a Felülvizsgálat nézetben;
         ez az eszköz a kiválasztott tétellel dolgozik.
-      classification:
-        business: Üzleti
-        failed_validation: Nem ment át az ellenőrzésen
-        mixed: Vegyes
-        not_yet_processed: Még nincs feldolgozva
-        personal: Személyes
-        processed_unclassified: Feldolgozva, besorolás nélkül
-        reviewed_excluded: Ellenőrizve és kizárva
-        skipped_by_rule: Szabály miatt kihagyva
       column:
         classification: Besorolás
         description: Leírás
@@ -8835,23 +8826,10 @@ tui:
         window_empty: Ezen az oldalon nincs tétel ({total} összesen)
       cancel: Mégse
       cancelled: Megszakítva. Semmi sem lett rögzítve.
-      classification:
-        business: Vállalkozási
-        failed_validation: Nem ment át az ellenőrzésen
-        mixed: Vegyes
-        not_yet_processed: Még nincs feldolgozva
-        personal: Magán
-        processed_unclassified: Feldolgozva, besorolás nélkül
-        reviewed_excluded: Átnézve és kizárva
-        skipped_by_rule: Szabály kihagyta
       column:
         lifecycle: Állapot
         marked: Összevonás
       confirm: Megerősítés és mentés
-      direction:
-        incoming: Bevétel
-        internal_transfer: Saját átvezetés
-        outgoing: Kiadás
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Új exportálás indítása
@@ -8922,11 +8900,6 @@ tui:
         gap: Hiány a kivonatban
         original_file: Eredeti fájl hibája
         parser: Olvasási hiba
-      lifecycle:
-        active: Aktív
-        archived: Archivált
-        split: Felosztva
-        stashed: Félretéve
       order:
         asc: Növekvő
         desc: Csökkenő

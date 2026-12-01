@@ -101,7 +101,7 @@ async def test_allocation_writes_the_reviewed_share_and_refuses_one_outside_the_
             assert entry.business_pct == "0.4"
             assert text(screen, "#categorisation-outcome") == tr(
                 "tui.ledger.categorisation.allocate.done",
-                classification=tr("tui.ledger.categorisation.classification.mixed"),
+                classification=tr("desktop.ledger.classification.mixed"),
                 share="0.4",
                 category="vehiculo",
             )
@@ -139,7 +139,7 @@ async def test_a_split_whose_children_do_not_add_up_is_refused_before_anything_i
             assert text(screen, "#categorisation-outcome") == tr(
                 "tui.ledger.categorisation.split.done",
                 count=3,
-                parent=tr("tui.ledger.categorisation.classification.not_yet_processed"),
+                parent=tr("desktop.ledger.classification.not_yet_processed"),
             )
 
 

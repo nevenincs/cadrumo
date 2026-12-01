@@ -20,8 +20,6 @@ from ..components.language import localized
 from ..components.widgets import ContentDataTable
 from .controller import review_status_label
 from .entries_common import (
-    CLASSIFICATION_LOCALE_KEYS,
-    DIRECTION_LOCALE_KEYS,
     classification_label,
     direction_label,
     entry_amount_words,
@@ -66,12 +64,12 @@ def status_options() -> list[tuple[str, str]]:
 
 def direction_options() -> list[tuple[str, str]]:
     """Return translated browser choices."""
-    return [(tr(DIRECTION_LOCALE_KEYS[member]), member.value.lower()) for member in TransactionDirection]
+    return [(direction_label(member.value), member.value.lower()) for member in TransactionDirection]
 
 
 def classification_options() -> list[tuple[str, str]]:
     """Return translated browser choices."""
-    return [(tr(CLASSIFICATION_LOCALE_KEYS[member]), member.value) for member in BusinessClassification]
+    return [(classification_label(member.value), member.value) for member in BusinessClassification]
 
 
 def issue_options() -> list[tuple[str, str]]:
@@ -124,7 +122,7 @@ def row_cells(row: LedgerTransactionReviewProjection, marked: Mapping[str, str])
     return {
         "date": entry_date_words(transaction.date),
         "description": transaction.description,
-        "amount": entry_amount_words(transaction.amount, transaction.currency, transaction.direction),
+        "amount": entry_amount_words(transaction.amount, transaction.currency),
         "review_status": review_status_label(row.review_status.value),
         "lifecycle": lifecycle_label(transaction.lifecycle_state),
         "marked": tr("tui.ledger.entry_tools.browse.marked") if transaction.transaction_id in marked else "",

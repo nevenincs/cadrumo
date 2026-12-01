@@ -8456,15 +8456,6 @@ tui:
       cancelled: Cambio cancelado; no se ha escrito nada.
       choose_entry: Primero elige un apunte en Apuntes o Revisión; esta herramienta
         actúa sobre el apunte seleccionado.
-      classification:
-        business: Profesional
-        failed_validation: No superó la validación
-        mixed: Mixta
-        not_yet_processed: Aún sin procesar
-        personal: Personal
-        processed_unclassified: Procesado sin clasificar
-        reviewed_excluded: Revisado y excluido
-        skipped_by_rule: Omitido por una regla
       column:
         classification: Clasificación
         description: Descripción
@@ -8882,23 +8873,10 @@ tui:
         window_empty: No hay apuntes en esta página de {total}
       cancel: Cancelar
       cancelled: Cancelado. No se ha escrito nada.
-      classification:
-        business: Actividad
-        failed_validation: No superó la validación
-        mixed: Mixto
-        not_yet_processed: Sin procesar
-        personal: Personal
-        processed_unclassified: Procesado sin clasificar
-        reviewed_excluded: Revisado y excluido
-        skipped_by_rule: Omitido por una regla
       column:
         lifecycle: Estado
         marked: Fusionar
       confirm: Confirmar y guardar
-      direction:
-        incoming: Ingreso
-        internal_transfer: Traspaso propio
-        outgoing: Gasto
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Iniciar otra exportación
@@ -8970,11 +8948,6 @@ tui:
         gap: Hueco en el extracto
         original_file: Incidencia del fichero original
         parser: Incidencia de lectura
-      lifecycle:
-        active: Activo
-        archived: Archivado
-        split: Dividido
-        stashed: Apartado
       order:
         asc: Ascendente
         desc: Descendente

@@ -8261,15 +8261,6 @@ tui:
       cancelled: Change cancelled; nothing was written.
       choose_entry: Choose an entry in Entries or Review first; this tool acts on
         the selected entry.
-      classification:
-        business: Business
-        failed_validation: Failed validation
-        mixed: Mixed
-        not_yet_processed: Not processed yet
-        personal: Personal
-        processed_unclassified: Processed, not classified
-        reviewed_excluded: Reviewed and excluded
-        skipped_by_rule: Skipped by a rule
       column:
         classification: Classification
         description: Description
@@ -8681,23 +8672,10 @@ tui:
         window_empty: No entries on this page of {total}
       cancel: Cancel
       cancelled: Cancelled. Nothing was written.
-      classification:
-        business: Business
-        failed_validation: Failed validation
-        mixed: Mixed
-        not_yet_processed: Not yet processed
-        personal: Personal
-        processed_unclassified: Processed, not classified
-        reviewed_excluded: Reviewed and excluded
-        skipped_by_rule: Skipped by a rule
       column:
         lifecycle: State
         marked: Merge
       confirm: Confirm and save
-      direction:
-        incoming: Incoming
-        internal_transfer: Own transfer
-        outgoing: Outgoing
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Start another export
@@ -8766,11 +8744,6 @@ tui:
         gap: Gap in the statement
         original_file: Original file issue
         parser: Reading issue
-      lifecycle:
-        active: Active
-        archived: Archived
-        split: Split
-        stashed: Set aside
       order:
         asc: Ascending
         desc: Descending

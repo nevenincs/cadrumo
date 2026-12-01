@@ -8443,15 +8443,6 @@ tui:
       cancelled: Canvi cancel·lat; no s'ha escrit res.
       choose_entry: Primer tria un apunt a Apunts o Revisió; aquesta eina actua sobre
         l'apunt seleccionat.
-      classification:
-        business: Professional
-        failed_validation: No ha superat la validació
-        mixed: Mixta
-        not_yet_processed: Encara sense processar
-        personal: Personal
-        processed_unclassified: Processat sense classificar
-        reviewed_excluded: Revisat i exclòs
-        skipped_by_rule: Omès per una regla
       column:
         classification: Classificació
         description: Descripció
@@ -8865,23 +8856,10 @@ tui:
         window_empty: No hi ha apunts en aquesta pàgina de {total}
       cancel: Cancel·la
       cancelled: Cancel·lat. No s'ha escrit res.
-      classification:
-        business: Activitat
-        failed_validation: No ha superat la validació
-        mixed: Mixt
-        not_yet_processed: Sense processar
-        personal: Personal
-        processed_unclassified: Processat sense classificar
-        reviewed_excluded: Revisat i exclòs
-        skipped_by_rule: Omès per una regla
       column:
         lifecycle: Estat
         marked: Fusiona
       confirm: Confirma i desa
-      direction:
-        incoming: Ingrés
-        internal_transfer: Traspàs propi
-        outgoing: Despesa
       entry_label: '{date} · {amount} {currency} · {description}'
       export:
         again: Inicia una altra exportació
@@ -8950,11 +8928,6 @@ tui:
         gap: Buit a l'extracte
         original_file: Incidència del fitxer original
         parser: Incidència de lectura
-      lifecycle:
-        active: Actiu
-        archived: Arxivat
-        split: Dividit
-        stashed: Apartat
       order:
         asc: Ascendent
         desc: Descendent

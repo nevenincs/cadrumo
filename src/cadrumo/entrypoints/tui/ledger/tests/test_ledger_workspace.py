@@ -16,7 +16,7 @@ from .....application.ledger.workspace import (
     LedgerWorkspaceAvailability,
     LedgerWorkspaceProjectionV1,
 )
-from .....application.modelo.work_form_wording import date_text
+from .....application.modelo.value_presentation import date_words
 from .....application.operator_actions.catalogue import lookup_action
 from .....application.operator_actions.models import ActionReference
 from .....application.user_profile.language_resolver import adopt_profile_output_language, register_language_resolver
@@ -297,10 +297,10 @@ async def test_entry_rows_show_the_operator_their_own_facts_and_tables_are_each_
             await settle(pilot)
             assert tuple(widget.id for widget in screen.focus_chain) == ("ledger-navigation", "ledger-entries")
             copy = _all_copy(screen)
-            outgoing = tr("tui.ledger.entry_tools.direction.outgoing", locale="es")
-    # Money out reads with the minus sign in Spanish marks; the day reads as the workbench writes a date.
-    day = date_text(date.fromisoformat(entry.date), OutputLanguage.ES)
-    for field in (day, "\u22121.250,00\u00a0\u20ac", outgoing, entry.counterparty, entry.description):
+            outgoing = tr("desktop.ledger.direction.outgoing", locale="es")
+    # The figure reads in Spanish marks beside its direction; the day reads as every screen writes a date.
+    day = date_words(date.fromisoformat(entry.date), OutputLanguage.ES)
+    for field in (day, "1.250,00 EUR", outgoing, entry.counterparty, entry.description):
         assert field in copy, f"the entry's own {field!r} is not shown to the operator"
     for raw in (entry.date, entry.amount, entry.direction):
         assert raw not in copy, f"the stored token {raw!r} is painted instead of its words"

@@ -39,17 +39,6 @@ from .controller import LedgerWorkspaceController
 from .workspace_presentation import door_refusal_text, ledger_workspace_page
 from .workspace_screen import LedgerWorkspaceScreen
 
-_CLASSIFICATION_LOCALE_KEYS: Final[dict[BusinessClassification, str]] = {
-    BusinessClassification.BUSINESS: "tui.ledger.categorisation.classification.business",
-    BusinessClassification.PERSONAL: "tui.ledger.categorisation.classification.personal",
-    BusinessClassification.MIXED: "tui.ledger.categorisation.classification.mixed",
-    BusinessClassification.NOT_YET_PROCESSED: "tui.ledger.categorisation.classification.not_yet_processed",
-    BusinessClassification.PROCESSED_UNCLASSIFIED: "tui.ledger.categorisation.classification.processed_unclassified",
-    BusinessClassification.SKIPPED_BY_RULE: "tui.ledger.categorisation.classification.skipped_by_rule",
-    BusinessClassification.FAILED_VALIDATION: "tui.ledger.categorisation.classification.failed_validation",
-    BusinessClassification.REVIEWED_EXCLUDED: "tui.ledger.categorisation.classification.reviewed_excluded",
-}
-
 OPERATOR_CLASSIFICATIONS: Final[tuple[BusinessClassification, ...]] = (
     BusinessClassification.BUSINESS,
     BusinessClassification.PERSONAL,
@@ -88,15 +77,6 @@ def field(key: str, /, *, id: str, max_length: int = 0) -> Input:
 def action_row(*buttons: Button, id: str | None = None) -> ItemGrid:
     """Lay buttons out in one row that wraps on a narrow terminal."""
     return ItemGrid(*buttons, id=id, classes="categorisation-actions", min_column_width=ACTION_MIN_COLUMN_WIDTH)
-
-
-def classification_label(value: str) -> str:
-    """Name a business classification in the operator's language, or show an unknown token as it is."""
-    try:
-        member = BusinessClassification(value.upper())
-    except ValueError:
-        return value
-    return tr(_CLASSIFICATION_LOCALE_KEYS[member])
 
 
 def short_id(identifier: str) -> str:
@@ -453,7 +433,6 @@ __all__ = [
     "Wording",
     "action",
     "action_row",
-    "classification_label",
     "field",
     "heading",
     "line",

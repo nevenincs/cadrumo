@@ -34,7 +34,6 @@ from .categorisation_common import (
     StagedChangeV1,
     action,
     action_row,
-    classification_label,
     field,
     heading,
     line,
@@ -43,6 +42,7 @@ from .categorisation_common import (
 )
 from .categorisation_doors import LedgerBulkClassifyDoorV1, LedgerSelectionDoorV1
 from .controller import LedgerWorkspaceController
+from .entries_common import classification_label
 from .text_values import blank_to_none
 
 BULK_PAGE_SIZE: Final = 200

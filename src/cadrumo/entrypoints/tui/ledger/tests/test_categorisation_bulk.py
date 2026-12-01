@@ -88,7 +88,7 @@ async def test_the_review_lists_every_row_of_the_page_and_every_row_is_sent() ->
             assert text(screen, "#categorisation-staged") == tr(
                 "tui.ledger.categorisation.bulk.stage",
                 count=3,
-                classification=tr("tui.ledger.categorisation.classification.business"),
+                classification=tr("desktop.ledger.classification.business"),
                 category="suministros_oficina",
             )
 
@@ -158,7 +158,7 @@ async def test_a_mixed_page_sends_every_row_and_shows_the_operations_own_report(
             assert text(screen, "#categorisation-staged") == tr(
                 "tui.ledger.categorisation.bulk.stage",
                 count=6,
-                classification=tr("tui.ledger.categorisation.classification.business"),
+                classification=tr("desktop.ledger.classification.business"),
                 category="-",
             )
 
