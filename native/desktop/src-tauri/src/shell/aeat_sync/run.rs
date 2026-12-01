@@ -8,7 +8,7 @@
 //! The run keeps item addresses and closed states only. Which operation an
 //! item submits, and how its settlement reads, belong to the driver.
 use super::admitted::Area;
-use super::outcome::{self, Counts, Outcome, Reason};
+use super::outcome::{self, Counts, Outcome, Reason, Word};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -86,6 +86,11 @@ pub(crate) enum ItemState {
 /// window can name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncRunPart")
+)]
 pub(crate) enum Part {
     NifIva,
     Tgvi,
@@ -195,7 +200,7 @@ pub(crate) struct AreaView {
     pub(crate) area: Area,
     pub(crate) state: AreaState,
     /// The worst of the items settled so far, in the window's words.
-    pub(crate) outcome: Option<&'static str>,
+    pub(crate) outcome: Option<Word>,
     pub(crate) items: Vec<ItemView>,
 }
 #[derive(Debug, PartialEq, Eq, Serialize)]

@@ -2,13 +2,15 @@ import type {
   AeatSyncAreaOutcome,
   AeatSyncItemState,
   AeatSyncRunArea,
-  AeatSyncRunPart,
   AeatSyncRunPort,
   AeatSyncRunSnapshot,
   AeatSyncRunState,
 } from "../shell/aeatSyncRun";
 import type { AeatSyncAreaId } from "../shell/aeatSync";
-import type { AeatSyncReason } from "../shell/aeatSyncResults";
+import type {
+  AeatSyncReason,
+  AeatSyncRunPart,
+} from "../shell/aeatSyncContract";
 
 declare global {
   interface Window {

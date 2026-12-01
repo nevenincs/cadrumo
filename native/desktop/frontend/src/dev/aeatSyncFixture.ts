@@ -1,7 +1,6 @@
 import type {
   AeatSyncArea,
   AeatSyncPort,
-  AeatSyncScope,
   AeatSyncStart,
   AeatSyncStatus,
 } from "../shell/aeatSync";
@@ -10,6 +9,7 @@ import {
   SERVED_RENTA_PAGE,
 } from "./servedBorradorGuide";
 import { servedFilingYears } from "./servedYearAuthority";
+import type { AeatSyncScope } from "../shell/aeatSyncContract";
 
 /** What the scenario's AEAT data page is served. */
 export type AeatSyncMode =

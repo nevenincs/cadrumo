@@ -30,7 +30,7 @@ use notification_document::{
     __tauri_command_name_aeat_sync_notification_document_capture, aeat_sync_notification_document,
     aeat_sync_notification_document_capture,
 };
-use outcome::{Counts, Outcome, Reason};
+use outcome::{Counts, Outcome, Reason, Word};
 use run::{Part, Run, Settled, Snapshot, Step};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -1134,7 +1134,7 @@ struct FailedPart {
 #[derive(Debug, PartialEq, Serialize)]
 struct AreaResult {
     area: Area,
-    outcome: &'static str,
+    outcome: Word,
     at: Option<String>,
     new_count: u64,
     changed_count: u64,
@@ -1443,8 +1443,13 @@ pub async fn aeat_sync_results(
 
 /// How one row action settled, as the window words it.
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "FiledRowActionSettled")
+)]
 pub struct RowSettled {
-    outcome: &'static str,
+    outcome: Word,
     reason: Option<Reason>,
 }
 
@@ -1831,3 +1836,5 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod window_schema;

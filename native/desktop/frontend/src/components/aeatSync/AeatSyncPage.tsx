@@ -28,7 +28,6 @@ import {
   aeatSyncFailure,
   useAeatSync,
   type AeatSyncArea,
-  type AeatSyncBringArea,
   type AeatSyncAreaId,
   type AeatSyncCountKind,
   type AeatSyncPort,
@@ -49,6 +48,7 @@ import { AeatSyncRunView } from "./AeatSyncProgress";
 import { BorradorGuide } from "./BorradorGuide";
 import { Results } from "./Results";
 import { UpdateChoice, type AeatSyncChoice } from "./UpdateChoice";
+import type { AeatSyncBringArea } from "../../shell/aeatSyncContract";
 
 // An icon and a token colour for each standing, so the state reads at a glance.
 const STATE_LOOK: Record<AeatSyncState, { icon: IconName; tone: string }> = {

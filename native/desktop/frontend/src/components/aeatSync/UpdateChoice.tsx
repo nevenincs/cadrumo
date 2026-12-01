@@ -10,13 +10,12 @@ import {
 } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
+import type { AeatSyncPort, AeatSyncStart } from "../../shell/aeatSync";
+import { useStrings } from "../../shell/strings";
 import type {
   AeatSyncBringArea,
-  AeatSyncPort,
   AeatSyncScope,
-  AeatSyncStart,
-} from "../../shell/aeatSync";
-import { useStrings } from "../../shell/strings";
+} from "../../shell/aeatSyncContract";
 
 /** What the person chose before an update: a queue over the chosen areas,
  * or the whole history in one step. */

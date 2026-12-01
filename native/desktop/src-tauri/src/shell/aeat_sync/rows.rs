@@ -25,6 +25,11 @@ pub(crate) struct Served {
 /// Where one action of one row stands, as the window words it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "FiledRowActionState")
+)]
 pub(crate) enum ActionState {
     Idle,
     Running,
@@ -36,6 +41,11 @@ pub(crate) enum ActionState {
 
 /// One action offered on a row, with where it stands.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "FiledRowActionView")
+)]
 pub(crate) struct ActionView {
     pub(crate) action: RowAction,
     pub(crate) state: ActionState,

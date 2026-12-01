@@ -33,6 +33,11 @@ pub(super) const WHOLE_HISTORY: &str = "live.filed-history.pull";
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize,
 )]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "AeatSyncBringArea")
+)]
 pub(crate) enum Area {
     Census,
     Identity,
@@ -74,6 +79,11 @@ impl Area {
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize,
 )]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "FiledRowAction")
+)]
 pub(crate) enum RowAction {
     /// The declaration read again from the AEAT register.
     Recapture,

@@ -13,7 +13,6 @@ import {
   type AeatSyncFailedPart,
   type AeatSyncResult,
   type AeatSyncResultsPort,
-  type FiledRowAction,
 } from "../../shell/aeatSyncResults";
 import { formatInstantDay } from "../../shared/dateFormats";
 import { useStrings, type Translate } from "../../shell/strings";
@@ -22,6 +21,7 @@ import { FiledResults } from "./FiledResults";
 import { NotificationResults } from "./NotificationResults";
 import { OUTCOME_ICONS } from "./outcomeIcons";
 import { UnknownWarning } from "./UnknownWarning";
+import type { FiledRowAction } from "../../shell/aeatSyncContract";
 
 /** A count's sentence, in its singular or plural form. */
 function counted(t: Translate, key: string, count: number): string {

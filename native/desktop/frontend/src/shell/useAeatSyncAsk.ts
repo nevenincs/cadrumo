@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { AeatSyncBringArea } from "./aeatSync";
 import type { Layout } from "./layout";
 import type { useNavigator } from "./navigation/useNavigator";
+import type { AeatSyncBringArea } from "./aeatSyncContract";
 
 /** An update of some areas asked for from another page: the AEAT sync page
  * takes it over once it has the profile's areas and asks the person first,

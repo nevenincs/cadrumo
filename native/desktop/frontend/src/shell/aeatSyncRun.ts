@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AeatSyncAreaId } from "./aeatSync";
 import { aeatSyncFailure } from "./aeatSync";
-import type { AeatSyncReason } from "./aeatSyncResults";
 import { sessionEnded } from "./sessionGate";
+import type { AeatSyncReason, AeatSyncRunPart } from "./aeatSyncContract";
 
 // The run of an update from AEAT as the window follows it: which kinds of
 // data are being read, what each part came to, and the few things the person
@@ -22,17 +22,6 @@ export type AeatSyncItemState =
   | "not_available"
   | "unknown"
   | "not_started";
-
-/** Which part of an area with several kinds of part an item reads, as the
- * host names it. */
-export type AeatSyncRunPart =
-  | "nif_iva"
-  | "tgvi"
-  | "list"
-  | "document"
-  | "history"
-  | "wallet"
-  | "whole_history";
 
 /** One part of an area: the whole area, or one year of filed declarations. */
 export type AeatSyncRunItem = {

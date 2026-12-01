@@ -12,12 +12,16 @@ import type {
   AeatSyncResults,
   AeatSyncResultsPort,
   FiledRow,
-  FiledRowAction,
-  FiledRowActionSettled,
-  FiledRowActionView,
   NotificationRow,
 } from "../shell/aeatSyncResults";
 import type { NotificationDocumentViewPublicResultV1 } from "../shell/notificationDocumentContract";
+import type {
+  AeatSyncOutcome,
+  FiledRowAction,
+  FiledRowActionSettled,
+  FiledRowActionState,
+  FiledRowActionView,
+} from "../shell/aeatSyncContract";
 
 /** What the scenario's AEAT results are served. */
 export type AeatSyncResultsMode =
@@ -441,6 +445,14 @@ export function aeatSyncResultsFixture(
   // Where each row's demo reads stand, as the host would keep them.
   const standing = new Map<string, FiledRowActionSettled>();
   const attempts = new Map<string, number>();
+  // As the host keeps a settled row read: one neither brought, nothing found
+  // nor unknown stands failed, with its reason.
+  const rowState = (outcome: AeatSyncOutcome): FiledRowActionState =>
+    outcome === "brought" ||
+    outcome === "nothing_found" ||
+    outcome === "unknown"
+      ? outcome
+      : "failed";
   const overlaid = (results: AeatSyncResults): AeatSyncResults => ({
     ...results,
     filed: results.filed.map((row) => ({
@@ -448,7 +460,11 @@ export function aeatSyncResultsFixture(
       actions: row.actions.map((view) => {
         const settled = standing.get(`${row.key}:${view.action}`);
         return settled
-          ? { ...view, state: settled.outcome, reason: settled.reason }
+          ? {
+              ...view,
+              state: rowState(settled.outcome),
+              reason: settled.reason,
+            }
           : view;
       }),
     })),

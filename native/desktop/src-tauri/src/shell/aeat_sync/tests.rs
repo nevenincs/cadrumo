@@ -359,7 +359,10 @@ async fn the_whole_history_is_one_step_that_cannot_be_stopped() {
     assert_eq!(snapshot.state, RunState::Done);
     assert_eq!(snapshot.areas.len(), 1);
     assert_eq!(snapshot.areas[0].area, Area::Filed);
-    assert_eq!(snapshot.areas[0].outcome, Some("partial"));
+    assert_eq!(
+        snapshot.areas[0].outcome,
+        Some(crate::shell::aeat_sync::outcome::Word::Partial)
+    );
     let item = &snapshot.areas[0].items[0];
     assert_eq!(
         (item.year, item.part, item.state),
@@ -831,13 +834,22 @@ fn an_area_is_served_the_worst_of_its_settled_items() {
     assert_eq!((outcome(&run, 0), outcome(&run, 1)), (None, None));
     let (first, _) = run.next().unwrap();
     run.settle(first, Settled::of(Outcome::Brought));
-    assert_eq!(outcome(&run, 0), Some("brought"));
+    assert_eq!(
+        outcome(&run, 0),
+        Some(crate::shell::aeat_sync::outcome::Word::Brought)
+    );
     let (second, _) = run.next().unwrap();
     run.settle(second, Settled::of(Outcome::Failed(Reason::Unavailable)));
-    assert_eq!(outcome(&run, 0), Some("failed"));
+    assert_eq!(
+        outcome(&run, 0),
+        Some(crate::shell::aeat_sync::outcome::Word::Failed)
+    );
     let (third, _) = run.next().unwrap();
     run.settle(third, Settled::of(Outcome::NothingFound));
-    assert_eq!(outcome(&run, 1), Some("nothing_found"));
+    assert_eq!(
+        outcome(&run, 1),
+        Some(crate::shell::aeat_sync::outcome::Word::NothingFound)
+    );
 }
 
 #[test]
@@ -1326,7 +1338,7 @@ fn the_whole_history_reads_partial_where_something_was_kept_beside_a_failure() {
     ] {
         assert_eq!(read(unknown.clone()).0, Outcome::Unknown, "{unknown}");
     }
-    assert_eq!(Outcome::Partial.word(), "partial");
+    assert_eq!(json!(Outcome::Partial.word()), "partial");
 }
 
 #[test]
@@ -1384,7 +1396,7 @@ fn an_area_takes_the_worst_of_its_items() {
     assert_eq!(table::worst([skipped, Brought]), Some(Brought));
     assert_eq!(table::worst([skipped, NothingFound]), Some(NothingFound));
     assert_eq!(table::worst([skipped]), Some(skipped));
-    assert_eq!(skipped.word(), "not_available");
+    assert_eq!(json!(skipped.word()), "not_available");
     let partly = Outcome::Partial;
     assert_eq!(table::worst([Brought, partly]), Some(partly));
     assert_eq!(
@@ -1589,7 +1601,7 @@ fn no_identifier_code_or_path_reaches_the_window() {
     assert_eq!(results.areas[0].at.as_deref(), at);
     assert!(results.areas[0].review_pending);
     let vat = results.areas.iter().find(|a| a.area == Area::Vat).unwrap();
-    assert_eq!((vat.outcome, vat.failed.len()), ("failed", 1));
+    assert_eq!((json!(vat.outcome), vat.failed.len()), (json!("failed"), 1));
     let register = results
         .areas
         .iter()
@@ -2445,7 +2457,10 @@ async fn a_read_served_as_not_available_is_never_resumed_or_retried() {
         (identity.items[0].state, identity.items[0].reason),
         (ItemState::NotAvailable, Some(Reason::SignInMethod))
     );
-    assert_eq!(identity.outcome, Some("brought"));
+    assert_eq!(
+        identity.outcome,
+        Some(crate::shell::aeat_sync::outcome::Word::Brought)
+    );
     assert_eq!(snapshot.areas[1].items[1].reason, Some(Reason::NoPeriod));
     let item = identity.items[0].item;
     assert_eq!(
