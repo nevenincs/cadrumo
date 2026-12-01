@@ -37,7 +37,7 @@ import {
 } from "../../../shell/ledgerPeriods";
 import { ServedOptions } from "../suggestions/ServedOptions";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
-import { INVOICE_TSV_COLUMNS, invoicesTsv } from "../transfer/tsv";
+import { invoicesTsv } from "../transfer/tsv";
 import { periodText } from "../ledgerWords";
 import { InvoiceEditor, type EditorTarget } from "./InvoiceEditor";
 import {
@@ -665,10 +665,7 @@ export function InvoicesSection({
           aria-disabled={rows.length === 0 ? true : undefined}
           onClick={() => {
             if (rows.length === 0) return;
-            const header = INVOICE_TSV_COLUMNS.map((column) =>
-              t(`desktop.ledger.export.tsv.${column}`),
-            );
-            copy(invoicesTsv(header, rows)).then(
+            copy(invoicesTsv(t, locale, rows)).then(
               () =>
                 setToast(
                   t("desktop.ledger.export.copied_invoices", {

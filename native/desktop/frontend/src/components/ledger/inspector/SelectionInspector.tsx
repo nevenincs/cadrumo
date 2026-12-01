@@ -56,7 +56,7 @@ import {
 } from "../movements/movementWords";
 import { currencySums } from "../movements/movementsModel";
 import { STATUS_ICONS } from "../movements/MovementCells";
-import { MOVEMENT_TSV_COLUMNS, movementsTsv } from "../transfer/tsv";
+import { movementsTsv } from "../transfer/tsv";
 import type { ActionRequest } from "./ActionDialog";
 import type { SectionInspectorContext } from "./inspectorContext";
 import {
@@ -830,14 +830,7 @@ export function SelectionInspector({
               variant="outline"
               size="sm"
               onClick={() =>
-                void copy(
-                  movementsTsv(
-                    MOVEMENT_TSV_COLUMNS.map((column) =>
-                      t(`desktop.ledger.export.tsv.${column}`),
-                    ),
-                    selected,
-                  ),
-                ).then(() =>
+                void copy(movementsTsv(t, locale, selected)).then(() =>
                   say(
                     t("desktop.ledger.inspector.selection.copied", {
                       count: selected.length,

@@ -1527,6 +1527,8 @@ application:
           xml_cii: CII e-számla
           xml_facturae: Facturae e-számla
           xml_ubl: UBL e-számla
+    export:
+      absent: nincs adat
     periods:
       served:
         annual: Év

@@ -3085,7 +3085,10 @@ desktop:
       copy_selection: Copia com a TSV
       count_unknown: No s'ha pogut llegir el nombre de moviments.
       counting: S'està comptant…
-      description: Un fitxer local per a tu o el teu gestor. No s'envia res a l'AEAT.
+      description: 'Un fitxer per a tu o el teu gestor amb els moviments del període,
+        amb les columnes i paraules del llibre: la factura pel seu número i el NIF
+        de la contrapart quan la factura l''indica, sense identificadors interns.
+        No s''envia res a l''AEAT.'
       done: El fitxer s'ha desat
       done_note: 'Moviments escrits a {name}: {count}.'
       file: Desa com a

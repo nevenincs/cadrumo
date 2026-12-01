@@ -19,7 +19,8 @@ from textual.widgets import Button, Checkbox, Input, Select, Static
 from ....application.export.tabular import ExportSerializationFormat
 from ....application.ledger.export_operation import LedgerExportProjection, LedgerExportRequest
 from ....core.errors.hierarchy import CadrumoError, InternalInvariantError
-from ....core.i18n.render import tr
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import output_language, tr
 from ....core.operations import OperationEffect
 from ..account import AccountSessionExpiredError
 from ..components.language import localized
@@ -196,6 +197,8 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
                 ),
                 include_inactive=self.query_one("#entries-export-inactive", Checkbox).value,
                 period=period,
+                # The file is written in the workbench's language.
+                output_language=OutputLanguage(output_language()),
             )
         except ValidationError:
             raise ValueError(tr("tui.ledger.entry_tools.export.path_invalid")) from None

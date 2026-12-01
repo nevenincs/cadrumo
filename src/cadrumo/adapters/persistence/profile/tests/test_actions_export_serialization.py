@@ -85,9 +85,9 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
     assert result.media_type == "text/csv"
     assert result.byte_size == len(result.payload)
     assert len(result.sha256) == 64
-    assert [row["transaction_id"] for row in parsed] == [second.ref.transaction_id, first.ref.transaction_id]
-    assert parsed[1]["taxable_base"] == "100.00"
-    assert parsed[1]["purchase_invoice_evidence_id"] == ""
+    assert [row["Descripción"] for row in parsed] == ["client payment", "material oficina"]
+    assert parsed[1]["Base imponible"] == "100,00"
+    assert [row.transaction_id for row in result.rows] == [second.ref.transaction_id, first.ref.transaction_id]
     assert transaction_repository.load().get(first.ref.transaction_id) is not None
     events = event_repository.load().for_bucket(BUCKET_ID)
     assert events[-1].event_type is BucketEventType.LEDGER_TRANSACTION_EXPORTED
@@ -140,16 +140,16 @@ def test_export_ledger_transactions_serializes_iva_category_and_counterparty_cou
     text = exported.payload.decode("utf-8")
     if export_format is ExportSerializationFormat.CSV:
         reader = csv.DictReader(StringIO(text))
-        assert "iva_category" in (reader.fieldnames or ())
-        assert "counterparty_country" in (reader.fieldnames or ())
+        assert "Categoría de IVA" in (reader.fieldnames or ())
+        assert "País de la contraparte" in (reader.fieldnames or ())
         rows = tuple(reader)
     else:
         rows = tuple(json.loads(line) for line in text.splitlines() if line.strip())
         assert rows
-        assert "iva_category" in rows[0]
-        assert "counterparty_country" in rows[0]
+        assert "Categoría de IVA" in rows[0]
+        assert "País de la contraparte" in rows[0]
 
     assert len(rows) == 1
-    assert rows[0]["transaction_id"] == created.ref.transaction_id
-    assert rows[0]["iva_category"] == IvaCategory("intra_community_supply").value
-    assert rows[0]["counterparty_country"] == "DE"
+    assert created.ref.transaction_id not in text
+    assert rows[0]["Categoría de IVA"] == "Entrega intracomunitaria"
+    assert rows[0]["País de la contraparte"] == "DE"

@@ -1,31 +1,30 @@
 """Application export service for bucket-scoped manual ledger snapshots.
 
 The export action reads a loaded
-:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`, projects
-:class:`~cadrumo.application.ledger.models.LedgerExportRow` instances, serializes them
-with :func:`~cadrumo.application.export.tabular.serialize_tabular_rows`, emits a
+:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`, writes
+the chosen movements as a file a person reads (see
+:mod:`~cadrumo.application.ledger.export_readable`) through
+:func:`~cadrumo.application.export.tabular.serialize_tabular_rows`, emits a
 ``LEDGER_TRANSACTION_EXPORTED`` bucket event, and returns
-:class:`~cadrumo.application.ledger.models.LedgerExportResult`.
+:class:`~cadrumo.application.ledger.models.LedgerExportResult`, whose
+:class:`~cadrumo.application.ledger.models.LedgerExportRow` report of the same
+movements stays on the machine. No importer reads the file back.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from ...core.atomic_write import atomic_write_bytes
 from ...core.decimal.formatting import format_decimal
 from ...core.hashing import content_hash_hex
-
-if TYPE_CHECKING:
-    pass
-
 from ...core.period import Period
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
+from ...domain.invoices.models import Invoice
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
-from ..export.tabular import serialize_tabular_rows
+from ..export.tabular import ExportSerializationFormat, serialize_tabular_rows
 from .actions_common import (
     build_ledger_bucket_event,
     normalise_timestamp,
@@ -34,49 +33,13 @@ from .actions_common import (
     resolve_revision_guarded_transaction_repository,
     save_transaction_catalogue_and_events,
 )
+from .export_readable import readable_export_table, readable_sheet_title
 from .models import (
     LedgerExportCommand,
     LedgerExportResult,
     LedgerExportRow,
 )
 from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
-
-_LEDGER_EXPORT_FIELDNAMES = (
-    "bucket_id",
-    "transaction_id",
-    "lifecycle_state",
-    "invoice_id",
-    "booked_date",
-    "value_date",
-    "operation_date",
-    "accrual_date",
-    "effective_date",
-    "amount",
-    "currency",
-    "direction",
-    "counterparty",
-    "description",
-    "source_jurisdiction",
-    "business_classification",
-    "business_pct",
-    "category_id",
-    "taxable_base",
-    "iva_rate",
-    "iva_amount",
-    "iva_category",
-    "counterparty_country",
-    "counterparty_identification_state",
-    "irpf_category",
-    "usage_ratio_id",
-    "prorrata_reference",
-    "purchase_invoice_evidence_id",
-    "attachment_ids",
-    "notes",
-    "created_by",
-    "created_source_command",
-    "value_in_eur",
-    "fx_rate",
-)
 
 
 def export_ledger_transactions(
@@ -86,8 +49,12 @@ def export_ledger_transactions(
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
     occurred_at: datetime | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+    invoices: Mapping[str, Invoice] | None = None,
 ) -> LedgerExportResult:
     """Export rows for a :class:`~cadrumo.application.ledger.models.LedgerExportCommand`.
+
+    ``invoices`` is the profile's invoice catalogue by id; the file names each
+    linked invoice from it, and without it names none.
 
     Returns:
         :class:`~cadrumo.application.ledger.models.LedgerExportResult`: The export outcome.
@@ -104,10 +71,18 @@ def export_ledger_transactions(
         include_inactive=command.include_inactive,
         period=command.period,
     )
+    fieldnames, cells = readable_export_table(
+        _ledger_export_transactions(catalogue, include_inactive=command.include_inactive, period=command.period),
+        invoices=invoices or {},
+        language=command.language,
+        include_inactive=command.include_inactive,
+        typed=command.export_format is ExportSerializationFormat.XLSX,
+    )
     serialized = serialize_tabular_rows(
-        tuple(row.model_dump(mode="json") for row in rows),
-        fieldnames=_LEDGER_EXPORT_FIELDNAMES,
+        cells,
+        fieldnames=fieldnames,
         export_format=command.export_format,
+        sheet_title=readable_sheet_title(command.language),
     )
     if command.output_path is not None:
         output_path = command.output_path
@@ -135,6 +110,7 @@ def export_ledger_transactions(
         payload={
             "source_command": command.source_command,
             "export_format": command.export_format.value,
+            "language": command.language.value,
             "include_inactive": str(command.include_inactive).lower(),
             "row_count": str(serialized.row_count),
             "byte_size": str(serialized.byte_size),
@@ -168,6 +144,30 @@ def export_ledger_transactions(
     )
 
 
+def _ledger_export_transactions(
+    catalogue: TransactionCatalogue,
+    *,
+    include_inactive: bool,
+    period: Period | None,
+) -> tuple[Transaction, ...]:
+    """The movements an export takes, in date order: the one selection the file and the report share."""
+    transactions = (
+        transaction
+        for transaction in catalogue.values()
+        if (include_inactive or transaction.lifecycle_state is TransactionLifecycleState.ACTIVE)
+        and (period is None or period.contains(transaction.raw.value_date or transaction.raw.booked_date))
+    )
+    return tuple(
+        sorted(
+            transactions,
+            key=lambda item: (
+                item.raw.value_date or item.raw.booked_date,
+                item.transaction_id,
+            ),
+        )
+    )
+
+
 def _ledger_export_rows(
     catalogue: TransactionCatalogue,
     *,
@@ -175,21 +175,9 @@ def _ledger_export_rows(
     include_inactive: bool,
     period: Period | None = None,
 ) -> tuple[LedgerExportRow, ...]:
-    transactions = tuple(
-        transaction
-        for transaction in catalogue.values()
-        if (include_inactive or transaction.lifecycle_state is TransactionLifecycleState.ACTIVE)
-        and (period is None or period.contains(transaction.raw.value_date or transaction.raw.booked_date))
-    )
     return tuple(
         ledger_export_row(bucket_id=bucket_id, transaction=transaction)
-        for transaction in sorted(
-            transactions,
-            key=lambda item: (
-                item.raw.value_date or item.raw.booked_date,
-                item.transaction_id,
-            ),
-        )
+        for transaction in _ledger_export_transactions(catalogue, include_inactive=include_inactive, period=period)
     )
 
 

@@ -2,7 +2,10 @@
 // registered Python models; do not edit. Regenerate with
 // `node scripts/ledger-operation-contract.mjs`; `--check` fails when it is stale.
 import type { FileToken } from "./ledger";
-import type { TransactionId } from "./ledgerClassificationContract";
+import type {
+  OutputLanguage,
+  TransactionId,
+} from "./ledgerClassificationContract";
 import type { OperationNextStepV1 } from "./ledgerDocumentContract";
 import type { ContentDigest, PublicPeriod } from "./ledgerInvoiceContract";
 import type { PreconditionVerdictSnapshot } from "./ledgerInvoiceImportContract";
@@ -46,7 +49,11 @@ export type LedgerExportProjection = {
 };
 
 /**
- * The operator's explicit artifact destination and canonical export filters.
+ * The operator's explicit artifact destination, canonical export filters and
+ * the file's language.
+ *
+ * `output_language` is the language the file's headings, words, dates and
+ * figures are written in.
  */
 export type LedgerExportRequest = {
   profile_id: string;
@@ -55,6 +62,7 @@ export type LedgerExportRequest = {
   include_inactive?: boolean;
   period?: PublicPeriod | null;
   actor?: string | null;
+  output_language?: OutputLanguage;
 };
 
 /**

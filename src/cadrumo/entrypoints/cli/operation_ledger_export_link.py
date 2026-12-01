@@ -52,6 +52,7 @@ def export_ledger_for_cli(
         include_inactive=include_inactive,
         period=public_period,
         actor=actor or str(client.profile_id),
+        output_language=OutputLanguage(active_output_language()),
     )
     completed = run_registered_operation(
         client,

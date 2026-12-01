@@ -22,6 +22,8 @@ from ...core.decimal.grammar import is_non_negative_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import (
     DEFAULT_CURRENCY,
+    DEFAULT_OUTPUT_LANGUAGE,
+    OutputLanguage,
 )
 from ...core.filing_year import FilingYear
 from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
@@ -951,7 +953,13 @@ class LedgerCatalogueResetReport(BaseModel):
 
 
 class LedgerExportCommand(BaseModel):
-    """Backend command for exporting one bucket's canonical ledger rows."""
+    """Backend command for exporting one bucket's ledger rows to a file a person reads.
+
+    The file is written in ``language``: the ledger grid's columns, headings and
+    words, figures and dates in that language's marks (a workbook keeps them as
+    numbers and dates), the linked invoice by its number and the counterparty's
+    NIF where an invoice states it, and no internal identifier.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -966,6 +974,7 @@ class LedgerExportCommand(BaseModel):
     period: Period | None = None
     actor: str = Field(default="operator", min_length=1, max_length=BUCKET_ACTOR_LABEL_MAX_LENGTH)
     source_command: str = Field(default="aeat app ledger export", min_length=1, max_length=128)
+    language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
     @field_validator("bucket_id", "actor", "source_command")
     @classmethod

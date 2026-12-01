@@ -1535,6 +1535,8 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
+    export:
+      absent: sense dada
     periods:
       served:
         annual: Any

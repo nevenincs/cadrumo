@@ -3067,7 +3067,9 @@ desktop:
       copy_selection: Másolás TSV-ként
       count_unknown: A tételek számát nem sikerült beolvasni.
       counting: Számolás…
-      description: Helyi fájl neked vagy a könyvelődnek. Semmi sem megy az AEAT-nek.
+      description: 'Fájl neked vagy a könyvelődnek az időszak tételeivel, a könyv
+        oszlopaival és szavaival: a számla a számával és a partner adószáma, ha a
+        számla feltünteti, belső azonosítók nélkül. Semmi sem megy az AEAT-nek.'
       done: A fájl elkészült
       done_note: 'Kiírt tételek ({name}): {count}.'
       file: Mentés másként

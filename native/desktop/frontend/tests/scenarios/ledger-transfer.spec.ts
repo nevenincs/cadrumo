@@ -1165,6 +1165,44 @@ test("the export file is chosen last and cleared when the format or period chang
   expect(stored).not.toMatch(/-3T|\.xlsx/);
 });
 
+test("the export asks for its file in the window's language", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await target.evaluate(() => {
+    const port = window.__fixtureLedger!;
+    const seen: Record<string, unknown>[] = [];
+    (window as unknown as { __exportSends: typeof seen }).__exportSends = seen;
+    const submit = port.submit;
+    port.submit = async (definition, payload) => {
+      if (definition === "ledger.export")
+        seen.push(payload as Record<string, unknown>);
+      return submit(definition, payload);
+    };
+  });
+  await button(head(target), "desktop.ledger.action.export").click();
+  const dialog = exportDialog(target);
+  await expect(
+    dialog.getByRole("button", {
+      name: label("desktop.ledger.export.description"),
+    }),
+  ).toBeVisible();
+  await button(dialog, "desktop.ledger.export.choose_file").click();
+  await dialog.locator(".ledger-export-send").click();
+  await expect(
+    dialog.getByRole("heading", {
+      name: label("desktop.ledger.export.heading_done"),
+    }),
+  ).toBeFocused();
+  const sends = await target.evaluate(
+    () =>
+      (window as unknown as { __exportSends: Record<string, unknown>[] })
+        .__exportSends,
+  );
+  expect(sends).toHaveLength(1);
+  expect(["es", "en", "ca", "hu"]).toContain(sends[0]!.output_language);
+});
+
 test("the export counts readiness with the page's own pills and keeps its button in view", async ({
   page: target,
 }) => {
@@ -1229,6 +1267,44 @@ test("staged changes hold the export until the person reviews them or exports wi
   const events = await target.evaluate(() => window.__exportEvents ?? []);
   expect(events.slice(-2)).toEqual(["close", "review"]);
   expect(events[0]).toMatch(/^copy:\d+$/);
+});
+
+test("the invoices copied from the export are said in the page's words, without tokens or ids", async ({
+  page: target,
+}) => {
+  await target.goto("/primitives.html?harness=ledger-export&staged=0");
+  const dialog = exportDialog(target);
+  await button(dialog, "desktop.ledger.export.copy_invoices").click();
+  await expect(dialog).toContainText(/Invoices copied: \d+/);
+  const copied = await target.evaluate(() => window.__exportCopied ?? "");
+  const [header, ...rows] = copied.split("\n");
+  expect(header!.split("\t")).toEqual(
+    [
+      "kind",
+      "number",
+      "date",
+      "counterparty",
+      "tax_id",
+      "country",
+      "base",
+      "iva",
+      "total",
+      "currency",
+      "payment",
+    ].map((column) => label(`desktop.ledger.export.tsv.${column}`)),
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    const [kind, , day, , , , base, , , , payment] = row.split("\t");
+    // A kind and a payment state are words, never the stored token.
+    expect(kind).not.toMatch(/^[A-Z_]+$/);
+    expect(payment).not.toMatch(/^[A-Z_]+$/);
+    // A date is written as the page writes it, not as ISO text.
+    expect(day).not.toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // An amount stays a number a spreadsheet sums: no currency mark.
+    expect(base).toMatch(/^[\d.,]*$/);
+  }
+  expect(copied).not.toMatch(/[0-9a-f]{64}/);
 });
 
 for (const scheme of ["light", "dark"] as const)

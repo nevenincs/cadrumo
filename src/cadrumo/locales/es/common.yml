@@ -3088,7 +3088,10 @@ desktop:
       copy_selection: Copiar como TSV
       count_unknown: No se ha podido leer el número de movimientos.
       counting: Contando…
-      description: Un archivo local para ti o tu gestor. No se envía nada a la AEAT.
+      description: 'Un archivo para ti o tu gestor con los movimientos del periodo,
+        en las columnas y palabras del libro: la factura por su número y el NIF de
+        la contraparte cuando la factura lo indica, sin identificadores internos.
+        No se envía nada a la AEAT.'
       done: El archivo está guardado
       done_note: 'Movimientos escritos en {name}: {count}.'
       file: Guardar como
