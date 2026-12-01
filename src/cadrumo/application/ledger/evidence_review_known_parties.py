@@ -6,10 +6,8 @@ from ...core.identity.tax_id import same_tax_identifier
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.party_limits import INVOICE_COUNTERPARTY_NAME_MAX_LENGTH
-from .evidence_followup_contracts import EvidenceReviewKnownPartyNamesProjection
+from .evidence_followup_contracts import KNOWN_PARTY_NAME_SAMPLE_SIZE, EvidenceReviewKnownPartyNamesProjection
 from .invoice_draft_records import InvoiceDraft
-
-_MAX_NAMES_PER_PARTY = 4
 
 
 def known_party_names(
@@ -47,7 +45,7 @@ def _names_for(invoices: list[Invoice], tax_id: str | None) -> tuple[str, ...]:
         ):
             continue
         names.append(name)
-        if len(names) == _MAX_NAMES_PER_PARTY:
+        if len(names) == KNOWN_PARTY_NAME_SAMPLE_SIZE:
             break
     return tuple(names)
 

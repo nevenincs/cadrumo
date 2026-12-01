@@ -57,7 +57,7 @@ _REVIEW_ROWS = 30
 _SPREADSHEET_EPOCH: Final = date(1899, 12, 30)
 _REVIEW_FINDING_PREFIX: Final = "review."
 _PART_SEPARATOR: Final = " · "
-_BYTES_PER_KILOBYTE: Final = Decimal(1024)
+_BYTES_PER_KILOBYTE: Final = 1024
 
 #: The Detalle tab's columns in order: the ledger grid's facts a review needs, worded.
 _LEDGER_HEADERS: Final[tuple[str, ...]] = (
