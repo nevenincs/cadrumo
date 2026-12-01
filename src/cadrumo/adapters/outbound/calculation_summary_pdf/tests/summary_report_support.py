@@ -41,7 +41,7 @@ from .....application.modelo.calculation_report_document import (
     CalculationSummaryPdfRendering,
     serialize_calculation_report,
 )
-from .....application.modelo.review_package_signing import ReviewPackageSigningKeypair
+from .....application.modelo.profile_signing_key import ProfileSigningKeypair
 from .....application.modelo.value_presentation import VALUE_ABSENT_LOCALE_KEY, format_casilla_value
 from .....core.calculation_report_format import CalculationReportDocumentFormat
 from .....core.external_constants import OutputLanguage
@@ -88,10 +88,10 @@ SYNTHETIC_SOURCES = ModeloCalculationReportSources(
 """One movement and one invoice the synthetic calculation rests on, with Hungarian letters to set."""
 
 
-def synthetic_keypair(seed: str = "calculation-summary-profile") -> ReviewPackageSigningKeypair:
+def synthetic_keypair(seed: str = "calculation-summary-profile") -> ProfileSigningKeypair:
     """Return a deterministic synthetic Ed25519 keypair named by ``seed``."""
     private = Ed25519PrivateKey.from_private_bytes(hashlib.sha256(seed.encode("utf-8")).digest())
-    return ReviewPackageSigningKeypair(
+    return ProfileSigningKeypair(
         bucket_id=BUCKET_ID,
         private_key_hex=private.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex(),
         public_key_hex=private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex(),
@@ -261,7 +261,7 @@ def synthetic_report(
 def render_summary(
     report: ModeloCalculationReport,
     *,
-    keypair: ReviewPackageSigningKeypair | None = None,
+    keypair: ProfileSigningKeypair | None = None,
 ) -> CalculationReportDocument:
     """Render ``report`` as a summary PDF through the one serialiser entry point."""
     with bundled_indexed_authority().operation():

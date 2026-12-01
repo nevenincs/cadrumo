@@ -1,6 +1,6 @@
 """Malformed-value parity between modelo aux transport rows and their canonical models.
 
-The audit, work-history, and Modelo 190 breakdown transport rows redeclared
+The work-history and Modelo 190 breakdown transport rows redeclared
 their fields as free strings and unconstrained integers while the canonical
 models they project close the same axes to enums, hex-64 identities, bounded
 identifiers, aware timestamps, and non-negative magnitudes. A value the
@@ -20,12 +20,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from ....application.evidence.models import BundleVerificationState
-from ....application.evidence.payloads import EvidenceRecordRefPayload
 from ....core.aggregation import RetencionClave
 from ....domain.buckets.event import BucketEventObjectType, BucketEventType
 from ..modelo_aux_payloads import (
-    ModeloAuditViewResult,
     WithholdingClaveBreakdownPayload,
     WorkUnitHistoryEventPayload,
 )
@@ -33,7 +30,6 @@ from ..modelo_aux_payloads import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _HEX64 = "a" * 64
-_DIGEST = "b" * 64
 _WHEN = datetime(2026, 4, 1, 10, 30, tzinfo=UTC)
 
 
@@ -49,17 +45,6 @@ def _event(**overrides: Any) -> WorkUnitHistoryEventPayload:
     }
     fields.update(overrides)
     return WorkUnitHistoryEventPayload(**fields)  # type: ignore[arg-type]
-
-
-def _record(**overrides: Any) -> EvidenceRecordRefPayload:
-    fields: dict[str, Any] = {
-        "object_type": BucketEventObjectType.WORK_UNIT,
-        "object_id": "wu-1",
-        "content_sha256": _DIGEST,
-        "payload_size_bytes": 3,
-    }
-    fields.update(overrides)
-    return EvidenceRecordRefPayload(**fields)  # type: ignore[arg-type]
 
 
 class TestWithholdingClaveBreakdown:
@@ -92,73 +77,6 @@ class TestWithholdingClaveBreakdown:
                 percibido_total=total,
                 retencion_total="180.00",
             )
-
-
-class TestEvidenceRecordRef:
-    """Evidence bundle record references."""
-
-    def test_well_formed_record_validates(self) -> None:
-        assert _record().model_dump(mode="json")["object_type"] == BucketEventObjectType.WORK_UNIT.value
-
-    def test_bogus_object_type_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            _record(object_type="bogus")
-
-    def test_negative_payload_size_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            _record(payload_size_bytes=-1)
-
-    def test_empty_object_id_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            _record(object_id="")
-
-
-class TestModeloAuditViewResult:
-    """Evidence bundle manifest envelope."""
-
-    def _bundle(self, **overrides: Any) -> ModeloAuditViewResult:
-        fields: dict[str, Any] = {
-            "bundle_id": _HEX64,
-            "manifest_version": 1,
-            "bucket_id": "bucket-one",
-            "work_unit_id": _HEX64,
-            "verification_state": BundleVerificationState.PENDING,
-            "completeness_ratio": 1.0,
-            "records": [_record()],
-            "created_at": _WHEN,
-        }
-        fields.update(overrides)
-        return ModeloAuditViewResult.model_validate(fields)
-
-    def test_well_formed_bundle_renders_wire_shape(self) -> None:
-        wire = self._bundle().model_dump(mode="json")
-        assert wire["verification_state"] == BundleVerificationState.PENDING.value
-        assert wire["created_at"].startswith("2026-04-01T10:30")
-
-    def test_bogus_bundle_id_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            self._bundle(bundle_id="bad")
-
-    def test_zero_manifest_version_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            self._bundle(manifest_version=0)
-
-    def test_empty_bucket_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            self._bundle(bucket_id="")
-
-    def test_bogus_verification_state_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            self._bundle(verification_state="bogus")
-
-    @pytest.mark.parametrize("ratio", [2.0, -0.5])
-    def test_out_of_range_completeness_is_refused(self, ratio: float) -> None:
-        with pytest.raises(ValidationError):
-            self._bundle(completeness_ratio=ratio)
-
-    def test_non_date_created_at_is_refused(self) -> None:
-        with pytest.raises(ValidationError):
-            self._bundle(created_at="not-date")
 
 
 class TestWorkUnitHistoryEvent:

@@ -79,7 +79,7 @@ from .calculation_summary_presentation import (
 from .refusal_door_verdicts import caller_defect_verdict, operator_choice_verdict
 
 if TYPE_CHECKING:
-    from .review_package_signing import ReviewPackageSigningKeypair
+    from .profile_signing_key import ProfileSigningKeypair
 
 _FORMAT_WIRE_NAMES: Final[Mapping[CalculationReportDocumentFormat, tuple[str, str]]] = {
     CalculationReportDocumentFormat.CSV: (CSV_MIME_TYPE, "csv"),
@@ -127,7 +127,7 @@ class CalculationSummaryPdfRendering:
     """
 
     writer: CalculationSummaryPdfWriter
-    keypair: ReviewPackageSigningKeypair
+    keypair: ProfileSigningKeypair
 
 
 class CalculationReportDocument(BaseModel):

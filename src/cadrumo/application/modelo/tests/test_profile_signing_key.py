@@ -12,7 +12,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ..review_package_signing import ReviewPackageSigningKeypair
+from ..profile_signing_key import ProfileSigningKeypair
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -29,7 +29,7 @@ _YEAR = filing_year_envelope().horizon
 def test_signing_keypair_refuses_a_non_utc_created_at(instant: datetime) -> None:
     """A key's minting instant is held to the UTC contract the report signature uses."""
     with pytest.raises(ValidationError):
-        ReviewPackageSigningKeypair(
+        ProfileSigningKeypair(
             bucket_id="bucket",
             private_key_hex="a" * 64,
             public_key_hex="b" * 64,
@@ -41,7 +41,7 @@ def test_signing_keypair_accepts_a_utc_created_at() -> None:
     """Positive control: the UTC shape the mint path produces is still accepted."""
     minted_at = datetime(_YEAR, 5, 3, 12, 0, tzinfo=UTC)
 
-    keypair = ReviewPackageSigningKeypair(
+    keypair = ProfileSigningKeypair(
         bucket_id="bucket",
         private_key_hex="a" * 64,
         public_key_hex="b" * 64,

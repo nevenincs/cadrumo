@@ -80,7 +80,7 @@ from .operation_shared import (
     resolve_active_workflow_profile,
     resolve_modelo_work_unit_refresh_target,
 )
-from .review_package_signing_ports import ReviewPackageSigningKeypairCapabilityFactory
+from .profile_signing_key_ports import ProfileSigningKeypairCapabilityFactory
 from .verification_actions import verify_modelo_revision_with_preconditions
 from .verification_projection import ModeloVerificationSnapshot
 from .work_amend_contracts import ModeloWorkAmendRequest
@@ -1053,7 +1053,7 @@ def build_modelo_lifecycle_operation_definitions(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
     export_ports_factory: ModeloExportPortsFactory,
-    signing_keypair_capability_factory: ReviewPackageSigningKeypairCapabilityFactory,
+    signing_keypair_capability_factory: ProfileSigningKeypairCapabilityFactory,
     calculation_summary_pdf_writer: CalculationSummaryPdfWriter,
     calculation_action_ports_factory: CalculationActionPortsFactory,
     attachment_store_factory: Callable[[str], AttachmentStoreProtocol],

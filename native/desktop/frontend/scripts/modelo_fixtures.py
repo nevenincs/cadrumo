@@ -1453,8 +1453,8 @@ def _import_receipt(work: Any) -> None:
 def _export_file(work: Any, destination: Path) -> BaseModel:
     """Write the checked calculation's file for the AEAT to a local path through the registered export executor."""
     from cadrumo.adapters.outbound.calculation_summary_pdf.summary_container import write_calculation_summary_pdf
-    from cadrumo.adapters.persistence.profile.review_package_signing import (
-        build_review_package_signing_keypair_capability,
+    from cadrumo.adapters.persistence.profile.profile_signing_key import (
+        build_profile_signing_keypair_capability,
     )
     from cadrumo.application.modelo.export_operation import ModeloExportExecutor
     from cadrumo.application.modelo.operation_shared import (
@@ -1467,7 +1467,7 @@ def _export_file(work: Any, destination: Path) -> BaseModel:
     executor = ModeloExportExecutor(
         profile_resolver=resolve_active_workflow_profile,
         export_ports_factory=build_modelo_export_ports,
-        signing_keypair_capability_factory=build_review_package_signing_keypair_capability,
+        signing_keypair_capability_factory=build_profile_signing_keypair_capability,
         calculation_summary_pdf_writer=write_calculation_summary_pdf,
     )
     request = ModeloExportRequest(

@@ -469,14 +469,6 @@ def _app_help() -> HelpDocument:
                         command="aeat app modelo m036",
                         description=tr("cli.operator_surface.help.app.modelo_m036"),
                     ),
-                    HelpEntry(
-                        command="aeat app modelo audit view",
-                        description=tr("cli.operator_surface.help.app.modelo_audit_view"),
-                    ),
-                    HelpEntry(
-                        command="aeat app modelo audit check",
-                        description=tr("cli.operator_surface.help.app.modelo_audit_check"),
-                    ),
                 ),
             ),
             HelpSection(

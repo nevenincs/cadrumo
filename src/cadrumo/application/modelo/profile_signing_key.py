@@ -8,11 +8,11 @@ failure translation. The key is never logged, never written to a plaintext
 file, and never leaves this module as raw bytes except transiently in process
 memory to sign. The public key carries no secrecy requirement.
 
-The module keeps its original name because the keypair's stored namespace
-does: existing profiles hold the key under it.
+The keypair's stored namespace and object key keep the names they were first
+stored under, so existing profiles still find their key.
 
 See Also:
-    :mod:`~application.modelo.review_package_signing_ports`
+    :mod:`~application.modelo.profile_signing_key_ports`
         Application-owned keypair capability contract.
 """
 
@@ -35,21 +35,21 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.utc import UtcInstant
 
 if TYPE_CHECKING:
-    from .review_package_signing_ports import ReviewPackageSigningKeypairCapability
+    from .profile_signing_key_ports import ProfileSigningKeypairCapability
 
 
-class ReviewPackageSigningError(TerminalPreconditionErrorMixin[object], CadrumoError):
+class ProfileSigningKeyError(TerminalPreconditionErrorMixin[object], CadrumoError):
     """Base error for the profile signing keypair."""
 
 
-class ReviewPackageSigningKeypair(BaseModel):
+class ProfileSigningKeypair(BaseModel):
     """A profile's Ed25519 signing keypair, private key included.
 
     This model is the PLAINTEXT in-memory shape used only transiently around
     generation, persistence, and signing; :meth:`private_key` /
     :meth:`public_key` reconstruct live ``cryptography`` key objects from the
     stored raw hex bytes. Nothing about this model changes the secure-storage
-    contract: the caller (:func:`ensure_review_package_signing_keypair`) is
+    contract: the caller (:func:`ensure_profile_signing_keypair`) is
     responsible for obtaining it through the required signing-keypair
     capability.
     """
@@ -70,12 +70,12 @@ class ReviewPackageSigningKeypair(BaseModel):
         return ed25519_public_key_from_hex(self.public_key_hex)
 
 
-def ensure_review_package_signing_keypair(
+def ensure_profile_signing_keypair(
     *,
     bucket_id: str,
-    signing_keypair: ReviewPackageSigningKeypairCapability,
+    signing_keypair: ProfileSigningKeypairCapability,
     generated_at: datetime | None = None,
-) -> ReviewPackageSigningKeypair:
+) -> ProfileSigningKeypair:
     """Return the profile's Ed25519 signing keypair through its capability.
 
     Args:
@@ -88,7 +88,7 @@ def ensure_review_package_signing_keypair(
 
 
 __all__ = [
-    "ReviewPackageSigningError",
-    "ReviewPackageSigningKeypair",
-    "ensure_review_package_signing_keypair",
+    "ProfileSigningKeyError",
+    "ProfileSigningKeypair",
+    "ensure_profile_signing_keypair",
 ]

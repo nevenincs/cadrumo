@@ -9,12 +9,6 @@ import zipfile
 from openpyxl import load_workbook
 
 from ...adapters.outbound.google import session_store
-from ...application.evidence.service import EvidenceBundleService
-from ...application.modelo.audit_operation import (
-    ModeloAuditQueryProjection,
-    ModeloAuditReadProjection,
-    ModeloAuditReadRequest,
-)
 from ...application.modelo.modelo_spreadsheet_operation_contracts import (
     MODELO_SPREADSHEET_EXPORT_OPERATION_DEFINITION_ID,
     ModeloSpreadsheetExportOutcome,
@@ -26,8 +20,6 @@ from ...application.storage.calc_sheets.records import TabName
 from ...application.workflow.persistence import workflow_state_repository
 from ...core.hashing import sha256_hex
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
-from ...domain.buckets.event import BucketEventObjectType
-from ..modelo_audit_operation_composition import build_modelo_audit_operation_ports
 from .conformance_family_contract import (
     ConformanceFamily,
     ConformanceFamilyContext,
@@ -35,7 +27,6 @@ from .conformance_family_contract import (
     ConformancePreparation,
     RegisteredExecutorConformanceCase,
 )
-from .modelo_operation_test_support import seeded_modelo_work_unit
 
 _MODELO = "303"
 _PERIOD = PublicPeriod(filing_year=2025, code="1T")
@@ -100,57 +91,7 @@ MODELO_SPREADSHEET_CONFORMANCE_FAMILY = ConformanceFamily(
     ),
     prepare=_prepare,
 )
-_RETAINED_MODELO_REPORTS_PRIVATE_ADDRESS = "audit-private-source-address"
-_RETAINED_MODELO_REPORTS_PRIVATE_NOTE = "synthetic private audit note"
-_RETAINED_MODELO_REPORTS_EVIDENCE = b"synthetic audit evidence"
 _RETAINED_MODELO_REPORTS_PERIOD = PublicPeriod(filing_year=2025, code="1T")
-
-
-def _retained_modelo_reports_prepare_audit(context: ConformanceFamilyContext) -> ConformancePreparation:
-    unit = seeded_modelo_work_unit(context.profile_id, operation=context.operation)
-    ports = build_modelo_audit_operation_ports(profile_id=context.profile_id, operation=context.operation)
-    bundle = EvidenceBundleService(ports=ports.evidence).build(
-        bucket_id=str(context.profile_id),
-        work_unit_id=unit.work_unit_id,
-        record_payloads={
-            (
-                BucketEventObjectType.WORK_UNIT.value,
-                _RETAINED_MODELO_REPORTS_PRIVATE_ADDRESS,
-            ): _RETAINED_MODELO_REPORTS_EVIDENCE
-        },
-        notes=_RETAINED_MODELO_REPORTS_PRIVATE_NOTE,
-    )
-    assert ports.evidence.repository.load(bundle.bundle_id) == bundle
-    definition_id = context.definition.definition_id
-
-    def verify(outcome: ConformanceOutcome) -> None:
-        assert ports.evidence.repository.load(bundle.bundle_id) == bundle
-        if definition_id == "modelo.audit.read":
-            projection = outcome.resolve_result(ModeloAuditReadProjection)
-            assert projection.profile_id == context.profile_id
-            assert projection.kind == "view"
-            assert projection.bundle is not None
-            assert projection.bundle.to_bundle() == bundle
-        elif definition_id == "modelo.audit.query":
-            projection = outcome.resolve_result(ModeloAuditQueryProjection)
-            assert projection.profile_id == context.profile_id
-            assert projection.bundle is not None
-            assert projection.bundle.bundle_id == bundle.bundle_id
-            assert projection.bundle.work_unit_id == unit.work_unit_id
-            assert projection.bundle.notes_present is True
-            assert len(projection.bundle.records) == 1
-            record = projection.bundle.records[0]
-            assert record.object_type is BucketEventObjectType.WORK_UNIT
-            assert record.content_sha256 == hashlib.sha256(_RETAINED_MODELO_REPORTS_EVIDENCE).hexdigest()
-            assert record.payload_size_bytes == len(_RETAINED_MODELO_REPORTS_EVIDENCE)
-            serialized = projection.model_dump_json()
-            assert _RETAINED_MODELO_REPORTS_PRIVATE_NOTE not in serialized
-            assert _RETAINED_MODELO_REPORTS_PRIVATE_ADDRESS not in serialized
-
-    request = ModeloAuditReadRequest(profile_id=context.profile_id, kind="view", bundle_id=bundle.bundle_id)
-    return ConformancePreparation(
-        subject_ref=profile_operation_subject(str(context.profile_id)), request=request, verify=verify
-    )
 
 
 def _retained_modelo_reports_prepare_spreadsheet(context: ConformanceFamilyContext) -> ConformancePreparation:
@@ -207,25 +148,14 @@ def _retained_modelo_reports_prepare_spreadsheet(context: ConformanceFamilyConte
     return ConformancePreparation(subject_ref=profile_operation_subject(profile), request=request, verify=verify)
 
 
-def _retained_modelo_reports_prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
-    if context.definition.definition_id.startswith("modelo.audit."):
-        return _retained_modelo_reports_prepare_audit(context)
-    return _retained_modelo_reports_prepare_spreadsheet(context)
-
-
 MODELO_REPORTS_MATERIAL_CONFORMANCE_FAMILY = ConformanceFamily(
-    cases=tuple(
+    cases=(
         RegisteredExecutorConformanceCase(
-            definition_id,
-            OperationTerminalCondition.SUCCEEDED,
-            OperationEffect.UPDATED if definition_id.endswith("export") else OperationEffect.NONE,
-            (definition_id,),
-        )
-        for definition_id in (
-            "modelo.audit.read",
-            "modelo.audit.query",
             "modelo.spreadsheet.export",
-        )
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.UPDATED,
+            ("modelo.spreadsheet.export",),
+        ),
     ),
-    prepare=_retained_modelo_reports_prepare,
+    prepare=_retained_modelo_reports_prepare_spreadsheet,
 )

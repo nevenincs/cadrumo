@@ -4,19 +4,19 @@ A revision's resolver provenance names the source objects behind each casilla,
 and one of those names is a third party's tax identifier: the retenciones
 resolver builds its reference as ``perceptor:{nif}``
 (``src/cadrumo/application/aggregation/modelo_bindings_retenciones.py:213``). A
-calculation report is carried off-host by operators and handed to accountants,
+calculation report is an export the operator may carry anywhere,
 so that identifier must not travel in it -- and an unkeyed hash of a NIF is not
 a redaction, because the whole space is enumerable. Every reference is therefore
 carried as a digest keyed with a secret only this profile holds.
 
 No new stored secret enters custody. The key is DERIVED, in memory, from the
-profile's existing Ed25519 review-package signing key through the capability
+profile's existing Ed25519 signing key through the capability
 that already owns that key's custody
-(:class:`~cadrumo.application.modelo.review_package_signing_ports.ReviewPackageSigningKeypairCapability`),
+(:class:`~cadrumo.application.modelo.profile_signing_key_ports.ProfileSigningKeypairCapability`),
 under the fixed label :data:`CALCULATION_REPORT_PROVENANCE_KEY_INFO`. The label
 is the domain separation: the derived key is computationally unrelated to the
 signing key, so a provenance digest can never be mistaken for or replayed as a
-review-package signature, and losing the profile loses the ability to recompute
+signature, and losing the profile loses the ability to recompute
 provenance digests exactly as it already loses the ability to sign.
 
 The reference's FAMILY stays legible and only its subject is digested, so a
@@ -43,10 +43,10 @@ from ...core.hashing import CONTENT_DIGEST_PREFIX, HEX_ALPHABET
 from ...core.identity.bucket import BucketId
 from ...core.keyed_digest import KEYED_DIGEST_ALGORITHM, derive_labelled_key, keyed_digest_hex
 from ...core.models import STRICT_FROZEN_CONFIG
-from .review_package_signing import ensure_review_package_signing_keypair
+from .profile_signing_key import ensure_profile_signing_keypair
 
 if TYPE_CHECKING:
-    from .review_package_signing_ports import ReviewPackageSigningKeypairCapability
+    from .profile_signing_key_ports import ProfileSigningKeypairCapability
 
 CALCULATION_REPORT_PROVENANCE_KEY_INFO: Final[bytes] = b"cadrumo/calculation-report-provenance/v1"
 """The label separating the provenance key from every other use of the profile key.
@@ -131,7 +131,7 @@ class CalculationReportProvenanceKey(BaseModel):
 def derive_calculation_report_provenance_key(
     *,
     bucket_id: str,
-    signing_keypair: ReviewPackageSigningKeypairCapability,
+    signing_keypair: ProfileSigningKeypairCapability,
 ) -> CalculationReportProvenanceKey:
     """Derive the profile's provenance key through its signing-keypair capability.
 
@@ -139,12 +139,12 @@ def derive_calculation_report_provenance_key(
         bucket_id: The active profile bucket the report is built for.
         signing_keypair: The capability that owns custody of this profile's
             Ed25519 signing key. It mints the keypair on first use, so a profile
-            that has never signed a review package still gets a key.
+            that has never signed anything still gets a key.
 
     Returns:
         :class:`CalculationReportProvenanceKey`: the derived key, in memory only.
     """
-    keypair = ensure_review_package_signing_keypair(bucket_id=bucket_id, signing_keypair=signing_keypair)
+    keypair = ensure_profile_signing_keypair(bucket_id=bucket_id, signing_keypair=signing_keypair)
     return CalculationReportProvenanceKey(
         bucket_id=keypair.bucket_id,
         key=SecretBytes(

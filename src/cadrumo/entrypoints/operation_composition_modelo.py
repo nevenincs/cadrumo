@@ -35,7 +35,7 @@ from .operation_composition_inputs import (
 def compose_modelo_operation_definitions(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose modelo operation definitions."""
     from ..adapters.outbound.calculation_summary_pdf.summary_container import write_calculation_summary_pdf
-    from ..adapters.persistence.profile.review_package_signing import build_review_package_signing_keypair_capability
+    from ..adapters.persistence.profile.profile_signing_key import build_profile_signing_keypair_capability
     from ..adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
     from ..application.modelo.metadata_operation_access import compose_modelo_metadata_access
     from ..application.modelo.operation_definitions import (
@@ -52,9 +52,9 @@ def compose_modelo_operation_definitions(inputs: OperationCompositionInputs) -> 
         operator_scope_ports=inputs.scope,
         export_ports_factory=inputs.modelo_exports(),
         # The calculation report's provenance key is derived from the profile's
-        # existing review-package signing key, so the export enrolment is bound
+        # existing signing key, so the export enrolment is bound
         # to the adapter that already owns that key's custody.
-        signing_keypair_capability_factory=build_review_package_signing_keypair_capability,
+        signing_keypair_capability_factory=build_profile_signing_keypair_capability,
         # The summary PDF writer is the same adapter the command line hands the
         # report service, so both surfaces draw one revision's summary with one
         # writer. It imports ReportLab only when it draws.
@@ -194,19 +194,6 @@ def compose_modelo_m036_operation(inputs: OperationCompositionInputs) -> Operati
     del inputs
     definitions = build_m036_operation_definitions(build_m036_operation_ports)
     return built(definitions, build_m036_operation_registrations(definitions))
-
-
-def compose_modelo_audit_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
-    """Compose modelo audit operation."""
-    from ..application.modelo.audit_operation import (
-        build_modelo_audit_operation_definitions,
-        build_modelo_audit_operation_registrations,
-    )
-    from .modelo_audit_operation_composition import build_modelo_audit_operation_ports
-
-    del inputs
-    definitions = build_modelo_audit_operation_definitions(build_modelo_audit_operation_ports)
-    return built(definitions, build_modelo_audit_operation_registrations(definitions))
 
 
 def compose_modelo_maritime_preview_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:

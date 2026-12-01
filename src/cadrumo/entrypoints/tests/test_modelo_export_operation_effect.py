@@ -20,8 +20,8 @@ import pytest
 
 from cadrumo.adapters.outbound.calculation_summary_pdf.summary_container import write_calculation_summary_pdf
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
-from cadrumo.adapters.persistence.profile.review_package_signing import (
-    build_review_package_signing_keypair_capability,
+from cadrumo.adapters.persistence.profile.profile_signing_key import (
+    build_profile_signing_keypair_capability,
 )
 from cadrumo.adapters.persistence.profile.tests.taxpayer_persona_support import seed_modelo_ready_profile
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
@@ -152,7 +152,7 @@ def test_an_export_refused_for_an_unverified_revision_reports_no_effect(
             executor = ModeloExportExecutor(
                 profile_resolver=resolve_active_workflow_profile,
                 export_ports_factory=build_modelo_export_ports,
-                signing_keypair_capability_factory=build_review_package_signing_keypair_capability,
+                signing_keypair_capability_factory=build_profile_signing_keypair_capability,
                 calculation_summary_pdf_writer=write_calculation_summary_pdf,
             )
             context = _Context(operation)

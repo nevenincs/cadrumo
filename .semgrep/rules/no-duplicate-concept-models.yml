@@ -5,7 +5,7 @@ rules:
       drift. When a new model class shares a name with an existing canonical
       model in a different package, consolidate onto the canonical shape or
       rename to disambiguate (e.g., `VerificationFinding` was disambiguated
-      to `ModeloVerificationFinding` and `EvidenceBundleCheckResult`).
+      to `ModeloVerificationFinding`).
     severity: WARNING
     languages:
       - python

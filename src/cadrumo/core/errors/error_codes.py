@@ -317,6 +317,13 @@ RETIRED_ERROR_CODE_SUCCESSORS: Final[Mapping[str, str]] = MappingProxyType(
         "REFUSED_MODELO_RECIPIENT_NOT_REGISTERED": "ERROR_MODELO_EXPORT_ARCHIVE",
         "REFUSED_MODELO_RECIPIENT_PACKAGE_EXPIRED": "ERROR_MODELO_EXPORT_ARCHIVE",
         "REFUSED_MODELO_RECIPIENT_PACKAGE_REPLAYED": "ERROR_MODELO_EXPORT_ARCHIVE",
+        # The evidence bundle reads (`audit view`, `audit check`) were removed with the
+        # bundle service: a missing bundle reads as the export-archive failure its export
+        # already settles under, and a bundle store failure reads as a storage failure.
+        "REFUSED_EVIDENCE_BUNDLE_NOT_FOUND": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "FAIL_EVIDENCE_BUNDLE_PERSISTENCE": "FAIL_STORAGE_PERSISTENCE",
+        # The review package's signing key became the profile signing key.
+        "ERROR_MODELO_REVIEW_PACKAGE_SIGNING": "ERROR_PROFILE_SIGNING_KEY",
     }
 )
 """Every code no longer declared that a persisted record can still hold, with the code it now reads as.

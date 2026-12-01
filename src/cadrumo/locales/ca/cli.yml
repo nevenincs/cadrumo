@@ -1253,14 +1253,6 @@ cli:
         registres que una ordre pot portar.
       app_help: 'Consultar les definicions dels models: el catàleg de models tributaris
         de l''AEAT'
-      audit:
-        bundle_id_help: Identificador del paquet d'evidència (SHA-256 complet o prefix
-          inequívoc).
-        check_help: Torna a verificar el paquet d'evidència recalculant els resums
-          criptogràfics dels registres.
-        group_help: Verbs d'auditoria del paquet d'evidència (view/check).
-        view_help: Mostra el manifest d'un paquet d'evidències i la seva llista de
-          registres referenciats.
       bindings:
         app_help: Consultar i previsualitzar d'on surt el valor de cada casella d'un
           model tributari
@@ -4358,9 +4350,6 @@ cli:
           desades en local.
         live_filed_pull_all: Baixa l'historial complet de declaracions de l'AEAT en
           una sola passada.
-        modelo_audit_check: Comprova les evidències incloses d'una revisió de declaració.
-        modelo_audit_view: Mostra el manifest d'un paquet d'evidències d'una revisió
-          de declaració.
         modelo_bindings: Mostrar d'on surt el valor de cada casella d'un model.
         modelo_describe: Descriure l'estructura d'un model fiscal.
         modelo_list: Llistar els models fiscals disponibles.

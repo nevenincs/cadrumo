@@ -96,8 +96,6 @@ const ADMITTED: &[(&str, Kind, Subject, bool)] = &[
         Profile,
         NAMED,
     ),
-    ("modelo.audit.query", Read, Profile, NAMED),
-    ("modelo.audit.read", Read, Profile, NAMED),
     ("modelo.bindings.list", Read, Profile, NAMED),
     ("modelo.bindings.resolve", Read, Profile, NAMED),
     ("modelo.bindings.resolve.typed", Read, Profile, NAMED),

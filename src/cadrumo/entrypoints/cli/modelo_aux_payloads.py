@@ -2,14 +2,14 @@
 
 These strict :class:`OutputSchema` subclasses
 are referenced as deferred public schema targets by production-authored CommandSpec
-and imported directly by the audit, work-history and workflow-run emitters;
+and imported directly by the work-history and workflow-run emitters;
 :mod:`modelo_results` nests the shared rows it needs. Validated results enter
 :class:`SchemaEnvelope` through
 :func:`emit_envelope`.
 
-The application/modelo, workflow, and audit services remain authoritative for
-evidence-bundle manifests, work-unit event history and workflow runs; this
-module only pins CLI transport shapes.
+The application/modelo and workflow services remain authoritative for
+work-unit event history and workflow runs; this module only pins CLI
+transport shapes.
 """
 
 from __future__ import annotations
@@ -18,9 +18,6 @@ from datetime import datetime
 
 from pydantic import NonNegativeInt
 
-from ...application.evidence.bundle_text import EvidenceBundleNotes
-from ...application.evidence.models import BundleVerificationState
-from ...application.evidence.payloads import EvidenceRecordRefPayload
 from ...application.workflow.run_models import (
     SiteHealthAlert,
     WorkflowObligationFacts,
@@ -28,13 +25,10 @@ from ...application.workflow.run_models import (
     WorkflowStepDetails,
 )
 from ...core.aggregation import RetencionClave
-from ...core.hex import Hex64Str
 from ...core.identifier_grammar import NamespacedId
 from ...core.identity.bucket import BucketId
-from ...core.identity.hex_ids import CalculationRevisionId, FilingRecordId, WorkUnitId
+from ...core.identity.hex_ids import WorkUnitId
 from ...core.json_contract import OutputSchema, ResolvedPreconditionAction
-from ...core.text_bounds import PositiveCount
-from ...core.unit_proportion import UnitFraction
 from ...domain.buckets.event import (
     BucketActorLabel,
     BucketEventId,
@@ -64,41 +58,6 @@ class WithholdingClaveBreakdownPayload(OutputSchema):
     percepcion_count: NonNegativeInt
     percibido_total: NonNegativeDecimalWireText
     retencion_total: NonNegativeDecimalWireText
-
-
-class EvidenceBundleCheckFindingPayload(OutputSchema):
-    """One check outcome from a bundle verification pass."""
-
-    check: str
-    passed: bool
-    detail: str = ""
-
-
-class ModeloAuditViewResult(OutputSchema):
-    """Evidence bundle manifest render result (audit show)."""
-
-    operation: str = "modelo.audit.show"
-    bundle_id: Hex64Str
-    manifest_version: PositiveCount
-    bucket_id: BucketId
-    work_unit_id: WorkUnitId
-    calculation_revision_id: CalculationRevisionId | None = None
-    filing_record_id: FilingRecordId | None = None
-    verification_state: BundleVerificationState
-    completeness_ratio: UnitFraction
-    records: list[EvidenceRecordRefPayload]
-    created_at: datetime
-    notes: EvidenceBundleNotes = ""
-
-
-class ModeloAuditCheckResult(OutputSchema):
-    """Evidence bundle integrity re-verification result (audit check)."""
-
-    operation: str = "modelo.audit.check"
-    bundle_id: Hex64Str
-    verification_state: BundleVerificationState
-    completeness_ratio: UnitFraction
-    findings: list[EvidenceBundleCheckFindingPayload]
 
 
 class WorkUnitHistoryEventPayload(OutputSchema):

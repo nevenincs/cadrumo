@@ -6,7 +6,7 @@ from uuid import UUID
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
-from ..adapters.persistence.profile.review_package_signing import build_review_package_signing_keypair_reader
+from ..adapters.persistence.profile.profile_signing_key import build_profile_signing_keypair_reader
 from ..application.modelo.calculation_report_verification import CalculationSummaryStoreContext
 from ..application.modelo.calculation_report_verification_operation import ModeloCalculationReportVerificationPorts
 from ..application.modelo.calculation_summary_pdf_ports import CalculationSummaryPdfReader
@@ -53,7 +53,7 @@ def build_modelo_calculation_report_verification_ports(
         store=CalculationSummaryStoreContext(
             active_bucket_id=bucket_id,
             export_ports=export_ports,
-            signing_keypair=build_review_package_signing_keypair_reader(bucket_id=bucket_id),
+            signing_keypair=build_profile_signing_keypair_reader(bucket_id=bucket_id),
             operation=operation,
         ),
     )

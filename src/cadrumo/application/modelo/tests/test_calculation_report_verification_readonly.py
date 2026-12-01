@@ -17,9 +17,9 @@ from ..calculation_report_verification import (
     trace_against_store,
 )
 from ..export_ports import ModeloExportPorts
-from ..review_package_signing import ReviewPackageSigningError, ReviewPackageSigningKeypair
+from ..profile_signing_key import ProfileSigningKeyError, ProfileSigningKeypair
 from .calculation_report_fixture import BUCKET_ID, EXPORTED_AT, build_fixture_report
-from .review_package_signing_support import InMemoryReviewPackageSigningKeypairCapability
+from .profile_signing_key_support import InMemoryProfileSigningKeypairCapability
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -28,7 +28,7 @@ class _AbsentSigningKeypairReader:
     def __init__(self) -> None:
         self.read_buckets: list[str] = []
 
-    def load_keypair(self, *, bucket_id: str) -> ReviewPackageSigningKeypair | None:
+    def load_keypair(self, *, bucket_id: str) -> ProfileSigningKeypair | None:
         self.read_buckets.append(bucket_id)
         return None
 
@@ -43,7 +43,7 @@ def test_verification_refuses_an_absent_key_without_accessing_other_stores(
 ) -> None:
     """An absent profile key refuses provenance through the existing check."""
     report, _ = build_fixture_report(operation)
-    exported_keypair = InMemoryReviewPackageSigningKeypairCapability().ensure_keypair(
+    exported_keypair = InMemoryProfileSigningKeypairCapability().ensure_keypair(
         bucket_id=BUCKET_ID,
         generated_at=EXPORTED_AT,
     )
@@ -73,7 +73,7 @@ def test_verification_refuses_an_absent_key_without_accessing_other_stores(
 
 def test_report_rebuild_capability_retains_its_original_key_and_bucket() -> None:
     """Reconstruction uses the retained singleton and refuses retargeting."""
-    keypair = InMemoryReviewPackageSigningKeypairCapability().ensure_keypair(
+    keypair = InMemoryProfileSigningKeypairCapability().ensure_keypair(
         bucket_id=BUCKET_ID,
         generated_at=EXPORTED_AT,
     )
@@ -81,5 +81,5 @@ def test_report_rebuild_capability_retains_its_original_key_and_bucket() -> None
 
     assert retained.ensure_keypair(bucket_id=BUCKET_ID) is keypair
     assert retained.ensure_keypair(bucket_id=f" {BUCKET_ID} ", generated_at=EXPORTED_AT) is keypair
-    with pytest.raises(ReviewPackageSigningError, match="different bucket"):
+    with pytest.raises(ProfileSigningKeyError, match="different bucket"):
         retained.ensure_keypair(bucket_id="33333333-3333-4333-8333-333333333333")

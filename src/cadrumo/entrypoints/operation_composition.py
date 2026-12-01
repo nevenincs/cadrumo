@@ -218,7 +218,6 @@ from .operation_composition_m232_related_party import compose_m232_related_party
 from .operation_composition_modelo import (
     compose_modelo_aggregate_operation,
     compose_modelo_amendment_context_operation,
-    compose_modelo_audit_operation,
     compose_modelo_calculation_report_verification_operation,
     compose_modelo_credit_resolution_operation,
     compose_modelo_declarations_list_operation,
@@ -384,7 +383,6 @@ _OPERATION_COMPOSITION_GROUPS: Mapping[str, _GroupComposer] = {
     "application.m232_related_party.registered_operation": compose_m232_related_party_operations,
     "application.modelo.aggregate_operation": compose_modelo_aggregate_operation,
     "application.modelo.amendment_context_operation": compose_modelo_amendment_context_operation,
-    "application.modelo.audit_operation": compose_modelo_audit_operation,
     "application.modelo.calculation_report_verification_operation": (
         compose_modelo_calculation_report_verification_operation
     ),

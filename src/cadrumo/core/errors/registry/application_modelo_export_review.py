@@ -134,9 +134,9 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.application.modelo.review_package_signing.ReviewPackageSigningError",
+        "cadrumo.application.modelo.profile_signing_key.ProfileSigningKeyError",
         ErrorCode(
-            code="ERROR_MODELO_REVIEW_PACKAGE_SIGNING",
+            code="ERROR_PROFILE_SIGNING_KEY",
             category=ErrorCategory.ERROR,
             message_key="application.modelo.errors.profile_signing_key_generic",
             retryable=False,

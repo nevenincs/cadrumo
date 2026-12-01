@@ -208,7 +208,7 @@ def test_a_summary_the_act_cannot_read_or_a_key_that_is_not_a_key_is_refused(tmp
     assert isinstance(absent, RuntimeInstallationRefused)
     assert absent.detail.error_code == get_registered_error_code(CalculationSummaryPdfUnreadableError).code
     assert isinstance(malformed_key, RuntimeInstallationRefused)
-    assert malformed_key.detail.error_code == "ERROR_MODELO_REVIEW_PACKAGE_SIGNING"
+    assert malformed_key.detail.error_code == "ERROR_PROFILE_SIGNING_KEY"
     assert all(status != 0 for status in command_statuses)
 
 

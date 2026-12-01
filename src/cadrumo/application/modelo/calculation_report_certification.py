@@ -1,19 +1,19 @@
 """The signed integrity statement a calculation summary carries.
 
-A calculation summary is a PDF a taxpayer hands to an accountant, and the
-accountant usually has no Cadrumo. What travels with it has to answer two
-questions without the store: were the embedded report, CSV and pages changed
-after export, and which installation's key attests to them. This module owns the
-answer's shape and its cryptography, and nothing about PDFs.
+A calculation summary is a PDF that can be read where no Cadrumo is
+installed. What travels with it has to answer two questions without the
+store: were the embedded report, CSV and pages changed after export, and
+which installation's key attests to them. This module owns the answer's
+shape and its cryptography, and nothing about PDFs.
 
 The statement is one canonical JSON record binding the report's digest, the
 CSV's digest, the digest of the visible page layer and every traceability
 identifier the report header carries. It is signed with the profile's existing
-Ed25519 review-package key through the product's one digest primitive
+Ed25519 signing key through the product's one digest primitive
 (:func:`~cadrumo.core.ed25519_signing.sign_digest_hex`). The primitive signs the
 raw bytes of a SHA-256 digest; here that digest is taken over a fixed context
 label, a NUL byte and the statement bytes, so a report signature can never be
-presented as a review-package signature under the same key, nor the reverse.
+presented as a signature over a bare digest under the same key, nor the reverse.
 The same construction is what a recipient reproduces with stock OpenSSL.
 
 What a valid signature asserts is narrow and deliberate: that this profile's key
@@ -62,7 +62,7 @@ from ...domain.modelos.verification_report import VerificationCompletenessStatus
 from .calculation_report import CALCULATION_REPORT_CONTENT_VERSION, ModeloCalculationReport
 
 if TYPE_CHECKING:
-    from .review_package_signing import ReviewPackageSigningKeypair
+    from .profile_signing_key import ProfileSigningKeypair
 
 CALCULATION_REPORT_CERTIFICATION_SCHEMA: Final[str] = "cadrumo.calculation-report-certification/1"
 """Schema identifier of the certification statement.
@@ -85,8 +85,8 @@ CALCULATION_REPORT_SIGNING_CONTEXT: Final[bytes] = b"cadrumo/calculation-report-
 """Domain-separation prefix of the signed digest's preimage.
 
 Versioned and NUL-terminated, so no statement byte sequence can extend the label
-into another one. A review-package signature signs a bare manifest digest with no
-prefix, which is exactly why the two can never verify as each other.
+into another one. A signature over a bare digest carries no prefix, which is
+exactly why the two can never verify as each other.
 """
 
 _ED25519_SIGNATURE_BYTES: Final[int] = 64
@@ -346,7 +346,7 @@ def certify_calculation_report(
     *,
     csv_sha256: str,
     visible_layer_sha256: str,
-    keypair: ReviewPackageSigningKeypair,
+    keypair: ProfileSigningKeypair,
 ) -> CalculationReportCertification:
     """Build, sign and mirror the statement for one rendered summary.
 

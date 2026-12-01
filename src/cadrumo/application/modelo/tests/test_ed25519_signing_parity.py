@@ -1,4 +1,4 @@
-"""The review-package signing surface uses one Ed25519 primitive.
+"""The profile signing key uses one Ed25519 primitive.
 
 The profile key stays in encrypted secure storage and the signing surface owns
 its custody and error vocabulary. These tests pin that the cryptography has
@@ -25,7 +25,7 @@ from ....core.ed25519_signing import (
     sign_digest_hex,
 )
 
-review_signing = import_module("..review_package_signing", package=__package__)
+profile_signing = import_module("..profile_signing_key", package=__package__)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -99,15 +99,15 @@ def test_another_keypair_does_not_verify() -> None:
     )
 
 
-def test_review_signing_module_does_not_implement_the_primitive_itself() -> None:
-    """The review signer delegates every Ed25519 operation to the core primitive.
+def test_profile_signing_module_does_not_implement_the_primitive_itself() -> None:
+    """The profile signing module delegates every Ed25519 operation to the core primitive.
 
     DISCRIMINATING, and the only assertion here that survives a re-inlining
     mutation: a byte-identical copy of key generation, signing, or verification
     pasted back into the signer reproduces every behavioural result above,
     because it is the same algorithm. This is what notices the copy.
     """
-    source = inspect.getsource(review_signing)
+    source = inspect.getsource(profile_signing)
     body = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
     for reimplemented in (
         "Ed25519PrivateKey.generate()",
@@ -118,9 +118,9 @@ def test_review_signing_module_does_not_implement_the_primitive_itself() -> None
         "InvalidSignature",
     ):
         assert reimplemented not in body, (
-            f"{review_signing.__name__} re-implements {reimplemented} instead of using core.ed25519_signing"
+            f"{profile_signing.__name__} re-implements {reimplemented} instead of using core.ed25519_signing"
         )
-    assert "ed25519_signing import" in body, f"{review_signing.__name__} does not import the core primitive"
+    assert "ed25519_signing import" in body, f"{profile_signing.__name__} does not import the core primitive"
 
 
 def test_the_primitive_is_the_only_home_of_the_raw_operations() -> None:

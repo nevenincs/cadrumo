@@ -52,8 +52,8 @@ from ..profile_derived_facts import (
     inject_derived_state_attribution_facts,
     renta_family_profile_from_facts,
 )
+from ..profile_signing_key import ProfileSigningKeyError
 from ..registry_resources import reject_unknown_period_for_revision, reject_unknown_revision
-from ..review_package_signing import ReviewPackageSigningError
 from ..selectors import ModeloCalculationRevisionSelectorAmbiguousError
 from ..semantic_role_resolution import (
     AmbiguousSemanticRoleCasillaError,
@@ -68,7 +68,7 @@ from ..value_presentation import (
 )
 from ..verification_predicates import evaluate_applicability_filter
 from .calculation_report_fixture import BUCKET_ID, EXPORTED_AT
-from .review_package_signing_support import InMemoryReviewPackageSigningKeypairCapability
+from .profile_signing_key_support import InMemoryProfileSigningKeypairCapability
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -323,10 +323,8 @@ def test_a_stored_birth_date_that_is_not_a_date_names_the_descendant() -> None:
 
 def test_a_signing_capability_of_another_profile_is_worded() -> None:
 
-    keypair = InMemoryReviewPackageSigningKeypairCapability().ensure_keypair(
-        bucket_id=BUCKET_ID, generated_at=EXPORTED_AT
-    )
-    with pytest.raises(ReviewPackageSigningError) as raised:
+    keypair = InMemoryProfileSigningKeypairCapability().ensure_keypair(bucket_id=BUCKET_ID, generated_at=EXPORTED_AT)
+    with pytest.raises(ProfileSigningKeyError) as raised:
         ExistingSigningKeypairCapability(keypair).ensure_keypair(bucket_id="33333333-3333-4333-8333-333333333333")
     _assert_words(raised.value, "application.modelo.errors.signing_capability_other_profile")
 

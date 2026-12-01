@@ -598,6 +598,9 @@ LIVE_IVA_REMOTE_STATE_ACQUISITIONS_NAMESPACE = SecureObjectNamespaceDefinition(
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )
+# Nothing writes or reads evidence bundles any more; the namespace stays
+# registered because a stored profile can still hold them and a full export
+# carries every populated namespace.
 APPLICATION_EVIDENCE_BUNDLE_NAMESPACE = SecureObjectNamespaceDefinition(
     key="application_evidence_bundles",
     namespace="cadrumo.application.evidence.bundles",
@@ -1029,7 +1032,9 @@ AEAT_IVA_WALLET_OBSERVATIONS_NAMESPACE = SecureObjectNamespaceDefinition(
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )
-MODELO_REVIEW_PACKAGE_SIGNING_KEY_NAMESPACE = SecureObjectNamespaceDefinition(
+# The profile signing key keeps the key, namespace and object key it was first
+# stored under, so existing profiles still load it.
+PROFILE_SIGNING_KEY_NAMESPACE = SecureObjectNamespaceDefinition(
     key="modelo_review_package_signing_key",
     namespace="cadrumo.application.modelo.review_package_signing_key",
     owner="cadrumo.application.modelo",

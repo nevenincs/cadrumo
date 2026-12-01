@@ -1257,14 +1257,6 @@ cli:
         de tus registros que pueda llevar un comando.
       app_help: 'Consultar las definiciones de los modelos: el catálogo de modelos
         tributarios de la AEAT'
-      audit:
-        bundle_id_help: Identificador del paquete de evidencia (SHA-256 completo o
-          prefijo inequívoco).
-        check_help: Volver a verificar un paquete de evidencia recalculando los resúmenes
-          criptográficos de los registros.
-        group_help: Verbos de auditoría del paquete de evidencia (view/check).
-        view_help: Muestra el manifiesto de un paquete de evidencia y su lista de
-          registros referenciados.
       bindings:
         app_help: Consultar y previsualizar de dónde sale el valor de cada casilla
           de un modelo tributario
@@ -4376,10 +4368,6 @@ cli:
           guardadas en local.
         live_filed_pull_all: Descarga el historial completo de declaraciones de la
           AEAT en una sola pasada.
-        modelo_audit_check: Comprueba las evidencias incluidas de una revisión de
-          declaración.
-        modelo_audit_view: Muestra el manifiesto del paquete de evidencias de una
-          revisión de declaración.
         modelo_bindings: Mostrar de dónde sale el valor de cada casilla de un modelo.
         modelo_describe: Describir la estructura de un modelo fiscal.
         modelo_list: Listar los modelos fiscales disponibles.

@@ -86,30 +86,6 @@
         "path": []
       }
     },
-    "modelo.audit.query": {
-      "bucket_field": false,
-      "file_fields": {},
-      "financial": false,
-      "may_write": false,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "modelo.audit.read": {
-      "bucket_field": false,
-      "file_fields": {},
-      "financial": false,
-      "may_write": false,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
     "modelo.bindings.list": {
       "bucket_field": false,
       "file_fields": {},

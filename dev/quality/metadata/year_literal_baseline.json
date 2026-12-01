@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11838,
+  "count": 11800,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -2318,7 +2318,6 @@
     "src/cadrumo/adapters/persistence/profile/tests/test_review_package_recipient_replay_guard.py: year date: datetime(2026, 7, 3, 12, 0)",
     "src/cadrumo/adapters/persistence/profile/tests/test_review_package_recipient_replay_guard.py: year date: datetime(2026, 7, 3, 14, 0, tzinfo=timezone(timedelta(hours=2)))",
     "src/cadrumo/adapters/persistence/profile/tests/test_review_package_recipient_replay_guard.py: year date: datetime(2026, 7, 4, 12, 0, tzinfo=UTC)",
-    "src/cadrumo/adapters/persistence/profile/tests/test_review_package_signing.py: year date: datetime(2026, 7, 3, 12, 0, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/profile/tests/test_revision_id_d1_contract.py: edition id: '2019-y-siguientes'",
     "src/cadrumo/adapters/persistence/profile/tests/test_revision_id_d1_contract.py: edition id: '2019-y-siguientes'",
     "src/cadrumo/adapters/persistence/profile/tests/test_revision_id_d1_contract.py: edition id: '2019-y-siguientes'",
@@ -4241,7 +4240,6 @@
     "src/cadrumo/application/calculations/tests/test_relation_prefill_not_applicable_registry_grounding.py: year bound: filing_year=2024",
     "src/cadrumo/application/calculations/tests/test_revision_carry_gate_projection.py: year text: '2025'",
     "src/cadrumo/application/calculations/tests/test_unresolved_relation_diagnostics_grouping.py: year bound: _FILING_YEAR=2025",
-    "src/cadrumo/application/evidence/tests/test_evidence.py: year date: datetime(2026, 8, 1, tzinfo=UTC)",
     "src/cadrumo/application/export/tests/review_publication_fixture.py: date text: '2026-01-12'",
     "src/cadrumo/application/export/tests/review_publication_fixture.py: date text: '2026-02-18'",
     "src/cadrumo/application/export/tests/review_publication_fixture.py: year bound: filing_year=2026",

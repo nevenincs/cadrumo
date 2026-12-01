@@ -12,7 +12,7 @@ from collections.abc import Callable
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from ....application.calculations.observations_repository import (
     IvaWalletDecisionEnvelopePayload,
@@ -58,7 +58,6 @@ from ..profile.calculation_observations import (
 )
 from ..profile.counterparty_establishment import CounterpartyEstablishmentRepository
 from ..profile.credit_resolution_records import CreditResolutionRepositoryAdapter
-from ..profile.evidence_bundles import EvidenceBundleRepository
 from ..profile.filing_drafts import ModeloDraftRepository
 from ..profile.filing_history import FilingHistoryRepositoryAdapter
 from ..profile.iva_compensation_history import IvaCompensationHistoryRepository
@@ -131,6 +130,18 @@ class _BoundPayloadRepository[T: BaseModel](Protocol):
 
 def _canonical_b64(value: bytes) -> str:
     return base64.b64encode(value).decode("ascii")
+
+
+class _RetainedEvidenceBundleKey(BaseModel):
+    """The natural key of an evidence bundle a profile stored before the product stopped writing them.
+
+    Nothing reads or writes these records any more, but a stored profile can
+    still hold them, and a full export must carry every populated namespace.
+    """
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    bundle_id: str = Field(min_length=1)
 
 
 def _envelope_payload[T: BaseModel](
@@ -328,10 +339,10 @@ def _natural_key_resolvers(
 
     resolvers["cadrumo.application.live.iva_remote_state_acquisitions"] = _bound_resolver(_iva_remote_state_repo)
 
-    def _evidence_bundle_repo() -> EvidenceBundleRepository:
-        return EvidenceBundleRepository(objects=secure_object_repository_for_bucket(bucket_id))
+    def _retained_evidence_bundle_key(record: SecureObjectRecord, _bucket_id: str) -> str:
+        return _envelope_payload(record, _RetainedEvidenceBundleKey).bundle_id
 
-    resolvers["cadrumo.application.evidence.bundles"] = _bound_resolver(_evidence_bundle_repo)
+    resolvers["cadrumo.application.evidence.bundles"] = _retained_evidence_bundle_key
 
     def _purchase_invoice_evidence_key(record: SecureObjectRecord, _bucket_id: str) -> str:
         document = _envelope_payload(record, PurchaseInvoiceEvidenceDocument)

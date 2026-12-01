@@ -62,7 +62,6 @@ const CONTRACT_MODULES = [
   "src/shell/modeloContract/modelo.ts",
   "src/shell/modeloContract/modelo036.ts",
   "src/shell/modeloContract/modeloAggregate.ts",
-  "src/shell/modeloContract/modeloAudit.ts",
   "src/shell/modeloContract/modeloBindings.ts",
   "src/shell/modeloContract/modeloCompare.ts",
   "src/shell/modeloContract/modeloDeclarations.ts",
