@@ -51,7 +51,7 @@ import { useModeloOperation } from "../WriteScope";
 import { useModeloReading } from "../WriteHoldNotice";
 import { servedRefusal } from "../../../shell/refusal";
 import { RefusalNotice } from "../../RefusalNotice";
-import type { LedgerErrorDetail } from "../../../shell/ledger";
+import { servedNextStep, type LedgerErrorDetail } from "../../../shell/ledger";
 import { exportWarnings, type ExportWarning } from "./exportDisclosures";
 import {
   ReconciliationResult,
@@ -962,10 +962,14 @@ function FilingNotice({
     case "refused":
       // The served refusal, through the window's one refusal notice; a
       // refusal that served no words says only that nothing was done. The
-      // filing view opens no other place, so a served way out is shown with
-      // its words and not followed from here.
+      // filing view follows no served action itself: the one way out it
+      // offers is the step the refusal served, such as opening the profile
+      // detail an export needs, where the window answers that step.
       return notice.words !== null ? (
-        <RefusalNotice refusal={servedRefusal(notice.words, notice.detail)} />
+        <RefusalNotice
+          refusal={servedRefusal(notice.words, notice.detail)}
+          step={servedNextStep(notice.detail)}
+        />
       ) : (
         <Alert tone="warning" icon={<Icon name="alert" />}>
           {t("workspace.modelo.outcome.not_done")}

@@ -1,6 +1,8 @@
-"""Verification findings for an XML return the export would refuse for its content.
+"""Verification findings for a return the export would refuse, for its filer or its content.
 
-Which boxes a return lacks is decided only by rendering it and asking the export's
+Every export first admits the filer's identity, by the same rule this module
+asks, so a profile that does not name the filer blocks verification with the
+facts it lacks. Which boxes a return lacks is decided only by rendering it and asking the export's
 own required-content check, because the answer depends on the finished document:
 zero-only branches are pruned by then and a choice in the schema has been taken. The
 refusal is read rather than recomputed, so verification cannot grant what the export
@@ -21,6 +23,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.export_shared_owner import canonical_export_layout
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.schema import RegistrySnapshot
+from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.filing.errors import ModeloDraftError
 from ...domain.modelos.calculation_revision import CalculationRevision
@@ -35,9 +38,13 @@ from ..filing.export import refuse_xml_export_content
 from ..filing.export_xml_value_limits import is_xml_required_content_refusal, is_xml_value_refusal, refused_xml_boxes
 from ..filing.runtime import build_runtime_schema_provider
 from .export_preparation import build_revision_export_draft, compose_export_dictionary_values
+from .finding_message_text import PROFILE_FIELD_SEPARATOR
 from .preconditions import ModeloPreconditionFailure
-from .profile_export_binding import resolve_export_identity
+from .profile_export_binding import resolve_export_identity, resolve_export_identity_missing_paths
 from .verification_preconditions import build_verification_precondition_failure
+
+EXPORT_IDENTITY_MISSING_KEY = "application.modelo.findings.export_identity_missing"
+"""The finding that the profile does not identify the filer the export prints."""
 
 
 class _RefusalKind(StrEnum):
@@ -117,7 +124,9 @@ def append_export_content_findings(
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
 ) -> None:
-    """Block one finding per box the export of an XML return would refuse.
+    """Block on the filer's unstated identity, then once per box the export of an XML return would refuse.
+
+    A return with no export layout has no file whose refusal to anticipate.
 
     ``target`` is the :class:`CalculationRevision`, the saved calculation revision.
 
@@ -126,7 +135,19 @@ def append_export_content_findings(
     ``profile`` is the :class:`TaxpayerProfile`, the taxpayer profile.
     """
     layout = canonical_export_layout(snapshot.revision.export_layouts)
-    if layout is None or layout.format is not ExportLayoutFormat.XML_DICTIONARY:
+    if layout is None:
+        return
+    identified = _append_export_identity_finding(
+        work_unit=work_unit,
+        target=target,
+        layout=layout,
+        operation=operation,
+        findings=findings,
+        failures_by_finding_id=failures_by_finding_id,
+    )
+    # The export refuses an unidentified filer before it renders anything, so
+    # no content of the file is judged until the profile names the filer.
+    if not identified or layout.format is not ExportLayoutFormat.XML_DICTIONARY:
         return
     with validating_governed_facts(operation):
         refused = _refused_boxes(work_unit=work_unit, target=target, profile=profile, operation=operation)
@@ -185,4 +206,44 @@ def append_export_content_findings(
         )
 
 
-__all__ = ["append_export_content_findings"]
+def _append_export_identity_finding(
+    *,
+    work_unit: WorkUnit,
+    target: CalculationRevision,
+    layout: ExportLayoutDefinition,
+    operation: PinnedAuthorityOperation,
+    findings: list[ModeloVerificationFinding],
+    failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+) -> bool:
+    """Block, naming each fact, when the profile does not identify the filer the export prints.
+
+    Returns whether the profile identifies the filer. The layout's own design
+    grounds the finding: it is what prints the identification the export
+    refuses to leave blank.
+    """
+    missing = resolve_export_identity_missing_paths(bucket_id=work_unit.bucket_id, operation=operation)
+    if not missing:
+        return True
+    finding = ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.BLOCKING_RULE,
+        severity=ModeloVerificationFindingSeverity.BLOCKING,
+        casilla_id=None,
+        message_locale_key=EXPORT_IDENTITY_MISSING_KEY,
+        message_facts={"modelo": str(work_unit.modelo), "profile_fields": PROFILE_FIELD_SEPARATOR.join(missing)},
+        legal_refs=tuple(layout.legal_refs),
+        source_refs=tuple(layout.source_refs),
+    )
+    findings.append(finding)
+    failures_by_finding_id[id(finding)] = build_verification_precondition_failure(
+        calculation_revision_id=target.calculation_revision_id,
+        work_unit_id=target.work_unit_id,
+        condition_id="modelo.work.verify.export_identity.declared",
+        scenario_id="modelo.work.verify.export_identity.missing",
+        evidence_id="modelo.work.verify.export_identity",
+        evidence_values={"missing_fields": PROFILE_FIELD_SEPARATOR.join(missing)},
+        provenance=ActionEvidenceProvenance.PERSISTED_STATE,
+    )
+    return False
+
+
+__all__ = ["EXPORT_IDENTITY_MISSING_KEY", "append_export_content_findings"]

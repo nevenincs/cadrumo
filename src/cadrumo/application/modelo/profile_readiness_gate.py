@@ -543,6 +543,25 @@ def require_taxpayer_projection_facts_declared(
     missing_paths = taxpayer_projection_missing_paths(record, operation=operation)
     if not missing_paths:
         return
+    raise profile_paths_missing_refusal(
+        missing_paths, modelo=modelo, filing_year=filing_year, period=period, operation=operation
+    )
+
+
+def profile_paths_missing_refusal(
+    missing_paths: tuple[str, ...],
+    *,
+    modelo: str,
+    filing_year: int,
+    period: Period,
+    operation: PinnedAuthorityOperation,
+    context: Mapping[str, object] | None = None,
+) -> ModeloProfileReadinessError:
+    """The readiness refusal naming each unanswered profile fact, whose door opens the first of them.
+
+    ``missing_paths`` are canonical ``section.field`` addresses, in the order
+    the refusal names them; ``context`` adds the caller's own coordinates.
+    """
     grounding_index = deferred_profile_grounding_index(operation)
     requirements = tuple(
         _requirement_for_profile_path(
@@ -552,9 +571,10 @@ def require_taxpayer_projection_facts_declared(
         )
         for path in missing_paths
     )
-    raise ModeloProfileReadinessError(
+    return ModeloProfileReadinessError(
         translated_message="application.modelo.errors.profile_readiness_missing",
         context={
+            **(context or {}),
             "modelo": modelo,
             "filing_year": filing_year,
             "period": period.registry_token,
@@ -1042,6 +1062,7 @@ __all__ = [
     "open_profile_path_step",
     "pre_activity_period_refusal",
     "profile_activity_start_date",
+    "profile_paths_missing_refusal",
     "require_existing_profile_baseline_ready_for_modelo_work",
     "require_profile_ready_for_modelo_work",
     "require_profile_ready_for_work_unit",

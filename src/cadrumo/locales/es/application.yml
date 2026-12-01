@@ -3851,6 +3851,9 @@ application:
         EUR de rendimientos del trabajo, por encima del umbral de la DT 12ª, así que
         la casilla [%{reduccion_id}] puede darte una reducción que aún no aplicas.
         Comprueba si te corresponde.
+      export_identity_missing: 'El fichero del Modelo %{modelo} te identifica con
+        datos de tu perfil que faltan: %{profile_fields}. La exportación lo rechazaría
+        hasta que los indiques.'
       floor_subtraction_unresolved: 'La casilla [%{box}] tiene un importe y la casilla
         [%{floor_box}] fija un mínimo, pero el texto oficial no dice si esa deducción
         puede dejar la cuota por debajo del mínimo, así que no se puede comprobar.
@@ -4543,6 +4546,7 @@ application:
           y vuelve a calcular.
         add_base_to_entry: Añade la base imponible al apunte de tus registros y vuelve
           a calcular.
+        add_identity_to_profile: Indica esos datos en tu perfil y vuelve a comprobar.
         amend_filed_declaration: Comprueba si el cambio del perfil afecta a la declaración
           presentada y, si la afecta, inicia una complementaria o rectificación.
         attach_document: Adjunta el justificante al apunte de tus registros.

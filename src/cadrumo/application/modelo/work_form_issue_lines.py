@@ -62,6 +62,7 @@ from .calculation_notes import (
 )
 from .calculation_preparation import open_movement_step
 from .disagreement_words import credit_resolution_lead_words
+from .export_content_findings import EXPORT_IDENTITY_MISSING_KEY
 from .finding_message_text import finding_message_text
 from .source_policy import SourceSurface, source_surface
 from .withholding_total_reconciliation import WITHHOLDING_TOTAL_MISMATCH_KEY
@@ -368,6 +369,20 @@ The first is where the records behind the form's own figure are kept, the second
 where the declarations it was compared with are: the filer corrects whichever is
 wrong, so the line offers both.
 """
+_PROFILE_FINDINGS: Final[frozenset[str]] = frozenset({EXPORT_IDENTITY_MISSING_KEY})
+"""Findings about a fact the profile states rather than a box, so the line leads to the profile."""
+
+
+def _finding_surface(
+    finding: ModeloVerificationFinding,
+    doors: tuple[SourceSurface, SourceSurface] | None,
+    field: ModeloFormField | None,
+) -> SourceSurface | None:
+    if doors is not None:
+        return doors[0]
+    if finding.message_locale_key in _PROFILE_FINDINGS:
+        return SourceSurface.PROFILE
+    return _owning_surface(field)
 
 
 def _owning_surface(field: ModeloFormField | None) -> SourceSurface | None:
@@ -453,6 +468,10 @@ def _shown_target(issue: ModeloFormIssue, field: ModeloFormField, context: _Cont
 
 def _target(issue: ModeloFormIssue, context: _Context) -> _Target | None:
     finding = issue.finding
+    if finding.message_locale_key in _PROFILE_FINDINGS:
+        return _Target(
+            None, context.say(_PROFILE_WHERE_LOCALE_KEY), context.say(DETAIL_LOCALE_KEYS[finding.kind]), None, None
+        )
     if finding.casilla_id is None:
         return _declaration_target(issue, context)
     candidate = address_key(ModeloFormCasillaAddressV1(casilla_id=finding.casilla_id))
@@ -484,7 +503,7 @@ def _finding_line(issue: ModeloFormIssue, context: _Context) -> ModeloFormIssueL
         detail=target.detail,
         technical=_technical(finding, context),
         address=target.address,
-        surface=doors[0] if doors is not None else _owning_surface(target.field),
+        surface=_finding_surface(finding, doors, target.field),
         compared_surface=None if doors is None else doors[1],
         recalculates=finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION,
         invoice_id=issue.open_invoice_id,

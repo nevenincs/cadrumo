@@ -10,7 +10,9 @@ import {
   type WindowPlace,
 } from "../shell/refusal";
 import { routeAction } from "../shell/refusalRoute";
+import type { OperationNextStepV1 } from "../shell/ledgerDocumentContract";
 import { useStrings } from "../shell/strings";
+import { ServedStep, useAnswersStep } from "./ledger/documents/ServedStep";
 
 /**
  * One refusal, as served: the refusal words, then the primary way out as the
@@ -20,31 +22,43 @@ import { useStrings } from "../shell/strings";
  * operations to no place the window admits, or to one this host cannot open
  * (`opens`), is shown with its words, disabled, beside one generic reason. The
  * notice never submits: each control hands `onAction` the intent to open its
- * destination; without `onAction` no control is live.
+ * destination; without `onAction` no control is live. A `step` the refusal
+ * served that this window answers, such as opening the profile detail it
+ * names, is its way out: it is offered first, and a served action with no
+ * place here is then left out rather than shown disabled.
  */
 export function RefusalNotice({
   refusal,
   onAction,
   opens,
+  step,
 }: {
   refusal: ServedRefusal;
   onAction?: (intent: RefusalIntent) => void;
   opens?: (place: WindowPlace) => boolean;
+  step?: OperationNextStepV1 | null;
 }) {
   const t = useStrings();
   const reason = useId();
+  const answered = useAnswersStep(step);
   const sentences = refusalSentences(refusal);
-  const controls = refusalControls(refusal.verdict, routeAction).map(
-    (control) =>
+  const controls = refusalControls(refusal.verdict, routeAction)
+    .map((control) =>
       control.intent !== null &&
       onAction !== undefined &&
       (opens?.(control.intent.place) ?? true)
         ? control
         : { ...control, intent: null },
-  );
+    )
+    .filter((control) => !answered || control.intent !== null);
   const unroutable = controls.some((control) => control.intent === null);
   const outcome = refusal.verdict?.no_recovery_outcome ?? undefined;
-  if (!sentences.refusal && !sentences.noRecovery && controls.length === 0)
+  if (
+    !sentences.refusal &&
+    !sentences.noRecovery &&
+    controls.length === 0 &&
+    !answered
+  )
     return null;
   return (
     <Alert
@@ -64,8 +78,9 @@ export function RefusalNotice({
           {sentences.noRecovery.words}
         </p>
       )}
-      {controls.length > 0 && (
+      {(controls.length > 0 || answered) && (
         <div className="flex flex-wrap gap-2 pt-1">
+          {answered && <ServedStep step={step} />}
           {controls.map((control, index) => {
             const intent = control.intent;
             return (

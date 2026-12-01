@@ -6,6 +6,7 @@ the operation error detail uses, in every shipped locale.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -29,6 +30,8 @@ from ....domain.calculations.registry.m303_schema_vocabulary import (
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.deadlines.models import IVARegime, M303RegimeComposition, TaxpayerProfile
+from ....domain.modelos.codes import ModeloCode
+from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ....domain.prorrata_register.register import ProrrataRegister, ProrrataRegisterEntry, SectorDefinition
 from ...aggregation.iva_ledger import IvaLedgerAggregation
 from ...cli_exception_preconditions import nested_terminal_precondition_verdict
@@ -46,9 +49,9 @@ from ...filing.tests.producer_snapshot_support import (
     producer_snapshot_presenter,
     taxpayer_identity,
 )
-from ...operations.next_step import error_next_step
+from ...operations.next_step import OperationOpenProfileFieldStepV1, error_next_step
 from ..action_errors import M303FilingEvidenceError, ModeloProfileReadinessError
-from ..export_accounts import _producer_facts_refusal
+from ..export_accounts import _producer_facts_refusal, _require_export_identity
 from ..export_contracts import ModeloExportCommand, ModeloExportDesignIntegrityError
 from ..export_preparation import (
     require_m303_regimen_simplificado_scope_matches_profile,
@@ -60,6 +63,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _LOCALES = ("es", "ca", "en", "hu")
 _YEAR = filing_year_envelope().horizon
 _REVISION_ID = "a" * 64
+_T0 = datetime(_YEAR, 1, 15, 12, 0, tzinfo=UTC)
 
 
 def _command() -> ModeloExportCommand:
@@ -222,3 +226,42 @@ def test_a_snapshot_design_fault_reaches_the_operator_as_the_terminal_integrity_
     assert refusal.context == {"cause": "snapshot_inconsistent", "calculation_revision_id": _REVISION_ID}
     assert get_registered_error_code(refusal).code.startswith("INTEGRITY_")
     assert nested_terminal_precondition_verdict(refusal) is not None
+
+
+def test_an_unidentified_filer_is_refused_naming_each_fact_and_opening_the_first(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    period = Period.from_year_and_code(_YEAR, "3T")
+    revision_id = str(operation.snapshot("303", filing_year=_YEAR, period="3T").revision.id)
+    work_unit = WorkUnit(
+        work_unit_id=derive_work_unit_id(
+            bucket_id="unidentified-filer",
+            modelo=ModeloCode("303"),
+            filing_year=_YEAR,
+            period=period,
+            revision_id=revision_id,
+        ),
+        bucket_id="unidentified-filer",
+        modelo=ModeloCode("303"),
+        filing_year=_YEAR,
+        period=period,
+        revision_id=revision_id,
+        name="303",
+        created_at=_T0,
+        updated_at=_T0,
+    )
+
+    with pytest.raises(ModeloProfileReadinessError) as raised:
+        _require_export_identity(_command(), work_unit=work_unit, operation=operation)
+
+    refused = raised.value
+    assert get_registered_error_code(refused).code == "REFUSED_MODELO_PROFILE_READINESS"
+    # No profile is stored for the bucket, so neither its tax id nor any name is.
+    verdict = nested_terminal_precondition_verdict(refused)
+    assert verdict is not None
+    assert verdict.evidence[0].values["missing_fields"] == "identity.tax_id, identity.legal_name"
+    step = error_next_step(refused, OutputLanguage.ES)
+    assert isinstance(step, OperationOpenProfileFieldStepV1)
+    assert step.path == "identity.tax_id"
+    _assert_words_in_every_locale(refused)
+    assert "Razón social" in resolve_error_message(refused, locale="es")

@@ -1020,6 +1020,12 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
         "modelo.work.verify.xml_return_content.accepted",
         "modelo.work.verify.xml_return_content.refused",
     ),
+    # The filer's identity every export layout prints is stated on the profile.
+    _profile(
+        "modelo.work.verify",
+        "modelo.work.verify.export_identity.declared",
+        "modelo.work.verify.export_identity.missing",
+    ),
     _profile(
         "modelo.work.verify",
         "modelo.work.verify.m210.agrupacion.valid",

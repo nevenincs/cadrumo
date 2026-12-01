@@ -72,10 +72,7 @@ from ...domain.modelos.calculation_revision import (
     CalculationRevision,
 )
 from ...domain.modelos.calculation_revision_m303_handoff import FilingInstanceEvidence
-from ...domain.modelos.errors import (
-    ModeloExportError,
-    ModeloExportProducerFactsRefusedError,
-)
+from ...domain.modelos.errors import ModeloExportError
 from ...domain.modelos.work_unit import WorkUnit
 from ...domain.period import calculation_filing_date
 from ...domain.transactions.own_accounts import (
@@ -146,7 +143,7 @@ from .export_preparation import (
 )
 from .filing_revision_persistence import require_filing_instance_evidence_for_work_unit
 from .incn_periodo_anterior import IncnPeriodoAnteriorStores, incn_periodo_anterior_reader
-from .lifecycle_view_refusal_doors import profile_facts_verdict, unit_filing_evidence_verdict
+from .lifecycle_view_refusal_doors import unit_filing_evidence_verdict
 from .m200_page_002_profile import modelo_200_profile_facts
 from .m303_regimen_simplificado_scope import m303_profile_readiness_failure
 from .m840_anexo_profile import modelo_840_profile_facts
@@ -154,9 +151,10 @@ from .profile_export_binding import (
     load_export_profile_record,
     resolve_declaration_contact,
     resolve_export_identity,
+    resolve_export_identity_missing_paths,
     resolve_profile_path_values,
 )
-from .profile_readiness_gate import open_profile_path_step
+from .profile_readiness_gate import open_profile_path_step, profile_paths_missing_refusal
 from .refusal_door_verdicts import operator_choice_verdict, stored_defect_verdict
 from .result_disposition_resolution import require_admissible_charge_account
 
@@ -773,7 +771,9 @@ def _require_export_identity(
 
     The refusal survives derivation rather than being replaced by it: a profile
     that is absent, or that declares no tax id or no usable name, still refuses
-    here instead of producing a filed artefact with a half-built identity.
+    here instead of producing a filed artefact with a half-built identity. It
+    names each fact the profile lacks, by the same rule verification asks, and
+    opens the first of them.
     """
     if command.presenter is not None and command.taxpayer_identity is not None:
         return command.presenter, command.taxpayer_identity
@@ -784,12 +784,16 @@ def _require_export_identity(
     presenter = command.presenter or (derived[0] if derived else None)
     taxpayer_identity = command.taxpayer_identity or (derived[1] if derived else None)
     if presenter is None or taxpayer_identity is None:
-        raise ModeloExportProducerFactsRefusedError(
+        raise profile_paths_missing_refusal(
+            resolve_export_identity_missing_paths(bucket_id=work_unit.bucket_id, operation=operation),
+            modelo=str(work_unit.modelo),
+            filing_year=work_unit.filing_year,
+            period=work_unit.period,
+            operation=operation,
             context={
                 "calculation_revision_id": command.calculation_revision_id,
                 "reason": "export_identity_unresolved",
             },
-            precondition_verdict=profile_facts_verdict(("identity.tax_id", "identity.legal_name")),
         )
     return presenter, taxpayer_identity
 

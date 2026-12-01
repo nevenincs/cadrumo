@@ -3803,6 +3803,9 @@ application:
         (rendimientos del trabajo) tartalmaz a DT 12.ª szerinti küszöb felett, ezért
         a(z) [%{reduccion_id}] rovatban olyan csökkentést kaphatsz, amelyet még nem
         használsz. Ellenőrizd, hogy vonatkozik-e rád.
+      export_identity_missing: 'A(z) %{modelo} modell fájlja a profilod olyan adataival
+        azonosít, amelyek hiányoznak: %{profile_fields}. Az exportálás elutasítja,
+        amíg meg nem adod őket.'
       floor_subtraction_unresolved: 'A(z) [%{box}] rovatban összeg szerepel, és a(z)
         [%{floor_box}] rovat minimumot ír elő, de a hivatalos szöveg nem mondja meg,
         hogy ez a levonás viheti-e az összeget a minimum alá, ezért ez nem ellenőrizhető.
@@ -4478,6 +4481,8 @@ application:
           jövedelem, majd számolj újra.
         add_base_to_entry: Add meg az adóalapot (base imponible) a nyilvántartásodban
           szereplő tételnél, majd számolj újra.
+        add_identity_to_profile: Add meg ezeket az adatokat a profilodban, majd ellenőrizd
+          újra.
         amend_filed_declaration: Ellenőrizd, hogy a profil módosítása érinti-e a benyújtott
           bevallást, és ha igen, indíts önellenőrzést.
         attach_document: Csatold a bizonylatot a nyilvántartásaid megfelelő tételéhez.

@@ -3843,6 +3843,9 @@ application:
         EUR de rendiments del treball, per sobre del llindar de la DT 12a, així que
         la casella [%{reduccion_id}] et pot donar una reducció que encara no apliques.
         Comprova si et correspon.
+      export_identity_missing: 'El fitxer del Model %{modelo} t''identifica amb dades
+        del teu perfil que falten: %{profile_fields}. L''exportació el rebutjaria
+        fins que les indiquis.'
       floor_subtraction_unresolved: 'La casella [%{box}] té un import i la casella
         [%{floor_box}] fixa un mínim, però el text oficial no diu si aquesta deducció
         pot deixar la quota per sota del mínim, de manera que no es pot comprovar.
@@ -4531,6 +4534,7 @@ application:
           i torna a calcular.
         add_base_to_entry: Afegeix la base imposable a l'apunt dels teus registres
           i torna a calcular.
+        add_identity_to_profile: Indica aquestes dades al teu perfil i torna a comprovar.
         amend_filed_declaration: Comprova si el canvi del perfil afecta la declaració
           presentada i, si l'afecta, inicia una complementària o rectificació.
         attach_document: Adjunta el justificant a l'apunt dels teus registres.

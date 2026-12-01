@@ -3663,6 +3663,9 @@ application:
         employment income (rendimientos del trabajo), above the DT 12ª threshold,
         so box [%{reduccion_id}] may give you a reduction you are not using yet. Check
         whether it applies to you.
+      export_identity_missing: 'The Modelo %{modelo} file identifies you with profile
+        details that are missing: %{profile_fields}. The export would refuse it until
+        you state them.'
       floor_subtraction_unresolved: 'Box [%{box}] holds an amount and box [%{floor_box}]
         sets a minimum, but the official text does not say whether that deduction
         may take the amount below the minimum, so this cannot be checked. Boxes concerned:
@@ -4309,6 +4312,7 @@ application:
           comes from, then calculate again.
         add_base_to_entry: Add the taxable amount (base imponible) to the entry in
           your records, then calculate again.
+        add_identity_to_profile: State those details in your profile, then check again.
         amend_filed_declaration: Check whether the profile change affects the filed
           return, and if it does, start an amendment of it.
         attach_document: Attach the document to the entry in your records.

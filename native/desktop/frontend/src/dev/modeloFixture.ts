@@ -105,7 +105,9 @@ import { hex64 } from "./fixtures/ledger";
  * `export-past-cutoff` and `report-outdated` settle the export of the file
  * for the AEAT or of the report as a refusal, with the error detail the
  * backend recorded for it and the sentence it served, in the report's
- * language.
+ * language; `export-identity` refuses the export of the file for a profile
+ * that does not name the filer, serving the step that opens the first detail
+ * it lacks.
  * `read-only-boxes` reads every box that takes a typed value as one whose kind
  * of value has no way in yet, as a date or a year box is: the application's
  * reads of these synthetic declarations hold no such box.
@@ -180,6 +182,7 @@ export const MODELO_SHAPES = [
   "correction-refused",
   "correction-unknown",
   "export-past-cutoff",
+  "export-identity",
   "report-outdated",
   "rebase",
   "moving",
@@ -628,6 +631,7 @@ export function modeloFixture(options: Options): ModeloPort {
       case "export-notes":
       case "export-unknown":
       case "export-past-cutoff":
+      case "export-identity":
       case "report-outdated":
         return recorded ? "130-1T-filed" : "130-1T-exported";
       case "edit":
@@ -995,6 +999,13 @@ export function modeloFixture(options: Options): ModeloPort {
         issued(request.output_path, false);
         return (await refusedWith(
           "domiciliation-past-cutoff",
+          request.report_language,
+        )) as LedgerOutcome<ModeloResult<typeof definition>>;
+      }
+      if (definition === "modelo.export" && shape === "export-identity") {
+        issued(request.output_path, false);
+        return (await refusedWith(
+          "export-identity",
           request.report_language,
         )) as LedgerOutcome<ModeloResult<typeof definition>>;
       }

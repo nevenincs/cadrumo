@@ -193,15 +193,6 @@ class ModeloExportDeclaredPartyNameError(ModeloExportError):
     process_local_context_keys: ClassVar[frozenset[str]] = frozenset({"tax_identifier", "country_code"})
 
 
-class ModeloExportProducerFactsRefusedError(ModeloExportError):
-    """Refused: the facts the file states about the filer or the filing are incomplete.
-
-    Identity, account and model facts the export needs to form its producer
-    snapshot are missing or contradict each other. They are the filer's to
-    supply, so this is a refusal rather than a failure to write.
-    """
-
-
 class Modelo036LifecycleError(ModeloError):
     """Base error for the Modelo 036 lifecycle (alta / modificacion / baja)."""
 
@@ -250,7 +241,6 @@ __all__ = [
     "ModeloExportDeclaredPartyNameError",
     "ModeloExportError",
     "ModeloExportManifestError",
-    "ModeloExportProducerFactsRefusedError",
     "ModeloExportRequiredRecordAbsentError",
     "ModeloExportValueOverflowError",
     "ModeloOperatorLayerIntegrityError",

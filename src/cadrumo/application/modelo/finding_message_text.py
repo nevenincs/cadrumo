@@ -29,12 +29,14 @@ from typing import Final
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...domain.modelos.verification_report import ModeloVerificationFinding
+from ...domain.user_profile.labels import profile_field_label_key
 from .value_presentation import format_casilla_value
 
 #: What a producer states for a list of periods that is empty.
 NO_PERIODS_FACT: Final = "none"
 PERIOD_LIST_SEPARATOR: Final = "|"
 BOX_LIST_SEPARATOR: Final = ","
+PROFILE_FIELD_SEPARATOR: Final = ","
 
 
 class FindingFactKind(StrEnum):
@@ -66,6 +68,8 @@ class FindingFactKind(StrEnum):
     OFFICIAL_CODE = "official_code"
     #: A number the filer reads printed on one of their own documents, such as an invoice number, kept as written.
     DOCUMENT_NUMBER = "document_number"
+    #: Canonical ``section.field`` profile addresses joined by ``,``, each written as the profile labels it.
+    PROFILE_FIELDS = "profile_fields"
     #: An identifier with no meaning to the filer; kept for technical details, never in the sentence.
     TECHNICAL = "technical"
 
@@ -182,6 +186,8 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "expected": FindingFactKind.OFFICIAL_CODE,
         # Numbers printed on the filer's own documents.
         "invoice_number": FindingFactKind.DOCUMENT_NUMBER,
+        # Profile details, by the labels the profile shows them under.
+        "profile_fields": FindingFactKind.PROFILE_FIELDS,
         # The filer's own sector names in their prorrata register, kept as written.
         "sector_ids": FindingFactKind.DOCUMENT_NUMBER,
         # Identifiers, for technical details only.
@@ -344,6 +350,14 @@ def _year(value: FindingFactValue, language: OutputLanguage) -> str:
     return _plain(value, _YEAR, _ABSENT_VALUE_LOCALE_KEY, language)
 
 
+def _profile_fields(value: FindingFactValue, language: OutputLanguage) -> str:
+    labels = []
+    for path in str(value).split(PROFILE_FIELD_SEPARATOR):
+        section_key, _, field_key = path.partition(".")
+        labels.append(_in_words(profile_field_label_key(section_key, field_key), language))
+    return ", ".join(labels)
+
+
 def _official_code(value: FindingFactValue, language: OutputLanguage) -> str:
     return str(value)
 
@@ -363,6 +377,7 @@ _VALUE_WRITERS: Final[Mapping[FindingFactKind, Callable[[FindingFactValue, Outpu
         FindingFactKind.YEAR: _year,
         FindingFactKind.OFFICIAL_CODE: _official_code,
         FindingFactKind.DOCUMENT_NUMBER: _document_number,
+        FindingFactKind.PROFILE_FIELDS: _profile_fields,
     }
 )
 
@@ -446,6 +461,7 @@ __all__ = [
     "FINDING_FACT_KINDS",
     "NO_PERIODS_FACT",
     "PERIOD_LIST_SEPARATOR",
+    "PROFILE_FIELD_SEPARATOR",
     "FindingFactKind",
     "fact_text",
     "finding_message_text",

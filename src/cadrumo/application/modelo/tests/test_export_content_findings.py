@@ -1,4 +1,4 @@
-"""Verification blocks an XML return no file can be built from, and leaves other formats alone."""
+"""Verification blocks a return the export would refuse: an unidentified filer, or XML content no file holds."""
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ from ....domain.modelos.calculation_revision import (
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.verification_report import ModeloVerificationFinding, ModeloVerificationFindingSeverity
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
+from ..export_content_findings import EXPORT_IDENTITY_MISSING_KEY
+from ..preconditions import ModeloPreconditionFailure
 from ..verification_revision_findings import collect_revision_verification_findings
 from .advisory_diagnostic_repositories import EmptyTransactionCatalogueRepository
 from .invoice_catalogue_fake import InvoiceCatalogueFake
@@ -31,7 +33,9 @@ _T0 = datetime(1980, 1, 15, 12, 0, 0, tzinfo=UTC)
 _KEY_PREFIX = "application.modelo.findings.xml_"
 
 
-def _content_findings(modelo_code: str, period_code: str) -> list[ModeloVerificationFinding]:
+def _verification_findings(
+    modelo_code: str, period_code: str
+) -> tuple[list[ModeloVerificationFinding], dict[int, ModeloPreconditionFailure]]:
     """Run the real revision verification for a filer whose profile holds no identity."""
     modelo = ModeloCode(modelo_code)
     with bundled_indexed_authority().operation() as operation:
@@ -95,19 +99,38 @@ def _content_findings(modelo_code: str, period_code: str) -> list[ModeloVerifica
             operation=operation,
             work_profile=None,
         )
+    return findings, failures
+
+
+def _content_findings(modelo_code: str, period_code: str) -> list[ModeloVerificationFinding]:
+    findings, failures = _verification_findings(modelo_code, period_code)
     matching = [finding for finding in findings if finding.message_locale_key.startswith(_KEY_PREFIX)]
     assert all(failures[id(finding)].scenario_id.endswith("xml_return_content.refused") for finding in matching)
     return matching
 
 
-def test_an_xml_return_with_no_identity_to_state_blocks_without_naming_a_box() -> None:
-    (finding,) = _content_findings("100", "0A")
+@pytest.mark.parametrize(
+    ("modelo_code", "period_code"),
+    [pytest.param("100", "0A", id="xml-dictionary"), pytest.param("303", "1T", id="fixed-width")],
+)
+def test_a_return_whose_profile_does_not_identify_the_filer_blocks_naming_each_fact(
+    modelo_code: str, period_code: str
+) -> None:
+    findings, failures = _verification_findings(modelo_code, period_code)
+    (finding,) = [finding for finding in findings if finding.message_locale_key == EXPORT_IDENTITY_MISSING_KEY]
 
     assert finding.severity is ModeloVerificationFindingSeverity.BLOCKING
-    assert finding.message_locale_key == "application.modelo.findings.xml_return_not_rendered"
     assert finding.casilla_id is None
-    assert finding.message_facts == {}
+    # No profile is stored, so neither the tax id nor a name of any entity is stated.
+    assert finding.message_facts == {"modelo": modelo_code, "profile_fields": "identity.tax_id,identity.legal_name"}
+    assert finding.legal_refs
+    assert finding.source_refs
+    assert failures[id(finding)].scenario_id == "modelo.work.verify.export_identity.missing"
 
 
-def test_a_fixed_width_return_is_not_judged_by_this_check() -> None:
+def test_an_xml_return_with_no_identity_is_named_by_the_identity_finding_alone() -> None:
+    assert _content_findings("100", "0A") == []
+
+
+def test_a_fixed_width_return_is_not_judged_by_the_content_check() -> None:
     assert _content_findings("130", "1T") == []
