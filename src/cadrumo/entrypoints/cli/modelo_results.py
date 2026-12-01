@@ -256,8 +256,8 @@ class FindingPayload(OutputSchema):
     casilla_id: CasillaId | None = None
     expectation_id: VerificationExpectationId | None = None
     # Elides rather than refuses, because this message is not authored: it is
-    # ``tr(finding.message_locale_key, **finding.message_facts)``, a template
-    # with taxpayer data substituted, so its length is set by the household. A
+    # the finding's sentence with its facts written in words, a template with
+    # taxpayer data substituted, so its length is set by the household. A
     # hard cap turns the longest findings -- the ones with most to say -- into a
     # refused payload, which drops the finding rather than shortening it.
     message: FindingMessage

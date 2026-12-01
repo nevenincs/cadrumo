@@ -18,9 +18,9 @@ from ...core.i18n.render import tr
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.modelos.verification_report import VerificationReport, VerificationReportCatalogue
+from ...domain.modelos.verification_report import VerificationReportCatalogue
 from .finding_message_text import finding_message_text
-from .printed_boxes import box_words_by_casilla_and_binding
+from .printed_boxes import revision_box_words
 
 _LEAD_LOCALE_KEY = "application.modelo.export_disclosure.lead"
 
@@ -69,7 +69,8 @@ def export_disclosure(
     disclosed = tuple(finding for finding in latest.findings if finding.disclosed_limitation)
     if not disclosed:
         return None
-    box_words = _box_words(latest, operation)
+    ref = latest.registry_snapshot_ref
+    box_words = revision_box_words(operation, ref.modelo, ref.revision_id)
     limitations = tuple(
         ModeloExportDisclosedLimitation(
             message_locale_key=finding.message_locale_key,
@@ -79,14 +80,6 @@ def export_disclosure(
         for finding in disclosed
     )
     return ModeloExportDisclosure(lead_words=tr(_LEAD_LOCALE_KEY, locale=language.value), limitations=limitations)
-
-
-def _box_words(report: VerificationReport, operation: PinnedAuthorityOperation) -> dict[str, str]:
-    """The printed number of each box and of each binding's box on the verified revision's form."""
-    ref = report.registry_snapshot_ref
-    return box_words_by_casilla_and_binding(
-        operation.revision(ref.modelo, ref.revision_id), operation.form_layout(ref.modelo, ref.revision_id)
-    )
 
 
 __all__ = [
