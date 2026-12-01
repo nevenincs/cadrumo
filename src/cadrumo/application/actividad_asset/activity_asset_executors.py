@@ -418,7 +418,7 @@ class ActivityAssetCreateExecutor:
                 try:
                     history = await asyncio.to_thread(
                         operations.create,
-                        payload.revision.to_domain(),
+                        admitted_creation(payload.revision),
                         payload.descriptor,
                         recorded_at=now(),
                         origin=ACTIVITY_ASSET_CREATE_OPERATION_DEFINITION_ID,
@@ -514,22 +514,37 @@ class ActivityAssetInspectExecutor:
         return await await_cancellation_complete(capture(), task_name="activity-asset-inspect")
 
 
+def admitted_creation(snapshot: ActivityAssetRevisionSnapshot) -> ActivityAssetRevision:
+    """Read a new element's first revision, refusing an election that leaves a choice of the taxpayer unstated."""
+    revision = snapshot.to_domain()
+    revision.amortization.require_chosen_facts()
+    return revision
+
+
 def assigned_correction(
     operations: ActivityAssetOperations,
     snapshot: ActivityAssetCorrectionRevisionSnapshot,
 ) -> ActivityAssetRevision:
-    """Give a correction the number after the revision it supersedes, so a retry rebuilds the same revision."""
-    if snapshot.revision_number is not None:
-        return snapshot.to_domain()
+    """Give a correction the number after the revision it supersedes, so a retry rebuilds the same revision.
+
+    A correction that changes the election states every choice it takes; one that keeps an
+    election recorded before its coefficient had to be chosen leaves it as it was.
+    """
     superseded = next(
         (item for item in operations.inspect(snapshot.asset_id) if item.revision_id == snapshot.supersedes_revision_id),
         None,
     )
-    if superseded is None:
+    if snapshot.revision_number is not None:
+        revision = snapshot.to_domain()
+    elif superseded is None:
         raise ActividadAssetValidationError(
             translated_message="ledger.actividad_asset.errors.correction_must_supersede_current"
         )
-    return snapshot.to_domain(revision_number=superseded.revision_number + 1)
+    else:
+        revision = snapshot.to_domain(revision_number=superseded.revision_number + 1)
+    if superseded is not None and revision.amortization != superseded.amortization:
+        revision.amortization.require_chosen_facts()
+    return revision
 
 
 class ActivityAssetCorrectExecutor:

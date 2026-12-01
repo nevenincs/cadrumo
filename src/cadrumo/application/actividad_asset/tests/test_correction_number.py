@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 
 from cadrumo.application.actividad_asset.activity_asset_contracts import ActivityAssetCorrectRequest
-from cadrumo.application.actividad_asset.activity_asset_executors import assigned_correction
-from cadrumo.application.actividad_asset.operation_dtos import ActivityAssetCorrectionRevisionSnapshot
+from cadrumo.application.actividad_asset.activity_asset_executors import admitted_creation, assigned_correction
+from cadrumo.application.actividad_asset.operation_dtos import (
+    ActivityAssetCorrectionRevisionSnapshot,
+    ActivityAssetRevisionSnapshot,
+)
+from cadrumo.domain.renta.actividad_asset.election import ActivityAssetAmortizationElection, AmortizationMethod
 from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetValidationError
+from cadrumo.domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
 
 from .test_register import NAME, register_operations, register_revision
 
@@ -76,3 +82,41 @@ def test_a_correction_that_supersedes_nothing_known_is_refused() -> None:
 
     with pytest.raises(ActividadAssetValidationError, match="correction_must_supersede_current"):
         assigned_correction(operations, snapshot)
+
+
+def _with_coefficient(revision: ActivityAssetRevision, coefficient: str) -> ActivityAssetRevision:
+    election = ActivityAssetAmortizationElection.model_validate(
+        {**revision.amortization.model_dump(), "linear_coefficient": Decimal(coefficient)}
+    )
+    return ActivityAssetRevision.model_validate({**revision.model_dump(), "amortization": election})
+
+
+def test_a_new_element_whose_coefficient_is_left_out_is_refused_and_one_that_states_it_is_admitted() -> None:
+    unstated = ActivityAssetRevisionSnapshot.from_domain(register_revision())
+    stated = ActivityAssetRevisionSnapshot.from_domain(_with_coefficient(register_revision(), "0.2"))
+
+    with pytest.raises(ActividadAssetValidationError, match="election_requires_fact"):
+        admitted_creation(unstated)
+    assert admitted_creation(stated).amortization.linear_coefficient == Decimal("0.2")
+
+
+def test_a_correction_keeping_an_election_recorded_without_a_coefficient_is_admitted() -> None:
+    operations, _ = register_operations()
+    first = operations.create(register_revision(), NAME).revisions[-1]
+    snapshot = ActivityAssetCorrectRequest.model_validate_json(_request_json(first.revision_id, number=None)).revision
+
+    assert assigned_correction(operations, snapshot).amortization == first.amortization
+
+
+def test_a_correction_that_changes_the_election_must_state_its_coefficient() -> None:
+    operations, _ = register_operations()
+    first = operations.create(register_revision(method=AmortizationMethod.CONSTANT_PERCENTAGE), NAME).revisions[-1]
+    update = {"supersedes_revision_id": first.revision_id, "revision_number": None}
+    unstated = ActivityAssetCorrectionRevisionSnapshot.from_domain(register_revision()).model_copy(update=update)
+    stated = ActivityAssetCorrectionRevisionSnapshot.from_domain(
+        _with_coefficient(register_revision(), "0.2")
+    ).model_copy(update=update)
+
+    with pytest.raises(ActividadAssetValidationError, match="election_requires_fact"):
+        assigned_correction(operations, unstated)
+    assert assigned_correction(operations, stated).amortization.linear_coefficient == Decimal("0.2")

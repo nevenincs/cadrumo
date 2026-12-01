@@ -21,6 +21,13 @@ import { ASSET_KEYS, tokenWord } from "./assetsWords";
 
 const NO_NOTES: Readonly<Record<string, string | null>> = {};
 const NO_KEYS: ReadonlySet<string> = new Set();
+const CLASS_FIELD = "amortization.authority_class_key";
+/** The fields beside which the chosen table class's corridor is said: the
+ * class itself, and the coefficient chosen inside it. */
+const CORRIDOR_FIELDS: ReadonlySet<string> = new Set([
+  CLASS_FIELD,
+  "amortization.linear_coefficient",
+]);
 /** What the registry allows a table class, as one line: the corridor of its
  * coefficient and its maximum period. */
 const corridorText = (
@@ -115,10 +122,11 @@ export function FieldsGrid({
         const hint =
           [
             field.hint_key ? t(field.hint_key) : null,
-            field.key === "amortization.authority_class_key"
+            CORRIDOR_FIELDS.has(field.key)
               ? (() => {
+                  const chosen = draft[CLASS_FIELD] ?? "";
                   const group = options?.table_groups.find(
-                    (found) => found.class_key === raw,
+                    (found) => found.class_key === chosen,
                   );
                   return group ? corridorText(t, locale, group) : null;
                 })()

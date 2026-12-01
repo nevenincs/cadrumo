@@ -417,6 +417,21 @@ ELECTION_REQUIRED_FACTS: Final[Mapping[AmortizationMethod, tuple[str, ...]]] = M
 )
 """The facts an election of each method must state; a method not listed needs none."""
 
+ELECTION_CHOSEN_FACTS: Final[Mapping[AmortizationMethod, tuple[str, ...]]] = MappingProxyType(
+    {
+        AmortizationMethod.LINEAR: ("linear_coefficient",),
+        AmortizationMethod.CONSTANT_PERCENTAGE: ("linear_coefficient",),
+    }
+)
+"""The facts of each method that are the taxpayer's own choice, which a new election states.
+
+RIS art. 4.1 makes the official table a corridor between its maximum coefficient and
+the one its maximum period implies, and RIS art. 5 applies the constant percentage to
+a coefficient taken from that table, so the coefficient is chosen rather than implied.
+A recorded election that states none still resolves at the table maximum, so a history
+recorded before this rule keeps its charges; only a new or changed election must say it.
+"""
+
 
 class ActivityAssetAmortizationElection(CachedIdentityModel):
     """Regime, table class, method and the facts the chosen method requires.
@@ -507,6 +522,19 @@ class ActivityAssetAmortizationElection(CachedIdentityModel):
             )
         return self
 
+    def require_chosen_facts(self) -> None:
+        """Refuse a new or changed election that leaves out a fact the taxpayer must choose.
+
+        Raises:
+            ActividadAssetValidationError: The election omits one of its method's chosen facts.
+        """
+        for field_name in ELECTION_CHOSEN_FACTS.get(self.method, ()):
+            if getattr(self, field_name) is None:
+                raise ActividadAssetValidationError(
+                    context={"method": self.method.value, "field": field_name},
+                    translated_message="ledger.actividad_asset.errors.election_requires_fact",
+                )
+
     def _admit(self, field_name: str, value: object, methods: frozenset[AmortizationMethod]) -> None:
         if value is not None and self.method not in methods:
             raise ActividadAssetValidationError(
@@ -523,6 +551,7 @@ class ActivityAssetAmortizationElection(CachedIdentityModel):
 
 __all__ = [
     "ACQUIRED_CONDITION_FACTS",
+    "ELECTION_CHOSEN_FACTS",
     "ELECTION_FACT_ADMISSION",
     "ELECTION_REQUIRED_FACTS",
     "FREE_AMOUNT_METHODS",

@@ -145,7 +145,7 @@ _STATED_FACTS = {
     "whole": "8",
     "flag": "yes",
     "amount": "1000.00",
-    "share": "10",
+    "share": "0.1",
     "decimal": "16",
 }
 
