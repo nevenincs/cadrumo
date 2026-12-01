@@ -32,7 +32,7 @@ from zoneinfo import ZoneInfo
 from pydantic import ValidationError
 
 from ..core.diagnostic_log import DiagnosticValue, diagnostic_phase, diagnostic_scope
-from ..core.errors.hierarchy import InternalInvariantError
+from ..core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ..core.hashing import content_hash_hex
 from ..core.identifier_grammar import NamespacedId
 from ..core.logging import get_logger
@@ -484,6 +484,14 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 ),
             )
         )
+        ledger_to_fix = (
+            None
+            if ledger_ports is None or capture.ledger_sources is None
+            else _timed(
+                "ledger_readiness",
+                lambda: self._read_ledger_to_fix(capture.ledger_sources, ports=ledger_ports),
+            )
+        )
         modelo = _timed(
             "modelo_workspaces",
             lambda: self._read_modelo(capture.catalogues.work_units),
@@ -522,6 +530,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 account_session=account_session,
                 calendar_inputs=capture.calendar_inputs,
                 ledger=ledger,
+                ledger_to_fix=ledger_to_fix,
                 declarations=capture.declarations,
                 aeat_sync=aeat_sync,
                 aeat_sync_refusal=aeat_sync_refusal,
@@ -1025,6 +1034,28 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             transactions=sources[0],
             invoices=sources[1],
         )
+
+    def _read_ledger_to_fix(
+        self,
+        sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
+        *,
+        ports: LedgerActionPorts,
+    ) -> int | None:
+        """Count the movements the ledger's readiness check finds something to fix in, or ``None`` when it cannot.
+
+        A check the pinned authority refuses for a year the ledger holds leaves
+        the count unmeasured: Home then says so instead of claiming none.
+        """
+        if sources is None:
+            return None
+        from .ledger.whole_ledger_readiness import ledger_movements_to_fix
+
+        try:
+            return ledger_movements_to_fix(bucket_id=self.profile_id, ports=ports, catalogue=sources[0])
+        except InternalInvariantError:
+            raise
+        except CadrumoError:
+            return None
 
     def _read_modelo(self, work_units: WorkUnitCatalogue) -> tuple[ModeloWorkspaceProjectionV1, ...] | None:
         """Project every current work unit, or refuse the whole Modelo source.

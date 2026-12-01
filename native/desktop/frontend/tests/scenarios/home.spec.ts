@@ -54,6 +54,7 @@ test("Home is read when it is shown and draws what the product served", async ({
     "Synthetic: due in 19 days · Synthetic modelo 000 · Synthetic period · Synthetic: calculated, not checked",
   );
   await expect(zone(target, "ledger")).toContainText("40 entries");
+  await expect(zone(target, "ledger")).toContainText("2 need fixing");
   await expect(zone(target, "messages")).toContainText(
     label("desktop.home.messages_attention", { count: 2 }),
   );

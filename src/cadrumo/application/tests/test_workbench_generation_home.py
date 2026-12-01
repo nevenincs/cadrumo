@@ -279,30 +279,31 @@ def test_home_refuses_its_ledger_zone_rather_than_publishing_an_unmeasured_zero(
     UNMEASURED as "Sin medir" rather than a digit. Home has no such room: its
     readiness block is four bare numbers, and a zero there reads as a finding.
 
-    So the whole block refuses when ANY of its four areas is unmeasured, rather
-    than publishing three real counts beside one fabricated one. Partial truth
-    in a summary is indistinguishable from whole truth once rendered.
+    So the whole block refuses when ANY of its counts is unmeasured, the
+    readiness check's count of movements to fix included, rather than
+    publishing real counts beside a fabricated one. Partial truth in a summary
+    is indistinguishable from whole truth once rendered.
     """
     from ..overview.home import HomeLedgerReadiness
     from ..workbench_generation_home import home_ledger_readiness
 
     measured = _ledger_projection_with_statuses(LedgerWorkspaceStatus.READY)
-    readiness = home_ledger_readiness(measured)
+    readiness = home_ledger_readiness(measured, 1)
     assert isinstance(readiness, HomeLedgerReadiness)
-    assert (readiness.entries, readiness.requiring_review) == (2, 2)
+    assert (readiness.entries, readiness.to_fix, readiness.to_classify) == (2, 1, 2)
 
     for area in (
         LedgerWorkspaceArea.ENTRIES,
-        LedgerWorkspaceArea.REVIEW,
         LedgerWorkspaceArea.CLASSIFICATION,
         LedgerWorkspaceArea.EVIDENCE,
     ):
         partial = _ledger_projection_with_statuses(LedgerWorkspaceStatus.READY, unmeasured=area)
-        assert home_ledger_readiness(partial) is None, (
+        assert home_ledger_readiness(partial, 1) is None, (
             f"an unmeasured {area.value} area still produced a readiness block, so Home renders a zero nobody measured"
         )
 
-    assert home_ledger_readiness(None) is None
+    assert home_ledger_readiness(measured, None) is None, "an unrun readiness check must not read as nothing to fix"
+    assert home_ledger_readiness(None, 0) is None
 
 
 def test_a_zone_awaiting_a_pull_is_never_captured_not_unavailable() -> None:

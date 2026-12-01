@@ -4730,8 +4730,8 @@ application:
           filed: Registrada com a presentada
           needs_review: Necessita revisió
           ready: Llesta
-        ledger_summary: '%{entries} apunts; %{requiring_review} necessiten revisió;
-          %{unclassified} sense classificar; %{missing_evidence} sense justificant'
+        ledger_readiness: '%{entries} apunts; %{to_fix} per corregir; %{to_classify}
+          per classificar; %{documents_to_review} documents per revisar'
         reason:
           blocked_dependency: Una dependència de la declaració està blocada
           blocked_evidence: Un bloqueig necessita un justificant
@@ -4754,6 +4754,8 @@ application:
             apareixen quan es llegeixen per primera vegada les dades de l'AEAT
           home_taxpayer_profile_incomplete: No disponible - al perfil li falten respostes
             obligatòries; completa-les al teu perfil
+          ledger_readiness_unmeasured: No s'ha pogut comprovar quins moviments dels
+            teus registres cal corregir.
           ledger_snapshot_projector_unavailable: No disponible - es mostra quan s'han
             comprovat tots els teus registres
   prorrata_register:

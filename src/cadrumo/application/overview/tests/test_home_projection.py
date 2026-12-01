@@ -59,7 +59,7 @@ def _projection(*, agenda: tuple[HomeAgendaEntry, ...] = ()) -> HomeProjectionV1
         actions_state=_AVAILABLE,
         declarations_state=_AVAILABLE,
         ledger_state=_AVAILABLE,
-        ledger=HomeLedgerReadiness(entries=0, requiring_review=0, unclassified=0, missing_evidence=0),
+        ledger=HomeLedgerReadiness(entries=0, to_fix=0, to_classify=0, documents_to_review=0),
         agenda_state=_AVAILABLE,
         agenda_evidence_state=_AVAILABLE,
         agenda=agenda,
@@ -75,7 +75,7 @@ def test_available_empty_projection_preserves_proven_zero_counts() -> None:
         actions_state=_AVAILABLE,
         declarations_state=_AVAILABLE,
         ledger_state=_AVAILABLE,
-        ledger=HomeLedgerReadiness(entries=0, requiring_review=0, unclassified=0, missing_evidence=0),
+        ledger=HomeLedgerReadiness(entries=0, to_fix=0, to_classify=0, documents_to_review=0),
         agenda_state=_AVAILABLE,
         agenda_evidence_state=HomeZoneState(
             availability=HomeAvailability.NEVER_CAPTURED,
@@ -100,7 +100,7 @@ def test_locked_projection_cannot_claim_zero_ledger_or_messages() -> None:
             actions_state=_LOCKED,
             declarations_state=_LOCKED,
             ledger_state=_LOCKED,
-            ledger=HomeLedgerReadiness(entries=0, requiring_review=0, unclassified=0, missing_evidence=0),
+            ledger=HomeLedgerReadiness(entries=0, to_fix=0, to_classify=0, documents_to_review=0),
             agenda_state=_LOCKED,
             agenda_evidence_state=_LOCKED,
             messages_state=_LOCKED,
@@ -123,7 +123,7 @@ def test_stale_zone_requires_the_last_observation_time() -> None:
 
 def test_ledger_issue_counts_cannot_exceed_entries() -> None:
     with pytest.raises(ValidationError, match="cannot exceed"):
-        HomeLedgerReadiness(entries=1, requiring_review=2, unclassified=0, missing_evidence=0)
+        HomeLedgerReadiness(entries=1, to_fix=2, to_classify=0, documents_to_review=0)
 
 
 def test_selected_profile_posture_requires_a_label() -> None:
@@ -138,7 +138,7 @@ def _never_captured_projection(agenda: HomeAgendaEntry) -> HomeProjectionV1:
         actions_state=_AVAILABLE,
         declarations_state=_AVAILABLE,
         ledger_state=_AVAILABLE,
-        ledger=HomeLedgerReadiness(entries=0, requiring_review=0, unclassified=0, missing_evidence=0),
+        ledger=HomeLedgerReadiness(entries=0, to_fix=0, to_classify=0, documents_to_review=0),
         agenda_state=_AVAILABLE,
         agenda_evidence_state=HomeZoneState(
             availability=HomeAvailability.NEVER_CAPTURED,
@@ -187,7 +187,7 @@ def test_agenda_requires_chronological_order_and_preview_bound() -> None:
             actions_state=_AVAILABLE,
             declarations_state=_AVAILABLE,
             ledger_state=_AVAILABLE,
-            ledger=HomeLedgerReadiness(entries=0, requiring_review=0, unclassified=0, missing_evidence=0),
+            ledger=HomeLedgerReadiness(entries=0, to_fix=0, to_classify=0, documents_to_review=0),
             agenda_state=_AVAILABLE,
             agenda_evidence_state=_AVAILABLE,
             agenda=(entry(date(2026, 10, 21), "3T"), entry(date(2026, 10, 20), "2T")),
@@ -288,7 +288,7 @@ def test_action_preview_requires_contiguous_ranks_and_complete_address() -> None
             actions=actions,
             declarations_state=_AVAILABLE,
             ledger_state=_AVAILABLE,
-            ledger=HomeLedgerReadiness(entries=0, requiring_review=0, unclassified=0, missing_evidence=0),
+            ledger=HomeLedgerReadiness(entries=0, to_fix=0, to_classify=0, documents_to_review=0),
             agenda_state=_AVAILABLE,
             agenda_evidence_state=_AVAILABLE,
             messages_state=_AVAILABLE,

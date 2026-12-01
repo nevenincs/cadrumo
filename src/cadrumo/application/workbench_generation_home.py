@@ -94,6 +94,7 @@ def secure_profile_home_input(
     agenda_evidence_state: HomeZoneState,
     ledger: LedgerWorkspaceProjectionV1 | None,
     declarations: HomeDeclarationRows | None,
+    ledger_to_fix: int | None = None,
     blocked_revision_ids: frozenset[str] = frozenset(),
     agenda_refusal: HomeZoneState | None = None,
 ) -> HomeProjectionInput:
@@ -106,7 +107,9 @@ def secure_profile_home_input(
 
     The declarations, their next steps and the filing dates are the rows the
     declarations list shows, so Home names the same declarations, in the same
-    words and with the same deadlines, as that list.
+    words and with the same deadlines, as that list. ``ledger_to_fix`` is the
+    ledger's own readiness count of movements to fix, ``None`` when it was not
+    measured.
     """
 
     def unavailable(reason_code: str) -> HomeZoneState:
@@ -140,10 +143,13 @@ def secure_profile_home_input(
         )
     )
     actions_state = available if actions is not None else unavailable("workbench.home.actions_projector_unavailable")
-    readiness = home_ledger_readiness(ledger)
-    ledger_state = (
-        available if readiness is not None else unavailable("workbench.ledger.snapshot_projector_unavailable")
-    )
+    readiness = home_ledger_readiness(ledger, ledger_to_fix)
+    if readiness is not None:
+        ledger_state = available
+    elif ledger is not None and ledger_to_fix is None:
+        ledger_state = unavailable(LEDGER_READINESS_UNMEASURED)
+    else:
+        ledger_state = unavailable("workbench.ledger.snapshot_projector_unavailable")
     if agenda_refusal is not None:
         agenda_state = agenda_refusal
     elif declarations is None:
@@ -175,25 +181,30 @@ def secure_profile_home_input(
     )
 
 
+LEDGER_READINESS_UNMEASURED: Final = "workbench.home.ledger_readiness_unmeasured"
+"""The ledger was read but its readiness check did not run, so no count of movements to fix is known."""
+
 _HOME_LEDGER_AREAS: Final = (
     (LedgerWorkspaceArea.ENTRIES, "entries"),
-    (LedgerWorkspaceArea.REVIEW, "requiring_review"),
-    (LedgerWorkspaceArea.CLASSIFICATION, "unclassified"),
-    (LedgerWorkspaceArea.EVIDENCE, "missing_evidence"),
+    (LedgerWorkspaceArea.CLASSIFICATION, "to_classify"),
+    (LedgerWorkspaceArea.EVIDENCE, "documents_to_review"),
 )
 
 
-def home_ledger_readiness(ledger: LedgerWorkspaceProjectionV1 | None) -> HomeLedgerReadiness | None:
-    """Home's four Ledger counts, or nothing when any of them was not measured.
+def home_ledger_readiness(ledger: LedgerWorkspaceProjectionV1 | None, to_fix: int | None) -> HomeLedgerReadiness | None:
+    """Home's Ledger counts, or nothing when any of them was not measured.
 
-    `item_count` is always an integer, so a zero alone cannot be trusted: an
-    area whose status is UNMEASURED reports zero for "nobody looked", the same
-    value a genuinely empty area reports for "I looked and there was nothing".
-    Home renders these as bare numbers with no room to qualify them, so an
-    unmeasured area makes the whole readiness block refuse and name itself
-    rather than publish a zero the operator would read as a finding.
+    The counts are the ledger's own: its entries, the movements its readiness
+    check finds something to fix in (``to_fix``), the movements still to
+    classify and the documents waiting for review. `item_count` is always an
+    integer, so a zero alone cannot be trusted: an area whose status is
+    UNMEASURED reports zero for "nobody looked", the same value a genuinely
+    empty area reports for "I looked and there was nothing". Home renders
+    these as bare numbers with no room to qualify them, so an unmeasured count
+    makes the whole readiness block refuse rather than publish a zero the
+    operator would read as a finding.
     """
-    if ledger is None:
+    if ledger is None or to_fix is None:
         return None
     by_area = {state.area: state for state in ledger.areas}
     counts: dict[str, int] = {}
@@ -204,9 +215,9 @@ def home_ledger_readiness(ledger: LedgerWorkspaceProjectionV1 | None) -> HomeLed
         counts[field] = state.item_count
     return HomeLedgerReadiness(
         entries=counts["entries"],
-        requiring_review=counts["requiring_review"],
-        unclassified=counts["unclassified"],
-        missing_evidence=counts["missing_evidence"],
+        to_fix=to_fix,
+        to_classify=counts["to_classify"],
+        documents_to_review=counts["documents_to_review"],
     )
 
 
@@ -523,6 +534,7 @@ def build_workbench_generation_inputs(
     ledger: LedgerWorkspaceProjectionV1 | None,
     declarations: DeclarationsWorkspaceProjectionV1 | None,
     aeat_sync: AeatSyncWorkspaceProjectionV1 | None,
+    ledger_to_fix: int | None,
     aeat_sync_refusal: NamespacedId,
     modelo: tuple[ModeloWorkspaceProjectionV1, ...] | None,
     work_units: WorkUnitCatalogue,
@@ -537,6 +549,7 @@ def build_workbench_generation_inputs(
                 account_session=account_session,
                 agenda_evidence_state=calendar_inputs.agenda_evidence_state,
                 ledger=ledger,
+                ledger_to_fix=ledger_to_fix,
                 declarations=home_declaration_rows(
                     declarations, calendar_inputs.declarations_calendar, work_units, served_words_language()
                 ),

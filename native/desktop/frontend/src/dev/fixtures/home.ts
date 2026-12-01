@@ -117,11 +117,11 @@ const READY: PublicHomeProjectionV1 = {
   ledger_state: zone(),
   ledger: {
     entries: 40,
-    requiring_review: 2,
-    unclassified: 1,
-    missing_evidence: 3,
+    to_fix: 2,
+    to_classify: 1,
+    documents_to_review: 3,
     summary_words:
-      "Synthetic: 40 entries; 2 need review; 1 unclassified; 3 missing supporting documents",
+      "Synthetic: 40 entries; 2 need fixing; 1 to classify; 3 documents to review",
     words_language: "en",
   },
   agenda_state: zone(),
@@ -190,9 +190,9 @@ export const EMPTY_HOME: HomeServed = served({
   agenda: [],
   ledger: {
     entries: 0,
-    requiring_review: 0,
-    unclassified: 0,
-    missing_evidence: 0,
+    to_fix: 0,
+    to_classify: 0,
+    documents_to_review: 0,
     summary_words: "Synthetic: 0 entries",
     words_language: "en",
   },

@@ -144,7 +144,7 @@ def test_ready_empty_and_blocked_projections_keep_distinct_typed_signals() -> No
             f"reason code {item.reason_code!r} was served no words, so Home degrades to its generic line"
         )
     assert blocked.declarations[0].state is HomeDeclarationState.NEEDS_REVIEW
-    assert blocked.ledger is not None and blocked.ledger.requiring_review == 3
+    assert blocked.ledger is not None and blocked.ledger.to_fix == 3
 
 
 @pytest.mark.parametrize(

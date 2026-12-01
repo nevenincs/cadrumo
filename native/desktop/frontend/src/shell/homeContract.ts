@@ -44,13 +44,18 @@ export type HomeDeclarationState =
   "draft" | "needs_review" | "ready" | "filed" | "discarded";
 
 /**
- * Ledger quality counts; zone availability decides whether zero is known.
+ * The ledger's own counts; zone availability decides whether zero is known.
+ *
+ * `to_fix` and `to_classify` count movements as the ledger page marks them:
+ * one the readiness check finds something to fix in, and one still to
+ * classify. `documents_to_review` counts the documents waiting in the ledger's
+ * review queue, which are not movements.
  */
 export type HomeLedgerReadiness = {
   entries: number;
-  requiring_review: number;
-  unclassified: number;
-  missing_evidence: number;
+  to_fix: number;
+  to_classify: number;
+  documents_to_review: number;
   summary_words: string | null;
   words_language: OutputLanguage | null;
 };

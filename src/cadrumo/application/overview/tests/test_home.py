@@ -71,9 +71,9 @@ def _input(**updates: object) -> HomeProjectionInput:
         "ledger_state": _AVAILABLE,
         "ledger_readiness": HomeLedgerReadiness(
             entries=4,
-            requiring_review=2,
-            unclassified=1,
-            missing_evidence=1,
+            to_fix=2,
+            to_classify=1,
+            documents_to_review=1,
         ),
         "agenda_state": _AVAILABLE,
         "agenda_evidence_state": _AVAILABLE,
@@ -94,9 +94,9 @@ def test_composes_only_exact_declaration_and_ledger_reader_outputs() -> None:
     assert projection.ledger is not None
     assert projection.ledger.model_dump() == {
         "entries": 4,
-        "requiring_review": 2,
-        "unclassified": 1,
-        "missing_evidence": 1,
+        "to_fix": 2,
+        "to_classify": 1,
+        "documents_to_review": 1,
         "summary_words": None,
         "words_language": None,
     }

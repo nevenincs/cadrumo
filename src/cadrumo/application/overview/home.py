@@ -243,14 +243,20 @@ class HomeDeclarationResume(BaseModel):
 
 
 class HomeLedgerReadiness(BaseModel):
-    """Ledger quality counts; zone availability decides whether zero is known."""
+    """The ledger's own counts; zone availability decides whether zero is known.
+
+    ``to_fix`` and ``to_classify`` count movements as the ledger page marks
+    them: one the readiness check finds something to fix in, and one still to
+    classify. ``documents_to_review`` counts the documents waiting in the
+    ledger's review queue, which are not movements.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
     entries: NonNegativeInt
-    requiring_review: NonNegativeInt
-    unclassified: NonNegativeInt
-    missing_evidence: NonNegativeInt
+    to_fix: NonNegativeInt
+    to_classify: NonNegativeInt
+    documents_to_review: NonNegativeInt
     summary_words: str | None = Field(default=None, min_length=1, max_length=512)
     """The counts said in ``words_language``; served with the projection."""
     words_language: OutputLanguage | None = None
@@ -259,8 +265,8 @@ class HomeLedgerReadiness(BaseModel):
     @pydantic_validation_boundary
     def _enforce_subsets(self) -> Self:
         _validate_words_language(self.summary_words, self.words_language)
-        if any(value > self.entries for value in (self.requiring_review, self.unclassified, self.missing_evidence)):
-            raise ValueError("Ledger issue counts cannot exceed the entry count")
+        if any(value > self.entries for value in (self.to_fix, self.to_classify)):
+            raise ValueError("Ledger movement counts cannot exceed the entry count")
         return self
 
 

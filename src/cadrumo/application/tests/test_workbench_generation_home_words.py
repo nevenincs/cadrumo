@@ -95,7 +95,7 @@ def _projection(**updates: object) -> HomeProjectionV1:
         "declarations_state": _AVAILABLE,
         "declarations": declarations,
         "ledger_state": _AVAILABLE,
-        "ledger_readiness": HomeLedgerReadiness(entries=40, requiring_review=2, unclassified=1, missing_evidence=3),
+        "ledger_readiness": HomeLedgerReadiness(entries=40, to_fix=2, to_classify=1, documents_to_review=3),
         "agenda_state": _AVAILABLE,
         "agenda_evidence_state": _AVAILABLE,
         "agenda": (_entry(),),
@@ -241,4 +241,4 @@ def test_words_and_their_language_travel_together() -> None:
             availability=HomeAvailability.UNAVAILABLE, reason_code="x", reason_words="words", reason_words_language=None
         )
     with pytest.raises(ValueError, match="travel together"):
-        HomeLedgerReadiness(entries=1, requiring_review=0, unclassified=0, missing_evidence=0, summary_words="words")
+        HomeLedgerReadiness(entries=1, to_fix=0, to_classify=0, documents_to_review=0, summary_words="words")
