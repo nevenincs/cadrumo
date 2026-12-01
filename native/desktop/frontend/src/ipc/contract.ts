@@ -7,7 +7,7 @@
 // serde output exactly.
 
 import type { Channel } from "@tauri-apps/api/core";
-import type { AeatAccessCommands } from "./aeatAccessCommands";
+import type { AeatAccessCommands } from "../shell/aeatAccessContract";
 import type { AgentAccessAnswer } from "../shell/agentAccess";
 import type { ServedCatalogAnswer } from "../shell/agentCatalogContract";
 import type {

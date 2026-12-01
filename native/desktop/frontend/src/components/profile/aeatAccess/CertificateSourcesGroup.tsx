@@ -12,14 +12,16 @@ import { PasswordInput } from "@/components/ui/password-input";
 import type {
   AeatRead,
   CertificateAction,
-  CertificateCheckEntry,
   CertificateOutcome,
+  ChosenCertificate,
+} from "../../../shell/aeatAccess";
+import type {
+  CertificateCheckEntry,
   CertificateProbeResult,
   CertificateRegistration,
   CertificateSource,
   CertificateSourceList,
-  ChosenCertificate,
-} from "../../../shell/aeatAccess";
+} from "../../../shell/aeatAccessContract";
 import { useStrings, type Translate } from "../../../shell/strings";
 import {
   AccessConfirm,

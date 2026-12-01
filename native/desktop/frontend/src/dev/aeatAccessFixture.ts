@@ -17,7 +17,7 @@ import type {
   CertificateCheckReport,
   CertificateSource,
   CertificateSourceList,
-} from "../shell/aeatAccess";
+} from "../shell/aeatAccessContract";
 import { fixtureInstant } from "./fixtureDates";
 
 export const AEAT_METHOD_LABEL = "Electronic certificate";

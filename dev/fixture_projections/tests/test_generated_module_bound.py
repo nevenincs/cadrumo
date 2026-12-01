@@ -31,6 +31,7 @@ _DRIVERS = {
     "borrador-contract.mjs": ("if (values.check)", "writeFileSync(contract"),
     "notification-document-contract.mjs": ("if (values.check)", "writeFileSync(contract"),
     "ledger-operation-contract.mjs": ("if (values.check)", "writeFileSync(resolve(frontend"),
+    "host-contract.mjs": ("if (values.check)", "writeFileSync(contract"),
 }
 _SOURCES = (
     *_DRIVERS,
@@ -43,6 +44,7 @@ _SOURCES = (
     "borrador_contract.py",
     "notification_document_contract.py",
     "ledger_operation_contract.py",
+    "host_contract.py",
 )
 _REFUSAL = "refuseOversizedModules("
 

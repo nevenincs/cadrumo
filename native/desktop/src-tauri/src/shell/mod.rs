@@ -8,6 +8,8 @@ pub mod automation_nonce;
 mod automation_picker;
 pub mod background_tasks;
 pub mod channel;
+#[cfg(test)]
+pub(crate) mod host_schema;
 mod clipboard;
 mod external;
 mod interrupts;
