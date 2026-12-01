@@ -24,6 +24,8 @@ from .entries_common import (
     DIRECTION_LOCALE_KEYS,
     classification_label,
     direction_label,
+    entry_amount_words,
+    entry_date_words,
     lifecycle_label,
     period_options,
 )
@@ -120,9 +122,9 @@ def row_cells(row: LedgerTransactionReviewProjection, marked: Mapping[str, str])
     """Render each visible entry fact under its column key."""
     transaction = row.transaction
     return {
-        "date": transaction.date,
+        "date": entry_date_words(transaction.date),
         "description": transaction.description,
-        "amount": f"{transaction.amount} {transaction.currency}",
+        "amount": entry_amount_words(transaction.amount, transaction.currency, transaction.direction),
         "review_status": review_status_label(row.review_status.value),
         "lifecycle": lifecycle_label(transaction.lifecycle_state),
         "marked": tr("tui.ledger.entry_tools.browse.marked") if transaction.transaction_id in marked else "",

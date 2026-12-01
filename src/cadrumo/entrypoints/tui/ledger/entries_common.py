@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from typing import Final
 
 from textual.widgets import Select
 
 from ....application.ledger.transaction_projection import LedgerTransactionProjection
+from ....application.modelo.value_presentation import SCREEN_MINUS_SIGN, group_decimal_text, money_words
+from ....application.modelo.work_form_wording import date_text
 from ....application.operations.public_period import PublicPeriod
+from ....core.external_constants import OutputLanguage
 from ....core.filing_year import four_digit_year_in
-from ....core.i18n.render import tr
+from ....core.i18n.render import output_language, tr
 from ....core.period import INSTALMENT_PERIOD_CODES, Period, PeriodError, StandardPeriodCode
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 
@@ -48,9 +53,49 @@ LIFECYCLE_LOCALE_KEYS: Final[dict[TransactionLifecycleState, str]] = {
 def direction_label(token: str) -> str:
     """Name a stored direction in words; a token outside the closed set is shown as stored."""
     try:
-        return tr(DIRECTION_LOCALE_KEYS[TransactionDirection(token)])
+        return tr(DIRECTION_LOCALE_KEYS[TransactionDirection(token.upper())])
     except ValueError:
         return token
+
+
+def entry_date_words(text: str) -> str:
+    """Write an entry's stored ISO date the way the workbench's language writes a date; other text as stored."""
+    try:
+        day = date.fromisoformat(text)
+    except ValueError:
+        return text
+    return date_text(day, OutputLanguage(output_language()))
+
+
+def entry_amount_words(amount: str, currency: str, direction: str) -> str:
+    """Write an entry's amount in the language's money marks, signed by the way the money moved.
+
+    Money in reads ``+``, money out reads ``−``, a transfer between the
+    operator's own accounts reads unsigned. The sign comes from the entry's
+    direction, never from the stored figure; an entry whose direction is not
+    one the ledger knows keeps its figure exactly as stored.
+    """
+    try:
+        figure = Decimal(amount)
+    except InvalidOperation:
+        return f"{amount} {currency}"
+    try:
+        moved: TransactionDirection | None = TransactionDirection(direction.upper())
+    except ValueError:
+        moved = None
+    if moved in {TransactionDirection.INCOMING, TransactionDirection.OUTGOING}:
+        figure = abs(figure)
+    language = OutputLanguage(output_language())
+    if currency.upper() == "EUR":
+        words = money_words(figure, language)
+    else:
+        grouped = group_decimal_text(str(figure), language, minus=SCREEN_MINUS_SIGN)
+        words = f"{grouped or figure} {currency}"
+    if moved is TransactionDirection.INCOMING:
+        return f"+{words}"
+    if moved is TransactionDirection.OUTGOING:
+        return f"{SCREEN_MINUS_SIGN}{words}"
+    return words
 
 
 def classification_label(token: str) -> str:

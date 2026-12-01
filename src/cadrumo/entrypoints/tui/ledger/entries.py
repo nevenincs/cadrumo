@@ -14,6 +14,7 @@ from ..components.language import localized, repaint_tables
 from ..components.widgets import ContentDataTable
 from .controller import LEDGER_TRANSACTION_FOCUS, LedgerWorkspaceController, review_status_label
 from .entries_browse_layout import fit_columns
+from .entries_common import classification_label, direction_label, entry_amount_words, entry_date_words
 from .models import LedgerEntryRowV1
 from .workspace_presentation import ledger_workspace_page, restore_transaction_focus
 from .workspace_screen import LedgerEntrySelected, LedgerTransactionDetailRequested, LedgerWorkspaceScreen
@@ -47,13 +48,13 @@ def _entry_cells(row: LedgerEntryRowV1) -> dict[str, str]:
     """Project one backend-owned row into the table's display cells."""
     entry = row.source
     return {
-        "date": entry.date,
+        "date": entry_date_words(entry.date),
         "description": entry.description,
-        "amount": f"{entry.amount} {entry.currency}",
+        "amount": entry_amount_words(entry.amount, entry.currency, entry.direction),
         "review_status": review_status_label(row.review_status),
         "counterparty": entry.counterparty,
-        "classification": entry.business_classification,
-        "direction": entry.direction,
+        "classification": classification_label(entry.business_classification),
+        "direction": direction_label(entry.direction),
     }
 
 
@@ -62,8 +63,8 @@ def _add_entry_rows(
     columns: tuple[tuple[str, str, int], ...],
     rows: tuple[LedgerEntryRowV1, ...],
 ) -> None:
-    """Append rows in controller order, retaining each transaction key."""
-    for row in rows:
+    """Append rows newest first, retaining each transaction key; entries of one day keep the ledger's order."""
+    for row in sorted(rows, key=lambda item: item.source.date, reverse=True):
         cells = _entry_cells(row)
         table.add_row(*(cells[name] for name, _, _ in columns), key=row.transaction_id)
 
