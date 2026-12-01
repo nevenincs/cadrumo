@@ -10,11 +10,12 @@ import asyncio
 from collections.abc import Callable
 from typing import override
 
-from textual.command import Hit, Hits, Provider
+from textual.command import Hit, Hits
 
 from ....core.errors.hierarchy import CadrumoError
 from ....core.i18n.render import tr
 from ..navigation import TuiFocusIdentityV1, TuiNavigationTargetV1
+from ..palette_matching import AccentBlindProvider
 from ..search import TuiSearchHostV1
 from .catalogue import OperationCatalogueEntryV1, OperationCatalogueSourceV1
 from .destination import OPERATION_FOCUS_KEY, OPERATIONS_DESTINATION, OperationsDestinationV1
@@ -42,7 +43,7 @@ def offered_operation_source(host: TuiSearchHostV1) -> OperationCatalogueSourceV
     return factory.source if isinstance(factory, OperationsDestinationV1) else None
 
 
-class WorkbenchOperationProviderV1(Provider):
+class WorkbenchOperationProviderV1(AccentBlindProvider):
     """Match a typed query against every registered operation's identity and description."""
 
     @override

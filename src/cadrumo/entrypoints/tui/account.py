@@ -15,7 +15,7 @@ from enum import StrEnum, auto
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Protocol, override, runtime_checkable
 
-from textual.command import DiscoveryHit, Hit, Hits, Provider
+from textual.command import DiscoveryHit, Hit, Hits
 from textual.message import Message
 
 from cadrumo_client.contracts.session_events import LifecycleNotice
@@ -23,6 +23,7 @@ from cadrumo_client.contracts.session_events import LifecycleNotice
 from ...core.errors.hierarchy import CadrumoError
 from .components.account_chrome import AccountActionV1, TuiAccountHostV1, account_action_help, account_action_label
 from .navigation import TuiScreenContextV1
+from .palette_matching import AccentBlindProvider
 
 if TYPE_CHECKING:
     from textual.app import App
@@ -147,7 +148,7 @@ class RuntimeUpgradePending(Message):
     """Presentation only; this message changes no session or operation authority."""
 
 
-class WorkbenchAccountProviderV1(Provider):
+class WorkbenchAccountProviderV1(AccentBlindProvider):
     """Offer the account controls in the command palette.
 
     The controls sit on the root shell, which every destination screen covers,
