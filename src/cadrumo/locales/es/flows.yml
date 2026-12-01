@@ -116,8 +116,9 @@ flows:
       year: Año natural
       year_not_whole: Introduce el año natural como un número entero - por ejemplo
         2025.
-    profile_missing_fields: 'Al perfil le faltan %{count} campo(s) obligatorio(s):
-      %{fields}'
+    profile_missing_fields:
+      one: 'Al perfil le falta %{count} campo obligatorio: %{fields}'
+      other: 'Al perfil le faltan %{count} campos obligatorios: %{fields}'
     required_field_unavailable: Campo obligatorio del perfil
     rows:
       add: Añadir fila

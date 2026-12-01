@@ -158,8 +158,9 @@ async def test_profile_context_names_missing_requirements_but_has_no_healthy_pla
         async with ScreenHostApp(app).run_test(size=_TERMINAL_SIZE) as pilot:
             await settle(pilot)
             requirements = str(app.query_one("#manager-requirements", Static).content)
+            assert len(overview.missing_required) > 1, "the fixture must miss several fields to read the plural"
             assert requirements == tr(
-                "cli.diagnostics.summary.profile_missing_fields",
+                "flows.manager.profile_missing_fields.other",
                 count=len(overview.missing_required),
                 fields=", ".join(field.label for field in overview.missing_required_fields),
             )

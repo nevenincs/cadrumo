@@ -116,7 +116,9 @@ flows:
         - például 12.50.
       year: Naptári év
       year_not_whole: A naptári évet egész számként add meg - például 2025.
-    profile_missing_fields: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
+    profile_missing_fields:
+      one: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
+      other: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
     required_field_unavailable: Kötelező profilmező
     rows:
       add: Sor hozzáadása

@@ -3573,7 +3573,9 @@ cli:
       profile_keys_set: '%{present}/%{total} profilkulcs beállítva.'
       profile_locked: Nem vagy bejelentkezve. Futtasd az `aeat config login` parancsot
         a profilod feloldásához.
-      profile_missing_fields: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
+      profile_missing_fields:
+        one: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
+        other: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
       profile_none: Nincs beállított profil.
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
       profile_unreadable: 'A profil nem olvasható: %{status}'

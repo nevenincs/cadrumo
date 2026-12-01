@@ -3603,8 +3603,9 @@ cli:
       profile_keys_set: '%{present}/%{total} claus de perfil establertes.'
       profile_locked: No has iniciat la sessió. Executa `aeat config login` per desbloquejar
         el teu perfil.
-      profile_missing_fields: 'Al perfil li falten %{count} camp(s) obligatori(s):
-        %{fields}'
+      profile_missing_fields:
+        one: 'Al perfil li falta %{count} camp obligatori: %{fields}'
+        other: 'Al perfil li falten %{count} camps obligatoris: %{fields}'
       profile_none: No hi ha cap perfil configurat
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
       profile_unreadable: 'No es pot llegir el perfil: %{status}'

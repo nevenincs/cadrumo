@@ -544,13 +544,16 @@ def _profile_requirement_text(screen: ProfileManagerScreen) -> str:
         for path in screen.overview.missing_required
         if path not in resolved_paths
     )
+    missing = len(screen.overview.missing_required)
     return (
         tr(
-            "flows.manager.profile_missing_fields",
-            count=len(screen.overview.missing_required),
+            "flows.manager.profile_missing_fields.one"
+            if missing == 1
+            else "flows.manager.profile_missing_fields.other",
+            count=missing,
             fields=", ".join(missing_labels),
         )
-        if screen.overview.missing_required and not screen._onboarding
+        if missing and not screen._onboarding
         else ""
     )
 

@@ -3367,7 +3367,9 @@ cli:
       profile_keys_set: '%{present}/%{total} profile keys set.'
       profile_locked: You are not logged in. Run `aeat config login` to unlock your
         profile.
-      profile_missing_fields: 'Profile is missing %{count} required field(s): %{fields}'
+      profile_missing_fields:
+        one: 'Profile is missing %{count} required field: %{fields}'
+        other: 'Profile is missing %{count} required fields: %{fields}'
       profile_none: No profile configured
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
       profile_unreadable: 'Profile cannot be read: %{status}'
