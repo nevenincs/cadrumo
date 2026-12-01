@@ -2881,6 +2881,7 @@ desktop:
         after_add: Set once the movement is saved
         derived: Worked out by Cadrumo
         income: Income takes no spending category
+        needs_direction: Choose the direction first
         not_active: 'Not active: {state}. Only active movements change.'
         sealed: 'Locked: a finalised declaration uses it'
         transfer: Transfers take no tax fields

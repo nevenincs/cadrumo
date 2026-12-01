@@ -777,6 +777,32 @@ for (const [direction, takesCategory] of [
     );
   });
 
+test("a new movement's category cell says the direction comes first while none is chosen", async ({
+  page: target,
+}) => {
+  await openLedger(target);
+  await target.locator(".ledger-add").click();
+  const draft = dataRows(target).first();
+  await expect(cellOf(draft, "date")).toBeFocused();
+  await target.keyboard.type(SCENARIO_TODAY);
+  await target.keyboard.press("Enter");
+  await typeInto(target, cellOf(draft, "description"), "TAXI AEROPUERTO");
+  const category = cellOf(draft, "category");
+  await expect(category).toHaveAttribute("aria-readonly", "true");
+  const reason = category.locator(
+    `[id="${await category.getAttribute("id")}-note"]`,
+  );
+  await expect(reason).toHaveText(
+    label("desktop.ledger.edit.lock.needs_direction"),
+  );
+  await chooseIn(
+    target,
+    cellOf(draft, "direction"),
+    label("desktop.ledger.direction.outgoing"),
+  );
+  await expect(category).not.toHaveAttribute("aria-readonly", "true");
+});
+
 test("the review's door to an incomplete new movement opens on the first fact it lacks", async ({
   page: target,
 }) => {

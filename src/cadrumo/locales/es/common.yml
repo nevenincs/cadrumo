@@ -2948,6 +2948,7 @@ desktop:
         after_add: Se indica cuando el movimiento esté guardado
         derived: Lo calcula Cadrumo
         income: Un ingreso no lleva categoría de gasto
+        needs_direction: Elige primero el sentido
         not_active: 'No activo: {state}. Solo cambian los movimientos activos.'
         sealed: 'Bloqueado: lo usa una declaración finalizada'
         transfer: Los traspasos no llevan datos fiscales

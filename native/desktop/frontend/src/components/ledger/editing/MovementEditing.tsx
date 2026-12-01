@@ -373,14 +373,18 @@ export function useMovementEditing(input: MovementEditingInput) {
 
   const editing: ColumnEditing = useMemo(() => {
     // A new movement reads a spending category as the ledger last answered
-    // for it; until it has answered, the cell takes one.
+    // for it; until it has answered, the cell takes one. The ledger answers
+    // that none is read while no direction is chosen, and the cell then says
+    // the direction comes first rather than naming an income.
     const lockFor = (column: ColumnId, subject: EditSubject) =>
       lockReason(column, subject) ??
       (column === "category" &&
       subject.kind === "draft" &&
       checked.current?.drafts.get(subject.draft.key)?.takes_expense_category ===
         false
-        ? ({ kind: "income" } as const)
+        ? subject.draft.fields.direction
+          ? ({ kind: "income" } as const)
+          : ({ kind: "needs_direction" } as const)
         : null);
     const lockOf = (
       column: ColumnId,

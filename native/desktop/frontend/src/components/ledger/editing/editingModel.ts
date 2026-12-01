@@ -173,6 +173,7 @@ export type LockReason =
   | { kind: "sealed" }
   | { kind: "transfer" }
   | { kind: "income" }
+  | { kind: "needs_direction" }
   | { kind: "after_add" }
   | { kind: "derived" };
 

@@ -696,7 +696,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "stage_action",
             "drop_action",
         ),
-        "desktop.ledger.edit.lock.": ("sealed", "transfer", "income", "after_add", "derived"),
+        "desktop.ledger.edit.lock.": ("sealed", "transfer", "income", "after_add", "derived", "needs_direction"),
         "desktop.ledger.edit.held.": ("cannot_clear", "needs_classification"),
         "desktop.ledger.field.": (
             "booked_date",
