@@ -4483,9 +4483,12 @@ cli:
       aquesta vista es deriva del calendari de terminis i pot mostrar com a encara
       pendent un esborrany en curs o ometre esborranys en curs més antics.
     notificacion:
-      rechazo_tacito_summary: '%{count} notificació(ns) de l''AEAT estan legalment
-        notificades per rebuig tàcit (Llei 39/2015 art. 43.2): %{certificados}. Els
-        terminis ja estan corrent.'
+      rechazo_tacito_summary:
+        one: '%{count} notificació de l''AEAT està legalment notificada per rebuig
+          tàcit (Llei 39/2015 art. 43.2): %{certificados}. Els terminis ja estan corrent.'
+        other: '%{count} notificacions de l''AEAT estan legalment notificades per
+          rebuig tàcit (Llei 39/2015 art. 43.2): %{certificados}. Els terminis ja
+          estan corrent.'
     period: Període
     period_help: 'Període de declaració com a testimoni AEAT: 1T-4T (trimestres),
       0A (anual), 01-12 (mesos). Combina''l amb --year per triar l''any.'
@@ -4508,8 +4511,11 @@ cli:
         incompleto: 'Modelo %{modelo}: comprovació incompleta.'
       year_help: Any de declaració (p. ex. 2026).
     post_filing:
-      pending_summary: '%{count} esdeveniment(s) de l''AEAT posterior(s) a la presentació
-        requereixen atenció: %{kinds}.'
+      pending_summary:
+        one: '%{count} esdeveniment de l''AEAT posterior a la presentació requereix
+          atenció: %{kinds}.'
+        other: '%{count} esdeveniments de l''AEAT posteriors a la presentació requereixen
+          atenció: %{kinds}.'
     prepare:
       help: 'Recorre els passos de preparació de dades per a un model/període en ordre:
         importar moviments, classificar-los, adjuntar justificants de factures rebudes,
@@ -4528,9 +4534,13 @@ cli:
       drafts_empty: No s'han trobat esborranys de declaracions desats.
       drafts_empty_with_work_units: No hi ha esborranys de declaracions desats; és
         normal i no afecta les teves declaracions de models mostrades a sota.
-      drafts_present: '%{count} esborrany(s) de declaracions desats existeixen en
-        aquest emmagatzematge local. Un espai buit acabat de crear normalment en té
-        0, així que aquest perfil/base de dades ja conté estat local d''esborranys.'
+      drafts_present:
+        one: '%{count} esborrany de declaració desat existeix en aquest emmagatzematge
+          local. Un espai buit acabat de crear normalment en té 0, així que aquest
+          perfil/base de dades ja conté estat local d''esborranys.'
+        other: '%{count} esborranys de declaracions desats existeixen en aquest emmagatzematge
+          local. Un espai buit acabat de crear normalment en té 0, així que aquest
+          perfil/base de dades ja conté estat local d''esborranys.'
       filing_obligation_multiple_pagadores: Percebre rendiments del treball de més
         d'un pagador, amb més de 1.500 € dels pagadors secundaris, redueix el límit
         de l'obligació de declarar (art. 96.3 LIRPF); pots estar obligat a presentar
@@ -4539,8 +4549,11 @@ cli:
         És un magatzem diferent dels teus registres bancaris i no compta els moviments
         classificats. Un registre de factures buit és normal si només fas servir els
         teus registres bancaris.
-      invoices_present: '%{count} factura(es) emesa(es)/rebuda(es) al registre de
-        factures (un magatzem diferent dels teus registres bancaris).'
+      invoices_present:
+        one: '%{count} factura emesa/rebuda al registre de factures (un magatzem diferent
+          dels teus registres bancaris).'
+        other: '%{count} factures emeses/rebudes al registre de factures (un magatzem
+          diferent dels teus registres bancaris).'
       next_heading: Que escriure ara
       next_step:
         command_guide: Torna a la guia de comandes.
@@ -4561,20 +4574,32 @@ cli:
       profile_missing: No hi ha cap perfil actiu configurat. Crea'n un abans d'importar
         dades.
       storage_ok: L'emmagatzematge local xifrat es pot llegir amb la clau mestra actual.
-      storage_warning: '%{count} fila(es) xifrades de l''emmagatzematge local no es
-        poden llegir amb la clau mestra actual. No són files del teu extracte bancari;
-        pots importar moviments nous, però revisa diagnòstics abans de confiar en
-        dades locals antigues.'
+      storage_warning:
+        one: '%{count} fila xifrada de l''emmagatzematge local no es pot llegir amb
+          la clau mestra actual. No és una fila del teu extracte bancari; pots importar
+          moviments nous, però revisa diagnòstics abans de confiar en dades locals
+          antigues.'
+        other: '%{count} files xifrades de l''emmagatzematge local no es poden llegir
+          amb la clau mestra actual. No són files del teu extracte bancari; pots importar
+          moviments nous, però revisa diagnòstics abans de confiar en dades locals
+          antigues.'
       title: Estat de l'espai de treball
       transactions_empty: Encara no s'han importat moviments bancaris.
-      transactions_present: '%{count} moviment(s) bancari(s) estan disponibles als
-        teus registres.'
+      transactions_present:
+        one: '%{count} moviment bancari està disponible als teus registres.'
+        other: '%{count} moviments bancaris estan disponibles als teus registres.'
       work_units_empty: Encara no s'ha iniciat cap declaració de model.
-      work_units_present: '%{count} declaració(ns) de models en curs en aquest emmagatzematge
-        local; la teva feina està desada i pots reprendre-la.'
-      work_units_present_with_discarded: '%{count} declaració(ns) de models activa(es)
-        (%{discarded} descartada(es)) en aquest emmagatzematge local; la teva feina
-        activa està desada i pots reprendre-la.'
+      work_units_present:
+        one: '%{count} declaració de models en curs en aquest emmagatzematge local;
+          la teva feina està desada i pots reprendre-la.'
+        other: '%{count} declaracions de models en curs en aquest emmagatzematge local;
+          la teva feina està desada i pots reprendre-la.'
+      work_units_present_with_discarded:
+        one: '%{count} declaració de models activa (descartades: %{discarded}) en
+          aquest emmagatzematge local; la teva feina activa està desada i pots reprendre-la.'
+        other: '%{count} declaracions de models actives (descartades: %{discarded})
+          en aquest emmagatzematge local; la teva feina activa està desada i pots
+          reprendre-la.'
     status_help: Mostrar l'estat del perfil, els teus registres i els models
     taxpayer_model_undeclared: El perfil actiu no declara aquest model fiscal; actualitza
       el perfil o torna a executar amb l'anul·lació de perfil incomplet.

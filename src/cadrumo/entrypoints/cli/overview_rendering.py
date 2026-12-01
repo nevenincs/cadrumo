@@ -336,7 +336,9 @@ def overview_post_filing_event_notices(events: Sequence[OverviewCalendarEvent]) 
         return []
     kinds = sorted({event.post_filing_kind.value for event in actionable if event.post_filing_kind is not None})
     message = tr(
-        "cli.overview.post_filing.pending_summary",
+        "cli.overview.post_filing.pending_summary.one"
+        if len(actionable) == 1
+        else "cli.overview.post_filing.pending_summary.other",
         count=len(actionable),
         kinds=", ".join(kinds),
     )
@@ -387,7 +389,9 @@ def overview_deemed_served_notification_notices(
         raise InternalInvariantError("deemed-served notification is missing captured legal provenance")
     certificado_ids = sorted({event.reference_id for event in deemed_served if event.reference_id})
     message = tr(
-        "cli.overview.notificacion.rechazo_tacito_summary",
+        "cli.overview.notificacion.rechazo_tacito_summary.one"
+        if len(deemed_served) == 1
+        else "cli.overview.notificacion.rechazo_tacito_summary.other",
         count=len(deemed_served),
         certificados=", ".join(certificado_ids),
     )
@@ -932,12 +936,16 @@ def _work_units_line(report: OverviewStatusReport) -> str:
         # operator reads "5 work units" and counts abandoned ones as
         # live work. The line states the active / discarded split.
         return tr(
-            "cli.overview.status.work_units_present_with_discarded",
+            "cli.overview.status.work_units_present_with_discarded.one"
+            if report.work_units == 1
+            else "cli.overview.status.work_units_present_with_discarded.other",
             count=report.work_units,
             discarded=report.discarded_work_units,
         )
     return tr(
-        "cli.overview.status.work_units_present",
+        "cli.overview.status.work_units_present.one"
+        if report.work_units == 1
+        else "cli.overview.status.work_units_present.other",
         count=report.work_units,
     )
 
@@ -951,13 +959,23 @@ def _profile_line(report: OverviewStatusReport) -> str:
 def _transactions_line(report: OverviewStatusReport) -> str:
     if report.transactions == 0:
         return tr("cli.overview.status.transactions_empty")
-    return tr("cli.overview.status.transactions_present", count=report.transactions)
+    return tr(
+        "cli.overview.status.transactions_present.one"
+        if report.transactions == 1
+        else "cli.overview.status.transactions_present.other",
+        count=report.transactions,
+    )
 
 
 def _invoices_line(report: OverviewStatusReport) -> str:
     if report.invoices == 0:
         return tr("cli.overview.status.invoices_empty")
-    return tr("cli.overview.status.invoices_present", count=report.invoices)
+    return tr(
+        "cli.overview.status.invoices_present.one"
+        if report.invoices == 1
+        else "cli.overview.status.invoices_present.other",
+        count=report.invoices,
+    )
 
 
 def _drafts_line(report: OverviewStatusReport) -> str:
@@ -973,7 +991,10 @@ def _drafts_line(report: OverviewStatusReport) -> str:
                 "cli.overview.status.drafts_empty_with_work_units",
             )
         return tr("cli.overview.status.drafts_empty")
-    return tr("cli.overview.status.drafts_present", count=report.drafts)
+    return tr(
+        "cli.overview.status.drafts_present.one" if report.drafts == 1 else "cli.overview.status.drafts_present.other",
+        count=report.drafts,
+    )
 
 
 def _storage_line(report: OverviewStatusReport) -> str:
@@ -986,7 +1007,12 @@ def _storage_line(report: OverviewStatusReport) -> str:
     """
     if report.unreadable_rows == 0:
         return tr("cli.overview.status.storage_ok")
-    return tr("cli.overview.status.storage_warning", count=report.unreadable_rows)
+    return tr(
+        "cli.overview.status.storage_warning.one"
+        if report.unreadable_rows == 1
+        else "cli.overview.status.storage_warning.other",
+        count=report.unreadable_rows,
+    )
 
 
 def _filing_obligation_lines(report: OverviewStatusReport) -> tuple[str, ...]:

@@ -4210,9 +4210,11 @@ cli:
       overview is derived from the deadline schedule and may over-report an in-progress
       draft as still due or omit older in-progress drafts.
     notificacion:
-      rechazo_tacito_summary: '%{count} AEAT notification(s) are legally served by
-        tacit rejection (Ley 39/2015 art. 43.2): %{certificados}. The deadlines are
-        already running.'
+      rechazo_tacito_summary:
+        one: '%{count} AEAT notification is legally served by tacit rejection (Ley
+          39/2015 art. 43.2): %{certificados}. The deadlines are already running.'
+        other: '%{count} AEAT notifications are legally served by tacit rejection
+          (Ley 39/2015 art. 43.2): %{certificados}. The deadlines are already running.'
     period: Period
     period_help: 'Filing period as an AEAT token: 1T-4T (quarters), 0A (annual), 01-12
       (months). Combine with --year to choose the year.'
@@ -4234,7 +4236,9 @@ cli:
         incompleto: 'Modelo %{modelo}: check incomplete.'
       year_help: Filing year (e.g. 2026).
     post_filing:
-      pending_summary: '%{count} AEAT post-filing event(s) require attention: %{kinds}.'
+      pending_summary:
+        one: '%{count} AEAT post-filing event requires attention: %{kinds}.'
+        other: '%{count} AEAT post-filing events require attention: %{kinds}.'
     prepare:
       help: 'Walk through the data-preparation steps for one modelo/period in order:
         import transactions, classify them, attach supporting documents for received
@@ -4252,9 +4256,13 @@ cli:
       drafts_empty: No saved declaration drafts were found.
       drafts_empty_with_work_units: No declaration drafts are saved - this is normal
         and does not affect your modelo declarations below.
-      drafts_present: '%{count} saved declaration draft(s) exist in this local storage.
-        A fresh empty workspace normally has 0, so this profile/database already contains
-        local draft state.'
+      drafts_present:
+        one: '%{count} saved declaration draft exists in this local storage. A fresh
+          empty workspace normally has 0, so this profile/database already contains
+          local draft state.'
+        other: '%{count} saved declaration drafts exist in this local storage. A fresh
+          empty workspace normally has 0, so this profile/database already contains
+          local draft state.'
       filing_obligation_multiple_pagadores: Work income from more than one payer,
         with over EUR 1,500 from secondary payers, lowers your IRPF filing-exemption
         limit to the reduced Art. 96.3 LIRPF threshold; you may be required to file
@@ -4263,8 +4271,11 @@ cli:
         This is a separate store from your bank records - it does not count classified
         transactions. An empty invoice register is normal if you only use your bank
         records.
-      invoices_present: '%{count} issued/received invoice(s) are stored in the invoice
-        register (a separate store from your bank records).'
+      invoices_present:
+        one: '%{count} issued/received invoice is stored in the invoice register (a
+          separate store from your bank records).'
+        other: '%{count} issued/received invoices are stored in the invoice register
+          (a separate store from your bank records).'
       next_heading: What to type next
       next_step:
         command_guide: Return to the command guide.
@@ -4284,18 +4295,29 @@ cli:
       profile_missing: No active profile is configured. Create one before importing
         data.
       storage_ok: Local encrypted storage is readable with the current master key.
-      storage_warning: '%{count} encrypted local storage row(s) cannot be read with
-        the current master key. These are not rows from your bank statement; you can
-        import new transactions, but check diagnostics before relying on older local
-        data.'
+      storage_warning:
+        one: '%{count} encrypted local storage row cannot be read with the current
+          master key. It is not a row from your bank statement; you can import new
+          transactions, but check diagnostics before relying on older local data.'
+        other: '%{count} encrypted local storage rows cannot be read with the current
+          master key. These are not rows from your bank statement; you can import
+          new transactions, but check diagnostics before relying on older local data.'
       title: Workspace status
       transactions_empty: No bank transactions have been imported yet.
-      transactions_present: '%{count} bank transaction(s) are available in your records.'
+      transactions_present:
+        one: '%{count} bank transaction is available in your records.'
+        other: '%{count} bank transactions are available in your records.'
       work_units_empty: No modelo declarations have been started yet.
-      work_units_present: '%{count} modelo declaration(s) are in progress in this
-        local storage - your work is saved and can be resumed.'
-      work_units_present_with_discarded: '%{count} active modelo declaration(s) (%{discarded}
-        discarded) in this local storage - your active work is saved and can be resumed.'
+      work_units_present:
+        one: '%{count} modelo declaration is in progress in this local storage - your
+          work is saved and can be resumed.'
+        other: '%{count} modelo declarations are in progress in this local storage
+          - your work is saved and can be resumed.'
+      work_units_present_with_discarded:
+        one: '%{count} active modelo declaration (%{discarded} discarded) in this
+          local storage - your active work is saved and can be resumed.'
+        other: '%{count} active modelo declarations (%{discarded} discarded) in this
+          local storage - your active work is saved and can be resumed.'
     status_help: Show profile, records, and modelo readiness
     taxpayer_model_undeclared: The active profile does not declare this taxpayer model;
       update the profile or rerun with the incomplete-profile override.

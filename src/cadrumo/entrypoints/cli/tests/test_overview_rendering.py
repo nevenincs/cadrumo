@@ -319,6 +319,37 @@ def test_work_units_line_shown_when_only_discarded_exist() -> None:
     assert "2" in work_unit_line
 
 
+@pytest.mark.parametrize(
+    ("count", "expected"),
+    (
+        (1, "1 bank transaction is available in your records."),
+        (2, "2 bank transactions are available in your records."),
+    ),
+)
+def test_transactions_line_counts_in_the_singular_or_the_plural(count: int, expected: str) -> None:
+    lines, _ = overview_status_output(_report(transactions=count))
+
+    assert expected in lines
+    assert not any("(s)" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("count", "expected"),
+    (
+        (1, "1 declaración de modelos en curso en este almacenamiento local"),
+        (3, "3 declaraciones de modelos en curso en este almacenamiento local"),
+    ),
+)
+def test_work_units_line_counts_in_the_singular_or_the_plural_in_spanish(count: int, expected: str) -> None:
+    from ....core.config import override_settings
+
+    with override_settings(cadrumo_output_language="es"):
+        lines, _ = overview_status_output(_report(work_units=count, drafts=count))
+
+    assert any(line.startswith(expected) for line in lines), lines
+    assert not any("(es)" in line or "(s)" in line for line in lines)
+
+
 def test_empty_invoice_register_line_does_not_read_as_lost_ledger_work() -> None:
     """C3: an empty invoice register must not read as lost ledger work.
 

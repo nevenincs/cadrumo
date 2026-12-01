@@ -4515,9 +4515,12 @@ cli:
       esta vista se deriva del calendario de plazos y puede mostrar como aún pendiente
       un borrador en curso u omitir borradores en curso más antiguos.
     notificacion:
-      rechazo_tacito_summary: '%{count} notificación(es) de la AEAT están legalmente
-        notificadas por rechazo tácito (Ley 39/2015 art. 43.2): %{certificados}. Los
-        plazos ya están corriendo.'
+      rechazo_tacito_summary:
+        one: '%{count} notificación de la AEAT está legalmente notificada por rechazo
+          tácito (Ley 39/2015 art. 43.2): %{certificados}. Los plazos ya están corriendo.'
+        other: '%{count} notificaciones de la AEAT están legalmente notificadas por
+          rechazo tácito (Ley 39/2015 art. 43.2): %{certificados}. Los plazos ya están
+          corriendo.'
     period: Periodo
     period_help: 'Periodo de declaración como token AEAT: 1T-4T (trimestres), 0A (anual),
       01-12 (meses). Combínalo con --year para elegir el año.'
@@ -4540,8 +4543,11 @@ cli:
         incompleto: 'Modelo %{modelo}: comprobación incompleta.'
       year_help: Año de declaración (p. ej. 2026).
     post_filing:
-      pending_summary: '%{count} evento(s) posteriores a la presentación de la AEAT
-        requieren atención: %{kinds}.'
+      pending_summary:
+        one: '%{count} evento posterior a la presentación de la AEAT requiere atención:
+          %{kinds}.'
+        other: '%{count} eventos posteriores a la presentación de la AEAT requieren
+          atención: %{kinds}.'
     prepare:
       help: 'Recorre los pasos de preparación de datos para un modelo/periodo en orden:
         importar movimientos, clasificarlos, adjuntar justificantes de facturas recibidas,
@@ -4560,9 +4566,13 @@ cli:
       drafts_empty: No se encontraron borradores de declaraciones guardados.
       drafts_empty_with_work_units: No hay borradores de declaraciones guardados;
         es normal y no afecta a tus declaraciones de modelos mostradas abajo.
-      drafts_present: '%{count} borrador(es) de declaraciones guardados existen en
-        este almacenamiento local. Un espacio vacío recién creado normalmente tiene
-        0, así que este perfil/base de datos ya contiene estado local de borradores.'
+      drafts_present:
+        one: '%{count} borrador de declaración guardado existe en este almacenamiento
+          local. Un espacio vacío recién creado normalmente tiene 0, así que este
+          perfil/base de datos ya contiene estado local de borradores.'
+        other: '%{count} borradores de declaraciones guardados existen en este almacenamiento
+          local. Un espacio vacío recién creado normalmente tiene 0, así que este
+          perfil/base de datos ya contiene estado local de borradores.'
       filing_obligation_multiple_pagadores: Percibir rendimientos del trabajo de más
         de un pagador, con más de 1.500 € de los pagadores secundarios, reduce el
         límite de la obligación de declarar (art. 96.3 LIRPF); puede estar obligado
@@ -4571,8 +4581,11 @@ cli:
         Es un almacén distinto de tus registros bancarios y no cuenta los movimientos
         clasificados. Un registro de facturas vacío es normal si solo usas tus registros
         bancarios.
-      invoices_present: '%{count} factura(s) emitida(s)/recibida(s) en el registro
-        de facturas (un almacén distinto de tus registros bancarios).'
+      invoices_present:
+        one: '%{count} factura emitida/recibida en el registro de facturas (un almacén
+          distinto de tus registros bancarios).'
+        other: '%{count} facturas emitidas/recibidas en el registro de facturas (un
+          almacén distinto de tus registros bancarios).'
       next_heading: Que escribir ahora
       next_step:
         command_guide: Vuelve a la guía de comandos.
@@ -4595,20 +4608,31 @@ cli:
         datos.
       storage_ok: El almacenamiento local cifrado se puede leer con la clave maestra
         actual.
-      storage_warning: '%{count} fila(s) cifradas del almacenamiento local no se pueden
-        leer con la clave maestra actual. No son filas de tu extracto bancario; puedes
-        importar movimientos nuevos, pero revisa diagnósticos antes de confiar en
-        datos locales antiguos.'
+      storage_warning:
+        one: '%{count} fila cifrada del almacenamiento local no se puede leer con
+          la clave maestra actual. No es una fila de tu extracto bancario; puedes
+          importar movimientos nuevos, pero revisa diagnósticos antes de confiar en
+          datos locales antiguos.'
+        other: '%{count} filas cifradas del almacenamiento local no se pueden leer
+          con la clave maestra actual. No son filas de tu extracto bancario; puedes
+          importar movimientos nuevos, pero revisa diagnósticos antes de confiar en
+          datos locales antiguos.'
       title: Estado del espacio de trabajo
       transactions_empty: Aun no se han importado movimientos bancarios.
-      transactions_present: '%{count} movimiento(s) bancario(s) están disponibles
-        en tus registros.'
+      transactions_present:
+        one: '%{count} movimiento bancario está disponible en tus registros.'
+        other: '%{count} movimientos bancarios están disponibles en tus registros.'
       work_units_empty: Aún no se ha iniciado ninguna declaración de modelo.
-      work_units_present: '%{count} declaración(es) de modelos en curso en este almacenamiento
-        local; tu trabajo está guardado y puedes retomarlo.'
-      work_units_present_with_discarded: '%{count} declaración(es) de modelos activa(s)
-        (%{discarded} descartada(s)) en este almacenamiento local; tu trabajo activo
-        está guardado y puedes retomarlo.'
+      work_units_present:
+        one: '%{count} declaración de modelos en curso en este almacenamiento local;
+          tu trabajo está guardado y puedes retomarlo.'
+        other: '%{count} declaraciones de modelos en curso en este almacenamiento
+          local; tu trabajo está guardado y puedes retomarlo.'
+      work_units_present_with_discarded:
+        one: '%{count} declaración de modelos activa (descartadas: %{discarded}) en
+          este almacenamiento local; tu trabajo activo está guardado y puedes retomarlo.'
+        other: '%{count} declaraciones de modelos activas (descartadas: %{discarded})
+          en este almacenamiento local; tu trabajo activo está guardado y puedes retomarlo.'
     status_help: Mostrar el estado del perfil, tus registros y modelos
     taxpayer_model_undeclared: El perfil activo no declara este modelo fiscal; actualiza
       el perfil o vuelve a ejecutar con la anulación de perfil incompleto.

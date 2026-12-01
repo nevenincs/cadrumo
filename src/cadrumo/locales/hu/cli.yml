@@ -4445,9 +4445,13 @@ cli:
       a határidőnaptárból származik, és egy folyamatban lévő piszkozatot még esedékesként
       túljelezhet, vagy régebbi folyamatban lévő piszkozatokat kihagyhat.
     notificacion:
-      rechazo_tacito_summary: '%{count} AEAT-értesítés hallgatólagos elutasítás útján
-        jogilag kézbesítettnek minősül (39/2015. sz. törvény 43.2. cikk): %{certificados}.
-        A határidők már telnek.'
+      rechazo_tacito_summary:
+        one: '%{count} AEAT-értesítés hallgatólagos elutasítás útján jogilag kézbesítettnek
+          minősül (39/2015. sz. törvény 43.2. cikk): %{certificados}. A határidők
+          már telnek.'
+        other: '%{count} AEAT-értesítés hallgatólagos elutasítás útján jogilag kézbesítettnek
+          minősül (39/2015. sz. törvény 43.2. cikk): %{certificados}. A határidők
+          már telnek.'
     period: Időszak
     period_help: 'Bevallási időszak AEAT tokenként: 1T-4T (negyedévek), 0A (éves),
       01-12 (hónapok). A --year kapcsolóval add meg az évet.'
@@ -4470,7 +4474,9 @@ cli:
         incompleto: 'Modelo %{modelo}: az ellenőrzés hiányos.'
       year_help: Bevallási év (pl. 2026).
     post_filing:
-      pending_summary: '%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.'
+      pending_summary:
+        one: '%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.'
+        other: '%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.'
     prepare:
       help: 'Végigvezet az adatelőkészítés lépésein egy nyomtatványhoz/időszakhoz
         sorban: tranzakciók importálása, besorolásuk, a beérkezett számlák bizonylatainak
@@ -4489,9 +4495,13 @@ cli:
       drafts_empty: Nincs mentett bevallástervezet.
       drafts_empty_with_work_units: Nincs mentett bevallástervezet; ez normális, és
         nem befolyásolja az alábbi nyomtatvány-bevallásokat.
-      drafts_present: '%{count} mentett bevallástervezet található a helyi tárban.
-        Egy üres munkaterületen ez általában 0, tehát ez a profil/adatbázis már tartalmaz
-        helyi tervezetállapotot.'
+      drafts_present:
+        one: '%{count} mentett bevallástervezet található a helyi tárban. Egy üres
+          munkaterületen ez általában 0, tehát ez a profil/adatbázis már tartalmaz
+          helyi tervezetállapotot.'
+        other: '%{count} mentett bevallástervezet található a helyi tárban. Egy üres
+          munkaterületen ez általában 0, tehát ez a profil/adatbázis már tartalmaz
+          helyi tervezetállapotot.'
       filing_obligation_multiple_pagadores: Ha a munkajövedelem több kifizetőtől származik,
         és a másodlagos kifizetőktől kapott összeg meghaladja az 1.500 €-t, az IRPF
         bevallási mentességi határ a 96.3 LIRPF szerinti csökkentett értékre csökken;
@@ -4501,8 +4511,11 @@ cli:
         Ez a banki nyilvántartásodtól különálló tár, a besorolt tranzakciókat nem
         számolja. Üres számlaregiszter normális, ha csak a banki nyilvántartásodat
         használod.
-      invoices_present: '%{count} kiállított/beérkezett számla található a számlaregiszterben
-        (ez külön tár a banki nyilvántartástól).'
+      invoices_present:
+        one: '%{count} kiállított/beérkezett számla található a számlaregiszterben
+          (ez külön tár a banki nyilvántartástól).'
+        other: '%{count} kiállított/beérkezett számla található a számlaregiszterben
+          (ez külön tár a banki nyilvántartástól).'
       next_heading: Mit írj be ezután
       next_step:
         command_guide: Térj vissza a parancsútmutatóhoz.
@@ -4522,17 +4535,29 @@ cli:
       profile_missing: Nincs beállítva aktív profil. Hozzon létre egyet az adatok
         importálása előtt.
       storage_ok: A helyi titkosított tár olvasható az aktuális főkulccsal.
-      storage_warning: Az aktuális főkulccsal nem olvasható %{count} titkosított rekord
-        a helyi tárolóból. Ezek nem a bankszámlakivonat sorai; importálhatsz új tranzakciókat,
-        de a régebbi helyi adatok használata előtt ellenőrizd a diagnosztikát.
+      storage_warning:
+        one: Az aktuális főkulccsal nem olvasható %{count} titkosított rekord a helyi
+          tárolóból. Ezek nem a bankszámlakivonat sorai; importálhatsz új tranzakciókat,
+          de a régebbi helyi adatok használata előtt ellenőrizd a diagnosztikát.
+        other: Az aktuális főkulccsal nem olvasható %{count} titkosított rekord a
+          helyi tárolóból. Ezek nem a bankszámlakivonat sorai; importálhatsz új tranzakciókat,
+          de a régebbi helyi adatok használata előtt ellenőrizd a diagnosztikát.
       title: Munkaterület állapota
       transactions_empty: Még nem importáltak banki tranzakciókat.
-      transactions_present: '%{count} banki tranzakció érhető el a nyilvántartásodban.'
+      transactions_present:
+        one: '%{count} banki tranzakció érhető el a nyilvántartásodban.'
+        other: '%{count} banki tranzakció érhető el a nyilvántartásodban.'
       work_units_empty: Még nem indult nyomtatvány-bevallás.
-      work_units_present: '%{count} nyomtatvány-bevallás van folyamatban ebben a helyi
-        tárolóban; a munkája mentve van és folytatható.'
-      work_units_present_with_discarded: '%{count} aktív nyomtatvány-bevallás (%{discarded}
-        elvetve) ebben a helyi tárolóban; az aktív munkája mentve van és folytatható.'
+      work_units_present:
+        one: '%{count} nyomtatvány-bevallás van folyamatban ebben a helyi tárolóban;
+          a munkája mentve van és folytatható.'
+        other: '%{count} nyomtatvány-bevallás van folyamatban ebben a helyi tárolóban;
+          a munkája mentve van és folytatható.'
+      work_units_present_with_discarded:
+        one: '%{count} aktív nyomtatvány-bevallás (%{discarded} elvetve) ebben a helyi
+          tárolóban; az aktív munkája mentve van és folytatható.'
+        other: '%{count} aktív nyomtatvány-bevallás (%{discarded} elvetve) ebben a
+          helyi tárolóban; az aktív munkája mentve van és folytatható.'
     status_help: Profil, nyilvántartás és nyomtatvány-készültség megjelenítése.
     taxpayer_model_undeclared: Az aktív profil nem tartalmaz adózói modellt; frissítsd
       a profilt, vagy futtasd újra a hiányos profil felülbírálásával.
