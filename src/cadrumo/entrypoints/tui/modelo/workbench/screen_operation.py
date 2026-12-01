@@ -52,6 +52,29 @@ if TYPE_CHECKING:
 class WorkbenchOperationMixin:
     """Own the operation behavior for the modelo workbench."""
 
+    def _before_export_notice(self: ModeloWorkbenchScreen) -> None:
+        """Say the step that must come before an export, with the key that takes it.
+
+        Only a calculated declaration waiting for its check is told to check
+        it; any other state -- no calculation yet, a refused one, values still
+        to fill -- is told its own next step, so the hint never names a step
+        its key does not take.
+        """
+        load = self._load
+        if load is None:
+            self._edit_unavailable()
+            return
+        progress = self._progress(load)
+        if (
+            load.form.calculation_revision_id is not None
+            and progress.next_action is ModeloFormNextAction.VERIFY
+            and not progress.findings_lead
+        ):
+            self._notice(f"{tr('workspace.modelo.export.verify_first')} [{NEXT_KEYS[ModeloFormNextAction.VERIFY]}]")
+            return
+        self._render_progress()
+        self._notice(self._next_words)
+
     def _file_out_of_date(self: ModeloWorkbenchScreen) -> bool:
         """Refuse to record the filing while the latest file was made from an earlier calculation, and say so.
 
@@ -116,10 +139,10 @@ class WorkbenchOperationMixin:
         if not artefacts:
             if self._filing_withheld():
                 return
-            self._notice(f"{tr('workspace.modelo.export.verify_first')} [{NEXT_KEYS[ModeloFormNextAction.VERIFY]}]")
+            self._before_export_notice()
             return
         if load.form.calculation_revision_id is None:
-            self._notice(f"{tr('workspace.modelo.export.verify_first')} [{NEXT_KEYS[ModeloFormNextAction.VERIFY]}]")
+            self._before_export_notice()
             return
         offer = replace(
             offer,
@@ -138,7 +161,7 @@ class WorkbenchOperationMixin:
             if request.artefact is not ModeloExportArtefact.CALCULATION_REVIEW_XLSX and (
                 self._load is None or not self._load.verified
             ):
-                self._notice(f"{tr('workspace.modelo.export.verify_first')} [{NEXT_KEYS[ModeloFormNextAction.VERIFY]}]")
+                self._before_export_notice()
                 return
             self._run_operation(partial(actions.export, request))
 
