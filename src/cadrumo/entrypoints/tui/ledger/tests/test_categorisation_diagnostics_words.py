@@ -75,7 +75,7 @@ def test_a_priced_report_with_no_text_counted_reads_in_spanish_words_without_zer
         "Llamadas: 1.250",
         "Respondidas desde la caché: 0",
         "Coste estimado: 1.234,50 USD",
-        "Clasificaciones sugeridas: 0 · con confianza inferior al 5000a0%: 0",
+        "Clasificaciones sugeridas: 0 · con confianza inferior al 50\u00a0%: 0",
     ]
 
 
