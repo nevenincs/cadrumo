@@ -11455,6 +11455,7 @@ workspace:
       resolve: Resolve what blocks filing
       see_missing: See what is missing
       verify: Check the declaration
+      verify_again: Check again
     not_writable:
       absent_from_admission: This box cannot be edited here.
       capability_unavailable: Editing this box is not available in this version yet.
@@ -11584,6 +11585,8 @@ workspace:
       calculate: Work the declaration out with your current records and rules.
       recalculate: Work it out again with your current records and rules, for example
         after correcting a movement or after an update.
+      verify: 'Check the current calculation again: an earlier check does not see
+        what changed after it.'
     receipt:
       missing: No AEAT receipt has been verified for this filing yet.
       verified: AEAT receipt verified on {date}.

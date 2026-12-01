@@ -20,10 +20,11 @@ from ....domain.modelos.verification_report import (
     ModeloVerificationFinding,
     ModeloVerificationFindingKind,
     ModeloVerificationFindingSeverity,
+    VerificationCompletenessStatus,
 )
 from ..work_form_models import ModeloWorkForm
 from ..work_form_next_step import ModeloFormNextAction, form_next_step
-from ..work_form_recalculation import ModeloFormRecalculation, recalculation_offer
+from ..work_form_recalculation import ModeloFormRecalculation, recalculation_offer, reverification_offer
 from .work_form_fixture import built_form
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -124,3 +125,44 @@ def test_no_offer_on_a_recorded_filing_a_ledger_hold_or_rules_short_of_calculati
     assert _offer(filed, filed=True) is None
     assert _offer(calculated, ledger_held=True) is None
     assert recalculation_offer(calculated, OutputLanguage.ES, filed=False, next_step=None, ledger_held=False) is None
+
+
+def _check_again(form: ModeloWorkForm, *, verified: bool = False, filed: bool = False) -> bool:
+    step = form_next_step(form, verified=verified, filed=filed)
+    return reverification_offer(form, OutputLanguage.ES, filed=filed, next_step=step) is not None
+
+
+def test_a_checked_current_calculation_offers_checking_again_beside_its_next_step(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    entered = _form(operation, held=_HELD, entered=frozenset(_HELD))
+    checked = entered.model_copy(
+        update={"calculation_revision_id": _CALCULATION, "verification": VerificationCompletenessStatus.COMPLETE}
+    )
+    step = form_next_step(checked, verified=True, filed=False)
+    assert step.action is ModeloFormNextAction.EXPORT
+
+    offer = reverification_offer(checked, OutputLanguage.ES, filed=False, next_step=step)
+
+    assert offer is not None
+    assert offer.words.strip()
+    # Beside it the calculation can be worked out again too, so a checked declaration keeps both doors.
+    assert recalculation_offer(checked, OutputLanguage.ES, filed=False, next_step=step, ledger_held=False) is not None
+
+
+def test_no_check_again_without_a_current_calculation_where_the_step_checks_or_once_recorded(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    entered = _form(operation, held=_HELD, entered=frozenset(_HELD))
+    unchecked = entered.model_copy(update={"calculation_revision_id": _CALCULATION})
+    stale = _form(operation, entered=frozenset(), findings=(_stale(),)).model_copy(
+        update={"calculation_revision_id": _CALCULATION}
+    )
+    filed = _form(operation, entered=frozenset(), lifecycle=CalculationRevisionState.PRESENTADO)
+    assert form_next_step(unchecked, verified=False, filed=False).action is ModeloFormNextAction.VERIFY
+
+    assert not _check_again(entered)
+    assert not _check_again(unchecked)
+    assert not _check_again(stale)
+    assert not _check_again(filed, verified=True, filed=True)
+    assert reverification_offer(unchecked, OutputLanguage.ES, filed=False, next_step=None) is None

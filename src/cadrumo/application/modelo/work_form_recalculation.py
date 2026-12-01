@@ -12,6 +12,12 @@ A declaration recorded as filed offers none: changing it starts a correction.
 Nor does one whose registry rules stop short of calculation grade, one whose
 ledger holds the calculation (that hold is its own way forward), or one whose
 next step already is calculating.
+
+Checking again is offered the same way, through the same check as the next
+step's Verify: a check stands on what it read, so a calculation checked before
+a correction or an update keeps its old findings until it is checked again.
+It is offered on a calculation that is current, so never where the next step
+calculates or already checks, nor on a declaration recorded as filed.
 """
 
 from __future__ import annotations
@@ -32,6 +38,8 @@ _CALCULATING_ACTIONS: Final[frozenset[ModeloFormNextAction]] = frozenset(
 )
 _CALCULATE_WORDS_LOCALE_KEY: Final[str] = "workspace.modelo.recalculation.calculate"
 _RECALCULATE_WORDS_LOCALE_KEY: Final[str] = "workspace.modelo.recalculation.recalculate"
+_VERIFY_WORDS_LOCALE_KEY: Final[str] = "workspace.modelo.recalculation.verify"
+_NOT_CHECKING_AGAIN: Final[frozenset[ModeloFormNextAction]] = _CALCULATING_ACTIONS | {ModeloFormNextAction.VERIFY}
 
 
 class ModeloFormRecalculation(BaseModel):
@@ -69,4 +77,28 @@ def recalculation_offer(
     return ModeloFormRecalculation(action=action, words=tr(key, locale=language.value))
 
 
-__all__ = ["ModeloFormRecalculation", "recalculation_offer"]
+class ModeloFormReverification(BaseModel):
+    """Checking the current calculation again, offered beside the next step."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    #: What checking again does, in the form's language.
+    words: str = Field(min_length=1)
+
+
+def reverification_offer(
+    form: ModeloFormFacts,
+    language: OutputLanguage,
+    *,
+    filed: bool,
+    next_step: ModeloFormNextStep | None,
+) -> ModeloFormReverification | None:
+    """The check offered beside ``next_step``; ``None`` without a current calculation or where the step is it."""
+    if next_step is None or next_step.action in _NOT_CHECKING_AGAIN:
+        return None
+    if form_recorded(form, filed=filed) or form.calculation_revision_id is None or form.calculation_out_of_date:
+        return None
+    return ModeloFormReverification(words=tr(_VERIFY_WORDS_LOCALE_KEY, locale=language.value))
+
+
+__all__ = ["ModeloFormRecalculation", "ModeloFormReverification", "recalculation_offer", "reverification_offer"]
