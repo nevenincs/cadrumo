@@ -36,6 +36,7 @@ from .....application.user_profile.record_group_reduction import (
 )
 from .....application.user_profile.record_group_words import LEASE_END_FIELD, refusal_words
 from .....application.user_profile.record_groups import ledger_rows_digest, record_group_items
+from .....core.config import override_settings
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....core.period import Period
@@ -253,6 +254,18 @@ def test_a_group_is_drawn_in_served_words_only(authority_operation: PinnedAuthor
     concept_row = next(row for row in stream.blocks[0].ledger_rows if row.concept is not None)
     assert concept_row.concept_words is not None
     assert ledger_row_text(concept_row).endswith(f" · {concept_row.concept_words}")
+
+
+def test_a_linked_ledger_row_names_its_direction_as_the_ledger_grid_does(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    stream = RecordGroupStream(ProfileRecordGroupKind.RENTAL_PROPERTY)
+    stream_items = _stream(authority_operation)
+    stream.accept(_page(stream_items, 0, len(stream_items)))
+    outgoing = next(row for row in stream.blocks[0].ledger_rows if row.direction is TransactionDirection.OUTGOING)
+    with override_settings(cadrumo_output_language="es"):
+        # The Spanish ledger grid's word for money going out, written out by hand.
+        assert " Salida " in f" {ledger_row_text(outgoing)} "
 
 
 class _Port:
