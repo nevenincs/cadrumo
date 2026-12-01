@@ -458,6 +458,16 @@ def operator_value_attestations(target: CalculationRevision | None) -> dict[str,
     }
 
 
+class StatedFigureGround(StrEnum):
+    """Why the figure the filer stated for an earlier return stands in for that return."""
+
+    SOURCE_ABSENT = "source_absent"
+    """The application holds no work unit, filing record or observation of the earlier return."""
+
+    SET_ASIDE_BY_MARKED_BOXES = "set_aside_by_marked_boxes"
+    """Boxes the filer marked on this return set aside the earlier return the application may hold."""
+
+
 class CrossPeriodDependencyEvidence(BaseModel):
     """Observed filing-state evidence for one dependency requirement.
 
@@ -519,13 +529,15 @@ class CrossPeriodDependencyEvidence(BaseModel):
     positive value would be a taxpayer benefit. A nonzero carry still requires the
     prior filing evidence.
     """
-    operator_attested_absent_upstream: tuple[OperatorAttestedValue, ...] = ()
-    """Non-blocking evidence: the operator stated the figure of a source the application holds nothing of.
+    operator_stated_upstream: tuple[OperatorAttestedValue, ...] = ()
+    """Non-blocking evidence: the dependency is clean on figures the operator stated for its source.
 
-    One entry per origin binding of the requirement. No work unit, filing record or
-    observation exists for the source, so no filing can prove the figure; it rests
-    on the operator's word and is reported as such rather than as proof.
+    One entry per origin binding of the requirement. No held filing proves the
+    figure; it rests on the operator's word and is reported as such rather than as
+    proof. :attr:`operator_stated_ground` says why no held return decides it.
     """
+    operator_stated_ground: StatedFigureGround | None = None
+    """Why the stated figures stand in for the source; set exactly when :attr:`operator_stated_upstream` is."""
     operator_attestation_conflict: tuple[OperatorAttestedValue, ...] = ()
     """Blocking evidence: the operator's recorded figure differs from the source that has since appeared.
 
@@ -582,10 +594,16 @@ class CrossPeriodDependencyEvidence(BaseModel):
             return ExternalEvidenceKind(value)
         return value
 
+    @model_validator(mode="after")
+    def _stated_figures_carry_their_ground(self) -> Self:
+        if bool(self.operator_stated_upstream) != (self.operator_stated_ground is not None):
+            raise ValueError("stated upstream figures and their ground must be given together")
+        return self
+
     @property
-    def operator_attested_absent_upstream_advisory(self) -> bool:
-        """True when this dependency is clean on the operator's stated figure for a source the application lacks."""
-        return bool(self.operator_attested_absent_upstream)
+    def operator_stated_upstream_advisory(self) -> bool:
+        """True when this dependency is clean on the operator's stated figure for its source."""
+        return bool(self.operator_stated_upstream)
 
     @property
     def clean(self) -> bool:

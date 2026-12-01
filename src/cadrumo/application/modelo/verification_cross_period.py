@@ -60,6 +60,7 @@ from ..calculations.cross_period_models import (
     CrossPeriodDependencyRequirement,
     CrossPeriodExpectedMemberSet,
     OperatorAttestedValue,
+    StatedFigureGround,
     operator_value_attestations,
 )
 from ..calculations.m111_no_retenciones import m111_no_retenciones_periods_from_profile_values
@@ -682,19 +683,27 @@ def _cross_period_operator_attested_advisory_findings(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
 ) -> tuple[ModeloVerificationFinding, ...]:
-    """Disclose each figure the operator stated for an earlier return the product does not hold."""
+    """Disclose each figure the operator stated for an earlier return, saying why no held return decides it.
+
+    Either the application holds nothing of the earlier return, or boxes the filer
+    marked on this return set aside the one it may hold; each reads as its own sentence.
+    """
     requirement = evidence.requirement
     return tuple(
         ModeloVerificationFinding(
             kind=ModeloVerificationFindingKind.ADVISORY,
             severity=ModeloVerificationFindingSeverity.WARNING,
-            message_locale_key="application.modelo.findings.cross_period_dependency_operator_attested",
+            message_locale_key=(
+                "application.modelo.findings.cross_period_dependency_operator_attested_set_aside"
+                if evidence.operator_stated_ground is StatedFigureGround.SET_ASIDE_BY_MARKED_BOXES
+                else "application.modelo.findings.cross_period_dependency_operator_attested"
+            ),
             message_facts=_stated_figure_facts(verdict, requirement, stated),
             legal_refs=_cross_period_requirement_legal_refs(requirement),
             source_refs=_cross_period_requirement_source_refs(requirement),
             disclosed_limitation=True,
         )
-        for stated in evidence.operator_attested_absent_upstream
+        for stated in evidence.operator_stated_upstream
     )
 
 

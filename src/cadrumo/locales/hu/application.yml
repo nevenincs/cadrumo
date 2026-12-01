@@ -3794,6 +3794,11 @@ application:
         %{target_modelo}, %{target_filing_year}, %{target_period} időszak) belőle
         a(z) [%{stated_binding}] rovatba átvesz, az általad megadott érték. Őrizd
         meg a korábbi bevallást bizonyítékként.
+      cross_period_dependency_operator_attested_set_aside: Az ebben a bevallásban
+        (Modelo %{target_modelo}, %{target_filing_year}, %{target_period} időszak)
+        bejelölt rovataid félreteszik a Modelo %{source_modelo} (%{source_filing_year},
+        %{source_period} időszak) bevallását, ezért a(z) [%{stated_binding}] rovatba
+        átvett %{value} összeg az általad megadott érték. Őrizd meg az összeg bizonyítékát.
       cross_period_dependency_unclean: Ez a bevallás a Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) adatait használja, és abban még megoldatlan problémák
         vannak. Előbb ott oldd meg őket.

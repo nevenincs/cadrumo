@@ -3841,6 +3841,12 @@ application:
         de %{target_filing_year}, període %{target_period}) en pren per a la casella
         [%{stated_binding}] és la que vas indicar tu. Conserva aquella declaració
         anterior com a justificant.
+      cross_period_dependency_operator_attested_set_aside: Les caselles que vas marcar
+        en aquesta declaració (model %{target_modelo} de %{target_filing_year}, període
+        %{target_period}) deixen sense efecte aquí la declaració del model %{source_modelo}
+        de %{source_filing_year}, període %{source_period}, així que la xifra %{value}
+        que pren per a la casella [%{stated_binding}] és la que vas indicar tu. Conserva
+        el justificant d'aquesta xifra.
       cross_period_dependency_unclean: Aquesta declaració fa servir dades del model
         %{source_modelo} de %{source_filing_year}, període %{source_period}, i aquella
         declaració encara té incidències pendents. Resol-les allà primer.

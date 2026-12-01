@@ -3847,6 +3847,12 @@ application:
         %{target_filing_year}, periodo %{target_period}) toma de ella para la casilla
         [%{stated_binding}] es la que indicaste tú. Conserva esa declaración anterior
         como justificante.
+      cross_period_dependency_operator_attested_set_aside: Las casillas que marcaste
+        en esta declaración (modelo %{target_modelo} de %{target_filing_year}, periodo
+        %{target_period}) dejan sin efecto aquí la declaración del modelo %{source_modelo}
+        de %{source_filing_year}, periodo %{source_period}, así que la cifra %{value}
+        que toma para la casilla [%{stated_binding}] es la que indicaste tú. Conserva
+        el justificante de esa cifra.
       cross_period_dependency_unclean: Esta declaración usa datos del modelo %{source_modelo}
         de %{source_filing_year}, periodo %{source_period}, y esa declaración aún
         tiene incidencias pendientes. Resuélvelas allí primero.

@@ -19,8 +19,12 @@ from .....application.calculations.cross_period_models import (
     CrossPeriodCleanStateVerdict,
     CrossPeriodDependencyEvidence,
     OperatorAttestedValue,
+    StatedFigureGround,
 )
+from .....application.modelo.finding_message_text import finding_message_text
+from .....application.modelo.verification_cross_period import cross_period_clean_state_findings
 from .....core.authority_grade import RegistryAuthorityGrade
+from .....core.external_constants import OutputLanguage
 from .....core.period import Period
 from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.schema import RegistrySnapshot
@@ -72,6 +76,7 @@ def _evaluate(
     zero_ids: frozenset[str] | None = None,
     attestations: dict[str, OperatorAttestedValue] | None = None,
     activity_start_offset_days: int | None = None,
+    set_aside_ids: frozenset[str] = frozenset(),
 ) -> CrossPeriodCleanStateVerdict:
     prior_end = Period.from_year_and_code(snapshot.filing_year - 1, _PERIOD).end_date
     activity_start = None if activity_start_offset_days is None else prior_end + timedelta(activity_start_offset_days)
@@ -90,6 +95,7 @@ def _evaluate(
         zero_value_previous_filing_binding_ids=zero_ids,
         operator_value_attestations=attestations,
         work_catalogue=WorkUnitCatalogue(),
+        set_aside_binding_ids=set_aside_ids,
     )
 
 
@@ -125,7 +131,8 @@ def test_an_attested_zero_verifies_the_carry_clean(tmp_path: Path, year: int) ->
         )
 
     assert evidence.clean
-    assert [item.binding_id for item in evidence.operator_attested_absent_upstream] == [carry]
+    assert [item.binding_id for item in evidence.operator_stated_upstream] == [carry]
+    assert evidence.operator_stated_ground is StatedFigureGround.SOURCE_ABSENT
 
 
 @pytest.mark.parametrize("year", _YEARS)
@@ -152,4 +159,74 @@ def test_a_stated_first_period_figure_verifies_the_period_before_the_activity(tm
 
     assert evidence.no_prior_obligation is None
     assert evidence.clean
-    assert [item.value for item in evidence.operator_attested_absent_upstream] == ["640000.00"]
+    assert [item.value for item in evidence.operator_stated_upstream] == ["640000.00"]
+
+
+_ABSENT_KEY = "application.modelo.findings.cross_period_dependency_operator_attested"
+_SET_ASIDE_KEY = "application.modelo.findings.cross_period_dependency_operator_attested_set_aside"
+
+
+def _stated_sentences(verdict: CrossPeriodCleanStateVerdict) -> dict[str, dict[OutputLanguage, str]]:
+    stated = [
+        finding
+        for finding in cross_period_clean_state_findings(verdict, activity_start_date=None)
+        if finding.message_locale_key in {_ABSENT_KEY, _SET_ASIDE_KEY}
+    ]
+    return {
+        finding.message_locale_key: {language: finding_message_text(finding, language) for language in OutputLanguage}
+        for finding in stated
+    }
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_a_figure_stated_for_an_absent_return_says_no_calculated_return_is_held(tmp_path: Path, year: int) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
+        snapshot = published_authority_operation().snapshot(_MODELO, filing_year=year, period=_PERIOD, grade=_GRADE)
+        (carry,) = _rule_carries(snapshot)
+        verdict = _evaluate(snapshot, attestations=_stated(snapshot, carry, "640000.00"))
+
+    assert _carry_evidence(verdict, carry).operator_stated_ground is StatedFigureGround.SOURCE_ABSENT
+    sentences = _stated_sentences(verdict)
+    assert set(sentences) == {_ABSENT_KEY}
+    for words in sentences[_ABSENT_KEY].values():
+        assert "%{" not in words and "640000.00" not in words
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_a_figure_stated_for_a_set_aside_return_says_the_marked_boxes_set_it_aside(tmp_path: Path, year: int) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
+        snapshot = published_authority_operation().snapshot(_MODELO, filing_year=year, period=_PERIOD, grade=_GRADE)
+        (carry,) = _rule_carries(snapshot)
+        verdict = _evaluate(
+            snapshot, attestations=_stated(snapshot, carry, "640000.00"), set_aside_ids=frozenset({carry})
+        )
+
+    evidence = _carry_evidence(verdict, carry)
+    assert evidence.clean
+    assert evidence.operator_stated_ground is StatedFigureGround.SET_ASIDE_BY_MARKED_BOXES
+    sentences = _stated_sentences(verdict)
+    assert set(sentences) == {_SET_ASIDE_KEY}
+    marked = {
+        OutputLanguage.ES: "casillas que marcaste",
+        OutputLanguage.EN: "boxes you marked",
+        OutputLanguage.CA: "caselles que vas marcar",
+        OutputLanguage.HU: "bejelölt rovataid",
+    }
+    for language, words in sentences[_SET_ASIDE_KEY].items():
+        assert marked[language] in words
+        assert "%{" not in words and "640000.00" not in words
+
+
+def test_stated_figures_and_their_ground_are_given_together(tmp_path: Path) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
+        snapshot = published_authority_operation().snapshot(
+            _MODELO, filing_year=_YEARS[0], period=_PERIOD, grade=_GRADE
+        )
+        (carry,) = _rule_carries(snapshot)
+        requirement = _carry_evidence(_evaluate(snapshot), carry).requirement
+    stated = tuple(_stated(snapshot, carry, "0").values())
+
+    with pytest.raises(ValueError, match="given together"):
+        CrossPeriodDependencyEvidence(requirement=requirement, operator_stated_upstream=stated)
+    with pytest.raises(ValueError, match="given together"):
+        CrossPeriodDependencyEvidence(requirement=requirement, operator_stated_ground=StatedFigureGround.SOURCE_ABSENT)

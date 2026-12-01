@@ -59,6 +59,7 @@ _CARRY: Final = "modelo-303-compensacion-pendiente-anteriores"
 _STATED_KEYS: Final = (
     "application.modelo.findings.cross_period_dependency_operator_attested",
     "application.modelo.findings.cross_period_dependency_attestation_conflict",
+    "application.modelo.findings.cross_period_dependency_operator_attested_set_aside",
 )
 
 
