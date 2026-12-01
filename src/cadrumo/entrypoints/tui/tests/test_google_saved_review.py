@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import math
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -48,6 +49,7 @@ from ....application.operations.frontend_requests import (
 from ....application.operations.models import OperationIdentity
 from ....application.operations.persistence.replay import OperationReplayStatus
 from ....application.operations.registry import OperationPublicContractSetV1
+from ....core.config import override_settings
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import output_language, tr
 from ....core.operations import (
@@ -59,7 +61,10 @@ from ....core.operations import (
 )
 from ...review_publication_labels import GoogleReviewLabels
 from ...tests.production_operation_registry import production_operation_registry
+from ..components.host import ScreenHostApp
 from ..google_saved_review import GoogleSavedReviewModal, GoogleSavedReviewScreen, validate_saved_google_review
+from ..modelo.workbench.screen import ModeloWorkbenchScreen
+from ..modelo.workbench.tests.workbench_fixture import FakeActions, FakeReader, synthetic_form
 from ..operations.interactions import OperationModalReviewInteractionV1
 from .settling import settle, settle_until
 
@@ -414,6 +419,56 @@ async def test_a_profile_without_google_is_told_why_nothing_was_published(monkey
         assert notice == tr("google_review.account_required", locale=output_language())
         assert controllers[0].starts == 1 and controllers[0].applies == controllers[0].reads == 0
         assert screen.query_one(Link).disabled and not screen.query_one(Link).url
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("press", ["enter", "click"])
+async def test_the_workbench_button_without_a_google_account_says_why_offers_sign_in_and_logs_it(
+    press: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _contracts()
+    caplog.set_level(logging.DEBUG, logger="cadrumo.entrypoints.tui.google_saved_review")
+    client = SimpleNamespace(profile_id=UUID(int=1), session_id=UUID(int=2), frontend=OperationFrontendProjection.TUI)
+
+    async def submit(_client, *, definition_id, subject_ref, payload, expected_session_id):
+        return cast(OperationController, _NoGoogleAccount(payload, client=client))
+
+    monkeypatch.setattr(OperationController, "submit", submit)
+    workbench = ModeloWorkbenchScreen(
+        FakeReader(form=synthetic_form(needs_input=False), verified=True),
+        actions=FakeActions(),
+        native_review=lambda revision: GoogleSavedReviewScreen(cast(FrontendClient, client), revision),
+    )
+    with override_settings(cadrumo_output_language="es"):
+        app = ScreenHostApp(workbench)
+        async with app.run_test(size=(160, 50)) as pilot:
+            await settle(pilot)
+            if press == "enter":
+                workbench.query_one("#wb-google-review", Button).focus()
+                await pilot.press("enter")
+            else:
+                await pilot.click("#wb-google-review")
+            await settle_until(
+                pilot,
+                lambda: (
+                    isinstance(app.screen, GoogleSavedReviewScreen)
+                    and bool(app.screen.query_one("#saved-google-review-notice", Static).content)
+                ),
+                "the refusal to show after the press",
+                workers=False,
+            )
+            review = app.screen
+            notice = str(review.query_one("#saved-google-review-notice", Static).content)
+            step = str(review.query_one("#saved-google-review-next-step", Static).content)
+            app.exit(None)
+
+        assert notice == tr("google_review.account_required", locale="es")
+        assert step == tr("google_review.next_step.sign_in", locale="es")
+    stopped = [record for record in caplog.records if record.getMessage() == "tui_google_review_stopped"]
+    assert len(stopped) == 1
+    assert stopped[0].levelno == logging.WARNING
+    assert stopped[0].__dict__["cause"] == "REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED"
+    assert stopped[0].__dict__["next_step"] == "sign_in_google"
 
 
 @pytest.mark.parametrize("defect", ["profile", "filing", "operation", "category"])
