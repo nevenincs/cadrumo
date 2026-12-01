@@ -45,6 +45,7 @@ from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .amendment_evidence import AmendmentEvidenceGap, amendment_evidence_gap
 from .calculation_projection import ModeloCalculationSnapshot
 from .filing_projection import ModeloFilingRecordSnapshot
 from .filing_record_ownership import load_profile_filing_record
@@ -81,6 +82,9 @@ class ModeloWorkAmendmentContextProjection(BaseModel):
     casilla_rows: tuple[ModeloCasillaRow, ...]
     permitted_amendment_kinds: tuple[FilingDeclarationKind, ...]
     m303_rectificativa_motive_applicable: bool
+    #: The evidence the amendment would find missing for any correction of this filing, by the test the
+    #: amendment applies; ``None`` when a correction can be prepared.
+    amendment_evidence_gap: AmendmentEvidenceGap | None = None
     #: The correction worded in the requested language; ``None`` when no language was requested.
     correction: ModeloAmendmentCorrectionContextV1 | None = None
 
@@ -105,6 +109,8 @@ class ModeloWorkAmendmentContextProjection(BaseModel):
             correction.filed.filing_record_id != self.record.filing_record_id
             or tuple(option.kind for option in correction.kinds) != self.permitted_amendment_kinds
             or not {row.casilla_id for row in correction.rows} <= set(row_ids)
+            or (None if correction.evidence_missing is None else correction.evidence_missing.gap)
+            != self.amendment_evidence_gap
         ):
             raise ValueError("amendment context wording does not match its facts")
 
@@ -196,6 +202,7 @@ def _capture(
         context.authority_operation, unit.modelo, unit.filing_year, unit.period, saved_scope.revision_id
     )
     motive_applicable = _rectificativa_motive_applicable(revision, unit, context)
+    evidence_gap = amendment_evidence_gap(bundle.filing.load(), record, revision)
     permitted_kinds = _permitted_kinds(unit, context)
     calculation = ModeloCalculationSnapshot.from_revision(
         revision, work_unit=unit, operation=context.authority_operation
@@ -215,6 +222,7 @@ def _capture(
         casilla_rows=casilla_rows,
         permitted_amendment_kinds=permitted_kinds,
         m303_rectificativa_motive_applicable=motive_applicable,
+        amendment_evidence_gap=evidence_gap,
         correction=(
             None
             if language is None
@@ -227,6 +235,7 @@ def _capture(
                 permitted_kinds=permitted_kinds,
                 motive_applicable=motive_applicable,
                 language=language,
+                evidence_gap=evidence_gap,
             )
         ),
     )

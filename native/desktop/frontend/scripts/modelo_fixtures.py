@@ -3297,6 +3297,39 @@ def _confirm_correction_receipt(work: Any, filing_record_id: str) -> None:
         raise SystemExit("the correction receipt did not confirm the exact pending filing")
 
 
+def _write_waiting_correction(directory: Path, work: Any, recorded: BaseModel) -> None:
+    """Read what correcting the 130 recorded here offers before its AEAT receipt is imported: it waits on it.
+
+    The window serves these for its ``filed`` shape, by that name.
+    """
+    from cadrumo.application.modelo.work_filing_contracts import ModeloWorkFilePublicResultV2
+
+    if not isinstance(recorded, ModeloWorkFilePublicResultV2):
+        raise SystemExit("recording the 130 did not publish its filing record")
+    definition_id = "modelo.work.amendment_context"
+    for language in ("en", "es", "ca", "hu"):
+        context = _operate(
+            work,
+            definition_id,
+            _request(
+                definition_id,
+                {
+                    "profile_id": work.work_unit.bucket_id,
+                    "filing_record_id": recorded.record.filing_record_id,
+                    "output_language": language,
+                },
+            ),
+            subject_ref=_profile_subject(work),
+        )
+        if (
+            not isinstance(context, ModeloWorkAmendmentContextProjection)
+            or context.correction is None
+            or context.correction.evidence_missing is None
+        ):
+            raise SystemExit("a correction of the 130 recorded without its receipt does not say it waits on it")
+        _write(directory, f"amendment-context-130-filed-{language}.json", context)
+
+
 def _write_correction_chain(directory: Path, work: Any, original_id: str) -> None:
     """Produce a saved original and two successive corrections, with one awaiting confirmation."""
     from cadrumo.core.time.clock import frozen_clock, now
@@ -3855,8 +3888,10 @@ def _write_filed_part(directory: Path) -> None:
         scratch_tree() as tmp,
         _seeded(Path(tmp)) as filed,
     ):
-        _write(directory, "file-130.json", _record_filed(filed))
+        recorded = _record_filed(filed)
+        _write(directory, "file-130.json", recorded)
         _write_form(directory, filed, "modelo-130-1T-filed")
+        _write_waiting_correction(directory, filed, recorded)
         _write_receipt_import(directory, filed)
         # Nothing was ever read from the AEAT in this profile, so its list is incomplete.
         _write_list(directory, filed, "declarations-incomplete")

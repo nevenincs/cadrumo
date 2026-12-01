@@ -10891,6 +10891,12 @@ workspace:
         inputs: Inputs without a value
     correction:
       confirm: Prepare the correction
+      evidence_missing:
+        confirmed_declaration_missing: 'A correction cannot be prepared yet: it needs
+          the AEAT receipt of the declaration you filed. Add it first, then prepare
+          the correction.'
+        filing_instance_evidence_missing: This declaration was saved without the filing
+          data its correction needs, so no correction can be prepared from it.
       kind: Whether it is filed as a supplementary return or a rectification depends
         on the modelo and on which way the amount moves. Cadrumo works it out and
         tells you before you export.

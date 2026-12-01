@@ -1330,7 +1330,7 @@ export function modeloFixture(options: Options): ModeloPort {
                     ? `amendment-context-130-correction-1-pending-${language}`
                     : "amendment-context-130",
                 )
-              : unserved();
+              : written(`amendment-context-130-${shape}-${language}`);
           }
           case "modelo.work.amend":
             if (shape === "correction-unknown")

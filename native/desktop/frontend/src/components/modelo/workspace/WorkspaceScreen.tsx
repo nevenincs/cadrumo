@@ -363,8 +363,8 @@ function Ready({
       );
   };
 
-  // What a correction of the recorded filing offers, read when it is asked
-  // for.
+  // What a correction of the recorded filing offers, read once it is
+  // recorded, so the offer says beforehand what a correction waits on.
   const filingRecord = unit?.current_filing_record_id ?? null;
   const currentCorrection =
     correctionRead?.filingRecord === filingRecord &&
@@ -374,7 +374,7 @@ function Ready({
       : null;
   const correction = currentCorrection?.context ?? null;
   useEffect(() => {
-    if (!correcting || !filingRecord) return;
+    if (envelope.form.form.edit_closure === null || !filingRecord) return;
     let current = true;
     port
       .submit("modelo.work.amendment_context", {
@@ -400,7 +400,7 @@ function Ready({
     return () => {
       current = false;
     };
-  }, [correcting, filingRecord, port, language]);
+  }, [envelope.form.form.edit_closure, filingRecord, port, language]);
 
   /** Has the application read each corrected figure as typed, then sends
    * the correction with the figures it read. */
@@ -1068,6 +1068,7 @@ function Ready({
             onDiscard={discard}
             onCorrect={baseline && correction ? correct : null}
             onRelated={filingRecord ? () => setRelatedOpen(true) : undefined}
+            onAddReceipt={() => setView("file")}
           />
         ),
         dialogs: (

@@ -11072,6 +11072,12 @@ workspace:
         inputs: Érték nélküli adatok
     correction:
       confirm: A helyesbítés előkészítése
+      evidence_missing:
+        confirmed_declaration_missing: 'Javítás még nem készíthető: szükség van a
+          benyújtott bevallás AEAT-bizonylatára. Előbb add hozzá, utána készítsd el
+          a javítást.'
+        filing_instance_evidence_missing: Ez a bevallás a javításához szükséges benyújtási
+          adatok nélkül lett mentve, ezért nem készíthető belőle javítás.
       kind: Hogy kiegészítő vagy helyesbítő bevallásként nyújtod-e be, az a modelótól
         és az összeg változásának irányától függ. A Cadrumo ezt megállapítja, és exportálás
         előtt jelzi neked.

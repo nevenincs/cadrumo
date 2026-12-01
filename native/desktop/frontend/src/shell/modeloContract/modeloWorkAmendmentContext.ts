@@ -30,6 +30,12 @@ import type {
 } from "./modeloWork";
 
 /**
+ * The evidence a correction of a filed declaration lacks.
+ */
+export type AmendmentEvidenceGap =
+  "confirmed_declaration_missing" | "filing_instance_evidence_missing";
+
+/**
  * Registry-authoritative classification of how a casilla value is supplied.
  */
 export type InputKind =
@@ -40,6 +46,9 @@ export type InputKind =
  *
  * `motive_applies` says whether a rectificativa of this declaration states a
  * motive; `motives` are offered only then, and only for that kind.
+ * `evidence_missing` is set when the amendment would refuse any correction of
+ * it for want of official evidence; it is `None` when a correction can be
+ * prepared.
  */
 export type ModeloAmendmentCorrectionContextV1 = {
   language: OutputLanguage;
@@ -51,6 +60,7 @@ export type ModeloAmendmentCorrectionContextV1 = {
   motives: ModeloAmendmentMotiveOptionV1[];
   reason_prompt: string;
   rows: ModeloAmendmentCorrectionRowV1[];
+  evidence_missing: ModeloAmendmentEvidenceMissingV1 | null;
 };
 
 /**
@@ -72,6 +82,22 @@ export type ModeloAmendmentCorrectionRowV1 = {
   edit_address: ModeloEditCorrectionAddressV1;
   grammar: ModeloEditValueGrammarV1;
   legal_refs: string[];
+};
+
+/**
+ * Why no correction of the declaration can be prepared yet, and the step that
+ * lets one be.
+ *
+ * The amendment refuses a correction while `gap` holds, by the same test, so a
+ * frontend states `words` in place of the correction instead of opening a
+ * correction that would be refused. `receipt_door_words` names the step of
+ * adding the declaration's AEAT justificante when that is what the correction
+ * waits on, and is `None` otherwise.
+ */
+export type ModeloAmendmentEvidenceMissingV1 = {
+  gap: AmendmentEvidenceGap;
+  words: string;
+  receipt_door_words: string | null;
 };
 
 /**
@@ -138,6 +164,7 @@ export type ModeloWorkAmendmentContextProjection = {
   casilla_rows: ModeloCasillaRow[];
   permitted_amendment_kinds: FilingDeclarationKind[];
   m303_rectificativa_motive_applicable: boolean;
+  amendment_evidence_gap: AmendmentEvidenceGap | null;
   correction: ModeloAmendmentCorrectionContextV1 | null;
 };
 

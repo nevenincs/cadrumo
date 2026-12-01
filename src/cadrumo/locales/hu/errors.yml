@@ -1892,8 +1892,17 @@ errors:
       a módosítás által bevallott sorokat - kiegészítő bevallásnál csak a hozzáadottakat,
       helyettesítő bevallásnál a teljes javított halmazt -, vagy üres halmazt, ha
       nincs egy sem.
-    refused_modelo_amendment_evidence_missing: Bevallás nem módosítható importált
-      hivatalos igazolás nélkül. Először importáld az eredeti bevallás bizonylatát.
+    refused_modelo_amendment_evidence_missing: Bevallás nem javítható importált hivatalos
+      igazolás nélkül. Először importáld az eredeti bevallás AEAT-bizonylatát.
+    refused_modelo_amendment_evidence_missing_complementaria: Importált hivatalos
+      igazolás nélküli bevalláshoz nem készíthető kiegészítő bevallás. Először importáld
+      az eredeti bevallás AEAT-bizonylatát.
+    refused_modelo_amendment_evidence_missing_rectificativa: Importált hivatalos igazolás
+      nélküli bevalláshoz nem készíthető helyesbítő bevallás. Először importáld az
+      eredeti bevallás AEAT-bizonylatát.
+    refused_modelo_amendment_evidence_missing_sustitutiva: Importált hivatalos igazolás
+      nélküli bevalláshoz nem készíthető helyettesítő bevallás. Először importáld
+      az eredeti bevallás AEAT-bizonylatát.
     refused_modelo_amendment_kind_not_permitted: A kért módosítási típus jogilag nem
       elérhető a feloldott bevallási időszakhoz. Az elfogadott típusok listája a hiba
       kontextusában található.

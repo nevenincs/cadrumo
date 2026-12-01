@@ -11131,6 +11131,13 @@ workspace:
         inputs: Datos sin valor
     correction:
       confirm: Preparar la corrección
+      evidence_missing:
+        confirmed_declaration_missing: 'Todavía no se puede preparar una corrección:
+          hace falta el justificante de la AEAT de la declaración que presentaste.
+          Añádelo primero y después prepara la corrección.'
+        filing_instance_evidence_missing: Esta declaración se guardó sin los datos
+          de presentación del modelo que su corrección necesita, así que no se puede
+          preparar una corrección a partir de ella.
       kind: Que se presente como complementaria o como rectificativa depende del modelo
         y del sentido en que cambia el importe. Cadrumo lo determina y te lo indica
         antes de exportar.
