@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from cadrumo_client.contracts.installation_requests import (
     InstallationAct,
@@ -20,13 +21,15 @@ from cadrumo_client.contracts.installation_requests import (
     StorageInventoryReply,
 )
 
-from ....application.modelo.value_presentation import format_casilla_value
-from ....application.operator_output.connection_remedies import connection_unavailable_remedy
-from ....core.external_constants import OutputLanguage
-from ....core.i18n.render import output_language, tr
-from ..components.status import StatusTone
-from ..refusal.served import ServedRefusalV1, served_refusal
+from ...application.modelo.value_presentation import format_casilla_value
+from ...application.operations.error_detail import OperationErrorDetailV1
+from ...application.operator_output.connection_remedies import connection_unavailable_remedy
+from ...core.external_constants import OutputLanguage
+from ...core.i18n.render import output_language, tr
 from .door import ActCompleted, ActFailed, ActOutcome, ActRefused, ActSecretDeclined, ActUnreachable
+
+type ActTone = Literal["success", "warning", "error"]
+"""How a settled act reads: done, to look at, or failed."""
 
 #: Reply members that correlate the exchange and say nothing about the act.
 _COORDINATES = frozenset({"request_id", "runtime_boot_id", "connection_id", "kind"})
@@ -42,16 +45,16 @@ class ResultTable:
 
 @dataclass(frozen=True, slots=True)
 class ActPresentation:
-    """One settled act as the screen shows it."""
+    """One settled act as a frontend shows it."""
 
-    tone: StatusTone
+    tone: ActTone
     status: str
     lines: tuple[str, ...]
     table: ResultTable | None = None
     outcome_read_by: InstallationAct | None = None
     """The read that says how this act ended, when nobody was told."""
-    refusal: ServedRefusalV1 | None = None
-    """The refusal a refused act served: its sentence and its ways out."""
+    refusal_detail: OperationErrorDetailV1 | None = None
+    """The recorded detail of a refused act, which serves its sentence and its ways out."""
 
 
 def _scalar_text(value: object) -> str:
@@ -144,7 +147,7 @@ def _table(reply: InstallationCompleted) -> ResultTable | None:
 def _completed(outcome: ActCompleted, *, preview: bool) -> ActPresentation:
     reply = outcome.reply
     lines = list(reply_lines(reply))
-    tone: StatusTone = "success"
+    tone: ActTone = "success"
     status = tr("tui.installation.status.preview") if preview else tr("tui.installation.status.completed")
     if isinstance(reply, ReportVerifyDocumentReply):
         status = tr("tui.installation.verdict.outcome", outcome=reply.outcome)
@@ -158,7 +161,7 @@ def _refused(reply: InstallationRefused, *, preview: bool) -> ActPresentation:
         tone="warning" if preview else "error",
         status=tr("tui.installation.status.refused", code=code),
         lines=tuple(_mapping_lines(detail.context_mapping(), "")),
-        refusal=served_refusal(detail),
+        refusal_detail=detail,
     )
 
 
@@ -214,4 +217,4 @@ def present_outcome(
     return _unreachable(outcome, contract)
 
 
-__all__ = ["ActPresentation", "ResultTable", "present_outcome", "reply_lines"]
+__all__ = ["ActPresentation", "ActTone", "ResultTable", "present_outcome", "reply_lines"]

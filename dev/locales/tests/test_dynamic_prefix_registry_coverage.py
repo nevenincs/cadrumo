@@ -551,10 +551,10 @@ _SANCTIONED_LANGUAGE_OVERRIDE_SITES: frozenset[tuple[str, str]] = frozenset(
         ("application/auth/certificate_source_execution.py", "_invoke_read"),
         ("application/auth/diagnostic_report_operation.py", "_absence_words"),
         ("application/auth/apoderado_execution.py", "run"),
-        # The terminal interface's installation area returns the override as a context
-        # manager its callers enter only around synchronous rendering, never across a wait,
-        # so the first-profile page can word an area before any profile holds a language.
-        ("entrypoints/tui/installation/texts.py", "worded_in"),
+        # The installation acts' wording returns the override as a context manager its
+        # callers enter only around synchronous rendering, never across a wait, so the
+        # first-profile page can word an area before any profile holds a language.
+        ("entrypoints/installation/texts.py", "worded_in"),
         # The runtime entrypoint can outlive the command callback while it renders a
         # captured refusal; it restores the request language only inside that render.
         ("runtime/commands/main.py", "emit_error"),

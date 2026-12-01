@@ -12,9 +12,9 @@ from cadrumo_client.contracts.installation_requests import (
     InstallationFailed,
 )
 
-from .....core.i18n.render import tr
+from ....core.i18n.render import tr
 from ..door import ActFailed
-from ..rendering import ActPresentation, present_outcome
+from ..presentation import ActPresentation, present_outcome
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 

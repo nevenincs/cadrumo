@@ -30,16 +30,9 @@ from cadrumo_client.transport.installation_client import InstallationSecretHolde
 
 from ....core.async_cleanup import await_cancellation_complete
 from ....core.i18n.render import output_language, tr
-from ..components.account_chrome import AccountChromeScreen
-from ..components.dialogs import ConfirmScreen
-from ..components.language import repaint_tables
-from ..components.status import PinnedStatusBar
-from ..components.theme import BASE_CSS, tokenised
-from ..components.widgets import ContentDataTable, ContentScroll
-from ..refusal.panel import RefusalSlot
-from ..secret.credentials import CREDENTIAL_PANEL_CSS
-from .acts import ActField, ActFieldKind, ActInputError, OfferedAct, offered_act, supplied_member
-from .door import (
+from ....core.operations import OperationFrontendProjection
+from ...installation.acts import ActField, ActFieldKind, ActInputError, OfferedAct, offered_act, supplied_member
+from ...installation.door import (
     ActCompleted,
     ActFailed,
     ActOutcome,
@@ -48,12 +41,22 @@ from .door import (
     InstallationClientOpener,
     perform_act,
 )
+from ...installation.presentation import ActPresentation, present_outcome
+from ...installation.texts import act_label, act_summary, field_label, worded_in
+from ..components.account_chrome import AccountChromeScreen
+from ..components.dialogs import ConfirmScreen
+from ..components.language import repaint_tables
+from ..components.status import PinnedStatusBar
+from ..components.theme import BASE_CSS, tokenised
+from ..components.widgets import ContentDataTable, ContentScroll
+from ..refusal.panel import RefusalSlot
+from ..refusal.served import served_refusal
+from ..secret.credentials import CREDENTIAL_PANEL_CSS
 from .recovery_handover import RecoveryCodeHandover
-from .rendering import ActPresentation, present_outcome
-from .texts import act_label, act_summary, field_label, worded_in
 
 _ENCODING = "utf-8"
 _WORKER_GROUP = "tui-installation-act"
+_FRONTEND = OperationFrontendProjection.TUI
 
 
 def _field_id(name: str) -> str:
@@ -327,8 +330,10 @@ class InstallationActScreen(AccountChromeScreen):
             supplied = await self._with_supplied_members(values)
             if supplied is None:
                 return
-            request = offered.request(supplied)
-            confirmed = offered.request(supplied, confirmed=True) if offered.asks_confirmation else None
+            request = offered.request(supplied, frontend=_FRONTEND)
+            confirmed = (
+                offered.request(supplied, frontend=_FRONTEND, confirmed=True) if offered.asks_confirmation else None
+            )
         except ActInputError as error:
             self._show_invalid(error)
             return
@@ -356,7 +361,9 @@ class InstallationActScreen(AccountChromeScreen):
         if prerequisite is None or str(values.get(prerequisite.request_member) or "").strip():
             return values
         supplier = offered_act(prerequisite.act)
-        request = supplier.request({field.name: values.get(field.name) for field in supplier.fields})
+        request = supplier.request(
+            {field.name: values.get(field.name) for field in supplier.fields}, frontend=_FRONTEND
+        )
         outcome = await self._send(request, INSTALLATION_ACT_CONTRACTS[prerequisite.act], None)
         if not isinstance(outcome, ActCompleted):
             self._show(outcome)
@@ -431,7 +438,7 @@ class InstallationActScreen(AccountChromeScreen):
         else:
             status.show_error(presentation.status)
         self.query_one("#installation-act-result", Static).update("\n".join(presentation.lines))
-        self.query_one("#installation-act-refusal", RefusalSlot).show(presentation.refusal)
+        self.query_one("#installation-act-refusal", RefusalSlot).show(served_refusal(presentation.refusal_detail))
         self._outcome_read_by = presentation.outcome_read_by
         offer = self.query_one("#installation-act-outcome", Button)
         offer.display = presentation.outcome_read_by is not None
@@ -455,7 +462,7 @@ class InstallationActScreen(AccountChromeScreen):
 
 def _refusal_sentence(presentation: ActPresentation) -> tuple[str, ...]:
     """The served refusal sentence a confirmation repeats, when the previewed act was refused."""
-    refusal = presentation.refusal
+    refusal = served_refusal(presentation.refusal_detail)
     sentence = None if refusal is None else refusal.sentence
     return () if sentence is None else (sentence,)
 

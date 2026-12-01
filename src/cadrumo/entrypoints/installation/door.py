@@ -30,9 +30,9 @@ from cadrumo_client.transport.installation_client import (
     installation_passphrase_document,
 )
 
-from ....core.async_cleanup import await_cancellation_complete
-from ....core.diagnostic_log import diagnostic_error_fields, diagnostic_event
-from ....core.logging import get_logger
+from ...core.async_cleanup import await_cancellation_complete
+from ...core.diagnostic_log import diagnostic_error_fields, diagnostic_event
+from ...core.logging import get_logger
 
 type InstallationClientOpener = Callable[[], Awaitable[InstallationClient]]
 """Open one verified connection that names no profile session."""
@@ -139,7 +139,7 @@ async def perform_act(
                         hold_secret=None if hold_secret is None else holding,
                     )
                 ),
-                task_name="tui-installation-act",
+                task_name="installation-act",
             )
         except FrontendRefusedError as error:
             if declined:
@@ -160,11 +160,11 @@ async def perform_act(
 async def _close(client: InstallationClient) -> None:
     """Release the act's connection; a failed release cannot change how the act settled."""
     try:
-        await await_cancellation_complete(asyncio.to_thread(client.close), task_name="tui-installation-close")
+        await await_cancellation_complete(asyncio.to_thread(client.close), task_name="installation-close")
     except Exception as error:
         diagnostic_event(
             _LOGGER,
-            "tui_installation_connection_release_failed",
+            "installation_act_connection_release_failed",
             fields={**diagnostic_error_fields(error), "outcome": "release_failed"},
             level=WARNING,
             primary_error=error,
