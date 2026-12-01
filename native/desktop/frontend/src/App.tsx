@@ -279,7 +279,6 @@ export function App({ host }: { host: Host }) {
     reader,
     signedIn,
     locale,
-    held: signIn.dialogHeld,
     setSettingsOpen,
     say,
     t,

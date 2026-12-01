@@ -24,7 +24,6 @@ export function useWindowSetup({
   reader,
   signedIn,
   locale,
-  held,
   setSettingsOpen,
   say,
   t,
@@ -33,15 +32,14 @@ export function useWindowSetup({
   reader: string | null;
   signedIn: boolean;
   locale: string;
-  held: boolean;
   setSettingsOpen: Dispatch<SetStateAction<boolean>>;
   say: (text: string) => void;
   t: Translate;
 }) {
   // Component setup, this installation's whether or not anyone is signed
   // in; only the profile's Google account and its person's model list wait
-  // for a sign-in. Setup incomplete is never treated as optional, but it
-  // never holds the window either: the dialog opens once per launch and
+  // for a sign-in. Setup incomplete is a state the rail and Settings show; it
+  // never covers the window: the dialog opens when the person asks for it and
   // closes at any time.
   const setup = useSetup(host.setup, reader);
   const setupOffered = setup.offered;
@@ -103,15 +101,10 @@ export function useWindowSetup({
     return settled.length > 0 ? settled.join(" ") : null;
   }, [setupRuns]);
   // The one provisioning store every surface reads, and the one panel it
-  // opens: once per launch while setup is not complete, and on every
-  // recovery, on the element the recovery names.
-  // The launch's own opening waits while the sign-in dialog, or the profiles
-  // it leads to, owns the window; it opens as that closes.
-  const provisioning = useProvisioningStore(
-    setup,
-    reader,
-    () => setSettingsOpen(false),
-    held,
+  // opens: when the person asks for it, and on a recovery of something the
+  // person asked for, on the element the recovery names.
+  const provisioning = useProvisioningStore(setup, reader, () =>
+    setSettingsOpen(false),
   );
   const setupIncomplete = provisioning.incomplete;
   const openSetup = provisioning.open;
