@@ -3031,11 +3031,9 @@ desktop:
       file_stem: ledger
       filter:
         csv: CSV file
-        jsonl: JSON Lines file
         xlsx: Excel workbook
       format: Format
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: What to export
       heading_done: Exported
@@ -8692,7 +8690,6 @@ tui:
         failed: The export was refused or could not be written.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Excel workbook
         include_inactive: Include archived and set-aside entries
         partial: 'Partial: the file {path} may have been written, but the ledger did

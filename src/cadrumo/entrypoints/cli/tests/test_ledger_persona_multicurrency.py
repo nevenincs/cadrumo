@@ -30,12 +30,14 @@ regression fence for the landed FX-conversion surface.
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
 from click.testing import Result
 
+from ....core.i18n.render import output_language, tr
 from ....tests.inventory import FIXTURES_DIR
 from ...tests.ledger_corpus_support import load_active_catalogue, load_corpus_oracle_rules, match_corpus_rule
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
@@ -187,20 +189,23 @@ def test_list_json_surfaces_eur_equivalent_and_fx_rate() -> None:
     assert uk.get("fx_rate") is not None, uk
 
 
-def test_export_json_surfaces_eur_equivalent_and_fx_rate(tmp_path: Path) -> None:
-    """The JSONL export carries the EUR-equivalent and rate.
+def test_export_surfaces_the_eur_equivalent_beside_the_native_amount(tmp_path: Path) -> None:
+    """The export file carries the converted EUR figure beside the native GBP/USD amount.
 
-    The operator who exports for a gestor now hands over the converted EUR
-    figure and FX provenance alongside the native GBP/USD amount -- the
-    downstream reader does not have to re-source the rates independently.
+    Whoever reads the file does not have to source the rates again: every row
+    names its currency, and the EUR column holds the converted figure.
     """
-    out = tmp_path / "revolut-export.jsonl"
-    exported = _invoke(["app", "ledger", "export", "--output", str(out), "--export-format", "jsonl"])
+    out = tmp_path / "revolut-export.csv"
+    exported = _invoke(["app", "ledger", "export", "--output", str(out), "--export-format", "csv"])
     assert exported.exit_code == 0, exported.output
-    text = out.read_text(encoding="utf-8")
-    assert "GBP" in text, "export must carry the native currency"
-    assert "value_in_eur" in text, "export must surface the EUR-equivalent"
-    assert "fx_rate" in text, "export must surface the applied FX rate"
+    language = output_language()
+    with out.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter=";"))
+    currency = tr("desktop.ledger.export.tsv.currency", locale=language)
+    eur = tr("desktop.ledger.column.eur", locale=language)
+    foreign = [row for row in rows if row[currency] in {"GBP", "USD"}]
+    assert foreign, "export must carry the native currency"
+    assert all(row[eur] for row in foreign), "export must surface the EUR-equivalent"
 
 
 def test_import_computes_eur_equivalent_for_foreign_rows() -> None:

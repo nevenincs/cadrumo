@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import json
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
@@ -26,11 +25,9 @@ from .ledger_action_persistence_support import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-@pytest.mark.parametrize("export_format", [ExportSerializationFormat.CSV, ExportSerializationFormat.JSONL])
 def test_import_ledger_source_honors_explicit_direction_column_on_positive_amount_in_exports(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
-    export_format: ExportSerializationFormat,
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     statement = tmp_path / "explicit-direction.csv"
@@ -47,7 +44,7 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
         bucket_event_repository=event_repository,
     )
     exported = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=export_format),
+        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
     )
@@ -57,10 +54,7 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
     assert stored.raw.amount == Decimal("48.40")
     assert stored.direction is TransactionDirection.OUTGOING
     assert stored.source_jurisdiction == "FR"
-    if export_format == ExportSerializationFormat.CSV:
-        rows = tuple(csv.DictReader(StringIO(exported.payload.decode("utf-8"))))
-    else:
-        rows = tuple(json.loads(line) for line in exported.payload.decode("utf-8").splitlines() if line.strip())
+    rows = tuple(csv.DictReader(StringIO(exported.payload.decode("utf-8-sig")), delimiter=";"))
     assert len(rows) == 1
     (row,) = rows
     assert row["Importe"] == "48,40"

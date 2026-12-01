@@ -80,7 +80,7 @@ def _report(work_unit_id: str, output: Path, *extra: str) -> Result:
 def _table_rows(payload: str) -> tuple[list[str], ...]:
     """The casilla block's rows, the second blank-line separated block after the facts, header dropped."""
     blocks: list[list[list[str]]] = [[]]
-    for cells in csv.reader(io.StringIO(payload)):
+    for cells in csv.reader(io.StringIO(payload.removeprefix("\ufeff")), delimiter=";"):
         if cells:
             blocks[-1].append(cells)
         else:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from io import StringIO
@@ -80,7 +79,7 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
     )
 
-    parsed = tuple(csv.DictReader(StringIO(result.payload.decode("utf-8"))))
+    parsed = tuple(csv.DictReader(StringIO(result.payload.decode("utf-8-sig")), delimiter=";"))
     assert result.row_count == 2
     assert result.media_type == "text/csv"
     assert result.byte_size == len(result.payload)
@@ -100,10 +99,8 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
     assert len(events[-1].payload["transaction_ids_sha256"]) == 64
 
 
-@pytest.mark.parametrize("export_format", [ExportSerializationFormat.CSV, ExportSerializationFormat.JSONL])
 def test_export_ledger_transactions_serializes_iva_category_and_counterparty_country(
     secure_objects: SecureObjectRepository,
-    export_format: ExportSerializationFormat,
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     with ledger_ports_for_test(
@@ -132,22 +129,16 @@ def test_export_ledger_transactions_serializes_iva_category_and_counterparty_cou
         )
 
     exported = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=export_format),
+        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 6, 10, 0, tzinfo=UTC),
     )
-    text = exported.payload.decode("utf-8")
-    if export_format is ExportSerializationFormat.CSV:
-        reader = csv.DictReader(StringIO(text))
-        assert "Categoría de IVA" in (reader.fieldnames or ())
-        assert "País de la contraparte" in (reader.fieldnames or ())
-        rows = tuple(reader)
-    else:
-        rows = tuple(json.loads(line) for line in text.splitlines() if line.strip())
-        assert rows
-        assert "Categoría de IVA" in rows[0]
-        assert "País de la contraparte" in rows[0]
+    text = exported.payload.decode("utf-8-sig")
+    reader = csv.DictReader(StringIO(text), delimiter=";")
+    assert "Categoría de IVA" in (reader.fieldnames or ())
+    assert "País de la contraparte" in (reader.fieldnames or ())
+    rows = tuple(reader)
 
     assert len(rows) == 1
     assert created.ref.transaction_id not in text

@@ -33,7 +33,7 @@ _REASON = "Synthetic reason, with a comma:\nthe payer's copy states\tthis amount
 
 def _csv_blocks(payload: bytes) -> list[list[list[str]]]:
     blocks: list[list[list[str]]] = [[]]
-    for cells in csv.reader(io.StringIO(payload.decode("utf-8"))):
+    for cells in csv.reader(io.StringIO(payload.decode("utf-8-sig")), delimiter=";"):
         if cells:
             blocks[-1].append(cells)
         else:

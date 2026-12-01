@@ -27,7 +27,7 @@ export type BucketTransactionRef = {
 /**
  * Closed set of backend tabular export serialization formats.
  */
-export type ExportSerializationFormat = "csv" | "jsonl" | "xlsx";
+export type ExportSerializationFormat = "csv" | "xlsx";
 
 /**
  * The complete export report, excluding artifact bytes.

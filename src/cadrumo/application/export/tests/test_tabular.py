@@ -12,11 +12,12 @@ import pytest
 from openpyxl import load_workbook
 
 from ....core.errors.error_codes import build_error_envelope
-from ....core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, UTF_8_ENCODING, XLSX_MIME_TYPE
+from ....core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE
 from ....tests.locale_catalogue import CATALOGUE_LANGUAGES, catalogue_shard_path, shard_payload
 from ..errors import ExportFieldError, ExportFormatError
 from ..tabular import (
     ExportSerializationFormat,
+    serialize_csv_sections,
     serialize_tabular_rows,
 )
 
@@ -34,6 +35,10 @@ _FORMULA_LOOKING_VALUES = (
 )
 
 
+def _read_csv(payload: bytes) -> list[dict[str, str]]:
+    return list(csv.DictReader(StringIO(payload.decode("utf-8-sig")), delimiter=";"))
+
+
 @pytest.mark.parametrize("value", _FORMULA_LOOKING_VALUES)
 def test_csv_export_prefixes_formula_looking_values_with_a_literal_apostrophe(value: str) -> None:
     result = serialize_tabular_rows(
@@ -42,7 +47,7 @@ def test_csv_export_prefixes_formula_looking_values_with_a_literal_apostrophe(va
         export_format=ExportSerializationFormat.CSV,
     )
 
-    (parsed,) = tuple(csv.DictReader(StringIO(result.payload.decode(UTF_8_ENCODING))))
+    (parsed,) = tuple(_read_csv(result.payload))
     assert parsed["description"] == "'" + value
 
 
@@ -54,7 +59,7 @@ def test_csv_export_leaves_inert_values_and_plain_decimals_unchanged(value: str)
         export_format=ExportSerializationFormat.CSV,
     )
 
-    (parsed,) = tuple(csv.DictReader(StringIO(result.payload.decode(UTF_8_ENCODING))))
+    (parsed,) = tuple(_read_csv(result.payload))
     assert parsed["description"] == value
 
 
@@ -83,7 +88,7 @@ def test_serialize_tabular_rows_writes_stable_csv_payload() -> None:
         export_format=ExportSerializationFormat.CSV,
     )
 
-    parsed = tuple(csv.DictReader(StringIO(result.payload.decode(UTF_8_ENCODING))))
+    parsed = tuple(_read_csv(result.payload))
     assert parsed == (
         {"transaction_id": "b", "amount": "2.00"},
         {"transaction_id": "a", "amount": "1.00"},
@@ -94,16 +99,25 @@ def test_serialize_tabular_rows_writes_stable_csv_payload() -> None:
     assert len(result.sha256) == 64
 
 
-def test_serialize_tabular_rows_writes_stable_jsonl_payload() -> None:
+def test_a_csv_file_opens_as_columns_in_a_decimal_comma_spreadsheet() -> None:
     result = serialize_tabular_rows(
-        ({"transaction_id": "b", "amount": "2.00"},),
-        fieldnames=("transaction_id", "amount"),
-        export_format=ExportSerializationFormat.JSONL,
+        ({"Descripción": "Cafè; llet", "Importe": "1.234,50"},),
+        fieldnames=("Descripción", "Importe"),
+        export_format=ExportSerializationFormat.CSV,
     )
 
-    assert result.payload == b'{"amount":"2.00","transaction_id":"b"}\n'
-    assert result.media_type == JSONL_MIME_TYPE
-    assert result.filename_extension == "jsonl"
+    assert result.payload == '\ufeffDescripción;Importe\n"Cafè; llet";1.234,50\n'.encode()
+
+
+def test_csv_sections_share_one_file_mark_and_a_blank_line_between_them() -> None:
+    payload = serialize_csv_sections(
+        (
+            (("Dato", "Valor"), ({"Dato": "Modelo", "Valor": "303"},)),
+            (("Casilla", "Importe"), ({"Casilla": "27", "Importe": "=1+1"},)),
+        )
+    )
+
+    assert payload == "\ufeffDato;Valor\nModelo;303\n\nCasilla;Importe\n27;'=1+1\n".encode()
 
 
 def test_serialize_tabular_rows_writes_readable_xlsx_payload() -> None:
@@ -254,7 +268,7 @@ def test_normalize_row_raises_export_field_error_on_unknown_field() -> None:
         serialize_tabular_rows(
             ({"transaction_id": "a", "amount": "1.00", "bogus": "x"},),
             fieldnames=("transaction_id", "amount"),
-            export_format=ExportSerializationFormat.JSONL,
+            export_format=ExportSerializationFormat.XLSX,
         )
     assert exc_info.value.translated_message == "errors.refused.refused_export_field"
     assert exc_info.value.context == {"reason": "unknown_fields", "unknown_fields": ("bogus",)}

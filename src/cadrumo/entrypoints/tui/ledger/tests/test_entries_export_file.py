@@ -100,8 +100,8 @@ def test_the_tui_export_writes_a_readable_file_in_the_workbench_language(
         )
         asyncio.run(definition.executor_factory.create().execute(request, subject.context(definition.definition_id)))
 
-    text = output.read_text(encoding="utf-8")
-    rows = {row["Descripción"]: row for row in csv.DictReader(StringIO(text))}
+    text = output.read_text(encoding="utf-8-sig")
+    rows = {row["Descripción"]: row for row in csv.DictReader(StringIO(text), delimiter=";")}
     imported, typed_by_hand = rows[subject.transaction.raw.description], rows["cobro a mano"]
     assert (imported["Importe"], typed_by_hand["Importe"]) == ("10,00", "2.420,00")
     assert (imported["Sentido"], typed_by_hand["Sentido"]) == ("Salida", "Entrada")

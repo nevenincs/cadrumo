@@ -27,8 +27,8 @@ outbound adapter the caller supplies too, because writing one needs the optional
 See Also:
     :mod:`cadrumo.application.modelo.calculation_report`:
         Builds the typed report this module renders.
-    :func:`~cadrumo.application.export.tabular.serialize_tabular_rows`:
-        The one tabular serialiser the row table is produced by.
+    :func:`~cadrumo.application.export.tabular.serialize_csv_sections`:
+        The one CSV writer the row tables are produced by.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ from ...core.optional_extras import PDF_EXTRA, MissingOptionalExtraError, requir
 from ...core.product_identity import PRODUCT_IDENTITY
 from ...domain.modelos.errors import ModeloExportError
 from ..export.errors import ExportFormatError
-from ..export.tabular import ExportSerializationFormat, serialize_tabular_rows
+from ..export.tabular import serialize_csv_sections
 from .calculation_report import ModeloCalculationReport, report_catalogue_text
 from .calculation_report_certification import (
     CalculationReportCertification,
@@ -80,9 +80,6 @@ from .refusal_door_verdicts import caller_defect_verdict, operator_choice_verdic
 
 if TYPE_CHECKING:
     from .review_package_signing import ReviewPackageSigningKeypair
-
-_CSV_BLOCK_SEPARATOR: Final[bytes] = b"\n"
-"""The blank line between the CSV's blocks, in the tabular serialiser's own line ending."""
 
 _FORMAT_WIRE_NAMES: Final[Mapping[CalculationReportDocumentFormat, tuple[str, str]]] = {
     CalculationReportDocumentFormat.CSV: (CSV_MIME_TYPE, "csv"),
@@ -176,15 +173,18 @@ class CalculationReportDocument(BaseModel):
         return self
 
 
-def _csv_block(fieldnames: tuple[str, ...], rows: list[dict[str, str]]) -> bytes:
-    return serialize_tabular_rows(rows, fieldnames=fieldnames, export_format=ExportSerializationFormat.CSV).payload
+type _CsvBlock = tuple[tuple[str, ...], list[dict[str, str]]]
+
+
+def _csv_block(fieldnames: tuple[str, ...], rows: list[dict[str, str]]) -> _CsvBlock:
+    return fieldnames, rows
 
 
 def _text(translation_key: str, language: OutputLanguage) -> str:
     return report_catalogue_text(translation_key, language)
 
 
-def _facts_block(report: ModeloCalculationReport) -> bytes:
+def _facts_block(report: ModeloCalculationReport) -> _CsvBlock:
     language = report.header.report_language
     fieldnames = (_text(COLUMN_FACT_LOCALE_KEY, language), _text(COLUMN_FACT_VALUE_LOCALE_KEY, language))
     return _csv_block(
@@ -196,7 +196,7 @@ def _facts_block(report: ModeloCalculationReport) -> bytes:
     )
 
 
-def _casillas_block(report: ModeloCalculationReport) -> bytes:
+def _casillas_block(report: ModeloCalculationReport) -> _CsvBlock:
     language = report.header.report_language
     fieldnames = tuple(
         _text(key, language)
@@ -229,7 +229,7 @@ def _casillas_block(report: ModeloCalculationReport) -> bytes:
     )
 
 
-def _sources_block(report: ModeloCalculationReport) -> bytes:
+def _sources_block(report: ModeloCalculationReport) -> _CsvBlock:
     language = report.header.report_language
     fieldnames = (_text(COLUMN_DATE_LOCALE_KEY, language), _text(COLUMN_DETAIL_LOCALE_KEY, language))
     rows: list[dict[str, str]] = []
@@ -239,7 +239,7 @@ def _sources_block(report: ModeloCalculationReport) -> bytes:
     return _csv_block(fieldnames, rows)
 
 
-def _resolutions_block(report: ModeloCalculationReport) -> bytes:
+def _resolutions_block(report: ModeloCalculationReport) -> _CsvBlock:
     language = report.header.report_language
     fieldnames = tuple(
         _text(key, language)
@@ -270,7 +270,7 @@ def _serialize_csv(report: ModeloCalculationReport) -> bytes:
     blocks = [_facts_block(report), _casillas_block(report), _sources_block(report)]
     if report.credit_resolutions:
         blocks.append(_resolutions_block(report))
-    return _CSV_BLOCK_SEPARATOR.join(blocks)
+    return serialize_csv_sections(blocks)
 
 
 def serialize_calculation_report_csv(report: ModeloCalculationReport) -> bytes:

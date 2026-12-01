@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 from dataclasses import dataclass
 from datetime import date
@@ -203,8 +204,8 @@ def _ledger_lifecycle_remove() -> tuple[dict[str, object], int, dict[str, object
 
 
 def _ledger_lifecycle_export(tmp_path: Path) -> tuple[dict[str, object], Path]:
-    """Drive the ledger export to a JSONL file under ``tmp_path``."""
-    export_path = tmp_path / "ledger-export.jsonl"
+    """Drive the ledger export to a CSV file under ``tmp_path``."""
+    export_path = tmp_path / "ledger-export.csv"
     exported = invoke(
         [
             "--format",
@@ -215,7 +216,7 @@ def _ledger_lifecycle_export(tmp_path: Path) -> tuple[dict[str, object], Path]:
             "--output",
             str(export_path),
             "--export-format",
-            "jsonl",
+            "csv",
             "--include-inactive",
         ],
     )
@@ -258,7 +259,8 @@ def test_app_ledger_lifecycle_round_trip_exercises_mutating_surfaces(
     assert outcome.bucket_id not in json.dumps(outcome.export_payload, sort_keys=True)
     assert outcome.export_payload["bucket_id"] == CLI_BUCKET_ID_PLACEHOLDER
     assert outcome.export_payload["row_count"] == 3
-    assert outcome.export_path.read_text(encoding="utf-8").count("\n") == 3
+    with outcome.export_path.open(encoding="utf-8-sig", newline="") as handle:
+        assert len(list(csv.DictReader(handle, delimiter=";"))) == 3
 
     assert outcome.dry_reset_payload["dry_run"] is True
     assert outcome.refused_reset_exit_code != 0

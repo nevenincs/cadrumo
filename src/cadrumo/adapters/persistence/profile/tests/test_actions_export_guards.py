@@ -111,7 +111,7 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
         )
 
     result = export_ledger_transactions(
-        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.JSONL),
+        LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=repo_a,
         bucket_event_repository=event_repo_a,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),

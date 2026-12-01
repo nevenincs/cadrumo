@@ -457,8 +457,8 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
         "desktop.ledger.import.heading.": ("what", "preview", "result"),
         "desktop.ledger.import.kind_": ("received", "issued"),
         "desktop.ledger.import.account_": ("detected", "unregistered", "no_accounts"),
-        "desktop.ledger.export.filter.": ("csv", "jsonl", "xlsx"),
-        "desktop.ledger.export.format_": ("csv", "jsonl", "xlsx"),
+        "desktop.ledger.export.filter.": ("csv", "xlsx"),
+        "desktop.ledger.export.format_": ("csv", "xlsx"),
         "desktop.ledger.export.tsv.": (
             "kind",
             "series",

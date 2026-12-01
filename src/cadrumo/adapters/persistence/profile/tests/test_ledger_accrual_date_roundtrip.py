@@ -130,6 +130,9 @@ def test_an_undated_row_keeps_no_accrual_date_and_the_export_carries_the_stated_
             bucket_event_repository=ports.bucket_event_repository,
         )
 
-    rows = {row["Descripción"]: row for row in csv.DictReader(StringIO(output.read_text(encoding="utf-8")))}
+    rows = {
+        row["Descripción"]: row
+        for row in csv.DictReader(StringIO(output.read_text(encoding="utf-8-sig")), delimiter=";")
+    }
     assert rows[stated.raw.description]["Fecha de devengo (Renta)"] == date_words(_ACCRUED, OutputLanguage.ES)
     assert rows[silent.raw.description]["Fecha de devengo (Renta)"] == ""

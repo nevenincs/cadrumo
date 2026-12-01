@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 from collections.abc import Callable
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -28,10 +30,9 @@ __all__ = ["recorded_fx_isolated_backend"]
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 
-@pytest.mark.parametrize("fmt", ["csv", "jsonl"])
+@pytest.mark.parametrize("fmt", ["csv", "xlsx"])
 def test_export_each_format(tmp_path: Path, fmt: str, invoke_cli: Callable[..., Result]) -> None:
-    # The ledger export surface emits canonical CSV and JSONL (one JSON object
-    # per row); there is no xlsx export verb on this surface.
+    # The ledger export writes a spreadsheet a person reads: CSV or an XLSX workbook.
     import_ledger_corpus(invoke_cli=invoke_cli)
     out = tmp_path / f"ledger-export.{fmt}"
     result = invoke_corpus_cli(
@@ -123,43 +124,23 @@ def test_the_retired_bank_named_pdf_token_is_refused(invoke_cli: Callable[..., R
     assert len(list_ledger_rows_via_cli()) == 0
 
 
-def test_jsonl_export_roundtrips_back_through_import(tmp_path: Path, invoke_cli: Callable[..., Result]) -> None:
-    """Exporting JSONL and re-importing preserves the active row set."""
-    import_bbva_corpus_account(invoke_cli=invoke_cli)
-    before = len(list_ledger_rows_via_cli())
-    out = tmp_path / "ledger.jsonl"
-    exported = invoke_corpus_cli(
-        ["app", "ledger", "export", "--output", str(out), "--export-format", "jsonl"], invoke_cli=invoke_cli
-    )
-    assert exported.exit_code == 0, exported.output
-    assert out.exists() and out.read_text(encoding="utf-8").strip()
-    # The canonical JSONL export carries the rich ledger schema, not a bank
-    # layout; importing it through a bank provider must refuse explicitly rather
-    # than being treated as a permissive no-op.
-    reimported = invoke_corpus_cli(
-        ["--format", "json", "app", "ledger", "import", "--file", str(out), "--provider", "csv"], invoke_cli=invoke_cli
-    )
-    assert reimported.exit_code != 0, reimported.output
-    assert json.loads(reimported.output)["error"]["code"] == "ERROR_TRANSACTION_VALIDATION", reimported.output
-    assert len(list_ledger_rows_via_cli()) == before
-
-
-def test_jsonl_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invoke_cli: Callable[..., Result]) -> None:
+def test_csv_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invoke_cli: Callable[..., Result]) -> None:
     """The exported file says every movement in words, and the local report keeps their identity."""
     import_bbva_corpus_account(invoke_cli=invoke_cli)
     readback = {str(row["transaction_id"]): row for row in list_ledger_rows_via_cli()}
     assert len(readback) > 40
 
-    out = tmp_path / "ledger.jsonl"
+    out = tmp_path / "ledger.csv"
     result = invoke_corpus_cli(
-        ["--format", "json", "app", "ledger", "export", "--output", str(out), "--export-format", "jsonl"],
+        ["--format", "json", "app", "ledger", "export", "--output", str(out), "--export-format", "csv"],
         invoke_cli=invoke_cli,
     )
     assert result.exit_code == 0, result.output
     document = json.loads(result.output)
     metadata = document.get("result", document)
     payload = out.read_bytes()
-    exported_rows = [json.loads(line) for line in payload.decode("utf-8").splitlines()]
+    text = payload.decode("utf-8-sig")
+    exported_rows = list(csv.DictReader(StringIO(text), delimiter=";"))
     reported = metadata["rows"]
     language = output_language()
 
@@ -168,9 +149,8 @@ def test_jsonl_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invo
 
     assert metadata["row_count"] == len(exported_rows) == len(reported) == len(readback)
     assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
-    assert set(exported_rows[0]) == set(metadata["fieldnames"])
+    assert list(exported_rows[0]) == metadata["fieldnames"]
     assert {row["transaction_id"] for row in reported} == set(readback)
-    text = payload.decode("utf-8")
     for report, exported in zip(reported, exported_rows, strict=True):
         source = readback[report["transaction_id"]]
         assert report["transaction_id"] not in text

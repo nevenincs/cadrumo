@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from ....core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, XLSX_MIME_TYPE
+from ....core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE
 from ....core.hashing import sha256_hex
 from ..errors import ExportFieldError
 from ..tabular import ExportSerializationFormat, TabularExportResult, serialize_tabular_rows, verify_export_metadata
@@ -36,7 +36,6 @@ _ROWS = (
 _FIELDNAMES = ("transaction_id", "amount")
 _ALL_FORMATS = (
     ExportSerializationFormat.CSV,
-    ExportSerializationFormat.JSONL,
     ExportSerializationFormat.XLSX,
 )
 
@@ -126,8 +125,7 @@ def test_a_false_row_count_is_refused(export_format: ExportSerializationFormat) 
 @pytest.mark.parametrize(
     ("export_format", "foreign_media_type"),
     [
-        (ExportSerializationFormat.CSV, JSONL_MIME_TYPE),
-        (ExportSerializationFormat.JSONL, XLSX_MIME_TYPE),
+        (ExportSerializationFormat.CSV, XLSX_MIME_TYPE),
         (ExportSerializationFormat.XLSX, CSV_MIME_TYPE),
     ],
 )
@@ -146,7 +144,7 @@ def test_media_type_from_another_format_is_refused(
 @pytest.mark.parametrize("export_format", _ALL_FORMATS)
 def test_a_foreign_filename_extension_is_refused(export_format: ExportSerializationFormat) -> None:
     result = _serialized(export_format)
-    foreign = "csv" if result.filename_extension != "csv" else "jsonl"
+    foreign = "csv" if result.filename_extension != "csv" else "xlsx"
 
     with pytest.raises(ValidationError) as exc_info:
         _rebuilt(result, filename_extension=foreign)
@@ -196,7 +194,6 @@ def test_a_csv_field_containing_a_newline_counts_as_one_row() -> None:
     ("export_format", "payload", "media_type", "filename_extension"),
     (
         (ExportSerializationFormat.CSV, b"\xff", CSV_MIME_TYPE, "csv"),
-        (ExportSerializationFormat.JSONL, b"\xff", JSONL_MIME_TYPE, "jsonl"),
         (ExportSerializationFormat.XLSX, b"not-a-zip", XLSX_MIME_TYPE, "xlsx"),
     ),
 )
@@ -220,29 +217,3 @@ def test_malformed_serialized_payloads_raise_typed_export_field_errors(
         )
 
     assert exc_info.value.context == {"reason": "payload_decode_invalid", "export_format": export_format.value}
-
-
-@pytest.mark.parametrize(
-    ("payload", "expected_reason"),
-    (
-        (b"not-json\n", "payload_decode_invalid"),
-        (b"[]\n", "jsonl_record_invalid"),
-        (b'"scalar"\n', "jsonl_record_invalid"),
-    ),
-)
-def test_jsonl_verification_refuses_invalid_or_non_object_lines(payload: bytes, expected_reason: str) -> None:
-    """JSON Lines exports must contain parseable object records, never arbitrary text."""
-
-    with pytest.raises(ExportFieldError) as exc_info:
-        verify_export_metadata(
-            payload=payload,
-            export_format=ExportSerializationFormat.JSONL,
-            byte_size=len(payload),
-            sha256=sha256_hex(payload),
-            media_type=JSONL_MIME_TYPE,
-            filename_extension="jsonl",
-            row_count=1,
-        )
-
-    assert exc_info.value.context is not None
-    assert exc_info.value.context["reason"] == expected_reason

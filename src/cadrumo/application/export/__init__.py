@@ -6,7 +6,7 @@ export. Pure value logic with no I/O.
 
 The package returns payload bytes plus integrity metadata to its caller;
 the caller owns any destination path, bucket event, or secure-storage
-state. That keeps generic CSV/JSONL/XLSX rendering distinct from modelo
+state. That keeps generic CSV/XLSX rendering distinct from modelo
 BOE exports and calculation workbook exports.
 
 Major declarations:

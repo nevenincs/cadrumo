@@ -85,7 +85,7 @@ def _row(report: ModeloCalculationReport, casilla_id: str) -> ModeloCalculationR
 def _csv_blocks(payload: bytes) -> list[list[list[str]]]:
     """Split the published CSV into its blank-line separated blocks of cells."""
     blocks: list[list[list[str]]] = [[]]
-    for cells in csv.reader(io.StringIO(payload.decode("utf-8"))):
+    for cells in csv.reader(io.StringIO(payload.decode("utf-8-sig")), delimiter=";"):
         if cells:
             blocks[-1].append(cells)
         else:

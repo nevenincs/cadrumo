@@ -118,7 +118,7 @@ def _export(
 
 
 def _csv_rows(result: LedgerExportResult) -> list[dict[str, str]]:
-    return list(csv.DictReader(StringIO(result.payload.decode("utf-8"))))
+    return list(csv.DictReader(StringIO(result.payload.decode("utf-8-sig")), delimiter=";"))
 
 
 def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
@@ -132,6 +132,7 @@ def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
         "Contraparte",
         "NIF",
         "País de la contraparte",
+        "Jurisdicción de origen",
         "Sentido",
         "Importe",
         "Moneda",
@@ -188,7 +189,7 @@ def test_the_export_says_when_a_movement_names_no_counterparty(secure_objects: S
 def test_the_export_carries_no_internal_identifier(secure_objects: SecureObjectRepository) -> None:
     result, purchase, sale = _export(secure_objects)
 
-    text = result.payload.decode("utf-8")
+    text = result.payload.decode("utf-8-sig")
     for internal in (BUCKET_ID, purchase, sale, purchase_invoice().invoice_id, "aeat app ledger"):
         assert internal not in text
     assert "ACTIVE" not in text

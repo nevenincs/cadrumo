@@ -15,7 +15,6 @@ or mutate canonical storage.
 from __future__ import annotations
 
 import csv
-import json
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -29,7 +28,7 @@ from zipfile import BadZipFile
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
 
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
-from ...core.external_constants import CSV_MIME_TYPE, JSONL_MIME_TYPE, UTF_8_ENCODING, XLSX_MIME_TYPE
+from ...core.external_constants import CSV_MIME_TYPE, XLSX_MIME_TYPE
 from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
 from ..storage.calc_sheets.number_formats import DATE_FORMAT, XLSX_NUMBER_LOCALE, numeric_format
@@ -50,7 +49,6 @@ class ExportSerializationFormat(StrEnum):
     """Closed set of backend tabular export serialization formats."""
 
     CSV = "csv"
-    JSONL = "jsonl"
     XLSX = "xlsx"
 
 
@@ -62,12 +60,17 @@ class ExportSerializationFormat(StrEnum):
 _FORMAT_WIRE_NAMES: Mapping[ExportSerializationFormat, tuple[str, str]] = MappingProxyType(
     {
         ExportSerializationFormat.CSV: (CSV_MIME_TYPE, "csv"),
-        ExportSerializationFormat.JSONL: (JSONL_MIME_TYPE, "jsonl"),
         ExportSerializationFormat.XLSX: (XLSX_MIME_TYPE, "xlsx"),
     },
 )
 
 _DEFAULT_SHEET_TITLE = "ledger"
+
+#: Every CSV file opens as columns in a spreadsheet set to a Spanish or other
+#: decimal-comma locale: the byte-order mark names the encoding, and the
+#: semicolon cannot be read as a decimal mark.
+_CSV_ENCODING = "utf-8-sig"
+_CSV_DELIMITER = ";"
 
 _REFUSED_EXPORT_FIELD_MESSAGE = "errors.refused.refused_export_field"
 _REFUSED_EXPORT_FORMAT_MESSAGE = "errors.refused.refused_export_format"
@@ -82,7 +85,6 @@ _MEDIA_TYPE_MISMATCH_REASON = "media_type_mismatch"
 _EXTENSION_MISMATCH_REASON = "filename_extension_mismatch"
 _ROW_COUNT_MISMATCH_REASON = "row_count_mismatch"
 _PAYLOAD_DECODE_INVALID_REASON = "payload_decode_invalid"
-_JSONL_RECORD_INVALID_REASON = "jsonl_record_invalid"
 
 
 class TabularExportResult(BaseModel):
@@ -161,7 +163,7 @@ def serialize_tabular_rows(
     export_format: ExportSerializationFormat,
     sheet_title: str = _DEFAULT_SHEET_TITLE,
 ) -> TabularExportResult:
-    """Serialize string-keyed rows as deterministic CSV, JSON Lines, or XLSX.
+    """Serialize string-keyed rows as deterministic CSV or XLSX.
 
     Field order follows ``fieldnames`` and row order follows ``rows``.
     Text formats coerce values to strings; a workbook keeps a
@@ -177,8 +179,6 @@ def serialize_tabular_rows(
     normalized_rows = tuple(_normalize_row(row, fieldnames=normalized_fields) for row in rows)
     if export_format is ExportSerializationFormat.CSV:
         payload = _serialize_csv(_text_rows(normalized_rows), fieldnames=normalized_fields)
-    elif export_format is ExportSerializationFormat.JSONL:
-        payload = _serialize_jsonl(_text_rows(normalized_rows), fieldnames=normalized_fields)
     elif export_format is ExportSerializationFormat.XLSX:
         payload = _serialize_xlsx(normalized_rows, fieldnames=normalized_fields, sheet_title=sheet_title)
     else:
@@ -284,15 +284,12 @@ def _payload_row_count(payload: bytes, *, export_format: ExportSerializationForm
 
     The inverse of the three serializers, and the reason ``row_count`` can be
     checked rather than trusted. Each branch mirrors exactly what its writer
-    emits: CSV and XLSX carry one header row above the data, JSONL carries one
-    object per line and no header. CSV is read back through :mod:`csv` rather
+    emits: CSV and XLSX carry one header row above the data. CSV is read back through :mod:`csv` rather
     than by counting newlines so a quoted field containing a line break counts
     as the one row it is.
     """
     if export_format is ExportSerializationFormat.CSV:
         return _csv_payload_row_count(payload)
-    if export_format is ExportSerializationFormat.JSONL:
-        return _jsonl_payload_row_count(payload)
     if export_format is ExportSerializationFormat.XLSX:
         return _xlsx_payload_row_count(payload)
     raise ExportFormatError(
@@ -304,31 +301,10 @@ def _payload_row_count(payload: bytes, *, export_format: ExportSerializationForm
 def _csv_payload_row_count(payload: bytes) -> int:
     """Count parsed CSV records after the serializer's one header record."""
     try:
-        rows = tuple(csv.reader(StringIO(payload.decode(UTF_8_ENCODING))))
+        rows = tuple(csv.reader(StringIO(payload.decode(_CSV_ENCODING)), delimiter=_CSV_DELIMITER))
     except (UnicodeDecodeError, csv.Error) as exc:
         raise _payload_decode_error(ExportSerializationFormat.CSV) from exc
     return max(len(rows) - 1, 0)
-
-
-def _jsonl_payload_row_count(payload: bytes) -> int:
-    """Count nonblank JSON Lines object records, retaining their source line on refusal."""
-    try:
-        lines = payload.decode(UTF_8_ENCODING).splitlines()
-    except UnicodeDecodeError as exc:
-        raise _payload_decode_error(ExportSerializationFormat.JSONL) from exc
-
-    row_count = 0
-    for line_number, line in enumerate(lines, start=1):
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise _payload_decode_error(ExportSerializationFormat.JSONL) from exc
-        if not isinstance(row, dict):
-            raise _export_field_error(_JSONL_RECORD_INVALID_REASON, line_number=line_number)
-        row_count += 1
-    return row_count
 
 
 def _xlsx_payload_row_count(payload: bytes) -> int:
@@ -349,23 +325,36 @@ def _xlsx_payload_row_count(payload: bytes) -> int:
         raise _payload_decode_error(ExportSerializationFormat.XLSX) from exc
 
 
+def serialize_csv_sections(sections: Sequence[tuple[Sequence[str], Sequence[Mapping[str, TabularCell]]]]) -> bytes:
+    """Write several header-led tables into one CSV file, a blank line between them.
+
+    Each section is its field names and its rows, normalized and checked as
+    :func:`serialize_tabular_rows` does. The file carries one byte-order mark and
+    the shared delimiter, like every other CSV export.
+    """
+    texts: list[str] = []
+    for fieldnames, rows in sections:
+        normalized_fields = _normalize_fieldnames(fieldnames)
+        normalized_rows = tuple(_normalize_row(row, fieldnames=normalized_fields) for row in rows)
+        texts.append(_csv_text(_text_rows(normalized_rows), fieldnames=normalized_fields))
+    return "\n".join(texts).encode(_CSV_ENCODING)
+
+
 def _serialize_csv(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> bytes:
-    """Serialize rows as CSV with every value passed through the shared formula-text rule.
+    return _csv_text(rows, fieldnames=fieldnames).encode(_CSV_ENCODING)
+
+
+def _csv_text(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> str:
+    """Render rows as CSV text with every value passed through the shared formula-text rule.
 
     CSV carries no cell types, so quoting alone leaves a formula-looking value
     live in the client that opens the file.
     """
     buffer = StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=fieldnames, lineterminator="\n")
+    writer = csv.DictWriter(buffer, fieldnames=fieldnames, delimiter=_CSV_DELIMITER, lineterminator="\n")
     writer.writeheader()
     writer.writerows({field: neutralise_csv_text(value) for field, value in row.items()} for row in rows)
-    return buffer.getvalue().encode(UTF_8_ENCODING)
-
-
-def _serialize_jsonl(rows: tuple[dict[str, str], ...], *, fieldnames: tuple[str, ...]) -> bytes:
-    del fieldnames
-    text = "".join(json.dumps(row, ensure_ascii=True, sort_keys=True, separators=(",", ":")) + "\n" for row in rows)
-    return text.encode(UTF_8_ENCODING)
+    return buffer.getvalue()
 
 
 def _xlsx_string_cell(worksheet: Worksheet, *, row: int, column: int, value: str) -> Cell:

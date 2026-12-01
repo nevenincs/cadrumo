@@ -3097,11 +3097,9 @@ desktop:
       file_stem: llibre
       filter:
         csv: Fitxer CSV
-        jsonl: Fitxer JSON Lines
         xlsx: Llibre d'Excel
       format: Format
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: Què exportar
       heading_done: Exportat
@@ -8872,7 +8870,6 @@ tui:
         failed: L'exportació s'ha rebutjat o no s'ha pogut escriure.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Llibre d'Excel
         include_inactive: Inclou els apunts arxivats i apartats
         partial: 'Parcial: pot ser que s''hagi escrit el fitxer {path}, però el llibre

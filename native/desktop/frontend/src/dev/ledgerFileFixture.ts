@@ -20,7 +20,7 @@ export const PURPOSE_KINDS: Record<FilePurpose, readonly string[]> = {
     "heic",
     "heif",
   ],
-  export: ["csv", "jsonl", "xlsx"],
+  export: ["csv", "xlsx"],
 };
 /** What each dialog of the made-up computer offers. */
 export const PICKABLE: Record<Exclude<FilePurpose, "export">, string[]> = {

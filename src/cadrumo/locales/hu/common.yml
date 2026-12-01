@@ -3078,11 +3078,9 @@ desktop:
       file_stem: napló
       filter:
         csv: CSV-fájl
-        jsonl: JSON Lines-fájl
         xlsx: Excel-munkafüzet
       format: Formátum
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: Mit exportálsz
       heading_done: Exportálva
@@ -8844,7 +8842,6 @@ tui:
         failed: Az exportálást elutasították, vagy nem sikerült kiírni.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Excel-munkafüzet
         include_inactive: Archivált és félretett tételekkel együtt
         partial: 'Részleges: a(z) {path} fájl lehet, hogy elkészült, de a napló nem

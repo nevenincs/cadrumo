@@ -43,7 +43,6 @@ from .workspace_presentation import LedgerConfirmationFlowScreen, door_refusal_t
 
 _FORMAT_LOCALE_KEYS: Final[dict[ExportSerializationFormat, str]] = {
     ExportSerializationFormat.CSV: "tui.ledger.entry_tools.export.format.csv",
-    ExportSerializationFormat.JSONL: "tui.ledger.entry_tools.export.format.jsonl",
     ExportSerializationFormat.XLSX: "tui.ledger.entry_tools.export.format.xlsx",
 }
 

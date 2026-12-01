@@ -244,7 +244,7 @@ def _publish_csv(
 def _csv_blocks(payload: str) -> list[list[list[str]]]:
     """Split the published CSV into its blank-line separated blocks of cells."""
     blocks: list[list[list[str]]] = [[]]
-    for cells in csv.reader(io.StringIO(payload)):
+    for cells in csv.reader(io.StringIO(payload.removeprefix("\ufeff")), delimiter=";"):
         if cells:
             blocks[-1].append(cells)
         else:

@@ -3100,11 +3100,9 @@ desktop:
       file_stem: libro
       filter:
         csv: Archivo CSV
-        jsonl: Archivo JSON Lines
         xlsx: Libro de Excel
       format: Formato
       format_csv: CSV
-      format_jsonl: JSONL
       format_xlsx: XLSX
       heading: Qué exportar
       heading_done: Exportado
@@ -8888,7 +8886,6 @@ tui:
         failed: La exportación se ha rechazado o no se ha podido escribir.
         format:
           csv: CSV
-          jsonl: JSON Lines
           xlsx: Libro de Excel
         include_inactive: Incluir apuntes archivados y apartados
         partial: 'Parcial: puede que se haya escrito el fichero {path}, pero el libro
