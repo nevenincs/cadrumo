@@ -163,15 +163,15 @@ modelo:
           dr303-45:
             label: Total a deduir - quota
           dr303-47:
-            label: Règim simplificat, 1T-2T-3T - suma d'ingressos a compte del conjunt
-              d'activitats
+            label: 'Règim simplificat - 1T-2T-3T: suma d''ingressos a compte del conjunt
+              d''activitats'
           dr303-48:
-            label: Règim simplificat, 4T - suma de quotes derivades del conjunt d'activitats
+            label: 'Règim simplificat - 4T: suma de quotes derivades del conjunt d''activitats'
           dr303-49:
-            label: Règim simplificat, 4T - suma d'ingressos a compte realitzats en
-              l'exercici
+            label: 'Règim simplificat - 4T: suma d''ingressos a compte realitzats
+              en l''exercici'
           dr303-50:
-            label: Règim simplificat, 4T - resultat ([48] - [49])
+            label: 'Règim simplificat - 4T: resultat ([48] - [49])'
           dr303-51:
             label: Règim simplificat - quotes meritades per adquisicions intracomunitàries
               de béns
