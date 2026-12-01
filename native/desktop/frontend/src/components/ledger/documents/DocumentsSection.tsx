@@ -466,6 +466,7 @@ export function DocumentsSection({
                   records.reread();
                   invoices.reread();
                 }}
+                onLeft={rereadAll}
                 onConfirmed={(reference) => {
                   hold(reference, null);
                   setDone((before) => new Set([...before, reference]));

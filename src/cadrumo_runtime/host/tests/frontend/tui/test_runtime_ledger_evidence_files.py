@@ -41,6 +41,7 @@ from cadrumo.application.ledger.evidence_followup_contracts import (
     AttachmentStoreFactory,
     ConsentWithdrawalSurveyProjection,
     EvidenceConsentEntriesFactory,
+    EvidenceRecordsFactory,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
@@ -160,6 +161,7 @@ def _registry() -> OperationRegistry:
         consent_entries_factory=cast(EvidenceConsentEntriesFactory, cast(object, lambda **_kwargs: ())),
         off_host_read_askable=cast(OffHostReadAskable, cast(object, lambda **_kwargs: False)),
         ledger_transactions_factory=cast(LedgerTransactionsFactory, cast(object, lambda _bucket: None)),
+        evidence_records_factory=cast(EvidenceRecordsFactory, cast(object, lambda _bucket: ())),
     )
     attach = build_ledger_attach_definition(actions)
     detach = build_ledger_detach_definition(actions)

@@ -219,14 +219,18 @@ export type InvoiceDocumentAttachProjection = {
 };
 
 /**
- * One invoice and the document the person chose for it, named only so the
- * worker can read it.
+ * One invoice and its document: a file the person chose, or evidence the
+ * profile already keeps.
+ *
+ * Exactly one of `source_path` (resolved against the host-filled
+ * `source_directory`) and `evidence_id` names the document.
  */
 export type InvoiceDocumentAttachRequest = {
   profile_id: string;
   invoice_id: string;
-  source_path: FileToken;
-  source_directory: string;
+  source_path?: FileToken | null;
+  source_directory?: string | null;
+  evidence_id?: string | null;
 };
 
 /**

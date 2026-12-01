@@ -31,6 +31,7 @@ from ..operations.next_step import OperationNextStepV1
 from .attachment_review import AttachmentReviewItem
 from .confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, ConsentWithdrawalSurvey
+from .evidence import PurchaseInvoiceEvidence
 from .evidence_draft import UnreadConfirmField
 from .evidence_followup_types import EvidenceFollowupReference, EvidenceFollowupText
 from .evidence_review_advisories import (
@@ -115,6 +116,14 @@ class LedgerTransactionsFactory(Protocol):
         ...
 
 
+class EvidenceRecordsFactory(Protocol):
+    """Read the purchase-invoice evidence records of one active profile."""
+
+    def __call__(self, bucket_id: str, /) -> tuple[PurchaseInvoiceEvidence, ...]:
+        """Return every evidence record kept for ``bucket_id``."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class LedgerEvidenceFollowupOperationPorts:
     """Explicit capabilities needed by the evidence follow-up reads."""
@@ -126,6 +135,7 @@ class LedgerEvidenceFollowupOperationPorts:
     consent_entries_factory: EvidenceConsentEntriesFactory
     off_host_read_askable: OffHostReadAskable
     ledger_transactions_factory: LedgerTransactionsFactory
+    evidence_records_factory: EvidenceRecordsFactory
 
 
 class LedgerEvidenceAttachmentQueueRequest(BaseModel):
@@ -620,6 +630,7 @@ __all__ = [
     "ConsentedDispatchProjection",
     "EvidenceConfirmPreconditionProjection",
     "EvidenceConsentEntriesFactory",
+    "EvidenceRecordsFactory",
     "EvidenceReviewDirectionProjection",
     "EvidenceReviewNifIvaPrefixCountryProjection",
     "EvidenceReviewQueueRowProjection",

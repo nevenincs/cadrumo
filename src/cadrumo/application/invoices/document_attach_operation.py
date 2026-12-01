@@ -6,6 +6,10 @@ stores its bytes in the profile's encrypted attachment custody and records the
 invoice on that attachment's manifest, which is how a confirmed PDF or
 structured e-invoice already belongs to its invoice. No frontend computes the
 digest, and no path stands in for the document.
+
+A document already kept as purchase-invoice evidence is named by its evidence
+id instead of a file: its bytes are in custody already, so the worker records
+the invoice on that same attachment rather than reading a file again.
 """
 
 from __future__ import annotations
@@ -27,7 +31,13 @@ from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.attachments.errors import AttachmentNotFoundError
 from ...domain.attachments.service import link_attachment_invoice
-from ..ledger.evidence import MediaKind, admit_evidence_file, ingest_evidence_file, require_readable_evidence_file
+from ..ledger.evidence import (
+    MediaKind,
+    PurchaseInvoiceEvidenceService,
+    admit_evidence_file,
+    ingest_evidence_file,
+    require_readable_evidence_file,
+)
 from ..ledger.evidence_port_identity import require_exact_evidence_ports
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -72,14 +82,27 @@ class InvoiceDocumentAttachPortsFactory(Protocol):
 
 
 class InvoiceDocumentAttachRequest(BaseModel):
-    """One invoice and the document the person chose for it, named only so the worker can read it."""
+    """One invoice and its document: a file the person chose, or evidence the profile already keeps.
+
+    Exactly one of ``source_path`` (resolved against the host-filled
+    ``source_directory``) and ``evidence_id`` names the document.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
     invoice_id: str = Field(min_length=1, max_length=64)
-    source_path: _EvidencePath
-    source_directory: _EvidencePath = Field(json_schema_extra=host_filled_schema())
+    source_path: _EvidencePath | None = None
+    source_directory: _EvidencePath | None = Field(default=None, json_schema_extra=host_filled_schema())
+    evidence_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _names_one_document(self) -> InvoiceDocumentAttachRequest:
+        if (self.source_path is None) != (self.source_directory is None):
+            raise ValueError("a document file is named by a path and the directory it is resolved against")
+        if (self.source_path is None) == (self.evidence_id is None):
+            raise ValueError("a document is named by a file or by kept evidence, not both or neither")
+        return self
 
 
 class InvoiceDocumentAttachProjection(BaseModel):
@@ -134,25 +157,33 @@ class InvoiceDocumentAttachExecutor:
         await context.events.phase(INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID)
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=_PERSON_FRONTEND_ACTOR)
 
-        def preflight() -> tuple[InvoiceDocumentAttachPorts, str, tuple[Path, MediaKind]]:
+        def preflight() -> tuple[InvoiceDocumentAttachPorts, str, tuple[Path, MediaKind] | ContentDigest]:
             ports = self._ports_factory(bucket_id=bucket_id)
             require_exact_evidence_ports(ports.evidence, bucket_id=bucket_id)
-            # Every refusal (unknown invoice, unkept file, unreadable bytes) lands before custody is touched,
-            # so a refused attach changed nothing.
+            # Every refusal (unknown invoice or evidence, unkept file, unreadable bytes) lands before
+            # custody is touched, so a refused attach changed nothing.
             invoice = resolve_catalogue_invoice(ports.invoice_reader.load(), payload.invoice_id)
+            if payload.evidence_id is not None:
+                return ports, invoice.invoice_id, _kept_evidence_attachment(ports, bucket_id, payload.evidence_id)
+            if payload.source_path is None or payload.source_directory is None:
+                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             admitted = admit_evidence_file(payload.source_path, Path(payload.source_directory))
             require_readable_evidence_file(ports=ports.evidence, admitted=admitted)
             return ports, invoice.invoice_id, admitted
 
         def store_and_link(
-            ports: InvoiceDocumentAttachPorts, invoice_id: str, admitted: tuple[Path, MediaKind]
+            ports: InvoiceDocumentAttachPorts, invoice_id: str, document: tuple[Path, MediaKind] | ContentDigest
         ) -> tuple[ContentDigest, bool]:
-            digest = ingest_evidence_file(
-                ports=ports.evidence,
-                bucket_id=bucket_id,
-                admitted=admitted,
-                now=now(),
-                actor=actor,
+            digest = (
+                document
+                if isinstance(document, str)
+                else ingest_evidence_file(
+                    ports=ports.evidence,
+                    bucket_id=bucket_id,
+                    admitted=document,
+                    now=now(),
+                    actor=actor,
+                )
             )
             try:
                 already = invoice_id in ports.attachment_store.load_manifest(digest).linked_invoice_ids
@@ -181,6 +212,13 @@ class InvoiceDocumentAttachExecutor:
                 )
 
         return await await_cancellation_complete(capture(), task_name="ledger-invoice-attach-document")
+
+
+def _kept_evidence_attachment(ports: InvoiceDocumentAttachPorts, bucket_id: str, evidence_id: str) -> ContentDigest:
+    """The attachment that keeps an evidence record's bytes, refused when the record or its bytes are gone."""
+    record = PurchaseInvoiceEvidenceService(ports=ports.evidence).view(bucket_id=bucket_id, evidence_id=evidence_id)
+    ports.attachment_store.load_manifest(record.attachment_id)
+    return record.attachment_id
 
 
 def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:

@@ -135,6 +135,7 @@ export function DraftReview({
   stage,
   onStage,
   onWritten,
+  onLeft,
   onConfirmed,
   onLinkStaged,
   viewerShare,
@@ -159,6 +160,9 @@ export function DraftReview({
   onStage(event: StageEvent): void;
   /** Something may have been written: the section reads its lists again. */
   onWritten(): void;
+  /** The document left the queue without a confirmation (attached to its
+   * invoice): the section reads the queue again. */
+  onLeft(): void;
   /** The reading was confirmed: it leaves the queue. */
   onConfirmed(reference: string): void;
   /** The confirmed invoice's link was staged: the flow moves on to the
@@ -997,6 +1001,8 @@ export function DraftReview({
           )}
         </div>
         <DuplicateNotice
+          port={port}
+          onAttached={onLeft}
           duplicateCheck={duplicateCheck}
           asked={duplicateAsked !== null}
           duplicate={duplicate}

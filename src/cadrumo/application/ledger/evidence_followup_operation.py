@@ -252,6 +252,27 @@ def _confirmed_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id
     return frozenset(record.evidence_reference for record in document.records)
 
 
+def _invoice_held_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
+    """The evidence and attachment ids whose document a catalogue invoice already keeps as its own.
+
+    A document attached to an invoice is that invoice's source: its reading no
+    longer waits for a review that would make a second invoice of it.
+    """
+    if require_active_bucket_id() != bucket_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    kept = frozenset(
+        manifest.attachment_id
+        for manifest in ports.attachment_store_factory(bucket_id).iter_manifests()
+        if manifest.linked_invoice_ids
+    )
+    if not kept:
+        return kept
+    records = ports.evidence_records_factory(bucket_id)
+    if any(record.bucket_id != bucket_id for record in records):
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    return kept | frozenset(record.evidence_id for record in records if record.attachment_id in kept)
+
+
 def _ledger_held_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
     """The evidence and attachment ids a ledger movement of this profile holds.
 
@@ -633,7 +654,11 @@ class LedgerEvidenceReviewListExecutor:
             if len(document.drafts) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             _require_bounded_draft_metadata(document)
-            settled = _confirmed_references(self._ports, bucket_id) | _ledger_held_references(self._ports, bucket_id)
+            settled = (
+                _confirmed_references(self._ports, bucket_id)
+                | _ledger_held_references(self._ports, bucket_id)
+                | _invoice_held_references(self._ports, bucket_id)
+            )
             with validating_governed_facts(context.authority_operation):
                 rows = tuple(
                     row

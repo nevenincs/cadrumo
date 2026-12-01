@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
 
 from ....adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -25,6 +26,8 @@ from ....application.invoices.document_attach_operation import (
     InvoiceDocumentAttachPorts,
     InvoiceDocumentAttachRequest,
 )
+from ....application.ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
+from ....application.ledger.evidence_errors import PurchaseInvoiceEvidenceNotFoundError
 from ....application.operations.models import OperationRequest
 from ....application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
@@ -75,6 +78,7 @@ def _attach(
     *,
     invoice_id: str,
     operation: PinnedAuthorityOperation,
+    evidence_id: str | None = None,
 ) -> tuple[RecordingEvents, RecordingOperands]:
     (tmp_path / "factura.pdf").write_bytes(_PDF)
     events = RecordingEvents()
@@ -90,8 +94,9 @@ def _attach(
         payload=InvoiceDocumentAttachRequest(
             profile_id=UUID(_BUCKET),
             invoice_id=invoice_id,
-            source_path="factura.pdf",
-            source_directory=str(tmp_path),
+            source_path=None if evidence_id is not None else "factura.pdf",
+            source_directory=None if evidence_id is not None else str(tmp_path),
+            evidence_id=evidence_id,
         ),
     )
     context = executor_context(
@@ -150,3 +155,52 @@ def test_an_unknown_invoice_is_refused_before_any_document_is_kept(
         _attach(objects, tmp_path, invoice_id="f" * 64, operation=operation)
 
     assert tuple(AttachmentStore(objects=objects).iter_manifests()) == ()
+
+
+def _kept_evidence(tmp_path: Path) -> PurchaseInvoiceEvidence:
+    """Keep the document as purchase-invoice evidence, as reading it for review does."""
+    (tmp_path / "kept.pdf").write_bytes(_PDF)
+    service = PurchaseInvoiceEvidenceService(ports=build_ledger_evidence_ports(bucket_id=_BUCKET))
+    return service.add(bucket_id=_BUCKET, source_path=tmp_path / "kept.pdf").record
+
+
+def test_a_document_kept_as_evidence_is_attached_to_its_invoice_without_reading_a_file_again(
+    objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    invoice_id = _seed_invoice(objects, operation=operation)
+    kept = _kept_evidence(tmp_path)
+    (tmp_path / "kept.pdf").unlink()
+
+    _, operands = _attach(objects, tmp_path, invoice_id=invoice_id, operation=operation, evidence_id=kept.evidence_id)
+
+    result = _result(operands).result
+    assert (result.attachment_id, result.already_linked) == (kept.attachment_id, False)
+    manifests = tuple(AttachmentStore(objects=objects).iter_manifests())
+    assert [(manifest.attachment_id, manifest.linked_invoice_ids) for manifest in manifests] == [
+        (kept.attachment_id, (invoice_id,))
+    ]
+
+
+def test_an_unknown_evidence_record_is_refused_and_links_nothing(
+    objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    invoice_id = _seed_invoice(objects, operation=operation)
+    kept = _kept_evidence(tmp_path)
+
+    with pytest.raises(PurchaseInvoiceEvidenceNotFoundError):
+        _attach(objects, tmp_path, invoice_id=invoice_id, operation=operation, evidence_id="0" * 16)
+
+    assert AttachmentStore(objects=objects).load_manifest(kept.attachment_id).linked_invoice_ids == ()
+
+
+def test_a_request_names_its_document_by_a_file_or_by_kept_evidence_and_not_both() -> None:
+    with pytest.raises(ValidationError):
+        InvoiceDocumentAttachRequest(
+            profile_id=UUID(_BUCKET),
+            invoice_id="f" * 64,
+            source_path="factura.pdf",
+            source_directory="folder",
+            evidence_id="0" * 16,
+        )
+    with pytest.raises(ValidationError):
+        InvoiceDocumentAttachRequest(profile_id=UUID(_BUCKET), invoice_id="f" * 64)

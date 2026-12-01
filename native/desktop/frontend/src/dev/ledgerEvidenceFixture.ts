@@ -60,7 +60,7 @@ import {
 import { InvoiceRequestInvalid, InvoiceStopped } from "./ledgerInvoiceFixture";
 import { probedDocument } from "./ledgerFileFixture";
 import { unreadBySide, unreadFields } from "./ledgerEvidenceUnread";
-import { heldReferences } from "./ledgerEvidenceHeld";
+import { attachDocument, heldReferences } from "./ledgerEvidenceHeld";
 import { fixtureDay, fixtureInstant } from "@/dev/fixtureDates";
 
 declare global {
@@ -646,6 +646,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
   const unreadFor = (reading: Reading, kind: InvoiceKind | null) =>
     unreadFields(current(reading), reading.fallback, kind);
   const digestOf = (reading: Reading) => hex64(stable(current(reading)));
+  const kept = new Set<string>();
 
   // Every new document has a reading to review.
   const pending = () => {
@@ -833,7 +834,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
     };
   }
   function reviewList(request: JsonObject): JsonObject {
-    const held = heldReferences(ledger.movements);
+    const held = new Set([...heldReferences(ledger.movements), ...kept]);
     const rows = pending()
       .filter(
         ([reference, reading]) =>
@@ -1490,6 +1491,8 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       "ledger.link": link,
       "ledger.attach": (request: JsonObject) => attach(request, false),
       "ledger.detach": (request: JsonObject) => attach(request, true),
+      "ledger.invoice.attach_document": (request: JsonObject) =>
+        attachDocument(ledger, kept, profileId, request),
     } satisfies Record<string, (request: JsonObject) => JsonObject>,
   };
 }
