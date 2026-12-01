@@ -43,7 +43,6 @@ import type {
   ModeloFormExportHold,
   ModeloFormFileView,
   ModeloFormFiling,
-  ModeloFormJourney,
   ModeloFormNextStep,
   ModeloFormReceipt,
   ModeloFormResultDirection,
@@ -54,6 +53,7 @@ import type {
   SourceSurface,
 } from "./modeloWork";
 import type {
+  PublicModeloWorkFormLoadV1,
   PublicRefundEligibility,
   PublicScalarValueV1,
   PublicSpanishTaxIdFormat,
@@ -606,6 +606,13 @@ export type ModeloFormRecordAttention = {
 export type ModeloFormResolutionAnswer = "accept" | "revoke";
 
 /**
+ * Checking the current calculation again, offered beside the next step.
+ */
+export type ModeloFormReverification = {
+  words: string;
+};
+
+/**
  * One group of where the form's values come from: its boxes, its sources, and
  * its words.
  *
@@ -768,6 +775,7 @@ export type ModeloWorkbenchFormProjectionV1 = {
   rules_incomplete: boolean;
   next_step: ModeloFormNextStep | null;
   recalculation: ModeloFormRecalculation | null;
+  reverification: ModeloFormReverification | null;
   header: ModeloFormHeader;
   issue_lines: ModeloFormIssueLine[];
   verdict: ModeloFormVerdict;
@@ -1292,14 +1300,4 @@ export type PublicModeloWorkForm = {
   modelo_name: string | null;
   modelo_number: string | null;
   period_words: string | null;
-};
-
-/**
- * Typed local-human workbench view of ModeloWorkFormLoadV1.
- */
-export type PublicModeloWorkFormLoadV1 = {
-  form: PublicModeloWorkForm;
-  verified: boolean;
-  filed: boolean;
-  journey: ModeloFormJourney;
 };

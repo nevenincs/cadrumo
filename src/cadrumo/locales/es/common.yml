@@ -11699,6 +11699,7 @@ workspace:
       resolve: Resuelve lo que impide presentar
       see_missing: Mira qué falta
       verify: Comprueba la declaración
+      verify_again: Vuelve a comprobar
     not_writable:
       absent_from_admission: Esta casilla no se puede editar aquí.
       capability_unavailable: Editar esta casilla aún no está disponible en esta versión.
@@ -11826,6 +11827,8 @@ workspace:
       calculate: Calcula la declaración con tus registros y las reglas actuales.
       recalculate: Vuelve a calcularla con tus registros y las reglas actuales, por
         ejemplo después de corregir un movimiento o de una actualización.
+      verify: 'Vuelve a comprobar el cálculo actual: una comprobación anterior no
+        ve lo que cambió después.'
     receipt:
       missing: Todavía no se ha verificado ningún justificante de la AEAT para esta
         presentación.

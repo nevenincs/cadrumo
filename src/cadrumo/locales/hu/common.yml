@@ -11646,6 +11646,7 @@ workspace:
       resolve: Oldd meg, ami akadályozza a benyújtást
       see_missing: Nézd meg, mi hiányzik
       verify: Ellenőrizd a bevallást
+      verify_again: Ellenőrizd újra
     not_writable:
       absent_from_admission: Ez a rovat itt nem szerkeszthető.
       capability_unavailable: Ennek a rovatnak a szerkesztése ebben a verzióban még
@@ -11778,6 +11779,8 @@ workspace:
         alapján.
       recalculate: Számold újra a mostani nyilvántartásod és a hatályos szabályok
         alapján, például egy tétel javítása vagy egy frissítés után.
+      verify: 'Ellenőrizd újra a mostani számítást: egy korábbi ellenőrzés nem látja,
+        ami azóta változott.'
     receipt:
       missing: Ehhez a benyújtáshoz még nincs ellenőrzött AEAT-igazolás.
       verified: 'Az AEAT igazolása ellenőrizve: {date}.'

@@ -120,7 +120,7 @@ from .work_form_models import (
 )
 from .work_form_next_step import ModeloFormNextStep
 from .work_form_prior_value_models import ModeloFormPriorValueRefusal, ModeloFormPriorValueWithdrawal
-from .work_form_recalculation import ModeloFormRecalculation
+from .work_form_recalculation import ModeloFormRecalculation, ModeloFormReverification
 from .work_form_service import ModeloWorkFormLoadV1
 from .work_form_typing_effect import ModeloFormTypingEffect
 from .work_review import ModeloWorkProgress
@@ -581,6 +581,8 @@ class ModeloWorkbenchFormProjectionV1(BaseModel):
     next_step: ModeloFormNextStep | None
     #: Working the declaration out again, offered beside the next step; ``None`` where its state admits none.
     recalculation: ModeloFormRecalculation | None = None
+    #: Checking the current calculation again, offered beside the next step; ``None`` where none is offered.
+    reverification: ModeloFormReverification | None = None
     #: What the header states: the attention counts, the result, the deadline, the latest file and any hold.
     header: ModeloFormHeader
     #: What the check view lists: every finding and calculation note in words, most urgent first.
@@ -829,6 +831,7 @@ def _require_projection_roundtrip(
         or restored.typing_effects != projection.typing_effects
         or restored.next_step != projection.next_step
         or restored.recalculation != projection.recalculation
+        or restored.reverification != projection.reverification
         or restored.admission_refusal_words != projection.admission_refusal_words
         or restored.rules_incomplete is not projection.rules_incomplete
         or restored.header != projection.header
@@ -882,6 +885,7 @@ def project_modelo_workbench_form(
         rules_incomplete=read.rules_incomplete,
         next_step=read.next_step,
         recalculation=read.recalculation,
+        reverification=read.reverification,
         header=read.header,
         issue_lines=read.issue_lines,
         verdict=read.verdict,

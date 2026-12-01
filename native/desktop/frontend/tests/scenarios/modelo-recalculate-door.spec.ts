@@ -10,14 +10,14 @@ import { openDeclaration } from "../support/scenarioModelo";
 
 declare global {
   interface Window {
-    __recalculateDoor?: { calculations: number };
+    __recalculateDoor?: { calculations: number; checks: number };
   }
 }
 
 const OFFER_WORDS = "Fixture: work it out again with your current records.";
 
 /** Serves every read of the form with `patch` over the envelope and
- * `counts` over the form's counts, and counts the calculations asked. */
+ * `counts` over the form's counts, and counts the calculations and checks asked. */
 async function served(
   target: Page,
   patch: Record<string, unknown>,
@@ -25,7 +25,7 @@ async function served(
 ) {
   await target.addInitScript(
     ({ patch, counts }) => {
-      window.__recalculateDoor = { calculations: 0 };
+      window.__recalculateDoor = { calculations: 0, checks: 0 };
       const wrap = (port: NonNullable<Window["__fixtureModelo"]>) => {
         const form = port.form;
         port.form = async (...args) => {
@@ -44,6 +44,8 @@ async function served(
         port.submit = async (...args) => {
           if (args[0] === "modelo.work.calculate")
             window.__recalculateDoor!.calculations += 1;
+          if (args[0] === "modelo.work.verify")
+            window.__recalculateDoor!.checks += 1;
           return submit(...args);
         };
       };
@@ -60,6 +62,8 @@ async function served(
     { patch, counts },
   );
 }
+
+const CHECK_WORDS = "Fixture: check the current calculation again.";
 
 const door = (target: Page) =>
   target
@@ -96,4 +100,44 @@ test("the header offers no extra calculation when none is served", async ({
     target.locator(".declarations-workspace").locator("header").first(),
   ).toBeVisible();
   await expect(door(target)).toHaveCount(0);
+});
+
+const checkDoor = (target: Page) =>
+  target
+    .locator(".declarations-workspace")
+    .locator("header")
+    .first()
+    .locator("[data-header-reverify]");
+
+test("the header offers checking the declaration again as served, and runs the check", async ({
+  page: target,
+}) => {
+  await served(target, {
+    recalculation: { action: "recalculate", words: OFFER_WORDS },
+    reverification: { words: CHECK_WORDS },
+  });
+  await openDeclaration(target, "130", { shape: "edit" });
+  // Both doors stand side by side.
+  await expect(door(target)).toBeVisible();
+  const offered = checkDoor(target);
+  await expect(offered).toBeVisible();
+  await expect(offered).toHaveAttribute("title", CHECK_WORDS);
+  await expect(offered).toHaveText(
+    label("workspace.modelo.next_button.verify_again"),
+  );
+  await offered.click();
+  await expect
+    .poll(() => target.evaluate(() => window.__recalculateDoor!.checks))
+    .toBe(1);
+});
+
+test("the header offers no check again when none is served", async ({
+  page: target,
+}) => {
+  await served(target, { recalculation: null, reverification: null });
+  await openDeclaration(target, "130", { shape: "edit" });
+  await expect(
+    target.locator(".declarations-workspace").locator("header").first(),
+  ).toBeVisible();
+  await expect(checkDoor(target)).toHaveCount(0);
 });

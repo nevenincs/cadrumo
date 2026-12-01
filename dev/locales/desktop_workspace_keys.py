@@ -122,7 +122,7 @@ def _composed_families(
         "workspace.modelo.level.": values(ModeloFormAttention),
         "workspace.modelo.next_button.": values(
             [action for action in ModeloFormNextAction if action is not ModeloFormNextAction.RECORDED]
-            + ["add_receipt", "see_missing"]
+            + ["add_receipt", "see_missing", "verify_again"]
         ),
         "workspace.modelo.origin_source.": tuple(
             sorted(

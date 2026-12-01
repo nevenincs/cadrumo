@@ -11683,6 +11683,7 @@ workspace:
       resolve: Resol el que impedeix presentar
       see_missing: Mira què falta
       verify: Comprova la declaració
+      verify_again: Torna a comprovar
     not_writable:
       absent_from_admission: Aquesta casella no es pot editar aquí.
       capability_unavailable: Editar aquesta casella encara no està disponible en
@@ -11813,6 +11814,8 @@ workspace:
       calculate: Calcula la declaració amb els teus registres i les regles actuals.
       recalculate: Torna-la a calcular amb els teus registres i les regles actuals,
         per exemple després de corregir un moviment o d'una actualització.
+      verify: 'Torna a comprovar el càlcul actual: una comprovació anterior no veu
+        el que ha canviat després.'
     receipt:
       missing: Encara no s'ha verificat cap justificant de l'AEAT per a aquesta presentació.
       verified: Justificant de l'AEAT verificat el {date}.

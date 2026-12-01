@@ -361,24 +361,46 @@ export function ModeloWorkspace({
       <Icon name={props.icon ?? "forward"} size="xs" />
     </Button>
   );
-  // Working the declaration out again, offered by the read model beside a
-  // next step that is not itself calculating; changes held unapplied are
-  // worked out by applying them, so it waits for them.
-  const offer = stagedCount > 0 ? null : envelope.recalculation;
-  const recalculation = offer && (
+  // Working the declaration out again and checking it again, offered by the
+  // read model beside a next step that is not itself that; changes held
+  // unapplied are worked out by applying them, so both wait for them.
+  const recalculate = stagedCount > 0 ? null : envelope.recalculation;
+  const reverify = stagedCount > 0 ? null : envelope.reverification;
+  const offerButton = (
+    mark: Record<string, string>,
+    label: string,
+    words: string,
+    onClick: () => void,
+  ) => (
     <Button
       variant="link"
       size="xs"
-      data-header-recalculate={offer.action}
-      title={offer.words}
+      {...mark}
+      title={words}
       disabled={busy || writeHeld}
-      onClick={() => onRun(offer.action)}
-      className="row-start-2 h-4 max-w-full min-w-0 shrink px-0 text-sm"
+      onClick={onClick}
+      className="h-4 max-w-full min-w-0 shrink px-0 text-sm"
     >
-      <span className="truncate">
-        {t(`workspace.modelo.next_button.${offer.action}`)}
-      </span>
+      <span className="truncate">{label}</span>
     </Button>
+  );
+  const recalculation = (recalculate || reverify) && (
+    <span className="row-start-2 flex max-w-full min-w-0 items-center gap-x-3">
+      {recalculate &&
+        offerButton(
+          { "data-header-recalculate": recalculate.action },
+          t(`workspace.modelo.next_button.${recalculate.action}`),
+          recalculate.words,
+          () => onRun(recalculate.action),
+        )}
+      {reverify &&
+        offerButton(
+          { "data-header-reverify": "verify" },
+          t("workspace.modelo.next_button.verify_again"),
+          reverify.words,
+          () => onRun("verify"),
+        )}
+    </span>
   );
   const step =
     action === "recorded" ? (

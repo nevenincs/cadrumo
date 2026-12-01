@@ -77,7 +77,12 @@ from .work_form_header import (
 )
 from .work_form_issue_lines import ModeloFormIssueLine, ModeloFormVerdict, form_issue_lines
 from .work_form_next_step import ModeloFormNextStep, form_next_step, registry_grade_refusal
-from .work_form_recalculation import ModeloFormRecalculation, recalculation_offer
+from .work_form_recalculation import (
+    ModeloFormRecalculation,
+    ModeloFormReverification,
+    recalculation_offer,
+    reverification_offer,
+)
 from .work_form_service import (
     ModeloWorkFormLoadV1,
     ModeloWorkFormSummaryLoad,
@@ -280,6 +285,12 @@ class ModeloWorkbenchFormReadV1:
             next_step=self.next_step,
             ledger_held=self.ledger_hold is not None,
         )
+
+    @property
+    def reverification(self) -> ModeloFormReverification | None:
+        """Checking the current calculation again, offered beside the next step; ``None`` where none is offered."""
+        load = self.load
+        return reverification_offer(load.form, load.form.language, filed=load.filed, next_step=self.next_step)
 
     @property
     def header(self) -> ModeloFormHeader:
