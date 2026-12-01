@@ -478,9 +478,9 @@ function Chooser({
                   <span className="text-base font-medium">
                     {target.period_words}
                   </span>
-                  {target.deadline_text && (
+                  {(target.deadline_text ?? target.deadline_missing_words) && (
                     <span className="text-sm text-muted-foreground">
-                      {target.deadline_text}
+                      {target.deadline_text ?? target.deadline_missing_words}
                     </span>
                   )}
                   <span className="text-xs text-muted-foreground">

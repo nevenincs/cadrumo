@@ -156,7 +156,9 @@ def test_a_modelo_whose_schedule_no_profile_fact_splits_is_offered_unchanged(
         assert all(not target.profile_requirements for target in _targets(listed, "130"))
 
 
-def test_each_modelo_suggests_its_own_first_return_due(authority_operation: PinnedAuthorityOperation) -> None:
+def test_each_modelo_suggests_its_own_first_return_due_in_its_newest_year(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     listed = _list(authority_operation, censo__large_company=False, iva__redeme_enrolled=False)
     offered = {(target.modelo, target.filing_year, target.period_code) for target in listed.creation_targets}
     due: dict[str, list[tuple[date, int, str]]] = defaultdict(list)
@@ -179,5 +181,8 @@ def test_each_modelo_suggests_its_own_first_return_due(authority_operation: Pinn
     assert set(suggested) == decided
     assert all(len(addresses) == 1 for addresses in suggested.values())
     for modelo, rows in due.items():
-        earliest = min(deadline for deadline, _year, _code in rows)
-        assert suggested[modelo][0] in {(year, code) for deadline, year, code in rows if deadline == earliest}
+        newest = max(year for _deadline, year, _code in rows)
+        earliest = min(deadline for deadline, year, _code in rows if year == newest)
+        assert suggested[modelo][0] in {
+            (year, code) for deadline, year, code in rows if year == newest and deadline == earliest
+        }

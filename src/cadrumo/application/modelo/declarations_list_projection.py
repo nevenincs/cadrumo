@@ -22,7 +22,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.user_profile.labels import profile_field_label_key
 from ..operations.next_step import OperationOpenProfileFieldStepV1
-from ..overview.calendar_models import OverviewAeatSubmissionState, OverviewLocalFilingState
+from ..overview.calendar_models import OverviewAeatSubmissionState, OverviewCalendarRange, OverviewLocalFilingState
 from ..overview.coverage import CoverageAdviceReason
 from .declaration_targets import DeclarationTarget
 from .declarations_calendar import DeclarationsCalendarEntryRefV1
@@ -277,6 +277,9 @@ class ModeloDeclarationCreationTargetV1(BaseModel):
     #: The effective last day to file, when the calendar lists this address.
     deadline: date | None = None
     deadline_text: str | None = None
+    #: Why no deadline is shown, when ``deadline`` is ``None``: the profile's calendar could not be read, or it
+    #: lists no deadline for this period between the dates it covers.
+    deadline_missing_words: str | None = None
     #: Whether the list shows the filer this modelo, so the dialog offers it before being asked to show every one.
     expected: bool
     #: The address the dialog starts on for this modelo: its first return due and not started, else its latest
@@ -297,6 +300,7 @@ def _worded_creation_target(
     expected: frozenset[str],
     starting: frozenset[DeclarationTarget],
     deadlines: dict[tuple[str, Period], date],
+    listed_range: OverviewCalendarRange | None,
     language: OutputLanguage,
 ) -> ModeloDeclarationCreationTargetV1:
     existing = next(
@@ -317,6 +321,7 @@ def _worded_creation_target(
         period_words=period_words(target.period, language),
         deadline=deadline,
         deadline_text=None if deadline is None else date_text(deadline, language),
+        deadline_missing_words=None if deadline is not None else _deadline_missing_words(listed_range, language),
         expected=target.modelo in expected,
         suggested=target in starting,
         existing=None
@@ -331,6 +336,18 @@ def _worded_creation_target(
     )
 
 
+def _deadline_missing_words(listed_range: OverviewCalendarRange | None, language: OutputLanguage) -> str:
+    """Why a period offered is shown without a deadline: the calendar was not read, or lists none for it."""
+    if listed_range is None:
+        return tr("workspace.declarations.list.new.deadline_missing.calendar_unread", locale=language.value)
+    return tr(
+        "workspace.declarations.list.new.deadline_missing.not_listed",
+        locale=language.value,
+        from_date=date_text(listed_range.from_date, language),
+        to_date=date_text(listed_range.to_date, language),
+    )
+
+
 def _profile_field_words(path: str, language: OutputLanguage) -> str:
     section_key, field_key = path.split(".", 1)
     return tr(profile_field_label_key(section_key, field_key), locale=language.value)
@@ -342,8 +359,13 @@ def worded_creation_targets(
     language: OutputLanguage,
     *,
     as_of: date,
+    listed_range: OverviewCalendarRange | None = None,
 ) -> tuple[ModeloDeclarationCreationTargetV1, ...]:
-    """Every address the new-declaration dialog offers, said in the filer's language, as of the list's day."""
+    """Every address the new-declaration dialog offers, said in the filer's language, as of the list's day.
+
+    ``listed_range`` is the span of dates the profile's calendar lists deadlines for, ``None`` when its
+    schedule could not be read; a period offered without a deadline says which.
+    """
     expected = applicable_modelos(rows)
     targets = creation_targets(rows, admitted)
     starting = starting_creation_targets(rows, targets, as_of=as_of)
@@ -354,5 +376,5 @@ def worded_creation_targets(
     }
     worded: list[ModeloDeclarationCreationTargetV1] = []
     for target in targets:
-        worded.append(_worded_creation_target(target, rows, expected, starting, deadlines, language))
+        worded.append(_worded_creation_target(target, rows, expected, starting, deadlines, listed_range, language))
     return tuple(worded)

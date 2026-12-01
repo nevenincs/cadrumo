@@ -10655,6 +10655,11 @@ workspace:
         create: Create and open
         create_declaration: Create declaration
         creating: Creating the declaration…
+        deadline_missing:
+          calendar_unread: 'No deadline shown: your profile''s calendar could not
+            be read.'
+          not_listed: No deadline in your calendar, which lists deadlines from {from_date}
+            to {to_date} only.
         exists: This declaration already exists. Open it?
         expected: Expected for you
         failed: The declaration could not be created.

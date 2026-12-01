@@ -113,6 +113,7 @@ export type ModeloDeclarationCreationTargetV1 = {
   period_words: string;
   deadline: string | null;
   deadline_text: string | null;
+  deadline_missing_words: string | null;
   expected: boolean;
   suggested: boolean;
   existing: ModeloDeclarationExistingV1 | null;

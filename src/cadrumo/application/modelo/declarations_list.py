@@ -739,20 +739,29 @@ def starting_creation_targets(
 ) -> frozenset[DeclarationTarget]:
     """For each modelo offered, the address the dialog starts on.
 
-    That is the modelo's first return due and not started; else its latest period already ended on
-    ``as_of``, the last one a filer can owe; else its earliest offered period. A period whose filing
-    family still waits on an unanswered profile fact is never the starting address, so no cadence is
-    suggested before the profile decides it.
+    That is the first return due and not started in the newest filing year the profile's obligations
+    list for the modelo; else its latest period already ended on ``as_of``, the last one a filer can
+    owe; else its earliest offered period. An older year still due stays offered, but the dialog does
+    not open on it. A period whose filing family still waits on an unanswered profile fact is never
+    the starting address, so no cadence is suggested before the profile decides it.
     """
     eligible = {(target.modelo, target.period): target for target in targets if not target.profile_requirements}
     starting: dict[str, DeclarationTarget] = {}
-    for row in sorted((row for row in rows if row.state == "not_started"), key=lambda row: row.deadline or date.max):
-        target = eligible.get((row.modelo, row.period)) if row.period is not None else None
+    due = sorted(
+        (row for row in rows if row.state == "not_started" and row.period is not None),
+        key=lambda row: (-_filing_year(row), row.deadline or date.max),
+    )
+    for row in due:
+        target = eligible.get((row.modelo, row.period))
         if target is not None:
             starting.setdefault(row.modelo, target)
     for modelo, own in _targets_by_modelo(eligible.values()).items():
         starting.setdefault(modelo, _latest_ended_or_first(own, as_of))
     return frozenset(starting.values())
+
+
+def _filing_year(row: DeclarationListRow) -> int:
+    return 0 if row.period is None else row.period.filing_year
 
 
 def _targets_by_modelo(targets: Iterable[DeclarationTarget]) -> dict[str, list[DeclarationTarget]]:

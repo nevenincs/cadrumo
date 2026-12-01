@@ -10869,6 +10869,11 @@ workspace:
         create: Crear i obrir
         create_declaration: Crear la declaració
         creating: S'està creant la declaració…
+        deadline_missing:
+          calendar_unread: 'No es mostra el termini: no s''ha pogut llegir el calendari
+            del teu perfil.'
+          not_listed: Sense termini al teu calendari, que només llista els terminis
+            del {from_date} al {to_date}.
         exists: Aquesta declaració ja existeix. Obrir-la?
         expected: Previstos per a tu
         failed: No s'ha pogut crear la declaració.

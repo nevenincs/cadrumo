@@ -10891,6 +10891,11 @@ workspace:
         create: Crear y abrir
         create_declaration: Crear la declaración
         creating: Creando la declaración…
+        deadline_missing:
+          calendar_unread: 'No se muestra el plazo: no se ha podido leer el calendario
+            de tu perfil.'
+          not_listed: Sin plazo en tu calendario, que solo lista los plazos del {from_date}
+            al {to_date}.
         exists: Esta declaración ya existe. ¿Abrirla?
         expected: Previstos para ti
         failed: No se ha podido crear la declaración.

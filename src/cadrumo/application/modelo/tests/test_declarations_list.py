@@ -64,6 +64,7 @@ from ..declarations_workspace_contracts import (
     DeclarationsWorkspaceZoneStateV1,
 )
 from ..work_form_header import ModeloFormDeadlineTone
+from ..work_form_wording import date_text
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -551,6 +552,89 @@ def test_each_modelo_starts_on_its_return_due_else_its_latest_ended_period() -> 
     }
 
     assert suggested == {("303", _YEAR, "2T"), ("390", _YEAR - 1, "0A")}
+
+
+def _annual_390_due(year: int) -> DeclarationsCalendarEntryRefV1:
+    """An annual Modelo 390 listed due and not started, its window in January of the following year."""
+    close = date(year + 1, 1, 30)
+    return DeclarationsCalendarEntryRefV1(
+        modelo="390",
+        filing_year=year,
+        period=Period.from_year_and_code(year, "0A"),
+        opens_on=date(year + 1, 1, 1),
+        closes_on=close,
+        adjusted_closes_on=close,
+        shift_reason="unchanged",
+        holiday_coverage=DeadlineHolidayCoverage.NATIONAL_ONLY,
+        evaluated_on=_AS_OF,
+        days_overdue=(_AS_OF - close).days if close < _AS_OF else None,
+        legal_status=ObligationStatus.OVERDUE if close < _AS_OF else ObligationStatus.UPCOMING,
+        user_state=OverviewPeriodState.LATE if close < _AS_OF else OverviewPeriodState.DUE,
+        local_filing_state=OverviewLocalFilingState.NOT_READY_TO_FILE,
+        aeat_submission_state=OverviewAeatSubmissionState.NOT_OBSERVED,
+        justificante_verified=False,
+        evidence_conflicted=False,
+        source=OverviewCalendarEntrySource.REGISTRY_DEADLINE,
+    )
+
+
+def test_a_modelo_with_several_years_due_starts_on_the_newest() -> None:
+    # Two annual returns are listed due and not started: the dialog opens on the newer, and the older stays offered.
+    older, newer = _annual_390_due(_YEAR - 2), _annual_390_due(_YEAR - 1)
+    rows = declaration_list_rows(_workspace(), _calendar(older, newer))
+    admitted = tuple(DeclarationTarget("390", entry.period) for entry in (older, newer))
+
+    targets = worded_creation_targets(rows, admitted, OutputLanguage.EN, as_of=_AS_OF)
+
+    assert [(target.filing_year, target.suggested) for target in targets] == [(_YEAR - 2, False), (_YEAR - 1, True)]
+
+
+@pytest.mark.parametrize("language", tuple(OutputLanguage))
+def test_every_period_offered_carries_its_deadline_or_says_why_it_has_none(language: OutputLanguage) -> None:
+    listed = _annual_390_due(_YEAR - 1)
+    unlisted = Period.from_year_and_code(_YEAR - 3, "0A")
+    workspace = _workspace().model_copy(
+        update={"creation_targets": (DeclarationTarget("390", unlisted), DeclarationTarget("390", listed.period))}
+    )
+    calendar = _calendar(listed)
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=language
+    )
+
+    targets = {
+        target.filing_year: target
+        for target in project_declarations_list(request, workspace, calendar).creation_targets
+    }
+    unread = calendar.model_copy(
+        update={
+            "sources": tuple(
+                source.model_copy(update={"availability": HomeAvailability.UNAVAILABLE, "item_count": None})
+                if source.source is DeclarationsCalendarSource.SCHEDULE
+                else source
+                for source in calendar.sources
+            )
+        }
+    )
+    unread_target = next(
+        target
+        for target in project_declarations_list(request, workspace, unread).creation_targets
+        if target.filing_year == _YEAR - 3
+    )
+
+    assert targets[_YEAR - 1].deadline == listed.adjusted_closes_on
+    assert targets[_YEAR - 1].deadline_missing_words is None
+    without = targets[_YEAR - 3]
+    assert without.deadline is None and without.deadline_text is None
+    assert without.deadline_missing_words == tr(
+        "workspace.declarations.list.new.deadline_missing.not_listed",
+        from_date=date_text(calendar.query_range.from_date, language),
+        to_date=date_text(calendar.query_range.to_date, language),
+        locale=language.value,
+    )
+    assert "{" not in without.deadline_missing_words
+    assert unread_target.deadline_missing_words == tr(
+        "workspace.declarations.list.new.deadline_missing.calendar_unread", locale=language.value
+    )
 
 
 def test_the_list_says_what_it_could_read_and_never_passes_a_partial_read_for_everything() -> None:

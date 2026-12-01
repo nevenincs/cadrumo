@@ -10839,6 +10839,10 @@ workspace:
         create: Létrehozás és megnyitás
         create_declaration: Bevallás létrehozása
         creating: A bevallás létrehozása…
+        deadline_missing:
+          calendar_unread: 'Nincs határidő: a profilod naptárát nem sikerült beolvasni.'
+          not_listed: Nincs határidő a naptáradban, amely csak {from_date} és {to_date}
+            között sorolja fel a határidőket.
         exists: Ez a bevallás már létezik. Megnyitja?
         expected: Neked várhatók
         failed: A bevallást nem sikerült létrehozni.

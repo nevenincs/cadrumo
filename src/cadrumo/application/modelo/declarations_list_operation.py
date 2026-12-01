@@ -43,8 +43,9 @@ from ..operations.profile_guard import require_access_request_profile_payload, r
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
+from ..overview.calendar_models import OverviewCalendarRange
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .declarations_calendar import DeclarationsCalendarProjectionV1
+from .declarations_calendar import DeclarationsCalendarProjectionV1, DeclarationsCalendarSource
 from .declarations_list import (
     DeclarationListInputs,
     ModeloDeclarationsListSourceV1,
@@ -190,8 +191,18 @@ def project_declarations_list(
             sources=calendar_sources(calendar, language),
             notices=source_notices(workspace, calendar, language, activity_start_unanswered=activity_start_unanswered),
             deadline_note_words=deadline_note_words(rows, language),
-            creation_targets=worded_creation_targets(rows, workspace.creation_targets, language, as_of=calendar.as_of),
+            creation_targets=worded_creation_targets(
+                rows, workspace.creation_targets, language, as_of=calendar.as_of, listed_range=_listed_range(calendar)
+            ),
         )
+
+
+def _listed_range(calendar: DeclarationsCalendarProjectionV1) -> OverviewCalendarRange | None:
+    """The dates the calendar lists deadlines between, ``None`` when its schedule could not be read."""
+    schedule = next(
+        (source for source in calendar.sources if source.source is DeclarationsCalendarSource.SCHEDULE), None
+    )
+    return calendar.query_range if schedule is not None and schedule.availability.is_observable else None
 
 
 def build_modelo_declarations_list_definition(reader_factory: DeclarationListReaderFactory) -> OperationDefinition:

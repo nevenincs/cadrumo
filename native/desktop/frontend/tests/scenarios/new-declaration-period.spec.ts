@@ -68,3 +68,27 @@ test("the served suggestion is the period the dialog starts on", async ({
     dialog(target).locator(".new-declaration-period[aria-checked=true]"),
   ).toContainText(suggested!.period_words);
 });
+
+test("every period offered shows its deadline or why it has none", async ({
+  page: target,
+}) => {
+  // The backend serves a deadline for each period its calendar lists and,
+  // for one it does not, the reason; the window shows whichever it serves.
+  const suggested = served.creation_targets.find((x) => x.suggested);
+  expect(suggested).toBeDefined();
+  await choose(target, suggested!.modelo);
+  const offered = served.creation_targets.filter(
+    (x) =>
+      x.modelo === suggested!.modelo &&
+      x.filing_year === suggested!.filing_year,
+  );
+  for (const period of offered) {
+    const words = period.deadline_text ?? period.deadline_missing_words;
+    expect(words).not.toBeNull();
+    await expect(
+      dialog(target)
+        .locator(".new-declaration-period")
+        .filter({ hasText: period.period_words }),
+    ).toContainText(words!);
+  }
+});
