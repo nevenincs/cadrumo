@@ -54,21 +54,21 @@ def _llm_ports(profile: TestRuntimeProfile):
     return compose_ledger_llm(bucket_id=profile.bucket_id, settings=profile.settings).ports
 
 
-def test_scan_only_pdf_resolves_to_images_gestor_allowed_no_consent(
+def test_scan_only_pdf_resolves_to_images_under_the_off_host_bar_without_consent(
     profile: TestRuntimeProfile,
     tmp_path: Path,
 ) -> None:
-    """A scan-only PDF is rasterised on this computer to declared PNG page images, even for a gestor."""
+    """A scan-only PDF is rasterised on this computer to declared PNG page images, even when off-host reads are barred."""
     evidence_id = add_evidence(profile, tmp_path, name="scan.pdf", data=scan_only_pdf())
-    # Gestor mode ON and cloud upload NOT permitted: rasterisation is local, so
-    # resolving the pages needs no consent -- this is the gestor read path.
-    gestor: Settings = profile.settings.model_copy(
-        update={"cadrumo_evidence_gestor_mode": True, "cadrumo_evidence_cloud_upload_permitted": False},
+    # Off-host bar ON and cloud upload NOT permitted: rasterisation is local, so
+    # resolving the pages needs no consent -- this is the barred installation's read path.
+    barred: Settings = profile.settings.model_copy(
+        update={"cadrumo_evidence_off_host_barred": True, "cadrumo_evidence_cloud_upload_permitted": False},
     )
     resolved = resolve_llm_evidence(
         vision_transaction(evidence_id),
         bucket_id=_BUCKET_ID,
-        settings=gestor,
+        settings=barred,
         ports=_llm_ports(profile),
     )
     assert resolved is not None

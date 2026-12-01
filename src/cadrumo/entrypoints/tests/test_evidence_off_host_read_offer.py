@@ -3,7 +3,7 @@
 The evidence review serves ``off_host_read_offered`` so the window asks for an
 acknowledgement only where one can mint a consent. The answer comes from the
 production composition against a real active profile: the deployment opt-in,
-the gestor bar and the profile's own eligibility fact, the same three bars the
+the off-host bar and the profile's own eligibility fact, the same three bars the
 consent minting checks before it looks at the acknowledgement. A read the
 bars refuse anyway settles with the refusal's own finished sentence, which a
 frontend shows as served.
@@ -54,9 +54,9 @@ def _eligible(profile: TestRuntimeProfile, value: bool) -> None:
     )
 
 
-def _offered(*, permitted: bool, gestor: bool) -> bool:
+def _offered(*, permitted: bool, barred: bool) -> bool:
     with override_settings(
-        cadrumo_evidence_cloud_upload_permitted=permitted, cadrumo_evidence_gestor_mode=gestor
+        cadrumo_evidence_cloud_upload_permitted=permitted, cadrumo_evidence_off_host_barred=barred
     ) as settings:
         ports = build_ledger_evidence_followup_operation_ports(settings=settings)
         return ports.off_host_read_askable(bucket_id=str(_PROFILE))
@@ -77,11 +77,11 @@ def _mints(settings: Settings) -> bool:
 
 
 def test_an_untouched_deployment_and_profile_offer_no_off_host_read(profile: TestRuntimeProfile) -> None:
-    assert _offered(permitted=False, gestor=False) is False
+    assert _offered(permitted=False, barred=False) is False
 
 
 @pytest.mark.parametrize(
-    ("permitted", "gestor", "eligible"),
+    ("permitted", "barred", "eligible"),
     [
         (True, False, True),
         (False, False, True),
@@ -90,14 +90,14 @@ def test_an_untouched_deployment_and_profile_offer_no_off_host_read(profile: Tes
     ],
 )
 def test_the_offer_holds_exactly_where_an_acknowledged_read_would_mint(
-    profile: TestRuntimeProfile, *, permitted: bool, gestor: bool, eligible: bool
+    profile: TestRuntimeProfile, *, permitted: bool, barred: bool, eligible: bool
 ) -> None:
     _eligible(profile, eligible)
-    offered = _offered(permitted=permitted, gestor=gestor)
+    offered = _offered(permitted=permitted, barred=barred)
 
-    assert offered is (permitted and not gestor and eligible)
+    assert offered is (permitted and not barred and eligible)
     with override_settings(
-        cadrumo_evidence_cloud_upload_permitted=permitted, cadrumo_evidence_gestor_mode=gestor
+        cadrumo_evidence_cloud_upload_permitted=permitted, cadrumo_evidence_off_host_barred=barred
     ) as settings:
         assert _mints(settings) is offered
 

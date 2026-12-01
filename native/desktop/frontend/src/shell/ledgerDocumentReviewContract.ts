@@ -709,7 +709,7 @@ export type LedgerEvidenceReviewListRequest = {
  *
  * `off_host_read_offered` says whether the person may be asked to send this
  * profile's documents off this computer to be read: the deployment permits it,
- * gestor mode is off and the profile is eligible. It never stands for the
+ * the off-host bar is off and the profile is eligible. It never stands for the
  * acknowledgement, which each read asks for again, and it is `False` unless
  * the backend found every bar open.
  *

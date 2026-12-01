@@ -128,7 +128,7 @@ def _off_host_refusal_writes_nothing(run: _Run) -> None:
     assert set(refusal_context) == {
         "acknowledged",
         "deployment_permitted",
-        "gestor_mode",
+        "off_host_barred",
         "profile_eligible",
         "effect",
         "operation_id",

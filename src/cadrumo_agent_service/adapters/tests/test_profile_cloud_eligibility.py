@@ -98,8 +98,8 @@ def _read(view: _ServedProfile) -> ProfileCloudEligibilityRead:
     return ProfileCloudEligibilityRead(open_view=lambda: view, timeout_seconds=4.0)
 
 
-def _settings(*, permitted: bool = True, gestor: bool = False) -> Settings:
-    return Settings(cadrumo_evidence_gestor_mode=gestor, cadrumo_evidence_cloud_upload_permitted=permitted)
+def _settings(*, permitted: bool = True, barred: bool = False) -> Settings:
+    return Settings(cadrumo_evidence_off_host_barred=barred, cadrumo_evidence_cloud_upload_permitted=permitted)
 
 
 def test_a_profile_that_enabled_the_setting_under_an_opted_in_deployment_has_no_bar() -> None:
@@ -146,10 +146,10 @@ def test_an_answer_for_another_profile_is_unreadable_not_eligible() -> None:
     assert disclosure_bar(_read(view), _settings()) is DisclosureRefusalCode.PROFILE_UNREADABLE
 
 
-def test_gestor_mode_refuses_first_and_the_profile_is_not_asked() -> None:
+def test_the_off_host_bar_refuses_first_and_the_profile_is_not_asked() -> None:
     view = _ServedProfile(facts={_PATH: "true"})
 
-    assert disclosure_bar(_read(view), _settings(gestor=True)) is DisclosureRefusalCode.GESTOR_MODE
+    assert disclosure_bar(_read(view), _settings(barred=True)) is DisclosureRefusalCode.OFF_HOST_BARRED
     assert view.reads == 0
 
 

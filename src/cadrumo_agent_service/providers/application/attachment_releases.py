@@ -30,7 +30,7 @@ class DisclosureRefusalCode(StrEnum):
     ACKNOWLEDGEMENT_MISSING = "acknowledgement_missing"
     REFERENCE_UNKNOWN = "reference_unknown"
     DOCUMENT_REMOVED = "document_removed"
-    GESTOR_MODE = "gestor_mode"
+    OFF_HOST_BARRED = "off_host_barred"
     CLOUD_UPLOAD_NOT_PERMITTED = "cloud_upload_not_permitted"
     PROFILE_NOT_ELIGIBLE = "profile_not_eligible"
     PROFILE_UNREADABLE = "profile_unreadable"

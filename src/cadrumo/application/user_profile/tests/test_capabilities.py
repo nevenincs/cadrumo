@@ -1,6 +1,6 @@
 """The capability resolver overlays profile facts onto the global posture.
 
-A capability may only NARROW the global safety floor: gestor mode bars cloud
+A capability may only NARROW the global safety floor: the off-host bar bars cloud
 evidence upload absolutely (no profile opt-in re-enables it); otherwise the
 profile fact wins, falling back to the global Settings flag (cloud) or the
 conservative default (vision / google).
@@ -61,7 +61,7 @@ def test_profile_fact_overrides_the_default() -> None:
     for capability, expected_enabled in ((ServiceCapability.LLM_VISION, False),):
         resolved = resolve_capability(capability, profile_record=record, settings=settings)
 
-        # The profile opted in, and gestor mode is off + global default off, so the
+        # The profile opted in, and the off-host bar is off + global default off, so the
         # profile fact is the deciding layer.
         assert resolved.enabled is expected_enabled
         assert resolved.source is CapabilitySource.PROFILE
@@ -81,24 +81,24 @@ def test_authorized_fact_projection_uses_the_same_safety_floor_and_opt_out() -> 
     barred = resolve_capability_from_values(
         ServiceCapability.CLOUD_EVIDENCE_UPLOAD,
         profile_values=values,
-        settings=settings.model_copy(update={"cadrumo_evidence_gestor_mode": True}),
+        settings=settings.model_copy(update={"cadrumo_evidence_off_host_barred": True}),
     )
     assert barred.enabled is False
     assert barred.source is CapabilitySource.SAFETY_FLOOR
 
 
-def test_gestor_mode_bars_the_off_host_gate_and_leaves_image_reading_to_the_profile() -> None:
+def test_the_off_host_bar_bars_the_off_host_gate_and_leaves_image_reading_to_the_profile() -> None:
     """Image reading does not keep a document on this computer; the cloud gate does.
 
     ``llm_vision`` permits a read with the image-reading model the person
     selected, wherever that model runs. The standing bar on an off-host read
-    sits on ``cloud_evidence_upload`` alone, so gestor mode bars that one and
+    sits on ``cloud_evidence_upload`` alone, so the off-host bar bars that one and
     leaves ``llm_vision`` to its default and the profile's own answer.
     """
-    gestor = load_settings().model_copy(update={"cadrumo_evidence_gestor_mode": True})
+    barred = load_settings().model_copy(update={"cadrumo_evidence_off_host_barred": True})
 
-    vision = resolve_capability(ServiceCapability.LLM_VISION, profile_record=None, settings=gestor)
-    cloud = resolve_capability(ServiceCapability.CLOUD_EVIDENCE_UPLOAD, profile_record=None, settings=gestor)
+    vision = resolve_capability(ServiceCapability.LLM_VISION, profile_record=None, settings=barred)
+    cloud = resolve_capability(ServiceCapability.CLOUD_EVIDENCE_UPLOAD, profile_record=None, settings=barred)
 
     assert vision.enabled is True
     assert vision.source is CapabilitySource.DEFAULT

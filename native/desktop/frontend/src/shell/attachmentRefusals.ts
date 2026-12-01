@@ -6,7 +6,7 @@ import type { DisclosureRefusalCode } from "./attachmentAdminContract";
 
 /** The refusals that bar every off-host read alike, each with its own owner. */
 export const BAR_CODES = [
-  "gestor_mode",
+  "off_host_barred",
   "cloud_upload_not_permitted",
   "profile_not_eligible",
   "profile_unreadable",
@@ -62,8 +62,8 @@ export const refusalKey = (code: string) => {
       return "desktop.agent.attachment_refusal.reference_unknown";
     case "document_removed":
       return "desktop.agent.attachment_refusal.document_removed";
-    case "gestor_mode":
-      return "desktop.agent.attachment_refusal.gestor_mode";
+    case "off_host_barred":
+      return "desktop.agent.attachment_refusal.off_host_barred";
     case "cloud_upload_not_permitted":
       return "desktop.agent.attachment_refusal.cloud_upload_not_permitted";
     case "profile_not_eligible":

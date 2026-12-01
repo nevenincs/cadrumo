@@ -89,7 +89,7 @@ class _CapturingClient(LLMClient):
 
 def _consented_settings() -> Settings:
     return Settings(
-        cadrumo_evidence_gestor_mode=False,
+        cadrumo_evidence_off_host_barred=False,
         cadrumo_evidence_cloud_upload_permitted=True,
     )
 

@@ -155,10 +155,10 @@ def _verify_capability_defaults_off(symbol: str) -> None:
 _REINSTATED_CONSENT_VERIFIERS: dict[str, Callable[[str], None]] = {
     "cloud_evidence_read_permitted": _verify_consent_predicate,
     "cadrumo_evidence_cloud_upload_permitted": _verify_settings_field,
-    "cadrumo_evidence_gestor_mode": _verify_settings_field,
+    "cadrumo_evidence_off_host_barred": _verify_settings_field,
     # The per-profile eligibility bar. It moved out of the deleted set when the
     # decision it was waiting on was taken: the standing bar now exists, is
-    # default-off and gestor-locked-off, and every consent-minting surface must
+    # default-off and locked off by the off-host bar, and every consent-minting surface must
     # read it. Its teeth are the dedicated eligibility gate under
     # application/user_profile/tests, plus the wiring assertion below.
     "CLOUD_EVIDENCE_UPLOAD": _verify_capability_defaults_off,
@@ -167,7 +167,7 @@ _REINSTATED_CONSENT_VERIFIERS: dict[str, Callable[[str], None]] = {
 _REINSTATED_CONSENT_SYMBOLS = (
     "cloud_evidence_read_permitted",
     "cadrumo_evidence_cloud_upload_permitted",
-    "cadrumo_evidence_gestor_mode",
+    "cadrumo_evidence_off_host_barred",
     "CLOUD_EVIDENCE_UPLOAD",
 )
 

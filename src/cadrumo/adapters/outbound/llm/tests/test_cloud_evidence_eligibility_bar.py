@@ -1,4 +1,4 @@
-"""The per-profile off-host eligibility bar: default off, gestor-locked off, unoffered while off.
+"""The per-profile off-host eligibility bar: default off, locked off by the off-host bar, unoffered while off.
 
 Three claims, and the third is the one that needs care.
 
@@ -7,7 +7,7 @@ Three claims, and the third is the one that needs care.
 unanswered question there would decide by silence that a taxpayer's document may
 leave the machine.
 
-**Gestor-locked off.** The bar is applied BEFORE the profile fact is read, so an
+**Locked off by the off-host bar.** The bar is applied BEFORE the profile fact is read, so an
 explicit opt-in is unreachable rather than overridden -- the difference between
 a bar and a strong default.
 
@@ -91,12 +91,12 @@ def _record(*facts: UserProfileFact) -> UserProfileRecord:
     )
 
 
-def _permitting_settings(*, gestor: bool = False) -> Settings:
-    return Settings(cadrumo_evidence_gestor_mode=gestor, cadrumo_evidence_cloud_upload_permitted=True)
+def _permitting_settings(*, barred: bool = False) -> Settings:
+    return Settings(cadrumo_evidence_off_host_barred=barred, cadrumo_evidence_cloud_upload_permitted=True)
 
 
 # ------------------------------------------------------------------ #
-# Default off, and gestor-locked off                                  #
+# Default off, and locked off by the bar                              #
 # ------------------------------------------------------------------ #
 
 
@@ -116,14 +116,14 @@ def test_an_untouched_profile_is_not_eligible() -> None:
     assert resolved.source is CapabilitySource.DEFAULT
 
 
-def test_gestor_mode_bars_the_capability_over_an_explicit_profile_opt_in() -> None:
+def test_the_off_host_bar_bars_the_capability_over_an_explicit_profile_opt_in() -> None:
     """The bar wins over consent, not the other way round."""
     record = _record(UserProfileFact(path="capabilities.cloud_evidence_upload", value=True))
 
     resolved = resolve_capability(
         ServiceCapability.CLOUD_EVIDENCE_UPLOAD,
         profile_record=record,
-        settings=_permitting_settings(gestor=True),
+        settings=_permitting_settings(barred=True),
     )
 
     assert resolved.enabled is False
@@ -166,19 +166,19 @@ def test_no_token_can_be_minted_for_an_ineligible_profile() -> None:
     assert isinstance(token, EvidenceConsentToken)
 
 
-@pytest.mark.parametrize("gestor", [False, True])
+@pytest.mark.parametrize("barred", [False, True])
 @pytest.mark.parametrize("permitted", [False, True])
 @pytest.mark.parametrize("eligible", [False, True])
 @pytest.mark.parametrize("acknowledged", [False, True])
 def test_a_read_is_permitted_exactly_where_the_gate_is_offered_and_acknowledged(
-    *, gestor: bool, permitted: bool, eligible: bool, acknowledged: bool
+    *, barred: bool, permitted: bool, eligible: bool, acknowledged: bool
 ) -> None:
     """The offer is the gate without the acknowledgement, so no offered gate is one that cannot mint."""
-    settings = Settings(cadrumo_evidence_gestor_mode=gestor, cadrumo_evidence_cloud_upload_permitted=permitted)
+    settings = Settings(cadrumo_evidence_off_host_barred=barred, cadrumo_evidence_cloud_upload_permitted=permitted)
 
     offered = off_host_evidence_read_askable(settings, profile_eligible=eligible)
 
-    assert offered is (not gestor and permitted and eligible)
+    assert offered is (not barred and permitted and eligible)
     assert cloud_evidence_read_permitted(settings, profile_eligible=eligible, acknowledged=acknowledged) is (
         offered and acknowledged
     )

@@ -384,7 +384,7 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
             "instead of the paste-safe ``<profile-id>`` / ``<bucket-id>`` "
             "placeholders. Default off keeps the centralised-output-redaction "
             "policy (profile/bucket UUIDs are redacted so diagnostics are safe "
-            "to paste into shared notes). A multi-client gestor who must "
+            "to paste into shared notes). An operator with several profiles who must "
             "disambiguate which bucket a command addressed sets "
             "``CADRUMO_CLI_REVEAL_IDENTIFIERS=1`` to opt out. This only un-redacts "
             "the opaque profile/bucket UUIDs; NIF/NIE/CIF tax identities, "
@@ -650,7 +650,7 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
     # per-invocation acknowledgement is even consulted. Both default to the
     # refusing value, so a deployment that configures nothing at all cannot
     # transmit evidence: the permitted flag is False and no acknowledgement can
-    # rescue a gestor deployment. They are settings rather than a runtime
+    # rescue a barred installation. They are settings rather than a runtime
     # argument because the posture is a property of the DEPLOYMENT -- an
     # operator's per-call acknowledgement narrows it and can never widen it
     # (sensitive-financial-data-secure-storage-only).
@@ -659,13 +659,14 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
         description=(
             "Whether this deployment permits reading taxpayer evidence at an off-host model at all. "
             "Default off: every evidence read stays on the host. When True, an explicit per-invocation "
-            "operator acknowledgement is still required for each read, and gestor deployments stay barred."
+            "operator acknowledgement is still required for each read, and an installation that bars "
+            "off-host reads stays barred."
         ),
     )
-    cadrumo_evidence_gestor_mode: bool = Field(
+    cadrumo_evidence_off_host_barred: bool = Field(
         default=False,
         description=(
-            "Gestor/professional deployment flag for evidence reading. When True, an off-host evidence "
+            "Whether this installation bars off-host evidence reading outright. When True, an off-host evidence "
             "read is categorically refused regardless of cadrumo_evidence_cloud_upload_permitted or any "
             "per-invocation acknowledgement."
         ),
@@ -788,15 +789,15 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
 
     @classmethod
     def evidence_posture_env_var_names(cls) -> frozenset[str]:
-        """Return the deployment's evidence posture: its off-host opt-in and its gestor bar.
+        """Return the deployment's evidence posture: its off-host opt-in and its off-host bar.
 
         The posture is a property of the deployment, and a profile worker decides every off-host read, so the
         worker must see the posture its runtime was started under: an opt-in it never received would refuse
-        every read, and a gestor bar it never received would leave the deployment's absolute bar unchecked.
+        every read, and an off-host bar it never received would leave the deployment's absolute bar unchecked.
         """
         return frozenset(
             environment_name
-            for field_name in ("cadrumo_evidence_cloud_upload_permitted", "cadrumo_evidence_gestor_mode")
+            for field_name in ("cadrumo_evidence_cloud_upload_permitted", "cadrumo_evidence_off_host_barred")
             for environment_name in cls.environment_names_for_field(field_name)
         )
 

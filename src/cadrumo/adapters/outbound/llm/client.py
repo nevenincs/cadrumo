@@ -529,7 +529,7 @@ class LLMClient:
         indistinguishable from a misconfiguration cannot be relied on to have
         fired.
 
-        The gestor bar is re-applied here rather than trusted from the token's
+        The off-host bar is re-applied here rather than trusted from the token's
         minting site: a deployment that bars off-host reading must refuse even
         if a token reaches this point, because a defence that depends on the
         caller having remembered is not a defence.
@@ -572,16 +572,16 @@ class LLMClient:
         Raises:
             LLMConsentError: When an evidence-derived request would be
                 dispatched off-host without a valid per-invocation consent
-                token, in a gestor deployment at all, or when the consent
+                token, in a barred installation at all, or when the consent
                 ledger cannot record the permitted dispatch.
         """
         if not request.evidence_derived or not lane.reads_off_host:
             return
         token = request.consent_token
-        if self.settings.cadrumo_evidence_gestor_mode or token is None:
+        if self.settings.cadrumo_evidence_off_host_barred or token is None:
             facts: dict[str, str | int | bool] = {
                 "provider": provider.value,
-                "gestor_mode": self.settings.cadrumo_evidence_gestor_mode,
+                "off_host_barred": self.settings.cadrumo_evidence_off_host_barred,
                 "consent_token_present": token is not None,
                 "model_role": role.value,
                 "model_run_refusal": ModelRunRefusalCode.CONSENT_MISSING.value,

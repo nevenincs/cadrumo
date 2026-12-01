@@ -281,7 +281,7 @@ def test_the_agent_finding_other_bytes_refuses_as_changed(world: _World) -> None
 @pytest.mark.parametrize(
     "code",
     [
-        DisclosureRefusalCode.GESTOR_MODE,
+        DisclosureRefusalCode.OFF_HOST_BARRED,
         DisclosureRefusalCode.CLOUD_UPLOAD_NOT_PERMITTED,
         DisclosureRefusalCode.PROFILE_NOT_ELIGIBLE,
         DisclosureRefusalCode.PROFILE_UNREADABLE,
@@ -300,7 +300,7 @@ def test_each_eligibility_bar_refuses_even_a_stored_grant(world: _World, code: D
 @pytest.mark.parametrize(
     "code",
     [
-        DisclosureRefusalCode.GESTOR_MODE,
+        DisclosureRefusalCode.OFF_HOST_BARRED,
         DisclosureRefusalCode.CLOUD_UPLOAD_NOT_PERMITTED,
         DisclosureRefusalCode.PROFILE_NOT_ELIGIBLE,
         DisclosureRefusalCode.PROFILE_UNREADABLE,
@@ -355,7 +355,7 @@ def test_a_decline_on_a_lane_that_stays_here_records_nothing(world: _World) -> N
 
 def test_a_lane_that_stays_here_needs_no_grant_and_records_nothing(world: _World) -> None:
     world.off_host[0] = False
-    world.bar[0] = DisclosureRefusalCode.GESTOR_MODE
+    world.bar[0] = DisclosureRefusalCode.OFF_HOST_BARRED
 
     assert world.card() == {"kind": "not_required"}
     assert world.release(None) == {"kind": "not_required"}

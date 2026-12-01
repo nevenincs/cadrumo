@@ -132,7 +132,7 @@ def test_publisher_identity_is_compiled_for_every_profile_and_ignores_ambient_ov
 def test_the_deployments_evidence_posture_reaches_the_programs_that_decide_off_host_reads(
     family: str, target: str
 ) -> None:
-    posture = {"CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED": "true", "CADRUMO_EVIDENCE_GESTOR_MODE": "true"}
+    posture = {"CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED": "true", "CADRUMO_EVIDENCE_OFF_HOST_BARRED": "true"}
     declaration = load_for_build(REPO_ROOT)
     layout = load_layout(target)
     package = "C:/package" if family == "windows" else "/package"

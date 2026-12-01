@@ -220,7 +220,7 @@ class AgentServiceAdministration(ABC):
             self._emit({"event": "read_settled"})
 
     def _disclosure_bar(self) -> DisclosureRefusalCode | None:
-        """Name the first bar to an off-host release as it stands now: gestor, deployment, then profile."""
+        """Name the first bar to an off-host release as it stands now: the off-host bar, deployment, then profile."""
         return disclosure_bar(self._profile_cloud, load_settings())
 
     def _login_context(self) -> tuple[Path, str] | None:

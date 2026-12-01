@@ -124,7 +124,7 @@ def test_text_layer_evidence_resolves_with_no_consent_posture_at_all(
     test history. This case previously asserted a refusal, and that refusal was
     the mechanism behind the inverted privacy posture: a text-layer PDF routed
     to a cloud subprocess, so it needed per-invocation consent and was barred
-    for gestor deployments -- while a scan of the same invoice was read on-host
+    for barred installations -- while a scan of the same invoice was read on-host
     with no ceremony at all.
 
     With the local text reader wired, both classes take the same on-host route,

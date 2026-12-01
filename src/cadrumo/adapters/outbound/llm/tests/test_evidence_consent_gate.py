@@ -73,7 +73,7 @@ _CONSENTED = EvidenceConsentToken(
 
 
 def _settings(
-    tmp_path: Path, *, cloud_upload_permitted: bool = False, gestor_mode: bool = False
+    tmp_path: Path, *, cloud_upload_permitted: bool = False, off_host_barred: bool = False
 ) -> EnvFileFreeSettings:
     """Build settings with the LLM stores pointed inside ``tmp_path``.
 
@@ -90,7 +90,7 @@ def _settings(
     return EnvFileFreeSettings(
         cadrumo_storage_root=tmp_path,
         cadrumo_evidence_cloud_upload_permitted=cloud_upload_permitted,
-        cadrumo_evidence_gestor_mode=gestor_mode,
+        cadrumo_evidence_off_host_barred=off_host_barred,
     )
 
 
@@ -155,14 +155,14 @@ def test_the_deployment_opt_in_alone_does_not_permit_the_read(tmp_path: Path) ->
     assert bodies.qsize() == 0
 
 
-def test_gestor_mode_refuses_even_a_minted_token(tmp_path: Path) -> None:
-    """The gestor bar is absolute and is re-applied at the dispatch point.
+def test_the_off_host_bar_refuses_even_a_minted_token(tmp_path: Path) -> None:
+    """The off-host bar is absolute and is re-applied at the dispatch point.
 
     The token here is a real, correctly minted one -- so this case cannot pass
     by the token being malformed. It proves the bar does not depend on the
     minting site having refused.
     """
-    settings = _settings(tmp_path, cloud_upload_permitted=True, gestor_mode=True)
+    settings = _settings(tmp_path, cloud_upload_permitted=True, off_host_barred=True)
     with (
         _serve_agent() as bodies,
         pytest.raises(LLMConsentError),
@@ -275,21 +275,21 @@ def test_the_public_corpus_escape_reaches_the_provider_through_the_reader(
 
 
 @pytest.mark.parametrize(
-    ("permitted", "gestor", "profile_eligible", "acknowledged"),
+    ("permitted", "barred", "profile_eligible", "acknowledged"),
     [
-        (permitted, gestor, eligible, acknowledged)
+        (permitted, barred, eligible, acknowledged)
         for permitted in (False, True)
-        for gestor in (False, True)
+        for barred in (False, True)
         for eligible in (False, True)
         for acknowledged in (False, True)
-        if not (permitted and not gestor and eligible and acknowledged)
+        if not (permitted and not barred and eligible and acknowledged)
     ],
 )
 def test_a_token_cannot_be_minted_unless_every_condition_holds(
     tmp_path: Path,
     *,
     permitted: bool,
-    gestor: bool,
+    barred: bool,
     profile_eligible: bool,
     acknowledged: bool,
 ) -> None:
@@ -306,7 +306,7 @@ def test_a_token_cannot_be_minted_unless_every_condition_holds(
     can serve several taxpayers and one of them permitting an off-host read must
     not decide it for the others.
     """
-    settings = _settings(tmp_path, cloud_upload_permitted=permitted, gestor_mode=gestor)
+    settings = _settings(tmp_path, cloud_upload_permitted=permitted, off_host_barred=barred)
     assert (
         cloud_evidence_read_permitted(settings, profile_eligible=profile_eligible, acknowledged=acknowledged) is False
     )
@@ -325,7 +325,7 @@ def test_a_token_cannot_be_minted_unless_every_condition_holds(
     assert verdict.evidence[0].values == {
         "acknowledged": acknowledged,
         "deployment_permitted": permitted,
-        "gestor_mode": gestor,
+        "off_host_barred": barred,
         "profile_eligible": profile_eligible,
     }
 
