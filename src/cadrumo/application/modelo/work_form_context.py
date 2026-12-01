@@ -107,7 +107,10 @@ def _export_decimal_index(snapshot: RegistrySnapshot, bindings: dict[str, Bindin
 
 
 def export_decimal_index(snapshot: RegistrySnapshot) -> dict[str, int]:
-    """The implied decimals of the export field that emits each casilla of ``snapshot``, by casilla."""
+    """The implied decimals of the export field that emits each casilla of ``snapshot``, by casilla.
+
+    ``snapshot`` is a :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
+    """
     return _export_decimal_index(snapshot, {item.id: item for item in snapshot.revision.bindings})
 
 

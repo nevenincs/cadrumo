@@ -1,5 +1,7 @@
 """What a calculation rests on, in words a person can check against their own papers.
 
+Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
+
 A sealed revision records the ledger movements its capture read and, for a
 return built from invoices, the invoices it read. Their stored forms are
 fingerprints and ids; this module names each one the way the person knows it: a
@@ -110,6 +112,9 @@ def calculation_report_sources(
     revision: CalculationRevision, *, invoices: Mapping[str, Invoice], language: OutputLanguage
 ) -> ModeloCalculationReportSources:
     """Name the movements and invoices ``revision`` was calculated from, each by date.
+
+    ``revision`` is the sealed :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`
+    whose capture and invoice fingerprint are read.
 
     ``invoices`` is the profile's invoice catalogue by id. An invoice the
     revision read and the catalogue no longer holds is counted, not named.

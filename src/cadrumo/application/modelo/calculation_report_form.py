@@ -116,6 +116,9 @@ def report_form_reading(
 ) -> ReportFormReading:
     """Read the printed sequence, part headings, labels and design-fixed figures of ``snapshot``'s form.
 
+    ``snapshot`` is the :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`
+    of the edition the calculation was made under.
+
     A part whose heading neither the catalogue nor the design names takes the
     general heading, so no layout token reaches a page.
 
