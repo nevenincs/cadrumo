@@ -10,7 +10,7 @@ supersedes:
   - '2026-07-04-recipient-encryption-adr'
 modified: '2026-12-01'
 body_schema: 'body-v2'
-body_hash: 'sha256:ab379ac7078d257f28d8c2519db66c5d952ae7e7487b8f6a31a1a75ca8ed6eed'
+body_hash: 'sha256:e83d830bcd1d0eb583110e33c413442f70c78e0161dd1dc4e34344da55f8c669'
 ---
 # `export-archive` adr: `Export archive replaces the review package` | (**status:** `accepted`)
 
@@ -68,8 +68,15 @@ be a gestor, overcomplicated, and duplicated.
   use them.
 - Kept so stored profiles still read: the retired secure-object namespace
   definitions and the retired bucket event types. Nothing writes them.
-- Evidence-bundle audit reads (`app modelo audit view`, `check`) are outside
-  this ruling and stay.
+- Evidence-bundle audit reads (`app modelo audit view`, `check`) are removed
+  as well: nothing in production ever produced a bundle, so under the same
+  2026-12-01 rulings (test-only code is dead) the service, both verbs and
+  their store reads go. The bundle namespace stays registered so stored
+  profiles still open and a full profile export still carries its rows.
+- The profile Ed25519 keypair is renamed the profile signing key; its stored
+  namespace, object key, schema and encryption context do not change.
+- The off-host evidence bar formerly called gestor mode is real behaviour and
+  is renamed `CADRUMO_EVIDENCE_OFF_HOST_BARRED`, with no alias.
 
 ## Implementation
 
