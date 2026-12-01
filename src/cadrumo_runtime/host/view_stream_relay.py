@@ -115,8 +115,13 @@ person's use: the worker leg's end closes its channel, which cancels the
 write, and a worker that went away fails it.
 """
 
-_CLOSING_SECONDS = 1.0
-"""The write of ``view.closed`` to a window being unbound; its close follows regardless."""
+_CLOSING_SECONDS = _FRAME_SECONDS
+"""The write of ``view.closed`` to a window being unbound; its close follows regardless.
+
+The notice is the window's only word of why its view ended, so it has the
+bound of any frame written to a window: a window whose reader is behind the
+images already in its pipe still receives it once it reads again.
+"""
 
 _WRITER_PROGRESS_SECONDS = 2 * _FRAME_SECONDS
 """How long a window's frame writer may hold it without finishing a frame before it is given up on.
@@ -278,6 +283,9 @@ class ViewStreamRelay:
         finally:
             self._close_dropped_window(leg, worker)
             self._end_window(leg)
+            # Another thread may be unbinding this leg: the window's reader stops as soon as it
+            # begins, but the connection ends only once the window has been told why and closed.
+            leg.closed.wait()
 
     def unbind_sessions(self, session_ids: tuple[UUID, ...]) -> None:
         """End every view a retired or locked session submitted, and spend its tokens."""
@@ -373,10 +381,13 @@ class ViewStreamRelay:
             worker = self._workers.get(leg.grant.operation_id)
             if worker is not None and worker.window is leg:
                 worker.window = None
-        leg.stopping.set()
-        if reason is not None:
-            self._tell_window(leg, reason)
-        close_view_leg_quietly(leg.channel)
+        try:
+            leg.stopping.set()
+            if reason is not None:
+                self._tell_window(leg, reason)
+            close_view_leg_quietly(leg.channel)
+        finally:
+            leg.closed.set()
 
     def _tell_window(self, leg: ViewWindowLeg, reason: ViewClosedReason) -> None:
         """Write ``view.closed`` once the window's writer is between frames, never inside an image's chunk run.
