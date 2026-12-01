@@ -3659,8 +3659,8 @@ application:
         but a declaration for it now exists with another figure. This declaration
         (modelo %{target_modelo} for %{target_filing_year}, period %{target_period})
         must follow that declaration, so state the figure again or remove your statement.
-      cross_period_dependency_operator_attested: The application holds no declaration
-        of modelo %{source_modelo} for %{source_filing_year}, period %{source_period},
+      cross_period_dependency_operator_attested: The application holds no calculated
+        declaration of modelo %{source_modelo} for %{source_filing_year}, period %{source_period},
         so the figure %{value} that this declaration (modelo %{target_modelo} for
         %{target_filing_year}, period %{target_period}) takes from it for box [%{stated_binding}]
         is the one you stated. Keep that earlier declaration as your evidence.

@@ -31,7 +31,7 @@ from ...core.i18n.render import tr
 from ...domain.calculations.registry.modelo_localization import binding_label_text
 from ...domain.modelos.verification_report import ModeloVerificationFinding
 from ...domain.user_profile.labels import profile_field_label_key
-from .value_presentation import format_casilla_value
+from .value_presentation import format_casilla_value, money_words
 
 #: What a producer states for a list of periods that is empty.
 NO_PERIODS_FACT: Final = "none"
@@ -65,6 +65,8 @@ class FindingFactKind(StrEnum):
     YEAR = "year"
     #: An amount of euros, written with the language's marks and two places at least.
     MONEY = "money"
+    #: An amount of euros the sentence does not name the currency of, written as a box writes money, sign included.
+    EUROS = "euros"
     #: Any other figure, written with the language's marks and its own places.
     NUMBER = "number"
     #: A whole count, written with the language's marks.
@@ -159,8 +161,8 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "iva_rate_percent": FindingFactKind.NUMBER,
         "weighted_count": FindingFactKind.NUMBER,
         "percentage": FindingFactKind.NUMBER,
-        # A prior-period figure the filer stated.
-        "value": FindingFactKind.NUMBER,
+        # A prior-period amount the filer stated; every carry a filer can state is money.
+        "value": FindingFactKind.EUROS,
         # Counts.
         "own_missing_count": FindingFactKind.COUNT,
         "sibling_missing_count": FindingFactKind.COUNT,
@@ -402,6 +404,13 @@ def _profile_fields(value: FindingFactValue, language: OutputLanguage) -> str:
     return ", ".join(labels)
 
 
+def _euros(value: FindingFactValue, language: OutputLanguage) -> str:
+    figure = _figure(value)
+    if figure is None:
+        return _in_words(_ABSENT_VALUE_LOCALE_KEY, language)
+    return money_words(figure, language)
+
+
 def _official_code(value: FindingFactValue, language: OutputLanguage) -> str:
     return str(value)
 
@@ -422,6 +431,7 @@ _VALUE_WRITERS: Final[Mapping[FindingFactKind, Callable[[FindingFactValue, Outpu
         FindingFactKind.OFFICIAL_CODE: _official_code,
         FindingFactKind.DOCUMENT_NUMBER: _document_number,
         FindingFactKind.PROFILE_FIELDS: _profile_fields,
+        FindingFactKind.EUROS: _euros,
     }
 )
 
