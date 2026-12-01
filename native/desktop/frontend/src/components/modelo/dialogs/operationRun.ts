@@ -99,7 +99,9 @@ export async function runOperation<Result>(
         )
           detail = observed.detail;
       } catch {
-        // The refusal is known even when its explanation cannot be read.
+        // The refusal is known even when its explanation cannot be read; the
+        // host call recorded why the read was refused, and the window says
+        // that the reason could not be read.
       }
       return {
         kind: "refused",
