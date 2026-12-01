@@ -1562,22 +1562,6 @@ application:
           xml_cii: Factura electrónica CII
           xml_facturae: Factura electrónica Facturae
           xml_ubl: Factura electrónica UBL
-    periods:
-      served:
-        annual: Año
-        april: Abril
-        august: Agosto
-        december: Diciembre
-        february: Febrero
-        january: Enero
-        july: Julio
-        june: Junio
-        label: '{year} · {name}'
-        march: Marzo
-        may: Mayo
-        november: Noviembre
-        october: Octubre
-        september: Septiembre
     reason:
       served:
         command: Registrado por un comando, sin motivo indicado

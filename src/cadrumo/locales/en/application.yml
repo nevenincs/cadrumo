@@ -1482,22 +1482,6 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
-    periods:
-      served:
-        annual: Year
-        april: April
-        august: August
-        december: December
-        february: February
-        january: January
-        july: July
-        june: June
-        label: '{year} · {name}'
-        march: March
-        may: May
-        november: November
-        october: October
-        september: September
     reason:
       served:
         command: Recorded by a command, with no reason stated

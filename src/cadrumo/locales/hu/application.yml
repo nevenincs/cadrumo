@@ -1543,22 +1543,6 @@ application:
           xml_cii: CII e-számla
           xml_facturae: Facturae e-számla
           xml_ubl: UBL e-számla
-    periods:
-      served:
-        annual: Év
-        april: Április
-        august: Augusztus
-        december: December
-        february: Február
-        january: Január
-        july: Július
-        june: Június
-        label: '{year} · {name}'
-        march: Március
-        may: Május
-        november: November
-        october: Október
-        september: Szeptember
     reason:
       served:
         command: Paranccsal rögzítve, indoklás nélkül

@@ -3,22 +3,24 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
-from importlib.resources import files
 from types import SimpleNamespace
 from typing import cast
 from uuid import UUID
 
 import pytest
-import yaml
 from pydantic import BaseModel, ValidationError
 
 from ....core.external_constants import OutputLanguage
 from ....core.operations import profile_operation_subject
+from ....core.period import Period
 from ....core.time.clock import frozen_clock
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ...modelo.finding_message_text import period_name_words
+from ...modelo.work_form_wording import period_words
 from ...operations.models import OperationIdentity, OperationRequest
 from ...operations.owner import OperationExecutorContext
 from ..entry_options_operation import (
@@ -49,67 +51,10 @@ _QUARTERS_2026 = {
     "4T": ("2026-10-01", "2026-12-31"),
 }
 _MONTH_ENDS_2026 = ("31", "28", "31", "30", "31", "30", "31", "31", "30", "31", "30", "31")
-_MONTHS = {
-    "en": [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ],
-    "es": [
-        "Enero",
-        "Febrero",
-        "Marzo",
-        "Abril",
-        "Mayo",
-        "Junio",
-        "Julio",
-        "Agosto",
-        "Septiembre",
-        "Octubre",
-        "Noviembre",
-        "Diciembre",
-    ],
-    "ca": [
-        "Gener",
-        "Febrer",
-        "Març",
-        "Abril",
-        "Maig",
-        "Juny",
-        "Juliol",
-        "Agost",
-        "Setembre",
-        "Octubre",
-        "Novembre",
-        "Desembre",
-    ],
-    "hu": [
-        "Január",
-        "Február",
-        "Március",
-        "Április",
-        "Május",
-        "Június",
-        "Július",
-        "Augusztus",
-        "Szeptember",
-        "Október",
-        "November",
-        "December",
-    ],
-}
+_BARE_CODE = re.compile(r"\b(?:\d{1,2}[TPA]|\d{2})\b")
+"""A registry period code standing alone: a quarter or instalment (1T, 4P), the year (0A) or a month (01)."""
 #: The support envelope's years, as the entry-options read passes them in.
 _YEARS = filing_year_envelope().years
-_YEAR_WORD = {"en": "Year", "es": "Año", "ca": "Any", "hu": "Év"}
 
 
 def _periods(year: int, language: OutputLanguage = OutputLanguage.EN) -> dict[str, LedgerPeriodProjection]:
@@ -316,22 +261,35 @@ def test_no_covering_is_served_unless_a_span_is_asked() -> None:
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage), ids=lambda language: language.value)
-def test_every_period_is_named_in_the_language_asked(language: OutputLanguage) -> None:
-    rows = _periods(2026, language)
-    code = language.value
+def test_every_period_is_named_in_the_shared_period_words_of_the_language_asked(language: OutputLanguage) -> None:
+    year = _YEARS[-1]
+    rows = _periods(year, language)
 
-    assert rows["0A"].name_words == _YEAR_WORD[code]
-    assert rows["0A"].label_words == "2026"
-    for month, name in enumerate(_MONTHS[code], start=1):
-        row = rows[f"{month:02d}"]
-        assert row.name_words == name
-        assert row.label_words == f"2026 · {name}"
-    for quarter in ("1T", "2T", "3T", "4T"):
-        assert rows[quarter].name_words == quarter
-        assert rows[quarter].label_words == f"2026 · {quarter}"
-    for row in rows.values():
+    for code, row in rows.items():
+        period = Period.from_year_and_code(year, code)
+        assert row.name_words == period_name_words(code, language)
+        assert row.label_words == period_words(period, language)
         assert row.name_words_language is language
         assert row.label_words_language is language
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage), ids=lambda language: language.value)
+def test_no_served_period_word_is_a_registry_code(language: OutputLanguage) -> None:
+    for year in _YEARS:
+        for code, row in _periods(year, language).items():
+            for words in (row.name_words, row.label_words):
+                assert _BARE_CODE.search(words) is None, (language, code, words)
+                assert code not in words.split(), (language, code, words)
+
+
+def test_spanish_names_a_quarter_a_month_and_the_year_in_words() -> None:
+    year = _YEARS[-1]
+    rows = _periods(year, OutputLanguage.ES)
+
+    assert (rows["1T"].name_words, rows["1T"].label_words) == ("1.er trimestre", f"1.er trimestre {year}")
+    assert (rows["4T"].name_words, rows["4T"].label_words) == ("4.º trimestre", f"4.º trimestre {year}")
+    assert (rows["03"].name_words, rows["03"].label_words) == ("marzo", f"marzo {year}")
+    assert (rows["0A"].name_words, rows["0A"].label_words) == ("anual", f"Anual {year}")
 
 
 def test_the_four_languages_word_the_year_and_every_month_differently_from_each_other() -> None:
@@ -340,32 +298,6 @@ def test_the_four_languages_word_the_year_and_every_month_differently_from_each_
     for code in ("0A", *(f"{month:02d}" for month in range(1, 13))):
         words = [by_language[language][code].name_words for language in OutputLanguage]
         assert len(set(words)) >= 3, (code, words)
-
-
-@pytest.mark.parametrize("locale", [language.value for language in OutputLanguage])
-def test_every_period_word_is_authored_in_the_locale_catalogue(locale: str) -> None:
-    catalogue = yaml.safe_load(
-        files("cadrumo").joinpath("locales", locale, "application.yml").read_text(encoding="utf-8")
-    )
-    served = catalogue["application"]["ledger"]["periods"]["served"]
-
-    assert set(served) == {
-        "annual",
-        "label",
-        "january",
-        "february",
-        "march",
-        "april",
-        "may",
-        "june",
-        "july",
-        "august",
-        "september",
-        "october",
-        "november",
-        "december",
-    }
-    assert all(isinstance(word, str) and word.strip() for word in served.values())
 
 
 def test_a_day_in_a_year_no_period_can_be_named_for_is_refused_at_the_request() -> None:
@@ -472,7 +404,7 @@ def test_the_entry_options_read_serves_the_periods_with_the_vocabularies(
     (day,) = periods.days
     assert (day.quarterly.filing_year, day.quarterly.code) == (2025, "4T")
     assert {row.name_words_language for row in periods.periods} == {OutputLanguage.CA}
-    assert next(row for row in periods.periods if row.period.code == "03").name_words == "Març"
+    assert next(row for row in periods.periods if row.period.code == "03").name_words == "març"
     # The year field offers the envelope's years, every one from its floor to its horizon, oldest first.
     envelope = filing_year_envelope()
     assert periods.filing_years == tuple(range(envelope.floor, envelope.horizon + 1))
