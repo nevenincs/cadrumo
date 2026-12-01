@@ -457,6 +457,8 @@ NEW_DECLARATION_FOCUS_KEY: Final = "declarations.new"
 """The focus that opens the overview straight onto its new-declaration picker."""
 SEARCH_DECLARATIONS_FOCUS_KEY: Final = "declarations.search"
 """The focus that opens the overview with its search field ready for typing."""
+OPEN_DECLARATION_FOCUS_KEY: Final = "declarations.open"
+"""The focus that opens one declaration's own work; its restore token names the work unit."""
 
 
 def calendar_focus_key(row: DeclarationsCalendarEntryRefV1) -> str:
@@ -523,6 +525,7 @@ def calendar_aeat_label(value: OverviewAeatSubmissionState | None) -> str:
 __all__ = [
     "CALENDAR_FOCUS_KEY",
     "NEW_DECLARATION_FOCUS_KEY",
+    "OPEN_DECLARATION_FOCUS_KEY",
     "SEARCH_DECLARATIONS_FOCUS_KEY",
     "DeclarationsCalendarController",
     "DeclarationsProjectionScreen",

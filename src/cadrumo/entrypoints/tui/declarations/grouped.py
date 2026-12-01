@@ -34,6 +34,7 @@ from ..components.theme import CADRUMO_CSS_TOKENS, tokenised
 from ..components.widgets import ContentDataTable, ContentScroll
 from .controller import (
     NEW_DECLARATION_FOCUS_KEY,
+    OPEN_DECLARATION_FOCUS_KEY,
     SEARCH_DECLARATIONS_FOCUS_KEY,
     DeclarationsRouteRequested,
     DeclarationsWorkspaceController,
@@ -137,7 +138,8 @@ class GroupedDeclarationsScreen(DeclarationsWorkspaceScreen):
     def on_mount(self) -> None:
         """Populate the joined portfolio and restore its semantic selection."""
         self.rows = declaration_list_rows(self.controller.projection, self.controller.calendar_projection)
-        self.selected_work_unit_id = self.controller.restored_id("declarations.work")
+        opened = self.controller.restored_id(OPEN_DECLARATION_FOCUS_KEY)
+        self.selected_work_unit_id = opened or self.controller.restored_id("declarations.work")
         self._populate()
         self.query_one("#declarations-new", Button).disabled = self.controller.work_create_handoff is None
         for button, destination in (
@@ -157,6 +159,24 @@ class GroupedDeclarationsScreen(DeclarationsWorkspaceScreen):
             self.call_after_refresh(self.action_new)
         elif focus is not None and focus.semantic_key == SEARCH_DECLARATIONS_FOCUS_KEY:
             self.call_after_refresh(self.action_search)
+        elif opened is not None:
+            # Home's next action for one declaration is taken inside it.
+            self.call_after_refresh(self._activate_declaration, opened)
+
+    def _activate_declaration(self, work_unit_id: str) -> None:
+        """Take the named declaration's row step, or say why it cannot be opened here."""
+        row = next(
+            (
+                item
+                for item in self.rows
+                if item.declaration is not None and str(item.declaration.work_unit_id) == work_unit_id
+            ),
+            None,
+        )
+        if row is None:
+            self.refuse_handoff()
+            return
+        self._activate_row(row)
 
     @override
     async def refresh_language(self) -> None:

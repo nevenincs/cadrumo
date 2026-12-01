@@ -19,6 +19,7 @@ from .components.account_chrome import AccountActionV1
 from .declarations.controller import (
     CALENDAR_FOCUS_KEY,
     NEW_DECLARATION_FOCUS_KEY,
+    OPEN_DECLARATION_FOCUS_KEY,
     SEARCH_DECLARATIONS_FOCUS_KEY,
     calendar_address_focus_key,
 )
@@ -63,6 +64,20 @@ _HOME_ACCOUNT_LINK_ACTIONS: Final[Mapping[HomeLinkV1, AccountActionV1]] = Mappin
     {HomeLinkV1.PROFILE: AccountActionV1.PROFILE, HomeLinkV1.SIGN_OUT: AccountActionV1.SIGN_OUT}
 )
 """The account links, performed by the same doors as their keys and palette entries."""
+
+
+def _open_declaration_target(work_unit_id: str | None) -> TuiNavigationTargetV1 | None:
+    """The declarations page opening one declaration's own work, or ``None`` when no declaration is named."""
+    if work_unit_id is None:
+        return None
+    try:
+        focus = TuiFocusIdentityV1(
+            destination="workbench.declarations", semantic_key=OPEN_DECLARATION_FOCUS_KEY, restore_token=work_unit_id
+        )
+    except ValueError:
+        # An identity the focus contract cannot carry cannot be opened by it.
+        return None
+    return TuiNavigationTargetV1(destination="workbench.declarations", focus=focus)
 
 
 class RootNavigationMixin:
@@ -181,7 +196,9 @@ class RootNavigationMixin:
                         focus=TuiFocusIdentityV1(destination=destination, semantic_key=f"action.{action_id}"),
                         action_candidate_id=action_id,
                     )
-            return None
+            # A declaration's own next step (continue, fix, generate the file)
+            # is taken inside that declaration, so the row opens it there.
+            return _open_declaration_target(row.work_unit_id)
         work_unit_id = home_target_work_unit_id(row)
         if work_unit_id is not None:
             try:
