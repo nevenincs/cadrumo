@@ -10649,7 +10649,9 @@ workspace:
       filter:
         all: All
         attention: Needs attention
+        due_count: '{count} due'
         not_started: Not started
+        overdue_count: '{count} overdue'
         recorded: Recorded as filed
         this_year: This year
         todo: To do

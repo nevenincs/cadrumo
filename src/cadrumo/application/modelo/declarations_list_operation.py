@@ -53,6 +53,10 @@ from .declarations_list import (
     calendar_sources,
     deadline_note_words,
     declaration_list_rows,
+    due_count,
+    due_count_words,
+    overdue_count,
+    overdue_count_words,
     pending_count,
     source_notices,
     undetermined_count,
@@ -98,6 +102,14 @@ class ModeloDeclarationsListProjectionV1(BaseModel):
     undetermined_count: int = Field(ge=0)
     #: ``undetermined_count`` in the filer's language; ``None`` when it is zero.
     undetermined_count_words: str | None = None
+    #: How many rows have a deadline already passed and still to meet, each counted by its own ``days_overdue``.
+    overdue_count: int = Field(ge=0)
+    #: ``overdue_count`` in the filer's language; ``None`` when it is zero.
+    overdue_count_words: str | None = None
+    #: How many rows have a deadline still open to meet, each counted by its own ``days_remaining``.
+    due_count: int = Field(ge=0)
+    #: ``due_count`` in the filer's language; ``None`` when it is zero.
+    due_count_words: str | None = None
     #: Every area of the local declarations, in canonical order, with whether it could be read and when.
     zones: tuple[ModeloDeclarationsListZoneV1, ...]
     #: Every source of the filing calendar, with whether it could be read and when.
@@ -187,6 +199,10 @@ def project_declarations_list(
             pending_count=pending_count(rows),
             undetermined_count=undetermined_count(rows),
             undetermined_count_words=undetermined_count_words(rows, language),
+            overdue_count=overdue_count(rows),
+            overdue_count_words=overdue_count_words(rows, language),
+            due_count=due_count(rows),
+            due_count_words=due_count_words(rows, language),
             zones=zone_states(workspace, language),
             sources=calendar_sources(calendar, language),
             notices=source_notices(workspace, calendar, language, activity_start_unanswered=activity_start_unanswered),

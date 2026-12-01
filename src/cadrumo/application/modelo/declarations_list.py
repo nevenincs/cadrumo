@@ -702,10 +702,34 @@ def undetermined_count(rows: tuple[DeclarationListRow, ...]) -> int:
 
 def undetermined_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
     """The undetermined count as the list says it beside the pending one; ``None`` when nothing is undetermined."""
-    count = undetermined_count(rows)
+    return _count_words("undetermined_count", undetermined_count(rows), language)
+
+
+def overdue_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many rows have a deadline already passed and still to meet, as each row counts its own days overdue."""
+    return sum(1 for row in rows if row_days(row)[1] is not None)
+
+
+def overdue_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
+    """The overdue count as the list says it; ``None`` when nothing is overdue."""
+    return _count_words("overdue_count", overdue_count(rows), language)
+
+
+def due_count(rows: tuple[DeclarationListRow, ...]) -> int:
+    """How many rows have a deadline still open to meet, as each row counts its own days remaining."""
+    return sum(1 for row in rows if row_days(row)[0] is not None)
+
+
+def due_count_words(rows: tuple[DeclarationListRow, ...], language: OutputLanguage) -> str | None:
+    """The count of open deadlines as the list says it; ``None`` when none is open."""
+    return _count_words("due_count", due_count(rows), language)
+
+
+def _count_words(key: str, count: int, language: OutputLanguage) -> str | None:
+    """One of the list's counts in the filer's language, ``None`` when it is zero."""
     if count == 0:
         return None
-    return tr("workspace.declarations.list.filter.undetermined_count", count=count, locale=language.value)
+    return tr("workspace.declarations.list.filter." + key, count=count, locale=language.value)
 
 
 def applicable_modelos(rows: tuple[DeclarationListRow, ...]) -> frozenset[str]:
@@ -822,6 +846,8 @@ __all__ = [
     "deadline_note_words",
     "declaration_list_rows",
     "declaration_list_state_order_key",
+    "due_count",
+    "due_count_words",
     "existing_declaration",
     "group_words",
     "is_unlinked_local_draft",
@@ -830,6 +856,8 @@ __all__ = [
     "observed_text",
     "opens_aeat_filing",
     "opens_local_work",
+    "overdue_count",
+    "overdue_count_words",
     "pending_count",
     "preferred_creation_target",
     "result_words",

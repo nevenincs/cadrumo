@@ -10864,7 +10864,9 @@ workspace:
       filter:
         all: Totes
         attention: Requereix atenció
+        due_count: '{count} dins de termini'
         not_started: Sense començar
+        overdue_count: '{count} fora de termini'
         recorded: Registrades com a presentades
         this_year: Aquest any
         todo: Pendents

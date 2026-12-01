@@ -323,6 +323,33 @@ def test_the_list_counts_what_is_owed_apart_from_what_the_profile_leaves_undeter
     assert restored == projection
 
 
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_the_list_counts_its_overdue_and_open_deadlines_as_each_row_counts_its_days(language: OutputLanguage) -> None:
+    soon = _entry(external=False, period=Period.from_year_and_code(_YEAR, "2T"), close=date(_YEAR, 5, 5))
+    overdue = _entry(external=False)
+    third = Period.from_year_and_code(_YEAR, "3T")
+    recorded = _local(DeclarationSummaryState.RECORDED, work="c" * 64).model_copy(update={"period": third})
+    recorded_deadline = _entry(external=False, period=third, close=date(_YEAR, 5, 2))
+    advice = (AdvisedObligation(modelo="130", reason=CoverageAdviceReason.APPLICABILITY_UNDETERMINED),)
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=language
+    )
+
+    projection = project_declarations_list(
+        request, _workspace(recorded), _calendar(soon, overdue, recorded_deadline, advised=advice)
+    )
+
+    # Each count agrees with the days the rows themselves carry; a recorded return and an advised one have none.
+    assert projection.overdue_count == sum(1 for row in projection.rows if row.days_overdue is not None) == 1
+    assert projection.due_count == sum(1 for row in projection.rows if row.days_remaining is not None) == 1
+    assert projection.overdue_count_words == tr(
+        "workspace.declarations.list.filter.overdue_count", count=1, locale=language.value
+    )
+    assert projection.due_count_words == tr(
+        "workspace.declarations.list.filter.due_count", count=1, locale=language.value
+    )
+
+
 def test_nothing_undetermined_says_no_undetermined_count() -> None:
     request = ModeloDeclarationsListRequest(
         profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.EN
@@ -332,6 +359,7 @@ def test_nothing_undetermined_says_no_undetermined_count() -> None:
 
     assert (projection.pending_count, projection.undetermined_count) == (1, 0)
     assert projection.undetermined_count_words is None
+    assert (projection.due_count, projection.due_count_words) == (0, None)
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage))

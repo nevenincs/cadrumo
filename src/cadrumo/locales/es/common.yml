@@ -10886,7 +10886,9 @@ workspace:
       filter:
         all: Todas
         attention: Requiere atención
+        due_count: '{count} en plazo'
         not_started: Sin empezar
+        overdue_count: '{count} fuera de plazo'
         recorded: Registradas como presentadas
         this_year: Este año
         todo: Pendientes

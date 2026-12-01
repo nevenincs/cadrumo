@@ -195,6 +195,10 @@ export type ModeloDeclarationsListProjectionV1 = {
   pending_count: number;
   undetermined_count: number;
   undetermined_count_words: string | null;
+  overdue_count: number;
+  overdue_count_words: string | null;
+  due_count: number;
+  due_count_words: string | null;
   zones: ModeloDeclarationsListZoneV1[];
   sources: ModeloDeclarationsListSourceV1[];
   notices: string[];
