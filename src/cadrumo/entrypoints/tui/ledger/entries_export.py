@@ -8,13 +8,15 @@ the ledger does not list the export.
 
 from __future__ import annotations
 
+import asyncio
 from itertools import count
+from pathlib import Path
 from typing import ClassVar, Final, cast, override
 
 from pydantic import ValidationError
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.widgets import Button, Checkbox, Input, Select, Static
+from textual.widgets import Button, Checkbox, DirectoryTree, Input, Select, Static
 
 from ....application.export.tabular import ExportSerializationFormat
 from ....application.ledger.export_operation import LedgerExportProjection, LedgerExportRequest
@@ -25,6 +27,7 @@ from ....core.operations import OperationEffect
 from ..account import AccountSessionExpiredError
 from ..components.language import localized
 from ..components.theme import tokenised
+from ..components.widgets import ContentScroll
 from ..components.workspace_host import replace_workspace_body
 from ..operations.outcome import OperationOutcomeUnknownError
 from .controller import LedgerWorkspaceController
@@ -96,6 +99,7 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
         .entries-export-row { height: auto; width: 100%; }
         .entries-export-row > * { width: 1fr; min-width: 0; }
         #entries-export-summary { height: auto; }
+        #entries-export-tree { height: $cadrumo-log-max-height; }
         #entries-export-again { display: none; }
         #entries-export-again.-open { display: block; }
         """
@@ -139,6 +143,9 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
                 Static(tr("tui.ledger.entry_tools.export.path"), markup=False), "tui.ledger.entry_tools.export.path"
             )
             yield Input(id="entries-export-path")
+            yield localized(
+                Button(tr("tui.ledger.import.browse"), id="entries-export-browse"), "tui.ledger.import.browse"
+            )
             with Horizontal(classes="entries-export-row"):
                 yield localized(
                     Button(tr("tui.ledger.entry_tools.export.review"), id="entries-export-review", variant="primary"),
@@ -205,23 +212,13 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Route each control through the flow's guarded transitions."""
-        notice = self.query_one("#ledger-refusal", Static)
         status = self.query_one("#ledger-flow-status", Static)
         match event.button.id:
             case "entries-export-review" if self.flow_state is LedgerFlowState.EDITING:
-                try:
-                    self.staged = self._form_request()
-                except ValueError as error:
-                    notice.update(str(error))
-                    return
-                notice.update("")
-                self.query_one("#entries-export-summary", Static).update(joined(staged_export_lines(self.staged)))
-                self._lock_form()
-                self._transition(LedgerFlowState.CONFIRMING)
-                status.update(tr("tui.ledger.entry_tools.export.confirming"))
-                confirm = self.query_one("#entries-export-confirm", Button)
-                confirm.disabled = False
-                confirm.focus()
+                self._review()
+            case "entries-export-browse" if self.flow_state is LedgerFlowState.EDITING:
+                typed = self.query_one("#entries-export-path", Input).value.strip()
+                self.run_worker(self._mount_browser(typed), group="entries-export-browse", exclusive=True)
             case "entries-export-cancel" if self.can_cancel_flow:
                 self._cancel_flow()
             case "entries-export-confirm" if self.flow_state is LedgerFlowState.CONFIRMING:
@@ -235,6 +232,70 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
             case _:
                 return
 
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Enter in the destination reviews the export, as the review button does."""
+        if event.input.id == "entries-export-path" and self.flow_state is LedgerFlowState.EDITING:
+            event.stop()
+            self._review()
+
+    def _review(self) -> None:
+        """Stage the form as typed and ask for confirmation, or say why it cannot be staged."""
+        notice = self.query_one("#ledger-refusal", Static)
+        try:
+            self.staged = self._form_request()
+        except ValueError as error:
+            notice.update(str(error))
+            return
+        notice.update("")
+        self.query_one("#entries-export-summary", Static).update(joined(staged_export_lines(self.staged)))
+        self._lock_form()
+        self._transition(LedgerFlowState.CONFIRMING)
+        self.query_one("#ledger-flow-status", Static).update(tr("tui.ledger.entry_tools.export.confirming"))
+        confirm = self.query_one("#entries-export-confirm", Button)
+        confirm.disabled = False
+        confirm.focus()
+
+    @staticmethod
+    def _browse_root(typed: str) -> Path:
+        """Pick the folder to browse from; a stat can wait on a network drive, so it runs on a thread."""
+        path = Path(typed).expanduser()
+        if path.is_dir():
+            return path
+        if typed and path.parent.is_dir():
+            return path.parent
+        return Path.cwd()
+
+    async def _mount_browser(self, typed: str) -> None:
+        """Mount the tree only when asked: it keeps a loader running for as long as it exists."""
+        root = await asyncio.to_thread(self._browse_root, typed)
+        for existing in self.query("#entries-export-tree"):
+            existing.remove()
+        tree = DirectoryTree(root, id="entries-export-tree")
+        self.query_one("#ledger-page", ContentScroll).mount(
+            tree, after=self.query_one("#entries-export-browse", Button)
+        )
+        tree.focus()
+
+    def on_directory_tree_file_selected(self, event: DirectoryTree.FileSelected) -> None:
+        """Take a browsed file as the destination; reviewing it says the file is written there."""
+        event.stop()
+        self._choose_destination(event.path)
+
+    def on_directory_tree_directory_selected(self, event: DirectoryTree.DirectorySelected) -> None:
+        """Write into a browsed folder under the file name already typed, or leave the name to type."""
+        event.stop()
+        typed = Path(self.query_one("#entries-export-path", Input).value.strip())
+        name = typed.name if typed.suffix else ""
+        self._choose_destination(event.path / name if name else event.path, folder=not name)
+
+    def _choose_destination(self, path: Path, *, folder: bool = False) -> None:
+        if self.flow_state is not LedgerFlowState.EDITING:
+            return
+        field = self.query_one("#entries-export-path", Input)
+        field.value = f"{path}{'/' if folder and not str(path).endswith(('/', chr(92))) else ''}"
+        field.focus()
+        field.cursor_position = len(field.value)
+
     def _start_again(self) -> None:
         screen = LedgerEntriesExportScreen(self.controller, self.doors)
         screen.back_area = self.back_area
@@ -247,6 +308,9 @@ class LedgerEntriesExportScreen(LedgerConfirmationFlowScreen):
             widget.disabled = True
         self.query_one("#entries-export-inactive", Checkbox).disabled = True
         self.query_one("#entries-export-review", Button).disabled = True
+        self.query_one("#entries-export-browse", Button).disabled = True
+        for tree in self.query("#entries-export-tree"):
+            tree.remove()
 
     async def _submit(self) -> None:
         """Write exactly the reviewed export and report what it wrote."""
