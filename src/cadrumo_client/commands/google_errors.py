@@ -1,4 +1,4 @@
-"""Shared refusal rendering for ``aeat config google`` commands."""
+"""Shared refusal rendering for ``cadrumo-runtime config google`` commands."""
 
 from __future__ import annotations
 

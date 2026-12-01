@@ -53,8 +53,9 @@ Cadrumo can connect to your Google account for two purposes:
 - to keep an encrypted copy of your profile's records in your Google Drive.
 
 The connection is optional. Cadrumo does not contact your Google account until
-you run `aeat config google login` in a terminal. Nothing is stored or written
-until you approve the request in your browser.
+you sign in: in the app, or with `cadrumo-runtime config google login` in a
+terminal. Nothing is stored or written until you approve the request in your
+browser.
 
 Google's permission screen shows the app name Cadrumo. Sign-in happens
 directly between your computer and Google. None of our servers is involved.
@@ -79,8 +80,8 @@ create.
   profile's encrypted storage on your computer and presents it only to Google.
 - **Sign-in record.** In the same encrypted storage, Cadrumo keeps your email
   address, the permissions you granted, the time you signed in, and the
-  identifier of the Google Drive folder it created. `aeat config google
-  status` shows your email address.
+  identifier of the Google Drive folder it created. `cadrumo-runtime
+  config google status` shows your email address.
 - **Folder.** Signing in creates one folder in your Google Drive, named
   Cadrumo plus a short profile identifier. Everything Cadrumo writes goes
   inside it.
@@ -122,7 +123,7 @@ including the Limited Use requirements.
 Cadrumo keeps the sign-in token and sign-in record until you sign out or
 delete the profile.
 
-- **Signing out.** `aeat config google logout` deletes the sign-in token and
+- **Signing out.** `cadrumo-runtime config google logout` deletes the sign-in token and
   the sign-in record from the profile, except the identifier of the Google
   Drive folder. Encrypted records of earlier Google commands in the profile
   may still contain your email address. Deleting the profile removes all of
