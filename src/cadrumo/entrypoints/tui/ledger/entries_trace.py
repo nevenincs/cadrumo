@@ -30,7 +30,7 @@ from ..components.theme import tokenised
 from ..components.widgets import ContentDataTable
 from ..components.workspace_host import replace_workspace_body
 from .controller import LedgerWorkspaceController
-from .entries_common import joined, lifecycle_label
+from .entries_common import joined, lifecycle_label, period_code_words
 from .entries_doors import LedgerEntriesDoorsV1
 from .workspace_presentation import door_refusal_text, ledger_workspace_page
 from .workspace_screen import LedgerWorkspaceScreen
@@ -74,7 +74,7 @@ def track_lines(track: LedgerTrackProjection) -> tuple[str, ...]:
                 "tui.ledger.entry_tools.trace.participation",
                 modelo=item.modelo,
                 year=item.filing_year,
-                period=item.period.code,
+                period=period_code_words(item.period.code),
                 state=item.revision_state,
             )
             for item in track.participated_in

@@ -366,7 +366,7 @@ async def test_reset_needs_a_reason_before_its_preview() -> None:
 
 
 def test_period_choices_are_the_canonical_codes_without_instalments() -> None:
-    codes = [code for code, _label in period_options()]
+    codes = [code for _label, code in period_options()]
 
     assert codes == ["1T", "2T", "3T", "4T", "0A", *(f"{month:02d}" for month in range(1, 13))]
     assert not {"1P", "2P", "3P", "4P"} & set(codes)

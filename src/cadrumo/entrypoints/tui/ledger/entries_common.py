@@ -10,6 +10,7 @@ from typing import Final
 from textual.widgets import Select
 
 from ....application.ledger.transaction_projection import LedgerTransactionProjection
+from ....application.modelo.finding_message_text import FindingFactKind, fact_text
 from ....application.modelo.value_presentation import SCREEN_MINUS_SIGN, group_decimal_text, money_words
 from ....application.modelo.work_form_wording import date_text
 from ....application.operations.public_period import PublicPeriod
@@ -130,9 +131,14 @@ def short_id(transaction_id: str) -> str:
     return transaction_id[:12]
 
 
+def period_code_words(code: str) -> str:
+    """Name a period code the way the operator reads it ("anual", "1.er trimestre"), never as the registry's code."""
+    return fact_text(FindingFactKind.PERIOD, code, OutputLanguage(output_language()), box_words={}) or code
+
+
 def period_options() -> tuple[tuple[str, str], ...]:
-    """The period choices; AEAT codes are official tokens and stay untranslated."""
-    return tuple((code, code) for code in PERIOD_CODES)
+    """The period choices in words; each still submits its AEAT code."""
+    return tuple((period_code_words(code), code) for code in PERIOD_CODES)
 
 
 def selected_value(select: Select[str]) -> str | None:
@@ -169,7 +175,7 @@ def period_label(period: PublicPeriod | None) -> str:
     """Name a period, or say that every period is included."""
     if period is None:
         return tr("tui.ledger.entry_tools.period.all")
-    return tr("tui.ledger.entry_tools.period.named", year=period.filing_year, code=period.code)
+    return tr("tui.ledger.entry_tools.period.named", year=period.filing_year, code=period_code_words(period.code))
 
 
 def joined(lines: Iterable[str]) -> str:
@@ -187,6 +193,7 @@ __all__ = [
     "entry_label",
     "joined",
     "lifecycle_label",
+    "period_code_words",
     "period_label",
     "period_options",
     "read_period",

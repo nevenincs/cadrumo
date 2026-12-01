@@ -21,6 +21,7 @@ from ..components.widgets import ContentDataTable
 from .categorisation_common import CategorisationScreen, StagedChangeV1, action, action_row, heading, line
 from .categorisation_doors import LedgerParticipationDoorV1, LedgerParticipationRebuildDoorV1
 from .controller import LedgerWorkspaceController
+from .entries_common import period_code_words
 
 
 class LedgerParticipationScreen(CategorisationScreen):
@@ -80,7 +81,7 @@ class LedgerParticipationScreen(CategorisationScreen):
         for item in self.participations:
             table.add_row(
                 item.modelo,
-                f"{item.period.filing_year} {item.period.code}",
+                f"{period_code_words(item.period.code)} {item.period.filing_year}",
                 item.revision_state,
                 item.justificante_reference or "-",
                 key=item.calculation_revision_id,

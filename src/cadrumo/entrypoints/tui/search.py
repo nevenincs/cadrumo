@@ -14,6 +14,7 @@ from typing import Final, Protocol, override, runtime_checkable
 
 from textual.command import DiscoveryHit, Hit, Hits, Provider
 
+from ...application.modelo.finding_message_text import FindingFactKind, fact_text
 from ...application.search.workbench import (
     WorkbenchSearchLabelKey,
     WorkbenchSearchRequest,
@@ -23,7 +24,8 @@ from ...application.search.workbench import (
     WorkbenchSearchStatus,
 )
 from ...core.errors.hierarchy import CadrumoError
-from ...core.i18n.render import tr
+from ...core.external_constants import OutputLanguage
+from ...core.i18n.render import output_language, tr
 from .navigation import (
     DestinationUnavailableError,
     NavigationContractError,
@@ -178,6 +180,12 @@ ACTION_LOCALE_KEYS: Final[Mapping[str, str]] = {
 }
 
 
+def _period_words(code: str, locale: str | None) -> str:
+    """Name a period code in words ("anual", "1.er trimestre") in the result's language."""
+    language = OutputLanguage(locale or output_language())
+    return fact_text(FindingFactKind.PERIOD, code, language, box_words={}) or code
+
+
 def _render_locale(key: str, locale: str | None, **values: object) -> str:
     """Render one palette label, optionally under a test-selected locale."""
     if locale is None:
@@ -198,7 +206,7 @@ def result_text(result: WorkbenchSearchResult, *, locale: str | None = None) -> 
                 locale,
                 modelo=result.address.modelo,
                 filing_year=result.address.filing_year,
-                period=result.address.period.registry_token,
+                period=_period_words(result.address.period.registry_token, locale),
             )
         )
     return " · ".join(parts)
