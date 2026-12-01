@@ -8,6 +8,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ..adapters.outbound.google.artifact_receipt_store import GoogleArtifactReceiptStore
 from ..adapters.outbound.storage.factory import build_google_credentials, resolve_drive_root_folder_id
+from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ..application.export.google_operation import publish_google_review
 from ..application.export.google_review_operation_contracts import GoogleReviewOperationPorts
@@ -16,6 +17,7 @@ from ..application.export.publication_receipt import PublicationReceipt, Readabl
 from ..application.export.review_snapshot import ReviewSnapshot
 from ..application.storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata
 from ..application.storage.calc_sheets.review_labels import ReviewWorkbookLabels
+from ..application.storage.calc_sheets.review_workbook import review_invoice_name
 from ..application.user_profile.access_errors import ProfileAccessRefusedError
 from ..application.user_profile.google_configuration_operation_ports import (
     GoogleConfigurationAcknowledgement,
@@ -44,6 +46,17 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
         if root is None:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
         return root
+
+    def linked_invoice_names(snapshot: ReviewSnapshot) -> dict[str, str]:
+        linked = {row.invoice_id for row in snapshot.ledger_rows if row.invoice_id is not None}
+        if not linked:
+            return {}
+        invoices = (
+            InvoiceCatalogueRepository(bucket_id=profile, objects=secure_object_repository_for_bucket(profile))
+            .load()
+            .invoices
+        )
+        return {key: review_invoice_name(invoices[key]) for key in linked if key in invoices}
 
     def load_publication(publication_id: UUID) -> PublicationReceipt | None:
         store = GoogleArtifactReceiptStore(secure_object_repository_for_bucket(profile), profile_id=profile_id)
@@ -95,6 +108,7 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
             prepared=Prepared(),
             exported_at=now(),
             label=ReviewWorkbookLabels(OutputLanguage(output_language())),
+            invoice_names=linked_invoice_names(snapshot),
         )
 
     return GoogleReviewOperationPorts(

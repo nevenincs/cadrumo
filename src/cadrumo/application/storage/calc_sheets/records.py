@@ -40,8 +40,10 @@ from pydantic import BaseModel, Field, field_serializer, model_validator
 
 from ....core.casilla_id import CasillaId
 from ....core.errors.hierarchy import pydantic_validation_boundary
+from ....core.external_constants import OutputLanguage
 from ....core.filing_year import FilingYear
 from ....core.hex import Hex64Str
+from ....core.i18n.render import output_language
 from ....core.identity.digest import ContentDigest
 from ....core.identity.transaction_ids import TransactionId
 from ....core.models import STRICT_FROZEN_CONFIG
@@ -63,6 +65,7 @@ from ....domain.calculations.registry.schema_base import (
     CasillaSignConstraintValue,
 )
 from ....domain.calculations.registry.schema_scalars import DecimalValue
+from ...modelo.value_presentation import date_words
 from .errors import CalcSheetsRecordError
 from .theme import WORKBOOK_FONT_FAMILY, StyleRole
 
@@ -1030,8 +1033,9 @@ class SheetReviewMetadata(BaseModel):
 
     @property
     def document_title(self) -> str:
-        """Readable copy date and short discriminator; receipts retain full identity."""
-        return f"{self.title} · {self.exported_at:%Y-%m-%d %H:%M} UTC · {self.publication_id.hex[:8]}"
+        """The title and the local copy date in the operator's words; receipts retain full identity."""
+        copied = date_words(self.exported_at.astimezone().date(), OutputLanguage(output_language()))
+        return f"{self.title} · {copied}"
 
     @model_validator(mode="after")
     @pydantic_validation_boundary

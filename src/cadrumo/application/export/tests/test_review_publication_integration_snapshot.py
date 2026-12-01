@@ -49,6 +49,7 @@ def _prepare(snapshot: ReviewSnapshot, publication: PublicationReceipt) -> Sheet
         authorization=acceptance_authorization(publication, ledger_only=snapshot.selection.kind == "ledger"),
         exported_at=EXPORTED_AT,
         label=acceptance_label,
+        invoice_names={},
     )
 
 

@@ -11,7 +11,7 @@ outside this application package by the authorised production composition step.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Protocol, Self
 from uuid import UUID
@@ -275,12 +275,15 @@ def prepare_google_review_plan(
     authorization: ReadableExportAuthorization,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    invoice_names: Mapping[str, str],
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Prepare a new review after runtime disclosure, without any provider access.
 
     The caller resolves the selected saved snapshot once and admits disclosure
     through the runtime. These correlation checks cannot grant that authority.
     Published or uncertain receipts belong to reconciliation, never population.
+    ``invoice_names`` names each linked invoice by its number, counterparty and
+    issue date, keyed by the invoice a movement links.
     """
     if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT).enabled:
         raise GoogleSheetsExportCapabilityDisabledError("Google Sheets export capability is disabled")
@@ -301,6 +304,7 @@ def prepare_google_review_plan(
         publication_id=publication.publication_id,
         exported_at=exported_at,
         label=label,
+        invoice_names=invoice_names,
     )
 
 
@@ -337,6 +341,7 @@ def publish_google_review(
     prepared: GoogleSheetsReviewPreparedPort,
     exported_at: datetime,
     label: ReviewLabelResolver,
+    invoice_names: Mapping[str, str],
 ) -> PublicationReceipt:
     """Hand a new baseline to admitted transport inside the supervisor's effect guard.
 
@@ -351,6 +356,7 @@ def publish_google_review(
         authorization=authorization,
         exported_at=exported_at,
         label=label,
+        invoice_names=invoice_names,
     )
     result = prepared.execute(plan, publication)
     _require_receipt_identity(result, publication)
