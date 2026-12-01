@@ -327,22 +327,42 @@ class OperationRelay:
     def _result(self, operation_id: str, *, deadline: float) -> dict[str, object]:
         projection = self._observe(operation_id, 0, deadline=deadline).projection
         contract = projection.definition_contract
-        schema = self._result_schema(projection)
-        document = self._client.read_result_document(
-            OperationResultProjectionRequestV1(
-                operation_id=projection.operation_id,
-                terminal_revision=projection.revision,
-                definition_contract_digest=contract.definition_contract_digest,
-                result_schema=schema,
-            ),
-            timeout=remaining_budget(deadline),
-            deadline=deadline,
-        )
+        try:
+            schema = self._result_schema(projection)
+        except RelayRefusedError as refused:
+            _log_unread_result(projection, cause="no_result", read_code=refused.code)
+            raise
+        try:
+            document = self._client.read_result_document(
+                OperationResultProjectionRequestV1(
+                    operation_id=projection.operation_id,
+                    terminal_revision=projection.revision,
+                    definition_contract_digest=contract.definition_contract_digest,
+                    result_schema=schema,
+                ),
+                timeout=remaining_budget(deadline),
+                deadline=deadline,
+            )
+        except FrontendRefusedError as error:
+            _log_unread_result(projection, cause="runtime_refused", read_code=error.reason)
+            raise
+        except RefusalError as error:
+            # Logged here, once, and closed as the relay's own unavailable.
+            _log_unread_result(projection, cause="transport_refused", read_code=error.reason.value)
+            raise RelayRefusedError("unavailable") from None
+        except ValidationError:
+            _log_unread_result(projection, cause="invalid_document", read_code="invalid_projection")
+            raise RelayRefusedError("unavailable") from None
         if document.get("outcome") == "refused":
+            code = document.get("code")
+            _log_unread_result(
+                projection, cause="projection_refused", read_code=code if isinstance(code, str) else "unnamed"
+            )
             raise RelayRefusedError("no_result")
         if document.get("result_schema") != schema.model_dump(mode="json") or document.get(
             "definition_contract_digest"
         ) != str(contract.definition_contract_digest):
+            _log_unread_result(projection, cause="identity_mismatch", read_code="unavailable")
             raise RelayRefusedError("unavailable")
         return {
             "kind": "operation_result",
@@ -447,6 +467,28 @@ class OperationRelay:
             raise RelayRefusedError(OperationCancellationRefusalV1.model_validate_json(encoded).code.value)
         OperationCancellationSuccessV1.model_validate_json(encoded)
         return {"kind": "operation_cancel_requested", "operation_id": operation_id}
+
+
+def _log_unread_result(projection: OperationPublicProjectionV1, *, cause: str, read_code: str) -> None:
+    """Record once why a settled operation's result or refusal detail could not be read for the window.
+
+    Only the operation's identity, its terminal facts and closed codes are
+    recorded; nothing of the document or the request is.
+    """
+    condition = projection.terminal_condition
+    diagnostic_event(
+        _LOGGER,
+        "session_hold_result_unread",
+        level=logging.WARNING,
+        fields={
+            "operation_id": str(projection.operation_id),
+            "definition_id": str(projection.definition_id),
+            "terminal_condition": "none" if condition is None else condition.value,
+            "refusal_code": projection.refusal_ref or projection.failure_error_code or "none",
+            "cause": cause,
+            "read_code": read_code,
+        },
+    )
 
 
 def relay_reply(

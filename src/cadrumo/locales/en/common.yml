@@ -11608,6 +11608,8 @@ workspace:
       failed: It could not be done. Try again.
       not_done: It was not done; nothing changed.
       refused: Not done. Nothing changed.
+      refused_unread: Not done, and nothing changed, but Cadrumo could not read the
+        reason.
       request_not_accepted: 'Not done, and nothing changed: Cadrumo did not accept
         what this window asked for. This is a fault in the app, not in your data.'
     page:
