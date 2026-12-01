@@ -2,6 +2,7 @@ import { useCallback, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContract/modeloWorkForm";
 import type { WindowPlace } from "../../../shell/refusal";
+import { ServedStep } from "../../ledger/documents/ServedStep";
 import type { HistoryNotice } from "./HistoryView";
 
 // How long what an operation said stands on a declaration's workspace, and
@@ -110,5 +111,25 @@ export function StatementDoor({
     >
       {statement.words}
     </Button>
+  );
+}
+
+/** The ways out a refusal serves that its notice offers beside its words:
+ * opening the profile detail it names at its field, and stating a figure on
+ * this declaration's form. */
+export function NoticeDoors({
+  notice,
+  onOpenForm,
+}: {
+  notice: NonNullable<HistoryNotice>;
+  onOpenForm: () => void;
+}) {
+  return (
+    <>
+      {notice.profileStep && <ServedStep step={notice.profileStep} />}
+      {notice.statement && (
+        <StatementDoor statement={notice.statement} onOpenForm={onOpenForm} />
+      )}
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import type { LedgerErrorDetail } from "../../../shell/ledger";
+import { isProfileStep, type LedgerErrorDetail } from "../../../shell/ledger";
 import { refusalWays, servedVerdictFromJson } from "../../../shell/refusal";
 import type { Translate } from "../../../shell/strings";
 import type { OperationRun } from "../dialogs/operationRun";
@@ -43,8 +43,8 @@ export function runNotice(
       return null;
     case "refused": {
       // The backend words why; the window shows it as served, with the
-      // movement it names one step away, and a further way out it serves on
-      // this declaration's form.
+      // movement or profile detail it names one step away, and a further way
+      // out it serves on this declaration's form.
       const statement = onTheForm(run.detail);
       return {
         tone: "warning",
@@ -75,6 +75,9 @@ export function runNotice(
                 words: run.step.words,
               },
             }
+          : {}),
+        ...(run.step && isProfileStep(run.step)
+          ? { profileStep: run.step }
           : {}),
         ...(statement ? { statement } : {}),
       };

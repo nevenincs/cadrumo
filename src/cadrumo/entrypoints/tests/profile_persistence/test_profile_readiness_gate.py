@@ -93,8 +93,7 @@ def test_modelo_baseline_accepts_canonical_repeatable_activity_row() -> None:
         context=profile_creation_context_for_test(),
     )
 
-    missing = modelo_work_profile_baseline_missing_paths(record, schema=published_profile_schema(), modelo="130")
-    assert "activities.description" not in missing
+    assert modelo_work_profile_baseline_missing_paths(record, modelo="130") == ()
 
 
 def _seed_profile_record(record: UserProfileRecord) -> None:

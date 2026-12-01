@@ -10,8 +10,21 @@
 // out where the model gives it a default.
 
 import type { BindingSourceKind } from "./modelo";
-import type { SourceSurface } from "./modeloWork";
-import type { OperationNextStepV1 } from "./modeloWorkForm";
+import type { ModeloFormJourney, SourceSurface } from "./modeloWork";
+import type {
+  OperationNextStepV1,
+  PublicModeloWorkForm,
+} from "./modeloWorkForm";
+
+/**
+ * Typed local-human workbench view of ModeloWorkFormLoadV1.
+ */
+export type PublicModeloWorkFormLoadV1 = {
+  form: PublicModeloWorkForm;
+  verified: boolean;
+  filed: boolean;
+  journey: ModeloFormJourney;
+};
 
 /**
  * Typed local-human view of RefundEligibility: whether the IVA refund may be

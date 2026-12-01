@@ -30,6 +30,7 @@ from cadrumo.entrypoints.tests.modelo_operator_work_storage import SeededOperato
 from ...adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from ...adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
 from ...adapters.persistence.storage.operator_scope import build_operator_scope_ports
+from ...application.modelo.action_errors import ModeloProfileReadinessError
 from ...application.modelo.calculation_note_gate import ModeloCalculationBlockedError, blocking_calculation_issues
 from ...application.modelo.calculation_notes import CALCULATION_NOTES
 from ...application.modelo.edit_models import (
@@ -66,6 +67,7 @@ from ...application.modelo.work_form_models import (
 from ...application.modelo.work_form_service import ModeloWorkFormLoadV1, load_modelo_work_form, modelo_form_snapshot
 from ...application.modelo.work_review import ModeloWorkReview, build_modelo_work_review
 from ...application.modelo.work_verification_contracts import ModeloWorkVerifyPublicResultV2, ModeloWorkVerifyRequest
+from ...application.modelo.workbench_read import read_modelo_workbench_form
 from ...application.operations.models import OperationIdentity, OperationRequest
 from ...application.operations.owner import OperationExecutorContext
 from ...core.casilla_id import validated_casilla_id
@@ -77,7 +79,9 @@ from ...domain.modelos.calculation_revision import CalculationRevision, Calculat
 from ...domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ...domain.modelos.verification_report import ModeloVerificationFindingKind
 from ..adapter_composition_work_ports import build_verification_repository_bundle
+from ..operation_composition_inputs import build_modelo_workbench_read_ports
 from .executor_context_stand_ins import RecordedEvents, RecordedOperands, UninterruptedCancellation
+from .production_operation_registry import production_operation_registry
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -437,54 +441,40 @@ def test_values_a_replayed_aeat_draft_supplied_read_as_aeat_data(tmp_path: Path)
     assert other_source.family is SourceFamily.RECORDS
 
 
-def test_an_unrecorded_modality_leaves_box_02_open_and_says_so(tmp_path: Path) -> None:
+def test_an_unrecorded_modality_refuses_the_calculation_naming_the_profile_fact(tmp_path: Path) -> None:
     """Box 02 under the simplified modality adds a provision, so an unrecorded modality cannot be guessed.
 
-    The calculation still finishes. Box 02 and every box built on it stay open, and the
-    calculation carries a note that withholds filing until the filer records the modality.
+    The Modelo 130 revision reads the estimation method, so a profile that dropped it after the
+    declaration was created is refused calculating, naming the fact, and no revision is saved.
     """
     with seeded_operator_work(tmp_path, estimation_regime=None) as work:
-        work.recalculate()
-        form = _load(work, work.admit(), reference_on=_REFERENCE_DAY).form
+        with pytest.raises(ModeloProfileReadinessError) as refused:
+            work.recalculate()
+        head = work.head()
 
-    assert _field(form, "02").origin is ModeloFormOrigin.CALCULATION_FAILED
-    assert _field(form, "provisiones-gastos-dificil-justificacion").origin is ModeloFormOrigin.CALCULATION_FAILED
-    assert _field(form, "19").origin is ModeloFormOrigin.CALCULATION_FAILED
-    assert any(note.reason == "unresolved_binding" for note in form.blocking_calculation_notes), form.calculation_notes
+    context = refused.value.context
+    assert context is not None
+    assert "Régimen de estimación" in str(context["profile_requirements"])
+    assert head is None
 
 
-def test_an_unrecorded_modality_note_names_box_02_and_the_profile_fact_in_served_words(tmp_path: Path) -> None:
-    """The note and its check line say which box waits and which profile fact answers it, in the filer's words.
-
-    The calculation raises it on the profile's own unanswered binding, so it must reach the form
-    through the held diagnostics and, once the process forgets them, through the revision itself.
-    """
+def test_the_form_names_the_unrecorded_modality_with_the_door_to_fill_it_in(tmp_path: Path) -> None:
+    """The to-do list asks for the profile fact the calculation is refused without, and opens it at that field."""
     with seeded_operator_work(tmp_path, estimation_regime=None) as work:
-        head = work.recalculate()
-        held = _load(work, work.admit(), reference_on=_REFERENCE_DAY).form
-        CALCULATION_NOTES.record(head.work_unit_id, "forgotten", ())
-        reopened = _load(work, work.admit(), reference_on=_REFERENCE_DAY).form
+        read = read_modelo_workbench_form(
+            work.work_unit_id,
+            bucket_id=work.work_unit.bucket_id,
+            ports=build_modelo_workbench_read_ports(work.work_unit.bucket_id, work.operation),
+            operation=work.operation,
+            operation_contracts=production_operation_registry().public_contract_set,
+            language=OutputLanguage.ES,
+        )
 
-    for form in (held, reopened):
-        (note,) = (
-            item
-            for item in form.blocking_calculation_notes
-            if item.fact is not None and item.fact.sentence is CalculationNoteSentence.PROFILE_FACT_UNRECORDED
-        )
-        assert note.reason == "unresolved_binding"
-        assert note.casilla_id == "02"
-        assert note.box == "02"
-        assert note.fact is not None
-        assert dict(note.fact.values) == {"box": "02", "field": "irpf.estimation_regime"}
-        (line,) = (
-            item
-            for item in form_issue_lines(form, OutputLanguage.ES)
-            if item.address == ModeloFormCasillaAddressV1(casilla_id=_C02) and item.from_calculation
-        )
-        assert line.message == "Para calcular la casilla 02, registra en tu perfil: Régimen de estimación."
-        assert line.box == "02"
-        assert line.address == ModeloFormCasillaAddressV1(casilla_id=_C02)
-        assert "unresolved_binding" in line.technical
+    (requirement,) = read.profile_requirements
+    assert requirement.label == "Régimen de estimación"
+    assert requirement.next_step is not None
+    assert requirement.next_step.path == "irpf.estimation_regime"
+    assert requirement.next_step.words == "Rellena Régimen de estimación"
 
 
 def test_an_unrecorded_prior_year_modelo_100_note_names_box_13_and_the_filing_in_served_words(tmp_path: Path) -> None:

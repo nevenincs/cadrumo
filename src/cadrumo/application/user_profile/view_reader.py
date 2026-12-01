@@ -121,13 +121,12 @@ def _read_issue_rows(
     request: ProfileViewOperationRequest,
     record: UserProfileRecord,
     report: ProfileValidationReport,
-    schema: ProfileSchemaDefinition,
 ) -> tuple[ProfileValidationIssue, ...]:
     if request.page_kind is not ProfileViewPageKind.READINESS_ISSUES:
         return report.issues
     seen: set[tuple[str, str | None]] = set()
     distinct: list[ProfileValidationIssue] = []
-    for issue in (*report.issues, *modelo_work_profile_baseline_validation_issues(record, schema=schema)):
+    for issue in (*report.issues, *modelo_work_profile_baseline_validation_issues(record)):
         key = (issue.code, issue.path)
         if key not in seen:
             seen.add(key)
@@ -139,7 +138,6 @@ def _build_issue_source(
     request: ProfileViewOperationRequest,
     record: UserProfileRecord,
     report: ProfileValidationReport,
-    schema: ProfileSchemaDefinition,
 ) -> tuple[ProfileViewItem, ...]:
     return tuple(
         ProfileViewIssueItem(
@@ -148,7 +146,7 @@ def _build_issue_source(
             path=issue.path,
             message=issue.message,
         )
-        for issue in _read_issue_rows(request, record, report, schema)
+        for issue in _read_issue_rows(request, record, report)
     )
 
 
@@ -216,7 +214,7 @@ def _build_status_source(
     health = _public_status_health(request, record, committed.label, authority_operation)
     if health is None:
         return _refused_page(common, ProfileViewRefusalCode.PROJECTION_UNAVAILABLE)
-    baseline_ready = not modelo_work_profile_baseline_missing_paths(record, schema=authority_operation.profile_schema())
+    baseline_ready = not modelo_work_profile_baseline_missing_paths(record)
     projection_valid = _status_projection_is_valid(authority_operation, values, health, baseline_ready)
     status_item = ProfileViewStatusItem(
         display_name=committed.label,
@@ -392,7 +390,7 @@ def _build_page_source(
     if request.page_kind is ProfileViewPageKind.FAMILY_ROWS:
         return _build_family_source(request, record, authority_operation, common, schema)
     if request.page_kind in {ProfileViewPageKind.ISSUES, ProfileViewPageKind.READINESS_ISSUES}:
-        return _build_issue_source(request, record, report, schema)
+        return _build_issue_source(request, record, report)
     if request.page_kind is ProfileViewPageKind.STATUS:
         return _build_status_source(request, record, authority_operation, common)
     return _build_overview_source(record, report, common, schema, authority_operation)

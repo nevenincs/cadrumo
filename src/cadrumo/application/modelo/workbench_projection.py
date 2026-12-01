@@ -135,6 +135,7 @@ from .workbench_projection_memory import (
 from .workbench_read import (
     ModeloFormLedgerHold,
     ModeloFormModelo390Hold,
+    ModeloFormProfileRequirement,
     ModeloWorkbenchFilingStateReadV1,
     ModeloWorkbenchFormReadV1,
 )
@@ -599,8 +600,8 @@ class ModeloWorkbenchFormProjectionV1(BaseModel):
     typing_effects: tuple[ModeloFormTypingEffect, ...] = ()
     #: What exporting offers: the artefacts, whether elections are asked and with which choices, the file format.
     export_offer: PublicModeloFormExportOffer | None = None
-    #: The profile details the readiness gate still asks for, each as its label in the form's language.
-    profile_requirements: tuple[str, ...] = ()
+    #: The profile details the readiness gate still asks for, each with its label in the form's language and door.
+    profile_requirements: tuple[ModeloFormProfileRequirement, ...] = ()
     #: The declarations an annual summary sums whose filed figures are not there yet, each with its step.
     source_requirements: tuple[ReconciliationSourceRequirementV1, ...] = ()
     #: The recorded filing's AEAT receipt state; ``None`` when the declaration is not recorded as filed.

@@ -57,7 +57,7 @@ import { runNotice } from "./runNotice";
 import {
   opensFromReview,
   opensIvaWallet,
-  StatementDoor,
+  NoticeDoors,
   useStandingNotice,
 } from "./RefusalStanding";
 import {
@@ -803,12 +803,7 @@ function Ready({
                 {ivaWalletDoor.words}
               </Button>
             )}
-            {notice.statement && (
-              <StatementDoor
-                statement={notice.statement}
-                onOpenForm={() => setView("form")}
-              />
-            )}
+            <NoticeDoors notice={notice} onOpenForm={() => setView("form")} />
           </Alert>
         </div>
       )}

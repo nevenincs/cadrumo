@@ -15,6 +15,7 @@ import { formatTime } from "../../../shared/dateFormats";
 import type { ModeloAmendmentCorrectionContextV1 } from "../../../shell/modeloContract/modeloWorkAmendmentContext";
 
 import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
+import type { LedgerProfileStep } from "../../../shell/ledger";
 import { useStrings } from "../../../shell/strings";
 import { Heading } from "./CheckView";
 import { ScopedWriteHoldNotice } from "../WriteScope";
@@ -56,6 +57,9 @@ export type HistoryNotice = {
   /** The work unit whose IVA balance a refusal names, and the words that
    * offer opening it. */
   ivaWallet?: { workUnitId: string; words: string };
+  /** The profile detail a refusal names, opened at its field, with the words
+   * that offer filling it in. */
+  profileStep?: LedgerProfileStep;
   /** A further way out the refusal serves on this declaration's form, such
    * as stating an earlier return's figure, with the words that offer it and
    * the input it names. */

@@ -940,6 +940,7 @@ def _required_field_paths(
     # because the gate reads this package's own completeness and preflight
     # contracts, so a module-level one would close a cycle.
     from ..modelo.profile_readiness_gate import (
+        filer_identity_missing_paths,
         modelo_work_profile_baseline_missing_paths,
         modelo_work_profile_baseline_paths,
     )
@@ -952,11 +953,16 @@ def _required_field_paths(
     # baseline read the same governed entity-type and income-category
     # vocabularies, and two scopes could judge them against two generations.
     with pinned_registry_scope():
+        # The filer identity holds back verification and export, not work on
+        # the figures, yet it is a gap the profile names; which fields it owes
+        # depends on which name parts are stated.
         baseline_missing = _declared_only(
-            modelo_work_profile_baseline_missing_paths(record, schema=resolved_schema), declared
+            (
+                *modelo_work_profile_baseline_missing_paths(record),
+                *filer_identity_missing_paths(record, schema=resolved_schema),
+            ),
+            declared,
         )
-        # The baseline's owed paths plus what it finds missing: the filer
-        # identity it owes depends on which name parts are stated.
         baseline_required = (*_declared_only(modelo_work_profile_baseline_paths(record), declared), *baseline_missing)
         conditionally_required = frozenset((*conditional_profile_required_paths(values), *baseline_required))
         missing_required.extend(
