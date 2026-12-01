@@ -4528,8 +4528,8 @@ application:
             data has been read for the first time
           home_taxpayer_profile_incomplete: Unavailable - the profile is missing required
             answers; complete them in your profile
-          ledger_readiness_unmeasured: Cadrumo could not check which of your records
-            need fixing.
+          ledger_readiness_unmeasured: Your records could not be checked for movements
+            that need fixing.
           ledger_snapshot_projector_unavailable: Unavailable - shown once all your
             records have been checked
   prorrata_register:
