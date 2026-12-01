@@ -5,7 +5,7 @@ tags:
 date: '2026-12-01'
 modified: '2026-12-01'
 body_schema: 'body-v2'
-body_hash: 'sha256:28dc131fa5014c4a2b1b64b23a2f95e8fda7ee562e92e15a7b8da5522a74b59c'
+body_hash: 'sha256:83e829cdf95ed2a08955fac3325fa3f757671e21d248e53bd8618d3276b99692'
 related:
   - "[[2026-12-01-desktop-tui-decoupling-plan]]"
 ---
@@ -121,9 +121,31 @@ related:
 - `S01` `verify:` `cmake --build build/windows-x64 --config Debug --target desktop-host-unit-clippy` -> `pass`
 - `S01` `verify:` `node scripts/typecheck.mjs; eslint .` -> `pass`
 - `S01` `verify:` `npx playwright test tests/scenarios/installation.spec.ts tests/scenarios/agent-page-links.spec.ts` -> `pass`
+- `S03` `M` `src/cadrumo_client/contracts/navigation.toml`
+- `S03` `M` `src/cadrumo_client/contracts/tests/navigation_shipped_views.json`
+- `S03` `M` `src/cadrumo_client/contracts/tests/test_navigation_register.py`
+- `S03` `M` `src/cadrumo/locales/ca/common.yml`
+- `S03` `M` `src/cadrumo/locales/en/common.yml`
+- `S03` `M` `src/cadrumo/locales/es/common.yml`
+- `S03` `M` `src/cadrumo/locales/hu/common.yml`
+- `S03` `M` `dev/locales/tests/test_search_initialism_aliases.py`
+- `S03` `M` `native/desktop/frontend/src/App.tsx`
+- `S03` `M` `native/desktop/frontend/src/shell/navigation/windowViews.ts`
+- `S03` `M` `native/desktop/frontend/src/shell/windowViewApplication.ts`
+- `S03` `M` `native/desktop/frontend/src/dev/agentFixtureTriggers.ts`
+- `S03` `M` `native/desktop/frontend/tests/scenarios/agent-page-links.spec.ts`
+- `S03` `M` `native/desktop/frontend/tests/scenarios/navigation-guards.spec.ts`
+- `S03` `M` `native/desktop/frontend/tests/scenarios/navigation-register.spec.ts`
+- `S03` `M` `native/desktop/tests/ux/agent-view-links.test.mjs`
+- `S03` `verify:` `pytest-src/cadrumo_client/contracts/tests` -> `pass`
+- `S03` `verify:` `pytest-dev/locales/tests` -> `pass`
+- `S03` `verify:` `node-scripts/typecheck.mjs` -> `pass`
+- `S03` `verify:` `playwright-agent-page-links+navigation-register+navigation-guards` -> `pass`
+- `S03` `by:` `W-148A`
 
 ## Notes
 
 - `S01` S01 open: commit d2a7be82bb moves the shared act derivation only; served catalogue, CLI leaves, host commands and the window screen remain, pending the recovery-code channel choice reported to ISSUES
 - `S01` Screen lives in native/desktop/frontend/src/components/installation, not components/settings; Settings opens it.
 - `S01` tests/scenarios/palette.spec.ts:533 (ledger invoice selection) fails in this worktree; it touches no installation code.
+- `S03` palette.spec.ts:241 fails at HEAD as well; its TUI rail test is removed in S04
