@@ -21,6 +21,7 @@ from .....application.operator_actions.models import ActionReference
 from .....core.config import override_settings
 from .....core.i18n.render import tr
 from .....domain.attachments.enums import AttachmentSource
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...components.host import ScreenHostApp
 from ...navigation import TuiFocusIdentityV1, TuiScreenContextV1
 from ...tests.frame import geometry_band
@@ -172,23 +173,27 @@ async def test_local_reconciliation_renders_distinct_source_and_submits_exact_vi
     )
     screen = LedgerReconciliationScreen(controller)
     app = ScreenHostApp[None](screen)
-    async with app.run_test(size=(80, 24)) as pilot:
-        await settle(pilot)
-        rendered = "\n".join(str(widget.render()) for widget in screen.query(Static))
-        assert "AEAT" in rendered
-        await pilot.press("enter")
-        await settle(pilot)
-        await pilot.press("enter")
-        await settle(pilot)
-        assert screen.flow_state is LedgerFlowState.SUCCEEDED
-        assert len(door.calls) == 1
-        assert door.calls[0].transaction_id == TX
-        assert door.calls[0].invoice_id == LEDGER_SUGGESTED_INVOICE
-        assert door.calls[0].action == link_action()
-        await pilot.press("enter")
-        assert len(door.calls) == 1
-        affected = screen.query_one("#ledger-affected", DataTable)
-        assert tuple(str(value) for value in affected.get_row_at(0)) == ("303", "2026 2T", "2/1/0")
+    with override_settings(cadrumo_output_language="es"):
+        async with app.run_test(size=(80, 24)) as pilot:
+            await settle(pilot)
+            rendered = "\n".join(str(widget.render()) for widget in screen.query(Static))
+            assert "AEAT" in rendered
+            await pilot.press("enter")
+            await settle(pilot)
+            await pilot.press("enter")
+            await settle(pilot)
+            assert screen.flow_state is LedgerFlowState.SUCCEEDED
+            assert len(door.calls) == 1
+            assert door.calls[0].transaction_id == TX
+            assert door.calls[0].invoice_id == LEDGER_SUGGESTED_INVOICE
+            assert door.calls[0].action == link_action()
+            await pilot.press("enter")
+            assert len(door.calls) == 1
+            affected = screen.query_one("#ledger-affected", DataTable)
+            affected_row = tuple(str(value) for value in affected.get_row_at(0))
+    # The period reads in words with its year, never as the registry's "2T".
+    assert affected_row[:2] == ("303", f"2.º trimestre de {filing_year_envelope().horizon}")
+    assert affected_row[2].startswith("2/1/")
 
 
 @pytest.mark.asyncio

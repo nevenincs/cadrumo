@@ -8740,7 +8740,7 @@ tui:
         all: every period
         any: Any period
         invalid: That year and period do not name a filing period.
-        named: '{year} {code}'
+        named: '{period} {year}'
         pair: Choose both a filing year and a period, or neither.
         required: Choose a filing year and a period.
       reset:

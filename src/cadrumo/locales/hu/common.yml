@@ -8894,7 +8894,7 @@ tui:
         all: minden időszak
         any: Bármely időszak
         invalid: Ez az év és időszak nem bevallási időszak.
-        named: '{year} {code}'
+        named: '{year}. {period} időszak'
         pair: Válassz adóévet és időszakot is, vagy egyiket se.
         required: Válassz adóévet és időszakot.
       reset:

@@ -8941,7 +8941,7 @@ tui:
         all: todos los periodos
         any: Cualquier periodo
         invalid: Ese ejercicio y periodo no corresponden a ningún periodo de declaración.
-        named: '{year} {code}'
+        named: '{period} de {year}'
         pair: Elige un ejercicio y un periodo, o ninguno de los dos.
         required: Elige un ejercicio y un periodo.
       reset:

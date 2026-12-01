@@ -8921,7 +8921,7 @@ tui:
         all: tots els períodes
         any: Qualsevol període
         invalid: Aquest exercici i període no corresponen a cap període de declaració.
-        named: '{year} {code}'
+        named: '{period} de {year}'
         pair: Tria un exercici i un període, o cap dels dos.
         required: Tria un exercici i un període.
       reset:

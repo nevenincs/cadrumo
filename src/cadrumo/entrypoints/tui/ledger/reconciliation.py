@@ -22,6 +22,7 @@ from ..components.language import localized, repaint_tables
 from ..components.widgets import ContentDataTable
 from ..operations.outcome import unknown_outcome_of
 from .controller import LedgerWorkspaceController
+from .entries_common import period_label
 from .models import LedgerFlowState
 from .workspace_presentation import LedgerConfirmationFlowScreen, door_refusal_text, ledger_workspace_page
 
@@ -208,7 +209,7 @@ class LedgerReconciliationScreen(LedgerConfirmationFlowScreen):
         for row in self.controller.projection.affected_declarations:
             table.add_row(
                 str(row.modelo),
-                str(row.period),
+                period_label(row.period),
                 f"{row.changed_count}/{row.removed_count}/{_register_cell(row)}/{_invoice_cell(row)}",
                 key=str(row.calculation_revision_id),
             )

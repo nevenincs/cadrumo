@@ -123,11 +123,11 @@ def read_period(year_text: str, code: str | None, *, required: bool = False) -> 
         raise ValueError(tr("tui.ledger.entry_tools.period.invalid")) from None
 
 
-def period_label(period: PublicPeriod | None) -> str:
-    """Name a period, or say that every period is included."""
+def period_label(period: PublicPeriod | Period | None) -> str:
+    """Name a period in words with its year ("2.º trimestre de 2026"), or say that every period is included."""
     if period is None:
         return tr("tui.ledger.entry_tools.period.all")
-    return tr("tui.ledger.entry_tools.period.named", year=period.filing_year, code=period_code_words(period.code))
+    return tr("tui.ledger.entry_tools.period.named", year=period.filing_year, period=period_code_words(period.code))
 
 
 def joined(lines: Iterable[str]) -> str:
