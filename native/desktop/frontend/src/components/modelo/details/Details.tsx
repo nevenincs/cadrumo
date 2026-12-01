@@ -48,13 +48,19 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 /** The form's counts, each under its own name, in the order a filer reads
  * them. What needs the filer and what could not be calculated are the
- * tallies the boxes and the outline mark, so the three agree. */
-const SUMMARY: [string, (c: ModeloFormCounts) => number][] = [
-  ["workspace.modelo.summary.imported", (c) => c.imported],
-  ["workspace.modelo.summary.calculated", (c) => c.calculated],
-  ["workspace.modelo.summary.entered", (c) => c.entered + c.overridden],
-  ["workspace.modelo.summary.needs_you", (c) => c.needs_you],
-  ["workspace.modelo.summary.blocked", (c) => c.could_not_calculate],
+ * tallies the boxes and the outline mark, so the three agree. The boxes the
+ * calculation could not produce are among those that need the filer, so
+ * they read as part of that count, never beside it. */
+const SUMMARY: [string, (c: ModeloFormCounts) => number, boolean][] = [
+  ["workspace.modelo.summary.imported", (c) => c.imported, false],
+  ["workspace.modelo.summary.calculated", (c) => c.calculated, false],
+  ["workspace.modelo.summary.entered", (c) => c.entered + c.overridden, false],
+  ["workspace.modelo.summary.needs_you", (c) => c.needs_you, false],
+  [
+    "workspace.modelo.summary.of_which_failed",
+    (c) => c.could_not_calculate,
+    true,
+  ],
 ];
 
 /** The authority grade and optional warning as served for this form's year. */
@@ -91,9 +97,14 @@ function Summary({ envelope }: { envelope: ModeloWorkbenchFormProjectionV1 }) {
       <YearProjection projection={form.year_projection} />
       {form.calculation_revision_id ? (
         <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-base">
-          {SUMMARY.map(([key, count]) => (
+          {SUMMARY.map(([key, count, part]) => (
             <div key={key} className="contents">
-              <dt className="text-muted-foreground">{t(key)}</dt>
+              <dt
+                data-summary-count={key}
+                className={cn("text-muted-foreground", part && "pl-4")}
+              >
+                {t(key)}
+              </dt>
               <dd className="text-right tabular-nums">{count(form.counts)}</dd>
             </div>
           ))}

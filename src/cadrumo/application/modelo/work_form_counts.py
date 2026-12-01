@@ -50,8 +50,9 @@ def count_work_form_fields(fields: Iterable[ModeloFormFieldFactsLike], *, filed:
             tallies["blocked"] += 1
         if field.standing is ModeloFormStanding.NEEDS_YOU:
             tallies["needs_you"] += 1
-        if field.origin is ModeloFormOrigin.CALCULATION_FAILED:
-            tallies["could_not_calculate"] += 1
+            # Counted among what needs the filer, so the one count is part of the other.
+            if field.origin is ModeloFormOrigin.CALCULATION_FAILED:
+                tallies["could_not_calculate"] += 1
     if filed:
         tallies.update(dict.fromkeys(_TO_DO_TALLIES, 0))
     return ModeloFormCounts(**tallies)
