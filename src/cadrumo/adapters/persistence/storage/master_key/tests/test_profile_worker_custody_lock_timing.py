@@ -68,7 +68,8 @@ def test_a_long_hold_is_reported_under_its_label_with_the_seconds_held(caplog: p
         time.sleep(3 * _SLOW)
 
     (event,) = _slow_events(caplog)
-    assert event.levelno == logging.WARNING
+    # Timing, not a fault: a slow entry that completed is DEBUG.
+    assert event.levelno == logging.DEBUG
     assert event.__dict__["call_name"] == "slow_holder"
     assert event.__dict__["hold_seconds"] >= 2 * _SLOW
     assert event.__dict__["wait_seconds"] < _SLOW
@@ -294,7 +295,8 @@ def test_a_slow_with_block_is_reported_once_under_the_code_that_entered_it(caplo
         _hold_reentrantly(lock, 3 * _SLOW)
 
     (event,) = _slow_events(caplog, _PROTOCOL_EVENT)
-    assert event.levelno == logging.WARNING
+    # Timing, not a fault: a slow entry that completed is DEBUG.
+    assert event.levelno == logging.DEBUG
     assert event.__dict__["call_name"].startswith(f"{__name__}:_hold_reentrantly < {__name__}:")
     assert event.__dict__["hold_seconds"] >= 2 * _SLOW
     assert event.__dict__["wait_seconds"] < _SLOW

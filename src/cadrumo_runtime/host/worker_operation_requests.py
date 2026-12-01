@@ -73,7 +73,7 @@ from .worker_submission_staging import StagedSubmission, WorkerSubmissionStaging
 _LOGGER = get_logger(__name__)
 
 OPERATION_REQUEST_SLOW_SECONDS: Final = 2.0
-"""An operation-channel request that takes this long to answer is logged as slow."""
+"""An operation-channel request that takes this long and does not complete is logged as a warning."""
 
 
 def _operation_request_fields(request: object) -> dict[str, DiagnosticValue]:
@@ -99,8 +99,14 @@ def _record_operation_started(fields: dict[str, DiagnosticValue]) -> None:
 
 
 def _record_operation_elapsed(fields: dict[str, DiagnosticValue], *, started: float, outcome: str) -> None:
-    """Log how long one request took: at WARNING from the slow bound, at DEBUG below it."""
+    """Log how long one request took, at DEBUG.
+
+    Timing alone is not a fault: a request that completed is DEBUG however long
+    it took. Only one that did not complete and ran past the slow bound is a
+    WARNING, with its outcome and the error that ended it.
+    """
     elapsed = max(0.0, time.monotonic() - started)
+    fault = outcome != "completed" and elapsed >= OPERATION_REQUEST_SLOW_SECONDS
     diagnostic_event(
         _LOGGER,
         "profile_worker_operation_request_elapsed",
@@ -110,7 +116,7 @@ def _record_operation_elapsed(fields: dict[str, DiagnosticValue], *, started: fl
             "budget_seconds": OPERATION_REQUEST_SLOW_SECONDS,
             "outcome": outcome,
         },
-        level=logging.WARNING if elapsed >= OPERATION_REQUEST_SLOW_SECONDS else logging.DEBUG,
+        level=logging.WARNING if fault else logging.DEBUG,
         primary_error=sys.exception(),
     )
 
