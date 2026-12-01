@@ -54,6 +54,7 @@ from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
+from cadrumo.domain.user_profile.tests.schema_value_support import REQUIRED_PROFILE_PLACEHOLDERS
 from cadrumo.domain.user_profile.values import (
     ProfileSetupState,
     UserProfileFact,
@@ -172,6 +173,9 @@ def _store_ready_profile(
     )
 
 
+_ACTIVITY_START = "censo.activity_start_date"
+
+
 def _store_nonresident_legal_entity_profile(bucket_id: str) -> None:
     _seed_profile_record(
         create_user_profile_record(
@@ -193,6 +197,7 @@ def _store_nonresident_legal_entity_profile(bucket_id: str) -> None:
                 UserProfileFact(path="taxpayer_type.fiscal_residency", value="non_resident_irnr"),
                 UserProfileFact(path="taxpayer_type.country_of_fiscal_residence", value="DE"),
                 UserProfileFact(path="censo.large_company", value=False),
+                UserProfileFact(path=_ACTIVITY_START, value=REQUIRED_PROFILE_PLACEHOLDERS[_ACTIVITY_START]),
             ),
             created_at=_NOW,
             updated_at=_NOW,
@@ -233,6 +238,7 @@ def _store_nonresident_natural_person_profile(bucket_id: str) -> None:
                 UserProfileFact(path="taxpayer_type.representante_fiscal_nif", value="12345678Z"),
                 UserProfileFact(path="taxpayer_type.representante_fiscal_nombre", value="Gestoria Madrid SL"),
                 UserProfileFact(path="censo.large_company", value=False),
+                UserProfileFact(path=_ACTIVITY_START, value=REQUIRED_PROFILE_PLACEHOLDERS[_ACTIVITY_START]),
             ),
             created_at=_NOW,
             updated_at=_NOW,

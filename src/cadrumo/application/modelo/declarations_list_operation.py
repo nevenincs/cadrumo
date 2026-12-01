@@ -144,7 +144,12 @@ class ModeloDeclarationsListExecutor:
                     measured["item_count"] = None if inputs.workspace is None else len(inputs.workspace.declarations)
                 if inputs.workspace is None:
                     raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-                return project_declarations_list(payload, inputs.workspace, inputs.calendar)
+                return project_declarations_list(
+                    payload,
+                    inputs.workspace,
+                    inputs.calendar,
+                    activity_start_unanswered=inputs.activity_start_unanswered,
+                )
 
         # The seconds the whole call takes beyond "read" are the thread hop and the encrypted result write.
         with diagnostic_scope(), _list_phase("read_and_store"):
@@ -155,6 +160,8 @@ def project_declarations_list(
     payload: ModeloDeclarationsListRequest,
     workspace: DeclarationsWorkspaceProjectionV1,
     calendar: DeclarationsCalendarProjectionV1,
+    *,
+    activity_start_unanswered: bool = False,
 ) -> ModeloDeclarationsListProjectionV1:
     """Say one profile's list in the language asked for: its rows, what it could read, and what may be started."""
     language = payload.output_language
@@ -169,7 +176,7 @@ def project_declarations_list(
             rows=tuple(worded_list_row(row, language, workspace.filings) for row in rows),
             zones=zone_states(workspace, language),
             sources=calendar_sources(calendar, language),
-            notices=source_notices(workspace, calendar, language),
+            notices=source_notices(workspace, calendar, language, activity_start_unanswered=activity_start_unanswered),
             deadline_note_words=deadline_note_words(rows, language),
             creation_targets=worded_creation_targets(rows, workspace.creation_targets, language, as_of=calendar.as_of),
         )

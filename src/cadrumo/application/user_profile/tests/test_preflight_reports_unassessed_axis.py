@@ -34,6 +34,7 @@ from ....domain.user_profile.schema import (
     ProfileSectionDefinition,
     ProfileSnapshotPolicy,
 )
+from ....domain.user_profile.tests.schema_value_support import ACTIVE_NATURAL_PERSON_PLACEHOLDERS
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, UserProfileRecord
 from ..preflight import ProfilePreflightService
 
@@ -48,6 +49,7 @@ _PERIOD = Period.from_year_and_code(2024, "1T")
 _TAXPAYER_MODEL = (
     UserProfileFact(path="taxpayer_type.entity_type", value="natural_person"),
     UserProfileFact(path="taxpayer_type.irpf_income_categories", value="actividad_economica"),
+    *(UserProfileFact(path=path, value=value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()),
 )
 
 

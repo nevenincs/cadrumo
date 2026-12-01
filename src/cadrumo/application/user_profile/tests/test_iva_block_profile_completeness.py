@@ -25,6 +25,10 @@ from ....domain.deadlines.profiles import (
     profile_claims_modelo_iva_block,
     taxpayer_profile_from_mapping,
 )
+from ....domain.user_profile.tests.schema_value_support import (
+    ACTIVE_NATURAL_PERSON_PLACEHOLDERS,
+    NATURAL_PERSON_NAME_PLACEHOLDERS,
+)
 from ..completeness import conditional_profile_missing_required
 from ..keys_validation import validate_profile_values
 from ..profile_read_recorder import ProfileReadRecorder, RecordedProfileView
@@ -81,6 +85,7 @@ def test_profile_with_no_iva_facts_is_never_asked_for_the_block() -> None:
     """A taxpayer with no IVA obligation declares none of the block-owned paths."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         values = {
+            **{path: str(value) for path, value in NATURAL_PERSON_NAME_PLACEHOLDERS.items()},
             "identity.tax_id": "12345678Z",
             "taxpayer_type.entity_type": "natural_person",
             "taxpayer_type.irpf_income_categories": "capital_inmobiliario",
@@ -103,6 +108,7 @@ def test_any_single_iva_fact_claims_the_block_including_a_declined_enrolment() -
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         values = {
+            **{path: str(value) for path, value in NATURAL_PERSON_NAME_PLACEHOLDERS.items()},
             "identity.tax_id": "12345678Z",
             "taxpayer_type.entity_type": "natural_person",
             "taxpayer_type.irpf_income_categories": "capital_inmobiliario",
@@ -139,7 +145,7 @@ def test_a_satisfied_block_leaves_nothing_outstanding() -> None:
     values = {
         "taxpayer_type.entity_type": "natural_person",
         "taxpayer_type.irpf_income_categories": "actividad_economica",
-        "irpf.estimation_regime": "directa_normal",
+        **{path: str(value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()},
         "identity.tax_id": "12345678Z",
         "iva.regime": "GENERAL",
         "iva.m303_regime_composition": "general",

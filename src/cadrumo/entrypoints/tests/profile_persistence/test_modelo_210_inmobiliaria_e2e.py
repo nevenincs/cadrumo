@@ -65,6 +65,7 @@ import pytest
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
+from cadrumo.domain.user_profile.tests.schema_value_support import ACTIVE_NATURAL_PERSON_PLACEHOLDERS
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
     build_test_certificate_secret_backend_factory,
     build_test_verification_repository_bundle,
@@ -162,6 +163,7 @@ def _seed_minimal_m210_profile(objects: SecureObjectRepository) -> None:
             UserProfileFact(path="iva.voluntary_sii_enrolled", value=False),
             UserProfileFact(path="iva.hydrocarbon_deposit_advance_payment_deduction_entitled", value=False),
             UserProfileFact(path="censo.large_company", value=False),
+            *(UserProfileFact(path=path, value=value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()),
         ),
         created_at=_CLOCK,
         updated_at=_CLOCK,

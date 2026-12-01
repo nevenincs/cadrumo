@@ -10904,6 +10904,10 @@ workspace:
       unreadable:
         help: Cadrumo no ha pogut llegir aquesta declaració. La resta de la llista
           no es veu afectada.
+    notice:
+      activity_start_unanswered: El teu perfil no indica la data d'alta de la teva
+        activitat, així que també es mostren els períodes anteriors. Indica-la al
+        teu perfil perquè només hi apareguin els períodes que et corresponen.
     origin:
       aeat: AEAT
       local: Local
@@ -11801,6 +11805,10 @@ workspace:
         aplicat.
       still_moving: La declaració continua canviant. Espera un moment i torna a revisar
         els teus canvis.
+    recalculation:
+      calculate: Calcula la declaració amb els teus registres i les regles actuals.
+      recalculate: Torna-la a calcular amb els teus registres i les regles actuals,
+        per exemple després de corregir un moviment o d'una actualització.
     receipt:
       missing: Encara no s'ha verificat cap justificant de l'AEAT per a aquesta presentació.
       verified: Justificant de l'AEAT verificat el {date}.
@@ -11972,6 +11980,7 @@ workspace:
       imported: Portades de les teves dades
       needs_you: Et necessiten
       not_calculated: 'Encara sense calcular: les caselles s''emplenen quan es calcula.'
+      of_which_failed: D'elles, no s'han pogut calcular
       title: Aquesta declaració
     surface:
       correct:

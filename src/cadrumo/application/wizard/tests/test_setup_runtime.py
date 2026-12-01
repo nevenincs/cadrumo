@@ -22,6 +22,7 @@ from cadrumo.domain.deadlines.profiles import FILING_CADENCE_LARGE_COMPANY_PATH,
 from ....core.flows import FlowMode
 from ....domain.contribuyente.entity_type import LegalEntityForm
 from ....domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH, SetupAnswers
+from ....domain.user_profile.tests.schema_value_support import REQUIRED_PROFILE_PLACEHOLDERS
 from ...flows.errors import FlowAnswerError, FlowSubmitError
 from ...flows.scripted import run_scripted_flow
 from ..commands import (
@@ -101,6 +102,10 @@ def _scripted_answers_for_individual_declaration(*, registry_setup_flow: WizardF
     return deque(token for key, token in intended.items() if key != DESCENDANTS_COUNT_PAGE_ID)
 
 
+_ACTIVITY_START = str(REQUIRED_PROFILE_PLACEHOLDERS["censo.activity_start_date"])
+"""An alta before every supported year, owed by any profile carrying on an activity."""
+
+
 def individual_declaration_canonical() -> dict[str, str]:
     """Build the canonical answer set for an individual taxation profile.
 
@@ -126,7 +131,7 @@ def individual_declaration_canonical() -> dict[str, str]:
         # -- actividad --
         "irpf-income-categories": "actividad_economica,capital_inmobiliario",
         "activity": "Software development",
-        "activity-start-date": "",
+        "activity-start-date": _ACTIVITY_START,
         "incn-prior-12-months": "",
         # -- IVA --
         "iva-regime": "GENERAL",
@@ -315,6 +320,7 @@ _LEGAL_ENTITY_FLAGS: dict[str, str] = {
     "legal-entity-form": "sl",
     "tax-id": "B00015032",
     "activity": "consultoria",
+    "activity-start-date": _ACTIVITY_START,
     "tax-residence-jurisdiction-scope": "common_regime",
 }
 
@@ -370,6 +376,8 @@ def test_explicit_flag_forces_a_gated_question_visible(*, registry_setup_flow: W
         "tax-id": "12345678Z",
         "activity": "explicitly supplied",
         "tax-residence-jurisdiction-scope": "common_regime",
+        "name": "Ana",
+        "surnames": "Test Operator",
     }
     canonical = _non_interactive_canonical(flags, registry_setup_flow=registry_setup_flow)
     explicit = frozenset(flags)
@@ -387,6 +395,8 @@ def test_landlord_without_activity_flag_is_not_asked_for_activity(*, registry_se
         "irpf-income-categories": "capital_inmobiliario",
         "tax-id": "12345678Z",
         "tax-residence-jurisdiction-scope": "common_regime",
+        "name": "Ana",
+        "surnames": "Test Operator",
     }
     canonical = _non_interactive_canonical(flags, registry_setup_flow=registry_setup_flow)
     explicit = frozenset(flags)

@@ -578,3 +578,20 @@ def test_rows_by_state_follow_the_group_work_order_then_the_nearest_deadline() -
         ready,
         recorded,
     ]
+
+
+@pytest.mark.parametrize("language", [OutputLanguage.ES, OutputLanguage.EN])
+def test_an_unanswered_alta_is_said_beside_the_rows_and_an_answered_one_is_not(language: OutputLanguage) -> None:
+    """DISCRIMINATING: earlier periods are listed because the start date is unanswered, and the list says so."""
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=language
+    )
+    words = tr("workspace.declarations.notice.activity_start_unanswered", locale=language.value)
+
+    unanswered = project_declarations_list(
+        request, _workspace(), _calendar(_entry(external=False)), activity_start_unanswered=True
+    )
+    answered = project_declarations_list(request, _workspace(), _calendar(_entry(external=False)))
+
+    assert words in unanswered.notices
+    assert words not in answered.notices

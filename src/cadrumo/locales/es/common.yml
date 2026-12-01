@@ -10926,6 +10926,10 @@ workspace:
       unreadable:
         help: Cadrumo no ha podido leer esta declaración. El resto de la lista no
           se ve afectado.
+    notice:
+      activity_start_unanswered: Tu perfil no indica la fecha de alta de tu actividad,
+        así que se muestran también los periodos anteriores a ella. Indícala en tu
+        perfil para que solo aparezcan los periodos que te corresponden.
     origin:
       aeat: AEAT
       local: Local
@@ -11814,6 +11818,10 @@ workspace:
       moved: La declaración cambió desde que escribiste cambios que aún no has aplicado.
       still_moving: La declaración sigue cambiando. Espera un momento y vuelve a revisar
         tus cambios.
+    recalculation:
+      calculate: Calcula la declaración con tus registros y las reglas actuales.
+      recalculate: Vuelve a calcularla con tus registros y las reglas actuales, por
+        ejemplo después de corregir un movimiento o de una actualización.
     receipt:
       missing: Todavía no se ha verificado ningún justificante de la AEAT para esta
         presentación.
@@ -11986,6 +11994,7 @@ workspace:
       imported: Traídas de tus datos
       needs_you: Te necesitan
       not_calculated: 'Aún sin calcular: las casillas se rellenan al calcularla.'
+      of_which_failed: De ellas, no se pudieron calcular
       title: Esta declaración
     surface:
       correct:

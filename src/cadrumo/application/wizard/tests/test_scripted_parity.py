@@ -29,6 +29,7 @@ from cadrumo.application.wizard.tests.registry_setup_flow_support import registr
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.flows import FlowMode
+from ....domain.user_profile.tests.schema_value_support import REQUIRED_PROFILE_PLACEHOLDERS
 from ...flows.definition import FlowDefinition
 from ...flows.engine import FlowState, answer, jump_to, next_page, start_flow, visible_sequence
 from ...flows.errors import FlowAnswerError
@@ -38,6 +39,8 @@ from ..commands import project_scripted_answers, setup_flow_definition
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
+
+_ACTIVITY_START = str(REQUIRED_PROFILE_PLACEHOLDERS["censo.activity_start_date"])
 
 # An autónomo: a natural person whose declared income categories include
 # ``actividad_economica``, which GATE-REVEALS the ``activity`` page, and who
@@ -55,6 +58,7 @@ _INDIVIDUAL_CANONICAL: dict[str, str] = {
     "address-postcode": "28001",
     "irpf-income-categories": "actividad_economica,capital_inmobiliario",
     "activity": "Software development",
+    "activity-start-date": _ACTIVITY_START,
     "iva-regime": "GENERAL",
     "iva-m303-regime-composition": "general",
     "iva-redeme-enrolled": "false",
@@ -78,6 +82,7 @@ _LEGAL_ENTITY_CANONICAL: dict[str, str] = {
     "tax-id": "B00015032",
     "legal-name": "Acme SL",
     "activity": "Consultoria",
+    "activity-start-date": _ACTIVITY_START,
     "fiscal-residency": "resident_irpf",
     "tax-residence-jurisdiction-scope": "common_regime",
     "tax-residence-ccaa": "madrid",

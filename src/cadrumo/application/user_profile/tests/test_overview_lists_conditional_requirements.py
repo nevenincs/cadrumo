@@ -24,8 +24,8 @@ _IVA_BLOCK_OWED = (
     "iva.redeme_enrolled",
     "iva.cash_accounting_regime_enrolled",
     "iva.voluntary_sii_enrolled",
-    "iva.hydrocarbon_deposit_advance_payment_deduction_entitled",
 )
+"""The hydrocarbon deposit entitlement is owed only of a monthly filer, which these profiles do not state."""
 
 
 def _overview(facts: tuple[UserProfileFact, ...]):

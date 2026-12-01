@@ -49,6 +49,10 @@ DECLARATION_TYPE_PATH = "renta_filing.declaration_type"
 SITUACION_FAMILIAR_PATH = "renta_family.situacion_familiar"
 SPOUSE_TAX_ID_PATH = "renta_spouse.tax_id"
 ESTIMATION_REGIME_PATH = "irpf.estimation_regime"
+#: The censo alta date of the activity: the first period the filer owes
+#: activity returns for (RGAT art. 9). Unanswered, every period of the support
+#: envelope is listed as owed.
+ACTIVITY_START_DATE_PATH = "censo.activity_start_date"
 
 ATRIBUCION_SOCIOS_SECTION = "attribution_entity_socios"
 PARTICIPE_CLAVE_FIELD = "participe_clave"
@@ -136,6 +140,9 @@ def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[s
     if _joint_return_of_married_unit(values):
         required.append(SPOUSE_TAX_ID_PATH)
 
+    if _declares_activity(values):
+        required.append(ACTIVITY_START_DATE_PATH)
+
     if _natural_person_with_economic_activity(values):
         # LIRPF art. 16.2 determines activity income only through a stated
         # method, estimación directa (normal or simplificada) or estimación
@@ -162,6 +169,12 @@ def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[s
     if irnr_representante_fiscal_required_on_every_date(country) is True:
         required.extend((REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH))
     return tuple(required)
+
+
+def _declares_activity(values: Mapping[str, object]) -> bool:
+    """Whether the profile carries on an activity: a legal entity, or a natural person declaring one."""
+    entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower()
+    return entity_type == entity_type_legal_entity_token().value or _natural_person_with_economic_activity(values)
 
 
 def _natural_person_with_economic_activity(values: Mapping[str, object]) -> bool:
@@ -459,6 +472,7 @@ def _token(value: object) -> str:
 
 
 __all__ = [
+    "ACTIVITY_START_DATE_PATH",
     "AUTH_PROVIDER_PATH",
     "CLAVE_MOVIL_ROUTE_PATH",
     "COUNTRY_OF_FISCAL_RESIDENCE_PATH",

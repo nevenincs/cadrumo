@@ -17,6 +17,7 @@ from ....domain.calculations.registry.profile_grounding import ProfileKeyGroundi
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema, published_snapshot
 from ....domain.user_profile.labels import profile_field_label
 from ....domain.user_profile.schema import ProfileSchemaDefinition
+from ....domain.user_profile.tests.schema_value_support import ACTIVE_NATURAL_PERSON_PLACEHOLDERS
 from ....domain.user_profile.values import (
     ProfileSetupState,
     UserProfileFact,
@@ -56,6 +57,7 @@ def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[No
 _TAXPAYER_MODEL = (
     UserProfileFact(path="taxpayer_type.entity_type", value="natural_person"),
     UserProfileFact(path="taxpayer_type.irpf_income_categories", value="actividad_economica"),
+    *(UserProfileFact(path=path, value=value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()),
 )
 
 
@@ -400,6 +402,9 @@ def test_preflight_accepts_legal_entity_legal_name_for_export_headers(
             UserProfileFact(path="identity.legal_name", value="Rocio Ferrer Administracion Sociedad Limitada"),
             UserProfileFact(path="taxpayer_type.entity_type", value="legal_entity"),
             UserProfileFact(path="taxpayer_type.legal_entity_form", value="sl"),
+            UserProfileFact(
+                path="censo.activity_start_date", value=ACTIVE_NATURAL_PERSON_PLACEHOLDERS["censo.activity_start_date"]
+            ),
         ),
     )
 
