@@ -10,6 +10,7 @@ import type { Action } from "../shell/actions";
 import { AgentHandoffContext, type AgentHandoff } from "../shell/agentHandoff";
 import { ModelListContext, type ModelList } from "../shell/agentModelList";
 import { ProfileStepContext } from "../shell/profileStepDoor";
+import { ledgerPeriod } from "../shell/ledgerPeriods";
 import type { useFilingCalendar } from "../shell/calendar";
 import type { useHome } from "../shell/home";
 import type { useOperations } from "../shell/operations";
@@ -311,15 +312,24 @@ export function MainPane({
                 : undefined
             }
             // The movement a calculation refusal names; only a window with a
-            // Libro can open it.
+            // Libro can open it. The Libro opens on the period the backend
+            // served as showing the movement, where it served one.
             onOpenMovement={
               host.ledger
-                ? (transactionId) =>
+                ? (transactionId, period) =>
                     guarded(() =>
                       openView(
                         "ledger/movements",
                         { select: transactionId },
                         null,
+                        period
+                          ? {
+                              opened: () => {
+                                ledgerMemory.current.period =
+                                  ledgerPeriod(period);
+                              },
+                            }
+                          : undefined,
                       ),
                     )
                 : undefined

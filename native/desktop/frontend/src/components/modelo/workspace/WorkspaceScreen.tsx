@@ -20,6 +20,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { ledgerFailure, type LedgerOutcome } from "../../../shell/ledger";
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
 import {
   createWorkRequest,
   MODELO_ACTOR,
@@ -117,6 +118,8 @@ import { ACTION_VIEW, ModeloWorkspace, type WorkspaceView } from "./Workspace";
 import { WORKSPACE_PANE_IDS } from "./WorkspacePanes";
 import type { ModeloFormNextAction } from "../../../shell/modeloContract/modeloWork";
 
+type OpenMovement = (id: string, period?: PublicPeriod | null) => void;
+
 type Read =
   | { phase: "reading" }
   | { phase: "failed"; code: string }
@@ -175,7 +178,7 @@ function Ready({
   openLink(url: string): void;
   onOpenWork?: (workUnitId: string) => void;
   /** Opens one ledger movement in the Libro, where the shell has one. */
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenMovement;
   onOpenInvoice?: (invoiceId: string) => void;
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;
   initialView: WorkspaceView;
@@ -737,6 +740,7 @@ function Ready({
     notice.openingBalance.modelo === envelope.form.form.modelo
       ? notice.openingBalance
       : null;
+  const door = notice?.movement;
   // The balance door opens only the declaration on screen; a step naming
   // another work unit offers nothing here.
   const ivaWalletDoor =
@@ -760,17 +764,14 @@ function Ready({
             icon={<Icon name={notice.tone === "success" ? "check" : "alert"} />}
           >
             <span>{notice.words}</span>
-            {notice.movement && onOpenMovement && (
+            {door && onOpenMovement && (
               <Button
                 variant="link"
                 className="min-h-control-xs"
                 data-refusal-step="open_movement"
-                onClick={() =>
-                  notice.movement &&
-                  onOpenMovement(notice.movement.transactionId)
-                }
+                onClick={() => onOpenMovement(door.transactionId, door.period)}
               >
-                {notice.movement.words}
+                {door.words}
               </Button>
             )}
             {openingBalanceDoor && (
@@ -1285,7 +1286,7 @@ export function WorkspaceScreen({
   onOpenWork?: (workUnitId: string) => void;
   /** Opens one ledger movement in the Libro, where the shell has one; a
    * refusal that names a movement offers it only with this. */
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenMovement;
   /** The invoice a check line asks a document for; only a window with a Libro can open it. */
   onOpenInvoice?: (invoiceId: string) => void;
   /** The counterparty a calculation note asks a statement for; only a

@@ -567,9 +567,18 @@ export function servedNextStep(detail: unknown): OperationNextStepV1 | null {
   }
   if (served.kind === "open_movement") {
     const movement = text("transaction_id");
+    // The Libro period that shows the movement, where the backend served it.
+    const place = served.period as Record<string, unknown> | null | undefined;
+    const period =
+      typeof place === "object" &&
+      place !== null &&
+      typeof place.filing_year === "number" &&
+      typeof place.code === "string"
+        ? { filing_year: place.filing_year, code: place.code }
+        : null;
     return movement === null
       ? null
-      : { kind: "open_movement", transaction_id: movement, words };
+      : { kind: "open_movement", transaction_id: movement, words, period };
   }
   if (
     served.kind === "calculate_work" ||

@@ -36,6 +36,7 @@ from ...core.filing_year import FourDigitYear
 from ...core.identity.hex_ids import WorkUnitId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from .public_period import PublicPeriod
 
 _Token = Annotated[str, StringConstraints(min_length=1, max_length=16, pattern=r"^[A-Za-z0-9]+$")]
 _Words = Annotated[str, StringConstraints(min_length=1, max_length=512)]
@@ -122,13 +123,19 @@ class OperationCompleteProfileSetupStepV1(BaseModel):
 
 
 class OperationOpenMovementStepV1(BaseModel):
-    """Open one ledger movement in the Libro, where the fact the refusal names is recorded."""
+    """Open one ledger movement in the Libro, where the fact the refusal names is recorded.
+
+    ``period`` is the Libro period that shows the movement, the quarter that
+    holds its ledger date; ``None`` where the step was built without the
+    movement's date, and the Libro then keeps the period it shows.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     kind: Literal["open_movement"] = "open_movement"
     transaction_id: TransactionId
     words: _Words
+    period: PublicPeriod | None = None
 
 
 class OperationOpenIvaWalletStepV1(BaseModel):

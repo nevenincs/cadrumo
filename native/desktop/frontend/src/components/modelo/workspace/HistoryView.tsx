@@ -14,6 +14,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { formatTime } from "../../../shared/dateFormats";
 import type { ModeloAmendmentCorrectionContextV1 } from "../../../shell/modeloContract/modeloWorkAmendmentContext";
 
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
 import { useStrings } from "../../../shell/strings";
 import { Heading } from "./CheckView";
 import { ScopedWriteHoldNotice } from "../WriteScope";
@@ -37,9 +38,13 @@ export type HistoryUnit = {
 export type HistoryNotice = {
   tone: "success" | "warning" | "danger";
   words: string;
-  /** The movement a refusal names for putting it right, and the words that
-   * offer opening it. */
-  movement?: { transactionId: string; words: string };
+  /** The movement a refusal names for putting it right, the Libro period
+   * that shows it where served, and the words that offer opening it. */
+  movement?: {
+    transactionId: string;
+    period: PublicPeriod | null;
+    words: string;
+  };
   /** The declaration whose opening IVA balance a refusal names, and the words
    * that offer recording it. */
   openingBalance?: {

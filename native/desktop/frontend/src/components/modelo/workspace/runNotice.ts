@@ -53,6 +53,7 @@ export function runNotice(
           ? {
               movement: {
                 transactionId: run.step.transaction_id,
+                period: run.step.period ?? null,
                 words: run.step.words,
               },
             }

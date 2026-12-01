@@ -5,6 +5,7 @@ import type { OpenableSurface } from "../details/Details";
 import type { BorradorPort } from "../../../shell/borrador";
 import type { CounterpartyAsk } from "../../../shell/counterpartyAsk";
 import type { LedgerProfileStep } from "../../../shell/ledger";
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
 import type { ProfileCompanionKit } from "../workspace/ProfileCompanions";
 import type { WorkspaceView } from "../workspace/Workspace";
 import { WorkspaceScreen } from "../workspace/WorkspaceScreen";
@@ -72,7 +73,10 @@ export function DeclarationsPane({
   canOpenSurface(surface: OpenableSurface): boolean;
   openLink(url: string): void;
   /** Opens one ledger movement in the Libro, where the window has one. */
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: (
+    transactionId: string,
+    period?: PublicPeriod | null,
+  ) => void;
   onOpenInvoice?: (invoiceId: string) => void;
   /** Opens the counterparty journey a calculation note's way out asks for. */
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;

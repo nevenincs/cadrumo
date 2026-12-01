@@ -8,6 +8,7 @@ import type {
   OutputLanguage,
   PublicDecimal,
   PublicNamedScalar,
+  PublicPeriod,
   TransactionId,
   WorkUnitId,
 } from "./ledgerInvoiceContract";
@@ -653,11 +654,16 @@ export type OperationOpenIvaWalletStepV1 = {
 /**
  * Open one ledger movement in the Libro, where the fact the refusal names is
  * recorded.
+ *
+ * `period` is the Libro period that shows the movement, the quarter that holds
+ * its ledger date; `None` where the step was built without the movement's
+ * date, and the Libro then keeps the period it shows.
  */
 export type OperationOpenMovementStepV1 = {
   kind: "open_movement";
   transaction_id: TransactionId;
   words: string;
+  period: PublicPeriod | null;
 };
 
 /**
