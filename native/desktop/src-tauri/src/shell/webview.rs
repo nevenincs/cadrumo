@@ -4,15 +4,23 @@
 //!
 //! The COM calls live in the platform crate; this module reports their
 //! outcome and refuses a webview it could not restrict. Missing failure
-//! telemetry is reported without terminating or reloading the shell.
+//! telemetry is reported without terminating or reloading the shell. A main
+//! window whose page process ended is reloaded once; see [`Recovery`].
 use cadrumo_application::{
     diagnostics::{
         Diagnostics, ExitPath,
-        webview::{MonitorOperation, ReadFailures, WebviewFailure, WebviewIdentity},
+        webview::{
+            FailureReason, MonitorOperation, ProcessKind, ReadFailures, WebviewFailure,
+            WebviewIdentity,
+        },
     },
     error::application::{ApplicationError, ErrorCode, Operation, Result},
 };
-use std::{io, sync::Arc};
+use std::{
+    io,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use tauri::{AppHandle, Manager, Runtime, Webview};
 
 /// Maps a platform outcome to the host's typed failure: a runtime without
@@ -75,10 +83,53 @@ pub fn observe<R: Runtime>(webview: &Webview<R>, diagnostics: Arc<Diagnostics>) 
     use cadrumo_platform::desktop::webview_process::{self, MonitorOperation as PlatformOperation};
     let identity = webview_identity(webview.label());
     let reporter = diagnostics.clone();
+    // The handler looks the webview up by label when it acts, so it holds no
+    // reference to the webview or its controller.
+    let app = webview.app_handle().clone();
+    let label = webview.label().to_owned();
     let dispatched = webview.with_webview(move |platform| {
         let sink = reporter.clone();
+        let mut recovery = Recovery::default();
         let result = webview_process::monitor(&platform.controller(), move |failure| {
-            sink.webview_failure(process_fact(identity, failure));
+            let fact = process_fact(identity, failure);
+            sink.webview_failure(fact);
+            let WebviewFailure::ProcessFailed { kind, reason, .. } = fact else {
+                return;
+            };
+            match recovery.decide(identity, kind, Instant::now()) {
+                Action::None => {}
+                Action::Reload => {
+                    log::warn!(
+                        "webview {label} reloads after its {} ended ({})",
+                        kind_words(kind),
+                        reason_words(reason)
+                    );
+                    let reloaded = app
+                        .get_webview_window(&label)
+                        .ok_or_else(|| io::Error::other("the webview is gone"))
+                        .and_then(|view| view.reload().map_err(io::Error::other));
+                    if let Err(error) = reloaded {
+                        sink.failure(
+                            ApplicationError::new(
+                                ErrorCode::WebviewProcessFailed,
+                                Operation::Webview,
+                            )
+                            .caused_by(error),
+                        );
+                    }
+                }
+                Action::Fail => {
+                    log::error!(
+                        "webview {label} is not reloaded: its {} ended ({}) and a reload cannot bring it back; restart Cadrumo",
+                        kind_words(kind),
+                        reason_words(reason)
+                    );
+                    sink.failure(ApplicationError::new(
+                        ErrorCode::WebviewProcessFailed,
+                        Operation::Webview,
+                    ));
+                }
+            }
         });
         if let Err(failure) = result {
             let operation = match failure.operation {
@@ -98,6 +149,83 @@ pub fn observe<R: Runtime>(webview: &Webview<R>, diagnostics: Arc<Diagnostics>) 
             operation: MonitorOperation::Dispatch,
             hresult: None,
         });
+    }
+}
+
+/// A second page-process failure this soon after a reload is not reloaded again.
+const REPEATED_FAILURE_BOUND: Duration = Duration::from_secs(120);
+
+/// What the shell does after one WebView2 process failure.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Action {
+    /// WebView2 recreates the process itself, or the failure leaves the page usable.
+    None,
+    /// The main page's process ended: load the page again.
+    Reload,
+    /// The page cannot be brought back from here: record a typed failure.
+    Fail,
+}
+
+/// Decides how the main window recovers from a WebView2 process failure.
+///
+/// WebView2 recreates a failed GPU, utility, sandbox-helper or plugin process
+/// on its own, and a failed frame-only renderer leaves the top-level page
+/// running, so those need nothing. A main-frame renderer that ended or stopped
+/// answering leaves an error page until the page is loaded again: the first
+/// such failure reloads it. One within [`REPEATED_FAILURE_BOUND`] of that
+/// reload is a failure a reload does not cure. An ended browser process
+/// closes the webview for good, so nothing can reload it. Only the main
+/// window is recovered; the startup window lives for the launch alone.
+#[derive(Debug, Default)]
+struct Recovery {
+    last_reload: Option<Instant>,
+}
+
+impl Recovery {
+    fn decide(
+        &mut self,
+        webview: WebviewIdentity,
+        kind: Option<ProcessKind>,
+        now: Instant,
+    ) -> Action {
+        if webview != WebviewIdentity::Main {
+            return Action::None;
+        }
+        match kind {
+            Some(ProcessKind::RenderProcessExited | ProcessKind::RenderProcessUnresponsive) => {
+                if self.last_reload.is_some_and(|last| {
+                    now.saturating_duration_since(last) < REPEATED_FAILURE_BOUND
+                }) {
+                    return Action::Fail;
+                }
+                self.last_reload = Some(now);
+                Action::Reload
+            }
+            Some(ProcessKind::BrowserProcessExited) => Action::Fail,
+            _ => Action::None,
+        }
+    }
+}
+
+fn kind_words(kind: Option<ProcessKind>) -> &'static str {
+    match kind {
+        Some(ProcessKind::BrowserProcessExited) => "browser process",
+        Some(ProcessKind::RenderProcessExited) => "page process",
+        Some(ProcessKind::RenderProcessUnresponsive) => "unresponsive page process",
+        _ => "process",
+    }
+}
+
+fn reason_words(reason: Option<FailureReason>) -> &'static str {
+    match reason {
+        Some(FailureReason::Unexpected) => "unexpected",
+        Some(FailureReason::Unresponsive) => "unresponsive",
+        Some(FailureReason::Terminated) => "terminated",
+        Some(FailureReason::Crashed) => "crashed",
+        Some(FailureReason::LaunchFailed) => "launch failed",
+        Some(FailureReason::OutOfMemory) => "out of memory",
+        Some(FailureReason::ProfileDeleted) => "profile deleted",
+        Some(FailureReason::Unrecognized) | None => "reason unavailable",
     }
 }
 
@@ -155,6 +283,95 @@ mod tests {
             assert_eq!(encoded["kind"], "browser_process_exited");
             assert_eq!(encoded["exitCode"], -2_147_483_645_i32);
             assert!(!encoded.to_string().contains("canary"));
+        }
+    }
+
+    #[test]
+    fn a_gpu_or_helper_process_failure_needs_no_recovery() {
+        let mut recovery = Recovery::default();
+        let now = Instant::now();
+        for kind in [
+            ProcessKind::GpuProcessExited,
+            ProcessKind::UtilityProcessExited,
+            ProcessKind::SandboxHelperProcessExited,
+            ProcessKind::FrameRenderProcessExited,
+            ProcessKind::PpapiPluginProcessExited,
+            ProcessKind::PpapiBrokerProcessExited,
+            ProcessKind::UnknownProcessExited,
+            ProcessKind::Unrecognized,
+        ] {
+            assert_eq!(
+                recovery.decide(WebviewIdentity::Main, Some(kind), now),
+                Action::None
+            );
+        }
+        assert_eq!(
+            recovery.decide(WebviewIdentity::Main, None, now),
+            Action::None
+        );
+        // None of them spent the one reload.
+        assert_eq!(
+            recovery.decide(
+                WebviewIdentity::Main,
+                Some(ProcessKind::RenderProcessExited),
+                now
+            ),
+            Action::Reload
+        );
+    }
+
+    #[test]
+    fn the_main_page_reloads_once_and_a_repeat_within_the_bound_fails() {
+        let mut recovery = Recovery::default();
+        let start = Instant::now();
+        assert_eq!(
+            recovery.decide(
+                WebviewIdentity::Main,
+                Some(ProcessKind::RenderProcessExited),
+                start
+            ),
+            Action::Reload
+        );
+        let soon = start + REPEATED_FAILURE_BOUND - Duration::from_secs(1);
+        assert_eq!(
+            recovery.decide(
+                WebviewIdentity::Main,
+                Some(ProcessKind::RenderProcessUnresponsive),
+                soon
+            ),
+            Action::Fail
+        );
+        // A failure at the bound from the last reload is reloaded again.
+        let later = start + REPEATED_FAILURE_BOUND;
+        assert_eq!(
+            recovery.decide(
+                WebviewIdentity::Main,
+                Some(ProcessKind::RenderProcessExited),
+                later
+            ),
+            Action::Reload
+        );
+    }
+
+    #[test]
+    fn an_ended_browser_process_fails_and_other_windows_are_left_alone() {
+        let mut recovery = Recovery::default();
+        let now = Instant::now();
+        assert_eq!(
+            recovery.decide(
+                WebviewIdentity::Main,
+                Some(ProcessKind::BrowserProcessExited),
+                now
+            ),
+            Action::Fail
+        );
+        for webview in [WebviewIdentity::Startup, WebviewIdentity::Other] {
+            for kind in [
+                ProcessKind::BrowserProcessExited,
+                ProcessKind::RenderProcessExited,
+            ] {
+                assert_eq!(recovery.decide(webview, Some(kind), now), Action::None);
+            }
         }
     }
 
