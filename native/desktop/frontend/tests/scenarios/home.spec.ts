@@ -33,16 +33,25 @@ test("Home is read when it is shown and draws what the product served", async ({
   const page = homePage(target);
   await expect(page).toBeVisible();
   await expect(page).toBeFocused();
-  await expect(zone(target, "actions")).toContainText(
-    "Synthetic: review the calculation",
+  // A next action names its step, its modelo, its period and why.
+  await expect(zone(target, "actions").locator("li").first()).toHaveText(
+    "Synthetic: recalculate · Synthetic modelo 000 · Synthetic period · Synthetic: the calculation predates the current checks",
   );
   await expect(zone(target, "actions").locator("li")).toHaveCount(2);
-  await expect(zone(target, "declarations")).toContainText("Synthetic return");
+  // A declaration is named by its modelo, never by its internal name.
   await expect(zone(target, "declarations")).toContainText(
-    "Synthetic: needs review",
+    "Synthetic modelo 000",
   );
-  await expect(zone(target, "agenda")).toContainText(
-    "Synthetic: recorded locally",
+  await expect(zone(target, "declarations")).not.toContainText(
+    "Synthetic return",
+  );
+  await expect(zone(target, "declarations")).toContainText(
+    "Synthetic: calculated, not checked",
+  );
+  // Every filing date served is listed, with the list's own words.
+  await expect(zone(target, "agenda").locator("li")).toHaveCount(2);
+  await expect(zone(target, "agenda").locator("li").first()).toHaveText(
+    "Synthetic: due in 19 days · Synthetic modelo 000 · Synthetic period · Synthetic: calculated, not checked",
   );
   await expect(zone(target, "ledger")).toContainText("40 entries");
   await expect(zone(target, "messages")).toContainText(
@@ -153,22 +162,28 @@ test("a read that fails says so with its code, is not tried again by itself and 
   expect(await homeReads(target)()).toBe(2);
 });
 
-test("a declaration row opens the declarations and an agenda row the calendar, as links do", async ({
+test("a row about a declaration opens it and a date with no local work the calendar", async ({
   page: target,
 }) => {
   await seedLayout(target);
   await open(target, "signed-in");
   await homeButton(target).click();
   await zone(target, "agenda")
-    .getByRole("button", { name: /Synthetic due date/ })
+    .getByRole("button", { name: /Synthetic: not started/ })
     .click();
   await expect(target.locator(".calendar-page")).toBeVisible();
   await homeButton(target).click();
   await zone(target, "declarations")
-    .getByRole("button", { name: /Synthetic return/ })
+    .getByRole("button", { name: /Synthetic: calculated, not checked/ })
     .click();
-  await expect(target.locator(".declarations-page")).toBeVisible();
+  await expect(target.locator(".declarations-workspace")).toBeVisible();
   await expect(homePage(target)).toHaveCount(0);
+  // The action opens the declaration whose form offers its step.
+  await homeButton(target).click();
+  await zone(target, "actions")
+    .getByRole("button", { name: /Synthetic: recalculate/ })
+    .click();
+  await expect(target.locator(".declarations-workspace")).toBeVisible();
 });
 
 test("an agent link to Home opens it with the keyboard on it and no notice", async ({

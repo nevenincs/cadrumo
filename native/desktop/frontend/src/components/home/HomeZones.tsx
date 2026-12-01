@@ -12,6 +12,10 @@ import { useStrings, type Translate } from "../../shell/strings";
  * already draws, so a row grants nothing a link does not. */
 export type HomeDestination = "declarations" | "calendar";
 
+/** Where a Home row about one declaration leads: that declaration, which
+ * offers the step the row names, when it has local work; else the page. */
+type RowDoor = { workUnitId: string | null; page: HomeDestination };
+
 /** What a zone that is not showing its data says of itself: the product's
  * own reason where it served one, otherwise the standing in the window's
  * generic words. Null for a zone that is showing its data. */
@@ -123,12 +127,21 @@ export function HomeZones({
   projection,
   locale,
   onOpen,
+  onOpenDeclaration,
 }: {
   projection: PublicHomeProjectionV1;
   locale: string;
   onOpen: (destination: HomeDestination) => void;
+  /** Opens one declaration; without it a row opens the declarations page. */
+  onOpenDeclaration?: (workUnitId: string) => void;
 }) {
   const t = useStrings();
+  const open =
+    ({ workUnitId, page }: RowDoor) =>
+    () =>
+      workUnitId && onOpenDeclaration
+        ? onOpenDeclaration(workUnitId)
+        : onOpen(page);
   const empty = (
     <p className="px-2.5 text-sm text-muted-foreground">
       {t("desktop.home.empty")}
@@ -152,11 +165,23 @@ export function HomeZones({
         ) : (
           <ul className="flex flex-col">
             {projection.actions.map((item) => (
-              <Row key={`${item.rank}`} icon="pending">
+              <Row
+                key={`${item.rank}`}
+                icon="pending"
+                onOpen={
+                  item.work_unit_id
+                    ? open({
+                        workUnitId: item.work_unit_id,
+                        page: "declarations",
+                      })
+                    : undefined
+                }
+              >
                 {said(t, [
                   item.action_words,
-                  item.reason_words,
+                  item.modelo_words,
                   item.period_words,
+                  item.reason_words,
                 ])}
               </Row>
             ))}
@@ -176,9 +201,16 @@ export function HomeZones({
               <Row
                 key={item.work_unit_id}
                 icon="page"
-                onOpen={() => onOpen("declarations")}
+                onOpen={open({
+                  workUnitId: item.work_unit_id,
+                  page: "declarations",
+                })}
               >
-                {said(t, [item.period_words, item.name, item.state_words])}
+                {said(t, [
+                  item.modelo_words,
+                  item.period_words,
+                  item.state_words,
+                ])}
               </Row>
             ))}
           </ul>
@@ -202,13 +234,17 @@ export function HomeZones({
               <Row
                 key={`${item.modelo}/${item.period.filing_year}/${item.period.code}`}
                 icon="calendar"
-                onOpen={() => onOpen("calendar")}
+                onOpen={open({
+                  workUnitId: item.work_unit_id,
+                  page: "calendar",
+                })}
               >
                 {said(t, [
-                  item.due_on_text,
-                  t("desktop.home.modelo", { modelo: item.modelo }),
+                  item.due_words ?? item.due_on_text,
+                  item.modelo_words ??
+                    t("desktop.home.modelo", { modelo: item.modelo }),
                   item.period_words,
-                  item.filing_status_words,
+                  item.state_words ?? item.filing_status_words,
                 ])}
               </Row>
             ))}

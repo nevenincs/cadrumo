@@ -611,6 +611,13 @@ export function MainPane({
           }
           // A row names a view of the window and opens it as a link does.
           onOpen={(destination) => openView(destination)}
+          // A row about one declaration opens it, where its step is offered.
+          onOpenDeclaration={(workUnitId) =>
+            guarded(() => {
+              openWorkUnit(workUnitId);
+              setPage("declarations");
+            })
+          }
         />
       )}
       {withholdingOn && routedLedger && (

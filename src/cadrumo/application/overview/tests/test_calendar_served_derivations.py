@@ -158,6 +158,10 @@ def _public_home_payload(filing_status: str) -> dict[str, object]:
         "period_words": "3T",
         "words_language": "es",
         "filing_status_words": None,
+        "modelo_words": None,
+        "due_words": None,
+        "state_words": None,
+        "work_unit_id": None,
         "filing_status": filing_status,
     }
 

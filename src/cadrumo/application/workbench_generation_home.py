@@ -22,40 +22,54 @@ Core types:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Final
 
+from ..core.external_constants import OutputLanguage
+from ..core.i18n.render import tr
 from ..core.identifier_grammar import NamespacedId
 from ..core.time.utc import UtcInstant
-from ..domain.modelos.calculation_revision import (
-    CalculationRevisionState,
-)
 from ..domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
     ModeloVerificationFindingSeverity,
     VerificationCompletenessStatus,
     VerificationReportCatalogue,
 )
-from ..domain.modelos.work_unit import WorkUnitCatalogue, WorkUnitState
+from ..domain.modelos.work_unit import WorkUnitCatalogue
 from .aeat_sync.workspace import AeatSyncWorkspaceProjectionV1
 from .ledger.workspace import (
     LedgerWorkspaceArea,
     LedgerWorkspaceProjectionV1,
     LedgerWorkspaceStatus,
 )
+from .modelo.calculation_screen import calculation_screen_outdated_message_key
 from .modelo.declarations_calendar import (
     DeclarationsCalendarProjectionV1,
 )
+from .modelo.declarations_list import (
+    DeclarationListGroup,
+    DeclarationListNextStep,
+    DeclarationListRow,
+    declaration_list_rows,
+    declaration_list_state_order_key,
+)
+from .modelo.declarations_list_projection import ModeloDeclarationListRowV1, worded_list_row
 from .modelo.declarations_workspace_contracts import DeclarationsWorkspaceProjectionV1
 from .modelo.workspace_models import (
     ModeloWorkspaceProjectionV1,
 )
-from .overview.agenda import OverviewAgenda
+from .operations.error_detail import served_words_language
+from .overview.calendar_models import OverviewAeatSubmissionState, OverviewLocalFilingState
 from .overview.home import (
     HOME_REASON_BLOCKED_DEPENDENCY,
+    HOME_REASON_CALCULATION_OUTDATED,
     HOME_REASON_DECLARATION_NEEDS_REVIEW,
     HOME_REASON_EVIDENCE_MISSING,
     HOME_REASON_LEDGER_CLASSIFICATION_PENDING,
     HomeAccountSession,
+    HomeAgendaEntry,
     HomeAvailability,
     HomeDeclarationResume,
     HomeDeclarationState,
@@ -77,10 +91,9 @@ def secure_profile_home_input(
     *,
     observed_at: UtcInstant,
     account_session: HomeAccountSession,
-    agenda: OverviewAgenda | None,
     agenda_evidence_state: HomeZoneState,
     ledger: LedgerWorkspaceProjectionV1 | None,
-    declarations: tuple[HomeDeclarationResume, ...] | None,
+    declarations: HomeDeclarationRows | None,
     blocked_revision_ids: frozenset[str] = frozenset(),
     agenda_refusal: HomeZoneState | None = None,
 ) -> HomeProjectionInput:
@@ -90,6 +103,10 @@ def secure_profile_home_input(
     UNAVAILABLE and names what is missing, because a Home that renders an
     unread authority as an empty list is indistinguishable from one whose
     operator genuinely has nothing outstanding.
+
+    The declarations, their next steps and the filing dates are the rows the
+    declarations list shows, so Home names the same declarations, in the same
+    words and with the same deadlines, as that list.
     """
 
     def unavailable(reason_code: str) -> HomeZoneState:
@@ -106,8 +123,9 @@ def secure_profile_home_input(
         """
         return HomeZoneState(availability=HomeAvailability.NEVER_CAPTURED, reason_code=reason_code)
 
+    available = HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=observed_at)
     declarations_state = (
-        HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=observed_at)
+        available
         if declarations is not None
         else unavailable("workbench.home.declarations_resume_projector_unavailable")
     )
@@ -121,17 +139,18 @@ def secure_profile_home_input(
             *(item.model_copy(update={"rank": len(addressed) + offset}) for offset, item in enumerate(cross_cutting)),
         )
     )
-    actions_state = (
-        HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=observed_at)
-        if actions is not None
-        else unavailable("workbench.home.actions_projector_unavailable")
-    )
+    actions_state = available if actions is not None else unavailable("workbench.home.actions_projector_unavailable")
     readiness = home_ledger_readiness(ledger)
     ledger_state = (
-        HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=observed_at)
-        if readiness is not None
-        else unavailable("workbench.ledger.snapshot_projector_unavailable")
+        available if readiness is not None else unavailable("workbench.ledger.snapshot_projector_unavailable")
     )
+    if agenda_refusal is not None:
+        agenda_state = agenda_refusal
+    elif declarations is None:
+        agenda_state = unavailable("workbench.home.agenda_projector_unavailable")
+    else:
+        agenda_state = available
+    agenda = home_agenda(declarations, evidence_state=agenda_evidence_state) if agenda_refusal is None else ()
 
     return HomeProjectionInput(
         generated_at=observed_at,
@@ -139,15 +158,11 @@ def secure_profile_home_input(
         actions_state=actions_state,
         actions=actions or (),
         declarations_state=declarations_state,
-        declarations=declarations or (),
+        declarations=() if declarations is None else declarations.resumes,
         ledger_state=ledger_state,
-        agenda_state=(
-            HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=observed_at)
-            if agenda is not None
-            else agenda_refusal or unavailable("workbench.home.agenda_projector_unavailable")
-        ),
+        agenda_state=agenda_state,
         ledger_readiness=readiness,
-        overview_agenda=agenda,
+        agenda=agenda,
         # The AEAT side of the agenda is whatever the evidence read concluded,
         # not a separate refusal: before any pull it is NEVER CAPTURED, and
         # Home must say that rather than call the whole zone unavailable.
@@ -195,69 +210,135 @@ def home_ledger_readiness(ledger: LedgerWorkspaceProjectionV1 | None) -> HomeLed
     )
 
 
-HOME_DECLARATION_STATES: Final[dict[CalculationRevisionState, HomeDeclarationState]] = {
-    # Read from the domain's own vocabulary, not invented for Home.
-    # `VERIFICADO_COMPLETO` says verified and complete, which is the only thing
-    # READY can honestly mean; `BORRADOR` is a calculation that exists and has
-    # not been verified, which is exactly NEEDS_REVIEW; both PRESENTADO forms
-    # are filed, superseded or not.
-    CalculationRevisionState.BORRADOR: HomeDeclarationState.NEEDS_REVIEW,
-    CalculationRevisionState.VERIFICADO_COMPLETO: HomeDeclarationState.READY,
-    CalculationRevisionState.PRESENTADO: HomeDeclarationState.FILED,
-    CalculationRevisionState.PRESENTADO_SUPERSEDIDO: HomeDeclarationState.FILED,
-    CalculationRevisionState.DESCARTADO: HomeDeclarationState.DISCARDED,
-}
+HOME_DECLARATION_STATES: Final[Mapping[str, HomeDeclarationState]] = MappingProxyType(
+    {
+        # Read from the declarations list's own row states, so Home's closed
+        # state and its words agree with that list. Nothing reads READY but a
+        # declaration the list shows checked; telling an operator a declaration
+        # is ready when nobody verified it is a filing-grade harm.
+        "draft": HomeDeclarationState.DRAFT,
+        "calculated": HomeDeclarationState.NEEDS_REVIEW,
+        "blocked": HomeDeclarationState.NEEDS_REVIEW,
+        "unreadable": HomeDeclarationState.NEEDS_REVIEW,
+        "checked": HomeDeclarationState.READY,
+        "recorded": HomeDeclarationState.FILED,
+        "superseded": HomeDeclarationState.FILED,
+        "discarded": HomeDeclarationState.DISCARDED,
+    }
+)
+"""How a declarations-list row with local work reads on Home."""
 
 
-"""How a calculation's state reads on Home.
+@dataclass(frozen=True, slots=True)
+class HomeListRow:
+    """One declarations-list row, as the list holds it and as the list says it."""
 
-The mapping ERRS SAFE in the one direction that matters: nothing becomes READY
-except the state that literally says verified and complete. Telling an operator
-a declaration is ready to file when nobody verified it is a filing-grade harm,
-so every other state resolves to something that keeps work in front of them.
-"""
+    row: DeclarationListRow
+    worded: ModeloDeclarationListRowV1
 
 
-def _home_declarations(
+@dataclass(frozen=True, slots=True)
+class HomeDeclarationRows:
+    """The declarations list's rows in its order, and the declarations Home offers to resume from them."""
+
+    rows: tuple[HomeListRow, ...]
+    resumes: tuple[HomeDeclarationResume, ...]
+    language: OutputLanguage
+    """The language the rows are said in."""
+
+
+def home_declaration_rows(
     declarations: DeclarationsWorkspaceProjectionV1 | None,
+    calendar: DeclarationsCalendarProjectionV1,
     work_units: WorkUnitCatalogue,
-) -> tuple[HomeDeclarationResume, ...] | None:
-    """Home's resumable declarations, or nothing when the workspace is refused."""
+    language: OutputLanguage,
+) -> HomeDeclarationRows | None:
+    """The declarations list's rows, said as the list says them, or nothing when the workspace is refused.
+
+    The resumable declarations are the rows with open local work: a return
+    recorded, replaced or discarded has nothing left to resume, and a row with
+    no local work is a filing date, which the agenda lists.
+    """
     if declarations is None:
         return None
     current_by_unit = {
-        revision.work_unit_id: revision for revision in declarations.calculation_revisions if revision.is_current
+        revision.work_unit_id: revision.calculation_revision_id
+        for revision in declarations.calculation_revisions
+        if revision.is_current
     }
+    rows = tuple(
+        HomeListRow(row=row, worded=worded_list_row(row, language, declarations.filings))
+        for row in sorted(declaration_list_rows(declarations, calendar), key=declaration_list_state_order_key)
+    )
     resumes: list[HomeDeclarationResume] = []
-    for ref in declarations.declarations:
-        unit = work_units.work_units.get(ref.work_unit_id)
+    for item in rows:
+        declaration = item.row.declaration
+        if declaration is None or item.row.group is DeclarationListGroup.RECORDED:
+            continue
+        unit = work_units.work_units.get(declaration.work_unit_id)
         if unit is None:
-            # The declaration names a work unit this session did not load. Its
-            # display name lives on the unit, so the row cannot be rendered
-            # honestly and the zone refuses rather than inventing a label.
+            # The declaration names a work unit this session did not load, so
+            # the row cannot be resumed honestly and the zone refuses rather
+            # than inventing one.
             return None
-        revision = current_by_unit.get(ref.work_unit_id)
-        if ref.state is WorkUnitState.DESCARTADO:
-            state = HomeDeclarationState.DISCARDED
-        elif ref.has_current_filing:
-            state = HomeDeclarationState.FILED
-        elif revision is None:
-            # No calculation exists yet, so there is nothing to review or file.
-            state = HomeDeclarationState.DRAFT
-        else:
-            state = HOME_DECLARATION_STATES[revision.state]
         resumes.append(
             HomeDeclarationResume(
-                work_unit_id=ref.work_unit_id,
-                modelo=ref.modelo,
-                filing_year=ref.filing_year,
-                period=ref.period,
+                work_unit_id=declaration.work_unit_id,
+                modelo=declaration.modelo,
+                filing_year=declaration.filing_year,
+                period=declaration.period,
                 name=unit.name,
-                state=state,
-                revision_id=revision.calculation_revision_id if revision is not None else None,
+                state=HOME_DECLARATION_STATES[item.row.state],
+                revision_id=current_by_unit.get(declaration.work_unit_id),
+                state_words=item.worded.state_words,
+                period_words=item.worded.period_words,
+                modelo_words=item.worded.modelo_title,
+                words_language=language,
             )
         )
-    return tuple(resumes)
+    return HomeDeclarationRows(rows=rows, resumes=tuple(resumes), language=language)
+
+
+def home_agenda(
+    declarations: HomeDeclarationRows | None,
+    *,
+    evidence_state: HomeZoneState,
+) -> tuple[HomeAgendaEntry, ...]:
+    """Every deadline the declarations list still counts down or counts as passed, once per address.
+
+    A row the list shows without days left or past -- closed, held by the
+    AEAT, or with an unknown close -- has no date to meet, and is left out as
+    the list leaves it out of its own count.
+    """
+    if declarations is None:
+        return ()
+    evidence_observable = evidence_state.availability.is_observable
+    entries: dict[tuple[str, int, str], HomeAgendaEntry] = {}
+    for item in declarations.rows:
+        calendar, worded = item.row.calendar, item.worded
+        if calendar is None or (worded.days_remaining is None and worded.days_overdue is None):
+            continue
+        address = (str(calendar.modelo), calendar.filing_year, calendar.period.registry_token)
+        if address in entries:
+            continue
+        submitted = calendar.aeat_submission_state
+        entries[address] = HomeAgendaEntry.worded(
+            modelo=calendar.modelo,
+            filing_year=calendar.filing_year,
+            period=calendar.period,
+            due_on=calendar.adjusted_closes_on,
+            period_state=calendar.user_state,
+            local_filing_state=calendar.local_filing_state or OverviewLocalFilingState.NOT_READY_TO_FILE,
+            aeat_submission_state=(
+                submitted if submitted is not None and evidence_observable else OverviewAeatSubmissionState.NOT_OBSERVED
+            ),
+            language=declarations.language,
+            modelo_words=worded.modelo_title,
+            due_words=worded.due_words,
+            state_words=worded.state_words,
+            work_unit_id=None if item.row.declaration is None else item.row.declaration.work_unit_id,
+        )
+    return tuple(entries.values())
 
 
 _HOME_LEDGER_ACTIONS: Final = (
@@ -301,41 +382,71 @@ def dependency_blocked_revisions(
     )
 
 
+_STEP_ACTION_IDS: Final[Mapping[DeclarationListNextStep, str]] = MappingProxyType(
+    {
+        DeclarationListNextStep.RECALCULATE: "operator.modelo.work.calculate",
+        DeclarationListNextStep.FIX: "operator.modelo.work.status",
+        DeclarationListNextStep.CONTINUE: "operator.modelo.work.status",
+        DeclarationListNextStep.CREATE_FILE: "operator.modelo.work.status",
+        DeclarationListNextStep.OPEN_LOCAL_DRAFT: "operator.modelo.work.status",
+    }
+)
+"""The catalogue action behind each step the list offers on a declaration's own work.
+
+Every step but recalculating is taken inside the declaration, so it opens the
+declaration; recalculating is the calculation the declaration's form offers.
+"""
+
+
 def home_declaration_actions(
-    resumes: tuple[HomeDeclarationResume, ...] | None,
+    declarations: HomeDeclarationRows | None,
     blocked_revision_ids: frozenset[str] = frozenset(),
 ) -> tuple[HomeNextAction, ...]:
-    """One action per declaration whose calculation is not yet verified.
+    """One action per declaration with open work, in the declarations list's order, naming its step.
 
-    `operator.modelo.work.revisions` takes the work unit id the resume already
-    carries, and listing a work unit's calculation revisions is precisely what
-    `declaration_needs_review` asks the operator to do -- so the action is the
-    catalogue's, the reason is Home's, and the address is the declaration's.
-    Nothing here is minted for the zone.
+    The step, its words and the declaration's state are the list's own, so Home
+    offers exactly what that list offers on the same row: recalculating a
+    calculation the note gate refuses as outdated, resolving what blocks it,
+    continuing it or generating its file. Each action names its modelo and
+    period, says why it is offered, and carries the declaration it opens.
 
-    Ranked ahead of the cross-cutting Ledger offers because these name a single
-    declaration the operator can finish, while "classify the ledger" is work
-    spread across every record.
+    A declaration whose calculation is blocked by an unclean earlier period is
+    named by that blocker, the domain's own word for the condition.
     """
-    if resumes is None:
+    if declarations is None:
         return ()
+    revisions = {str(resume.work_unit_id): resume.revision_id for resume in declarations.resumes}
     offered: list[HomeNextAction] = []
-    for resume in resumes:
-        blocked = resume.revision_id is not None and resume.revision_id in blocked_revision_ids
-        if not blocked and resume.state is not HomeDeclarationState.NEEDS_REVIEW:
+    for item in declarations.rows:
+        declaration, worded = item.row.declaration, item.worded
+        step = worded.next_step
+        if declaration is None or step is None or item.row.group is DeclarationListGroup.RECORDED:
             continue
+        action_id = _STEP_ACTION_IDS.get(step)
+        if action_id is None:
+            continue
+        revision_id = revisions.get(str(declaration.work_unit_id))
+        if revision_id is not None and revision_id in blocked_revision_ids:
+            reason_code, reason_words = HOME_REASON_BLOCKED_DEPENDENCY, None
+        elif step is DeclarationListNextStep.RECALCULATE:
+            reason_code = HOME_REASON_CALCULATION_OUTDATED
+            reason_words = tr(calculation_screen_outdated_message_key(), locale=declarations.language.value)
+        else:
+            reason_code, reason_words = HOME_REASON_DECLARATION_NEEDS_REVIEW, worded.state_words
         offered.append(
             HomeNextAction(
                 rank=len(offered),
-                # A blocked declaration is named by its blocker rather than by
-                # the generic review prompt: "a dependency is blocked" tells
-                # the operator why the work will not close, where "needs
-                # review" invites them to try and find out.
-                reason_code=(HOME_REASON_BLOCKED_DEPENDENCY if blocked else HOME_REASON_DECLARATION_NEEDS_REVIEW),
-                action=declare_next_action("operator.modelo.work.revisions", work_unit_id=resume.work_unit_id),
-                modelo=resume.modelo,
-                filing_year=resume.filing_year,
-                period=resume.period,
+                reason_code=reason_code,
+                action=declare_next_action(action_id, work_unit_id=declaration.work_unit_id),
+                modelo=declaration.modelo,
+                filing_year=declaration.filing_year,
+                period=declaration.period,
+                action_words=worded.next_step_words,
+                reason_words=reason_words,
+                period_words=worded.period_words,
+                modelo_words=worded.modelo_title,
+                work_unit_id=declaration.work_unit_id,
+                words_language=declarations.language,
             )
         )
     return tuple(offered)
@@ -424,10 +535,11 @@ def build_workbench_generation_inputs(
             secure_profile_home_input(
                 observed_at=observed_at,
                 account_session=account_session,
-                agenda=calendar_inputs.agenda,
                 agenda_evidence_state=calendar_inputs.agenda_evidence_state,
                 ledger=ledger,
-                declarations=_home_declarations(declarations, work_units),
+                declarations=home_declaration_rows(
+                    declarations, calendar_inputs.declarations_calendar, work_units, served_words_language()
+                ),
                 blocked_revision_ids=dependency_blocked_revisions(verification),
                 agenda_refusal=calendar_inputs.agenda_refusal,
             ),

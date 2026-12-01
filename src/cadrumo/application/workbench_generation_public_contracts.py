@@ -513,6 +513,8 @@ class PublicHomeNextAction(BaseModel):
     action_words: str | None
     reason_words: str | None
     period_words: str | None
+    modelo_words: str | None
+    work_unit_id: str | None
     words_language: OutputLanguage | None
 
 
@@ -541,6 +543,10 @@ class PublicHomeAgendaEntry(BaseModel):
     period_words: str
     words_language: OutputLanguage
     filing_status_words: str | None
+    modelo_words: str | None
+    due_words: str | None
+    state_words: str | None
+    work_unit_id: str | None
     filing_status: OverviewFilingStatus
 
     @model_validator(mode="after")
@@ -572,6 +578,7 @@ class PublicHomeDeclarationResume(BaseModel):
     revision_id: str | None
     state_words: str | None
     period_words: str | None
+    modelo_words: str | None
     words_language: OutputLanguage | None
 
 

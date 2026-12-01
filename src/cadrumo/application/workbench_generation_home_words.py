@@ -115,7 +115,18 @@ def _serve_zone_state(state: HomeZoneState, language: OutputLanguage) -> HomeZon
 
 
 def _serve_next_action(item: HomeNextAction, language: OutputLanguage) -> HomeNextAction:
-    """``item`` with its action, reason and period said in ``language``."""
+    """``item`` with its action, reason and period said in ``language``.
+
+    An action taken from a declarations-list row arrives said in the list's
+    words, which stand: Home says that row's step as the list says it. Its
+    reason is said from its code only where the row did not say one.
+    """
+    if item.words_language is not None:
+        if item.reason_words is not None:
+            return item
+        return item.model_copy(
+            update={"reason_words": _words(_REASON_LOCALE_KEYS.get(item.reason_code), item.words_language)}
+        )
     served_action = served_action_fields(str(item.action.action.action_id), language)["action_words"]
     action_words = served_action if isinstance(served_action, str) else None
     reason = _words(_REASON_LOCALE_KEYS.get(item.reason_code), language)
@@ -132,7 +143,9 @@ def _serve_next_action(item: HomeNextAction, language: OutputLanguage) -> HomeNe
 
 
 def _serve_declaration_resume(item: HomeDeclarationResume, language: OutputLanguage) -> HomeDeclarationResume:
-    """``item`` with its state and period said in ``language``."""
+    """``item`` with its state and period said in ``language``, unless the declarations list already said them."""
+    if item.words_language is not None:
+        return item
     return item.model_copy(
         update={
             "state_words": _words(_DECLARATION_STATE_LOCALE_KEYS[item.state], language),

@@ -211,7 +211,6 @@ def test_the_declaration_list_capture_records_every_phase_with_its_seconds_and_c
         "taxpayer_projection",
         "calendar_schedule",
         "calendar_with_filing_evidence",
-        "agenda",
         "declarations_calendar",
     ]
     counts = {record.__dict__["phase"]: record.__dict__.get("item_count") for record in records}
