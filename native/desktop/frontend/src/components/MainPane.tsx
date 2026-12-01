@@ -49,6 +49,10 @@ import type { LeaveGuard } from "./ledger/editing/LedgerEditing";
 import { LedgerPage, type LedgerMemory } from "./ledger/LedgerPage";
 import { DeclarationsPane } from "./modelo/declarations/DeclarationsPane";
 import type { DeclarationsMemory } from "./modelo/declarations/DeclarationsPage";
+import {
+  DeclarationsStanding,
+  type CalendarStanding,
+} from "./calendar/DeclarationsStanding";
 import type { WorkspaceView } from "./modelo/workspace/Workspace";
 import type { PaneControl } from "./PaneHeader";
 import { UserProfilePage } from "./profile/UserProfilePage";
@@ -266,6 +270,43 @@ export function MainPane({
     [toggleMaximize],
   );
   const aeatSyncAsk = useAeatSyncAsk({ page: layout.page, openView });
+  // The calendar page, with where the profile's returns stand as the
+  // declarations list says it, or null where that is not read.
+  const calendarView = (standing: CalendarStanding | null) => (
+    <FilingCalendarView
+      standing={standing}
+      page={calendarPage}
+      state={calendar.state}
+      profile={
+        calendarProfile.loading || calendarProfile.error
+          ? null
+          : calendarProfile.data
+      }
+      onNavigate={openViewLink}
+      attempt={calendar.attempt}
+      today={calendar.today}
+      memory={calendarMemory}
+      defaultView={layout.calendarView}
+      onViewChange={(calendarView) => patch({ calendarView })}
+      // Withheld, it says what the TUI pane says of the account, with
+      // the same ways on.
+      withheld={
+        <SignedOut
+          account={account}
+          lead={t("desktop.calendar.signed_out")}
+          quiet
+          onSignIn={askSignIn}
+        />
+      }
+      locale={locale}
+      refreshing={calendar.refreshing}
+      onRefresh={calendar.refresh}
+      year={calendar.year}
+      yearFailed={calendar.yearFailed}
+      onYearStep={calendar.step}
+      onYearCurrent={calendar.current}
+    />
+  );
   return (
     <>
       {declarationsOn && host.modelo ? (
@@ -736,40 +777,22 @@ export function MainPane({
           onOpen={(destination) => openView(destination)}
         />
       )}
-      {calendarOn && (
-        <FilingCalendarView
-          page={calendarPage}
-          state={calendar.state}
-          profile={
-            calendarProfile.loading || calendarProfile.error
-              ? null
-              : calendarProfile.data
-          }
-          onNavigate={openViewLink}
-          attempt={calendar.attempt}
-          today={calendar.today}
-          memory={calendarMemory}
-          defaultView={layout.calendarView}
-          onViewChange={(calendarView) => patch({ calendarView })}
-          // Withheld, it says what the TUI pane says of the account, with
-          // the same ways on.
-          withheld={
-            <SignedOut
-              account={account}
-              lead={t("desktop.calendar.signed_out")}
-              quiet
-              onSignIn={askSignIn}
-            />
-          }
-          locale={locale}
-          refreshing={calendar.refreshing}
-          onRefresh={calendar.refresh}
-          year={calendar.year}
-          yearFailed={calendar.yearFailed}
-          onYearStep={calendar.step}
-          onYearCurrent={calendar.current}
-        />
-      )}
+      {calendarOn &&
+        (host.modelo ? (
+          // Where things stand is the declarations list's to say: read
+          // from the list's own memory, as the declarations page reads it.
+          <DeclarationsStanding
+            port={host.modelo}
+            reader={reader}
+            language={locale as OutputLanguage}
+            shown={firstPaneShown}
+            memory={openDeclaration.memory}
+          >
+            {(standing) => calendarView(standing)}
+          </DeclarationsStanding>
+        ) : (
+          calendarView(null)
+        ))}
       {/* Put aside, not unloaded: the page it was on is there on return. */}
       <div className={pageOn ? "hidden" : "contents"}>
         {environment.state === "ready" &&

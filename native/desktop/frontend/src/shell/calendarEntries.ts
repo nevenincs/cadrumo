@@ -1,4 +1,3 @@
-import type { OverviewPeriodState } from "./calendarContract";
 import type { FilingCalendarServed } from "./calendarContract";
 
 /** The identity of an obligation: its Modelo and period. */
@@ -20,14 +19,6 @@ export const inAttentionOrder = (
     const entry = calendar.entries[index];
     return entry === undefined ? [] : [entry];
   });
-
-/** The readings the calendar holds, in the order its attention order first
- * reaches each. */
-export const attentionStates = (
-  calendar: Pick<FilingCalendarServed, "entries" | "attention_order">,
-): OverviewPeriodState[] => [
-  ...new Set(inAttentionOrder(calendar).map((entry) => entry.user_state)),
-];
 
 /** The list's months, each with its obligations in the order the product
  * serves them and what was observed in it, and how many of its obligations

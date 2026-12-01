@@ -31,16 +31,15 @@ import {
   evaluatedWord,
   type CalendarState,
 } from "../shell/calendar";
-import {
-  attentionStates,
-  entryKey,
-  listedMonths,
-} from "../shell/calendarEntries";
+import { entryKey, listedMonths } from "../shell/calendarEntries";
 import { factsGap, listed } from "../shell/compose";
 import { useScrolls } from "@/components/ui/useScrolls";
 import { useMetric } from "../shell/metrics";
 import { useStrings } from "../shell/strings";
-import type { CoverageAdviceReason } from "../shell/calendarContract";
+import type {
+  CoverageAdviceReason,
+  OverviewPeriodState,
+} from "../shell/calendarContract";
 import type { FilingCalendarServed } from "../shell/calendarContract";
 import type { UserProfile } from "../shell/userProfile";
 import { CalendarMonths } from "./calendar/CalendarMonths";
@@ -50,6 +49,7 @@ import {
   outsideEnvelope,
 } from "./calendar/CalendarSupport";
 import { CalendarSuppressed } from "./calendar/CalendarSuppressed";
+import type { CalendarStanding } from "./calendar/DeclarationsStanding";
 import { CalendarYear } from "./calendar/CalendarYear";
 import { EVENT_MARK, STATE_MARK, STATE_TONE } from "./calendar/calendarMarks";
 import { ProfileCompletionNotice } from "./profile/ProfileCompletionNotice";
@@ -111,6 +111,7 @@ export function FilingCalendarView({
   onOpen,
   profile = null,
   onNavigate,
+  standing: servedStanding = null,
 }: {
   state: CalendarState;
   /** What stands in the page while the account withholds the calendar: the
@@ -147,6 +148,9 @@ export function FilingCalendarView({
   onOpen?: (entry: FilingCalendarServed["entries"][number]) => void;
   profile?: UserProfile | null;
   onNavigate?: (url: string) => void;
+  /** How the profile's returns stand, as the declarations list serves it;
+   * null until it is read, or where the window has no declarations list. */
+  standing?: CalendarStanding | null;
 }) {
   const t = useStrings();
   const heading = useId();
@@ -737,19 +741,18 @@ export function FilingCalendarView({
     ];
     const unknownWords = [...new Set(sentences(unknown))];
     const asOf = formatTime(locale, generated_at);
-    // How the range stands, in the product's own four readings, in the order
-    // its attention order reaches them: counted, never combined into a
-    // verdict.
-    const standing = attentionStates(state.calendar)
-      .map(
-        (kind) =>
-          [
-            kind,
-            state.calendar.entries.filter((entry) => entry.user_state === kind)
-              .length,
-          ] as const,
-      )
-      .filter(([, count]) => count > 0);
+    // How the profile's returns stand, as the declarations list counts and
+    // says it, so the page and the list never tell two stories: the calendar
+    // shows a range of months, and a count of that range would leave out
+    // what fell due before it. Nothing is said until the list is read.
+    const said: [OverviewPeriodState, string | null][] = [
+      ["late", servedStanding?.overdue_count_words ?? null],
+      ["due", servedStanding?.due_count_words ?? null],
+      ["unknown", servedStanding?.undetermined_count_words ?? null],
+    ];
+    const standing = said.flatMap(([kind, words]) =>
+      words === null ? [] : [[kind, words] as const],
+    );
     const short = dateFormats(locale).short;
     const { support } = state.calendar;
     // A range wholly outside the supported years has no rows to draw, and
@@ -902,17 +905,14 @@ export function FilingCalendarView({
                     className="calendar-standing flex flex-wrap gap-1.5"
                     aria-label={t("desktop.calendar.standing")}
                   >
-                    {standing.map(([kind, count]) => (
-                      <li key={kind} className="flex">
+                    {standing.map(([kind, words]) => (
+                      <li key={kind} className="flex" data-standing={kind}>
                         <Badge variant={STATE_TONE[kind]}>
                           {/* The same mark the reading has among the months. */}
                           {STATE_MARK[kind] && (
                             <Icon name={STATE_MARK[kind] ?? "info"} size="xs" />
                           )}
-                          {t(`desktop.calendar.state.${kind}`)}{" "}
-                          <span className="font-semibold tabular-nums">
-                            {count}
-                          </span>
+                          {words}
                         </Badge>
                       </li>
                     ))}

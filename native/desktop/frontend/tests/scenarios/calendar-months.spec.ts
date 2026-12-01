@@ -3,6 +3,7 @@ import { label } from "../support/strings";
 import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { calendarButton } from "../support/scenarioRail";
+import { list } from "../support/scenarioModelo";
 import {
   showCalendar,
   calendarReads,
@@ -558,9 +559,17 @@ test("the calendar says what its marks are, and has a way back to where it stand
   expect(await shape(0)).toEqual({ filled: true, edge: "0px" });
   expect(await shape(1)).toEqual({ filled: false, edge: "2px" });
   // Each count carries the mark its reading has among the months; what is
-  // simply due has none.
+  // simply due has none. The counts are the declarations list's.
+  const served = list();
+  const kinds = (
+    [
+      ["late", served.overdue_count_words],
+      ["due", served.due_count_words],
+      ["unknown", served.undetermined_count_words],
+    ] as const
+  ).flatMap(([kind, words]) => (words === null ? [] : [kind]));
   const counts = page.locator(".calendar-standing [data-slot=badge]");
-  await expect(counts).toHaveCount(4);
+  await expect(counts).toHaveCount(kinds.length);
   // Read aloud, the counts say what they are counts of.
   await expect(page.locator(".calendar-standing")).toHaveAccessibleName(
     label("desktop.calendar.standing"),
@@ -569,7 +578,7 @@ test("the calendar says what its marks are, and has a way back to where it stand
     await counts.evaluateAll((badges) =>
       badges.map((badge) => badge.querySelector("[data-slot=icon]") !== null),
     ),
-  ).toEqual([true, false, true, true]);
+  ).toEqual(kinds.map((kind) => kind !== "due"));
 
   // The way back is named in the language's word for today, since the
   // calendar was worked out today.

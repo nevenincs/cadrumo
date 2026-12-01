@@ -10,6 +10,7 @@ import {
   calls,
 } from "../support/scenarioShell";
 import { calendarButton, messagesButton } from "../support/scenarioRail";
+import { list } from "../support/scenarioModelo";
 import { calendarReads, FIXTURE_DAY } from "../support/scenarioCalendar";
 import {
   fixtureDay,
@@ -61,17 +62,17 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
   const late = rows.filter({ hasText: `${fixtureYear}-2T` }).first();
   await expect(late).toContainText(label("desktop.calendar.state.late"));
   await expect(late).toContainText(label("desktop.calendar.aeat.not_observed"));
-  // How the range stands, in the product's four readings, the pressing
-  // ones first: one late, five due, one unknown, two filed.
+  // How the returns stand is the declarations list's to say, in its words,
+  // the pressing ones first, never a count of the months on screen.
+  const served = list();
+  const standing = [
+    served.overdue_count_words,
+    served.due_count_words,
+    served.undetermined_count_words,
+  ].filter((words): words is string => words !== null);
+  expect(standing.length).toBeGreaterThan(0);
   await expect(page.locator(".calendar-standing [data-slot=badge]")).toHaveText(
-    [
-      ["late", 1],
-      ["due", 5],
-      ["unknown", 1],
-      ["filed", 2],
-    ].map(
-      ([kind, count]) => `${label(`desktop.calendar.state.${kind}`)} ${count}`,
-    ),
+    standing,
   );
   // How far each is: lateness in the product's own days, a near date in
   // days, a far one in months.
@@ -84,7 +85,9 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
     said.format(3, "month"),
   );
   // The standing is a list of readings, each with its count.
-  await expect(page.locator("ul.calendar-standing > li")).toHaveCount(4);
+  await expect(page.locator("ul.calendar-standing > li")).toHaveCount(
+    standing.length,
+  );
   // Read aloud, each obligation says its whole date, not a day and a
   // weekday that only the heading above makes a date.
   await expect(late.locator("time .sr-only")).toHaveText(
