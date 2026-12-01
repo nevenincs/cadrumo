@@ -59,6 +59,8 @@ import {
 } from "./ledgerEvidenceSeed";
 import { InvoiceRequestInvalid, InvoiceStopped } from "./ledgerInvoiceFixture";
 import { probedDocument } from "./ledgerFileFixture";
+import { unreadFields } from "./ledgerEvidenceUnread";
+import { heldReferences } from "./ledgerEvidenceHeld";
 import { fixtureDay, fixtureInstant } from "@/dev/fixtureDates";
 
 declare global {
@@ -641,6 +643,8 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
           raw_text_length:
             (reading.draft.raw_text_length ?? 0) + reading.version,
         };
+  const unreadFor = (reading: Reading, kind: InvoiceKind | null) =>
+    unreadFields(current(reading), reading.fallback, kind);
   const digestOf = (reading: Reading) => hex64(stable(current(reading)));
 
   // Every new document has a reading to review.
@@ -825,13 +829,15 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
         : {}),
       advisory_count: 0,
       advisories: [],
-      unread_fields: [],
+      unread_fields: unreadFor(reading, reading.draft.suggested_kind ?? null),
     };
   }
   function reviewList(request: JsonObject): JsonObject {
+    const held = heldReferences(ledger.movements);
     const rows = pending()
       .filter(
-        ([, reading]) =>
+        ([reference, reading]) =>
+          !held.has(reference) &&
           (request.blocking_only !== true || reading.blockers.length > 0) &&
           (!request.reason ||
             reading.blockers.some(
@@ -887,6 +893,11 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
         : null,
       counterparty_nif_iva_prefix_country: null,
       off_host_read_offered: offHostOpen,
+      unread_fields: {
+        received: unreadFor(reading!, "received"),
+        issued: unreadFor(reading!, "issued"),
+        undecided: unreadFor(reading!, null),
+      },
     };
   }
 

@@ -49,6 +49,7 @@ from .evidence_followup_contracts import (
     EvidenceReviewDirectionProjection,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,
+    EvidenceReviewUnreadFieldsProjection,
     LedgerEvidenceAttachmentQueueExecutionResult,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
@@ -251,6 +252,27 @@ def _confirmed_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id
     return frozenset(record.evidence_reference for record in document.records)
 
 
+def _ledger_held_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
+    """The evidence and attachment ids a ledger movement of this profile holds.
+
+    Attaching a document to a movement is the person's own decision about it:
+    it is the evidence of a movement already in the ledger, so its reading no
+    longer waits for a review that would make an invoice of it.
+    """
+    if require_active_bucket_id() != bucket_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    repository = ports.ledger_transactions_factory(bucket_id)
+    if repository.bucket_id != bucket_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    transactions = repository.load().values() if repository.exists() else ()
+    return frozenset(
+        reference
+        for transaction in transactions
+        for reference in (transaction.purchase_invoice_evidence_id, *transaction.attachment_ids)
+        if reference is not None
+    )
+
+
 def _require_bounded_draft_metadata(document: ExtractionDraftDocument) -> None:
     """Refuse old drafts whose reference/extractor metadata exceeds this projection."""
     if any(len(stored.evidence_reference) > 64 or len(stored.extractor) > 2_048 for stored in document.drafts):
@@ -324,8 +346,15 @@ def _review_row(
         unread_fields=unread_confirm_fields(
             stored.draft,
             kind=_agreed_review_kind(declared_kind=stored.declared_kind, suggested_kind=stored.draft.suggested_kind),
+            reading_unread=_reading_unread(stored),
         ),
     )
+
+
+def _reading_unread(stored: StoredExtractionDraft) -> tuple[str, ...]:
+    """The fields the stored reading reported unread because its model fill did not run."""
+    fallback = stored.label_reading_fallback
+    return () if fallback is None else fallback.unread_fields
 
 
 def _agreed_review_kind(*, declared_kind: InvoiceKind | None, suggested_kind: InvoiceKind | None) -> InvoiceKind | None:
@@ -453,6 +482,11 @@ def _review_view_projection(
         ),
         counterparty_nif_iva_prefix_country=nif_iva_prefix_country,
         off_host_read_offered=off_host_read_offered,
+        unread_fields=EvidenceReviewUnreadFieldsProjection(
+            received=unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED, reading_unread=_reading_unread(stored)),
+            issued=unread_confirm_fields(draft, kind=InvoiceKind.ISSUED, reading_unread=_reading_unread(stored)),
+            undecided=unread_confirm_fields(draft, kind=None, reading_unread=_reading_unread(stored)),
+        ),
     )
 
 
@@ -582,12 +616,12 @@ class LedgerEvidenceReviewListExecutor:
             if len(document.drafts) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             _require_bounded_draft_metadata(document)
-            confirmed = _confirmed_references(self._ports, bucket_id)
+            settled = _confirmed_references(self._ports, bucket_id) | _ledger_held_references(self._ports, bucket_id)
             with validating_governed_facts(context.authority_operation):
                 rows = tuple(
                     row
                     for stored in sorted(document.drafts, key=lambda item: item.evidence_reference)
-                    if stored.evidence_reference not in confirmed
+                    if stored.evidence_reference not in settled
                     and (row := _review_row(stored, request=payload, operation=context)) is not None
                 )
             if len(rows) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:

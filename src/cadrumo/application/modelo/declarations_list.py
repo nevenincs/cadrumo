@@ -162,6 +162,9 @@ class DeclarationListInputs:
 
     workspace: DeclarationsWorkspaceProjectionV1 | None
     calendar: DeclarationsCalendarProjectionV1
+    #: The profile carries on an activity and has not said when it began, so
+    #: no period is held back as before the alta.
+    activity_start_unanswered: bool = False
 
 
 def declaration_list_rows(
@@ -625,8 +628,14 @@ def source_notices(
     workspace: DeclarationsWorkspaceProjectionV1,
     calendar: DeclarationsCalendarProjectionV1 | None,
     language: OutputLanguage,
+    *,
+    activity_start_unanswered: bool = False,
 ) -> tuple[str, ...]:
     """What the list says beside its rows about what it could read.
+
+    With an activity whose start is unanswered, it says that earlier periods
+    are listed for that reason: the list holds back only periods before a
+    stated alta.
 
     The AEAT's evidence is named with whether it could be read and when, since
     a return the AEAT holds shows only once it was; an area of the local
@@ -642,6 +651,8 @@ def source_notices(
         )
     if any(zone.availability is DeclarationsWorkspaceAvailability.STALE for zone in workspace.zones):
         lines.append(tr("workspace.declarations.refusal.source", locale=language.value))
+    if activity_start_unanswered:
+        lines.append(tr("workspace.declarations.notice.activity_start_unanswered", locale=language.value))
     return tuple(lines)
 
 

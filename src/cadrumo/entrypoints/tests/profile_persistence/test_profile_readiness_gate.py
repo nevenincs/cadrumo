@@ -40,6 +40,7 @@ from cadrumo.domain.calculations.registry.authority import (
     bundled_indexed_authority,
 )
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
+from cadrumo.domain.calculations.registry.tests.published_authority import published_profile_schema
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -53,6 +54,7 @@ from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
+from cadrumo.domain.user_profile.tests.schema_value_support import REQUIRED_PROFILE_PLACEHOLDERS
 from cadrumo.domain.user_profile.values import (
     ProfileSetupState,
     UserProfileFact,
@@ -91,7 +93,8 @@ def test_modelo_baseline_accepts_canonical_repeatable_activity_row() -> None:
         context=profile_creation_context_for_test(),
     )
 
-    assert modelo_work_profile_baseline_missing_paths(record, modelo="130") == ()
+    missing = modelo_work_profile_baseline_missing_paths(record, schema=published_profile_schema(), modelo="130")
+    assert "activities.description" not in missing
 
 
 def _seed_profile_record(record: UserProfileRecord) -> None:
@@ -170,6 +173,9 @@ def _store_ready_profile(
     )
 
 
+_ACTIVITY_START = "censo.activity_start_date"
+
+
 def _store_nonresident_legal_entity_profile(bucket_id: str) -> None:
     _seed_profile_record(
         create_user_profile_record(
@@ -191,6 +197,7 @@ def _store_nonresident_legal_entity_profile(bucket_id: str) -> None:
                 UserProfileFact(path="taxpayer_type.fiscal_residency", value="non_resident_irnr"),
                 UserProfileFact(path="taxpayer_type.country_of_fiscal_residence", value="DE"),
                 UserProfileFact(path="censo.large_company", value=False),
+                UserProfileFact(path=_ACTIVITY_START, value=REQUIRED_PROFILE_PLACEHOLDERS[_ACTIVITY_START]),
             ),
             created_at=_NOW,
             updated_at=_NOW,
@@ -231,6 +238,7 @@ def _store_nonresident_natural_person_profile(bucket_id: str) -> None:
                 UserProfileFact(path="taxpayer_type.representante_fiscal_nif", value="12345678Z"),
                 UserProfileFact(path="taxpayer_type.representante_fiscal_nombre", value="Gestoria Madrid SL"),
                 UserProfileFact(path="censo.large_company", value=False),
+                UserProfileFact(path=_ACTIVITY_START, value=REQUIRED_PROFILE_PLACEHOLDERS[_ACTIVITY_START]),
             ),
             created_at=_NOW,
             updated_at=_NOW,
@@ -350,7 +358,6 @@ def test_create_work_unit_service_refuses_profile_missing_activity(tmp_path: Pat
                 operation=operation,
             )
 
-        from cadrumo.domain.calculations.registry.tests.published_authority import published_profile_schema
         from cadrumo.domain.user_profile.labels import profile_field_label
 
         expected_label = profile_field_label(
@@ -541,10 +548,14 @@ def test_calculate_service_refusal_carries_grounded_legal_refs_for_missing_tax_i
             )
 
         assert excinfo.value.context is not None
+        # The sentence names the field; the provisions grounding it are a detail line of their own.
         missing_text = excinfo.value.context["profile_requirements"]
+        citations = excinfo.value.context["legal_refs"]
         assert isinstance(missing_text, str)
-        assert "Orden HAC/242/2025, art.\u00a03" in missing_text or "Orden HAC/277/2026, art.\u00a03" in missing_text
-        assert "orden-hac" not in missing_text
+        assert isinstance(citations, str)
+        assert "Orden HAC" not in missing_text
+        assert "Orden HAC/242/2025, art.\u00a03" in citations or "Orden HAC/277/2026, art.\u00a03" in citations
+        assert "orden-hac" not in citations
 
 
 def test_grounding_index_lookup_stays_bounded_across_repeated_readiness_checks(tmp_path: Path) -> None:

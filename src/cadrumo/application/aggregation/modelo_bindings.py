@@ -67,6 +67,7 @@ from ...domain.calculations.registry.ledger_renta_income_bindings import (
 )
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.row_models import Modelo210AgrupacionRentaRow
 from ...domain.renta.retencion_soportada_applicability import (
@@ -109,6 +110,7 @@ from .renta_imputation import (
     ImputationFilingHistory,
     ImputationUnresolved,
     accruing_invoices,
+    criterion_dependent_invoices,
     declared_imputation_criteria,
     imputation_blocking_diagnostics,
     ledger_sum_outcome,
@@ -722,6 +724,8 @@ class LedgerRentaIncomeAggregationSourceResolver:
         agrarian_observations = tuple(
             observation for observation in aggregation.observations if observation.transaction_id in agrarian_row_ids
         )
+        invoices = self._ports.invoice_reader.load()
+        window_start = date(context.filing_year, 1, 1)
         main = imputation_blocking_diagnostics(
             source_kind="ledger_renta_income_aggregation",
             resolver_id=self.resolver_id,
@@ -733,14 +737,16 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 main_observations
                 or main_unresolved
                 or accruing_invoices(
-                    self._ports.invoice_reader.load().values(),
+                    invoices.values(),
                     kind=InvoiceKind.ISSUED,
                     bucket_id=context.bucket_id,
-                    start=date(context.filing_year, 1, 1),
+                    start=window_start,
                     end=context.period.end_date,
                     criteria=criteria,
                 )
             ),
+            criterion_dependent=self._criterion_dependent_income(context, criteria, invoices, start=window_start),
+            routed_casillas=_routed_withholding_casillas(context),
             unresolved_details=(
                 *(issue.detail for issue in main_unresolved),
                 *(
@@ -762,6 +768,33 @@ class LedgerRentaIncomeAggregationSourceResolver:
             unresolved_details=tuple(issue.detail for issue in agrarian_unresolved),
         )
         return main + agrarian
+
+    def _criterion_dependent_income(
+        self,
+        context: CalculationSourceContext,
+        criteria: ImputationCriteria,
+        invoices: InvoiceCatalogue,
+        *,
+        start: date,
+    ) -> tuple[str, ...]:
+        """While the year's criterion is undeclared, name the issued invoices it would place differently."""
+        if criteria.declared(context.filing_year) is not None:
+            return ()
+        transactions = self._ports.transaction_reader.load()
+
+        def receipts(invoice: Invoice) -> tuple[Transaction, ...]:
+            return tuple(
+                row for row_id in invoice.linked_transaction_ids if (row := transactions.get(row_id)) is not None
+            )
+
+        return criterion_dependent_invoices(
+            invoices.values(),
+            receipts,
+            kind=InvoiceKind.ISSUED,
+            bucket_id=context.bucket_id,
+            start=start,
+            end=context.period.end_date,
+        )
 
     def _agrarian_row_ids(self, context: CalculationSourceContext) -> frozenset[str]:
         """Return the ledger rows tagged with an activity the agrarian quarter box admits."""
@@ -1099,6 +1132,14 @@ def _ungrounded_income_diagnostics(
             message=preamble + fitted_diagnostic_id_list(sampled, budget=DIAGNOSTIC_MESSAGE_MAX_LENGTH - len(preamble)),
         ),
     )
+
+
+def _routed_withholding_casillas(context: CalculationSourceContext) -> dict[BindingId, CasillaId]:
+    """The box the calculation hands the ledger's retenciones to, by the binding no casilla binds."""
+    route = resolve_m130_retenciones_route(effective_date=context.period.end_date, authority=context.operation)
+    if context.modelo != route.modelo_id:
+        return {}
+    return {route.binding_id: route.output_casilla}
 
 
 def _named_routed_withholding_box(

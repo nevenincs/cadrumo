@@ -11,6 +11,7 @@ succeeded) are read the way a frontend in another process reads them.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
 
@@ -42,7 +43,10 @@ from ...application.ledger.invoice_evidence_confirm_operation import (
 )
 from ...application.ledger.invoice_evidence_operation_dtos import InvoiceDraftProjectionV1
 from ...application.ledger.invoice_extraction_authority import default_invoice_extraction_period
+from ...application.ledger.manual_update import attach_manual_transaction_evidence
+from ...application.ledger.models import ManualLedgerTransactionCommand
 from ...application.ledger.preconditions import LedgerPreconditionCondition
+from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...application.operations.error_detail import OperationErrorDetailKind, OperationErrorDetailV1
 from ...application.operations.next_step import OperationOpenProfileFieldStepV1
 from ...application.user_profile.tests.persona_profile_facts import persona_facts_beneath
@@ -51,9 +55,11 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation, 
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.iva.regime_legend import resolve_regime_legends
 from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.enums import TransactionDirection
 from ...domain.user_profile.values import UserProfileFact
 from ..evidence_followup_operation_composition import build_ledger_evidence_followup_operation_ports
 from ..invoice_evidence_operation_composition import build_invoice_evidence_operation_ports
+from ..ledger_action_composition import compose_ledger_action_ports
 from . import registered_executor_case_support as conformance
 from .dependency_operation_gating_support import OperationRuntime, operation_runtime
 
@@ -253,6 +259,7 @@ def test_a_profile_with_a_postcode_confirms_and_its_queue_states_no_precondition
     queue = _queue(runtime)
     assert queue.confirm_precondition is None
     assert [row.unread_fields for row in queue.rows] == [()]
+    assert _review(runtime, stored).unread_fields.received == queue.rows[0].unread_fields
 
     settled = _confirm(runtime, stored)
 
@@ -270,6 +277,37 @@ def test_a_confirmed_draft_leaves_the_queue_and_one_still_awaiting_review_stays(
     assert {row.evidence_reference for row in _queue(runtime).rows} == {confirmed.evidence_id, waiting.evidence_id}
 
     assert _confirm(runtime, confirmed).condition is OperationTerminalCondition.SUCCEEDED
+
+    assert [row.evidence_reference for row in _queue(runtime).rows] == [waiting.evidence_id]
+
+
+def test_a_document_attached_to_a_ledger_movement_leaves_the_queue_and_one_still_awaiting_review_stays(
+    runtime: OperationRuntime, operation: PinnedAuthorityOperation
+) -> None:
+    attached = _store_draft(runtime, operation, _FACTURAE)
+    waiting = _store_draft(runtime, operation, _UBL_TWO_RATES)
+    bucket_id = str(runtime.profile_id)
+    ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=operation)
+    movement = create_manual_transaction(
+        ManualLedgerTransactionCommand(
+            bucket_id=bucket_id,
+            booked_date=default_invoice_extraction_period().end_date,
+            amount=Decimal("121.00"),
+            direction=TransactionDirection.OUTGOING,
+            description="Movement the invoice already in the ledger was paid by",
+            actor="operator",
+            idempotency_key=f"attached-evidence-{bucket_id}",
+        ),
+        ports=ports,
+    )
+
+    attach_manual_transaction_evidence(
+        bucket_id=bucket_id,
+        transaction_id=movement.ref.transaction_id,
+        purchase_invoice_evidence_id=attached.evidence_id,
+        actor="operator",
+        ports=ports,
+    )
 
     assert [row.evidence_reference for row in _queue(runtime).rows] == [waiting.evidence_id]
 

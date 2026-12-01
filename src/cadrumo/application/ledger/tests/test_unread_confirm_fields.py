@@ -51,3 +51,14 @@ def test_a_blank_name_and_an_absent_date_are_unread() -> None:
     draft = _READ.model_copy(update={"supplier_name": "  ", "invoice_date": None})
 
     assert unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED) == ("supplier_name", "invoice_date")
+
+
+def test_a_reading_names_its_own_unread_figures_but_never_the_filers_party_fields() -> None:
+    draft = _READ.model_copy(update={"grand_total": None, "customer_tax_id": None})
+    reported = ("grand_total", "supplier_tax_id", "supplier_name", "invoice_number")
+
+    assert unread_confirm_fields(draft, kind=InvoiceKind.ISSUED, reading_unread=reported) == (
+        "customer_tax_id",
+        "grand_total",
+    )
+    assert unread_confirm_fields(draft, kind=InvoiceKind.RECEIVED, reading_unread=reported) == ("grand_total",)

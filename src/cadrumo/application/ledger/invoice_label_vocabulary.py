@@ -87,6 +87,12 @@ TAX_ID_RE = re.compile(
 HEADING_WORD_RE = re.compile(rf"(?<![a-z])(?:{SUPPLIER_HEADING}|{CUSTOMER_HEADING})(?![a-z])")
 
 
+SUPPLIER_WORD_RE = re.compile(rf"(?<![a-z])(?:{SUPPLIER_HEADING})(?![a-z])")
+
+
+CUSTOMER_WORD_RE = re.compile(rf"(?<![a-z])(?:{CUSTOMER_HEADING})(?![a-z])")
+
+
 NUMBER_LABEL = (
     r"numero de (?:la )?factura|num\.? de factura|n[ºo°]\.? de factura|n\.?\s?[ºo°]\.? factura|"
     r"num\.? factura|factura (?:n[ºo°]\.?|num\.?|numero)|invoice (?:number|no\.?|nr\.?|#)|"
@@ -99,6 +105,16 @@ NUMBER_LABEL = (
 NUMBER_RE = re.compile(
     rf"(?<![a-z])(?:{NUMBER_LABEL})\s*[:#]?\s*(?P<token>[a-z0-9][a-z0-9/\-_.]*[a-z0-9]|[0-9])(?![a-z0-9])",
 )
+
+
+NUMBER_HEADING_RE = re.compile(
+    r"^\s*(?:factura|invoice)\s+(?P<token>[a-z0-9][a-z0-9/\-_.]*[a-z0-9])\s*$",
+)
+"""A document title that is the word "factura" followed only by the invoice's number."""
+
+
+PRINTED_DATE_TOKEN_RE = re.compile(r"\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}")
+"""A token shaped as a printed date, which a title line may carry instead of a number."""
 
 
 SERIES_RE = re.compile(r"(?<![a-z])(?:serie|series)\s*:\s*(?P<token>[a-z0-9][a-z0-9\-]*)(?![a-z0-9])")

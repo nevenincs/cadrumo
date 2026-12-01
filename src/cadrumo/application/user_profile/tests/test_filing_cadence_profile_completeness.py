@@ -8,12 +8,14 @@ none of its 303 quarters, because nothing demanded the answer.
 
 import pytest
 
+from ....domain.user_profile.tests.schema_value_support import ACTIVE_NATURAL_PERSON_PLACEHOLDERS
 from ..completeness import conditional_profile_missing_required
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _LARGE_COMPANY = "censo.large_company"
 _IVA_BLOCK = {
+    **{path: str(value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()},
     "taxpayer_type.entity_type": "natural_person",
     "taxpayer_type.irpf_income_categories": "actividad_economica",
     "identity.tax_id": "12345678Z",

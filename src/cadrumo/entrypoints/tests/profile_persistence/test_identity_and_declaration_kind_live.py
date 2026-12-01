@@ -33,8 +33,12 @@ from ....adapters.persistence.profile.calculation_observations import Calculatio
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.tests.secure_objects_fixture import secure_objects
 from ....adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
-from ....adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
+from ....adapters.persistence.storage.tests.profile_capsule_runtime import (
+    replace_test_profile_record,
+    seed_test_profile_record,
+)
 from ....application.calculations.observations_repository import APP_FILING_SOURCE_KIND
+from ....application.modelo.action_errors import ModeloProfileReadinessError
 from ....application.modelo.calculation_bucket_actions import (
     BucketAggregationCalculationResult,
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
@@ -46,9 +50,11 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.bindings import CasillaObservationValueKind, RegistryModeloObservation
 from ....domain.calculations.registry.ids import BindingId
+from ....domain.calculations.registry.tests.published_authority import published_profile_schema
 from ....domain.calculations.registry.tests.registry_observations import (
     registry_grounded_observations,
 )
+from ....domain.user_profile.labels import profile_field_label
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...adapter_composition_work_ports import build_calculation_action_ports, build_work_lifecycle_ports
 from .general_iva_profile_facts_support import renta_single_taxpayer_facts
@@ -98,7 +104,8 @@ def bucket_id() -> str:
 def _seed_profile(*identity: UserProfileFact, without: Collection[str] = ()) -> None:
     """Seed a single natural-person taxpayer whose facts cover Modelo 100's calculation bindings.
 
-    ``without`` names the persona facts, such as its name, this taxpayer never stated.
+    ``without`` names the persona facts, such as its name, this taxpayer never stated. A completed
+    profile owes its name, so such a taxpayer is stored as one completed before the name was owed.
     """
     record = create_user_profile_record(
         setup_state=ProfileSetupState.COMPLETE,
@@ -110,13 +117,15 @@ def _seed_profile(*identity: UserProfileFact, without: Collection[str] = ()) -> 
                 UserProfileFact(path="censo.activity_start_date", value=date(2020, 1, 1)),
                 *renta_single_taxpayer_facts(birth_date=date(1980, 3, 15)),
             ),
-            without=without,
         ),
         created_at=_T0,
         updated_at=_T0,
         context=profile_creation_context_for_test(),
     )
     seed_test_profile_record(record)
+    if without:
+        unstated = tuple(fact for fact in record.facts if fact.path not in without)
+        replace_test_profile_record(record.model_copy(update={"facts": unstated}))
 
 
 def _seed_filed(
@@ -223,26 +232,24 @@ def test_the_declarant_identity_reaches_modelo_100_from_the_profile(secure_objec
     }
 
 
-def test_a_profile_without_a_name_leaves_it_empty_and_says_which_fields_to_declare(
+def test_a_profile_without_a_name_is_refused_before_modelo_100_naming_both_fields(
     secure_objects: SecureObjectRepository,
 ) -> None:
+    """Every return carries "Apellidos y nombre", so the readiness gate names the fields before any calculation."""
     _seed_profile(
         UserProfileFact(path="identity.tax_id", value="12345678Z"), without=("identity.name", "identity.surnames")
     )
+    schema = published_profile_schema()
 
-    result = _calculate_m100(secure_objects)
+    with pytest.raises(ModeloProfileReadinessError) as excinfo:
+        _calculate_m100(secure_objects)
 
-    assert _text_observation(result, _DECLARANTE_NAME) is None
-    assert _DECLARANTE_NAME not in result.revision.input_values_by_casilla_id
-    (advisory,) = (
-        diagnostic
-        for diagnostic in result.source_diagnostics
-        if diagnostic.reason == "unresolved_binding" and diagnostic.casilla_id == _DECLARANTE_NAME
-    )
-    assert advisory.source_kind == "profile"
-    assert advisory.remedy is not None
-    assert "identity.surnames" in advisory.remedy
-    assert "identity.name" in advisory.remedy
+    context = excinfo.value.context
+    assert context is not None
+    named = str(context["profile_requirements"])
+    for path in ("identity.surnames", "identity.name"):
+        section, _key = path.split(".", 1)
+        assert profile_field_label(section, schema.field(path)) in named, path
 
 
 def test_the_declaration_kind_reaches_modelo_347_from_the_filing_context(

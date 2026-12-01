@@ -295,6 +295,30 @@ def profile_binding_selectors(provider: BindingProvider) -> tuple[str, ...]:
     return _deduplicate_profile_selectors(_typed_profile_selector_values(provider))
 
 
+def revision_reads_profile_path(revision: ModeloRevision, path: str, *, schema: ProfileSchemaDefinition) -> bool:
+    """Whether ``revision`` reads the profile fact at ``path``.
+
+    A revision reads a fact through a profile binding, a filing-schedule
+    condition, a deadline-window applicability condition or a cross-reference
+    applicability predicate; the selector each names resolves to ``path``
+    literally, as a model selector or as a schedule predicate.
+    """
+    selectors: set[str] = set()
+    for binding in revision.bindings:
+        if binding.source == BindingSourceKind.PROFILE:
+            selectors.update(profile_binding_selectors(binding.provider))
+    for schedule in revision.filing_schedules:
+        selectors.update(condition.field for condition in schedule.profile_conditions)
+    for window in revision.deadline_windows:
+        selectors.update(condition.field for condition in window.applicability_conditions)
+    for cross_reference in revision.live_cross_references:
+        selectors.update(predicate.field for predicate in cross_reference.applicability_predicates)
+    return any(
+        path in (selector, schema.path_for_model_selector(selector), schema.schedule_predicate_path(selector))
+        for selector in selectors
+    )
+
+
 def _typed_profile_selector_values(selector: ProfileProvider) -> list[str]:
     """Read selector paths from an already-hydrated profile selector."""
     selectors: list[str] = []

@@ -83,6 +83,9 @@ def test_missing_activity_start_still_blocks_the_first_period_zero(
 
     with secure_backend(tmp_path):
         store_operator_profile()
+        # The work unit exists before the alta is withdrawn: the readiness gate
+        # owes the date of a new one, so only the wallet's own guard is left.
+        snapshot, work_unit = _first_period_work_unit(operation=operation)
 
         profile = load_test_profile_record(BUCKET_ID)
 
@@ -93,8 +96,6 @@ def test_missing_activity_start_still_blocks_the_first_period_zero(
                 },
             ),
         )
-
-        snapshot, work_unit = _first_period_work_unit(operation=operation)
 
         decision = resolve_without_caller_inputs(
             work_unit,

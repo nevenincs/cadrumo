@@ -218,16 +218,17 @@ def build_activity_section(
                 answer_type=str,
             ),
             WizardQuestion(
-                # Optional censo alta date. When set, the deadline engine
-                # suppresses obligation windows that close before it, so a
-                # recent registrant is not shown overdue returns for periods
-                # that precede their alta.
+                # The censo alta date, owed with any activity: the deadline
+                # engine suppresses obligation windows that close before it,
+                # so a recent registrant is not shown overdue returns for
+                # periods that precede their alta.
                 id="activity-start-date",
                 profile_key="censo.activity_start_date",
                 widget=WizardWidget.TEXT,
                 prompt=tr("wizard.setup.profile.activity-start-date.prompt"),
                 help=tr("wizard.setup.profile.activity-start-date.help"),
-                required=False,
+                required=True,
+                visible_when=_has_activity,
                 answer_type=str,
             ),
             WizardQuestion(

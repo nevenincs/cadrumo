@@ -403,6 +403,33 @@ def test_two_party_words_on_one_colon_free_line_read_no_identity(operation: Pinn
     assert draft.supplier_name is None
 
 
+def test_an_issued_invoice_reads_its_title_number_and_a_customer_whose_name_repeats_the_party_word(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    text = (
+        "FACTURA 2026-011\n"
+        "Fecha 20/09/2026\n"
+        "Cliente Cliente Ejemplo SL NIF A00010041\n"
+        "Base imponible 100,00 EUR\n"
+        "IVA 21 % 21,00 EUR\n"
+        "Total 121,00 EUR\n"
+        f"Proveedor NIF {_FILER}"
+    )
+
+    draft = _read(text, operation).draft
+
+    assert draft.invoice_number == "2026-011"
+    assert draft.customer_name == "Cliente Ejemplo SL"
+    assert draft.customer_tax_id == "A00010041"
+    assert draft.supplier_tax_id == _FILER
+
+
+def test_a_title_carrying_a_date_reads_no_invoice_number(operation: PinnedAuthorityOperation) -> None:
+    text = "FACTURA 20/09/2026\nBase imponible: 100,00 EUR\nTOTAL FACTURA: 100,00 EUR"
+
+    assert _read(text, operation).draft.invoice_number is None
+
+
 # --- declining ---------------------------------------------------------------
 
 

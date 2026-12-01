@@ -41,12 +41,16 @@ export function ReviewNotices({
   notice,
   busy,
   fallback,
+  unread,
   onCheck,
 }: {
   notice: ReviewNotice | null;
   /** A read, confirmation or check is in flight. */
   busy: boolean;
   fallback: LabelReadingFallbackProjectionV1 | null | undefined;
+  /** The fields a confirm needs that the reading left empty, as the backend
+   * serves them for the side of the invoice under review. */
+  unread: readonly string[];
   /** Learns what an unknown outcome came to. */
   onCheck(): void;
 }) {
@@ -118,12 +122,14 @@ export function ReviewNotices({
         >
           <AlertTitle>{t("desktop.ledger.documents.unread")}</AlertTitle>
           <AlertDescription className="grid gap-2">
-            <span>
-              {listed(
-                t,
-                fallback.unread_fields.map((field) => fieldLabel(t, field)),
-              )}
-            </span>
+            {unread.length > 0 && (
+              <span>
+                {listed(
+                  t,
+                  unread.map((field) => fieldLabel(t, field)),
+                )}
+              </span>
+            )}
             {fallback.refusal_words && (
               <span className="ledger-draft-unread-refusal">
                 {fallback.refusal_words}

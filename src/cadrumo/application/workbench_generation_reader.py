@@ -107,6 +107,7 @@ from .overview.evidence import (
 from .overview.home import HomeAccountSession
 from .user_profile.censal_observation import CensalObservation
 from .user_profile.censal_readback import CensalHistoryRead, CensalHistoryReader
+from .user_profile.completeness import ACTIVITY_START_DATE_PATH, conditional_profile_missing_required
 from .user_profile.projections import declared_redeme_enrolment, record_to_path_values
 from .workbench_capture_memory import WorkbenchCalendarMemoKey, WorkbenchCaptureMemory
 from .workbench_generation_calendar import (
@@ -559,7 +560,10 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         ):
             raise InternalInvariantError("secure declarations list changed during capture")
         return DeclarationListInputs(
-            workspace=capture.declarations, calendar=capture.calendar_inputs.declarations_calendar
+            workspace=capture.declarations,
+            calendar=capture.calendar_inputs.declarations_calendar,
+            activity_start_unanswered=ACTIVITY_START_DATE_PATH
+            in conditional_profile_missing_required(record_to_path_values(capture.catalogues.record)),
         )
 
     def _capture_declaration_sources(self) -> _DeclarationSources:

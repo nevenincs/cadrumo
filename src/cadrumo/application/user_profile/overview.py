@@ -952,7 +952,12 @@ def _required_field_paths(
     # baseline read the same governed entity-type and income-category
     # vocabularies, and two scopes could judge them against two generations.
     with pinned_registry_scope():
-        baseline_required = _declared_only(modelo_work_profile_baseline_paths(record), declared)
+        baseline_missing = _declared_only(
+            modelo_work_profile_baseline_missing_paths(record, schema=resolved_schema), declared
+        )
+        # The baseline's owed paths plus what it finds missing: the filer
+        # identity it owes depends on which name parts are stated.
+        baseline_required = (*_declared_only(modelo_work_profile_baseline_paths(record), declared), *baseline_missing)
         conditionally_required = frozenset((*conditional_profile_required_paths(values), *baseline_required))
         missing_required.extend(
             path for path in conditional_profile_missing_required(values) if path not in missing_required
@@ -960,11 +965,7 @@ def _required_field_paths(
         # A baseline path is unindexed, so a blank fact already reported at its
         # own row path is the same unfilled detail, not counted twice.
         reported = {section_field_key(path) for path in missing_required}
-        missing_required.extend(
-            path
-            for path in _declared_only(modelo_work_profile_baseline_missing_paths(record), declared)
-            if section_field_key(path) not in reported
-        )
+        missing_required.extend(path for path in baseline_missing if section_field_key(path) not in reported)
     return missing_required, conditionally_required
 
 

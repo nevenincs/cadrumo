@@ -22,6 +22,7 @@ from ...domain.calculations.registry.schedules import unresolved_schedule_decidi
 from ...domain.deadlines.errors import ProfileError
 from ...domain.user_profile.errors import UserProfileNotFoundError
 from ...domain.user_profile.labels import profile_field_label
+from ...domain.user_profile.registry_contract import revision_reads_profile_path
 from ...domain.user_profile.schema import ProfileFieldDefinition, ProfileSchemaDefinition
 from ...domain.user_profile.values import UserProfileRecord, section_field_key
 from ..modelo.casilla_help import legal_ref_id_citation
@@ -29,7 +30,7 @@ from .commands import (
     ProfilePreflightReport,
     ProfilePreflightRequirement,
 )
-from .completeness import conditional_profile_missing_required, pinned_registry_scope
+from .completeness import MODELO_SCOPED_PROFILE_PATHS, conditional_profile_missing_required, pinned_registry_scope
 from .modelo_scoped_conditions import (
     ModeloScopedRequirementState,
     field_is_conditionally_modelo_scoped,
@@ -358,7 +359,7 @@ class ProfilePreflightService:
             values=values,
             grounding_index=grounding_index,
         )
-        missing.extend(self._missing_conditional_profile_requirements(values, missing, grounding_index))
+        missing.extend(self._missing_conditional_profile_requirements(values, missing, grounding_index, revision))
         if revision is not None:
             missing.extend(
                 self._missing_schedule_deciding_requirements(
@@ -517,12 +518,17 @@ class ProfilePreflightService:
         values: dict[str, str],
         existing: list[ProfilePreflightRequirement],
         grounding_index: Mapping[str, ProfileKeyGrounding],
+        revision: ModeloRevision | None,
     ) -> list[ProfilePreflightRequirement]:
         already_missing = {(item.section_key, item.field_key) for item in existing}
         missing: list[ProfilePreflightRequirement] = []
         for path in conditional_profile_missing_required(values):
             section_key, field_key = self._split_path(path)
             if (section_key, field_key) in already_missing:
+                continue
+            if path in MODELO_SCOPED_PROFILE_PATHS and (
+                revision is None or not revision_reads_profile_path(revision, path, schema=self._schema)
+            ):
                 continue
             missing.append(
                 build_profile_preflight_requirement(

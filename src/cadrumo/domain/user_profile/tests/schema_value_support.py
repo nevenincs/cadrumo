@@ -55,6 +55,8 @@ _TAX_AXIS_PLACEHOLDERS: Mapping[str, UserProfileFactValue] = {
     "taxpayer_type.entity_type": "natural_person",
     "taxpayer_type.irpf_income_categories": "actividad_economica",
     "irpf.estimation_regime": "directa_normal",
+    # An alta long before any supported year, so no period is held back.
+    "censo.activity_start_date": _PLACEHOLDER_DATE,
     # Stated, not defaulted: an unstated large-company condition selects
     # neither Modelo 303 cadence, so readiness refuses the quarterly return.
     "censo.large_company": False,
@@ -70,4 +72,21 @@ REQUIRED_PROFILE_PLACEHOLDERS: Mapping[str, UserProfileFactValue] = {
 }
 
 
-__all__ = ["REQUIRED_PROFILE_PLACEHOLDERS", "schema_valid_placeholder"]
+NATURAL_PERSON_NAME_PLACEHOLDERS: Mapping[str, UserProfileFactValue] = {
+    path: REQUIRED_PROFILE_PLACEHOLDERS[path] for path in ("identity.name", "identity.surnames")
+}
+"""The name every natural person's returns carry, for a test about another axis."""
+
+ACTIVE_NATURAL_PERSON_PLACEHOLDERS: Mapping[str, UserProfileFactValue] = {
+    **NATURAL_PERSON_NAME_PLACEHOLDERS,
+    **{path: REQUIRED_PROFILE_PLACEHOLDERS[path] for path in ("irpf.estimation_regime", "censo.activity_start_date")},
+}
+"""What a natural person with economic activity owes beside its taxpayer model, for a test about another axis."""
+
+
+__all__ = [
+    "ACTIVE_NATURAL_PERSON_PLACEHOLDERS",
+    "NATURAL_PERSON_NAME_PLACEHOLDERS",
+    "REQUIRED_PROFILE_PLACEHOLDERS",
+    "schema_valid_placeholder",
+]

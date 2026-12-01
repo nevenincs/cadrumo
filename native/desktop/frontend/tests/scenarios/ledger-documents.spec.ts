@@ -448,6 +448,63 @@ test("a reading already in the catalogue offers to attach it or confirm anyway",
   await expect(draft(target).locator(".ledger-draft-holds")).toHaveCount(0);
 });
 
+test("a reading attached to the invoice already in the catalogue leaves the queue once saved", async ({
+  page: target,
+}) => {
+  await openDocuments(target);
+  await choose(target, ARROYO);
+  await kind(target, "received");
+  await draft(target).locator(".ledger-draft-country").fill("ES");
+  await draft(target)
+    .locator(".ledger-draft-duplicate .ledger-draft-attach")
+    .click();
+  await target.locator(".ledger-tray .ledger-tray-review").click();
+  const review = target.locator(".ledger-review");
+  const save = review.locator(".ledger-apply-save");
+  await expect(save).not.toHaveAttribute("aria-disabled", "true");
+  await save.click();
+  await expect(review.locator(".ledger-apply-done")).toBeVisible({
+    timeout: 20_000,
+  });
+  await target.keyboard.press("Escape");
+  // The attach is the decision about the document: it waits for no review
+  // and offers no confirmation as an invoice.
+  await expect(
+    section(target).locator(".ledger-review-item").filter({ hasText: ARROYO }),
+  ).toHaveCount(0);
+  await expect(section(target).locator(".ledger-review-item")).toHaveCount(2);
+});
+
+test("what is typed in one review is still there after looking at another document", async ({
+  page: target,
+}) => {
+  await openDocuments(target);
+  await choose(target, ARROYO);
+  await kind(target, "received");
+  const number = () =>
+    draft(target).getByLabel(
+      label("desktop.ledger.documents.field.invoice_number"),
+      { exact: true },
+    );
+  await number().fill("AA-999");
+  await draft(target).locator(".ledger-draft-country").fill("PT");
+  await choose(target, DOMESTIKA);
+  // The other document opens on its own reading, with nothing carried over.
+  await expect(number()).not.toHaveValue("AA-999");
+  await choose(target, ARROYO);
+  await expect(number()).toHaveValue("AA-999");
+  await expect(draft(target).locator(".ledger-draft-country")).toHaveValue(
+    "PT",
+  );
+  await expect(
+    draft(target)
+      .locator(".ledger-draft-kind")
+      .getByRole("radio", {
+        name: label("desktop.ledger.invoices.kind_choice.received"),
+      }),
+  ).toBeChecked();
+});
+
 test("a read off this computer needs its own acknowledgement every time", async ({
   page: target,
 }) => {

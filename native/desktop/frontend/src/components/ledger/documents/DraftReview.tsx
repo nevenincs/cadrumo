@@ -93,6 +93,8 @@ import {
   type FindingAnswer,
   type ReadingBinding,
   type ReadingField,
+  type ReviewEdits,
+  typedEdits,
 } from "./documentsModel";
 import { FIELD_NAMES, fieldLabel, holdText } from "./documentWords";
 import { confirmationLanding, extractionLanding } from "./documentLanding";
@@ -126,6 +128,8 @@ export function DraftReview({
   reference,
   record,
   fileName,
+  held,
+  onHold,
   invoices,
   rows,
   stage,
@@ -144,6 +148,11 @@ export function DraftReview({
   reference: DocumentReference;
   record: LedgerEvidenceRecordProjection | null;
   fileName: string;
+  /** What the person typed in this review before looking at another
+   * document, to take up again. */
+  held: ReviewEdits | undefined;
+  /** Keeps what the person typed here, or drops it once nothing is. */
+  onHold(edits: ReviewEdits | null): void;
   invoices: CatalogueInvoiceSnapshot[] | null;
   rows: LedgerTransactionReviewProjection[] | null;
   stage: StageState;
@@ -175,10 +184,31 @@ export function DraftReview({
   >(null);
   // What the person chose, apart from what the reading suggests: the choice
   // is theirs, and the suggestion stands only until they make one.
-  const [chosenKind, setChosenKind] = useState<InvoiceKind | null>(null);
-  const [typedCountry, setTypedCountry] = useState<string | null>(null);
-  const [corrections, setCorrections] = useState<Corrections>({});
-  const [answers, setAnswers] = useState<Record<string, FindingAnswer>>({});
+  const [chosenKind, setChosenKind] = useState<InvoiceKind | null>(
+    held?.chosenKind ?? null,
+  );
+  const [typedCountry, setTypedCountry] = useState<string | null>(
+    held?.typedCountry ?? null,
+  );
+  const [corrections, setCorrections] = useState<Corrections>(
+    held?.corrections ?? {},
+  );
+  const [answers, setAnswers] = useState<Record<string, FindingAnswer>>(
+    held?.answers ?? {},
+  );
+  // What is typed here outlives a switch to another document in the queue:
+  // the section keeps it and hands it back when this one is chosen again.
+  const hold = useRef(onHold);
+  hold.current = onHold;
+  useEffect(() => {
+    hold.current(
+      chosenKind === null &&
+        typedCountry === null &&
+        !typedEdits({ corrections, answers })
+        ? null
+        : { chosenKind, typedCountry, corrections, answers },
+    );
+  }, [chosenKind, typedCountry, corrections, answers]);
   const [anyway, setAnyway] = useState(false);
   const [busy, setBusy] = useState<
     "reading" | "confirming" | "checking" | null
@@ -194,7 +224,7 @@ export function DraftReview({
     "ledger/documents",
     busy !== null
       ? "busy"
-      : Object.keys(corrections).length > 0 || Object.keys(answers).length > 0
+      : typedEdits({ corrections, answers })
         ? "dirty"
         : "clean",
   );
@@ -677,6 +707,13 @@ export function DraftReview({
         notice={notice}
         busy={busy !== null}
         fallback={view.label_reading_fallback}
+        unread={
+          kind === "received"
+            ? view.unread_fields.received
+            : kind === "issued"
+              ? view.unread_fields.issued
+              : view.unread_fields.undecided
+        }
         onCheck={() => {
           void check();
           if (!pause.rereading) pause.reread();

@@ -52,6 +52,7 @@ from cadrumo.domain.transactions.m210_income_classification import (
     required_m210_payer_mode_for_code,
     resolve_m210_payer_mode,
 )
+from cadrumo.domain.user_profile.tests.schema_value_support import ACTIVE_NATURAL_PERSON_PLACEHOLDERS
 from cadrumo.domain.user_profile.values import (
     ProfileSetupState,
     UserProfileFact,
@@ -174,6 +175,10 @@ def _seed_m210_profile() -> None:
                 UserProfileFact(path="iva.voluntary_sii_enrolled", value=False),
                 UserProfileFact(path="iva.hydrocarbon_deposit_advance_payment_deduction_entitled", value=False),
                 UserProfileFact(path="censo.large_company", value=False),
+                *(
+                    UserProfileFact(path=path, value=value)
+                    for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()
+                ),
             ),
             created_at=_CLOCK,
             updated_at=_CLOCK,

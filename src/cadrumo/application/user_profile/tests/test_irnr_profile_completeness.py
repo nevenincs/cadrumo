@@ -11,6 +11,10 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.authority_artifact import ProfileCreateContext
 from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
+from ....domain.user_profile.tests.schema_value_support import (
+    ACTIVE_NATURAL_PERSON_PLACEHOLDERS,
+    NATURAL_PERSON_NAME_PLACEHOLDERS,
+)
 from ....domain.user_profile.values import (
     ProfileSetupState,
     UserProfileFact,
@@ -31,6 +35,7 @@ def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[No
 
 
 _BASE_VALUES: dict[str, str] = {
+    **{path: str(value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()},
     "taxpayer_type.entity_type": "natural_person",
     "taxpayer_type.irpf_income_categories": "actividad_economica",
     "identity.tax_id": "X0001500M",
@@ -48,6 +53,7 @@ _BASE_VALUES: dict[str, str] = {
 def test_an_unchosen_clave_movil_route_never_makes_a_profile_incomplete() -> None:
     """An unchosen route resolves to the app request, so it is never owed."""
     taxpayer_model = {
+        **{path: str(value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()},
         "taxpayer_type.entity_type": "natural_person",
         "taxpayer_type.irpf_income_categories": "actividad_economica",
     }
@@ -128,6 +134,7 @@ def test_profile_key_validation_does_not_require_iva_regime_for_natural_person_w
 ) -> None:
     result = validate_profile_values(
         {
+            **{path: str(value) for path, value in NATURAL_PERSON_NAME_PLACEHOLDERS.items()},
             "identity.tax_id": "12345678Z",
             "tax_residence.jurisdiction_scope": "common_regime",
             "taxpayer_type.entity_type": "natural_person",

@@ -134,9 +134,6 @@ test("a reading that stood on its labels names the local AI and opens the panel 
   await choose(target, ARROYO);
   const unread = draft(target).locator(".ledger-draft-unread");
   await expect(unread).toContainText(label("desktop.ledger.documents.unread"));
-  await expect(unread).toContainText(
-    label("desktop.ledger.documents.field.retencion_rate"),
-  );
   await expect(unread).toContainText(LOCAL_AI);
   // A reading that stood is no refusal: nothing opens by itself.
   await expect(target.getByRole("dialog")).toHaveCount(0);

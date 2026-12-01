@@ -21,6 +21,7 @@ from ....domain.contribuyente.entity_type import EntityType, LegalEntityForm
 from ....domain.deadlines.models import IrpfEstimationRegime, IrpfIncomeCategory, IVARegime
 from ....domain.deadlines.profiles import taxpayer_profile_from_mapping
 from ....domain.user_profile.setup_answers import SetupAnswers
+from ....domain.user_profile.tests.schema_value_support import REQUIRED_PROFILE_PLACEHOLDERS
 from ..persistence import project_answers, serialise_answers
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
@@ -289,6 +290,7 @@ class TestNewEntityFirstTwoProfitPeriodsRoundTrip:
             canonical: dict[str, str] = {
                 "tax-id": "B00015032",
                 "activity": "Software development",
+                "activity-start-date": str(REQUIRED_PROFILE_PLACEHOLDERS["censo.activity_start_date"]),
                 "entity-type": "legal_entity",
                 "legal-entity-form": "sl",
                 "tax-residence-jurisdiction-scope": "common_regime",

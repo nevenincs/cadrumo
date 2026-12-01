@@ -24,6 +24,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import validate_utc_aware
 from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..operations.error_detail import MAX_OPERATION_ERROR_WORDS_LENGTH
 from ..operations.next_step import OperationNextStepV1
 from .attachment_review import AttachmentReviewItem
@@ -105,6 +106,14 @@ class OffHostReadAskable(Protocol):
         ...
 
 
+class LedgerTransactionsFactory(Protocol):
+    """Compose the transaction catalogue of one active profile, for the evidence its movements hold."""
+
+    def __call__(self, bucket_id: str, /) -> TransactionCatalogueRepositoryProtocol:
+        """Return the transaction catalogue repository bound to ``bucket_id``."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class LedgerEvidenceFollowupOperationPorts:
     """Explicit capabilities needed by the evidence follow-up reads."""
@@ -115,6 +124,7 @@ class LedgerEvidenceFollowupOperationPorts:
     confirmation_record_repository_factory: ConfirmationRecordRepositoryFactory
     consent_entries_factory: EvidenceConsentEntriesFactory
     off_host_read_askable: OffHostReadAskable
+    ledger_transactions_factory: LedgerTransactionsFactory
 
 
 class LedgerEvidenceAttachmentQueueRequest(BaseModel):
@@ -432,6 +442,26 @@ class EvidenceReviewNifIvaPrefixCountryProjection(BaseModel):
         return self
 
 
+_UnreadFieldRows = Annotated[tuple[UnreadConfirmField, ...], Field(max_length=16)]
+
+
+class EvidenceReviewUnreadFieldsProjection(BaseModel):
+    """The fields the review names unread, for each side the person may choose.
+
+    ``received`` and ``issued`` name them for that side of the invoice;
+    ``undecided`` names those that do not depend on the side, for a review
+    whose side is not chosen yet. Each holds the fields a confirm needs that the
+    reading left empty, then the figures the reading reported it could not
+    finish. The queue row serves the entry for the side the review opens on, so
+    the queue and the review say the same.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    received: _UnreadFieldRows = ()
+    issued: _UnreadFieldRows = ()
+    undecided: _UnreadFieldRows = ()
+
+
 class LedgerEvidenceReviewViewProjection(BaseModel):
     """Full canonical draft plus every finding and advisory needed for review.
 
@@ -463,6 +493,7 @@ class LedgerEvidenceReviewViewProjection(BaseModel):
     direction: EvidenceReviewDirectionProjection | None = None
     counterparty_nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | None = None
     off_host_read_offered: bool = False
+    unread_fields: EvidenceReviewUnreadFieldsProjection = EvidenceReviewUnreadFieldsProjection()
 
     @field_validator("drafted_at")
     @classmethod
@@ -580,6 +611,7 @@ __all__ = [
     "EvidenceReviewNifIvaPrefixCountryProjection",
     "EvidenceReviewQueueRowProjection",
     "EvidenceReviewReasonWordsWire",
+    "EvidenceReviewUnreadFieldsProjection",
     "LedgerEvidenceAttachmentQueueExecutionResult",
     "LedgerEvidenceAttachmentQueueProjection",
     "LedgerEvidenceAttachmentQueueRequest",
@@ -597,6 +629,7 @@ __all__ = [
     "LedgerEvidenceReviewViewExecutionResult",
     "LedgerEvidenceReviewViewProjection",
     "LedgerEvidenceReviewViewRequest",
+    "LedgerTransactionsFactory",
     "OffHostReadAskable",
     "project_consent_withdrawal_survey",
 ]

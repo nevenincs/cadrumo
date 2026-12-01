@@ -108,6 +108,7 @@ from .renta_imputation import (
     ImputationCriteria,
     ImputationFilingHistory,
     accruing_invoices,
+    criterion_dependent_invoices,
     declared_imputation_criteria,
     imputation_blocking_diagnostics,
     ledger_sum_outcome,
@@ -679,8 +680,20 @@ def _expense_imputation_diagnostics(
             end=period.end_date,
             criteria=criteria,
         )
-    unpaid = _unpaid_received_invoice_details(
-        accruing, _received_invoice_rows(transactions), criteria, period.filing_year
+    rows_by_invoice = _received_invoice_rows(transactions)
+    unpaid = _unpaid_received_invoice_details(accruing, rows_by_invoice, criteria, period.filing_year)
+    # With no criterion declared, an invoice the window's payments leave unpaid is placed by the election.
+    dependent = (
+        criterion_dependent_invoices(
+            accruing,
+            lambda invoice: rows_by_invoice.get(invoice.invoice_id, ()),
+            kind=InvoiceKind.RECEIVED,
+            bucket_id=context.bucket_id,
+            start=date(period.filing_year, 1, 1),
+            end=period.end_date,
+        )
+        if criteria.declared(period.filing_year) is None
+        else ()
     )
     corrected = received_rectificativa_reading(
         invoices,
@@ -701,6 +714,7 @@ def _expense_imputation_diagnostics(
         year=period.filing_year,
         activity_present=bool(rows_present or accruing or unresolved),
         unresolved_details=(*unresolved, *unpaid, *corrected.refused),
+        criterion_dependent=dependent,
     )
 
 

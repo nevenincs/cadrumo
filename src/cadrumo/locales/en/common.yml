@@ -2881,6 +2881,7 @@ desktop:
         after_add: Set once the movement is saved
         derived: Worked out by Cadrumo
         income: Income takes no spending category
+        needs_direction: Choose the direction first
         not_active: 'Not active: {state}. Only active movements change.'
         sealed: 'Locked: a finalised declaration uses it'
         transfer: Transfers take no tax fields
@@ -3962,6 +3963,9 @@ desktop:
       not_stated: Not stated
       open_duplicate: Open it
       operation_key: Key {key}
+      outside_period: Invoice {number} is dated in {period}, which is not the period
+        shown.
+      outside_period_go: Go to {period}
       party: Counterparty
       payment:
         cancelled: Cancelled
@@ -10689,6 +10693,10 @@ workspace:
       unreadable:
         help: Cadrumo could not read this declaration. The rest of the list is not
           affected.
+    notice:
+      activity_start_unanswered: Your profile does not state when your activity started,
+        so periods before it are listed too. State the start date in your profile
+        so only the periods you owe are listed.
     origin:
       aeat: AEAT
       local: Local
@@ -11572,6 +11580,10 @@ workspace:
         yet.
       still_moving: The declaration is still changing. Wait a moment and review your
         changes again.
+    recalculation:
+      calculate: Work the declaration out with your current records and rules.
+      recalculate: Work it out again with your current records and rules, for example
+        after correcting a movement or after an update.
     receipt:
       missing: No AEAT receipt has been verified for this filing yet.
       verified: AEAT receipt verified on {date}.
@@ -11739,6 +11751,7 @@ workspace:
       imported: Brought in from your data
       needs_you: Need you
       not_calculated: 'Not calculated yet: the boxes fill in when it is.'
+      of_which_failed: Of which could not be calculated
       title: This declaration
     surface:
       correct:

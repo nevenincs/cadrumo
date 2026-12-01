@@ -263,6 +263,12 @@ export function MovementInspector({
     const wanted = asked.section ?? (pending ? "classify" : null);
     if (wanted) jump(wanted, false);
     if (asked.index) indexFirst.current?.focus();
+    // A panel already open is still settling its layout as the request lands
+    // (the grid's focus and the new selection arrive in the same turn), so the
+    // section is brought into view once more after it has drawn.
+    if (!wanted) return undefined;
+    const frame = window.requestAnimationFrame(() => jump(wanted, false));
+    return () => window.cancelAnimationFrame(frame);
   }, [id, focus.tick, jump]);
 
   // Brings one fact into view and opens its editor, as pressing it would.

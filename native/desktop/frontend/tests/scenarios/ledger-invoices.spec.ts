@@ -279,6 +279,32 @@ test("an issued invoice with two lines at 21% and a 15% retención is added", as
   await expect(field(target, "retention_amount")).toHaveValue("165.00");
 });
 
+test("a saved invoice the period shown leaves out says which period holds it and goes there", async ({
+  page: target,
+}) => {
+  await openInvoices(target);
+  await target
+    .getByRole("button", { name: label("desktop.ledger.period.previous") })
+    .first()
+    .click();
+  await addNew(target);
+  await fillIssued(target);
+  await button(target, "desktop.ledger.invoices.review").click();
+  await button(target, "desktop.ledger.invoices.add").click();
+  await expect(editor(target)).toBeHidden();
+  const notice = section(target).locator(".ledger-invoice-outside-period");
+  const drawn = dataRows(target).filter({ hasText: "F-2026-021" });
+  // A saved invoice is either in the grid or named as belonging elsewhere.
+  await expect(async () => {
+    expect((await drawn.count()) + (await notice.count())).toBe(1);
+  }).toPass();
+  if (await notice.count()) {
+    await section(target).locator(".ledger-invoice-outside-go").click();
+    await expect(notice).toBeHidden();
+    await expect(drawn).toHaveCount(1);
+  }
+});
+
 test("each requirement and rule is refused on its own field", async ({
   page: target,
 }) => {

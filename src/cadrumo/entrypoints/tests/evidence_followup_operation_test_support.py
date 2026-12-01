@@ -29,6 +29,7 @@ from ...application.ledger.evidence_followup_contracts import (
     ConsentWithdrawalSurveyProjection,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,
+    EvidenceReviewUnreadFieldsProjection,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
@@ -302,6 +303,9 @@ def prepare_evidence_followup_conformance_case(
             counterparty_nif_iva_prefix_country=EvidenceReviewNifIvaPrefixCountryProjection(supplier="ES"),
             # The deployment has not opted in to off-host reads, so no profile on it may be asked.
             off_host_read_offered=False,
+            # The buyer prints a NIF but no name: only an issued invoice, whose
+            # counterparty the buyer is, lacks a field its confirm needs.
+            unread_fields=EvidenceReviewUnreadFieldsProjection(issued=("customer_name",)),
         )
     else:
         raise ValueError(f"unsupported evidence follow-up operation: {definition_id}")

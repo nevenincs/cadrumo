@@ -2930,6 +2930,7 @@ desktop:
         after_add: A tétel mentése után adható meg
         derived: A Cadrumo számolja
         income: A bevételnek nincs költségkategóriája
+        needs_direction: Előbb válaszd ki az irányt
         not_active: 'Nem aktív: {state}. Csak aktív tétel módosítható.'
         sealed: 'Zárolva: egy véglegesített bevallás használja'
         transfer: Átvezetésnek nincs adóadata
@@ -4019,6 +4020,9 @@ desktop:
       not_stated: Nincs megadva
       open_duplicate: Megnyitás
       operation_key: '{key} kulcs'
+      outside_period: A(z) {number} számla a(z) {period} időszakhoz tartozik, nem
+        a megjelenítetthez.
+      outside_period_go: 'Ugrás ide: {period}'
       party: Partner
       payment:
         cancelled: Érvénytelenítve
@@ -10873,6 +10877,10 @@ workspace:
       unreadable:
         help: A Cadrumo nem tudta beolvasni ezt a bevallást. A lista többi részét
           ez nem érinti.
+    notice:
+      activity_start_unanswered: A profilod nem adja meg, mikor kezdted a tevékenységedet,
+        ezért a korábbi időszakok is megjelennek. Add meg a kezdés dátumát a profilodban,
+        hogy csak a rád vonatkozó időszakok jelenjenek meg.
     origin:
       aeat: AEAT
       local: Helyi
@@ -11765,6 +11773,11 @@ workspace:
       moved: A bevallás megváltozott, mióta olyan módosításokat adott meg, amelyeket
         még nem alkalmazott.
       still_moving: A bevallás még változik. Várj egy kicsit, és nézd át újra a módosításaidat.
+    recalculation:
+      calculate: Számold ki a bevallást a mostani nyilvántartásod és a hatályos szabályok
+        alapján.
+      recalculate: Számold újra a mostani nyilvántartásod és a hatályos szabályok
+        alapján, például egy tétel javítása vagy egy frissítés után.
     receipt:
       missing: Ehhez a benyújtáshoz még nincs ellenőrzött AEAT-igazolás.
       verified: 'Az AEAT igazolása ellenőrizve: {date}.'
@@ -11938,6 +11951,7 @@ workspace:
       imported: Az adataidból átvéve
       needs_you: Rád várnak
       not_calculated: 'Még nincs kiszámítva: a rovatok a számításkor töltődnek ki.'
+      of_which_failed: Ebből nem sikerült kiszámolni
       title: Ez a bevallás
     surface:
       correct:

@@ -1,5 +1,5 @@
 import settings from "virtual:operational-settings";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
 import { facts } from "../../../shell/compose";
 import type { LedgerPort } from "../../../shell/ledger";
 import type { StageEvent, StageState } from "../../../shell/ledgerStage";
+import { useNavigationGuard } from "../../../shell/navigation/hooks";
 import { useStrings } from "../../../shell/strings";
 import { formatInstantDay } from "../../../shared/dateFormats";
 import {
@@ -25,7 +26,12 @@ import {
   ReaderReadiness,
 } from "./DocumentPanels";
 import { DraftReview } from "./DraftReview";
-import { fileName, referenceOf } from "./documentsModel";
+import {
+  fileName,
+  referenceOf,
+  typedEdits,
+  type ReviewEdits,
+} from "./documentsModel";
 import { reasonLabel, unreadFieldsText } from "./documentWords";
 import { EvidenceRecords } from "./EvidenceRecords";
 import { ServedStep } from "./ServedStep";
@@ -77,6 +83,25 @@ export function DocumentsSection({
   // Readings confirmed here, kept in the list until another is chosen so
   // the confirmation and its link offer stay on screen.
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
+  // What the person typed in each document's review, kept while they look
+  // at another one: switching documents in the queue loses nothing.
+  const [held, setHeld] = useState<ReadonlyMap<string, ReviewEdits>>(new Map());
+  const hold = useCallback(
+    (reference: string, edits: ReviewEdits | null) =>
+      setHeld((before) => {
+        if (
+          edits === null
+            ? !before.has(reference)
+            : before.get(reference) === edits
+        )
+          return before;
+        const after = new Map(before);
+        if (edits === null) after.delete(reference);
+        else after.set(reference, edits);
+        return after;
+      }),
+    [],
+  );
   const queueList = useRef<HTMLUListElement>(null);
   // With a document open the list folds to a rail of its documents and
   // their open findings, so the page and what was read get the width.
@@ -142,6 +167,22 @@ export function DocumentsSection({
     records.reread();
     invoices.reread();
   };
+  // An apply reads the page's movements again once it settles, and what it
+  // saved (an attach, for one) can take a document out of the queue: the
+  // queue and the lists are read again with them.
+  const settledRows = stage.applied ? rows : null;
+  const seenRows = useRef(settledRows);
+  const { reread: rereadQueue } = queue;
+  const { reread: rereadRecords } = records;
+  const { reread: rereadInvoices } = invoices;
+  useEffect(() => {
+    if (settledRows === seenRows.current) return;
+    seenRows.current = settledRows;
+    if (settledRows === null) return;
+    rereadQueue();
+    rereadRecords();
+    rereadInvoices();
+  }, [settledRows, rereadQueue, rereadRecords, rereadInvoices]);
 
   const waiting = useMemo(
     () => queue.read.value?.rows ?? [],
@@ -164,6 +205,18 @@ export function DocumentsSection({
           .filter((reference) => !done.has(reference)),
       ),
     [waiting, done],
+  );
+  // Edits kept for a document still in the queue are asked about before a
+  // navigation takes the section down, as the shown one's are.
+  useNavigationGuard(
+    "ledger/documents",
+    waiting.some((row) => {
+      const edits = held.get(row.evidence_reference);
+      return edits !== undefined && typedEdits(edits);
+    })
+      ? "dirty"
+      : "clean",
+    { discard: () => setHeld(new Map()) },
   );
   const choose = (reference: string) => {
     if (done.size) {
@@ -403,6 +456,8 @@ export function DocumentsSection({
                   ) ?? null
                 }
                 fileName={nameOf(selected.evidence_reference)}
+                held={held.get(selected.evidence_reference)}
+                onHold={(edits) => hold(selected.evidence_reference, edits)}
                 invoices={invoices.read.value?.invoices ?? null}
                 rows={rows}
                 stage={stage}
@@ -411,9 +466,10 @@ export function DocumentsSection({
                   records.reread();
                   invoices.reread();
                 }}
-                onConfirmed={(reference) =>
-                  setDone((held) => new Set([...held, reference]))
-                }
+                onConfirmed={(reference) => {
+                  hold(reference, null);
+                  setDone((before) => new Set([...before, reference]));
+                }}
                 onLinkStaged={focusNext}
                 viewerShare={viewerShare}
                 onViewerShare={setViewerShare}

@@ -26,6 +26,7 @@ from cadrumo.application.ledger.evidence_followup_contracts import (
     LedgerEvidenceFollowupOperationPorts,
     LedgerEvidenceReviewListProjection,
     LedgerEvidenceReviewListRequest,
+    LedgerTransactionsFactory,
     OffHostReadAskable,
 )
 from cadrumo.application.ledger.evidence_followup_registration import (
@@ -92,6 +93,7 @@ def _registry() -> OperationRegistry:
         ),
         consent_entries_factory=cast(EvidenceConsentEntriesFactory, cast(object, lambda **_kwargs: ())),
         off_host_read_askable=cast(OffHostReadAskable, cast(object, lambda **_kwargs: False)),
+        ledger_transactions_factory=cast(LedgerTransactionsFactory, cast(object, lambda _bucket: None)),
     )
     review = build_ledger_review_definition(actions)
     followup = build_ledger_evidence_followup_definitions(followup_ports)

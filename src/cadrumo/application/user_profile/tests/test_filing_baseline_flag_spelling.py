@@ -43,6 +43,7 @@ _PROFILE_PATH_FLAGS = {
     "taxpayer_type.representante_fiscal_nif": "representante-fiscal-nif",
     "iva.redeme_enrolled": "iva-redeme-enrolled",
     "censo.large_company": "enrollment-large-company",
+    "censo.activity_start_date": "activity-start-date",
     "iva.regime": "iva-regime",
     "tax_residence.jurisdiction_scope": "tax-residence-jurisdiction-scope",
     # The live wizard spells these two exactly as the identity branch does,
@@ -124,11 +125,12 @@ def test_an_unregistered_path_still_yields_a_well_formed_flag() -> None:
         # resolver ALSO demands those two once the entity type is legal, and
         # deriving identity by subtracting the conditional set emptied the
         # identity group, so a missing legal name was reported as a Modelo 303
-        # requirement.
+        # requirement. The entity carries on an activity, so its alta date is
+        # owed as well, under the conditional group.
         (
             {"taxpayer_type.entity_type": "legal_entity", "identity.tax_id": "B00015016"},
             ("legal-entity-form", "legal-name"),
-            False,
+            True,
         ),
         # Nothing answered at all: every identity flag is owed, and with no
         # entity type stated the taxpayer model also owes its income categories.

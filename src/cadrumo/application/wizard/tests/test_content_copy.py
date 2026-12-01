@@ -124,7 +124,8 @@ def test_shape_widget_pages_stay_valid_non_choice_pages(*, registry_setup_flow: 
 def test_date_page_shape_validation_refuses_then_commits_through_the_engine(*, registry_setup_flow: WizardFlow) -> None:
     """Drive a real DATE page: malformed refuses as a verdict, ISO commits."""
     definition = _definition(registry_setup_flow=registry_setup_flow)
-    state = start_flow(definition, mode=FlowMode.CREATE)
+    # The alta date is asked of a profile carrying on an activity.
+    state = answer(definition, start_flow(definition, mode=FlowMode.CREATE), "entity-type", "legal_entity")
 
     rejected = answer(definition, state, "activity-start-date", "not-a-date")
     assert "activity-start-date" not in rejected.answers

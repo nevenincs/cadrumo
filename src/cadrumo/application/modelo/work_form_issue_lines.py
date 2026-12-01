@@ -614,6 +614,10 @@ _INVOICE_ROW_SENTENCES: Final = frozenset(
 """The note sentences whose one row is an invoice of the counterparty the note is about."""
 
 
+_PROFILE_FACT_SENTENCES: Final = frozenset({CalculationNoteSentence.PROFILE_FACT_UNRECORDED})
+"""The note sentences that name a profile fact the box waits on, so the line leads to the profile."""
+
+
 def _note_invoice(note: ModeloFormCalculationNote) -> str | None:
     """The invoice a note opens, where its fact or its source names one."""
     fact = note.fact
@@ -640,7 +644,7 @@ def _note_surface(note: ModeloFormCalculationNote, field: ModeloFormField | None
     """The area a note is put right in: its reason's, its box's source's, else that of the source that raised it."""
     if note.reason in RECORDS_REASONS or note.invoice_id is not None or note.transaction_id is not None:
         return SourceSurface.LEDGER
-    if note.reason in PROFILE_REASONS:
+    if note.reason in PROFILE_REASONS or (note.fact is not None and note.fact.sentence in _PROFILE_FACT_SENTENCES):
         return SourceSurface.PROFILE
     owning = _owning_surface(field)
     if owning is not None or note.binding_source is None:
