@@ -111,7 +111,8 @@ def account_status_line(session: HomeAccountSession | None) -> str:
         "tui.root.account_bar.line_with_expiry",
         label=label,
         status=status,
-        expires_at=session.expires_at.strftime("%H:%M UTC"),
+        # The operator reads the time against their own clock, not UTC.
+        expires_at=session.expires_at.astimezone().strftime("%H:%M"),
     )
 
 
