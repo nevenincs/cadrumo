@@ -52,6 +52,7 @@ pub struct SignInStatus {
 /// Why the profile the window last observed is no longer the selected one.
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub enum SignInEnd {
     /// The runtime names no live profile by its identity any more: it was
     /// removed, such as from the command line, while the window showed it.
@@ -552,6 +553,27 @@ pub fn password_changed(output: &Output) -> Result<PasswordChangeResult> {
 #[cfg(test)]
 #[path = "wire_contract_tests.rs"]
 mod contract_tests;
+
+#[cfg(test)]
+mod window_schema {
+    use super::SignInEnd;
+    use crate::shell::host_schema::{HostSchema, assert_current};
+
+    /// The schema the window's generated sign-in types are written from.
+    const SCHEMA_FILE: &str = include_str!("sign_in.schema.json");
+
+    #[test]
+    fn the_sign_in_schema_file_is_current() {
+        let mut schema = HostSchema::new();
+        schema.root::<SignInEnd>();
+        assert_current(
+            SCHEMA_FILE,
+            &schema.document(),
+            "CADRUMO_SIGN_IN_SCHEMA_OUT",
+            "src/shell/sign_in/sign_in.schema.json",
+        );
+    }
+}
 
 #[cfg(test)]
 mod tests {

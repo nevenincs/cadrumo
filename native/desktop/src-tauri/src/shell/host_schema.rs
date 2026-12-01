@@ -40,6 +40,13 @@ impl HostSchema {
         }
     }
 
+    /// A type the window reads by name, though no method or command returns it.
+    pub fn root<T: JsonSchema>(&mut self) -> &mut Self {
+        self.generator.subschema_for::<T>();
+        self.roots.push(T::schema_name().into_owned());
+        self
+    }
+
     /// The schema of `T` where it is used: a reference to its definition, or
     /// the type written in place.
     pub fn of<T: JsonSchema>(&mut self) -> Value {
