@@ -1989,3 +1989,9 @@ selector = {revision = "2022", id = "m303-dr303-02-tipo-porcentaje-electricidad"
 
 [[revisions."2023".casilla_removals]]
 selector = { revision = "2022", id = "iva.tipo-02.operador" }
+
+# The Tipo % boxes return to operator entry in this design, so the expectation
+# that reconciles their computed rates is dropped.
+[[revisions."2023".family_removals]]
+family = "verification_expectations"
+selector = {revision = "2022", id = "modelo-303-tipo-reconcile-when-present"}

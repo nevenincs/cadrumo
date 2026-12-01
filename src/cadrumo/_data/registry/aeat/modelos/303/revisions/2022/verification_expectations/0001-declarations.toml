@@ -112,3 +112,19 @@ min_coverage = "0"
 discrepancy_causes = ["extraction_unreliable", "unmodelled_rule", "rounding", "correctness_divergence"]
 legal_refs = ["ley-37-1992:art-25", "ley-37-1992:art-15", "orden-eha-769-2010:art-1", "ley-58-2003:art-93"]
 source_refs = ["aeat-dr-303-2022", "aeat-dr-349-2020-current", "aeat-modelo-303-procedure"]
+
+# The Tipo % boxes [02], [05] and [08] are computed in this design, which has
+# the record write each box's value: a filed rate is reconciled against the
+# rate the calculation states for its row. A row without operations may print
+# no rate, so the boxes are reconciled when present and never counted towards
+# coverage.
+[[revisions."2022".verification_expectations]]
+id = "modelo-303-tipo-reconcile-when-present"
+computed_casilla_ids = []
+reconcile_when_present_casilla_ids = ["02", "05", "08"]
+tolerance = "0.00"
+rounding = "money-2"
+min_coverage = "0"
+discrepancy_causes = ["extraction_unreliable", "unmodelled_rule", "rounding", "correctness_divergence"]
+legal_refs = ["ley-37-1992:art-90", "ley-37-1992:art-91", "real-decreto-ley-11-2022:art-18", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure"]
