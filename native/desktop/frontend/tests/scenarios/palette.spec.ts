@@ -564,7 +564,11 @@ test("a counterparty's movements and invoices are listed before the documentatio
   const id = chosen!.split(":")[2]!;
   await invoices.first().click();
   await expect(palette(target)).toHaveCount(0);
+  // The invoice grid selects no rows: the link reveals the invoice and puts
+  // the focus on it.
   await expect(
-    target.locator(`.ledger-invoices [role=grid] [data-key="${id}"]`),
-  ).toHaveAttribute("aria-selected", "true");
+    target
+      .locator(`.ledger-invoices [role=grid] [data-key="${id}"]`)
+      .locator(":focus"),
+  ).toHaveCount(1);
 });
