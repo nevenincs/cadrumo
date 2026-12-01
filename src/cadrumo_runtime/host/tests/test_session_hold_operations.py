@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
@@ -76,6 +76,7 @@ from cadrumo.core.operations import (
     OperationLifecycle,
     OperationTerminalCondition,
 )
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.log_records import delivered_records
 from cadrumo_client.contracts import deadline_budget
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -686,17 +687,7 @@ def test_a_refusal_with_no_declared_detail_relays_its_recorded_error_detail_and_
     operation_id = _submit(relay, GOOGLE_STATUS_OPERATION_DEFINITION_ID, _PROFILE_PAYLOAD)
     operation = runtime.operations[operation_id]
     operation.refuse(AccessDenialCode.OPERATION_DENIED.value, _declined_google_sign_in())
-    error_detail = build_operation_error_detail(
-        ModeloDomiciliationPastCutoffError(
-            translated_message="errors.refused.refused_modelo_domiciliation_past_cutoff",
-            context={
-                "payment_cutoff_on": "2026-04-15",
-                "payment_cutoff_legal_refs": "Orden HAC/3625/2003, art. 3",
-                "export_on": "2026-04-16",
-            },
-        )
-    )
-    assert error_detail is not None and error_detail.refusal_words is not None
+    error_detail = _error_detail()
     operation.error_detail = error_detail
 
     read = relay.handle("operation_result", {"operation_id": operation_id})
@@ -773,13 +764,15 @@ def test_a_result_the_window_cannot_read_is_logged_once_with_its_operation_and_c
 
 
 def _error_detail() -> OperationErrorDetailV1:
+    """A worded refusal detail: a direct debit past its cutoff in the newest supported year."""
+    cutoff = date(filing_year_envelope().horizon, 4, 15)
     detail = build_operation_error_detail(
         ModeloDomiciliationPastCutoffError(
             translated_message="errors.refused.refused_modelo_domiciliation_past_cutoff",
             context={
-                "payment_cutoff_on": "2026-04-15",
+                "payment_cutoff_on": cutoff.isoformat(),
                 "payment_cutoff_legal_refs": "Orden HAC/3625/2003, art. 3",
-                "export_on": "2026-04-16",
+                "export_on": (cutoff + timedelta(days=1)).isoformat(),
             },
         )
     )
