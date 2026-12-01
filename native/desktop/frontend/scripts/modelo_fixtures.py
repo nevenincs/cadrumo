@@ -289,9 +289,16 @@ def _in_declarations_year(when: tuple[int, int, int, int]) -> datetime:
 
 
 def definitions() -> tuple[str, ...]:
-    """Every registered ``modelo.*`` definition: the family the host admits whole."""
+    """Every registered ``modelo.*`` definition, admitted whole, and those beside the family the host lists."""
+    beside = {definition_id for definition_id in host_operations() if not definition_id.startswith("modelo.")}
     contracts = build_production_operation_registry().public_contract_set.definitions
-    return tuple(sorted(item.definition_id for item in contracts if item.definition_id.startswith("modelo.")))
+    return tuple(
+        sorted(
+            item.definition_id
+            for item in contracts
+            if item.definition_id.startswith("modelo.") or item.definition_id in beside
+        )
+    )
 
 
 def host_operations() -> dict[str, Any]:
@@ -377,7 +384,7 @@ def _constant_list(doc: str, name: str, items: Iterable[str]) -> str:
 def admitted_by_host() -> tuple[str, ...]:
     """The ids of the host's closed list, as its Rust constant spells them."""
     table = ADMITTED.read_text("utf-8").split("const ADMITTED", 1)[1].split("];", 1)[0]
-    return tuple(sorted(str(found) for found in re.findall(r'\(\s*"(modelo\.[^"]+)",', table)))
+    return tuple(sorted(str(found) for found in re.findall(r'\(\s*"([a-z][a-z0-9_-]*\.[^"]+)",', table)))
 
 
 def _model_roots() -> tuple[list[tuple[str, str, type[BaseModel]]], list[type[BaseModel]]]:
@@ -424,11 +431,25 @@ CONTRACTS_MODULE = "contracts"
 
 _Key = tuple[str, ...]
 
+#: Where a definition beside the family is written: with the family operation the window offers it from,
+#: the spreadsheet for review beside the export's own copies.
+_BESIDE_HOMES: Mapping[str, str] = {"export.calculation-review-xlsx": "modelo.export"}
+
+
+def _segments(definition_id: str) -> _Key:
+    """A definition's id segments, a definition beside the family's under the family operation it sits with."""
+    if definition_id.startswith("modelo."):
+        return tuple(definition_id.split("."))
+    home = _BESIDE_HOMES.get(definition_id)
+    if home is None:
+        raise SystemExit(f"{definition_id} is admitted beside the modelo family with no family operation to sit with")
+    return (*home.split("."), definition_id)
+
 
 def _shared_prefix(definition_ids: Iterable[str]) -> _Key:
     """The id segments every one of ``definition_ids`` begins with."""
     shared: list[str] = []
-    for segments in zip(*(definition_id.split(".") for definition_id in definition_ids), strict=False):
+    for segments in zip(*(_segments(definition_id) for definition_id in definition_ids), strict=False):
         if len(set(segments)) != 1:
             break
         shared.append(segments[0])
@@ -525,7 +546,8 @@ def contract_modules(
             if len(prefix) > depth:
                 deeper.setdefault(prefix[: depth + 1], []).append(name)
             else:
-                reached_from = sorted({owner.split(".")[depth] for owner in owners[name] if owner.count(".") >= depth})
+                segments = [_segments(owner) for owner in owners[name]]
+                reached_from = sorted({found[depth] for found in segments if len(found) > depth})
                 alike.setdefault((*module.key[:-1], "+".join((module.key[-1], *reached_from))), []).append(name)
         size = _module_lines(module.names, written)
         for key, part in (
@@ -599,7 +621,7 @@ def render_contract() -> dict[str, str]:
         sized[name] = WrittenDefinition(rendered[name].count("\n") + 2, frozenset(writer.named))
     by_family: dict[str, dict[str, list[tuple[str, str]]]] = {}
     for definition_id, role, model in roots:
-        family = by_family.setdefault(definition_id.split(".")[1], {})
+        family = by_family.setdefault(_segments(definition_id)[1], {})
         family.setdefault(definition_id, []).append((role, model.__name__))
     families = sorted(by_family)
     modules = contract_modules(names, _owners(defs, roots, sent), sized)

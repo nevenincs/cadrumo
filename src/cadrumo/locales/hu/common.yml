@@ -11803,6 +11803,8 @@ workspace:
       failed: Nem sikerült. Próbáld újra.
       not_done: Nem történt meg; semmi sem változott.
       refused: Nem történt meg. Semmi sem változott.
+      request_not_accepted: 'Nem történt meg, és semmi sem változott: a Cadrumo nem
+        fogadta el, amit ez az ablak kért. Ez az alkalmazás hibája, nem az adataidé.'
     page:
       answers: A számítás által használt válaszok
       calculation_details: A számítás részletei, a nyomtatványon nem szerepelnek

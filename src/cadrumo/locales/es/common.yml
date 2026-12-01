@@ -11854,6 +11854,8 @@ workspace:
       failed: No se ha podido hacer. Inténtalo de nuevo.
       not_done: No se ha hecho; no ha cambiado nada.
       refused: No se ha hecho. No ha cambiado nada.
+      request_not_accepted: 'No se ha hecho y no ha cambiado nada: Cadrumo no ha aceptado
+        lo que pidió esta ventana. Es un fallo de la aplicación, no de tus datos.'
     page:
       answers: Respuestas que usa el cálculo
       calculation_details: Detalles del cálculo, no impresos en el modelo

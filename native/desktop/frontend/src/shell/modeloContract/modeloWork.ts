@@ -546,12 +546,16 @@ export type ModeloFilingRecordSnapshot = {
   source_transaction_ids: TransactionId[];
 };
 
+export type ModeloFormArtefactOperation =
+  "modelo.export" | "export.calculation-review-xlsx";
+
 /**
  * One artefact the export offers, in the filer's words, and whether it can be
  * created now.
  */
 export type ModeloFormArtefactOption = {
   artefact: ModeloExportArtefact;
+  operation: ModeloFormArtefactOperation;
   words: string;
   save_format: string | null;
   availability: ModeloFormAvailability;

@@ -1,5 +1,19 @@
 {
   "operations": {
+    "export.calculation-review-xlsx": {
+      "bucket_field": false,
+      "file_fields": {
+        "output_path": "one"
+      },
+      "financial": false,
+      "may_write": true,
+      "profile_field": true,
+      "review": false,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
     "modelo.036.query": {
       "bucket_field": false,
       "file_fields": {},

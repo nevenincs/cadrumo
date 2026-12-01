@@ -48,8 +48,10 @@ export type OperationRun<Result> =
       step: OperationNextStepV1 | null;
       detail: LedgerErrorDetail | null;
     }
-  /** The request never reached the runtime; nothing was changed. */
-  | { kind: "not_sent"; code: LedgerFailureCode }
+  /** The request never became an operation; nothing was changed. `reason`
+   * is the runtime's closed code where it refused the request itself, such
+   * as `invalid` for a request its registered contract does not accept. */
+  | { kind: "not_sent"; code: LedgerFailureCode; reason?: string }
   /** It committed, and its result could not be read. */
   | { kind: "saved_unread" }
   | {
@@ -109,7 +111,11 @@ export async function runOperation<Result>(
       };
     }
     if (NOT_SENT.has(failure.code))
-      return { kind: "not_sent", code: failure.code };
+      return {
+        kind: "not_sent",
+        code: failure.code,
+        ...(failure.reason ? { reason: failure.reason } : {}),
+      };
     return {
       kind: "unknown",
       operationId: failure.operation_id,

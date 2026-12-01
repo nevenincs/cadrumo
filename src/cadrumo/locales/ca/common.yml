@@ -11840,6 +11840,9 @@ workspace:
       failed: No s'ha pogut fer. Torna-ho a provar.
       not_done: No s'ha fet; no ha canviat res.
       refused: No s'ha fet. No ha canviat res.
+      request_not_accepted: 'No s''ha fet i no ha canviat res: Cadrumo no ha acceptat
+        el que ha demanat aquesta finestra. És una fallada de l''aplicació, no de
+        les teves dades.'
     page:
       answers: Respostes que fa servir el càlcul
       calculation_details: Detalls del càlcul, no impresos al model
