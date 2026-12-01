@@ -37,6 +37,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from collections.abc import Set as AbstractSet
+from datetime import date
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
@@ -44,6 +45,7 @@ from pydantic import BaseModel, Field
 
 from ...core.auth_provider import ClaveMovilRoute
 from ...core.classification.policies import SensitivityClass
+from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import lookup_translation, output_language, tr
 from ...core.identity.profile import ProfileId
 from ...core.json_contract import Notice, NoticeSeverity
@@ -69,6 +71,7 @@ from ...domain.user_profile.schema import (
 )
 from ...domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH
 from ...domain.user_profile.values import ProfileSetupState, section_field_key
+from ..modelo.value_presentation import date_words
 from ..wizard.models import WizardWidget
 from .completeness import (
     conditional_profile_missing_required,
@@ -385,6 +388,12 @@ class ProfileFieldView(BaseModel):
     """
     parts_spec: ProfileFieldPartsSpec | None = Field(default=None)
     """What a packed field's part is and its sub-fields in words, or ``None`` for a field that is not packed."""
+    value_words: str | None = Field(default=None)
+    """A stated date as the window's other dates read, in the output language, or ``None``.
+
+    ``None`` for any field that is not a date, an unstated or masked one, and
+    stored text that names no day; :attr:`value` stays the one stored text.
+    """
     row_index: str | None = Field(default=None)
     """Which instance of a repeated fact this row belongs to, if any.
 
@@ -445,8 +454,25 @@ def relocalize_profile_field(view: ProfileFieldView) -> ProfileFieldView:
         choices = _enum_field_choices(tuple(item.value for item in choices), path=f"{section}.{field_key}")
     served = field_parts(section, field_key, view.value, masked=view.masked)
     return view.model_copy(
-        update={"label": label, "choices": choices, "parts": served.parts, "parts_spec": served.spec}
+        update={
+            "label": label,
+            "choices": choices,
+            "parts": served.parts,
+            "parts_spec": served.spec,
+            "value_words": _date_value_words(view.field_type, view.value, masked=view.masked),
+        }
     )
+
+
+def _date_value_words(field_type: ProfileFieldType, value: str | None, *, masked: bool) -> str | None:
+    """A stated date in the words the window reads every other date in; ``None`` where there is none to word."""
+    if field_type is not ProfileFieldType.DATE or masked or value is None:
+        return None
+    try:
+        day = date.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    return date_words(day, OutputLanguage(output_language()))
 
 
 def _multiple_choice_update(
@@ -644,6 +670,7 @@ def _field_view(
         references_section=field.references_section,
         parts=served.parts,
         parts_spec=served.spec,
+        value_words=_date_value_words(field.type, raw, masked=masked),
         row_index=row_index,
     )
 

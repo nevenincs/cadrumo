@@ -204,7 +204,7 @@ def _yes_no(value: bool, language: OutputLanguage) -> str:
     return _catalogue_text(VALUE_TRUE_LOCALE_KEY if value else VALUE_FALSE_LOCALE_KEY, language)
 
 
-def _date_words(value: date, language: OutputLanguage) -> str:
+def date_words(value: date, language: OutputLanguage) -> str:
     """A date as the desktop window's medium date reads in ``language``, so no screen shows it two ways."""
     return _catalogue_text(_DATE_LOCALE_KEY, language).format(
         day=value.day, month=_catalogue_text(_MONTH_LOCALE_KEYS[value.month - 1], language), year=value.year
@@ -261,7 +261,7 @@ def format_casilla_value(
     if isinstance(value, bool):
         return _yes_no(value, language)
     if isinstance(value, date):
-        return _date_words(value, language)
+        return date_words(value, language)
     if kind is ValuePresentationKind.BOOLEAN and isinstance(value, (int, Decimal)) and value in (0, 1):
         return _yes_no(bool(value), language)
     percentage = _format_declared_ratio(value, kind, ratio_unit, language)
@@ -324,6 +324,7 @@ __all__ = [
     "ValuePresentationCatalogueError",
     "ValuePresentationKind",
     "absent_value_text",
+    "date_words",
     "format_casilla_value",
     "group_decimal_text",
     "money_words",
