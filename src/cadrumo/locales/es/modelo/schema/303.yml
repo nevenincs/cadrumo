@@ -161,16 +161,16 @@ modelo:
           dr303-45:
             label: Total a deducir - Cuota
           dr303-47:
-            label: Régimen simplificado, 1T-2T-3T - Suma de ingresos a cuenta del
-              conjunto de actividades
+            label: 'Régimen simplificado - 1T-2T-3T: suma de ingresos a cuenta del
+              conjunto de actividades'
           dr303-48:
-            label: Régimen simplificado, 4T - Suma de cuotas derivadas del conjunto
-              de actividades
+            label: 'Régimen simplificado - 4T: suma de cuotas derivadas del conjunto
+              de actividades'
           dr303-49:
-            label: Régimen simplificado, 4T - Suma de ingresos a cuenta realizados
-              en el ejercicio
+            label: 'Régimen simplificado - 4T: suma de ingresos a cuenta realizados
+              en el ejercicio'
           dr303-50:
-            label: Régimen simplificado, 4T - Resultado ([48] - [49])
+            label: 'Régimen simplificado - 4T: resultado ([48] - [49])'
           dr303-51:
             label: Régimen simplificado - Cuotas devengadas por adquisiciones intracomunitarias
               de bienes

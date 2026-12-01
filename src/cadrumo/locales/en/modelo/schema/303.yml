@@ -164,35 +164,35 @@ modelo:
           dr303-45:
             label: Total deductible amount
           dr303-47:
-            label: 'Simplified regime - Q1-Q2-Q3: total payments on account for all
+            label: 'Simplified scheme - Q1-Q2-Q3: total payments on account for all
               activities'
           dr303-48:
-            label: 'Simplified regime - Q4: total VAT amounts under the simplified
-              regime for all activities'
+            label: 'Simplified scheme - Q4: total VAT amounts under the simplified
+              scheme for all activities'
           dr303-49:
-            label: 'Simplified regime - Q4: total payments on account made during
+            label: 'Simplified scheme - Q4: total payments on account made during
               the tax year'
           dr303-50:
-            label: 'Simplified regime - Q4: result ([48]-[49])'
+            label: 'Simplified scheme - Q4: result ([48]-[49])'
           dr303-51:
-            label: Simplified regime - VAT accrued on intra-Community acquisitions
+            label: Simplified scheme - VAT accrued on intra-Community acquisitions
               of goods
           dr303-52:
-            label: Simplified regime - VAT accrued on disposals of fixed assets
+            label: Simplified scheme - VAT accrued on disposals of fixed assets
           dr303-53:
-            label: Simplified regime - VAT accrued under the reverse charge mechanism
+            label: Simplified scheme - VAT accrued under the reverse charge mechanism
           dr303-54:
-            label: Simplified regime - Total resulting VAT amount
+            label: Simplified scheme - Total resulting VAT amount
           dr303-55:
-            label: Simplified regime - Deductible VAT on the acquisition or import
+            label: Simplified scheme - Deductible VAT on the acquisition or import
               of fixed assets
           dr303-56:
-            label: Simplified regime - Deductible VAT from the capital goods adjustment
+            label: Simplified scheme - Deductible VAT from the capital goods adjustment
           dr303-57:
-            label: Simplified regime - Total deductible VAT under the simplified regime
+            label: Simplified scheme - Total deductible VAT under the simplified scheme
               ([55]+[56])
           dr303-58:
-            label: Simplified regime - Result under the simplified regime ([54]-[57])
+            label: Simplified scheme - Result under the simplified scheme ([54]-[57])
           dr303-59:
             label: Additional information - Intra-Community supplies of goods and
               services

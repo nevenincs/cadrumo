@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel, Field
@@ -74,6 +75,17 @@ class ExportArchiveSummary(BaseModel):
     def encoded(self) -> bytes:
         """The member bytes as the archive stores them."""
         return self.text.encode(UTF_8_ENCODING)
+
+
+#: A hand-entered value's line, by whether the form prints the box and whether a note goes with it.
+_MANUAL_LINE_LOCALE_KEYS: Final[Mapping[tuple[bool, bool], str]] = MappingProxyType(
+    {
+        (True, False): "application.modelo.export_archive_summary.manual_line",
+        (True, True): "application.modelo.export_archive_summary.manual_line_note",
+        (False, False): "application.modelo.export_archive_summary.manual_line_unnumbered",
+        (False, True): "application.modelo.export_archive_summary.manual_line_unnumbered_note",
+    }
+)
 
 
 def export_archive_summary(
@@ -212,10 +224,10 @@ def _movement_lines(
             row = shown.get(entry.casilla_id)
             value = entry.value if casilla is None else _manual_value(entry.value, casilla, language)
             # A working figure the form does not print goes by its concept, never by a registry key.
-            key = "manual_line" if row is not None and row.printed_number is not None else "manual_line_unnumbered"
+            numbered = row is not None and row.printed_number is not None
             lines.append(
                 tr(
-                    "application.modelo.export_archive_summary." + (key + "_note" if entry.note else key),
+                    _MANUAL_LINE_LOCALE_KEYS[numbered, bool(entry.note)],
                     number=row.printed_number if row is not None else "",
                     label=row.label if row is not None else "",
                     value=value,
