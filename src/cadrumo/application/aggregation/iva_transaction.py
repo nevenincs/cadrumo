@@ -985,6 +985,15 @@ def _missing_deduction_classification_issue(
         and (transaction.deduction_fact_kind is None or transaction.deduction_provenance is None)
     ):
         return None
+    if transaction.deduction_provenance is None and transaction.purchase_invoice_evidence_id is None:
+        # Nothing on the row can justify the deduction: the provenance is minted
+        # only from purchase-invoice evidence (LIVA art. 97.Uno), so the invoice is
+        # what is missing, not a classification the person could choose.
+        return IvaLedgerAggregationIssue(
+            transaction_id=transaction_id,
+            reason=IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
+            detail=tr("aggregation.iva_ledger.errors.missing_deduction_invoice"),
+        )
     return IvaLedgerAggregationIssue(
         transaction_id=transaction_id,
         reason=IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,

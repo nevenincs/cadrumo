@@ -180,11 +180,11 @@ def test_an_invoice_less_cuota_derived_from_its_category_never_reaches_the_deduc
     # quarter the total is the nothing the aggregation admitted.
     assert revision.casilla_values.get(_DEDUCIBLE_TOTAL) == Decimal("0.00")
     assert charge.transaction_id not in revision.source_transaction_ids
-    # The aggregation withheld the row for its missing deduction classification, which
-    # the ledger mints only from purchase-invoice evidence, and said so beside the revision.
+    # The aggregation withheld the row for its missing invoice, from which alone
+    # the ledger mints a deduction provenance, and said so beside the revision.
     withheld = [diagnostic for diagnostic in result.source_diagnostics if diagnostic.source_ref == source_ref]
     assert [diagnostic.reason for diagnostic in withheld] == ["iva_selected_scope_evidence_failure"]
-    assert IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION.value in withheld[0].message
+    assert IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE.value in withheld[0].message
 
     with bundled_indexed_authority().operation() as pinned:
         verification = verify_modelo_revision_with_preconditions(

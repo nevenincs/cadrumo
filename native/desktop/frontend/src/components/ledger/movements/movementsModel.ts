@@ -367,6 +367,8 @@ const REASON_FIXES: Record<LedgerPreflightReason, ReasonFix> = {
     preset: "review",
     column: "classification",
   },
+  // The invoice cell is where the invoice is attached or linked.
+  missing_deduction_invoice: { preset: "review", column: "invoice" },
   missing_proportionality_reference: {
     preset: "review",
     column: "classification",

@@ -262,7 +262,7 @@ def test_an_ordinary_taxable_purchase_still_needs_its_classification(
 
     assert result.observations == ()
     assert [issue.reason for issue in result.issues] == [
-        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
     ]
 
 
@@ -288,7 +288,7 @@ def test_a_zero_rated_purchase_still_needs_its_classification(*, operation: Pinn
 
     assert result.observations == ()
     assert [issue.reason for issue in result.issues] == [
-        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
     ]
 
 

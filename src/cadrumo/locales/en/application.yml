@@ -3165,6 +3165,8 @@ application:
           counterparty is established is missing
         missing_counterparty_identification_state: where the counterparty is identified
           for IVA is missing
+        missing_deduction_invoice: it has no invoice attached or linked, so its IVA
+          is not deducted
         missing_eur_tax_substrate: its figures in euros are missing
         missing_home_office_afectacion: the share of the home used for the activity
           is missing

@@ -339,6 +339,7 @@ OPERATOR_ACTION_BY_MODELO_READINESS_LEDGER_ISSUE: Mapping[
         LedgerPreflightIssueReason.EU_MEMBER_STATE_ON_EXPORT_TRANSACTION: OperatorActionAxis.RESOLVE_IDENTITY,
         LedgerPreflightIssueReason.MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT: (OperatorActionAxis.RESOLVE_IDENTITY),
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION: (OperatorActionAxis.RESOLVE_VALUE_DIVERGENCE),
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
         LedgerPreflightIssueReason.MISSING_PROPORTIONALITY_REFERENCE: (OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE),
         LedgerPreflightIssueReason.UNSUPPORTED_CURRENCY: OperatorActionAxis.IMPORT_LEDGER_DATA,
         LedgerPreflightIssueReason.UNSUPPORTED_PERIOD: OperatorActionAxis.IMPORT_LEDGER_DATA,
@@ -474,7 +475,9 @@ class ProjectionModeloReadiness(BaseModel):
             ledger preflight was required.
         ledger_period: The :class:`~cadrumo.core.period.Period` the ledger preflight
             was scoped to, or ``None`` when no ledger preflight was run.
-        ledger_issues: Blocking :class:`LedgerPreflightIssue` rows.
+        ledger_issues: The :class:`LedgerPreflightIssue` rows the ledger
+            preflight reports; ``ledger_ready`` ignores the ones that do not
+            hold the calculation.
         per_operation_requirements_assessed: Whether the per-modelo
             schema-required axis (see
             :attr:`~cadrumo.application.user_profile.commands.ProfilePreflightReport.per_operation_requirements_assessed`)

@@ -3319,6 +3319,8 @@ application:
           está establecida la contraparte
         missing_counterparty_identification_state: falta dónde está identificada a
           efectos de IVA la contraparte
+        missing_deduction_invoice: no tiene ninguna factura adjunta ni vinculada,
+          así que su IVA no se deduce
         missing_eur_tax_substrate: faltan sus cifras en euros
         missing_home_office_afectacion: falta la parte de la vivienda afecta a la
           actividad

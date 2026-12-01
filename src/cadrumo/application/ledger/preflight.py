@@ -125,6 +125,12 @@ class LedgerPreflightIssueReason(StrEnum):
     # on their own row, and until it was reported the taxpayer met an internal
     # defect naming a model class instead of the field to correct.
     INADMISSIBLE_DEDUCTION_CLASSIFICATION = "inadmissible_deduction_classification"
+    # A received row whose cuota the IVA aggregation leaves out of the deducible
+    # total because nothing on it justifies the deduction: no purchase-invoice
+    # evidence, from which alone the ledger mints the deduction provenance, and no
+    # linked invoice (LIVA art. 97.Uno). It does not hold the period's calculation;
+    # the row is not done until its invoice is attached or linked.
+    MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
     MISSING_PROPORTIONALITY_REFERENCE = "missing_proportionality_reference"
     UNSUPPORTED_CURRENCY = "unsupported_currency"
     UNSUPPORTED_PERIOD = "unsupported_period"
@@ -155,6 +161,16 @@ class LedgerPreflightIssueReason(StrEnum):
     INVOICE_RECTIFICATIVA_DEDUCTION_ROW_UNDECLARABLE = "invoice_rectificativa_deduction_row_undeclarable"
     INVOICE_RECTIFICATIVA_ISSUED_ROW_UNDECLARABLE = "invoice_rectificativa_issued_row_undeclarable"
     INVOICE_USED_GOODS_MARGIN_UNMODELLED = "invoice_used_goods_margin_unmodelled"
+
+
+#: Reasons that leave a row to fix without holding a period's calculation.
+#:
+#: A cuota withheld for want of its invoice is simply not deducted: the figure
+#: filed is complete without it. The calculation's hold and a Modelo's ledger
+#: readiness both read this one set, so neither refuses what the other admits.
+CALCULATION_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueReason]] = frozenset(
+    {LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE},
+)
 
 
 class LedgerPreflightIssue(BaseModel):
@@ -1044,6 +1060,7 @@ PREFLIGHT_REASON_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, Le
     IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION: (
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION
     ),
+    IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
 }
 
 #: The detail sentence preflight writes for each missing-fact reason.
@@ -1123,8 +1140,8 @@ _IVA_ISSUE_REASONS_NOT_REACHING_PREFLIGHT: Final[Mapping[IvaLedgerAggregationIss
     ),
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION: (
         "classification-path deduction taxonomy gate; the deduction screen reaches it and deliberately does not "
-        "report it, because an absent classification is supplied at the ledger write while this layer reports only "
-        "a present one the law does not grant"
+        "report it, because an absent classification beside held purchase-invoice evidence is supplied at the "
+        "ledger write; a row with no such evidence is MISSING_DEDUCTION_INVOICE, which it does report"
     ),
     IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_CATEGORY: (
         "projection-path category resolution; preflight screens non-declarable categories itself"
@@ -1195,6 +1212,7 @@ OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE: Mapping[
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION: (
             OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
         ),
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
         # Not COMPLETE_DOCUMENT_EVIDENCE like its absent sibling: the evidence
         # is already attached and it is one of the declared facts that is wrong,
         # so the operator resolves a disagreement rather than supplying a
@@ -1288,6 +1306,7 @@ def preflight_detail_for_iva_issue(reason: IvaLedgerAggregationIssueReason) -> s
 
 
 __all__ = [
+    "CALCULATION_NON_HOLDING_PREFLIGHT_REASONS",
     "OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE",
     "LedgerPreflightIssue",
     "LedgerPreflightIssueReason",

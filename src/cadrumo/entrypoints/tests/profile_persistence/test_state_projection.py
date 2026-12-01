@@ -508,7 +508,11 @@ def test_modelo_303_readiness_includes_ledger_preflight_blockers(state_projectio
     assert readiness.ready is False
     assert readiness.ledger_period == Period.from_year_and_code(2026, "1T")
     assert readiness.ledger_checked_transaction_count == 1
-    assert [issue.reason.value for issue in readiness.ledger_issues] == ["missing_category"]
+    # The expense also holds no invoice, so its cuota goes undeducted; that alone would not hold the period.
+    assert sorted(issue.reason.value for issue in readiness.ledger_issues) == [
+        "missing_category",
+        "missing_deduction_invoice",
+    ]
 
 
 def test_modelo_100_readiness_of_a_projected_year_reports_the_registry_ready(state_projection_dependencies) -> None:
@@ -712,8 +716,9 @@ def test_modelo_303_readiness_does_not_report_ledger_bindings_missing_after_clea
 
     readiness = projection.modelo_readiness[0]
     assert readiness.ledger_preflight_required is True
+    # The expense holds no invoice: the ledger names it, but its undeducted cuota holds nothing.
     assert readiness.ledger_ready is True
-    assert readiness.ledger_issues == ()
+    assert [issue.reason.value for issue in readiness.ledger_issues] == ["missing_deduction_invoice"]
     assert "ledger_iva_aggregation" not in {binding.source for binding in readiness.missing_bindings}
 
 

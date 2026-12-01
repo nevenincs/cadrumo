@@ -752,6 +752,10 @@ def _preflight_issue_blocks_revision(
     annual Renta calculations to proceed from the same taxable-base-only ledger
     rows that Modelo 130 already consumes.
     """
+    from ..ledger.preflight import CALCULATION_NON_HOLDING_PREFLIGHT_REASONS
+
+    if reason in CALCULATION_NON_HOLDING_PREFLIGHT_REASONS:
+        return False
     if _IVA_LEDGER_PREFLIGHT_SOURCE in ledger_preflight_sources:
         return True
     return reason not in _IVA_ONLY_PREFLIGHT_REASONS

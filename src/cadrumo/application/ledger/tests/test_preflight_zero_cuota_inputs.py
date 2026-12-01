@@ -143,15 +143,17 @@ def test_a_deduction_claimed_on_a_cuota_less_row_is_reported(
     ) == [LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION]
 
 
-def test_an_ordinary_taxable_purchase_keeps_passing_readiness_unclassified(
+def test_an_ordinary_taxable_purchase_holding_its_invoice_keeps_passing_readiness_unclassified(
     *, operation: PinnedAuthorityOperation
 ) -> None:
-    """The exclusion case, and the boundary readiness deliberately does not own.
-
-    An absent classification on a row that DOES bear a deducible cuota is
-    supplied at the ledger write, not corrected here, so readiness stays silent
-    and the calculation's own gate withholds the row. This asserts the
-    distinction survived: readiness reports only a present classification the law
-    does not grant.
-    """
+    """With its invoice held, an absent classification is supplied at the ledger write, not reported here."""
     assert _reasons(preflight_transaction("taxable-purchase", booked_date=_BOOKED), operation=operation) == []
+
+
+def test_an_ordinary_taxable_purchase_without_its_invoice_names_the_invoice(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    """The calculation withholds its cuota for want of the invoice, so readiness says so."""
+    row = preflight_transaction("taxable-purchase", booked_date=_BOOKED, purchase_invoice_evidence_id=None)
+
+    assert _reasons(row, operation=operation) == [LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE]

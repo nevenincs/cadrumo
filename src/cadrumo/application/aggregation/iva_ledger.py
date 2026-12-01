@@ -211,6 +211,12 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT = "missing_counterparty_establishment_on_export"
     CASH_ACCOUNTING_EXCLUDED_CATEGORY = "cash_accounting_excluded_category"
     MISSING_DEDUCTION_CLASSIFICATION = "missing_deduction_classification"
+    # The same absence on a received row that holds no purchase-invoice evidence
+    # and no deduction provenance: the ledger mints the provenance only from that
+    # evidence, so what the row lacks is its factura, which LIVA art. 97.Uno makes
+    # the document that justifies the deduction. Its cuota stays out of the
+    # deducible total until the invoice is attached or linked.
+    MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
     # The sibling of the reason above, one step further along. There the
     # deduction taxonomy is ABSENT; here it is PRESENT and the combination it
     # names has no legal authority -- an exempt purchase classified as an
