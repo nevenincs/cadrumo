@@ -11,25 +11,12 @@ use super::{
 use crate::agent::person::HeldPerson;
 use crate::shell::relay::{Result, protocol};
 use crate::shell::user_profile::ProfileHost;
-use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tauri::State;
 
 /// The stored document read; local, it reaches no network.
 const VIEW: &str = "live.notifications.document.view";
-
-/// Where one read notification's document stands.
-#[derive(Debug, PartialEq, Serialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
-pub enum DocumentView {
-    /// The profile holds it: the product's projection of the stored
-    /// document, passed on unchanged.
-    Held { view: Value },
-    /// AEAT shows the notification read and the profile does not hold its
-    /// document yet.
-    NotCaptured,
-}
 
 /// Whether `document` has the shape of an AEAT reference the list serves.
 pub(super) fn reference(document: &str) -> bool {
@@ -92,28 +79,30 @@ async fn to_bring(
     Ok(served.iter().any(|id| id == document))
 }
 
-/// The stored document's projection, checked to be the one asked for.
-fn held(view: Value, document: &str) -> Result<DocumentView> {
+/// The stored document's projection, checked to be the one asked for and
+/// passed on unchanged.
+fn held(view: Value, document: &str) -> Result<Option<Value>> {
     if view["certificado_id"] != document {
         return Err(protocol());
     }
-    Ok(DocumentView::Held { view })
+    Ok(Some(view))
 }
 
 /// Opens the document of a notification AEAT shows as read: the product's
-/// reading of it, the reason it could not be read, or that the profile does
-/// not hold it yet. It reaches no network.
+/// projection of the stored document, with its reading or the reason there
+/// is none, or none while the profile does not hold it yet. It reaches no
+/// network.
 #[tauri::command]
 pub async fn aeat_sync_notification_document(
     host: State<'_, Arc<ProfileHost>>,
     profile: String,
     document: String,
-) -> Result<DocumentView> {
+) -> Result<Option<Value>> {
     admitted(VIEW).ok_or_else(invalid)?;
     let (person, _, _) = session(&host, &profile).await?;
     readable(&host, &profile, &document).await?;
     if to_bring(&host, &person, &profile, &document).await? {
-        return Ok(DocumentView::NotCaptured);
+        return Ok(None);
     }
     let view = host
         .run(
@@ -196,15 +185,8 @@ mod tests {
     #[test]
     fn a_stored_document_is_passed_on_only_when_it_is_the_one_asked_for() {
         let view = json!({"certificado_id": "C1", "sancion_parsed": false,
-            "parse_refusal": "unread", "sancion": null});
-        assert_eq!(
-            serde_json::to_value(held(view.clone(), "C1").unwrap()).unwrap(),
-            json!({"state": "held", "view": view})
-        );
+            "parse_refusal": "figures_missing", "sancion": null});
+        assert_eq!(held(view.clone(), "C1").unwrap(), Some(view.clone()));
         assert!(held(view, "C2").is_err());
-        assert_eq!(
-            serde_json::to_value(DocumentView::NotCaptured).unwrap(),
-            json!({"state": "not_captured"})
-        );
     }
 }

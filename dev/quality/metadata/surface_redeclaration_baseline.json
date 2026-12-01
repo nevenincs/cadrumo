@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "counts": {
-    "wire-type": 290,
+    "wire-type": 287,
     "tui-date-decision": 0,
     "tui-precedence": 0,
     "duplicated-helper": 3
@@ -160,9 +160,6 @@
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncResult",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncResults",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:AeatSyncResultsPort",
-      "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:BorradorFile",
-      "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:BorradorImportResult",
-      "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:BorradorServedOutcome",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:FiledDifference",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:FiledMatch",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncResults.ts:FiledRow",

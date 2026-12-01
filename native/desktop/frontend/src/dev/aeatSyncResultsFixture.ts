@@ -15,7 +15,6 @@ import type {
   FiledRowAction,
   FiledRowActionSettled,
   FiledRowActionView,
-  NotificationDocument,
   NotificationRow,
 } from "../shell/aeatSyncResults";
 import type { NotificationDocumentViewPublicResultV1 } from "../shell/notificationDocumentContract";
@@ -483,9 +482,11 @@ export function aeatSyncResultsFixture(
     },
     openDocument(_profile, document) {
       say(`aeatSyncResults.openDocument ${document}`);
-      const served: NotificationDocument = held.has(document)
-        ? { state: "held", view: storedDocument(document) }
-        : { state: "not_captured" };
+      const served: NotificationDocumentViewPublicResultV1 | null = held.has(
+        document,
+      )
+        ? storedDocument(document)
+        : null;
       return new Promise((resolve) => setTimeout(() => resolve(served), 300));
     },
     captureDocument(_profile, document) {

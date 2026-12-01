@@ -132,9 +132,6 @@ export type NotificationRow = {
 
 /** Where one read notification's document stands: held, with the product's
  * projection of it, or not yet brought from AEAT. */
-export type NotificationDocument =
-  | { state: "held"; view: NotificationDocumentViewPublicResultV1 }
-  | { state: "not_captured" };
 
 export type AeatSyncResults = {
   areas: AeatSyncResult[];
@@ -179,7 +176,7 @@ export type AeatSyncResultsPort = {
   openDocument?(
     profile: string,
     document: string,
-  ): Promise<NotificationDocument>;
+  ): Promise<NotificationDocumentViewPublicResultV1 | null>;
   /** Brings from AEAT a read notification's document the profile does not
    * hold yet. A rejection is read by `rowActionFailure`; an unknown outcome
    * is settled by opening the document again, never by retrying blind. */

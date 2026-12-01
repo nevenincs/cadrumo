@@ -477,7 +477,9 @@ export interface HostCommands extends AeatAccessCommands {
    * latest list does not show as read. */
   aeat_sync_notification_document: {
     args: { profile: string; document: string };
-    result: import("../shell/aeatSyncResults").NotificationDocument;
+    result:
+      | import("../shell/notificationDocumentContract").NotificationDocumentViewPublicResultV1
+      | null;
   };
   /** Brings from AEAT a read notification's document the profile does not
    * hold. A rejection carries `{ code }`: `busy` while an update goes on,

@@ -8,11 +8,11 @@ import {
   rowActionFailure,
   type AeatSyncResultsPort,
   type FiledRowActionSettled,
-  type NotificationDocument as Served,
 } from "../../shell/aeatSyncResults";
 import type {
   NotificationParseRefusal,
   NotificationDocumentSancionPublicV1 as Reading,
+  NotificationDocumentViewPublicResultV1 as Stored,
 } from "../../shell/notificationDocumentContract";
 import { useStrings, type Translate } from "../../shell/strings";
 
@@ -23,7 +23,8 @@ type DocumentPort = Required<
 type Shown =
   | { state: "loading" }
   | { state: "failed"; busy: boolean }
-  | { state: "served"; served: Served };
+  /** The stored document, or null while the profile does not hold it. */
+  | { state: "served"; stored: Stored | null };
 
 /** The served words for each coded reason the reader gave no reading. */
 const REFUSALS: Record<NotificationParseRefusal, string> = {
@@ -175,8 +176,8 @@ export function NotificationDocument({
     const mine = ++latest.current;
     setShown({ state: "loading" });
     try {
-      const served = await port.openDocument(profile, document);
-      if (mine === latest.current) setShown({ state: "served", served });
+      const stored = await port.openDocument(profile, document);
+      if (mine === latest.current) setShown({ state: "served", stored });
     } catch (error) {
       if (mine === latest.current)
         setShown({
@@ -233,7 +234,7 @@ export function NotificationDocument({
         )}
       </p>
     );
-  else if (shown.served.state === "not_captured")
+  else if (shown.stored === null)
     body = (
       <div className="flex flex-col items-start gap-2">
         <p className="text-sm text-foreground">
@@ -261,7 +262,7 @@ export function NotificationDocument({
       </div>
     );
   else {
-    const { view } = shown.served;
+    const view = shown.stored;
     body = (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
