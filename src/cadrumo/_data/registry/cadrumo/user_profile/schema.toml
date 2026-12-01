@@ -220,7 +220,7 @@ key = "cloud_evidence_upload"
 type = "boolean"
 required = false
 sensitivity = "operational"
-description = "Whether this profile is eligible to be asked for permission to read an evidence document at a hosted model, which removes that document from this machine. Default off, and refused outright in gestor mode. While off, the permission is never requested and no document is ever sent."
+description = "Whether this profile is eligible to be asked for permission to read an evidence document at a hosted model, which removes that document from this machine. Default off, and refused outright while off-host reading is barred. While off, the permission is never requested and no document is ever sent."
 
 [[sections]]
 key = "auth"
