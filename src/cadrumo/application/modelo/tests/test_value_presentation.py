@@ -26,6 +26,7 @@ from ..value_presentation import (
     ValuePresentationKind,
     absent_value_text,
     format_casilla_value,
+    money_figure,
     value_presentation_kind,
 )
 
@@ -69,6 +70,25 @@ def test_money_reads_in_the_language_convention_with_two_places(
     rendered = tuple(format_casilla_value(value, data_type="money", language=language) for value in values)
 
     assert rendered == expected
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    (
+        (OutputLanguage.ES, ("2.420,00", "60,50", "0,125", f"{_MINUS}2.750,40", "0,00")),
+        (OutputLanguage.CA, ("2.420,00", "60,50", "0,125", f"{_MINUS}2.750,40", "0,00")),
+        (OutputLanguage.EN, ("2,420.00", "60.50", "0.125", f"{_MINUS}2,750.40", "0.00")),
+        (OutputLanguage.HU, (f"2{_NBSP}420,00", "60,50", "0,125", f"{_MINUS}2{_NBSP}750,40", "0,00")),
+    ),
+)
+def test_a_money_figure_has_two_places_at_least_and_no_currency_mark(
+    language: OutputLanguage, expected: tuple[str, ...]
+) -> None:
+    # A whole amount typed by hand and an imported one with cents read in one form; extra places stay.
+    values = (Decimal("2420"), Decimal("60.5"), Decimal("0.125"), Decimal("-2750.40"), 0)
+
+    assert tuple(money_figure(value, language) for value in values) == expected
+    assert format_casilla_value(Decimal("2420"), data_type="money", language=language) == f"{expected[0]}{_EURO}"
 
 
 # What the window's `Intl.NumberFormat(locale, {minimumFractionDigits: 2, maximumFractionDigits: 2,
