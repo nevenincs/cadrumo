@@ -131,6 +131,12 @@ _AUTH_FAILURE_TOTALITY: dict[str, _CarrierContract] = {
         ActionEvidenceProvenance.RUNTIME_OBSERVATION,
         NoRecoveryOutcome.OPERATOR_DECISION,
     ),
+    "oauth_flow:_consent_not_returned_refusal:GoogleAuthSignInRequiredError:the browser did not return the Google consent in time": _contract(
+        GoogleAuthPreconditionCondition.CONSENT_RETURNED,
+        (("consent_returned", "False"),),
+        ActionEvidenceProvenance.RUNTIME_OBSERVATION,
+        NoRecoveryOutcome.OPERATOR_DECISION,
+    ),
     "oauth_flow:raise_local_server_error:GoogleAuthBrowserOpenError:OS browser launcher refused": _contract(
         GoogleAuthPreconditionCondition.BROWSER_LAUNCHER_AVAILABLE,
         (("browser_launcher_available", "False"),),

@@ -25,6 +25,7 @@ _CONDITION_CATEGORIES: Final[Mapping[GoogleAuthPreconditionCondition, Dependency
     GoogleAuthPreconditionCondition.PROFILE_RECORD_SESSION_AVAILABLE: DependencyFailureCategory.UNEXPECTED,
     GoogleAuthPreconditionCondition.REQUIRED_SCOPES_GRANTED: DependencyFailureCategory.NEEDS_SIGN_IN,
     GoogleAuthPreconditionCondition.CONSENT_GRANTED: DependencyFailureCategory.CANCELLED,
+    GoogleAuthPreconditionCondition.CONSENT_RETURNED: DependencyFailureCategory.CANCELLED,
     GoogleAuthPreconditionCondition.REFRESH_CREDENTIAL_ISSUED: DependencyFailureCategory.NEEDS_SIGN_IN,
     GoogleAuthPreconditionCondition.SIGN_IN_CLIENT_BOUND: DependencyFailureCategory.NEEDS_SIGN_IN,
     GoogleAuthPreconditionCondition.GRANT_ACTIVE: DependencyFailureCategory.NEEDS_SIGN_IN,

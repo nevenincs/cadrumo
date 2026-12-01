@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import json
 import logging
 import socket
+import struct
 import time
 import traceback
 import webbrowser
 from collections.abc import Callable, Mapping
+from threading import Thread
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast, override
 from urllib.parse import parse_qs, urlsplit
@@ -22,9 +25,11 @@ from google.auth import crypt, jwt
 from google.auth.transport import requests as auth_requests
 from google.oauth2.credentials import Credentials
 
+from cadrumo_client.contracts.failure_categories import DependencyFailureCategory
 from cadrumo_client.contracts.google_auth import (
     GoogleAuthNetworkError,
     GoogleAuthScopeInsufficientError,
+    GoogleAuthSignInRequiredError,
     GoogleAuthValidationError,
 )
 
@@ -32,6 +37,7 @@ from .....tests.log_records import delivered_text
 from .. import oauth_callback, oauth_flow
 from ..oauth_callback import OAuthCallbackRefusedError, receive_authorization_code, validate_callback
 from ..records import REQUIRED_SCOPES, OAuthToken
+from ..sign_in_failures import google_failure_category
 from .test_oauth_flow import BrowserStandIn, valid_oauth_client
 from .token_endpoint_server import token_endpoint
 
@@ -107,8 +113,6 @@ def test_listener_closes_on_every_abandoned_flow(monkeypatch: pytest.MonkeyPatch
     expected = (
         KeyboardInterrupt if mode == "cancelled" else webbrowser.Error if mode == "browser_refused" else TimeoutError
     )
-    if mode == "oversized":
-        expected = OAuthCallbackRefusedError
     started = time.monotonic()
     try:
         with pytest.raises(expected):
@@ -350,3 +354,113 @@ def test_invalid_wire_callback_never_reaches_token_endpoint(monkeypatch: pytest.
         for visit in browser.visits:
             visit.join()
         assert endpoint.grant_requests == []
+
+
+class _PreconnectingBrowser(BrowserStandIn):
+    """Behaves as a Chromium browser does at Google's redirect.
+
+    It first opens a speculative connection that never carries a request,
+    asks for an unrelated path, then sends the redirect on a fresh connection
+    and later resets the idle one, as the browser does with an unused preconnect.
+    """
+
+    def __init__(self, answer: str, before_answer: Callable[[str], None]) -> None:
+        super().__init__(answer)
+        self.before_answer = before_answer
+        self.answer_status: list[int] = []
+
+    @override
+    def open(self, url: str, new: int = 0, autoraise: bool = True) -> bool:
+        self.before_answer(url)
+        query = parse_qs(urlsplit(url).query)
+        redirect = urlsplit(query["redirect_uri"][0])
+        host, port, state = redirect.hostname, redirect.port, query["state"][0]
+        assert host is not None and port is not None
+
+        def visit() -> None:
+            idle = socket.create_connection((host, port), timeout=10)
+            stray = http.client.HTTPConnection(host, port, timeout=10)
+            answer = http.client.HTTPConnection(host, port, timeout=10)
+            try:
+                stray.request("GET", "/favicon.ico")
+                answer.request("GET", f"/?state={state}&{self.answer}")
+                time.sleep(0.3)
+                idle.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                idle.close()
+                try:
+                    self.answer_status.append(answer.getresponse().status)
+                except OSError:
+                    self.answer_status.append(0)
+            finally:
+                idle.close()
+                stray.close()
+                answer.close()
+
+        thread = Thread(target=visit, daemon=True)
+        thread.start()
+        self.visits.append(thread)
+        return True
+
+
+def test_an_unused_browser_connection_never_closes_the_receiver_before_the_redirect(
+    monkeypatch: pytest.MonkeyPatch, signing_key: bytes
+) -> None:
+    """The redirect reaches a listening receiver whatever other connections the browser opens.
+
+    A real browser opened a connection that carried nothing and later reset
+    it; the receiver used to take that connection as the answer, fail on the
+    reset and close, so Google's redirect found nothing listening. The real
+    receiver and token exchange run here against a local token endpoint.
+    """
+    monkeypatch.setenv("OAUTHLIB_INSECURE_TRANSPORT", "1")
+    body = {
+        "access_token": "synthetic-access",
+        "refresh_token": "synthetic-refresh",
+        "token_type": "Bearer",
+        "expires_in": "3600",
+        "scope": " ".join(REQUIRED_SCOPES),
+    }
+    client = valid_oauth_client()
+
+    def sign(url: str) -> None:
+        nonce = parse_qs(urlsplit(url).query)["nonce"][0]
+        credentials = _signed_identity(
+            monkeypatch,
+            signing_key,
+            {
+                "aud": client.client_id,
+                "iss": "https://accounts.google.com",
+                "iat": int(time.time()),
+                "exp": int(time.time()) + 300,
+                "email": "synthetic@example.com",
+                "email_verified": True,
+                "sub": "synthetic-subject",
+                "nonce": nonce,
+            },
+        )
+        body["id_token"] = credentials.id_token
+
+    browser = _PreconnectingBrowser("code=synthetic-code", sign)
+    monkeypatch.setattr(webbrowser, "get", lambda: browser)
+    with token_endpoint(status=200, body=body) as endpoint:
+        _refresh, _uri, email, scopes = oauth_flow.run_local_server(
+            client.model_copy(update={"token_uri": endpoint.url})
+        )
+        for visit in browser.visits:
+            visit.join()
+        assert len(endpoint.grant_requests) == 1
+    assert browser.answer_status == [200]
+    assert email == "synthetic@example.com" and set(scopes) == set(REQUIRED_SCOPES)
+
+
+def test_a_browser_that_never_returns_is_refused_as_an_unfinished_consent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The receiver's deadline is the person's unfinished consent, never an unreachable Google."""
+    monkeypatch.setattr(webbrowser, "get", lambda: SimpleNamespace(open=lambda url, **kwargs: True))
+    monkeypatch.setattr(oauth_flow, "_CONSENT_WAIT_TIMEOUT_SECONDS", 0.1)
+    with pytest.raises(GoogleAuthSignInRequiredError) as refused:
+        oauth_flow.run_local_server(valid_oauth_client())
+    error = refused.value
+    assert error.translated_message == "adapters.google.oauth_flow.errors.consent_not_returned"
+    verdict = error.terminal_precondition_verdict
+    assert verdict is not None and verdict.failed_condition_id == "google.auth.consent.returned"
+    assert google_failure_category(error) is DependencyFailureCategory.CANCELLED

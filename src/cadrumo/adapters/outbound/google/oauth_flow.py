@@ -360,7 +360,7 @@ def run_local_server(
     if before_handoff is not None:
         before_handoff("oauth.browser-consent")
     try:
-        code = receive_authorization_code(authorization_url, state=state, timeout_seconds=_CONSENT_WAIT_TIMEOUT_SECONDS)
+        code = _receive_consent_answer(authorization_url, state)
         if before_handoff is not None:
             before_handoff("oauth.token-exchange", writes=True)
         # State is checked by the single-use receiver before passing the code.
@@ -401,6 +401,38 @@ def _consent_declined_refusal() -> GoogleAuthSignInRequiredError:
         precondition_verdict=google_auth_no_action_verdict(
             condition=GoogleAuthPreconditionCondition.CONSENT_GRANTED,
             facts={"consent_granted": False},
+            provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
+            outcome=NoRecoveryOutcome.OPERATOR_DECISION,
+        ),
+    )
+
+
+def _receive_consent_answer(authorization_url: Callable[[str], str], state: str) -> str:
+    """Wait for the browser's answer; its deadline is an unfinished consent.
+
+    The refusal is raised outside the handler so the receiver's own deadline is
+    not chained to it, where it would read as an unreachable Google.
+    """
+    try:
+        return receive_authorization_code(authorization_url, state=state, timeout_seconds=_CONSENT_WAIT_TIMEOUT_SECONDS)
+    except TimeoutError:
+        pass
+    raise _consent_not_returned_refusal()
+
+
+def _consent_not_returned_refusal() -> GoogleAuthSignInRequiredError:
+    """Build the refusal for a browser that did not come back before the receiver's deadline.
+
+    The person may still have approved on Google's page after the receiver
+    closed, so nothing here proves that no grant exists; nothing was exchanged
+    or saved.
+    """
+    return GoogleAuthSignInRequiredError(
+        "the browser did not return the Google consent in time",
+        translated_message="adapters.google.oauth_flow.errors.consent_not_returned",
+        precondition_verdict=google_auth_no_action_verdict(
+            condition=GoogleAuthPreconditionCondition.CONSENT_RETURNED,
+            facts={"consent_returned": False},
             provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
             outcome=NoRecoveryOutcome.OPERATOR_DECISION,
         ),
