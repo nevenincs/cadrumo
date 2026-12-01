@@ -384,3 +384,24 @@ def test_review_row_still_refuses_undeclared_fields() -> None:
     assert [(error["loc"], error["type"]) for error in refused.value.errors()] == [
         (("undeclared_words",), "extra_forbidden")
     ]
+
+
+def test_review_list_text_names_unread_fields_in_words_not_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    from cadrumo.core.i18n.render import tr
+    from cadrumo.entrypoints.cli import ledger_evidence_review_commands as commands
+
+    row = EvidenceReviewRowPayload.model_validate(
+        _review_row_wire(blocking_count=0, reasons=[], reason_words=[], reason_words_language=None)
+        | {"unread_fields": ["supplier_tax_id", "currency"]}
+    )
+    result = EvidenceReviewListResult(bucket_id=str(_PROFILE), rows=[row])
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(commands, "run_ledger_evidence_review_list", lambda *_a, **_k: result)
+    monkeypatch.setattr(commands, "emit_envelope", lambda _ctx, **kwargs: captured.update(kwargs))
+
+    commands.review_list(cast(typer.Context, cast(object, None)))
+
+    line = next(entry for entry in cast(list[str], captured["lines"]) if entry.startswith(_EVIDENCE_REFERENCE))
+    words = ", ".join(tr(f"desktop.ledger.documents.field.{field}") for field in ("supplier_tax_id", "currency"))
+    assert line.endswith(f"\t{words}")
+    assert "supplier_tax_id" not in line
