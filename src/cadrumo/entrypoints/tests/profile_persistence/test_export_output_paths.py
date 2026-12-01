@@ -156,7 +156,7 @@ def test_export_modelo_303_to_a_payload_consumer_writes_no_file_and_records_the_
         taxpayer_nif, bucket_id, verified, work_repo, calc_repo, event_repo = build_verified_modelo_303_revision(
             operation=_authority_operation_for_test,
         )
-        package_path = tmp_path / "review-package.zip"
+        package_path = tmp_path / "export.boe"
         consumer = _CollectingPayloadConsumer()
         files_before = sorted(path for path in tmp_path.rglob("*") if path.is_file())
 

@@ -1,8 +1,6 @@
-"""Declarative command specs for the modelo review package commands outside a work unit."""
+"""Declarative command spec for the modelo export archive command outside a work unit."""
 
 from __future__ import annotations
-
-from typing import Final
 
 from cadrumo_client.commands.parameters import ArgumentSpec, OptionSpec
 from cadrumo_client.commands.shared_contracts import (
@@ -19,32 +17,19 @@ from cadrumo_client.commands.spec import CommandSpec, InvocationSpec
 from cadrumo_client.contracts.command_ports import CommandNodeKind
 
 from ...core.transport_locus import TransportLocus, TransportRole, TransportShape
-from .modelo_nonwork_command_spec_policies import (
-    CALCULATION_WRITE,
-    CRYPTO_READ,
-)
+from .modelo_nonwork_command_spec_policies import CALCULATION_WRITE
 from .modelo_nonwork_common_command_parameters import (
     CALCULATION_REVISION_SELECTOR_OPTIONS,
     FILING_ELECTION_OPTIONS,
 )
 
-REVIEW_PACKAGE_INPUT: Final[ArgumentSpec] = ArgumentSpec(
-    name="package",
-    value=ValueContract(DeferredTarget("pathlib", "Path")),
-    default=ParameterDefault.required(),
-    help_key=TranslationKey("cli.app.modelo.review_package.package_path_help"),
-    transport_locus=TransportLocus.LOCAL_IN,
-    transport_shape=TransportShape.FILE,
-    transport_role=TransportRole.PRIMARY,
-)
-
-MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
+MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
-        "app_modelo_review_package_build",
-        "app_modelo_review_package",
+        "app_modelo_export_archive_build",
+        "app_modelo_export_archive",
         "build",
         kind=CommandNodeKind.LEAF,
-        help_key=TranslationKey("cli.app.modelo.review_package.build_help"),
+        help_key=TranslationKey("cli.app.modelo.export_archive.build_help"),
         short_help_key=None,
         invocation=InvocationSpec(context_parameter="ctx"),
         parameters=(
@@ -52,7 +37,7 @@ MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 name="work_unit_id",
                 value=ValueContract(DeferredTarget("builtins", "str")),
                 default=ParameterDefault.value(None),
-                help_key=TranslationKey("cli.app.modelo.review_package.work_unit_id_help"),
+                help_key=TranslationKey("cli.app.modelo.export_archive.work_unit_id_help"),
             ),
             *CALCULATION_REVISION_SELECTOR_OPTIONS,
             OptionSpec(
@@ -60,7 +45,7 @@ MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 declarations=("--output",),
                 value=ValueContract(DeferredTarget("pathlib", "Path")),
                 default=ParameterDefault.value(None),
-                help_key=TranslationKey("cli.app.modelo.review_package.output_help"),
+                help_key=TranslationKey("cli.app.modelo.export_archive.output_help"),
                 multiple=False,
                 is_flag=False,
                 flag_value=None,
@@ -74,7 +59,7 @@ MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 declarations=("--revision",),
                 value=ValueContract(DeferredTarget("builtins", "str")),
                 default=ParameterDefault.value(None),
-                help_key=TranslationKey("cli.app.modelo.review_package.revision_help"),
+                help_key=TranslationKey("cli.app.modelo.export_archive.revision_help"),
                 multiple=False,
                 is_flag=False,
                 flag_value=None,
@@ -85,7 +70,7 @@ MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 declarations=("--by",),
                 value=ValueContract(DeferredTarget("builtins", "str")),
                 default=ParameterDefault.value(None),
-                help_key=TranslationKey("cli.app.modelo.review_package.actor_help"),
+                help_key=TranslationKey("cli.app.modelo.export_archive.actor_help"),
                 multiple=False,
                 is_flag=False,
                 flag_value=None,
@@ -97,7 +82,7 @@ MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 declarations=("--notes",),
                 value=ValueContract(DeferredTarget("builtins", "str")),
                 default=ParameterDefault.value(""),
-                help_key=TranslationKey("cli.app.modelo.review_package.notes_help"),
+                help_key=TranslationKey("cli.app.modelo.export_archive.notes_help"),
                 multiple=False,
                 is_flag=False,
                 flag_value=None,
@@ -106,33 +91,14 @@ MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         ),
         policy=CALCULATION_WRITE,
         handler=LazyBinding.available(
-            DeferredTarget(".modelo_review_package_commands", "review_package_build", __package__)
+            DeferredTarget(".modelo_export_archive_commands", "export_archive_build", __package__)
         ),
         result_schema=ResultSchemaSpec(
             SchemaState.TARGET,
-            DeferredTarget(".modelo_review_package_results", "ModeloReviewPackageBuildResult", __package__),
-            identity="modelo.review_package.build",
-        ),
-    ),
-    CommandSpec(
-        "app_modelo_review_package_verify",
-        "app_modelo_review_package",
-        "verify",
-        kind=CommandNodeKind.LEAF,
-        help_key=TranslationKey("cli.app.modelo.review_package.verify_help"),
-        short_help_key=None,
-        invocation=InvocationSpec(context_parameter="ctx"),
-        parameters=(REVIEW_PACKAGE_INPUT,),
-        policy=CRYPTO_READ,
-        handler=LazyBinding.available(
-            DeferredTarget(".modelo_review_package_commands", "review_package_verify", __package__)
-        ),
-        result_schema=ResultSchemaSpec(
-            SchemaState.TARGET,
-            DeferredTarget(".modelo_review_package_results", "ModeloReviewPackageVerifyResult", __package__),
-            identity="modelo.review_package.verify",
+            DeferredTarget(".modelo_export_archive_results", "ModeloExportArchiveBuildResult", __package__),
+            identity="modelo.export_archive.build",
         ),
     ),
 )
 
-__all__ = ["MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS"]
+__all__ = ["MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS"]

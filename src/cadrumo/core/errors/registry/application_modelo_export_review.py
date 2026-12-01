@@ -1,4 +1,4 @@
-"""Modelo export, review-package, producer-capture and workspace-manifest error-code registrations."""
+"""Modelo export, export-archive, producer-capture and workspace-manifest error-code registrations."""
 
 from ..error_codes import ErrorCategory, ErrorCode
 
@@ -114,31 +114,21 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.application.modelo.review_package.ReviewPackageError",
+        "cadrumo.application.modelo.export_archive.ExportArchiveError",
         ErrorCode(
-            code="ERROR_MODELO_REVIEW_PACKAGE",
+            code="ERROR_MODELO_EXPORT_ARCHIVE",
             category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.review_package_generic",
+            message_key="application.modelo.errors.export_archive_generic",
             retryable=False,
             runbook_id=None,
         ),
     ),
     (
-        "cadrumo.application.modelo.review_package.ReviewPackageRevisionStateError",
+        "cadrumo.application.modelo.export_archive.ExportArchiveRevisionStateError",
         ErrorCode(
-            code="REFUSED_MODELO_REVIEW_PACKAGE_REVISION_STATE",
+            code="REFUSED_MODELO_EXPORT_ARCHIVE_REVISION_STATE",
             category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.review_package_revision_state",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.modelo.review_package.ReviewPackageIntegrityError",
-        ErrorCode(
-            code="REFUSED_MODELO_REVIEW_PACKAGE_INTEGRITY",
-            category=ErrorCategory.REFUSED,
-            message_key="application.modelo.errors.review_package_integrity",
+            message_key="application.modelo.errors.export_archive_revision_state",
             retryable=False,
             runbook_id=None,
         ),
@@ -148,7 +138,7 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ErrorCode(
             code="ERROR_MODELO_REVIEW_PACKAGE_SIGNING",
             category=ErrorCategory.ERROR,
-            message_key="application.modelo.errors.review_package_generic",
+            message_key="application.modelo.errors.profile_signing_key_generic",
             retryable=False,
             runbook_id=None,
         ),

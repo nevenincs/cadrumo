@@ -1,10 +1,11 @@
-"""Native CLI export and review-package builds use the registered profile worker."""
+"""Native CLI export and export-archive builds use the registered profile worker."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -38,7 +39,7 @@ pytestmark = [
     pytest.mark.usefixtures("authority_operation"),
 ]
 
-_LABEL = "Native export-review operator"
+_LABEL = "Native export-archive operator"
 
 
 def _invoke_with_human_password(*, fixture_passphrase: str, label: str, command: tuple[str, ...]) -> Result:
@@ -117,7 +118,7 @@ def _assert_report_receipt(
     assert report_result["local_calculation_notice"]
 
 
-def _assert_review_package_receipt(
+def _assert_export_archive_receipt(
     fixture: NativeCliProfileFixture,
     tmp_path: Path,
     *,
@@ -126,37 +127,36 @@ def _assert_review_package_receipt(
     period: Period,
     expected_period: dict[str, Any],
 ) -> None:
-    package_path = (tmp_path / "modelo-review-package.zip").resolve()
-    packaged = _invoke_with_human_password(
+    archive_path = (tmp_path / "modelo-export-archive.zip").resolve()
+    archived = _invoke_with_human_password(
         fixture_passphrase=fixture.passphrase,
         label=_LABEL,
         command=(
             "app",
             "modelo",
-            "review-package",
+            "export-archive",
             "build",
             work_unit_id,
             "--output",
-            str(package_path),
+            str(archive_path),
         ),
     )
-    assert packaged.exit_code == 0, packaged.output
-    package_result = require_schema_envelope(packaged.output)
-    assert package_result["calculation_revision_id"] == revision_id
-    assert package_result["work_unit_id"] == work_unit_id
-    assert "bucket_id" not in package_result
-    assert package_result["filing_year"] == period.filing_year
-    assert package_result["period"] == expected_period
-    assert Path(package_result["output_path"]) == package_path
-    assert package_result["member_count"] >= 1
-    assert package_result["built_by"]
-    assert package_result["built_at"]
-    with ZipFile(package_path) as archive:
+    assert archived.exit_code == 0, archived.output
+    archive_result = require_schema_envelope(archived.output)
+    assert archive_result["calculation_revision_id"] == revision_id
+    assert archive_result["work_unit_id"] == work_unit_id
+    assert "bucket_id" not in archive_result
+    assert archive_result["filing_year"] == period.filing_year
+    assert archive_result["period"] == expected_period
+    assert Path(archive_result["output_path"]) == archive_path
+    assert archive_result["built_by"]
+    assert archive_result["built_at"]
+    with ZipFile(archive_path) as archive:
         assert archive.testzip() is None
-        assert archive.namelist()
+        assert archive.namelist() == archive_result["file_names"]
 
 
-def test_native_cli_export_and_review_package_publish_canonical_receipts(
+def test_native_cli_export_and_export_archive_publish_canonical_receipts(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Both side-effecting commands settle typed results through the real worker."""
@@ -168,9 +168,9 @@ def test_native_cli_export_and_review_package_publish_canonical_receipts(
             facts={
                 **native_general_iva_facts(),
                 "identity.name": "Operator",
-                "identity.surnames": "Export Review",
+                "identity.surnames": "Export Archive",
                 "activities.description": "consulting",
-                "censo.activity_start_date": "2025-01-01",
+                "censo.activity_start_date": date(modelo_operation_test_support.MODELO_FILING_YEAR, 1, 1).isoformat(),
             },
         )
         bucket_id = resolve_login_target(_LABEL).bucket_id
@@ -182,7 +182,9 @@ def test_native_cli_export_and_review_package_publish_canonical_receipts(
         assert revision.verified_at is not None
         assert report_id
         work_unit_id = revision.work_unit_id
-        period = Period.from_year_and_code(2025, "1T")
+        period = Period.from_year_and_code(
+            modelo_operation_test_support.MODELO_FILING_YEAR, modelo_operation_test_support.MODELO_PERIOD
+        )
         close_active_bucket_session()
 
         expected_period = _assert_export_receipt(
@@ -191,7 +193,7 @@ def test_native_cli_export_and_review_package_publish_canonical_receipts(
         _assert_report_receipt(
             fixture, tmp_path, revision_id=revision_id, report_id=report_id, work_unit_id=work_unit_id
         )
-        _assert_review_package_receipt(
+        _assert_export_archive_receipt(
             fixture,
             tmp_path,
             revision_id=revision_id,

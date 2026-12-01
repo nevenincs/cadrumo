@@ -11393,12 +11393,11 @@ workspace:
         calculation_review_xlsx:
           action: Guardar el libro
           detail: Cada casilla con su fórmula, en una hoja de cálculo.
-        package:
-          action: Preparar el paquete
-          detail: 'Un ZIP sin cifrar: un resumen para leer, el fichero oficial y los
-            datos con que Cadrumo lo comprueba. Lleva tu NIF y tus cifras; compártelo
-            solo por un canal de confianza.'
-          title: Paquete para tu gestor
+        export_archive:
+          action: Crear el archivo
+          detail: Un ZIP con un resumen para leer y el fichero oficial de la declaración.
+            Lleva tu NIF y tus cifras.
+          title: Archivo de exportación
       export_again: Exportar de nuevo
       export_again_warning: Exportar de nuevo genera otro fichero; hazlo solo para
         una corrección.

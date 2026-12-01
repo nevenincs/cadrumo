@@ -19,7 +19,7 @@ from cadrumo.domain.filing.software_identity import development_mock_software_id
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevisionState,
 )
-from cadrumo.entrypoints.cli.tests.modelo_review_package_support import seed_exportable_modelo_revision
+from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 
 from .modelo_export_verb_support import (
     MODELO_111_INPUTS,

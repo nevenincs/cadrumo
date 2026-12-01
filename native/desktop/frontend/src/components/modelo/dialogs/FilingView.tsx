@@ -83,7 +83,7 @@ type Write =
   | "receipt"
   | "declaration"
   | Exclude<ModeloExportArtefact, "fichero_boe">
-  | "package"
+  | "export_archive"
   | "google";
 
 /** What the last write on this view came to, for its notice. */
@@ -146,7 +146,7 @@ const COPY_ICON: Record<Write, IconName> = {
   calculation_report_pdf: "page",
   calculation_report_csv: "sheet",
   calculation_review_xlsx: "sheet",
-  package: "fileArchive",
+  export_archive: "fileArchive",
   google: "sheet",
 };
 
@@ -454,16 +454,16 @@ export function FilingView({
     );
   };
 
-  const buildPackage = async () => {
+  const buildArchive = async () => {
     if (quiet) return;
-    if (!calculation) return notDone("package");
-    const picked = await save("package", "zip", stem);
+    if (!calculation) return notDone("export_archive");
+    const picked = await save("export_archive", "zip", stem);
     if (!picked) return;
     await run(
-      "package",
+      "export_archive",
       () =>
         port.submit(
-          "modelo.review_package.build",
+          "modelo.export_archive.build",
           {
             calculation_revision_id: calculation,
             output_path: picked.token,
@@ -473,7 +473,7 @@ export function FilingView({
         ),
       () => ({
         kind: "saved",
-        write: "package",
+        write: "export_archive",
         name: picked.name,
         warnings: [],
       }),
@@ -664,7 +664,7 @@ export function FilingView({
   const copyOptions = [
     ...copies,
     ...(offer
-      ? [{ artefact: "package" as const, ...offer.review_package }]
+      ? [{ artefact: "export_archive" as const, ...offer.export_archive }]
       : []),
   ];
   const notYet = t("workspace.modelo.filing.not_yet");
@@ -944,7 +944,7 @@ export function FilingView({
         <ul className="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
           {copyOptions.map((option) => {
             const { artefact: copy, words, availability } = option;
-            // Each copy, the review package too, is offered as the read
+            // Each copy, the export archive too, is offered as the read
             // model says.
             const ready = availability.available;
             const shared = sharesHold(availability);
@@ -978,8 +978,8 @@ export function FilingView({
                     disabled={!ready || quiet}
                     aria-describedby={shared ? holdId : undefined}
                     onClick={() => {
-                      void (copy === "package"
-                        ? buildPackage()
+                      void (copy === "export_archive"
+                        ? buildArchive()
                         : exportFile(copy));
                     }}
                   >

@@ -14,7 +14,7 @@ from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCata
 from cadrumo.application.modelo.reconciliation import prepare_parsed_justificante
 from cadrumo.application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.entrypoints.cli.tests.modelo_review_package_support import seed_exportable_modelo_revision
+from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 from cadrumo.tests.inventory import FIXTURES_DIR
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import NativeCliProfileFixture

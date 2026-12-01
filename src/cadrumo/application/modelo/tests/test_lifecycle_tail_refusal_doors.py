@@ -1,4 +1,4 @@
-"""Calculation-input, amendment, review-package, selector, export and wallet refusals open the door of their cause.
+"""Calculation-input, amendment, selector, export and wallet refusals open the door of their cause.
 
 Each refusal is raised by the owning code from a real trigger and read the way
 the operation error detail reads it, through ``nested_terminal_precondition_verdict``.
@@ -7,7 +7,6 @@ the operation error detail reads it, through ``nested_terminal_precondition_verd
 from __future__ import annotations
 
 from decimal import Decimal
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -38,7 +37,6 @@ from ..iva_wallet_seed import ModeloIvaWalletSeedNegativeAmountError, _require_n
 from ..m303_exonerado_390_applicability_attestation import M303Exonerado390ApplicabilityAttestationAdmission
 from ..projection_compare import ModeloCompareNeedTwoYearsError, _comparison_year_pair
 from ..registry_resources import reject_unknown_revision
-from ..review_package import ReviewPackageIntegrityError, verify_review_package
 from ..selectors import ModeloCalculationRevisionSelectorNotFoundError, _latest_revision_with_state
 from ..semantic_role_resolution import (
     AmbiguousSemanticRoleCasillaError,
@@ -110,16 +108,6 @@ def test_an_amendment_kind_the_period_does_not_permit_is_the_operators_decision(
         )
 
     assert _outcome(_verdict(refusal.value)) is NoRecoveryOutcome.OPERATOR_DECISION
-
-
-def test_an_unreadable_review_package_stops_at_the_integrity_boundary(tmp_path: Path) -> None:
-    package = tmp_path / "package.zip"
-    package.write_bytes(b"not an archive")
-
-    with bundled_indexed_authority().operation() as operation, pytest.raises(ReviewPackageIntegrityError) as refusal:
-        verify_review_package(package, operation=operation)
-
-    assert _outcome(_verdict(refusal.value)) is NoRecoveryOutcome.SAFETY
 
 
 def test_no_revision_in_a_state_opens_the_revisions_of_the_unit() -> None:

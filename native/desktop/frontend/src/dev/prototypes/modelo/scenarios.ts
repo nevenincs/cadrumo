@@ -61,7 +61,7 @@ export type AeatSide = {
 };
 
 export type Artefact = {
-  id: "workbook" | "google" | "report" | "package";
+  id: "workbook" | "google" | "report" | "export_archive";
   title: string;
   detail: string;
   icon: "sheet" | "page" | "fileArchive";
@@ -100,12 +100,12 @@ export const ARTEFACTS: Artefact[] = [
     leaves: null,
   },
   {
-    id: "package",
-    title: "Package for your accountant",
+    id: "export_archive",
+    title: "Export archive",
     detail:
-      "An unencrypted ZIP: a summary to read, the official file and the data Cadrumo checks it with. It carries your tax ID and figures; share it only over a channel you trust.",
+      "A ZIP with a summary to read and the official return file. It carries your tax ID and figures.",
     icon: "fileArchive",
-    action: "Prepare package",
+    action: "Create archive",
     needs: null,
     leaves: null,
   },

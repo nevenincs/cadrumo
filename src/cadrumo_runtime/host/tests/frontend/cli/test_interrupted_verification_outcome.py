@@ -23,7 +23,7 @@ from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
-from cadrumo.entrypoints.cli.tests.modelo_review_package_support import seed_exportable_modelo_revision
+from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 from cadrumo.tests.cli_envelope import require_error_document
 
 from .cli_runner import invoke_cached_cli

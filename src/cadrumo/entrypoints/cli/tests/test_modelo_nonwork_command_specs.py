@@ -35,6 +35,7 @@ from ..modelo_nonwork_discovery_command_specs import (
     MODELO_NONWORK_DISCOVERY_COMMAND_SPECS,
     REGISTRY_YEAR_OPTION,
 )
+from ..modelo_nonwork_export_archive_command_specs import MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS
 from ..modelo_nonwork_m036_command_specs import (
     M036_DECLARATION_PARAMETERS,
     MODELO_NONWORK_M036_COMMAND_SPECS,
@@ -48,10 +49,6 @@ from ..modelo_nonwork_m145_command_specs import (
 from ..modelo_nonwork_reconcile_command_specs import (
     MODELO_NONWORK_RECONCILE_COMMAND_SPECS,
     RECONCILE_TARGET_PARAMETERS,
-)
-from ..modelo_nonwork_review_package_command_specs import (
-    MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS,
-    REVIEW_PACKAGE_INPUT,
 )
 from ..modelo_nonwork_work_amend_command_specs import MODELO_NONWORK_WORK_AMEND_COMMAND_SPECS
 from ..modelo_work_command_specs import ADDRESS, LANGUAGE, a, o
@@ -67,6 +64,8 @@ _EXPECTED_KEYS = {
     "app_modelo_casillas",
     "app_modelo_describe",
     "app_modelo_export",
+    "app_modelo_export_archive",
+    "app_modelo_export_archive_build",
     "app_modelo_filing_record",
     "app_modelo_filing_record_export",
     "app_modelo_filing_record_import",
@@ -102,9 +101,6 @@ _EXPECTED_KEYS = {
     "app_modelo_reconcile_list",
     "app_modelo_reconcile_pull",
     "app_modelo_requires",
-    "app_modelo_review_package",
-    "app_modelo_review_package_build",
-    "app_modelo_review_package_verify",
     "app_modelo_support_matrix",
     "app_modelo_verification_report",
     "app_modelo_verification_report_list",
@@ -376,10 +372,10 @@ def test_m145_record_action_parameters_keep_adjudicated_order_and_identity() -> 
     assert all(parameter is not M145_COMMUNICATION_RECORD_ID_PARAMETER for parameter in create_parameters)
 
 
-def test_review_package_shared_inputs_keep_exact_order_and_identity() -> None:
-    specs = {spec.key: spec for spec in MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS}
+def test_export_archive_shared_inputs_keep_exact_order_and_identity() -> None:
+    specs = {spec.key: spec for spec in MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS}
     expected_orders = {
-        "app_modelo_review_package_build": (
+        "app_modelo_export_archive_build": (
             "work_unit_id",
             "modelo",
             "year",
@@ -395,20 +391,18 @@ def test_review_package_shared_inputs_keep_exact_order_and_identity() -> None:
             "prior_domiciliation_election",
             "notes",
         ),
-        "app_modelo_review_package_verify": ("package",),
     }
     assert {
         key: tuple(parameter.name for parameter in spec.parameters) for key, spec in specs.items()
     } == expected_orders
 
-    assert specs["app_modelo_review_package_verify"].parameters[0] is REVIEW_PACKAGE_INPUT
-    assert specs["app_modelo_review_package_build"].parameters[5].name == "bucket_id"
+    assert specs["app_modelo_export_archive_build"].parameters[5].name == "bucket_id"
 
 
 def test_calculation_and_filing_common_parameters_keep_exact_order_and_identity() -> None:
     calculation_specs = {spec.key: spec for spec in MODELO_NONWORK_CALCULATION_COMMAND_SPECS}
     export = calculation_specs["app_modelo_export"]
-    build = {spec.key: spec for spec in MODELO_NONWORK_REVIEW_PACKAGE_COMMAND_SPECS}["app_modelo_review_package_build"]
+    build = {spec.key: spec for spec in MODELO_NONWORK_EXPORT_ARCHIVE_COMMAND_SPECS}["app_modelo_export_archive_build"]
 
     assert type(CALCULATION_REVISION_SELECTOR_OPTIONS) is tuple
     assert tuple(parameter.name for parameter in CALCULATION_REVISION_SELECTOR_OPTIONS) == (
@@ -491,7 +485,7 @@ def test_calculation_and_filing_common_parameters_keep_exact_order_and_identity(
 
 def test_every_nonwork_target_is_public_resolvable_and_runtime_materializable() -> None:
     executable = tuple(spec for spec in MODELO_NONWORK_COMMAND_SPECS if spec.handler is not None)
-    assert len(executable) == 43
+    assert len(executable) == 42
     for spec in executable:
         assert spec.handler is not None and spec.handler.target is not None
         target = spec.handler.target

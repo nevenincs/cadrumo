@@ -158,8 +158,8 @@ sealed AND not superseded.
 
 This is :data:`SEALED_REVISION_STATES` minus
 :attr:`CalculationRevisionState.PRESENTADO_SUPERSEDIDO`. The two must never be
-substituted for one another: this narrower set is for surfaces that hand a
-revision to an operator or a third party as the current state of a filing,
+substituted for one another: this narrower set is for surfaces that present a
+revision as the current state of a filing,
 while the broader :data:`SEALED_REVISION_STATES` remains correct for surfaces
 that need every sealed revision including superseded ones.
 
@@ -168,9 +168,8 @@ export operation) deliberately uses the broader :data:`SEALED_REVISION_STATES`
 instead of this set, because a journalled export replay must reproduce its
 own history even after the revision it names has been superseded. This
 narrower set exists for the operator-facing surfaces that must not do that --
-as one of them puts it, "a superseded revision is stale and must not be
-handed to an accountant as current" (see
-:mod:`application.modelo.review_package`)."""
+the export archive, for one, refuses a superseded revision as stale (see
+:mod:`application.modelo.export_archive`)."""
 
 
 # Built once: a revision is validated field by field and row by row, and building an adapter costs more than using it.

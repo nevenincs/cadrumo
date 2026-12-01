@@ -1,14 +1,13 @@
-"""The review package's readable summary, read back from a real built archive.
+"""The export archive's readable summary, read back from a real built archive.
 
-Each test builds a package through :func:`build_review_package` against the
-published authority and reads the archive the way a gestor would: the summary
+Each test builds an archive through :func:`build_export_archive` against the
+published authority and reads it the way any archive tool would: the summary
 member first, in the operator's language, naming the return, its boxes and the
 movements it rests on without any internal identifier.
 """
 
 from __future__ import annotations
 
-import json
 import re
 import zipfile
 from datetime import UTC, date, datetime
@@ -18,7 +17,6 @@ from pathlib import Path
 import pytest
 
 from ....core.casilla_id import validated_casilla_id
-from ....core.corpus_manifest.manifest import build_corpus_bundle
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -39,19 +37,19 @@ from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintSnapshot, InvoiceRowFingerprint
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow, LedgerFilingEvidence
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitState, derive_work_unit_id
-from ..review_package import ReviewPackageIntegrityError, build_review_package, verify_review_package
-from ..review_package_summary import ReviewPackageTaxpayer
+from ..export_archive import build_export_archive
+from ..export_archive_summary import ExportArchiveTaxpayer
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _YEAR = filing_year_envelope().horizon
 _NOW = datetime(_YEAR, 4, 20, 9, 30, tzinfo=UTC)
 #: A computed 303 box the published registry declares with a money value.
-_BASE_CASILLA = validated_casilla_id("28", surface="test_review_package_summary")
-_DRAFT_BYTES = b"FICHERO-BOE-BYTES-FOR-REVIEW-PACKAGE-SUMMARY-TEST"
-_BUCKET = "bucket-review-package-summary"
+_BASE_CASILLA = validated_casilla_id("28", surface="test_export_archive_summary")
+_FILING_BYTES = b"FICHERO-BOE-BYTES-FOR-EXPORT-ARCHIVE-SUMMARY-TEST"
+_BUCKET = "bucket-export-archive-summary"
 _HEX_ID = re.compile(r"[0-9a-f]{32,}")
-_TAXPAYER = ReviewPackageTaxpayer(tax_id="00000000T", name="Ana Ejemplo")
+_TAXPAYER = ExportArchiveTaxpayer(tax_id="00000000T", name="Ana Ejemplo")
 
 
 def _work_unit() -> WorkUnit:
@@ -92,7 +90,7 @@ def _evidence(invoice_id: str | None) -> LedgerFilingEvidence:
         description="Material de oficina",
         invoice_id=invoice_id,
         legal_refs=("ley-37-1992:art-99",),
-        source_refs=("test-review-package-summary",),
+        source_refs=("test-export-archive-summary",),
     )
     return LedgerFilingEvidence(snapshot_fingerprint="b" * 64, rows=(row,), captured_at=_NOW)
 
@@ -127,7 +125,7 @@ def _revision(
                 casilla_id=_BASE_CASILLA,
                 value=Decimal("100.00"),
                 legal_refs=("ley-37-1992:art-99",),
-                source_refs=("test-review-package-summary",),
+                source_refs=("test-export-archive-summary",),
             ),
         ),
         ledger_filing_evidence=evidence,
@@ -151,11 +149,11 @@ def _build(
     invoice_fingerprint: InvoiceFingerprintSnapshot | None = None,
 ) -> Path:
     work_unit = _work_unit()
-    output = tmp_path / f"package-{language.value}.zip"
-    build_review_package(
+    output = tmp_path / f"archive-{language.value}.zip"
+    build_export_archive(
         revision=_revision(work_unit, evidence, invoice_fingerprint),
         work_unit=work_unit,
-        draft_bytes=_DRAFT_BYTES,
+        filing_bytes=_FILING_BYTES,
         output_path=output,
         built_by="operator",
         operation=operation,
@@ -168,14 +166,14 @@ def _build(
 
 
 def _file_members(archive: zipfile.ZipFile) -> list[str]:
-    return [name for name in archive.namelist() if name != "corpus.manifest.json"]
+    return archive.namelist()
 
 
 def test_summary_is_the_first_member_and_reads_without_identifiers(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
     invoice = _invoice(authority_operation)
-    package = _build(
+    archive_path = _build(
         tmp_path,
         authority_operation,
         language=OutputLanguage.ES,
@@ -183,14 +181,13 @@ def test_summary_is_the_first_member_and_reads_without_identifiers(
         invoices={invoice.invoice_id: invoice},
     )
 
-    with zipfile.ZipFile(package) as archive:
+    with zipfile.ZipFile(archive_path) as archive:
         members = _file_members(archive)
         summary = archive.read(members[0]).decode("utf-8")
-        descriptor = json.loads(archive.read("package-info.json"))
 
     assert members[0] == "00 Resumen.txt"
     assert sorted(members, key=str.casefold)[0] == "00 Resumen.txt"
-    assert "Paquete de revisión · Modelo 303" in summary
+    assert "Archivo de exportación · Modelo 303" in summary
     period_line = summary.splitlines()[2]
     assert period_line.startswith("Periodo: ")
     assert str(_YEAR) in period_line
@@ -205,25 +202,22 @@ def test_summary_is_the_first_member_and_reads_without_identifiers(
     assert "Factura INV-001" in evidence_line
     assert "Cliente SL" in evidence_line
     assert re.search(r"121,00\s?€$", evidence_line) is not None
-    assert "draft.fichero-boe" in summary
+    assert f"«{members[1]}»" in summary
     assert _HEX_ID.search(summary) is None
     assert _BUCKET not in summary
     assert "VERIFICADO_COMPLETO" not in summary
     assert "OUTGOING" not in summary
-    assert "bucket_id" not in descriptor
-    assert descriptor["package_info_version"] == 2
-    assert verify_review_package(package, operation=authority_operation).is_clean
 
 
 def test_summary_follows_the_operator_language(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> None:
-    package = _build(tmp_path, authority_operation, language=OutputLanguage.EN, evidence=None, invoices={})
+    archive_path = _build(tmp_path, authority_operation, language=OutputLanguage.EN, evidence=None, invoices={})
 
-    with zipfile.ZipFile(package) as archive:
+    with zipfile.ZipFile(archive_path) as archive:
         members = _file_members(archive)
         summary = archive.read(members[0]).decode("utf-8")
 
     assert members[0] == "00 Summary.txt"
-    assert "Review package · " in summary
+    assert "Export archive · " in summary
     assert "Status: Check complete" in summary
     assert "This return is not based on movements from your records." in summary
 
@@ -231,63 +225,27 @@ def test_summary_follows_the_operator_language(tmp_path: Path, authority_operati
 def test_a_linked_invoice_missing_from_the_catalogue_is_said_not_shown_as_an_id(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    package = _build(
+    archive_path = _build(
         tmp_path, authority_operation, language=OutputLanguage.ES, evidence=_evidence("c" * 64), invoices={}
     )
 
-    with zipfile.ZipFile(package) as archive:
+    with zipfile.ZipFile(archive_path) as archive:
         summary = archive.read(_file_members(archive)[0]).decode("utf-8")
 
     evidence_line = next(line for line in summary.splitlines() if "Material de oficina" in line)
-    assert "factura vinculada que ya no está en tu catálogo" in evidence_line
+    assert "factura que ya no está en tu catálogo" in evidence_line
     assert "Banco origen" in evidence_line
     assert "c" * 64 not in summary
 
 
 def test_empty_ledger_evidence_is_not_claimed(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> None:
     empty = LedgerFilingEvidence(snapshot_fingerprint="b" * 64, rows=(), captured_at=_NOW)
-    package = _build(tmp_path, authority_operation, language=OutputLanguage.ES, evidence=empty, invoices={})
+    archive_path = _build(tmp_path, authority_operation, language=OutputLanguage.ES, evidence=empty, invoices={})
 
-    with zipfile.ZipFile(package) as archive:
-        descriptor = json.loads(archive.read("package-info.json"))
+    with zipfile.ZipFile(archive_path) as archive:
+        summary = archive.read(_file_members(archive)[0]).decode("utf-8")
 
-    assert descriptor["has_ledger_evidence"] is False
-
-
-def test_a_version_one_descriptor_naming_the_profile_still_verifies(
-    tmp_path: Path, authority_operation: PinnedAuthorityOperation
-) -> None:
-    built = _build(tmp_path, authority_operation, language=OutputLanguage.ES, evidence=None, invoices={})
-    with zipfile.ZipFile(built) as archive:
-        members = {name: archive.read(name) for name in _file_members(archive)}
-    descriptor = json.loads(members["package-info.json"])
-    descriptor["package_info_version"] = 1
-    descriptor["bucket_id"] = _BUCKET
-    members["package-info.json"] = json.dumps(descriptor).encode("utf-8")
-    earlier = tmp_path / "earlier.zip"
-    build_corpus_bundle(members, corpus_root_name="review-package:earlier", output_path=earlier, generated_at=_NOW)
-
-    verification = verify_review_package(earlier, operation=authority_operation)
-
-    assert verification.is_clean
-    assert verification.manifest.package_info_version == 1
-    assert verification.manifest.work_unit_id == descriptor["work_unit_id"]
-
-
-def test_a_later_descriptor_naming_the_profile_is_refused(
-    tmp_path: Path, authority_operation: PinnedAuthorityOperation
-) -> None:
-    built = _build(tmp_path, authority_operation, language=OutputLanguage.ES, evidence=None, invoices={})
-    with zipfile.ZipFile(built) as archive:
-        members = {name: archive.read(name) for name in _file_members(archive)}
-    descriptor = json.loads(members["package-info.json"])
-    descriptor["bucket_id"] = _BUCKET
-    members["package-info.json"] = json.dumps(descriptor).encode("utf-8")
-    forged = tmp_path / "forged.zip"
-    build_corpus_bundle(members, corpus_root_name="review-package:forged", output_path=forged, generated_at=_NOW)
-
-    with pytest.raises(ReviewPackageIntegrityError):
-        verify_review_package(forged, operation=authority_operation)
+    assert "Esta declaración no se basa en movimientos de tus registros." in summary.splitlines()
 
 
 def test_an_invoice_sourced_return_lists_its_invoices_and_no_movements(
@@ -304,7 +262,7 @@ def test_an_invoice_sourced_return_lists_its_invoices_and_no_movements(
         field_set_version=1,
     )
     empty = LedgerFilingEvidence(snapshot_fingerprint="b" * 64, rows=(), captured_at=_NOW)
-    package = _build(
+    archive_path = _build(
         tmp_path,
         authority_operation,
         language=OutputLanguage.ES,
@@ -313,9 +271,8 @@ def test_an_invoice_sourced_return_lists_its_invoices_and_no_movements(
         invoice_fingerprint=fingerprint,
     )
 
-    with zipfile.ZipFile(package) as archive:
+    with zipfile.ZipFile(archive_path) as archive:
         summary = archive.read(_file_members(archive)[0]).decode("utf-8")
-        descriptor = json.loads(archive.read("package-info.json"))
 
     lines = summary.splitlines()
     assert "Esta declaración no se basa en movimientos de tus registros." in lines
@@ -327,4 +284,3 @@ def test_an_invoice_sourced_return_lists_its_invoices_and_no_movements(
     assert re.search(r"121,00\s?€$", invoice_line) is not None
     assert lines[heading + 2] == "Facturas que ya no están en tu catálogo: 1"
     assert _HEX_ID.search(summary) is None
-    assert descriptor["has_ledger_evidence"] is False

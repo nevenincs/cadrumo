@@ -3126,6 +3126,10 @@ application:
         suport a la rectificació. Falta, apareix més d''una vegada o no coincideix
         amb el model, el període i el contribuent de la declaració. Decideix tu quin
         registre és erroni: revisa la presentació registrada i el seu justificant.'
+      export_archive_generic: S'ha produït un error en crear l'arxiu d'exportació.
+      export_archive_revision_state: 'La revisió de càlcul %{calculation_revision_id}
+        és en estat %{state} i no es pot incloure en un arxiu d''exportació; estats
+        admesos: %{eligible_states}.'
       export_cross_bucket_refused: La revisió indicada pertany a un bucket diferent
         del bucket del perfil actiu. Canvia de perfil abans d'exportar.
       export_draft_approval_failed: No s'ha pogut aprovar l'esborrany per a la revisió
@@ -3620,6 +3624,8 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuració del perfil està
         incompleta; acaba l''assistent de configuració abans de treballar amb models.
         Camps pendents: %{profile_requirements}.'
+      profile_signing_key_generic: S'ha produït un error amb la clau de signatura
+        del teu perfil.
       readiness_registry_revision_mismatch: Les definicions del model %{modelo}, exercici
         %{filing_year}, període %{period} apliquen la revisió %{resolved_revision}
         i no la revisió demanada %{revision}, així que aquesta feina encara no és
@@ -3666,12 +3672,6 @@ application:
         una.'
       registry_revision_unreadable: El registre no pot llegir la revisió %{revision_id}
         del Modelo %{modelo}. Comprova el número de model i la revisió.
-      review_package_generic: S'ha produït un error en construir el paquet de revisió.
-      review_package_integrity: 'El paquet de revisió %{package_path} no ha superat
-        la comprovació de la suma de verificació: %{detail}.'
-      review_package_revision_state: 'La revisió de càlcul %{calculation_revision_id}
-        és en estat %{state} i no es pot empaquetar per a revisió; estats admesos:
-        %{eligible_states}.'
       revision_pick_explicit_id_required: La selecció explícita de revisió requereix
         calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id només és
@@ -3756,6 +3756,28 @@ application:
         sigui oberta.'
       workflow_input_mismatch: La sol·licitud d'entrada del flux de treball no coincideix
         amb la revisió de càlcul.
+    export_archive_summary:
+      casilla_line: 'Casella {number} · {label}: {value}'
+      casillas_heading: Caselles de la declaració
+      casillas_none: Aquest càlcul no va registrar cap valor.
+      evidence_heading: Moviments en què es basa, per data
+      evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
+      file_name: 00 Resum.txt
+      files_filing: '«{file}»: el fitxer de la declaració en el disseny oficial de
+        l''AEAT. Cadrumo no el presenta; presentar-lo és decisió teva.'
+      files_heading: Contingut
+      filing_file_name: '{modelo} - {period} - fitxer per a l''AEAT'
+      invoices_heading: Factures en què es basa, per data
+      invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
+      manual_heading: Dades introduïdes a mà
+      manual_line: 'Casella {number}: {value}'
+      manual_line_note: 'Casella {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Període: {period}'
+      prepared: Preparat el {date} a les {time}
+      state: 'Estat: {state}'
+      taxpayer: 'Contribuent: {name} ({tax_id})'
+      title: Arxiu d'exportació · {modelo}
     export_disclosure:
       lead: Aquest càlcul indica límits i l'exportació els porta tal qual. Llegeix-los
         abans de refiar-te'n.
@@ -4426,34 +4448,6 @@ application:
         row_attestation: La teva indicació del saldo pendent d'una fila
         value_attestation: La xifra que vas indicar per a una declaració anterior
           que l'aplicació no té
-    review_package_summary:
-      casilla_line: 'Casella {number} · {label}: {value}'
-      casillas_heading: Caselles de la declaració
-      casillas_none: Aquest càlcul no va registrar cap valor.
-      direction_incoming: Cobrament
-      direction_internal_transfer: Traspàs entre els teus comptes
-      direction_outgoing: Pagament
-      evidence_heading: Moviments en què es basa, per data
-      evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
-      file_name: 00 Resum.txt
-      files_draft: '«{file}»: el fitxer de la declaració en el disseny oficial de
-        l''AEAT. Cadrumo no el presenta; presentar-lo és decisió teva.'
-      files_heading: Fitxers del paquet
-      files_machine: Els fitxers .json permeten a Cadrumo comprovar que el paquet
-        ha arribat sense canvis; no cal que els obris.
-      invoice: Factura {number}
-      invoice_missing: factura vinculada que ja no és al teu catàleg
-      invoices_heading: Factures en què es basa, per data
-      invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
-      manual_heading: Dades introduïdes a mà
-      manual_line: 'Casella {number}: {value}'
-      manual_line_note: 'Casella {number}: {value} · {note}'
-      notes: 'Notes: {notes}'
-      period: 'Període: {period}'
-      prepared: Preparat el {date} a les {time}
-      state: 'Estat: {state}'
-      taxpayer: 'Contribuent: {name} ({tax_id})'
-      title: Paquet de revisió · {modelo}
     taxation_comparison_words:
       below_materiality: Els dos resultats difereixen en {difference}, menys de {threshold},
         així que tant se val quina de les dues modalitats triïs.

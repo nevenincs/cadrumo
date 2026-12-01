@@ -1,4 +1,4 @@
-"""Registered profile-worker build of a local Modelo review package."""
+"""Registered profile-worker build of a Modelo export archive."""
 
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ from ...core.refund_election import RefundElection
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.deadlines.models import TaxpayerProfile
+from ...domain.modelos.filing_text import ModeloActorLabel
 from ...domain.transactions.own_accounts import OwnAccountId
 from ..filing.export_verification import FilingExportValidatedPayload
 from ..operations.access_port import OperationAccessResolver
@@ -60,27 +60,20 @@ from ..operations.registry import (
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .export import export_modelo_revision
+from .export_archive import ExportArchiveBuildResult, ExportArchiveError, build_export_archive
+from .export_archive_summary import ExportArchiveTaxpayer
+from .export_archive_text import ExportArchiveNote
 from .export_contracts import ModeloExportCommand, ModeloExportResult
 from .export_ports import ModeloExportPortsFactory
 from .lifecycle_view_refusal_doors import unit_status_verdict
 from .profile_export_binding import resolve_export_identity
 from .refusal_door_verdicts import caller_defect_verdict
-from .review_package import (
-    ReviewPackageActor,
-    ReviewPackageBuildResult,
-    ReviewPackageError,
-    ReviewPackageManifest,
-    build_review_package,
-)
-from .review_package_summary import ReviewPackageTaxpayer
-from .review_package_text import ReviewPackageNote
-from .verification_projection import ModeloRegistrySnapshotCoordinates
 from .verification_repository_ports import VerificationRepositoryBundleFactory
 
-MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID = "modelo.review_package.build"
+MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID = "modelo.export_archive.build"
 
 
-class ModeloReviewPackageBuildRequest(BaseModel):
+class ModeloExportArchiveBuildRequest(BaseModel):
     """Exact revision and operator output, stored by secure reference.
 
     ``actor`` is recorded as sent for a person's session. An automation's session is
@@ -92,125 +85,73 @@ class ModeloReviewPackageBuildRequest(BaseModel):
     profile_id: UUID
     calculation_revision_id: CalculationRevisionId
     output_path: Annotated[str, Field(min_length=1, max_length=4096, pattern=r"\S")]
-    actor: ReviewPackageActor
+    actor: ModeloActorLabel
     refund_election: RefundElection = RefundElection.COMPENSAR
     payment_election: PaymentElection = PaymentElection.INGRESO
     prior_domiciliation_election: PriorDomiciliationElection = PriorDomiciliationElection.KEEP
     charge_account_id: OwnAccountId | None = None
     refund_account_id: OwnAccountId | None = None
-    notes: ReviewPackageNote = ""
+    notes: ExportArchiveNote = ""
 
     @model_validator(mode="after")
     def _absolute_output(self) -> Self:
         if not Path(self.output_path).is_absolute():
-            raise ValueError("review package output path must be absolute")
+            raise ValueError("export archive output path must be absolute")
         return self
 
 
-class ModeloReviewPackageManifestPublic(BaseModel):
-    """Complete package-info descriptor with a public period coordinate."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-
-    package_info_version: int = Field(ge=1)
-    work_unit_id: WorkUnitId
-    calculation_revision_id: CalculationRevisionId
-    registry_snapshot_ref: ModeloRegistrySnapshotCoordinates
-    modelo: str = Field(min_length=1, max_length=16)
-    filing_year: FilingYear
-    period: PublicPeriod
-    revision_state: str = Field(min_length=1)
-    has_ledger_evidence: bool
-    built_at: datetime
-    built_by: ReviewPackageActor
-    notes: ReviewPackageNote
-
-    @model_validator(mode="after")
-    def _canonical_manifest(self) -> Self:
-        self.to_manifest()
-        return self
-
-    @classmethod
-    def from_manifest(cls, manifest: ReviewPackageManifest) -> Self:
-        """Project all canonical descriptor fields without coercive registry types."""
-        return cls(
-            package_info_version=manifest.package_info_version,
-            work_unit_id=manifest.work_unit_id,
-            calculation_revision_id=manifest.calculation_revision_id,
-            registry_snapshot_ref=ModeloRegistrySnapshotCoordinates(
-                modelo=manifest.registry_snapshot_ref.modelo,
-                revision_id=manifest.registry_snapshot_ref.revision_id,
-                modelo_year=manifest.registry_snapshot_ref.modelo_year,
-                period=manifest.registry_snapshot_ref.period,
-            ),
-            modelo=manifest.modelo,
-            filing_year=manifest.filing_year,
-            period=PublicPeriod.from_period(manifest.period),
-            revision_state=manifest.revision_state,
-            has_ledger_evidence=manifest.has_ledger_evidence,
-            built_at=manifest.built_at,
-            built_by=manifest.built_by,
-            notes=manifest.notes,
-        )
-
-    def to_manifest(self) -> ReviewPackageManifest:
-        """Restore the exact registry reference through its canonical model."""
-        return ReviewPackageManifest(
-            package_info_version=self.package_info_version,
-            work_unit_id=self.work_unit_id,
-            calculation_revision_id=self.calculation_revision_id,
-            registry_snapshot_ref=RegistrySnapshotRef(
-                modelo=self.registry_snapshot_ref.modelo,
-                revision_id=self.registry_snapshot_ref.revision_id,
-                modelo_year=self.registry_snapshot_ref.modelo_year,
-                period=self.registry_snapshot_ref.period,
-            ),
-            modelo=self.modelo,
-            filing_year=self.filing_year,
-            period=self.period.to_period(),
-            revision_state=self.revision_state,
-            has_ledger_evidence=self.has_ledger_evidence,
-            built_at=self.built_at,
-            built_by=self.built_by,
-            notes=self.notes,
-        )
-
-
-class ModeloReviewPackageBuildPublicResultV1(BaseModel):
-    """Complete build receipt and export event, without package bytes."""
+class ModeloExportArchiveBuildPublicResultV1(BaseModel):
+    """Complete build receipt and export event, without archive bytes."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     result_version: Literal[1] = 1
     output_path: str = Field(min_length=1)
-    manifest: ModeloReviewPackageManifestPublic
-    corpus_root_name: str = Field(min_length=1)
-    member_count: int = Field(ge=1)
+    work_unit_id: WorkUnitId
+    calculation_revision_id: CalculationRevisionId
+    modelo: str = Field(min_length=1, max_length=16)
+    filing_year: FilingYear
+    period: PublicPeriod
+    revision_state: str = Field(min_length=1)
+    built_at: datetime
+    built_by: ModeloActorLabel
+    file_names: tuple[str, ...] = Field(min_length=1)
     export_bucket_event_id: str = Field(min_length=1, max_length=128)
-    handoff_required: Literal[True] = True
 
     @classmethod
-    def from_results(cls, build: ReviewPackageBuildResult, *, export_bucket_event_id: str) -> Self:
-        """Carry the full package receipt and export event without draft bytes."""
+    def from_results(cls, build: ExportArchiveBuildResult, *, export_bucket_event_id: str) -> Self:
+        """Carry the full archive receipt and export event without archive bytes."""
         return cls(
             output_path=str(build.output_path),
-            manifest=ModeloReviewPackageManifestPublic.from_manifest(build.manifest),
-            corpus_root_name=build.corpus_root_name,
-            member_count=build.member_count,
+            work_unit_id=build.work_unit_id,
+            calculation_revision_id=build.calculation_revision_id,
+            modelo=build.modelo,
+            filing_year=build.filing_year,
+            period=PublicPeriod.from_period(build.period),
+            revision_state=build.revision_state,
+            built_at=build.built_at,
+            built_by=build.built_by,
+            file_names=build.file_names,
             export_bucket_event_id=export_bucket_event_id,
         )
 
-    def to_result(self) -> ReviewPackageBuildResult:
-        """Restore the canonical build receipt for existing CLI rendering."""
-        return ReviewPackageBuildResult(
+    def to_result(self) -> ExportArchiveBuildResult:
+        """Restore the canonical build receipt for CLI rendering."""
+        return ExportArchiveBuildResult(
             output_path=Path(self.output_path),
-            manifest=self.manifest.to_manifest(),
-            corpus_root_name=self.corpus_root_name,
-            member_count=self.member_count,
+            work_unit_id=self.work_unit_id,
+            calculation_revision_id=self.calculation_revision_id,
+            modelo=self.modelo,
+            filing_year=self.filing_year,
+            period=self.period.to_period(),
+            revision_state=self.revision_state,
+            built_at=self.built_at,
+            built_by=self.built_by,
+            file_names=self.file_names,
         )
 
 
-def _require_review_package_export_identity(
+def _require_export_archive_export_identity(
     exported: ModeloExportResult,
     *,
     profile_id: str,
@@ -226,7 +167,7 @@ def _require_review_package_export_identity(
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 
 
-def _package_taxpayer(profile_id: str, *, operation: PinnedAuthorityOperation) -> ReviewPackageTaxpayer | None:
+def _archive_taxpayer(profile_id: str, *, operation: PinnedAuthorityOperation) -> ExportArchiveTaxpayer | None:
     """The filer the fichero names, through the one export identity resolver; ``None`` without a name."""
     identity = resolve_export_identity(bucket_id=profile_id, operation=operation)
     if identity is None:
@@ -234,11 +175,11 @@ def _package_taxpayer(profile_id: str, *, operation: PinnedAuthorityOperation) -
     presenter, taxpayer = identity
     if taxpayer.full_name is None:
         return None
-    return ReviewPackageTaxpayer(tax_id=presenter.tax_id, name=taxpayer.full_name)
+    return ExportArchiveTaxpayer(tax_id=presenter.tax_id, name=taxpayer.full_name)
 
 
 class _DraftPayloadCollector:
-    """Hold the validated fichero bytes in memory for the package being built."""
+    """Hold the validated filing file bytes in memory for the archive being built."""
 
     def __init__(self) -> None:
         self._payload: bytes | None = None
@@ -249,19 +190,19 @@ class _DraftPayloadCollector:
     def collected(self, exported: ModeloExportResult) -> bytes:
         """Return the bytes the export receipt describes, refusing any other."""
         if self._payload is None or sha256_hex(self._payload) != exported.file_sha256:
-            raise ReviewPackageError(
-                translated_message="application.modelo.errors.review_package_generic",
+            raise ExportArchiveError(
+                translated_message="application.modelo.errors.export_archive_generic",
                 context={
                     "calculation_revision_id": exported.calculation_revision_id,
                     "detail": "exported draft bytes do not match the export receipt",
                 },
-                precondition_verdict=caller_defect_verdict("review_package_export_receipt"),
+                precondition_verdict=caller_defect_verdict("export_archive_export_receipt"),
             )
         return self._payload
 
 
-class ModeloReviewPackageBuildExecutor:
-    """Keep export, revision capture, in-memory draft, and package write in one worker."""
+class ModeloExportArchiveBuildExecutor:
+    """Keep export, revision capture, in-memory filing file, and archive write in one worker."""
 
     def __init__(
         self,
@@ -277,19 +218,19 @@ class ModeloReviewPackageBuildExecutor:
         self._execution_caller_reader = execution_caller_reader
 
     async def execute(
-        self, request: OperationRequest[ModeloReviewPackageBuildRequest], context: OperationExecutorContext
+        self, request: OperationRequest[ModeloExportArchiveBuildRequest], context: OperationExecutorContext
     ) -> str:
-        """Publish the package within the worker's irreversible authority guard."""
+        """Publish the archive within the worker's irreversible authority guard."""
         payload = request.payload
         if (
-            request.definition_id != MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID
+            request.definition_id != MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID
             or context.identity.subject_ref != request.subject_ref
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-        await context.events.phase("modelo.review_package.build.preconditions")
+        await context.events.phase("modelo.export_archive.build.preconditions")
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=payload.actor)
 
-        def publish() -> ModeloReviewPackageBuildPublicResultV1:
+        def publish() -> ModeloExportArchiveBuildPublicResultV1:
             profile_id = str(payload.profile_id)
             if require_active_bucket_id() != profile_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -308,8 +249,8 @@ class ModeloReviewPackageBuildExecutor:
             with validating_governed_facts(context.authority_operation):
                 workflow_profile = self._profile_resolver(context.authority_operation)
                 output.parent.mkdir(parents=True, exist_ok=True)
-                # The fichero bytes stay in memory until they are archived: the
-                # package at ``output`` is the only artefact that carries them.
+                # The filing file bytes stay in memory until they are archived:
+                # the archive at ``output`` is the only artefact that carries them.
                 draft = _DraftPayloadCollector()
                 export_ports = self._export_ports_factory(
                     bucket_id=profile_id,
@@ -332,7 +273,7 @@ class ModeloReviewPackageBuildExecutor:
                     export_ports=export_ports,
                     payload_consumer=draft,
                 )
-                _require_review_package_export_identity(
+                _require_export_archive_export_identity(
                     exported,
                     profile_id=profile_id,
                     work_unit_id=unit.work_unit_id,
@@ -343,27 +284,27 @@ class ModeloReviewPackageBuildExecutor:
                 )
                 _fresh_units, fresh_unit_token = bundle.work_unit.load_revisioned()
                 if fresh_revision_token != revision_token or fresh_unit_token != unit_token:
-                    raise ReviewPackageError(
-                        translated_message="application.modelo.errors.review_package_generic",
+                    raise ExportArchiveError(
+                        translated_message="application.modelo.errors.export_archive_generic",
                         context={
                             "calculation_revision_id": payload.calculation_revision_id,
                             "detail": "calculation or work unit changed during export",
                         },
-                        precondition_verdict=unit_status_verdict("review_package_export_view", unit.work_unit_id),
+                        precondition_verdict=unit_status_verdict("export_archive_export_view", unit.work_unit_id),
                     )
-                built = build_review_package(
+                built = build_export_archive(
                     revision=revision,
                     work_unit=unit,
-                    draft_bytes=draft.collected(exported),
+                    filing_bytes=draft.collected(exported),
                     output_path=output,
                     built_by=actor,
                     operation=context.authority_operation,
                     invoices=export_ports.invoices.load().invoices,
-                    taxpayer=_package_taxpayer(profile_id, operation=context.authority_operation),
+                    taxpayer=_archive_taxpayer(profile_id, operation=context.authority_operation),
                     language=served_words_language(),
                     notes=payload.notes,
                 )
-            return ModeloReviewPackageBuildPublicResultV1.from_results(
+            return ModeloExportArchiveBuildPublicResultV1.from_results(
                 built, export_bucket_event_id=exported.bucket_event_id
             )
 
@@ -374,23 +315,23 @@ class ModeloReviewPackageBuildExecutor:
                 await context.events.effect(OperationEffect.UPDATED)
                 return await context.operands.put(result, written_at=now())
 
-        return await await_cancellation_complete(commit(), task_name="modelo-review-package-build")
+        return await await_cancellation_complete(commit(), task_name="modelo-export-archive-build")
 
 
-def build_modelo_review_package_build_definition(
+def build_modelo_export_archive_build_definition(
     *,
     profile_resolver: Callable[[PinnedAuthorityOperation], TaxpayerProfile],
     export_ports_factory: ModeloExportPortsFactory,
     repositories: VerificationRepositoryBundleFactory,
     execution_caller_reader: OperationExecutionCallerReader | None = None,
 ) -> OperationDefinition:
-    """Register one irreversible, secure-reference package publication.
+    """Register one irreversible, secure-reference archive publication.
 
     Parameter types: ``profile_resolver`` (:class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`).
     """
 
-    def build() -> ModeloReviewPackageBuildExecutor:
-        return ModeloReviewPackageBuildExecutor(
+    def build() -> ModeloExportArchiveBuildExecutor:
+        return ModeloExportArchiveBuildExecutor(
             profile_resolver=profile_resolver,
             export_ports_factory=export_ports_factory,
             repositories=repositories,
@@ -398,16 +339,16 @@ def build_modelo_review_package_build_definition(
         )
 
     return OperationDefinition(
-        definition_id=MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID,
-        request_type=ModeloReviewPackageBuildRequest,
+        definition_id=MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID,
+        request_type=ModeloExportArchiveBuildRequest,
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("calculation_revision_id"),
-        result_type=ModeloReviewPackageBuildPublicResultV1,
+        result_type=ModeloExportArchiveBuildPublicResultV1,
         executor_factory=OperationExecutorFactory(
-            request_type=ModeloReviewPackageBuildRequest,
-            executor_type=ModeloReviewPackageBuildExecutor,
+            request_type=ModeloExportArchiveBuildRequest,
+            executor_type=ModeloExportArchiveBuildExecutor,
             build=build,
         ),
-        phase_codes=("modelo.review_package.build.preconditions",),
+        phase_codes=("modelo.export_archive.build.preconditions",),
         interaction_kinds=frozenset(),
         capabilities=OperationCapabilities(
             durability=OperationDurability.RECORDED,
@@ -426,7 +367,7 @@ def build_modelo_review_package_build_definition(
     )
 
 
-def build_modelo_review_package_build_registration(
+def build_modelo_export_archive_build_registration(
     definition: OperationDefinition, *, access_resolver: OperationAccessResolver | None = None
 ) -> OperationPublicDefinitionRegistrationV1:
     """Bind version-one public schemas and the composition-owned period gate."""
@@ -435,21 +376,21 @@ def build_modelo_review_package_build_registration(
         request_schema=OperationSchemaBindingV1.bind(
             schema_id=definition.definition_id + ".request",
             schema_version=1,
-            model_type=ModeloReviewPackageBuildRequest,
+            model_type=ModeloExportArchiveBuildRequest,
         ),
         result_schema=OperationSchemaBindingV1.bind(
             schema_id=definition.definition_id + ".result",
             schema_version=1,
-            model_type=ModeloReviewPackageBuildPublicResultV1,
+            model_type=ModeloExportArchiveBuildPublicResultV1,
         ),
         access_resolver=access_resolver,
     )
 
 
 __all__ = [
-    "MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID",
-    "ModeloReviewPackageBuildPublicResultV1",
-    "ModeloReviewPackageBuildRequest",
-    "build_modelo_review_package_build_definition",
-    "build_modelo_review_package_build_registration",
+    "MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID",
+    "ModeloExportArchiveBuildPublicResultV1",
+    "ModeloExportArchiveBuildRequest",
+    "build_modelo_export_archive_build_definition",
+    "build_modelo_export_archive_build_registration",
 ]

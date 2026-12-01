@@ -137,7 +137,7 @@ const fn optional(field: PathField) -> PathField {
 /// An official filing file, as its export layout lays it out: the fichero
 /// BOE of a fixed-width design, or the XML of a dictionary one.
 const FILING_FILE: &[Format] = &[Format::Boe, Format::Xml];
-const PATH_FIELDS: [PathField; 7] = [
+const PATH_FIELDS: [PathField; 9] = [
     write(
         "export.calculation-review-xlsx",
         "output_path",
@@ -145,6 +145,7 @@ const PATH_FIELDS: [PathField; 7] = [
     ),
     // Written as the format of the artefact it names: see `export_formats`.
     write("modelo.export", "output_path", &[]),
+    write("modelo.export_archive.build", "output_path", &[Format::Zip]),
     optional(read(
         "modelo.filing_record.import",
         "source_path",
@@ -161,7 +162,6 @@ const PATH_FIELDS: [PathField; 7] = [
         "source_path",
         Purpose::ModeloEvidence,
     ),
-    write("modelo.review_package.build", "output_path", &[Format::Zip]),
     write("modelo.spreadsheet.export", "output_path", &[Format::Xlsx]),
     read(
         "modelo.work.report_verify",

@@ -28,7 +28,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import (
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevisionState,
 )
-from cadrumo.entrypoints.cli.tests.modelo_review_package_support import seed_exportable_modelo_revision
+from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 from cadrumo.entrypoints.operation_composition import compose_operation_dependencies
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
 

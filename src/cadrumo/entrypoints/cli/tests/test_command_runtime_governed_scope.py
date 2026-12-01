@@ -145,7 +145,7 @@ _FORMERLY_UNSCOPED_COMMANDS: Final = (
     "app_ledger_rule_add",
     "app_quickfile",
     "app_modelo_export",
-    "app_modelo_review_package_build",
+    "app_modelo_export_archive_build",
     "app_modelo_iva_wallet_balance",
     "config_profile_censo_pull",
 )

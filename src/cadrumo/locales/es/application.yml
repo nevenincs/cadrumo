@@ -3128,6 +3128,10 @@ application:
         la rectificación. Falta, aparece más de una vez o no coincide con el modelo,
         el periodo y el contribuyente de la declaración. Decide tú qué registro es
         erróneo: revisa la presentación registrada y su justificante.'
+      export_archive_generic: Se produjo un error al crear el archivo de exportación.
+      export_archive_revision_state: 'La revisión de cálculo %{calculation_revision_id}
+        está en estado %{state} y no puede incluirse en un archivo de exportación;
+        estados admitidos: %{eligible_states}.'
       export_cross_bucket_refused: La revisión indicada pertenece a un bucket distinto
         del bucket del perfil activo. Cambia de perfil antes de exportar.
       export_draft_approval_failed: No se pudo aprobar el borrador para la revisión
@@ -3626,6 +3630,8 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuración del perfil está
         incompleta; termina el asistente de configuración antes de trabajar con modelos.
         Campos pendientes: %{profile_requirements}.'
+      profile_signing_key_generic: Se produjo un error con la clave de firma de tu
+        perfil.
       readiness_registry_revision_mismatch: Las definiciones del modelo %{modelo},
         ejercicio %{filing_year}, periodo %{period} aplican la revisión %{resolved_revision}
         y no la revisión pedida %{revision}, así que este trabajo aún no está listo.
@@ -3672,12 +3678,6 @@ application:
         una de ellas.'
       registry_revision_unreadable: El registro no puede leer la revisión %{revision_id}
         del Modelo %{modelo}. Comprueba el número de modelo y la revisión.
-      review_package_generic: Se produjo un error al generar el paquete de revisión.
-      review_package_integrity: 'El paquete de revisión %{package_path} no superó
-        la comprobación de la suma de comprobación: %{detail}.'
-      review_package_revision_state: 'La revisión de cálculo %{calculation_revision_id}
-        está en estado %{state} y no puede empaquetarse para revisión; estados admitidos:
-        %{eligible_states}.'
       revision_pick_explicit_id_required: La selección explícita de revisión requiere
         calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id solo es
@@ -3762,6 +3762,28 @@ application:
         la ventana de obligación esté abierta.'
       workflow_input_mismatch: La solicitud de entrada del flujo de trabajo no coincide
         con la revisión de cálculo.
+    export_archive_summary:
+      casilla_line: 'Casilla {number} · {label}: {value}'
+      casillas_heading: Casillas de la declaración
+      casillas_none: Este cálculo no registró ningún valor.
+      evidence_heading: Movimientos en que se basa, por fecha
+      evidence_none: Esta declaración no se basa en movimientos de tus registros.
+      file_name: 00 Resumen.txt
+      files_filing: '«{file}»: el fichero de la declaración en el diseño oficial de
+        la AEAT. Cadrumo no lo presenta; presentarlo es decisión tuya.'
+      files_heading: Contenido
+      filing_file_name: '{modelo} - {period} - fichero para la AEAT'
+      invoices_heading: Facturas en que se basa, por fecha
+      invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
+      manual_heading: Datos introducidos a mano
+      manual_line: 'Casilla {number}: {value}'
+      manual_line_note: 'Casilla {number}: {value} · {note}'
+      notes: 'Notas: {notes}'
+      period: 'Periodo: {period}'
+      prepared: Preparado el {date} a las {time}
+      state: 'Estado: {state}'
+      taxpayer: 'Contribuyente: {name} ({tax_id})'
+      title: Archivo de exportación · {modelo}
     export_disclosure:
       lead: Este cálculo indica límites y la exportación los lleva tal cual. Léelos
         antes de fiarte de ella.
@@ -4432,34 +4454,6 @@ application:
         row_attestation: Tu indicación del saldo pendiente de una fila
         value_attestation: La cifra que indicaste para una declaración anterior que
           la aplicación no tiene
-    review_package_summary:
-      casilla_line: 'Casilla {number} · {label}: {value}'
-      casillas_heading: Casillas de la declaración
-      casillas_none: Este cálculo no registró ningún valor.
-      direction_incoming: Cobro
-      direction_internal_transfer: Traspaso entre tus cuentas
-      direction_outgoing: Pago
-      evidence_heading: Movimientos en que se basa, por fecha
-      evidence_none: Esta declaración no se basa en movimientos de tus registros.
-      file_name: 00 Resumen.txt
-      files_draft: '«{file}»: el fichero de la declaración en el diseño oficial de
-        la AEAT. Cadrumo no lo presenta; presentarlo es decisión tuya.'
-      files_heading: Archivos del paquete
-      files_machine: Los archivos .json permiten a Cadrumo comprobar que el paquete
-        llegó sin cambios; no hace falta abrirlos.
-      invoice: Factura {number}
-      invoice_missing: factura vinculada que ya no está en tu catálogo
-      invoices_heading: Facturas en que se basa, por fecha
-      invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
-      manual_heading: Datos introducidos a mano
-      manual_line: 'Casilla {number}: {value}'
-      manual_line_note: 'Casilla {number}: {value} · {note}'
-      notes: 'Notas: {notes}'
-      period: 'Periodo: {period}'
-      prepared: Preparado el {date} a las {time}
-      state: 'Estado: {state}'
-      taxpayer: 'Contribuyente: {name} ({tax_id})'
-      title: Paquete de revisión · {modelo}
     taxation_comparison_words:
       below_materiality: Los dos resultados difieren en {difference}, menos de {threshold},
         así que da igual cuál de las dos modalidades elijas.

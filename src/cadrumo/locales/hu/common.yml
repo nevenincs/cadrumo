@@ -11339,12 +11339,11 @@ workspace:
         calculation_review_xlsx:
           action: Munkafüzet mentése
           detail: Minden rovat a képletével, táblázatfájlban.
-        package:
-          action: Csomag előkészítése
-          detail: 'Titkosítatlan ZIP: olvasható összefoglaló, a hivatalos fájl és
-            az adatok, amelyekkel a Cadrumo ellenőrzi. Benne van az adóazonosítód
-            és a számaid; csak megbízható csatornán oszd meg.'
-          title: Csomag a könyvelődnek
+        export_archive:
+          action: Archívum létrehozása
+          detail: ZIP fájl egy olvasható összefoglalóval és a bevallás hivatalos fájljával.
+            Benne van az adóazonosítód és a számaid.
+          title: Exportarchívum
       export_again: Újbóli exportálás
       export_again_warning: Az újbóli exportálás új fájlt hoz létre; csak helyesbítéshez
         tedd.

@@ -64,6 +64,10 @@ import type {
   ModeloExportRequest,
 } from "./modeloExport";
 import type {
+  ModeloExportArchiveBuildPublicResultV1,
+  ModeloExportArchiveBuildRequest,
+} from "./modeloExportArchive";
+import type {
   ModeloFilingRecordImportProjection,
   ModeloFilingRecordImportRequest,
   ModeloFilingRecordListProjection,
@@ -126,10 +130,6 @@ import type {
   ModeloRequiresProjection,
   ModeloRequiresRequest,
 } from "./modeloRequires";
-import type {
-  ModeloReviewPackageBuildPublicResultV1,
-  ModeloReviewPackageBuildRequest,
-} from "./modeloReviewPackage";
 import type {
   ModeloSpreadsheetExportOutcome,
   ModeloSpreadsheetExportRequest,
@@ -256,6 +256,7 @@ export const MODELO_DEFINITIONS = [
   "modelo.edit.preflight",
   "modelo.edit.renew",
   "modelo.export",
+  "modelo.export_archive.build",
   "modelo.filing_record.import",
   "modelo.filing_record.list",
   "modelo.filing_record.view",
@@ -281,7 +282,6 @@ export const MODELO_DEFINITIONS = [
   "modelo.reconcile.list",
   "modelo.reconcile.pull",
   "modelo.requires",
-  "modelo.review_package.build",
   "modelo.spreadsheet.export",
   "modelo.verification_report.list",
   "modelo.verification_report.view",
@@ -328,7 +328,7 @@ export const MODELO_EDIT_DEFINITIONS = [
  * the form it read. Every other definition takes no work unit. */
 export const MODELO_STORED_SUBJECT_DEFINITIONS = [
   "modelo.export",
-  "modelo.review_package.build",
+  "modelo.export_archive.build",
   "modelo.work.accept_disagreement",
   "modelo.work.amend",
   "modelo.work.disagreements",
@@ -442,6 +442,14 @@ type ModeloExportContracts = {
   "modelo.export": {
     request: ModeloExportRequest;
     result: ModeloExportPublicResultV3;
+  };
+};
+
+/** The `modelo.export_archive` definitions' share of `ModeloContracts`. */
+type ModeloExportArchiveContracts = {
+  "modelo.export_archive.build": {
+    request: ModeloExportArchiveBuildRequest;
+    result: ModeloExportArchiveBuildPublicResultV1;
   };
 };
 
@@ -586,14 +594,6 @@ type ModeloRequiresContracts = {
   "modelo.requires": {
     request: ModeloRequiresRequest;
     result: ModeloRequiresProjection;
-  };
-};
-
-/** The `modelo.review_package` definitions' share of `ModeloContracts`. */
-type ModeloReviewPackageContracts = {
-  "modelo.review_package.build": {
-    request: ModeloReviewPackageBuildRequest;
-    result: ModeloReviewPackageBuildPublicResultV1;
   };
 };
 
@@ -747,6 +747,7 @@ export type ModeloContracts = Modelo036Contracts &
   ModeloDeclarationsContracts &
   ModeloEditContracts &
   ModeloExportContracts &
+  ModeloExportArchiveContracts &
   ModeloFilingRecordContracts &
   ModeloHistoryContracts &
   ModeloIvaWalletContracts &
@@ -758,7 +759,6 @@ export type ModeloContracts = Modelo036Contracts &
   ModeloReadinessContracts &
   ModeloReconcileContracts &
   ModeloRequiresContracts &
-  ModeloReviewPackageContracts &
   ModeloSpreadsheetContracts &
   ModeloVerificationReportContracts &
   ModeloWorkContracts;

@@ -1410,6 +1410,19 @@ cli:
           càlcul actual de la declaració, que ha d'estar comprovat i complet o registrat
           com a presentat. Fes servir --select per indicar-ne un altre.
         work_unit_id_help: Identificador de la declaració (SHA-256 o prefix inequívoc).
+      export_archive:
+        actor_help: El teu nom o etiqueta, registrat a l'esdeveniment d'exportació.
+        build_help: 'Crea l''arxiu d''exportació: un ZIP amb un resum per llegir i
+          el fitxer oficial de la declaració. Només local; mai contacta amb l''AEAT.'
+        errors:
+          output_required: Indica --output CAMÍ per al ZIP de l'arxiu d'exportació.
+        group_help: Crea l'arxiu d'exportació d'una declaració.
+        notes_help: Nota de text lliure que s'inclou al resum de l'arxiu.
+        output_help: Camí on escriure el ZIP de l'arxiu d'exportació.
+        revision_help: Id del càlcul desat a incloure; per defecte, el càlcul més
+          recent de la declaració que estigui comprovat i complet o registrat com
+          a presentat.
+        work_unit_id_help: Id de la declaració (SHA-256 o prefix inequívoc).
       filing_record:
         app_help: Inspeccionar els registres interns de presentació
         bucket_id_help: Filtrar per perfil
@@ -1723,28 +1736,6 @@ cli:
         unbucketed_binding_source: Alguns orígens de caselles declarats no pertanyen
           a cap categoria de l'inventari de dades de modelo.requires. Es mostren sense
           suggerir cap reparació perquè cal revisar d'on surt el seu valor.
-      review_package:
-        actor_help: El teu nom o etiqueta, registrat al descriptor del paquet i a
-          l'esdeveniment d'exportació subjacent.
-        build_help: Assembla un paquet de revisió compartible i verificable mitjançant
-          sumes de verificació (esborrany fichero-BOE, origen del càlcul desat i justificants
-          dels teus registres inclosos) per lliurar a l'assessor. Només local; mai
-          contacta amb l'AEAT.
-        errors:
-          output_required: Indica --output CAMÍ per al ZIP del paquet de revisió.
-          package_not_found: No s'ha trobat el paquet de revisió a {package_path}.
-        group_help: Construeix un paquet de revisió compartible i verifica'n la integritat.
-        notes_help: Nota de text lliure inclosa al descriptor del paquet (p. ex. el
-          motiu de l'enviament).
-        output_help: Camí on escriure el ZIP del paquet de revisió.
-        package_path_help: Camí del ZIP del paquet de revisió a verificar.
-        revision_help: Id del càlcul desat a empaquetar; per defecte, el càlcul més
-          recent de la declaració que estigui comprovat i complet o registrat com
-          a presentat.
-        verify_help: Verifica el manifest de sumes de verificació d'un paquet de revisió
-          (només integritat; no certifica qui l'ha construït). Només local; mai contacta
-          amb l'AEAT.
-        work_unit_id_help: Id de la declaració (SHA-256 o prefix inequívoc).
       spreadsheet:
         app_help: Exporta fulls de càlcul. Les còpies de Google són documents de revisió
           de sortida; no pots importar canvis, calcular ni verificar des de Google.

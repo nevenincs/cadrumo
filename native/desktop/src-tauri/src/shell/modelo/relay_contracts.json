@@ -255,6 +255,22 @@
         ]
       }
     },
+    "modelo.export_archive.build": {
+      "bucket_field": false,
+      "file_fields": {
+        "output_path": "one"
+      },
+      "financial": false,
+      "may_write": true,
+      "profile_field": true,
+      "review": false,
+      "subject": {
+        "kind": "stored_work_unit",
+        "path": [
+          "calculation_revision_id"
+        ]
+      }
+    },
     "modelo.filing_record.import": {
       "bucket_field": false,
       "file_fields": {
@@ -561,22 +577,6 @@
       "subject": {
         "kind": "profile",
         "path": []
-      }
-    },
-    "modelo.review_package.build": {
-      "bucket_field": false,
-      "file_fields": {
-        "output_path": "one"
-      },
-      "financial": false,
-      "may_write": true,
-      "profile_field": true,
-      "review": false,
-      "subject": {
-        "kind": "stored_work_unit",
-        "path": [
-          "calculation_revision_id"
-        ]
       }
     },
     "modelo.spreadsheet.export": {

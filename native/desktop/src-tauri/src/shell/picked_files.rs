@@ -696,10 +696,10 @@ mod tests {
     #[test]
     fn a_declarations_pick_names_files_of_the_purposes_kinds_and_never_a_folder() {
         let root = scratch("declaration");
-        for file in ["justificante.PDF", "review.zip"] {
+        for file in ["justificante.PDF", "review.zip", "report.pdf"] {
             std::fs::write(root.join(file), b"x").unwrap();
         }
-        std::fs::create_dir_all(root.join("bundle.zip")).unwrap();
+        std::fs::create_dir_all(root.join("bundle.pdf")).unwrap();
         let files = Files::default();
         let session = json!({"session_id":"one"});
         let picks = files
@@ -733,19 +733,19 @@ mod tests {
                 .unwrap(),
             root.join("justificante.PDF")
         );
-        let package = files
+        let report = files
             .issue_all(
                 &session,
-                Purpose::ModeloPackage,
-                vec![root.join("review.zip")],
+                Purpose::ModeloReport,
+                vec![root.join("report.pdf")],
             )
             .unwrap();
-        assert_eq!(package.files.len(), 1);
+        assert_eq!(report.files.len(), 1);
         let folder = files
             .issue_all(
                 &session,
-                Purpose::ModeloPackage,
-                vec![root.join("bundle.zip")],
+                Purpose::ModeloReport,
+                vec![root.join("bundle.pdf")],
             )
             .unwrap();
         assert_eq!(

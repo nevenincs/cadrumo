@@ -767,16 +767,16 @@ def compose_modelo_iva_wallet_override_operation(inputs: OperationCompositionInp
     return built((definition,), (build_modelo_iva_wallet_override_registration(definition),))
 
 
-def compose_modelo_review_package_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
-    """Compose modelo review package operation."""
-    from ..application.modelo.review_package_operation import (
-        build_modelo_review_package_build_definition,
-        build_modelo_review_package_build_registration,
+def compose_modelo_export_archive_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose modelo export archive operation."""
+    from ..application.modelo.export_archive_operation import (
+        build_modelo_export_archive_build_definition,
+        build_modelo_export_archive_build_registration,
     )
     from ..application.modelo.revision_operation_access import compose_modelo_revision_access
 
     bundle = inputs.verification_bundle()
-    definition = build_modelo_review_package_build_definition(
+    definition = build_modelo_export_archive_build_definition(
         profile_resolver=inputs.modelo_profile(),
         export_ports_factory=inputs.modelo_exports(),
         repositories=bundle,
@@ -785,7 +785,7 @@ def compose_modelo_review_package_operation(inputs: OperationCompositionInputs) 
     return built(
         (definition,),
         (
-            build_modelo_review_package_build_registration(
+            build_modelo_export_archive_build_registration(
                 definition, access_resolver=compose_modelo_revision_access(bundle)
             ),
         ),

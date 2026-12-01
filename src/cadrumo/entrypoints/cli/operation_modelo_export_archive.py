@@ -1,4 +1,4 @@
-"""Exact-profile runtime submission of a local Modelo review-package build."""
+"""Exact-profile runtime submission of a Modelo export-archive build."""
 
 from __future__ import annotations
 
@@ -8,39 +8,39 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ...application.modelo.review_package_operation import (
-    MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID,
-    ModeloReviewPackageBuildPublicResultV1,
-    ModeloReviewPackageBuildRequest,
+from ...application.modelo.export_archive_operation import (
+    MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID,
+    ModeloExportArchiveBuildPublicResultV1,
+    ModeloExportArchiveBuildRequest,
 )
 from ...core.operations import OperationEffect
 
 
-def run_modelo_review_package_build(
+def run_modelo_export_archive_build(
     client: FrontendClient,
-    request: ModeloReviewPackageBuildRequest,
+    request: ModeloExportArchiveBuildRequest,
     *,
     work_unit_id: str,
     timeout: float = 120,
-) -> RegisteredOperationCompletion[ModeloReviewPackageBuildPublicResultV1]:
-    """Return the canonical worker's complete package and export-event receipt."""
+) -> RegisteredOperationCompletion[ModeloExportArchiveBuildPublicResultV1]:
+    """Return the canonical worker's archive and export-event receipt."""
     if request.profile_id != client.profile_id:
         raise RefusalError(RefusalCode.INVALID_FRAME)
     completed = run_registered_operation(
         client,
         request,
-        definition_id=MODELO_REVIEW_PACKAGE_BUILD_OPERATION_DEFINITION_ID,
+        definition_id=MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID,
         subject_ref=work_unit_id,
-        result_type=ModeloReviewPackageBuildPublicResultV1,
+        result_type=ModeloExportArchiveBuildPublicResultV1,
         request_version=1,
         result_version=1,
         timeout=timeout,
     )
     result = completed.projection
     if (
-        not isinstance(result, ModeloReviewPackageBuildPublicResultV1)
-        or result.manifest.work_unit_id != work_unit_id
-        or result.manifest.calculation_revision_id != request.calculation_revision_id
+        not isinstance(result, ModeloExportArchiveBuildPublicResultV1)
+        or result.work_unit_id != work_unit_id
+        or result.calculation_revision_id != request.calculation_revision_id
         or result.output_path != request.output_path
         or completed.effect is not OperationEffect.UPDATED
     ):
@@ -48,4 +48,4 @@ def run_modelo_review_package_build(
     return completed
 
 
-__all__ = ["run_modelo_review_package_build"]
+__all__ = ["run_modelo_export_archive_build"]

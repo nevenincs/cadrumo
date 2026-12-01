@@ -164,7 +164,7 @@ def _workspace_families() -> Mapping[str, tuple[str, ...]]:
         return tuple(sorted(str(getattr(member, "value", member)) for member in members))
 
     surfaces = values(surface for surface in SourceSurface if surface is not SourceSurface.NONE)
-    copies = [*values(a for a in ModeloExportArtefact if a is not ModeloExportArtefact.FICHERO_BOE), "package"]
+    copies = [*values(a for a in ModeloExportArtefact if a is not ModeloExportArtefact.FICHERO_BOE), "export_archive"]
 
     def enumerated_families() -> dict[str, tuple[str, ...]]:
         return {

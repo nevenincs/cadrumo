@@ -86,9 +86,9 @@ from .work_form_export_offer import (
     ModeloFormElectionFigure,
     ModeloFormElectionReason,
     ModeloFormElectionState,
+    ModeloFormExportArchiveOffer,
     ModeloFormExportOffer,
     ModeloFormReceipt,
-    ModeloFormReviewPackageOffer,
 )
 from .work_form_field_vocabulary import (
     ModeloFormAddressV1,
@@ -551,7 +551,7 @@ class PublicModeloFormExportOffer(BaseModel):
 
     artefacts: tuple[ModeloFormArtefactOption, ...] = Field(min_length=1)
     record: ModeloFormAvailability
-    review_package: ModeloFormReviewPackageOffer
+    export_archive: ModeloFormExportArchiveOffer
     asks_elections: bool
     elections: tuple[PublicModeloFormElectionQuestion, ...]
     file_format: ExportLayoutFormat | None

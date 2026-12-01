@@ -11371,12 +11371,11 @@ workspace:
         calculation_review_xlsx:
           action: Desar el llibre
           detail: Cada casella amb la seva fórmula, en un full de càlcul.
-        package:
-          action: Preparar el paquet
-          detail: 'Un ZIP sense xifrar: un resum per llegir, el fitxer oficial i les
-            dades amb què Cadrumo el comprova. Porta el teu NIF i les teves xifres;
-            comparteix-lo només per un canal de confiança.'
-          title: Paquet per al teu gestor
+        export_archive:
+          action: Crear l'arxiu
+          detail: Un ZIP amb un resum per llegir i el fitxer oficial de la declaració.
+            Porta el teu NIF i les teves xifres.
+          title: Arxiu d'exportació
       export_again: Tornar a exportar
       export_again_warning: Tornar a exportar genera un altre fitxer; fes-ho només
         per a una correcció.

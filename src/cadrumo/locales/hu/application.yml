@@ -3083,6 +3083,10 @@ application:
         többször szerepel, vagy nem egyezik a bevallás modelljével, időszakával és
         adózójával. Te döntöd el, melyik nyilvántartás téves: ellenőrizd a rögzített
         beadást és a hozzá tartozó bizonylatot.'
+      export_archive_generic: Az exportarchívum összeállítása közben hiba történt.
+      export_archive_revision_state: 'A(z) %{calculation_revision_id} számítási revízió
+        állapota %{state}, ezért nem kerülhet exportarchívumba; elfogadott állapotok:
+        %{eligible_states}.'
       export_cross_bucket_refused: A megcímzett revízió nem az aktív profil bucketjéhez
         tartozik. Exportálás előtt váltson profilt.
       export_draft_approval_failed: Nem sikerült jóváhagyni a(z) %{calculation_revision_id}
@@ -3575,6 +3579,7 @@ application:
       profile_readiness_setup_incomplete_missing: 'A profil beállítása nincs befejezve;
         fejezd be a beállítási folyamatot, mielőtt bevallásokkal dolgoznál. Hiányzó
         mezők: %{profile_requirements}.'
+      profile_signing_key_generic: A profilod aláírókulcsával hiba történt.
       readiness_registry_revision_mismatch: A Modelo %{modelo} nyomtatvány, %{filing_year}
         adóév, %{period} időszak nyomtatványdefiníciói a(z) %{resolved_revision} változatot
         alkalmazzák, nem a kért %{revision} változatot, ezért ez a feladat még nincs
@@ -3621,12 +3626,6 @@ application:
         Válassz közülük.'
       registry_revision_unreadable: A nyilvántartás nem tudja beolvasni a(z) %{modelo}
         Modelo %{revision_id} változatát. Ellenőrizd a modell számát és a változatot.
-      review_package_generic: Az áttekintő csomag összeállítása közben hiba történt.
-      review_package_integrity: 'A(z) %{package_path} áttekintő csomag nem felelt
-        meg az ellenőrzőösszeg-ellenőrzésnek: %{detail}.'
-      review_package_revision_state: 'A(z) %{calculation_revision_id} számítási revízió
-        állapota %{state}, ezért nem csomagolható áttekintésre; elfogadott állapotok:
-        %{eligible_states}.'
       revision_pick_explicit_id_required: Az explicit revízió kiválasztásához calculation_revision_id
         szükséges.
       revision_pick_id_requires_explicit_selector: A calculation_revision_id csak
@@ -3710,6 +3709,28 @@ application:
         ablak nyitva van.'
       workflow_input_mismatch: A munkafolyamat bemeneti kérelme nem egyezik a számítási
         revízióval.
+    export_archive_summary:
+      casilla_line: 'Rovat {number} · {label}: {value}'
+      casillas_heading: A bevallás rovatai
+      casillas_none: Ez a számítás nem rögzített értéket.
+      evidence_heading: A tételek, amelyeken alapul, dátum szerint
+      evidence_none: Ez a bevallás nem a nyilvántartásod tételein alapul.
+      file_name: 00 Összefoglaló.txt
+      files_filing: '«{file}»: a bevallás fájlja az AEAT hivatalos formátumában. A
+        Cadrumo nem nyújtja be; a benyújtásról te döntesz.'
+      files_heading: Tartalom
+      filing_file_name: '{modelo} - {period} - fájl az AEAT számára'
+      invoices_heading: A számlák, amelyeken alapul, dátum szerint
+      invoices_missing: 'A katalógusodban már nem szereplő számlák: {count}'
+      manual_heading: Kézzel megadott értékek
+      manual_line: 'Rovat {number}: {value}'
+      manual_line_note: 'Rovat {number}: {value} · {note}'
+      notes: 'Megjegyzés: {notes}'
+      period: 'Időszak: {period}'
+      prepared: 'Elkészült: {date}, {time}'
+      state: 'Állapot: {state}'
+      taxpayer: 'Adózó: {name} ({tax_id})'
+      title: Exportarchívum · {modelo}
     export_disclosure:
       lead: Ez a számítás korlátokat jelez, és az export változatlanul tartalmazza
         őket. Olvasd el őket, mielőtt támaszkodsz rá.
@@ -4377,34 +4398,6 @@ application:
         row_attestation: A nyilatkozatod egy sor áthozott összegéről
         value_attestation: Az összeg, amelyet egy olyan korábbi bevallásra adtál meg,
           amelyet az alkalmazás nem tárol
-    review_package_summary:
-      casilla_line: 'Rovat {number} · {label}: {value}'
-      casillas_heading: A bevallás rovatai
-      casillas_none: Ez a számítás nem rögzített értéket.
-      direction_incoming: Bevétel
-      direction_internal_transfer: Átvezetés a saját számláid között
-      direction_outgoing: Kiadás
-      evidence_heading: A tételek, amelyeken alapul, dátum szerint
-      evidence_none: Ez a bevallás nem a nyilvántartásod tételein alapul.
-      file_name: 00 Összefoglaló.txt
-      files_draft: '«{file}»: a bevallás fájlja az AEAT hivatalos formátumában. A
-        Cadrumo nem nyújtja be; a benyújtásról te döntesz.'
-      files_heading: A csomag fájljai
-      files_machine: A .json fájlokkal a Cadrumo ellenőrzi, hogy a csomag változatlanul
-        érkezett meg; nem kell megnyitnod őket.
-      invoice: 'Számla: {number}'
-      invoice_missing: a hozzá kapcsolt számla már nincs a katalógusodban
-      invoices_heading: A számlák, amelyeken alapul, dátum szerint
-      invoices_missing: 'A katalógusodban már nem szereplő számlák: {count}'
-      manual_heading: Kézzel megadott értékek
-      manual_line: 'Rovat {number}: {value}'
-      manual_line_note: 'Rovat {number}: {value} · {note}'
-      notes: 'Megjegyzés: {notes}'
-      period: 'Időszak: {period}'
-      prepared: 'Elkészült: {date}, {time}'
-      state: 'Állapot: {state}'
-      taxpayer: 'Adózó: {name} ({tax_id})'
-      title: Ellenőrző csomag · {modelo}
     taxation_comparison_words:
       below_materiality: A két eredmény {difference} összeggel tér el, ami kevesebb,
         mint {threshold}, ezért bármelyik adózási mód megfelelő.

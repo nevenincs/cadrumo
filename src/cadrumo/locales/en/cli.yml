@@ -1323,6 +1323,19 @@ cli:
           current calculation, which must be checked and complete or recorded as filed.
           Use --select to name another one.
         work_unit_id_help: Declaration id (SHA-256 or unambiguous prefix).
+      export_archive:
+        actor_help: Your name or label, recorded in the export event.
+        build_help: 'Build the export archive: a ZIP holding a summary to read and
+          the official return file. Local-only; never contacts AEAT.'
+        errors:
+          output_required: Supply --output PATH for the export archive ZIP.
+        group_help: Build a declaration's export archive.
+        notes_help: Free-text note written into the archive's summary.
+        output_help: Path to write the export archive ZIP to.
+        revision_help: Id of the saved calculation to include; defaults to the declaration's
+          most recent saved calculation that is checked and complete, or recorded
+          as filed.
+        work_unit_id_help: Declaration id (SHA-256 or unambiguous prefix).
       filing_record:
         app_help: Inspect internal filing records
         bucket_id_help: Filter by profile
@@ -1615,26 +1628,6 @@ cli:
         unbucketed_binding_source: Some declared box sources do not belong to a modelo.requires
           data-inventory bucket. They are reported without a suggested repair because
           where their values come from needs review.
-      review_package:
-        actor_help: Your name or label, recorded in the package descriptor and the
-          underlying export event.
-        build_help: Assemble a shareable, checksum-verifiable review package (fichero-BOE
-          draft, where the saved calculation comes from, and bundled supporting documents
-          from your records) for accountant handoff. Local-only; never contacts AEAT.
-        errors:
-          output_required: Supply --output PATH for the review package ZIP.
-          package_not_found: Review package not found at {package_path}.
-        group_help: Build a shareable review package and verify its integrity.
-        notes_help: Free-text note embedded in the package descriptor (e.g. why it
-          was shared).
-        output_help: Path to write the review package ZIP to.
-        package_path_help: Path to the review package ZIP to verify.
-        revision_help: Id of the saved calculation to package; defaults to the declaration's
-          most recent saved calculation that is checked and complete, or recorded
-          as filed.
-        verify_help: Verify a review package's checksum manifest (integrity only;
-          does not assert who built it). Local-only; never contacts AEAT.
-        work_unit_id_help: Declaration id (SHA-256 or unambiguous prefix).
       spreadsheet:
         app_help: Export spreadsheets. Google copies are outbound review documents;
           remote pull, calculate and verify are unavailable. Local XLSX export remains

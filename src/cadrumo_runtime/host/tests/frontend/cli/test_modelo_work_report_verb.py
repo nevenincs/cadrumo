@@ -26,7 +26,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.modelos.repository import upsert_work_unit
-from cadrumo.entrypoints.cli.tests.modelo_review_package_support import seed_exportable_modelo_revision
+from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_envelope_notices, unwrap_schema_envelope
 
 from .cli_runner import invoke_cached_cli

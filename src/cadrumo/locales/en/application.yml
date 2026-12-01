@@ -2986,6 +2986,10 @@ application:
         It is missing, appears more than once, or does not match the declaration''s
         modelo, period and taxpayer. Which record is wrong is your decision: check
         the recorded filing and its justificante.'
+      export_archive_generic: An error occurred while building the export archive.
+      export_archive_revision_state: 'Calculation revision %{calculation_revision_id}
+        is in state %{state} and cannot go into an export archive; eligible states:
+        %{eligible_states}.'
       export_cross_bucket_refused: The addressed revision belongs to a bucket other
         than the active profile bucket. Switch profile before exporting.
       export_draft_approval_failed: Could not approve the draft for calculation revision
@@ -3453,6 +3457,7 @@ application:
         complete; declare the profile setup complete before working on modelos.
       profile_readiness_setup_incomplete_missing: 'Profile setup is incomplete; finish
         the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.'
+      profile_signing_key_generic: An error occurred with your profile's signing key.
       readiness_registry_revision_mismatch: The modelo definitions for modelo %{modelo},
         filing year %{filing_year}, period %{period} apply revision %{resolved_revision},
         not the requested revision %{revision}, so this target is not ready.
@@ -3494,11 +3499,6 @@ application:
         them.'
       registry_revision_unreadable: The registry cannot read revision %{revision_id}
         of Modelo %{modelo}. Check the model number and the revision.
-      review_package_generic: An error occurred while building the review package.
-      review_package_integrity: 'Review package %{package_path} failed the checksum
-        check: %{detail}.'
-      review_package_revision_state: 'Calculation revision %{calculation_revision_id}
-        is in state %{state} and cannot be packaged for review; eligible states: %{eligible_states}.'
       revision_pick_explicit_id_required: Explicit revision picks require calculation_revision_id.
       revision_pick_id_requires_explicit_selector: calculation_revision_id is only
         valid with the explicit revision selector.
@@ -3576,6 +3576,28 @@ application:
         as filed, for when the obligation window is open.'
       workflow_input_mismatch: Workflow input request does not match the calculation
         revision.
+    export_archive_summary:
+      casilla_line: 'Box {number} · {label}: {value}'
+      casillas_heading: Boxes of the return
+      casillas_none: This calculation recorded no values.
+      evidence_heading: Movements it is based on, by date
+      evidence_none: This return is not based on movements from your records.
+      file_name: 00 Summary.txt
+      files_filing: '«{file}»: the return file in AEAT''s official design. Cadrumo
+        does not file it; filing it is your decision.'
+      files_heading: Contents
+      filing_file_name: '{modelo} - {period} - file for the AEAT'
+      invoices_heading: Invoices it is based on, by date
+      invoices_missing: 'Invoices no longer in your catalogue: {count}'
+      manual_heading: Values entered by hand
+      manual_line: 'Box {number}: {value}'
+      manual_line_note: 'Box {number}: {value} · {note}'
+      notes: 'Notes: {notes}'
+      period: 'Period: {period}'
+      prepared: Prepared on {date} at {time}
+      state: 'Status: {state}'
+      taxpayer: 'Taxpayer: {name} ({tax_id})'
+      title: Export archive · {modelo}
     export_disclosure:
       lead: This calculation states limits, and the export carries them as they are.
         Read them before you rely on it.
@@ -4213,34 +4235,6 @@ application:
         row_attestation: Your statement of the carry on one row
         value_attestation: The figure you stated for an earlier return this app does
           not hold
-    review_package_summary:
-      casilla_line: 'Box {number} · {label}: {value}'
-      casillas_heading: Boxes of the return
-      casillas_none: This calculation recorded no values.
-      direction_incoming: Money in
-      direction_internal_transfer: Transfer between your accounts
-      direction_outgoing: Money out
-      evidence_heading: Movements it is based on, by date
-      evidence_none: This return is not based on movements from your records.
-      file_name: 00 Summary.txt
-      files_draft: '«{file}»: the return file in AEAT''s official design. Cadrumo
-        does not file it; filing it is your decision.'
-      files_heading: Files in the package
-      files_machine: The .json files let Cadrumo check that the package arrived unchanged;
-        you do not need to open them.
-      invoice: Invoice {number}
-      invoice_missing: linked invoice no longer in your catalogue
-      invoices_heading: Invoices it is based on, by date
-      invoices_missing: 'Invoices no longer in your catalogue: {count}'
-      manual_heading: Values entered by hand
-      manual_line: 'Box {number}: {value}'
-      manual_line_note: 'Box {number}: {value} · {note}'
-      notes: 'Notes: {notes}'
-      period: 'Period: {period}'
-      prepared: Prepared on {date} at {time}
-      state: 'Status: {state}'
-      taxpayer: 'Taxpayer: {name} ({tax_id})'
-      title: Review package · {modelo}
     taxation_comparison_words:
       below_materiality: The two results differ by {difference}, less than {threshold},
         so either filing mode is acceptable.

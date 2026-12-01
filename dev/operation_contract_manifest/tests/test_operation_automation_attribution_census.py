@@ -204,12 +204,12 @@ _RECORDS_THE_SESSION_LABEL: Mapping[str, _Proof] = {
         definition_id: _Proof(_ACTOR, _MODELO_WORK, _MODELO_WRITE_TEST)
         for definition_id in (
             "modelo.export",
+            "modelo.export_archive.build",
             "modelo.filing_record.import",
             "modelo.m145.export",
             "modelo.m145.mark_delivered_to_payer",
             "modelo.m145.mark_locally_completed",
             "modelo.quickfile",
-            "modelo.review_package.build",
             "modelo.work.amend",
             "modelo.work.discard",
             "modelo.work.file",

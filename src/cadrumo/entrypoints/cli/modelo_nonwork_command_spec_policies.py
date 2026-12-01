@@ -34,15 +34,6 @@ CALCULATION_WRITE = ExecutionPolicySpec(
     handoff=False,
 )
 
-CRYPTO_READ = ExecutionPolicySpec(
-    frozenset(("crypto",)),
-    frozenset(("none",)),
-    "local-io",
-    CommandWriteRoute.NONE,
-    destructive=False,
-    handoff=False,
-)
-
 INTERACTIVE_MODEL_WRITE = ExecutionPolicySpec(
     frozenset(("calculation", "encrypted-facts")),
     frozenset(("local-state",)),
@@ -96,7 +87,6 @@ __all__ = [
     "BROWSER_MODEL_WRITE",
     "CALCULATION_READ",
     "CALCULATION_WRITE",
-    "CRYPTO_READ",
     "INTERACTIVE_MODEL_WRITE",
     "METADATA",
     "MODEL_HANDOFF",

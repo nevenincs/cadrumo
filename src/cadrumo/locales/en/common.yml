@@ -11154,12 +11154,11 @@ workspace:
         calculation_review_xlsx:
           action: Save workbook
           detail: Every box with its formula, as a spreadsheet file.
-        package:
-          action: Prepare package
-          detail: 'An unencrypted ZIP: a summary to read, the official file and the
-            data Cadrumo checks it with. It carries your tax ID and figures; share
-            it only over a channel you trust.'
-          title: Package for your accountant
+        export_archive:
+          action: Create archive
+          detail: A ZIP with a summary to read and the official return file. It carries
+            your tax ID and figures.
+          title: Export archive
       export_again: Export again
       export_again_warning: Exporting again makes a new file; only do it for a correction.
       export_file: Export file…

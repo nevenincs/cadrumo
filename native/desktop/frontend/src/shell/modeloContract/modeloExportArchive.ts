@@ -11,7 +11,6 @@
 
 import type {
   CalculationRevisionId,
-  ModeloRegistrySnapshotCoordinates,
   PaymentElection,
   PriorDomiciliationElection,
   PublicPeriod,
@@ -20,16 +19,21 @@ import type {
 } from "./modelo";
 
 /**
- * Complete build receipt and export event, without package bytes.
+ * Complete build receipt and export event, without archive bytes.
  */
-export type ModeloReviewPackageBuildPublicResultV1 = {
+export type ModeloExportArchiveBuildPublicResultV1 = {
   result_version: 1;
   output_path: string;
-  manifest: ModeloReviewPackageManifestPublic;
-  corpus_root_name: string;
-  member_count: number;
+  work_unit_id: WorkUnitId;
+  calculation_revision_id: CalculationRevisionId;
+  modelo: string;
+  filing_year: number;
+  period: PublicPeriod;
+  revision_state: string;
+  built_at: string;
+  built_by: string;
+  file_names: string[];
   export_bucket_event_id: string;
-  handoff_required: true;
 };
 
 /**
@@ -38,7 +42,7 @@ export type ModeloReviewPackageBuildPublicResultV1 = {
  * `actor` is recorded as sent for a person's session. An automation's session
  * is recorded under its own session label, whatever the request carries.
  */
-export type ModeloReviewPackageBuildRequest = {
+export type ModeloExportArchiveBuildRequest = {
   profile_id: string;
   calculation_revision_id: CalculationRevisionId;
   output_path: string;
@@ -49,22 +53,4 @@ export type ModeloReviewPackageBuildRequest = {
   charge_account_id?: string | null;
   refund_account_id?: string | null;
   notes?: string;
-};
-
-/**
- * Complete package-info descriptor with a public period coordinate.
- */
-export type ModeloReviewPackageManifestPublic = {
-  package_info_version: number;
-  work_unit_id: WorkUnitId;
-  calculation_revision_id: CalculationRevisionId;
-  registry_snapshot_ref: ModeloRegistrySnapshotCoordinates;
-  modelo: string;
-  filing_year: number;
-  period: PublicPeriod;
-  revision_state: string;
-  has_ledger_evidence: boolean;
-  built_at: string;
-  built_by: string;
-  notes: string;
 };

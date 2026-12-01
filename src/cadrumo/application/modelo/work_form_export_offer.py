@@ -409,8 +409,8 @@ def _require_unanswerable_shape(question: ModeloFormElectionQuestion) -> None:
         raise ValueError("an election's reason matches its state")
 
 
-class ModeloFormReviewPackageOffer(BaseModel):
-    """The package for the filer's accountant, in the filer's words, and whether it can be built now."""
+class ModeloFormExportArchiveOffer(BaseModel):
+    """The export archive, in the filer's words, and whether it can be built now."""
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -431,8 +431,8 @@ class ModeloFormExportOffer(BaseModel):
     artefacts: tuple[ModeloFormArtefactOption, ...] = Field(min_length=1)
     #: Whether the filing can be recorded now, and if not why.
     record: ModeloFormAvailability
-    #: The package for the filer's accountant, which carries the file for the AEAT.
-    review_package: ModeloFormReviewPackageOffer
+    #: The export archive, which carries the file for the AEAT.
+    export_archive: ModeloFormExportArchiveOffer
     asks_elections: bool
     elections: tuple[ModeloFormElectionQuestion, ...]
     file_format: ExportLayoutFormat | None
@@ -897,7 +897,7 @@ _NOT_CALCULATED_LOCALE_KEY: Final = "workspace.modelo.next.calculate"
 _NOT_VERIFIED_LOCALE_KEY: Final = "workspace.modelo.export.verify_first"
 _RECORDED_LOCALE_KEY: Final = "workspace.modelo.filed.read_only"
 _FILE_OUT_OF_DATE_LOCALE_KEY: Final = "workspace.modelo.record.refused_file_out_of_date"
-_REVIEW_PACKAGE_LOCALE_KEY: Final = "workspace.modelo.filing.copy.package.title"
+_EXPORT_ARCHIVE_LOCALE_KEY: Final = "workspace.modelo.filing.copy.export_archive.title"
 
 
 def _unavailable(reason: ModeloFormUnavailable, words: str) -> ModeloFormAvailability:
@@ -936,12 +936,12 @@ def artefact_availability(
     return _AVAILABLE
 
 
-def review_package_availability(
+def export_archive_availability(
     form: ModeloFormFacts, language: OutputLanguage, *, verified: bool
 ) -> ModeloFormAvailability:
-    """Whether the package for the filer's accountant can be built now.
+    """Whether the export archive can be built now.
 
-    The package carries the file for the AEAT, built by the same export, so it
+    The archive carries the file for the AEAT, built by the same export, so it
     is available exactly when that file is.
     """
     return artefact_availability(ModeloExportArtefact.FICHERO_BOE, form, language, verified=verified)
@@ -1002,9 +1002,9 @@ def form_export_offer(
             for artefact in EXPORT_ARTEFACT_LOCALE_KEYS
         ),
         record=record_availability(form, language, verified=verified, filed=filed),
-        review_package=ModeloFormReviewPackageOffer(
-            words=tr(_REVIEW_PACKAGE_LOCALE_KEY, locale=locale),
-            availability=review_package_availability(form, language, verified=verified),
+        export_archive=ModeloFormExportArchiveOffer(
+            words=tr(_EXPORT_ARCHIVE_LOCALE_KEY, locale=locale),
+            availability=export_archive_availability(form, language, verified=verified),
         ),
         asks_elections=asks,
         elections=_election_questions(modelo, snapshot, form, language, own_accounts=own_accounts, amended=amended),
@@ -1065,16 +1065,16 @@ __all__ = [
     "ModeloFormElectionQuestion",
     "ModeloFormElectionReason",
     "ModeloFormElectionState",
+    "ModeloFormExportArchiveOffer",
     "ModeloFormExportOffer",
     "ModeloFormInstalment",
     "ModeloFormReceipt",
-    "ModeloFormReviewPackageOffer",
     "ModeloFormUnavailable",
     "artefact_availability",
     "asks_export_elections",
+    "export_archive_availability",
     "form_export_offer",
     "form_receipt",
     "record_availability",
-    "review_package_availability",
     "revision_file_format",
 ]

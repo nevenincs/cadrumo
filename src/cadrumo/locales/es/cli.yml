@@ -1418,6 +1418,20 @@ cli:
           el cálculo actual de la declaración, que debe estar comprobado y completo
           o registrado como presentado. Usa --select para indicar otro.
         work_unit_id_help: Identificador de la declaración (SHA-256 o prefijo inequívoco).
+      export_archive:
+        actor_help: Tu nombre o etiqueta, registrado en el evento de exportación.
+        build_help: 'Crea el archivo de exportación: un ZIP con un resumen para leer
+          y el fichero oficial de la declaración. Solo local; nunca contacta con la
+          AEAT.'
+        errors:
+          output_required: Indica --output RUTA para el ZIP del archivo de exportación.
+        group_help: Crea el archivo de exportación de una declaración.
+        notes_help: Nota de texto libre que se incluye en el resumen del archivo.
+        output_help: Ruta donde escribir el ZIP del archivo de exportación.
+        revision_help: Id del cálculo guardado que se incluye; por defecto, el cálculo
+          más reciente de la declaración que esté comprobado y completo o registrado
+          como presentado.
+        work_unit_id_help: Id de la declaración (SHA-256 o prefijo inequívoco).
       filing_record:
         app_help: Inspeccionar los registros internos de presentación guardados
         bucket_id_help: Filtrar por perfil
@@ -1735,28 +1749,6 @@ cli:
         unbucketed_binding_source: Algunos orígenes de casillas declarados no pertenecen
           a ninguna categoría del inventario de datos de modelo.requires. Se muestran
           sin sugerir una reparación porque hay que revisar de dónde sale su valor.
-      review_package:
-        actor_help: Tu nombre o etiqueta, registrado en el descriptor del paquete
-          y en el evento de exportación subyacente.
-        build_help: Ensambla un paquete de revisión compartible y verificable mediante
-          sumas de comprobación (borrador fichero-BOE, origen del cálculo guardado
-          y justificantes de tus registros incluidos) para entregar al asesor. Solo
-          local; nunca contacta con la AEAT.
-        errors:
-          output_required: Indica --output RUTA para el ZIP del paquete de revisión.
-          package_not_found: No se encontró el paquete de revisión en {package_path}.
-        group_help: Construye un paquete de revisión compartible y verifica su integridad.
-        notes_help: Nota de texto libre incluida en el descriptor del paquete (p.
-          ej. el motivo del envío).
-        output_help: Ruta donde escribir el ZIP del paquete de revisión.
-        package_path_help: Ruta del ZIP del paquete de revisión a verificar.
-        revision_help: Id del cálculo guardado a empaquetar; por defecto, el cálculo
-          más reciente de la declaración que esté comprobado y completo o registrado
-          como presentado.
-        verify_help: Verifica el manifiesto de sumas de comprobación de un paquete
-          de revisión (solo integridad; no certifica quién lo construyó). Solo local;
-          nunca contacta con la AEAT.
-        work_unit_id_help: Id de la declaración (SHA-256 o prefijo inequívoco).
       spreadsheet:
         app_help: Exporta hojas de cálculo. Las copias de Google son documentos de
           revisión de salida; no puedes importar cambios, calcular ni verificar desde

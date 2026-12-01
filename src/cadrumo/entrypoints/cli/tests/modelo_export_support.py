@@ -1,8 +1,8 @@
-"""Shared real persistence support for modelo review-package CLI tests.
+"""Shared real persistence support for modelo export CLI tests.
 
 Scenario modules retain their own casilla maps and operator assertions. This
 module owns the repeated setup of a real work unit and verified-complete
-calculation revision suitable for export and review-package operations.
+calculation revision suitable for the export and export-archive operations.
 """
 
 from __future__ import annotations

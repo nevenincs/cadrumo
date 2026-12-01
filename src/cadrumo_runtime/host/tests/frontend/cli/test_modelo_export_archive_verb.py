@@ -1,4 +1,4 @@
-"""CLI surface tests for ``aeat app modelo review-package build/verify``."""
+"""CLI surface tests for ``aeat app modelo export-archive build``."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -29,9 +30,7 @@ from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from cadrumo.domain.user_profile.values import UserProfileFact
-from cadrumo.entrypoints.cli.tests.modelo_review_package_support import (
-    seed_exportable_modelo_revision,
-)
+from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 
 from .cli_runner import invoke_cached_cli
@@ -42,6 +41,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 __all__ = ["seed_profile", "seeded_runtime_backend"]
 
+_YEAR = filing_year_envelope().horizon
+
 
 def _invoke(args: Sequence[str]) -> Result:
     return invoke_cached_cli(args)
@@ -51,7 +52,7 @@ def _set_export_profile_name() -> None:
     set_active_test_profile_facts(
         (
             UserProfileFact(path="identity.name", value="Ana"),
-            UserProfileFact(path="identity.surnames", value="Review Package Test"),
+            UserProfileFact(path="identity.surnames", value="Export Archive Test"),
             UserProfileFact(path="activities.description", value="Consulting"),
             # Modelo 111 declares whether the withholder is a colegio
             # concertado in its own header field, and the producer refuses an
@@ -61,16 +62,16 @@ def _set_export_profile_name() -> None:
     )
 
 
-_M111_CASILLA_03: CasillaId = validated_casilla_id("03", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_06: CasillaId = validated_casilla_id("06", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_09: CasillaId = validated_casilla_id("09", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_12: CasillaId = validated_casilla_id("12", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_15: CasillaId = validated_casilla_id("15", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_18: CasillaId = validated_casilla_id("18", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_21: CasillaId = validated_casilla_id("21", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_24: CasillaId = validated_casilla_id("24", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_27: CasillaId = validated_casilla_id("27", surface="modelo 111 review-package test casilla")
-_M111_CASILLA_29: CasillaId = validated_casilla_id("29", surface="modelo 111 review-package test casilla")
+_M111_CASILLA_03: CasillaId = validated_casilla_id("03", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_06: CasillaId = validated_casilla_id("06", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_09: CasillaId = validated_casilla_id("09", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_12: CasillaId = validated_casilla_id("12", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_15: CasillaId = validated_casilla_id("15", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_18: CasillaId = validated_casilla_id("18", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_21: CasillaId = validated_casilla_id("21", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_24: CasillaId = validated_casilla_id("24", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_27: CasillaId = validated_casilla_id("27", surface="modelo 111 export-archive test casilla")
+_M111_CASILLA_29: CasillaId = validated_casilla_id("29", surface="modelo 111 export-archive test casilla")
 
 _MODELO_111_INPUTS: dict[CasillaId, str] = {
     _M111_CASILLA_03: "180.25",
@@ -86,13 +87,13 @@ _MODELO_111_INPUTS: dict[CasillaId, str] = {
 }
 
 
-def test_review_package_build_then_verify_end_to_end(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
+def test_export_archive_build_end_to_end(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
     _set_export_profile_name()
     work_unit_id, calculation_revision_id = seed_exportable_modelo_revision(
         input_values_by_casilla_id=_MODELO_111_INPUTS,
         operation=operation,
     )
-    package_path = tmp_path / "review-package.zip"
+    archive_path = tmp_path / "archive.zip"
 
     build_result = _invoke(
         [
@@ -100,15 +101,15 @@ def test_review_package_build_then_verify_end_to_end(tmp_path: Path, *, operatio
             "json",
             "app",
             "modelo",
-            "review-package",
+            "export-archive",
             "build",
             work_unit_id,
             "--output",
-            str(package_path),
+            str(archive_path),
             "--by",
             "Ana",
             "--notes",
-            "for accountant review",
+            "first quarter",
         ],
     )
 
@@ -116,104 +117,38 @@ def test_review_package_build_then_verify_end_to_end(tmp_path: Path, *, operatio
     build_payload = unwrap_schema_envelope(build_result.output)
     assert build_payload["calculation_revision_id"] == calculation_revision_id
     assert build_payload["modelo"] == "111"
-    assert build_payload["filing_year"] == 2026
-    assert build_payload["member_count"] == 5
+    assert build_payload["filing_year"] == _YEAR
     assert "bucket_id" not in build_payload
-    assert build_payload["has_ledger_evidence"] is False
     assert build_payload["built_by"] == "Ana"
-    assert package_path.exists()
+    assert archive_path.exists()
 
-    with zipfile.ZipFile(package_path, "r") as archive:
+    with zipfile.ZipFile(archive_path, "r") as archive:
         names = archive.namelist()
-    machine_members = {
-        "corpus.manifest.json",
-        "draft.fichero-boe",
-        "revision.json",
-        "evidence.json",
-        "package-info.json",
-    }
-    assert machine_members <= set(names)
-    (summary,) = set(names) - machine_members
+    assert names == build_payload["file_names"]
+    summary, filing = names
     assert summary.endswith(".txt")
-    assert sorted(names, key=str.casefold)[0] == summary
-
-    verify_result = _invoke(
-        [
-            "--format",
-            "json",
-            "app",
-            "modelo",
-            "review-package",
-            "verify",
-            str(package_path),
-        ],
-    )
-
-    assert verify_result.exit_code == 0, verify_result.output
-    verify_payload = unwrap_schema_envelope(verify_result.output)
-    assert verify_payload["is_clean"] is True
-    assert verify_payload["missing"] == []
-    assert verify_payload["unexpected"] == []
-    assert verify_payload["mismatched"] == []
-    assert verify_payload["calculation_revision_id"] == calculation_revision_id
-    assert verify_payload["modelo"] == "111"
-    assert verify_payload["built_by"] == "Ana"
+    assert filing.startswith("Modelo 111 - ")
+    assert not any(name.endswith(".json") for name in names)
 
 
-def test_review_package_verify_detects_tampered_member(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
-    _set_export_profile_name()
-    work_unit_id, _ = seed_exportable_modelo_revision(
-        input_values_by_casilla_id=_MODELO_111_INPUTS, operation=operation
-    )
-    package_path = tmp_path / "review-package.zip"
-
-    build_result = _invoke(
-        ["app", "modelo", "review-package", "build", work_unit_id, "--output", str(package_path)],
-    )
-    assert build_result.exit_code == 0, build_result.output
-
-    rewritten = package_path.with_suffix(".rewritten")
-    with zipfile.ZipFile(package_path, "r") as src, zipfile.ZipFile(rewritten, "w") as dst:
-        for item in src.infolist():
-            data = b"TAMPERED" if item.filename == "draft.fichero-boe" else src.read(item.filename)
-            dst.writestr(item, data)
-    rewritten.replace(package_path)
-
-    verify_result = _invoke(
-        ["--format", "json", "app", "modelo", "review-package", "verify", str(package_path)],
-    )
-
-    assert verify_result.exit_code == 0, verify_result.output
-    verify_payload = unwrap_schema_envelope(verify_result.output)
-    assert verify_payload["is_clean"] is False
-    assert verify_payload["mismatched"] == ["draft.fichero-boe"]
-
-
-def test_review_package_verify_refuses_missing_package(tmp_path: Path) -> None:
-    result = _invoke(
-        ["app", "modelo", "review-package", "verify", str(tmp_path / "does-not-exist.zip")],
-    )
-    assert result.exit_code != 0, result.output
-
-
-def test_review_package_build_requires_output_flag(*, operation: PinnedAuthorityOperation) -> None:
+def test_export_archive_build_requires_output_flag(*, operation: PinnedAuthorityOperation) -> None:
     _set_export_profile_name()
     work_unit_id, _ = seed_exportable_modelo_revision(
         input_values_by_casilla_id=_MODELO_111_INPUTS, operation=operation
     )
 
-    result = _invoke(["app", "modelo", "review-package", "build", work_unit_id])
+    result = _invoke(["app", "modelo", "export-archive", "build", work_unit_id])
     assert result.exit_code != 0, result.output
 
 
-def test_review_package_keeps_raw_revision_and_selector_refusals_distinct(tmp_path: Path) -> None:
-    """The review builder preserves the shared resolver's address-versus-selector errors."""
+def test_export_archive_keeps_raw_revision_and_selector_refusals_distinct(tmp_path: Path) -> None:
+    """The archive builder preserves the shared resolver's address-versus-selector errors."""
     _set_export_profile_name()
     raw_revision = _invoke(
         [
             "app",
             "modelo",
-            "review-package",
+            "export-archive",
             "build",
             "--output",
             str(tmp_path / "raw.zip"),
@@ -225,7 +160,7 @@ def test_review_package_keeps_raw_revision_and_selector_refusals_distinct(tmp_pa
         [
             "app",
             "modelo",
-            "review-package",
+            "export-archive",
             "build",
             "--output",
             str(tmp_path / "selector.zip"),
@@ -240,7 +175,7 @@ def test_review_package_keeps_raw_revision_and_selector_refusals_distinct(tmp_pa
     assert "not-a-selector" in selector.output
 
 
-def test_review_package_invalid_period_names_the_selected_modelo_tokens(tmp_path: Path) -> None:
+def test_export_archive_invalid_period_names_the_selected_modelo_tokens(tmp_path: Path) -> None:
     """An annual modelo rejects a quarterly token with its declared annual token."""
     _set_export_profile_name()
 
@@ -248,12 +183,12 @@ def test_review_package_invalid_period_names_the_selected_modelo_tokens(tmp_path
         [
             "app",
             "modelo",
-            "review-package",
+            "export-archive",
             "build",
             "--modelo",
             "100",
             "--year",
-            "2024",
+            str(_YEAR),
             "--period",
             "1T",
             "--output",
@@ -266,8 +201,8 @@ def test_review_package_invalid_period_names_the_selected_modelo_tokens(tmp_path
     assert not (tmp_path / "invalid-period.zip").exists()
 
 
-def test_review_package_help_advertises_local_only() -> None:
-    result = _invoke(["app", "modelo", "review-package", "build", "--help"])
+def test_export_archive_help_advertises_local_only() -> None:
+    result = _invoke(["app", "modelo", "export-archive", "build", "--help"])
     assert result.exit_code == 0, result.output
     assert any(token in result.output.lower() for token in ("local-only", "local;", "local.", "nunca")), result.output
     assert "--refund-election" in result.output
@@ -275,17 +210,17 @@ def test_review_package_help_advertises_local_only() -> None:
     assert "--disposition" not in result.output
 
 
-def test_review_package_build_refuses_draft_revision(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
-    """A BORRADOR-state (never verified) revision cannot be packaged for review."""
+def test_export_archive_build_refuses_draft_revision(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
+    """A BORRADOR-state (never verified) revision is not archived."""
     state = workflow_state_repository().load()
     bucket_id = state.active_profile_bucket_id()
     assert bucket_id is not None
-    revision_id = active_registry_revision_id(modelo="111", filing_year=2026, period="1T", operation=operation)
-    filing_period = Period.from_year_and_code(2026, "1T")
+    revision_id = active_registry_revision_id(modelo="111", filing_year=_YEAR, period="1T", operation=operation)
+    filing_period = Period.from_year_and_code(_YEAR, "1T")
     work_unit_id = derive_work_unit_id(
         bucket_id=bucket_id,
         modelo="111",
-        filing_year=2026,
+        filing_year=_YEAR,
         period=filing_period,
         revision_id=revision_id,
     )
@@ -294,10 +229,10 @@ def test_review_package_build_refuses_draft_revision(tmp_path: Path, *, operatio
         work_unit_id=work_unit_id,
         bucket_id=bucket_id,
         modelo=ModeloCode("111"),
-        filing_year=2026,
+        filing_year=_YEAR,
         period=filing_period,
         revision_id=revision_id,
-        name="111-2026-1T",
+        name=f"111-{_YEAR}-1T",
         created_at=now,
         updated_at=now,
     )
@@ -316,7 +251,7 @@ def test_review_package_build_refuses_draft_revision(tmp_path: Path, *, operatio
         registry_snapshot_ref=RegistrySnapshotRef(
             modelo="111",
             revision_id=revision_id,
-            modelo_year=2026,
+            modelo_year=_YEAR,
             period="1T",
         ),
         state=CalculationRevisionState.BORRADOR,
@@ -328,20 +263,20 @@ def test_review_package_build_refuses_draft_revision(tmp_path: Path, *, operatio
     cr_repo = CalculationRevisionCatalogueRepository()
     cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
 
-    package_path = tmp_path / "should-not-exist.zip"
+    archive_path = tmp_path / "should-not-exist.zip"
     result = _invoke(
         [
             "app",
             "modelo",
-            "review-package",
+            "export-archive",
             "build",
             work_unit_id,
             "--output",
-            str(package_path),
+            str(archive_path),
         ],
     )
     assert result.exit_code != 0, result.output
-    assert not package_path.exists()
+    assert not archive_path.exists()
 
 
 __all__: list[str] = []

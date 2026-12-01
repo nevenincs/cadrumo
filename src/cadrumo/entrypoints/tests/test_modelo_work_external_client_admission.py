@@ -352,7 +352,7 @@ _WRITES_THAT_STORE_AN_EVENT: tuple[tuple[str, tuple[str, ...], ConformanceFamily
     ("modelo.m145.mark_locally_completed", ("actor",), None),
     # The scenario that creates its declaration before a later stage refuses, so the chain stores something.
     ("modelo.quickfile", ("actor",), MARITIME_QUICKFILE_MATERIAL_CONFORMANCE_FAMILY),
-    ("modelo.review_package.build", ("actor",), None),
+    ("modelo.export_archive.build", ("actor",), None),
     ("modelo.work.amend", ("actor",), None),
     ("modelo.work.discard", ("actor",), None),
     ("modelo.work.file", ("actor",), None),

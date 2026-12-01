@@ -1392,6 +1392,22 @@ cli:
           benyújtottként rögzítettnek kell lennie. Másikat a --select kapcsolóval
           adhatsz meg.'
         work_unit_id_help: Bevallásazonosító (SHA-256 vagy egyértelmű előtag).
+      export_archive:
+        actor_help: A neved vagy címkéd, amelyet az exportálási esemény rögzít.
+        build_help: 'Az exportarchívum összeállítása: egy ZIP, benne egy olvasható
+          összefoglaló és a bevallás hivatalos fájlja. Csak helyi; soha nem kapcsolódik
+          az AEAT-hoz.'
+        errors:
+          output_required: Add meg a --output ÚTVONAL kapcsolót az exportarchívum
+            ZIP fájljához.
+        group_help: Egy bevallás exportarchívumának összeállítása.
+        notes_help: Szabad szöveges megjegyzés, amely az archívum összefoglalójába
+          kerül.
+        output_help: Az elérési út, ahová az exportarchívum ZIP fájlját írni kell.
+        revision_help: A belefoglalandó mentett számítás azonosítója; alapértelmezés
+          szerint a bevallás legutóbbi ellenőrzött és teljes, vagy benyújtottként
+          rögzített számítása.
+        work_unit_id_help: Bevallásazonosító (SHA-256 vagy egyértelmű előtag).
       filing_record:
         app_help: Belső benyújtási rekordok vizsgálata.
         bucket_id_help: Szűrés profil szerint.
@@ -1697,30 +1713,6 @@ cli:
         unbucketed_binding_source: Néhány deklarált rovatforrás nem tartozik a modelo.requires
           adatleltár egyik kategóriájába sem. Javítási javaslat nélkül jelennek meg,
           mert felül kell vizsgálni, honnan származik az értékük.
-      review_package:
-        actor_help: A neved vagy címkéd, amelyet a csomag leírója és a mögöttes exportálási
-          esemény rögzít.
-        build_help: Megosztható, ellenőrző összeggel ellenőrizhető áttekintő csomag
-          (fichero-BOE tervezet, a mentett számítás forrása és a nyilvántartásodból
-          csatolt bizonylatok) összeállítása a könyvelőnek való átadáshoz. Csak helyi;
-          soha nem kapcsolódik az AEAT-hoz.
-        errors:
-          output_required: Add meg a --output ÚTVONAL kapcsolót az áttekintő csomag
-            ZIP fájljához.
-          package_not_found: 'Nem található áttekintő csomag itt: {package_path}.'
-        group_help: Megosztható áttekintő csomag összeállítása és integritásának ellenőrzése.
-        notes_help: A csomag leírójába ágyazott szabad szöveges megjegyzés (pl. a
-          megosztás oka).
-        output_help: Az elérési út, ahová az áttekintő csomag ZIP fájlját írni kell.
-        package_path_help: Az ellenőrizendő áttekintő csomag ZIP fájljának elérési
-          útja.
-        revision_help: A csomagolandó mentett számítás azonosítója; alapértelmezés
-          szerint a bevallás legutóbbi ellenőrzött és teljes, vagy benyújtottként
-          rögzített számítása.
-        verify_help: Egy áttekintő csomag ellenőrzőösszeg-manifesztjének ellenőrzése
-          (csak integritás; nem igazolja, ki állította össze). Csak helyi; soha nem
-          kapcsolódik az AEAT-hoz.
-        work_unit_id_help: Bevallásazonosító (SHA-256 vagy egyértelmű előtag).
       spreadsheet:
         app_help: Táblázatok exportálása. A Google-másolatok kizárólag felülvizsgálatra
           szolgálnak; a távoli módosítások beolvasása, számítás és ellenőrzés nem

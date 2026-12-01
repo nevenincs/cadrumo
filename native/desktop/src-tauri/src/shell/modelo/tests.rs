@@ -292,7 +292,7 @@ fn file_tokens_become_paths_only_where_the_definition_reads_or_writes_a_file() {
         ),
         // A file to read where one is written, and the other way round.
         (
-            "modelo.review_package.build",
+            "modelo.export_archive.build",
             json!({"output_path":justificante.clone()}),
         ),
         (

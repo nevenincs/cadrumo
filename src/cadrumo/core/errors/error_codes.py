@@ -296,6 +296,27 @@ RETIRED_ERROR_CODE_SUCCESSORS: Final[Mapping[str, str]] = MappingProxyType(
         "REFUSED_MODELO_EXPORT_SAVINGS_DETAIL_RECORDS_UNWRITABLE": "REFUSED_MODELO_EXPORT_UNSUPPORTED",
         # An export refused for the filer's unstated identity became the readiness refusal naming each fact.
         "REFUSED_MODELO_EXPORT_PRODUCER_FACTS": "REFUSED_MODELO_PROFILE_READINESS",
+        # The review package became the export archive under the same refusals.
+        "ERROR_MODELO_REVIEW_PACKAGE": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "REFUSED_MODELO_REVIEW_PACKAGE_REVISION_STATE": "REFUSED_MODELO_EXPORT_ARCHIVE_REVISION_STATE",
+        # The export archive has no checksum manifest to verify; a recorded integrity
+        # refusal of a former review package reads as an export-archive failure.
+        "REFUSED_MODELO_REVIEW_PACKAGE_INTEGRITY": "ERROR_MODELO_EXPORT_ARCHIVE",
+        # The evidence bundle export, the review package's counter-signing and feedback
+        # round trip, and its recipient encryption and registry were removed for the
+        # export archive; a record settled under any of them reads as an export-archive failure.
+        "REFUSED_EVIDENCE_BUNDLE_VERIFICATION": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "ERROR_MODELO_REVIEW_PACKAGE_COUNTER_SIGNING": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "ERROR_MODELO_REVIEW_PACKAGE_FEEDBACK": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "REFUSED_MODELO_REVIEW_PACKAGE_FEEDBACK_COUNTERSIGN_INVALID": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "ERROR_MODELO_RECIPIENT_ENCRYPTION": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "ERROR_MODELO_RECIPIENT_FINGERPRINT_REGISTRY": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "ERROR_MODELO_RECIPIENT_REPLAY_GUARD": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "REFUSED_MODELO_RECIPIENT_ALREADY_REGISTERED": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "REFUSED_MODELO_RECIPIENT_DECRYPTION": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "REFUSED_MODELO_RECIPIENT_NOT_REGISTERED": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "REFUSED_MODELO_RECIPIENT_PACKAGE_EXPIRED": "ERROR_MODELO_EXPORT_ARCHIVE",
+        "REFUSED_MODELO_RECIPIENT_PACKAGE_REPLAYED": "ERROR_MODELO_EXPORT_ARCHIVE",
     }
 )
 """Every code no longer declared that a persisted record can still hold, with the code it now reads as.

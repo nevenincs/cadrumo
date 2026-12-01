@@ -5,7 +5,7 @@ together at dispatch time, so a drift between them is invisible until an
 operator runs the verb. Three such drifts shipped at once and each one killed a
 verb outright: ``ledger list`` declared a positional the handler had no
 parameter for and raised ``TypeError`` on every invocation; ``modelo export``
-and ``review-package build`` defaulted a selector to the literal string
+and the archive build defaulted a selector to the literal string
 ``"value"``; four ``aggregate`` observation options declared ``multiple=False``
 while their handler iterated the value, so a JSON payload was walked character
 by character and refused at byte 1.
