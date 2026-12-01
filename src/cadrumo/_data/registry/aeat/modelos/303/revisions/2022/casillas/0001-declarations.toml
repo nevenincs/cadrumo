@@ -2108,6 +2108,8 @@ data_type = "ratio"
 constraints = { min_value = "0", max_value = "100" }
 semantic_role = "dr303_02"
 continuidad_id = "dr303-02"
+input_kind = "computed"
+formula = "modelo-303-dr303-02-rate"
 legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]
@@ -2138,6 +2140,8 @@ data_type = "ratio"
 constraints = { min_value = "0", max_value = "100" }
 semantic_role = "dr303_05"
 continuidad_id = "dr303-05"
+input_kind = "computed"
+formula = "modelo-303-dr303-05-rate"
 legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]
@@ -2168,6 +2172,8 @@ data_type = "ratio"
 constraints = { min_value = "0", max_value = "100" }
 semantic_role = "dr303_08"
 continuidad_id = "dr303-08"
+input_kind = "computed"
+formula = "modelo-303-dr303-08-rate"
 legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]

@@ -821,6 +821,52 @@ source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
 source_ref = "aeat-modelo-303-procedure"
 required_text = ["modelo 303"]
 
+# Each regimen general rate row's Tipo % box states the row's rate, the same
+# parameter its cuota carrier applies. This edition's design leaves [02], [05]
+# and [08] free (three integers and two decimals) and its record writes the
+# box's value, so the calculation states the rate the statute fixes (LIVA arts.
+# 90.Uno and 91) whether or not the row carries a base. Every later design
+# prints the boxes as constants the record writes itself, and those editions
+# return the boxes to operator entry.
+[[revisions.2022.formulas]]
+id = "modelo-303-dr303-02-rate"
+target_casilla_id = "02"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+[[revisions.2022.formulas.source_citations]]
+source_ref = "aeat-modelo-303-procedure"
+required_text = ["modelo 303"]
+
+[revisions.2022.formulas.expression]
+parameter = "m303-dr303-02-tipo-porcentaje"
+
+[[revisions.2022.formulas]]
+id = "modelo-303-dr303-05-rate"
+target_casilla_id = "05"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+[[revisions.2022.formulas.source_citations]]
+source_ref = "aeat-modelo-303-procedure"
+required_text = ["modelo 303"]
+
+[revisions.2022.formulas.expression]
+parameter = "m303-dr303-05-tipo-porcentaje"
+
+[[revisions.2022.formulas]]
+id = "modelo-303-dr303-08-rate"
+target_casilla_id = "08"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+[[revisions.2022.formulas.source_citations]]
+source_ref = "aeat-modelo-303-procedure"
+required_text = ["modelo 303"]
+
+[revisions.2022.formulas.expression]
+parameter = "m303-dr303-08-tipo-porcentaje"
+
 # The autoconsumo bases stated in the rate rows, summed so the profile's
 # rate-less total can be reconciled against them.
 [[revisions.2022.formulas]]

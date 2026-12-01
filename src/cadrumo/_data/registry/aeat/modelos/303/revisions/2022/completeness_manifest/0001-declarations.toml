@@ -536,3 +536,14 @@ number = "iva.modificacion-recargo"
 [[revisions.2022.completeness_manifest.casillas]]
 casilla_id = "iva.modificacion-recargo.operador"
 number = "iva.modificacion-recargo.operador"
+# The rate rows' Tipo % boxes join the calculation closure once each states its
+# row's rate parameter.
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "02"
+number = "02"
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "05"
+number = "05"
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "08"
+number = "08"
