@@ -508,12 +508,17 @@ impl NativeSession {
             Err(RelayFailure::Refused {
                 code,
                 holder_operation_id,
+                answer,
             }) => {
                 // A relay refusal is the operation's answer; the session stays held.
                 let mut fields = Map::new();
                 fields.insert("kind".into(), json!("operation_refused"));
                 fields.insert("code".into(), json!(code));
                 fields.insert("holder_operation_id".into(), json!(holder_operation_id));
+                // An unread detail names the runtime's answer, for the log only.
+                if let Some(answer) = answer {
+                    fields.insert("answer".into(), json!(answer));
+                }
                 self.stamped(request_id, fields)
             }
             Err(failure) => self.relay_failed(request_id, failure),

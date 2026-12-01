@@ -58,6 +58,13 @@ if(BUILD_TESTING)
   if(NOT IS_ABSOLUTE "${CADRUMO_APPLICATION_TEST_PACKAGE_ROOT}")
     message(FATAL_ERROR "CADRUMO_APPLICATION_TEST_PACKAGE_ROOT must be absolute")
   endif()
+  # The relay reads a stopped operation's detail under the schema identity produced from the
+  # registered detail model; a stale identity makes the runtime refuse every such read.
+  add_test(NAME application.error_detail_schema
+    COMMAND "${CADRUMO_DEV_PYTHON}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/person_operations/error_detail_schema.py" --check)
+  set_tests_properties(application.error_detail_schema PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" FIXTURES_SETUP application_error_detail_schema)
   # The diagnostics integration tests wait for the writer through the library's shared helper,
   # which an integration test sees only under this feature; it carries no dependency.
   add_test(NAME application.rust
@@ -69,7 +76,8 @@ if(BUILD_TESTING)
   # The bound catches a hang only: the crate takes about two minutes on an idle host and
   # several times that beside other test runs, and a per-test TIMEOUT overrides ctest --timeout.
   set_tests_properties(application.rust PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 1800
-    ENVIRONMENT "CADRUMO_WINDOW_FIXTURES=${CADRUMO_PATH_WINDOW_FIXTURES}")
+    ENVIRONMENT "CADRUMO_WINDOW_FIXTURES=${CADRUMO_PATH_WINDOW_FIXTURES}"
+    FIXTURES_REQUIRED application_error_detail_schema)
   # The package test reads the complete application package: the staged one, which only a
   # payload graph assembles, or a separately supplied artifact root.
   if(CADRUMO_CONFIGURE_PAYLOAD

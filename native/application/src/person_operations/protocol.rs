@@ -16,11 +16,22 @@ pub const PROJECTION_DOCUMENT_MAX_BYTES: usize = 16_777_216;
 pub(super) const SUBJECT_REF_MAX_CHARS: usize = 256;
 /// The product's one public schema for a refused or failed operation's
 /// recorded detail: its registered code, message key, scrubbed context and
-/// any typed precondition verdict. No definition contract names it.
-pub(super) const ERROR_DETAIL_SCHEMA_ID: &str = "operation.error_detail";
-pub(super) const ERROR_DETAIL_SCHEMA_VERSION: u64 = 1;
-pub(super) const ERROR_DETAIL_SCHEMA_FINGERPRINT: &str =
-    "f8a517c00bdc84920dbfc08f1a7877285c06eb6b3640abe5c0d2e5e5e636bc8c";
+/// any typed precondition verdict. No definition contract names it, and the
+/// runtime refuses a read under any other identity, so it is produced from
+/// the registered detail model (`error_detail_schema.py`), never copied.
+pub(super) const ERROR_DETAIL_SCHEMA: &str = include_str!("error_detail_schema.json");
+
+/// The runtime's closed refusals of a settled result or detail read.
+pub(super) const RESULT_READ_REFUSALS: [&str; 8] = [
+    "unknown_operation",
+    "operation_not_terminal",
+    "operation_not_successful",
+    "stale_operation_revision",
+    "definition_contract_mismatch",
+    "result_schema_mismatch",
+    "result_projection_unavailable",
+    "unsupported_result_projection_version",
+];
 
 /// The runtime's transport refusals: it failed rather than denied, so the
 /// relay names none of them and answers `unavailable`.

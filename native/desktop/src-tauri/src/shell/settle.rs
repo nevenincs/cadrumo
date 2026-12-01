@@ -12,7 +12,7 @@ use super::user_profile::ProfileHost;
 use crate::agent::person::{HeldPerson, PersonEvent};
 use cadrumo_application::diagnostics::{
     Diagnostics,
-    service::{DetailUnread, OperationRef, ServiceFact, SettleEnd},
+    service::{DetailAnswer, DetailUnread, OperationRef, ServiceFact, SettleEnd},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -235,7 +235,7 @@ impl Tracked {
     /// Records that the detail a stopped operation recorded could not be
     /// read, where its window records it. The relay's own record names the
     /// operation and its codes; this one says the window went without it.
-    fn detail_unread(&self, cause: DetailUnread) {
+    fn detail_unread(&self, cause: DetailUnread, answer: Option<DetailAnswer>) {
         if let Some(diagnostics) = &self.timing.0 {
             diagnostics.service(
                 None,
@@ -243,26 +243,30 @@ impl Tracked {
                     operation: OperationRef::parse(&self.operation),
                     mutation: self.definition.mutation,
                     cause,
+                    answer,
                 },
             );
         }
     }
     /// The stopped operation's detail as the window is given it, or `None`,
     /// recorded with its cause, when it could not be read.
-    fn read_detail(&self, read: Result<Value>) -> Option<Value> {
+    fn read_detail(&self, (read, answer): (Result<Value>, Option<DetailAnswer>)) -> Option<Value> {
         match read {
             Ok(document) => {
                 let detail = self.reduced(&document["projection"]);
                 if detail.is_object() {
                     return Some(detail);
                 }
-                self.detail_unread(DetailUnread::Malformed);
+                self.detail_unread(DetailUnread::Malformed, None);
             }
-            Err(failure) => self.detail_unread(match failure.reason.as_deref() {
-                Some("no_result") => DetailUnread::NoResult,
-                Some(_) => DetailUnread::Refused,
-                None => DetailUnread::Lost,
-            }),
+            Err(failure) => self.detail_unread(
+                match failure.reason.as_deref() {
+                    Some("no_result") => DetailUnread::NoResult,
+                    Some(_) => DetailUnread::Refused,
+                    None => DetailUnread::Lost,
+                },
+                answer,
+            ),
         }
         None
     }
@@ -547,7 +551,7 @@ async fn outcome(relayed: &Relayed<'_>, p: &Value, tracked: &Tracked) -> Result<
                 // RESULT authority and the declared error schema own this
                 // sentence. No exception/context is copied into the failure.
                 stopped.refusal_words = tracked
-                    .read_detail(relay::result(relayed).await)
+                    .read_detail(relay::answered(relayed).await)
                     .and_then(|detail| served_failure_words(&json!({ "projection": detail })));
                 unresolved.terminal_failure = Some(Box::new(stopped));
             }
@@ -560,7 +564,7 @@ async fn outcome(relayed: &Relayed<'_>, p: &Value, tracked: &Tracked) -> Result<
             // none. The window shows that sentence as served.
             let detail =
                 if p["terminal_condition"] == "refused" || p["terminal_condition"] == "failed" {
-                    tracked.read_detail(relay::result(relayed).await)
+                    tracked.read_detail(relay::answered(relayed).await)
                 } else {
                     None
                 };
@@ -1731,6 +1735,7 @@ mod tests {
                             operation: Some(operation),
                             mutation: false,
                             cause,
+                            ..
                         }) if operation.to_string() == OPERATION => Some(cause),
                         _ => None,
                     })

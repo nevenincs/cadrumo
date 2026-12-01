@@ -3,7 +3,7 @@
 //! settles, the result read, and the closed failure codes the window maps to
 //! its own words. No operation's meaning lives here.
 use crate::agent::person::{HeldPerson, PersonEvent};
-use cadrumo_application::diagnostics::service::SettleWake;
+use cadrumo_application::diagnostics::service::{DetailAnswer, SettleWake};
 use cadrumo_application::error::application::ApplicationError;
 use cadrumo_application::runtime_client::framing::MAXIMUM_SECRET_BYTES;
 use serde::Serialize;
@@ -415,25 +415,37 @@ pub(crate) fn refusal_words(detail: &Value) -> Option<String> {
 
 /// The settled operation's result document, or its declared refusal detail.
 pub(crate) async fn result(relayed: &Relayed<'_>) -> Result<Value> {
-    let result = call(
+    answered(relayed).await.0
+}
+
+/// The settled operation's document as [`result`] reads it, with the
+/// runtime's own answer where the relay could not read the detail a stop
+/// recorded: what a `no_result` stood for, for the log.
+pub(crate) async fn answered(relayed: &Relayed<'_>) -> (Result<Value>, Option<DetailAnswer>) {
+    let result = match call(
         relayed.person,
         json!({"action":"operation_result", "operation_id":relayed.operation}),
     )
-    .await?;
+    .await
+    {
+        Ok(result) => result,
+        Err(failure) => return (Err(failure), None),
+    };
     if result["kind"] == "operation_refused" {
         // The relay's closed code says why nothing could be read; the failure
         // stays `unavailable` for every caller.
         let mut refused = protocol();
         refused.reason = result["code"].as_str().map(str::to_owned);
-        return Err(refused);
+        let answer = result["answer"].as_str().and_then(DetailAnswer::parse);
+        return (Err(refused), answer);
     }
     if result["kind"] != "operation_result"
         || result["operation_id"] != relayed.operation
         || result["definition_id"] != relayed.definition
     {
-        return Err(protocol());
+        return (Err(protocol()), None);
     }
-    Ok(result["document"].clone())
+    (Ok(result["document"].clone()), None)
 }
 
 #[cfg(test)]

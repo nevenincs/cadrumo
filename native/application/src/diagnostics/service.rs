@@ -246,6 +246,38 @@ pub enum DetailUnread {
     Malformed,
 }
 
+/// The runtime's own closed answer to a stopped operation's detail read, as
+/// the relay passed it on: what the window's `no_result` stood for.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DetailAnswer {
+    UnknownOperation,
+    OperationNotTerminal,
+    OperationNotSuccessful,
+    StaleOperationRevision,
+    DefinitionContractMismatch,
+    ResultSchemaMismatch,
+    ResultProjectionUnavailable,
+    UnsupportedResultProjectionVersion,
+}
+
+impl DetailAnswer {
+    /// The answer a closed result-read refusal code names, or `None`.
+    pub fn parse(code: &str) -> Option<Self> {
+        Some(match code {
+            "unknown_operation" => Self::UnknownOperation,
+            "operation_not_terminal" => Self::OperationNotTerminal,
+            "operation_not_successful" => Self::OperationNotSuccessful,
+            "stale_operation_revision" => Self::StaleOperationRevision,
+            "definition_contract_mismatch" => Self::DefinitionContractMismatch,
+            "result_schema_mismatch" => Self::ResultSchemaMismatch,
+            "result_projection_unavailable" => Self::ResultProjectionUnavailable,
+            "unsupported_result_projection_version" => Self::UnsupportedResultProjectionVersion,
+            _ => return None,
+        })
+    }
+}
+
 /// What woke the last observe of a followed operation.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -362,5 +394,8 @@ pub enum ServiceFact {
         operation: Option<OperationRef>,
         mutation: bool,
         cause: DetailUnread,
+        /// The runtime's answer to the read, where the relay passed one on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        answer: Option<DetailAnswer>,
     },
 }
