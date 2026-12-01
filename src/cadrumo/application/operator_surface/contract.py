@@ -140,6 +140,17 @@ MOUNTED_COMMAND_FAMILIES: tuple[MountedCommandFamily, ...] = (
         mutability=OperatorMutability.LOCAL_STATE_MUTATING,
     ),
     MountedCommandFamily(
+        domain=MountedCommandDomain.MAINTENANCE,
+        root=RootSurfaceName.CONFIG,
+        child="installation",
+        operator_question=(
+            "list and run the installation acts the runtime serves before any profile opens, "
+            "worded for a frontend that renders only what it is served"
+        ),
+        service_owner="cadrumo.application.operator_surface",
+        mutability=OperatorMutability.LOCAL_STATE_MUTATING,
+    ),
+    MountedCommandFamily(
         domain=MountedCommandDomain.OVERVIEW,
         root=RootSurfaceName.APP,
         child="overview",

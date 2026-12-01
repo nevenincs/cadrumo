@@ -2719,6 +2719,13 @@ cli:
         kísérlet).
       status_help: Az aktív profil aktuális Google OAuth-munkamenet állapotának megjelenítése.
     help: Kezeld a bejelentkezést, a profilhozzáférést és a helyi hitelesítési beállításokat.
+    installation:
+      act_help: Egy telepítési műveletet futtat a titkos csatornán beolvasott űrlapból.
+      act_option_help: A futtatandó telepítési művelet.
+      catalogue_help: Kiírja az összes telepítési műveletet az űrlapjával és a szövegeivel.
+      confirmed_help: Megerősítve küldi el a műveletet, miután az előnézete megjelent.
+      help: Listázza és futtatja azokat a telepítési műveleteket, amelyeket a futtatókörnyezet
+        profilmunkamenet nélkül kiszolgál.
     list:
       help: Minden regisztrált profil listázása és az aktív megjelölése.
     login:

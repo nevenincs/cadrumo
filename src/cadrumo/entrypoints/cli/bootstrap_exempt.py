@@ -242,6 +242,19 @@ BOOTSTRAP_EXEMPTIONS: tuple[BootstrapExemption, ...] = (
         cites_verbs=("config profile list",),
     ),
     BootstrapExemption(
+        verb_path="config installation",
+        criterion=ExemptionCriterion.TORN_STATE_RECOVERY,
+        note=(
+            "Serves the runtime's sessionless installation acts: storage, profile list and "
+            "creation, reset, archive import, recovery and repair. Each act is the runtime's "
+            "own door that answers before any profile opens, so gating the family behind a "
+            "session deadlocks the operator those acts exist for. The verb does no act in "
+            "this process; it sends the act to the runtime, which applies its own guards."
+        ),
+        subtree=("act", "catalogue"),
+        cites_verbs=("config reset", "config storage", "config repair"),
+    ),
+    BootstrapExemption(
         verb_path="app ledger categories",
         criterion=ExemptionCriterion.BUNDLED_CATALOGUE,
         note=(

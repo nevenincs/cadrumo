@@ -2576,6 +2576,13 @@ cli:
       probe_read_only_help: Probe Google Drive in read-only mode (no writes attempted)
       status_help: Show the current Google OAuth session state for the active profile
     help: Manage sign-in, profile access and local authentication settings.
+    installation:
+      act_help: Run one installation act from a form read on the secret channel.
+      act_option_help: The installation act to run.
+      catalogue_help: Print every installation act with its form and its wording.
+      confirmed_help: Send the act confirmed, after its preview was shown.
+      help: List and run the installation acts the runtime serves without a profile
+        session.
     list:
       help: List every registered profile and mark the active one
     login:

@@ -2736,6 +2736,15 @@ cli:
         actiu
     help: Gestiona l’inici de sessió, l’accés al perfil i la configuració d’autenticació
       local.
+    installation:
+      act_help: Executa un acte d'instal·lació a partir d'un formulari llegit pel
+        canal secret.
+      act_option_help: L'acte d'instal·lació que s'executa.
+      catalogue_help: Mostra cada acte d'instal·lació amb el seu formulari i els seus
+        textos.
+      confirmed_help: Envia l'acte confirmat, després de mostrar-ne la vista prèvia.
+      help: Llista i executa els actes d'instal·lació que l'entorn d'execució serveix
+        sense sessió de perfil.
     list:
       help: Llistar tots els perfils registrats i marcar l'actiu
     login:

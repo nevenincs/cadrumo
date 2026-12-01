@@ -372,6 +372,8 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("config", "google", "folder", "organize"), "config.google.folder.organize"),
     (("config", "google", "folder", "view"), "config.google.folder.view"),
     (("config", "google", "probe"), "config.google.probe"),
+    (("config", "installation", "act"), None),
+    (("config", "installation", "catalogue"), None),
     (("config", "login"), None),
     (("config", "logout"), None),
     (("config", "profile", "add-row"), "user-profile.repeatable-row-mutation"),
