@@ -77,11 +77,15 @@ def test_selected_saved_baseline_survives_newer_local_record_and_projects_indepe
     plan = _prepare(selected, acceptance_publication(selected))
     results = _table(plan, TabName.CALCULOS)
     expected = EXPECTED_SELECTED_AMOUNTS
-    assert {row["amount_id"]: row["exact_value"] for row in results} == expected
-    assert {row["amount_id"]: row["value"] for row in results} == {
-        "recorded-iva": Decimal("99.75"),
-        "proven-zero": Decimal("0.00"),
-        "adjustment": Decimal("-3.50"),
+    assert {row["casilla"]: row["exact_value"] for row in results} == {
+        "29": expected["recorded-iva"],
+        "30": expected["proven-zero"],
+        "31": expected["adjustment"],
+    }
+    assert {row["casilla"]: row["value"] for row in results} == {
+        "29": Decimal("99.75"),
+        "30": Decimal("0.00"),
+        "31": Decimal("-3.50"),
     }
     assert selected.selection != newer.selection
     assert newer.amounts[0].value == Decimal("888.88")
@@ -99,37 +103,55 @@ def test_capture_attribution_missing_payload_and_manual_basis_remain_explicit(tm
     ledger = _table(plan, TabName.DETALLE)
     inventory = _table(plan, TabName.EVIDENCIA)
 
-    assert results[0]["sources"] == "'Procedencia'!A5\n'Procedencia'!A7"
-    assert results[1]["sources"] == "'Procedencia'!A6"
-    assert sources[0]["ledger"] == "'Detalle'!A5"
-    assert sources[0]["evidence"] == "'Evidencia'!A5"
-    assert sources[1]["kind"] == "manual_input"
-    assert sources[1]["ledger"] == "not_ledger_source"
-    assert sources[2]["kind"] == "adjustment"
-    assert sources[2]["results"] == "'Cálculos'!A5\n'Cálculos'!A7"
-    assert ledger[1]["sources"] == "No captured calculation attribution"
-    assert inventory[0]["disposition"] == "missing"
-    assert inventory[0]["digest"] == "not_captured"
-    assert inventory[0]["reason"] == "Historical payload was not captured"
+    movement = f"2026-01-12 · {LITERAL_COUNTERPARTY}"
+    assert results[0]["source_kind"] == "source_kind_ledger_row\nsource_kind_adjustment"
+    assert results[1]["source_kind"] == "source_kind_manual_input"
+    assert sources[0] == {
+        "results": "casilla 29",
+        "source_kind": "source_kind_ledger_row",
+        "movement": movement,
+        "documents": Decimal(1),
+    }
+    assert sources[1]["source_kind"] == "source_kind_manual_input"
+    assert sources[1]["movement"] == "not_ledger_source"
+    assert sources[2]["source_kind"] == "source_kind_adjustment"
+    assert sources[2]["results"] == "casilla 29\ncasilla 31"
+    assert ledger[0]["results"] == "casilla 29"
+    assert ledger[1]["results"] == "No captured calculation attribution"
+    assert inventory == [
+        {
+            "document": "document 1",
+            "movement": movement,
+            "media_type": "",
+            "size_kb": "",
+            "availability": "evidence_missing",
+        }
+    ]
     assert snapshot.status.value == "provisional"
-    assert any("do not substitute current evidence" in str(cell.value) for cell in plan.value_cells)
+    overview = {row["field"]: row["value"] for row in _table(plan, TabName.GUIDE)}
+    assert overview["review_quality"] == "status_provisional"
+    assert overview["finding"] == "finding_historical_payload_missing"
 
 
 def test_saved_literal_values_do_not_enter_intentional_formula_stream(tmp_path: Path) -> None:
     snapshot = ReviewSnapshot.model_validate_json(save_acceptance_snapshot(tmp_path).read_bytes())
     plan = _prepare(snapshot, acceptance_publication(snapshot))
     values = tuple(value for block in plan_value_blocks(plan) for _, value in block.addressed_values())
-    for literal in (
-        LITERAL_COUNTERPARTY,
-        "+unattributed-literal",
+    # Saved text a person reads stays literal text, never a formula.
+    for literal in (LITERAL_COUNTERPARTY, "+unattributed-literal"):
+        assert literal in values
+    # Identifiers and internal references are not shown at all.
+    shown = " ".join(str(value) for value in values)
+    for identifier in (
         "+manual-literal",
-        "@manual-note-literal",
         "-adjustment-literal",
-        "=adjustment-note-literal",
         "=literal-recorded-reference",
         "=invoice-literal",
+        "invoice-captured",
+        "1" * 64,
+        "c" * 64,
     ):
-        assert literal in values
+        assert identifier not in shown
     assert plan.formula_cells == ()
 
 
@@ -145,9 +167,10 @@ def test_standalone_ledger_has_its_own_selection_and_no_calculation_authority(tm
     assert "calculation_revision_id" not in snapshot.selection.model_dump()
     assert "calculation_revision" not in metadata
     assert "modelo" not in metadata
-    assert metadata["ledger_snapshot"] == "a" * 64
+    assert "ledger_snapshot" not in metadata
+    assert not any("a" * 64 in str(value) for value in metadata.values())
     assert len(_table(plan, TabName.DETALLE)) == 2
-    assert all(row["sources"] == "No captured calculation attribution" for row in _table(plan, TabName.DETALLE))
+    assert all(row["results"] == "No captured calculation attribution" for row in _table(plan, TabName.DETALLE))
 
 
 def test_fresh_publication_plan_keeps_completed_receipt_and_saved_baseline_bytes(tmp_path: Path) -> None:
