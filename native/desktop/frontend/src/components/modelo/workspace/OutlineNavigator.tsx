@@ -23,10 +23,8 @@ import {
   UNPLACED_PAGE,
   WORKING_FIGURES_PAGE,
 } from "../form/session";
-import type {
-  PublicModeloFormSection,
-  PublicModeloWorkForm,
-} from "../../../shell/modeloContract/modeloWorkForm";
+import type { PublicModeloFormSection } from "../../../shell/modeloContract/modeloWorkForm";
+import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkFormPart2";
 
 // The form's outline as the read model serves it: its groups in order, the
 // sections each gathers, and what each still asks of the filer. Nothing here

@@ -1027,6 +1027,8 @@ export type ObservationSourceKind =
   | "aeat_sede_live_capture"
   | "aeat_csv_register";
 
+export type OperationDefinitionId = string;
+
 /**
  * Authoritative extent of committed effect, independent of terminal condition.
  */

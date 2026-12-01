@@ -22,13 +22,16 @@ import { Spinner } from "@/components/ui/spinner";
 import type {
   FilePicks,
   FileToken,
+  LedgerDecision,
   LedgerOutcome,
+  LedgerReview,
 } from "../../../shell/ledger";
 import { failureCode } from "../../../errors";
 import {
   MODELO_ACTOR,
   type ModeloPort,
   type ModeloResult,
+  type ModeloReviewDocument,
   type ModeloSaveFormat,
 } from "../../../shell/modelo";
 import type {
@@ -53,6 +56,7 @@ import { servedRefusal } from "../../../shell/refusal";
 import { RefusalNotice } from "../../RefusalNotice";
 import { servedNextStep, type LedgerErrorDetail } from "../../../shell/ledger";
 import { exportWarnings, type ExportWarning } from "./exportDisclosures";
+import type { ReviewAnswer } from "./operationRun";
 import {
   ReconciliationResult,
   type ReconciliationReport,
@@ -67,7 +71,9 @@ import type {
 // Export and record: the official file written to a place the filer picks,
 // the filing recorded here, the AEAT's receipt added, and the other copies.
 // Nothing here is sent to the AEAT: export writes a local file the filer
-// uploads themselves, and recording the filing is local. Whether a step may
+// uploads themselves, and recording the filing is local. The saved
+// calculation can also be published, after the filer reviews what leaves,
+// as a readable copy in the profile's Google Drive folder. Whether a step may
 // be taken is the read model's: its export hold, its file view and its
 // recorded filing. Each write is sent once; one whose outcome was not seen
 // holds every write until completion is confirmed and the declaration is read again.
@@ -78,7 +84,8 @@ type Write =
   | "receipt"
   | "declaration"
   | Exclude<ModeloExportArtefact, "fichero_boe">
-  | "package";
+  | "package"
+  | "google";
 
 /** What the last write on this view came to, for its notice. */
 type Notice =
@@ -91,6 +98,8 @@ type Notice =
       warnings: readonly ExportWarning[];
     }
   | { kind: "recorded" }
+  /** The readable copy is in Google Drive, at `url`. */
+  | { kind: "published"; url: string }
   /** It committed, and what it answered could not be read. */
   | { kind: "done" }
   | { kind: "comparison"; report: ReconciliationReport }
@@ -139,7 +148,12 @@ const COPY_ICON: Record<Write, IconName> = {
   calculation_report_csv: "sheet",
   calculation_review_xlsx: "sheet",
   package: "fileArchive",
+  google: "sheet",
 };
+
+type GoogleReviewDocument = LedgerReview<
+  ModeloReviewDocument<"export.google-review">
+>;
 
 function Card({
   icon,
@@ -291,10 +305,11 @@ export function FilingView({
       settled: (result: Result) => Notice,
       tokens: FileToken[],
       keep: FileToken | null = null,
+      review?: ReviewAnswer<Result>,
     ) => {
       const mine = generation.current;
       setNotice({ kind: "busy", write });
-      const outcome = await runWrite(start, () => alive.current);
+      const outcome = await runWrite(start, () => alive.current, review);
       if (!outcome || !alive.current || mine !== generation.current) {
         void port.forgetFiles(tokens);
         if (alive.current && mine === generation.current)
@@ -465,6 +480,61 @@ export function FilingView({
       }),
       [picked.token],
       picked.token,
+    );
+  };
+
+  // The review a Google publication waits on, while the filer reads it, and
+  // the answer it waits for. A view that goes away declines it.
+  const [reviewing, setReviewing] = useState<GoogleReviewDocument | null>(null);
+  const answerReview = useRef<((decision: LedgerDecision) => void) | null>(
+    null,
+  );
+  useEffect(
+    () => () => {
+      answerReview.current?.("reject");
+      answerReview.current = null;
+    },
+    [],
+  );
+  const decide = (decision: LedgerDecision) => {
+    const answer = answerReview.current;
+    answerReview.current = null;
+    setReviewing(null);
+    answer?.(decision);
+  };
+
+  const publishToGoogle = async () => {
+    if (quiet) return;
+    if (!calculation) return notDone("google");
+    await run(
+      "google",
+      () =>
+        port.submit("export.google-review", {
+          calculation_revision_id: calculation,
+          publication_id: crypto.randomUUID(),
+        }),
+      (result: ModeloResult<"export.google-review">) => ({
+        kind: "published",
+        url: result.spreadsheet_url,
+      }),
+      [],
+      null,
+      async (operation) => {
+        const document =
+          await port.review<ModeloReviewDocument<"export.google-review">>(
+            operation,
+          );
+        const decision = await new Promise<LedgerDecision>((resolve) => {
+          if (!alive.current) return resolve("reject");
+          answerReview.current = resolve;
+          setReviewing(document);
+        });
+        return (await port.answer(
+          operation,
+          document.review_digest,
+          decision,
+        )) as LedgerOutcome<ModeloResult<"export.google-review">>;
+      },
     );
   };
 
@@ -676,7 +746,9 @@ export function FilingView({
           {t("desktop.navigation.busy")}
         </Alert>
       )}
-      {notice && notice.kind !== "busy" && <FilingNotice notice={notice} />}
+      {notice && notice.kind !== "busy" && (
+        <FilingNotice notice={notice} openLink={openLink} />
+      )}
       {pending && (
         <Alert tone="warning" icon={<Icon name="edit" />}>
           {t("workspace.modelo.next.apply", { count: session.stagedCount })}
@@ -923,6 +995,36 @@ export function FilingView({
         </ul>
       </section>
 
+      <Card
+        icon="sheet"
+        title={t("google_review.offer.title")}
+        lead={t("google_review.notice.external_copy")}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            disabled={!calculation || quiet}
+            onClick={() => {
+              void publishToGoogle();
+            }}
+          >
+            {working === "google" ? (
+              <Spinner />
+            ) : (
+              <Icon name="upload" size="xs" />
+            )}
+            {t("google_review.publish")}
+          </Button>
+          {!calculation && (
+            <span className="text-sm text-muted-foreground">
+              {t("google_review.notice.calculation_required")}
+            </span>
+          )}
+        </div>
+      </Card>
+
+      <GoogleReviewDialog document={reviewing} onDecide={decide} />
+
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent closeLabel={t("workspace.modelo.key.close")}>
           <DialogHeader>
@@ -953,8 +1055,10 @@ export function FilingView({
 
 function FilingNotice({
   notice,
+  openLink,
 }: {
   notice: Exclude<Notice, { kind: "busy" }>;
+  openLink: (url: string) => void;
 }) {
   const t = useStrings();
   switch (notice.kind) {
@@ -987,6 +1091,24 @@ function FilingNotice({
       return (
         <Alert tone="success" icon={<Icon name="check" />}>
           {t("workspace.modelo.operation.done")}
+        </Alert>
+      );
+    case "published":
+      return (
+        <Alert tone="success" icon={<Icon name="check" />}>
+          <span className="flex flex-col items-start gap-1">
+            <span>{t("google_review.publication.published")}</span>
+            <Button
+              size="xs"
+              variant="link"
+              className="p-0"
+              data-google-review="open"
+              onClick={() => openLink(notice.url)}
+            >
+              {t("google_review.open_document")}
+              <Icon name="forward" size="xs" />
+            </Button>
+          </span>
         </Alert>
       );
     case "comparison":
@@ -1057,5 +1179,70 @@ function ExportLimitations({
         </span>
       ))}
     </Alert>
+  );
+}
+
+/**
+ * What a Google publication will make readable outside this computer, as the
+ * operation's review states it, and the filer's answer: publish or cancel.
+ * The destination is the profile's own managed Drive folder; what leaves is
+ * said by the categories the review names.
+ */
+function GoogleReviewDialog({
+  document,
+  onDecide,
+}: {
+  document: GoogleReviewDocument | null;
+  onDecide: (decision: LedgerDecision) => void;
+}) {
+  const t = useStrings();
+  const review = document?.review ?? null;
+  return (
+    <Dialog
+      open={document !== null}
+      onOpenChange={(open) => {
+        if (!open) onDecide("reject");
+      }}
+    >
+      <DialogContent closeLabel={t("google_review.cancel")}>
+        <DialogHeader>
+          <DialogTitle>{t("google_review.offer.title")}</DialogTitle>
+          <DialogDescription>
+            {t("google_review.notice.external_copy")}
+          </DialogDescription>
+        </DialogHeader>
+        {review && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-muted-foreground">
+              {t("google_review.label.destination")}
+            </dt>
+            <dd>{t("google_review.destination.managed_google_folder")}</dd>
+            <dt className="text-muted-foreground">
+              {t("google_review.label.payload_categories")}
+            </dt>
+            <dd>
+              <ul data-google-review="categories">
+                {review.payload_categories.map((category) => (
+                  <li key={category}>
+                    {t(`google_review.category.${category}`)}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </dl>
+        )}
+        <p className="text-sm text-muted-foreground">
+          {t("google_review.notice.evidence_index")}
+        </p>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onDecide("reject")}>
+            {t("google_review.cancel")}
+          </Button>
+          <Button onClick={() => onDecide("apply")}>
+            {t("google_review.publish")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

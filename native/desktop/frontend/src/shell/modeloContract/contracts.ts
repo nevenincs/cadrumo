@@ -59,6 +59,9 @@ import type {
 import type {
   CalculationReviewXlsxRequest,
   CalculationReviewXlsxResult,
+  GoogleReviewProjection,
+  GoogleReviewRequest,
+  GoogleReviewResult,
   ModeloExportPublicResultV3,
   ModeloExportRequest,
 } from "./modeloExport";
@@ -248,6 +251,7 @@ import type {
 /** The definitions the host admits, mirroring its closed list. */
 export const MODELO_DEFINITIONS = [
   "export.calculation-review-xlsx",
+  "export.google-review",
   "modelo.036.query",
   "modelo.036.read",
   "modelo.036.record",
@@ -454,6 +458,11 @@ type ModeloExportContracts = {
   "export.calculation-review-xlsx": {
     request: CalculationReviewXlsxRequest;
     result: CalculationReviewXlsxResult;
+  };
+  "export.google-review": {
+    request: GoogleReviewRequest;
+    result: GoogleReviewResult;
+    review: GoogleReviewProjection;
   };
   "modelo.export": {
     request: ModeloExportRequest;

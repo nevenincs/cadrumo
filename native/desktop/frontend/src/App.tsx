@@ -17,6 +17,7 @@ import { Rail } from "./components/Rail";
 import { railItems } from "./components/railItems";
 import { ShellDock } from "./components/ShellDock";
 import { WindowOverlays } from "./components/WindowOverlays";
+import { canSignInGoogle } from "./components/setup/setupWords";
 import { WindowTitlebar } from "./components/WindowTitlebar";
 import { useAbout } from "./shell/about";
 import { useBackgroundTaskSource } from "./shell/backgroundTasks";
@@ -660,6 +661,13 @@ export function App({ host }: { host: Host }) {
       censoHandled={pageAsks.censoHandled}
       profileStep={pageAsks.profileStep}
       profileStepHandled={pageAsks.profileStepHandled}
+      googleSignIn={
+        setup.setupOffered &&
+        !setup.setup.pending &&
+        canSignInGoogle(setup.setupSnapshot?.google ?? null)
+          ? setup.setup.signInGoogle
+          : null
+      }
       profileReturn={pageAsks.profileReturn}
       home={reads.home}
       reference={reads.reference}

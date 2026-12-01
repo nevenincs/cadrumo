@@ -24,7 +24,11 @@ import {
   useModeloBlockingWriteHold,
   useModeloReviewedFailure,
 } from "./WriteHoldNotice";
-import { runOperation, type OperationRun } from "./dialogs/operationRun";
+import {
+  runOperation,
+  type OperationRun,
+  type ReviewAnswer,
+} from "./dialogs/operationRun";
 
 type Scope = {
   holds: ModeloWriteHolds;
@@ -226,6 +230,7 @@ export function useModeloOperation() {
     async <Result,>(
       send: () => Promise<LedgerOutcome<Result>>,
       alive: () => boolean,
+      review?: ReviewAnswer<Result>,
     ): Promise<OperationRun<Result> | null> => {
       if (!alive()) return null;
       const mine = generation.current;
@@ -234,7 +239,7 @@ export function useModeloOperation() {
       const lease = holds.begin(target, owner);
       if (!lease) return null;
       onWritten?.();
-      const outcome = await runOperation(port, send, current);
+      const outcome = await runOperation(port, send, current, review);
       if (outcome.kind === "unknown")
         holds.unknown(lease, outcome.operationId, outcome.terminalFailure);
       else if (outcome.kind === "settled" || outcome.kind === "saved_unread")

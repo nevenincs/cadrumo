@@ -619,6 +619,8 @@ function servedStep(step: unknown): OperationNextStepV1 | null {
     return { kind: "complete_profile_setup", words };
   if (served.kind === "choose_reading_model")
     return { kind: "choose_reading_model", words };
+  if (served.kind === "sign_in_google")
+    return { kind: "sign_in_google", words };
   if (served.kind === "resolve_off_host_consent") {
     const remedies = Array.isArray(served.remedies)
       ? served.remedies.flatMap(

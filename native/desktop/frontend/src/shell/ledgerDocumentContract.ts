@@ -610,7 +610,8 @@ export type OperationNextStepV1 =
   | OperationOpenIvaWalletStepV1
   | OperationOpenIvaWalletOpeningBalanceStepV1
   | OperationChooseReadingModelStepV1
-  | OperationResolveOffHostConsentStepV1;
+  | OperationResolveOffHostConsentStepV1
+  | OperationSignInGoogleStepV1;
 
 /**
  * One way to put an off-host consent refusal right, and the words that offer
@@ -698,6 +699,20 @@ export type OperationResolveOffHostConsentStepV1 = {
   kind: "resolve_off_host_consent";
   words: string;
   remedies: OperationOffHostConsentRemedyV1[];
+};
+
+/**
+ * Sign the profile in with its Google account, which also creates the Drive
+ * folder it publishes to.
+ *
+ * The refusal it accompanies is a Google publication for a profile with no
+ * Google sign-in or no Drive folder. The sign-in goes through Google's own
+ * page, so a surface that has a Google sign-in offers it; the backend serves
+ * the step and its words and nothing else.
+ */
+export type OperationSignInGoogleStepV1 = {
+  kind: "sign_in_google";
+  words: string;
 };
 
 /**

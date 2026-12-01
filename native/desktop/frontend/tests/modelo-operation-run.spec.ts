@@ -113,6 +113,109 @@ test("a write that pauses for a review is not followed here", async () => {
   expect(run).toEqual({ kind: "unknown", operationId: "op-3" });
 });
 
+test("a write that pauses for a review is answered once through the caller's review", async () => {
+  const { port, calls } = observing([() => settled("op-4")]);
+  const answered: string[] = [];
+  let sent = 0;
+  const run = await runOperation(
+    port,
+    () => {
+      sent += 1;
+      return Promise.resolve({
+        kind: "review",
+        operation_id: "op-4",
+        revision: 2,
+        cancellable: false,
+      } as LedgerOutcome);
+    },
+    () => true,
+    (operation) => {
+      answered.push(operation);
+      return Promise.resolve(running("op-4"));
+    },
+  );
+  expect(run).toEqual({ kind: "settled", result: { ok: true } });
+  expect(sent).toBe(1);
+  expect(answered).toEqual(["op-4"]);
+  expect(calls.operationIds).toEqual(["op-4"]);
+});
+
+test("a declined review settles as the refusal the runtime records", async () => {
+  const { port } = observing([]);
+  const run = await runOperation(
+    port,
+    () =>
+      Promise.resolve({
+        kind: "review",
+        operation_id: "op-5",
+        revision: 2,
+        cancellable: false,
+      } as LedgerOutcome),
+    () => true,
+    () =>
+      Promise.resolve({
+        kind: "refused",
+        operation_id: "op-5",
+        revision: 3,
+        reason: "response_authority_required",
+        detail: null,
+      } as LedgerOutcome),
+  );
+  expect(run).toMatchObject({
+    kind: "refused",
+    operationId: "op-5",
+    words: null,
+    step: null,
+  });
+});
+
+test("a review whose answer is not seen is unknown, never answered again", async () => {
+  const { port, calls } = observing([]);
+  let answers = 0;
+  const run = await runOperation(
+    port,
+    () =>
+      Promise.resolve({
+        kind: "review",
+        operation_id: "op-6",
+        revision: 2,
+        cancellable: false,
+      } as LedgerOutcome),
+    () => true,
+    () => {
+      answers += 1;
+      return Promise.reject(rejection("unavailable", "op-6"));
+    },
+  );
+  expect(run).toEqual({ kind: "unknown", operationId: "op-6" });
+  expect(answers).toBe(1);
+  expect(calls.observe).toBe(0);
+});
+
+test("a Google publication refused for want of a Google account serves the sign-in step", async () => {
+  const { port } = observing([]);
+  const run = await runOperation(
+    port,
+    () =>
+      Promise.resolve({
+        kind: "refused",
+        operation_id: "op-7",
+        revision: 2,
+        reason: "REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED",
+        detail: {
+          refusal_words: "This profile has no Google account connected.",
+          next_step: { kind: "sign_in_google", words: "Sign in to Google" },
+        },
+      } as LedgerOutcome),
+    () => true,
+  );
+  expect(run).toMatchObject({
+    kind: "refused",
+    words: "This profile has no Google account connected.",
+    step: { kind: "sign_in_google", words: "Sign in to Google" },
+  });
+});
+
 test("rejections are told apart by what reached the runtime", async () => {
   const { port } = observing([]);
   const after = (error: Error) =>

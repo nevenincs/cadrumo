@@ -25,6 +25,10 @@ import pytest
 from pydantic import BaseModel
 
 from cadrumo.adapters.outbound.llm import column_role_mapping
+from cadrumo.application.export.google_review_operation_contracts import (
+    GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
+    GoogleReviewRequest,
+)
 from cadrumo.application.invoices.catalogue_intake_contracts import (
     INVOICE_IMPORT_OPERATION_DEFINITION_ID,
     InvoiceImportProjection,
@@ -200,3 +204,28 @@ def test_the_desktop_person_previews_an_invoice_book_its_column_reader_is_asked_
     assert projection.created == 0 and fence.opened == 0
     assert all(effect is OperationEffect.NONE for effect in events.effects)
     assert any(column.role is FieldRole.UNMAPPED for column in projection.columns)
+
+
+def test_the_desktop_person_reviews_answers_and_commits_a_google_publication() -> None:
+    """The Google publication asks a human to review and answer it; the person's scope admits every door it asks."""
+    registry = build_manifest_operation_registry()
+    request = OperationRequest[BaseModel](
+        definition_id=GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=GoogleReviewRequest(profile_id=_PROFILE, calculation_revision_id="c" * 64, publication_id=UUID(int=7)),
+    )
+    scope = person_profile_scope(registry.public_contract_set, _CLIENT)
+    fence = _PersonLeaseFence(registry, request, scope)
+    submitted = fence._resolve(AccessAction.SUBMIT, None)
+    assert submitted.policy.requires_human
+    assert {AccessAction.REVIEW, AccessAction.RESPOND, AccessAction.COMMIT} <= submitted.policy.actions
+    for action in (
+        AccessAction.START,
+        AccessAction.REVIEW,
+        AccessAction.RESPOND,
+        AccessAction.RESUME,
+        AccessAction.COMMIT,
+    ):
+        resolved = fence._resolve(action, submitted.request)
+        refusal = operation_scope_refusal(request=resolved.request, policy=resolved.policy, scope=scope)
+        assert refusal is None, (action, refusal)

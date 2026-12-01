@@ -432,8 +432,11 @@ CONTRACTS_MODULE = "contracts"
 _Key = tuple[str, ...]
 
 #: Where a definition beside the family is written: with the family operation the window offers it from,
-#: the spreadsheet for review beside the export's own copies.
-_BESIDE_HOMES: Mapping[str, str] = {"export.calculation-review-xlsx": "modelo.export"}
+#: the spreadsheet for review and its Google publication beside the export's own copies.
+_BESIDE_HOMES: Mapping[str, str] = {
+    "export.calculation-review-xlsx": "modelo.export",
+    "export.google-review": "modelo.export",
+}
 
 
 def _segments(definition_id: str) -> _Key:

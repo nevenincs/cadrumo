@@ -18,6 +18,7 @@ import type {
   FilingRecordId,
   ModeloExportArtefact,
   ModeloFicheroBoePublicReceipt,
+  OperationDefinitionId,
   OutputLanguage,
   PaymentElection,
   PriorDomiciliationElection,
@@ -66,6 +67,45 @@ export type CalculationReviewXlsxResult = {
   title: string;
   calculation_state: CalculationRevisionState;
   review_status: ReviewStatus;
+};
+
+/**
+ * Human disclosure of the exact selected revision and readable destination.
+ */
+export type GoogleReviewProjection = {
+  identity: OperationIdentity;
+  revision: OperationRevision;
+  profile_id: string;
+  publication_id: string;
+  calculation_revision_id: CalculationRevisionId;
+  filing_record_id?: string | null;
+  root_folder_id: string;
+  snapshot_digest: ContentDigest;
+  payload_categories: ReadablePayloadCategory[];
+  readable_by_authorized_users: true;
+  reviewed_proposal_digest: ContentDigest;
+};
+
+/**
+ * Select retained local evidence, never caller-provided financial contents.
+ */
+export type GoogleReviewRequest = {
+  profile_id: string;
+  calculation_revision_id: CalculationRevisionId;
+  publication_id: string;
+  filing_record_id?: string | null;
+};
+
+/**
+ * Verified publication identity, without credentials or financial rows.
+ */
+export type GoogleReviewResult = {
+  profile_id: string;
+  publication_id: string;
+  snapshot_digest: ContentDigest;
+  root_folder_id: string;
+  spreadsheet_id: string;
+  spreadsheet_url: string;
 };
 
 /**
@@ -209,12 +249,33 @@ export type ModeloExportRequest = {
   actor: string;
 };
 
+export type OperationId = string;
+
+/**
+ * Immutable invocation identity, distinct from recovery-action identity.
+ */
+export type OperationIdentity = {
+  operation_id: OperationId;
+  definition_id: OperationDefinitionId;
+  subject_ref: OperationReference;
+};
+
+export type OperationReference = string;
+
+export type OperationRevision = number;
+
 /**
  * Whether a positive result is paid at once or in two instalments, and how the
  * second is paid.
  */
 export type PaymentInstalmentElection =
   "single" | "two_instalments_second_debited" | "two_instalments_second_paid";
+
+/**
+ * Categories disclosed independently of ciphertext backup authorization.
+ */
+export type ReadablePayloadCategory =
+  "calculation" | "ledger" | "original_attachment" | "evidence_package";
 
 /**
  * Review quality does not confer filing or audit certification.

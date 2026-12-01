@@ -149,6 +149,7 @@ def _workspace_families() -> Mapping[str, tuple[str, ...]]:
     a member the application adds is generated with it. A new member also needs
     its catalogue key, and a catalogue change regenerates these strings.
     """
+    from cadrumo.application.export.publication_receipt import ReadablePayloadCategory
     from cadrumo.application.modelo.source_policy import SourceSurface
     from cadrumo.core.modelo_export_artefact import ModeloExportArtefact
 
@@ -189,6 +190,8 @@ def _workspace_families() -> Mapping[str, tuple[str, ...]]:
         return tuple(sorted(f"{copy}.{part}" for copy in copies for part in ("action", "detail")))
 
     families |= _composed_families(enumerated, values, surfaces, filing_copies)
+    # What a Google publication's review says leaves this computer.
+    families["google_review.category."] = values(ReadablePayloadCategory)
     return MappingProxyType(families)
 
 
@@ -326,6 +329,19 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.modelo.view.iva_wallet",
         "desktop.modelo.view.form",
         "desktop.modelo.views.label",
+        # The Google publication of a saved calculation, as the terminal
+        # workbench words its review.
+        "google_review.cancel",
+        "google_review.destination.managed_google_folder",
+        "google_review.label.destination",
+        "google_review.label.payload_categories",
+        "google_review.notice.calculation_required",
+        "google_review.notice.evidence_index",
+        "google_review.notice.external_copy",
+        "google_review.offer.title",
+        "google_review.open_document",
+        "google_review.publication.published",
+        "google_review.publish",
         # The export warning the command line and the terminal workbench state.
         "tui.modelo.export.result.warning.cutoff_unverified",
         "workspace.declarations.calendar.aeat.justificante_verified",

@@ -27,8 +27,9 @@ from cadrumo.entrypoints.operation_composition import build_production_operation
 _WRITING_EFFECTS = frozenset({"updated", "partial"})
 _FAMILY = "modelo."
 #: Definitions outside the family that the Modelo window submits: the
-#: spreadsheet for review it offers beside the export's copies.
-_BESIDE_FAMILY = frozenset({"export.calculation-review-xlsx"})
+#: spreadsheet for review it offers beside the export's copies, and the same
+#: review published to the profile's Google Drive folder.
+_BESIDE_FAMILY = frozenset({"export.calculation-review-xlsx", "export.google-review"})
 
 
 def _relayed(definition_id: str) -> bool:
