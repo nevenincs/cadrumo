@@ -135,6 +135,11 @@ class _InvoiceIntakeRun:
         self.completed_effect: OperationEffect | None = None
 
     async def authorize_provider(self) -> None:
+        if isinstance(self.payload, InvoiceImportRequest) and self.payload.preview:
+            # A preview is admitted as a read and holds no COMMIT door: it asks the
+            # column reader as a statement import's dry run does, and writes nothing.
+            _require_profile(self.request, self.context)
+            return
         async with self.context.cancellation.irreversible_section():
             _require_profile(self.request, self.context)
 
