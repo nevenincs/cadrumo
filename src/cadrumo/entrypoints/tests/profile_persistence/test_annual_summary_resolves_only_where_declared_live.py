@@ -180,8 +180,10 @@ def test_a_revision_declaring_the_summary_binding_still_refuses_an_iva_filer_wit
 
     context = refusal.value.context
     assert context is not None
-    # The refusal cites the grounding through the one citation renderer, so the operator reads the article, not the id.
-    assert legal_ref_id_citation("ley-37-1992:art-122") in str(context["profile_requirements"])
+    # The refusal cites the grounding through the one citation renderer, so the operator reads the article, not the
+    # id, on a detail line apart from the sentence naming the field.
+    assert legal_ref_id_citation("ley-37-1992:art-122") in str(context["legal_refs"])
+    assert legal_ref_id_citation("ley-37-1992:art-122") not in str(context["profile_requirements"])
 
 
 def test_the_persisted_handoff_check_never_asks_a_filer_with_no_iva_composition_for_its_regime(

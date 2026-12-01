@@ -118,11 +118,15 @@ _ESTIMATION_REGIME = "irpf.estimation_regime"
 
 
 def test_an_active_natural_person_is_asked_for_the_estimation_method() -> None:
-    """DISCRIMINATING: the method that determines activity income (LIRPF art. 16.2) is owed and listed."""
+    """DISCRIMINATING: the method that determines activity income (LIRPF art. 16.2) is owed and listed.
+
+    It is not part of the baseline every modelo waits for: only a revision that
+    reads it holds back on it.
+    """
     record, overview = _overview(_economic_activity())
 
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        assert _ESTIMATION_REGIME in modelo_work_profile_baseline_missing_paths(
+        assert _ESTIMATION_REGIME not in modelo_work_profile_baseline_missing_paths(
             record, schema=operation.profile_schema()
         )
         assert _ESTIMATION_REGIME in conditional_profile_missing_required(record_to_path_values(record))

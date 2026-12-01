@@ -548,10 +548,14 @@ def test_calculate_service_refusal_carries_grounded_legal_refs_for_missing_tax_i
             )
 
         assert excinfo.value.context is not None
+        # The sentence names the field; the provisions grounding it are a detail line of their own.
         missing_text = excinfo.value.context["profile_requirements"]
+        citations = excinfo.value.context["legal_refs"]
         assert isinstance(missing_text, str)
-        assert "Orden HAC/242/2025, art.\u00a03" in missing_text or "Orden HAC/277/2026, art.\u00a03" in missing_text
-        assert "orden-hac" not in missing_text
+        assert isinstance(citations, str)
+        assert "Orden HAC" not in missing_text
+        assert "Orden HAC/242/2025, art.\u00a03" in citations or "Orden HAC/277/2026, art.\u00a03" in citations
+        assert "orden-hac" not in citations
 
 
 def test_grounding_index_lookup_stays_bounded_across_repeated_readiness_checks(tmp_path: Path) -> None:

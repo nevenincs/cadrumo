@@ -60,7 +60,7 @@ from ..operator_actions.models import PreconditionVerdict
 from ..operator_actions.preconditions import profile_required_facts_missing_verdict, profile_setup_incomplete_verdict
 from ..user_profile.commands import ProfilePreflightReport, ProfilePreflightRequirement, ProfileValidationIssue
 from ..user_profile.completeness import (
-    ESTIMATION_REGIME_PATH,
+    MODELO_SCOPED_PROFILE_PATHS,
     modelo_iva_block_missing_paths,
     profile_completeness_gaps,
 )
@@ -79,6 +79,7 @@ from ..user_profile.validation import (
     refuse_overlong_profile_text,
 )
 from .action_errors import ModeloProfileReadinessError
+from .casilla_help import legal_ref_id_citation
 from .lifecycle_view_refusal_doors import no_active_profile_verdict
 from .profile_export_binding import export_identity_missing_paths
 from .refusal_door_verdicts import operator_choice_verdict
@@ -147,30 +148,24 @@ def _modelo_work_baseline_paths(record: UserProfileRecord, *, modelo: str | None
     pensioner/landlord can legitimately have Modelo 100 as their only
     applicable return and must not invent an activity merely to create it.
 
-    A natural person declaring economic activity also owes the method that
-    determines the activity's net income (LIRPF art. 16.2: estimación directa,
-    normal or simplificada, or estimación objetiva). No method is a default:
-    estimación objetiva applies to the activities its order lists unless
-    renounced (art. 31.1.1.ª), and the method decides Modelo 130 against 131
-    and the Modelo 100 activity income.
+    The IRPF estimation method is not part of it: it holds back only the
+    revisions that read it, through the preflight report.
     """
     values = record_to_path_values(record)
     income_categories = frozenset(
         token.strip() for token in values.get("taxpayer_type.irpf_income_categories", "").split(",") if token.strip()
     )
     declares_economic_activity = irpf_income_category_actividad_economica_token().value in income_categories
-    natural_person = values.get("taxpayer_type.entity_type") == entity_type_natural_person_token().value
-    method = (ESTIMATION_REGIME_PATH,) if natural_person and declares_economic_activity else ()
     if modelo is None:
         if (
             values.get("taxpayer_type.entity_type") != entity_type_natural_person_token().value
             or not income_categories
             or declares_economic_activity
         ):
-            return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH, *method)
+            return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH)
         return _FILING_BASELINE_PROFILE_PATHS
     if modelo.strip() != form_for_role("renta.annual") or not income_categories or declares_economic_activity:
-        return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH, *method)
+        return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH)
     return _FILING_BASELINE_PROFILE_PATHS
 
 
@@ -227,6 +222,23 @@ def _first_missing_field_step(
         if is_profile_field_path(path):
             return open_profile_field_step(path=path, label=requirement.label)
     return None
+
+
+def _requirements_context(
+    requirements: tuple[ProfilePreflightRequirement, ...] | list[ProfilePreflightRequirement],
+) -> dict[str, str]:
+    """The refusal's words for ``requirements``: the fields to fill in, and apart from them what grounds them.
+
+    The sentence names only the fields. Their legal provisions are a detail
+    line of their own, so a refusal reads as what to do, not as a citation list.
+    """
+    context = {"profile_requirements": ", ".join(requirement.label for requirement in requirements)}
+    citations = tuple(
+        dict.fromkeys(legal_ref_id_citation(ref) for requirement in requirements for ref in requirement.legal_refs)
+    )
+    if citations:
+        context["legal_refs"] = ", ".join(citations)
+    return context
 
 
 def _missing_facts_verdict(
@@ -338,6 +350,10 @@ def _validation_missing_requirements(
     requirements: list[ProfilePreflightRequirement] = []
     for issue in validation.issues:
         if issue.severity.value != "error":
+            continue
+        # A modelo-scoped answer holds back only the revisions that read it,
+        # which the preflight report decides with the revision in hand.
+        if issue.path in MODELO_SCOPED_PROFILE_PATHS:
             continue
         path = issue.path or issue.code
         requirements.append(
@@ -772,9 +788,7 @@ def _require_profile_filing_ready(
             "modelo": modelo,
             "filing_year": filing_year,
             "period": period.registry_token,
-            "profile_requirements": ", ".join(
-                format_profile_preflight_requirement(requirement) for requirement in missing
-            ),
+            **_requirements_context(missing),
         },
         profile_precondition_verdict=_missing_facts_verdict(modelo, missing),
         next_step=_first_missing_field_step(missing),
@@ -838,10 +852,9 @@ def _require_profile_setup_complete(
             build_profile_preflight_requirement(path, schema=schema, grounding_index=grounding)
             for path in missing_paths
         )
-        missing_labels = ", ".join(format_profile_preflight_requirement(requirement) for requirement in requirements)
         raise ModeloProfileReadinessError(
             translated_message="application.modelo.errors.profile_readiness_setup_incomplete_missing",
-            context={"bucket_id": bucket_id, "modelo": modelo, "profile_requirements": missing_labels},
+            context={"bucket_id": bucket_id, "modelo": modelo, **_requirements_context(requirements)},
             profile_precondition_verdict=profile_setup_incomplete_verdict(
                 modelo=modelo,
                 missing_required_field_count=len(missing_paths),
@@ -876,9 +889,7 @@ def _raise_if_profile_preflight_missing(
             "modelo": modelo,
             "filing_year": filing_year,
             "period": period.registry_token,
-            "profile_requirements": ", ".join(
-                format_profile_preflight_requirement(requirement) for requirement in report.missing
-            ),
+            **_requirements_context(report.missing),
         },
         profile_precondition_verdict=_missing_facts_verdict(modelo, report.missing),
         next_step=_first_missing_field_step(report.missing),

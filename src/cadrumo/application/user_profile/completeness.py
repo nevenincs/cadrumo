@@ -53,6 +53,11 @@ ESTIMATION_REGIME_PATH = "irpf.estimation_regime"
 #: activity returns for (RGAT art. 9). Unanswered, every period of the support
 #: envelope is listed as owed.
 ACTIVITY_START_DATE_PATH = "censo.activity_start_date"
+#: Owed profile answers that hold back modelo work only for a revision that
+#: reads them. Elsewhere each stays a named gap: a Modelo 303 does not wait for
+#: the IRPF estimation method, and no revision reads the alta date, which bounds
+#: the periods listed rather than any calculation.
+MODELO_SCOPED_PROFILE_PATHS: frozenset[str] = frozenset({ESTIMATION_REGIME_PATH, ACTIVITY_START_DATE_PATH})
 
 ATRIBUCION_SOCIOS_SECTION = "attribution_entity_socios"
 PARTICIPE_CLAVE_FIELD = "participe_clave"
@@ -479,6 +484,7 @@ __all__ = [
     "ESTIMATION_REGIME_PATH",
     "FISCAL_RESIDENCY_PATH",
     "IVA_REGIME_PATH",
+    "MODELO_SCOPED_PROFILE_PATHS",
     "REPRESENTANTE_FISCAL_NIF_PATH",
     "REPRESENTANTE_FISCAL_NOMBRE_PATH",
     "ProfileCompletenessGaps",
