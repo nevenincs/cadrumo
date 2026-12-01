@@ -120,6 +120,8 @@ function row(fields: Partial<SetupRow>): SetupRow {
     version: null,
     size_bytes: null,
     removals: [],
+    server: null,
+    awaits: null,
     ...fields,
   };
 }

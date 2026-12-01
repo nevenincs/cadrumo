@@ -16,7 +16,7 @@ import type {
   SetupCheckMode,
   SetupItemId,
   SetupRemoval,
-  SetupStartOptions,
+  SetupStartCommand,
 } from "../ipc/componentSetup";
 import type {
   LogBatch,
@@ -93,6 +93,16 @@ export type TerminalSession = {
  * current `DesktopSetup`; a refusal rejects with `{ code: SetupRefusalCode }`.
  * A plan never downloads before `answer` approves it.
  */
+/** How one item's setup starts: as a resume of the plan approved before, as
+ * the reinstall of the local AI's program, or with one model to download.
+ * The Tauri adapter sends each as the start command's own argument. */
+export type SetupStartOptions = Partial<
+  Pick<
+    SetupStartCommand["desktop_setup_start"]["args"],
+    "resume" | "reinstall" | "download"
+  >
+>;
+
 export type Setup = {
   read(): Promise<DesktopSetup>;
   check(mode: SetupCheckMode): Promise<DesktopSetup>;

@@ -9,11 +9,10 @@ import type {
   SetupRow,
   SetupRun,
   SetupSnapshot,
-  SetupStartOptions,
 } from "../ipc/componentSetup";
 import { failureCode } from "../errors";
 import { useCachedRead, type AgentRead } from "./agentViews";
-import type { Setup } from "./host";
+import type { Setup, SetupStartOptions } from "./host";
 
 // Component setup as the window sees it: one cached read of this
 // installation's setup, kept current by the host's change signal and by the
@@ -365,7 +364,7 @@ export function useSetup(
       start: (item, options) =>
         send((served) => served.start(item, options), {
           item,
-          download: options?.download,
+          download: options?.download ?? undefined,
           start: true,
         }),
       answer: (item, decision) => {

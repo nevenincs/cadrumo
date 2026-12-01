@@ -56,6 +56,7 @@ HOST_CONTRACTS: Final[Mapping[str, HostContract]] = {
     "borrador-guide": HostContract(
         _SHELL / "aeat_sync" / "borrador_guide.schema.json", "src/shell/borradorGuideContract.ts"
     ),
+    "setup": HostContract(_SHELL / "setup" / "setup.schema.json", "src/ipc/componentSetup.ts"),
 }
 
 _PARAMETER: Final = "x-cadrumo-parameter"

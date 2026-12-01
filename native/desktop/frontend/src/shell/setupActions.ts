@@ -1,11 +1,8 @@
 import { useMemo } from "react";
-import type {
-  SetupItemId,
-  SetupRun,
-  SetupStartOptions,
-} from "@/ipc/componentSetup";
+import type { SetupItemId, SetupRun } from "@/ipc/componentSetup";
 import { itemName } from "../components/setup/setupWords";
 import type { Action } from "./actions";
+import type { SetupStartOptions } from "./host";
 import type { ProvisioningStore } from "./provisioning";
 import { liveRunOf, needsSetup, startOf, type SetupControl } from "./setup";
 import type { Translate } from "./strings";

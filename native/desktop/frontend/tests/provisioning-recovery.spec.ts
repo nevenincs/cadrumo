@@ -281,6 +281,8 @@ const localAiRow = (
   version: null,
   size_bytes: null,
   removals: [],
+  server: null,
+  awaits: null,
 });
 
 test("an item's setup leads to its row, and nowhere while the status has no row", () => {

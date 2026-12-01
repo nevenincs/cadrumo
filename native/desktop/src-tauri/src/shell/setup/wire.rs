@@ -35,6 +35,11 @@ fn invalid() -> ApplicationError {
 
 /// Why a setup command was refused, as the stable code the window words.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupRefusalCode")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
     NotSignedIn,
@@ -59,6 +64,7 @@ pub enum Refusal {
 
 /// What the local AI's server does while its row is ready.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupServer"))]
 #[serde(rename_all = "snake_case")]
 pub enum Server {
     /// No server runs; it starts when a document is read.
@@ -67,6 +73,7 @@ pub enum Server {
 
 /// What the local AI still waits for while its row is absent and its program is set up.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupAwaits"))]
 #[serde(rename_all = "snake_case")]
 pub enum Awaits {
     /// A model downloaded from the person's list.
@@ -75,6 +82,7 @@ pub enum Awaits {
 
 /// What a removal deletes from this computer.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupRemoval"))]
 #[serde(rename_all = "snake_case")]
 pub enum Removal {
     /// The browser for the tax agency website.
@@ -97,6 +105,7 @@ impl Removal {
 
 /// What a command refuses with. Only the code crosses to the window.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupRefusal"))]
 pub struct Refused {
     pub code: Refusal,
 }
@@ -195,6 +204,7 @@ impl From<Stop> for CommandFailure {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupItemKind"))]
 #[serde(rename_all = "snake_case")]
 pub enum ItemKind {
     Browser,
@@ -202,6 +212,7 @@ pub enum ItemKind {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupState"))]
 #[serde(rename_all = "snake_case")]
 pub enum State {
     Absent,
@@ -215,6 +226,11 @@ pub enum State {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupBlockedReason")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockedReason {
     Offline,
@@ -224,6 +240,11 @@ pub enum BlockedReason {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupStaleReason")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum StaleReason {
     OlderRevision,
@@ -231,6 +252,11 @@ pub enum StaleReason {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupFailureCategory")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Failure {
     Offline,
@@ -254,7 +280,9 @@ pub enum Failure {
     Unexpected,
 }
 
+/// The one button a row offers, worded by the window.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupRecovery"))]
 #[serde(rename_all = "snake_case")]
 pub enum Recovery {
     SetUp,
@@ -266,6 +294,11 @@ pub enum Recovery {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupCheckMode")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckMode {
     Quick,
@@ -283,6 +316,7 @@ impl CheckMode {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupStep"))]
 #[serde(rename_all = "snake_case")]
 pub enum Step {
     Plan,
@@ -294,6 +328,11 @@ pub enum Step {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupCheckKind")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckKind {
     StatusQuick,
@@ -302,6 +341,11 @@ pub enum CheckKind {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupCheckStage")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckStage {
     Running,
@@ -310,6 +354,7 @@ pub enum CheckStage {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupRunStage"))]
 #[serde(rename_all = "snake_case")]
 pub enum RunStage {
     Planning,
@@ -319,6 +364,7 @@ pub enum RunStage {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupOutcome"))]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Completed,
@@ -334,6 +380,11 @@ pub enum Outcome {
 /// What the profile's Google sign-in reads as, from the product's own status
 /// read. The account is the profile's, not a setup item.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "GoogleAccountState")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum GoogleState {
     SignedIn,
@@ -344,6 +395,11 @@ pub enum GoogleState {
 
 /// The sign-in or sign-out this window started, while it runs or after it failed.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "GoogleActStage")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum GoogleStage {
     Idle,
@@ -369,9 +425,12 @@ impl Decision {
     }
 }
 
+/// One item's derived state, with exactly the reason it needs.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupRow"))]
 #[serde(deny_unknown_fields)]
 pub struct Row {
+    #[cfg_attr(test, schemars(schema_with = "item_id_schema"))]
     pub item: String,
     pub kind: ItemKind,
     pub mode: CheckMode,
@@ -395,7 +454,12 @@ pub struct Row {
     pub awaits: Option<Awaits>,
 }
 
+/// A status read or a full check this window started. A settled check has
+/// already replaced `rows`; a failed one leaves the earlier rows, except a
+/// status read refused because the local engine record cannot be read, which
+/// replaces them with the browser row alone.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupCheck"))]
 #[serde(deny_unknown_fields)]
 pub struct Check {
     pub operation_id: String,
@@ -414,6 +478,7 @@ pub struct Check {
 /// One part of the local AI's plan: its program, or the model one role reads
 /// with. A part sharing an earlier part's download has size 0.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupPlanPart"))]
 #[serde(deny_unknown_fields)]
 pub struct PlanPart {
     pub part: String,
@@ -424,9 +489,17 @@ pub struct PlanPart {
     pub destination: Option<String>,
 }
 
+/// One entry of the plan a person approves: what, how large, from where and
+/// where it is stored. Shown, never sent back.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupPlanEntry")
+)]
 #[serde(deny_unknown_fields)]
 pub struct PlanEntry {
+    #[cfg_attr(test, schemars(schema_with = "item_id_schema"))]
     pub item: String,
     pub download_bytes: Option<u64>,
     pub source_hosts: Vec<String>,
@@ -434,13 +507,17 @@ pub struct PlanEntry {
     /// each carry their own.
     pub destination: Option<String>,
     pub installs_outside_program: bool,
+    /// Another entry of this plan that downloads the same files.
+    #[cfg_attr(test, schemars(schema_with = "optional_item_id_schema"))]
     pub shares_download_with: Option<String>,
     /// The parts of the local AI, in the order setup carries them out; empty
     /// for any other item.
     pub parts: Vec<PlanPart>,
 }
 
+/// The plan awaiting approval. `plan_digest` is what an answer binds.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupReview"))]
 #[serde(deny_unknown_fields)]
 pub struct Review {
     pub plan_digest: String,
@@ -454,6 +531,7 @@ pub struct Review {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupRetry"))]
 #[serde(deny_unknown_fields)]
 pub struct Retry {
     pub attempt: u32,
@@ -461,6 +539,11 @@ pub struct Retry {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupItemResult")
+)]
 #[serde(deny_unknown_fields)]
 pub struct ItemResult {
     pub changed: bool,
@@ -472,6 +555,11 @@ pub struct ItemResult {
 /// or the model one part pulls, which it always names so that model's own row finds its
 /// progress. A part sharing an earlier part's model moves no bytes of its own.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupPartProgress")
+)]
 #[serde(deny_unknown_fields)]
 pub struct PartProgress {
     pub part: String,
@@ -483,9 +571,17 @@ pub struct PartProgress {
     pub result: Option<ItemResult>,
 }
 
+/// The item a setup sets up while it runs: its current step, byte progress
+/// and last retry notice, then its result once setup settles.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupItemProgress")
+)]
 #[serde(deny_unknown_fields)]
 pub struct ItemProgress {
+    #[cfg_attr(test, schemars(schema_with = "item_id_schema"))]
     pub item: String,
     pub step: Option<Step>,
     pub completed: Option<u64>,
@@ -496,10 +592,13 @@ pub struct ItemProgress {
     pub parts: Vec<PartProgress>,
 }
 
+/// One item's setup this window started or joined.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupRun"))]
 #[serde(deny_unknown_fields)]
 pub struct Run {
     /// The one item this setup sets up.
+    #[cfg_attr(test, schemars(schema_with = "item_id_schema"))]
     pub item: String,
     pub operation_id: String,
     pub stage: RunStage,
@@ -512,10 +611,12 @@ pub struct Run {
     pub failure: Option<Failure>,
 }
 
+/// The signed-in profile's Google account: not a setup item.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "GoogleAccount"))]
 #[serde(deny_unknown_fields)]
 pub struct Google {
-    /// `None` until the profile's sign-in has been read.
+    /// Null until the profile's sign-in has been read.
     pub state: Option<GoogleState>,
     /// The signed-in account's address; present only when signed in.
     pub email: Option<String>,
@@ -532,17 +633,39 @@ pub struct Google {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename = "SetupSnapshot"))]
 #[serde(deny_unknown_fields)]
 pub struct Snapshot {
+    /// Empty until the first status read settles.
     pub rows: Vec<Row>,
+    /// Null until the first status read settles, as are the next two.
     pub rows_mode: Option<CheckMode>,
+    /// Every item ready or usable: Cadrumo is set up.
     pub complete: Option<bool>,
+    /// Setup cannot complete on this computer's hardware.
     pub hardware_limited: Option<bool>,
     pub check: Option<Check>,
     /// Each item's setup, at most one per item, in the engine's item order.
     pub runs: Vec<Run>,
     pub google: Google,
+    /// The redacted report "Copy details" puts on the clipboard.
     pub details: String,
+}
+
+/// The schema of an item id: the window reads it under its own name.
+#[cfg(test)]
+fn item_id_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    generator.definitions_mut().insert(
+        "SetupItemId".into(),
+        serde_json::json!({"type": "string", "description": "`browser` or `local_ai`."}),
+    );
+    schemars::json_schema!({"$ref": "#/$defs/SetupItemId"})
+}
+
+#[cfg(test)]
+fn optional_item_id_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    let item = item_id_schema(generator);
+    schemars::json_schema!({"anyOf": [item, {"type": "null"}]})
 }
 
 /// `browser` or `local_ai`.
@@ -783,6 +906,11 @@ pub(super) fn is_drive_folder_id(id: &str) -> bool {
 
 /// A catalogue model the person requested without assigning a document task.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupModelDownload")
+)]
 #[serde(deny_unknown_fields)]
 pub struct ModelDownload {
     pub lane: String,
