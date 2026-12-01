@@ -3,18 +3,23 @@ tags:
   - '#adr'
   - '#runtime-manager-architecture'
 date: '2026-10-08'
-modified: '2026-10-08'
+modified: '2026-12-01'
 body_schema: 'body-v2'
-body_hash: 'sha256:b900e2f9f2ef3a041c266bd670ca43f27bedc9ca37d8915bb68981863f228641'
+body_hash: 'sha256:a6d1f04d72a3e6fe49002296e835296e304a7996b13e3f41f523d819335320e9'
 related:
   - "[[2026-10-04-runtime-manager-architecture-adr]]"
   - "[[2026-10-08-runtime-manager-architecture-linux-placement-research]]"
   - "[[2026-10-04-runtime-manager-architecture-supervisor-contract-adr]]"
   - '[[2026-10-03-runtime-without-service-manager-adr]]'
   - '[[2026-09-26-mcp-purpose-authentication-adr]]'
+  - '[[2026-12-01-runtime-manager-architecture-linux-session-binding-adr]]'
+  - '[[2026-12-01-desktop-tui-decoupling-adr]]'
+  - '[[2026-12-01-desktop-tui-decoupling-plan]]'
 ---
 
-# `runtime-manager-architecture` adr: `Proposed Linux placement amendment preserving native session admission` | (**status:** `proposed`)
+# `runtime-manager-architecture` adr: `Proposed Linux placement amendment preserving native session admission` | (**status:** `accepted`)
+
+Accepted by the operator on 2026-12-01. Basis: the operator's answer "Design Linux first", relayed by ISSUES, which accepts this placement record together with `2026-12-01-runtime-manager-architecture-linux-session-binding-adr`. That record supplies the native session binding whose absence the GNOME evidence below records, so a direct child under the user manager binds to the uid's single active graphical session. The text below is kept as written; its runtime-manager amendments remain to be applied through the owning tools.
 
 ## Problem Statement
 
