@@ -31,7 +31,7 @@ from .categorisation_common import StagedChangeV1, action, action_row, field, he
 from .categorisation_doors import LedgerSplitDoorV1, LedgerSuggestionReviewDoorV1
 from .categorisation_review import ReviewingCategorisationScreen
 from .controller import LedgerWorkspaceController
-from .entries_common import classification_label
+from .entries_common import classification_label, entry_amount_words
 
 
 def most_children() -> int:
@@ -141,10 +141,9 @@ class LedgerSplitScreen(ReviewingCategorisationScreen):
         self.query_one("#categorisation-split-total", Static).update(
             tr(
                 "tui.ledger.categorisation.split.total",
-                children=display_decimal(total),
-                parent=parent.amount,
-                currency=parent.currency,
-                remaining=display_decimal(self.parent_amount() - total),
+                children=entry_amount_words(display_decimal(total), parent.currency),
+                parent=entry_amount_words(parent.amount, parent.currency),
+                remaining=entry_amount_words(display_decimal(self.parent_amount() - total), parent.currency),
             )
         )
 
@@ -202,9 +201,8 @@ class LedgerSplitScreen(ReviewingCategorisationScreen):
             raise ValueError(
                 tr(
                     "tui.ledger.categorisation.split.unbalanced",
-                    children=display_decimal(total),
-                    parent=parent.amount,
-                    currency=parent.currency,
+                    children=entry_amount_words(display_decimal(total), parent.currency),
+                    parent=entry_amount_words(parent.amount, parent.currency),
                 )
             )
         request = LedgerSplitRequest(
@@ -230,8 +228,7 @@ class LedgerSplitScreen(ReviewingCategorisationScreen):
             summary=lambda: tr(
                 "tui.ledger.categorisation.split.stage",
                 count=len(request.children),
-                parent=parent.amount,
-                currency=parent.currency,
+                parent=entry_amount_words(parent.amount, parent.currency),
             ),
             write=write,
             refreshes_workspace=True,

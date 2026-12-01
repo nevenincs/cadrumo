@@ -26,6 +26,7 @@ from ..components.language import localized
 from ..components.theme import tokenised
 from ..components.workspace_host import replace_workspace_body
 from .controller import LedgerWorkspaceController
+from .entries_common import entry_amount_words
 from .models import LedgerFlowState
 from .workspace_presentation import LedgerConfirmationFlowScreen, door_refusal_text, ledger_workspace_page
 
@@ -393,7 +394,7 @@ class LedgerInvoiceWizardScreen(LedgerConfirmationFlowScreen):
             tr(
                 "tui.ledger.invoices.wizard.recorded",
                 number=invoice.invoice_number,
-                total=f"{invoice.grand_total.decimal} {invoice.currency}",
+                total=entry_amount_words(invoice.grand_total.decimal, invoice.currency),
             )
         ]
         if outcome.result.already_existed:

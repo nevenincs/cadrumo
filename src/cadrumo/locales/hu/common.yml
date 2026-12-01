@@ -8664,15 +8664,13 @@ tui:
         reason: Indok (nem kötelező)
         remove_child: Utolsó rész törlése
         review: Felosztás áttekintése
-        stage: A(z) %{parent} %{currency} összegű tétel felosztása a fenti %{count}
-          részre.
+        stage: A(z) %{parent} összegű tétel felosztása a fenti %{count} részre.
         suggestion_heading: Javasolt felosztás
         title: Tétel felosztása
         too_few: Egy felosztáshoz legalább két rész kell.
         too_many: Egy felosztás legfeljebb %{limit} részből állhat.
-        total: 'Részek: %{children} / %{parent} %{currency} · még kiosztandó %{remaining}'
-        unbalanced: A részek összege %{children}, nem a tétel %{parent} %{currency}
-          összege.
+        total: 'Részek: %{children} / %{parent} · még kiosztandó %{remaining}'
+        unbalanced: A részek összege %{children}, nem a tétel %{parent} összege.
       tool:
         allocate: Üzleti használat felosztása
         bulk: Tömeges besorolás
@@ -8823,7 +8821,7 @@ tui:
         lifecycle: Állapot
         marked: Összevonás
       confirm: Megerősítés és mentés
-      entry_label: '{date} · {amount} {currency} · {description}'
+      entry_label: '{date} · {amount} · {description}'
       export:
         again: Új exportálás indítása
         confirming: Ellenőrizd a fenti célt, majd erősítsd meg a fájl írásához.
@@ -8971,8 +8969,8 @@ tui:
       add_label: Számla PDF-jének vagy képének hozzáadása
       added: '{file} hozzáadva.'
       adding: A dokumentum biztonságos tárolása…
-      already_confirmed: A(z) {number} számla már rögzítve volt (összesen {total}
-        {currency}); semmi sem került hozzáadásra.
+      already_confirmed: A(z) {number} számla már rögzítve volt (összesen {total});
+        semmi sem került hozzáadásra.
       column:
         file: Fájl
         invoice: Számla
@@ -8980,13 +8978,13 @@ tui:
         type: Típus
       confirm: Megerősítés számlaként
       confirm_failed: A számla nem került rögzítésre.
-      confirmed: 'A(z) {number} számla rögzítve: összesen {total} {currency}.'
+      confirmed: 'A(z) {number} számla rögzítve: összesen {total}.'
       confirming: A számla rögzítése a dokumentum alapján…
       detail: 'Méret: {size} bájt · hozzáadva: {captured}'
       draft:
         adjustments: 'Áfapótlék: {recargo} · forrásadó kulcsa: {retention_rate} ·
           forrásadó-levonás: {retention} · ügyfél nevében kifizetett költségek: {suplidos}'
-        amounts: Alap {base} · IVA {rate}% = {iva} · összesen {total} {currency}
+        amounts: Alap {base} · IVA {rate}% = {iva} · összesen {total}
         breakdown: '{index}. adókulcs: {rate} · adóalap: {base} · áfa: {iva} · áfapótlék
           kulcsa: {recargo_rate} · áfapótlék: {recargo}'
         breakdown_empty: Nincs adókulcsonkénti bontás
@@ -9465,13 +9463,13 @@ tui:
       success: 'A(z) {number} számla rögzítve: alap {base}, IVA {iva}, összesen {total}
         {currency}.'
       summary:
-        amounts: Adóalap {base} {currency} · IVA-kulcs {rate}
+        amounts: Adóalap {base} · IVA-kulcs {rate}
         counterparty: 'Partner: {name} · NIF {nif} · {country}'
         identity: '{kind} számla: {number}, kelte {date}'
         lease: 'Üzleti célú helyiség bérlete · ingatlan fekvése: {situacion} · kataszteri
           azonosító: {referencia}'
         operation: '349-es ügyletkód: {code} · teljesítés dátuma: {date}'
-        recargo: 'Kiegyenlítő pótlék: {amount} {currency}'
+        recargo: 'Kiegyenlítő pótlék: {amount}'
         rectifies: Helyesbíti a(z) {number} számlát
         retention: 'IRPF-levonás: kulcs {rate} · összeg {amount}'
       title: Számla hozzáadása
@@ -9719,7 +9717,7 @@ tui:
       staged_heading: 'Ezeket a módosításokat menti:'
       stale: Ez a rekord megváltozott, mióta megnyitottad. Lépj vissza, és nyisd meg
         újra, mielőtt módosítod.
-      totals: '{base} + {iva} = {total} {currency}'
+      totals: '{base} + {iva} = {total}'
       transaction_detail: Tétel részletei
       transaction_field:
         accrual_date: IRPF szerinti elszámolás dátuma (ÉÉÉÉ-HH-NN, nem kötelező)
@@ -10327,7 +10325,7 @@ tui:
       empty: A profilodban még nincsenek kapcsolódó rekordok.
       fact_stated: '[x] {words}'
       fact_unstated: '[ ] {words}'
-      ledger_row: '{date} · {direction} {amount} {currency} · {description}'
+      ledger_row: '{date} · {direction} {amount} · {description}'
       linked_rows: Kapcsolt főkönyvi tételek
       linked_rows_none: Nincs kapcsolt főkönyvi tétel.
       linked_rows_shown: '{total} közül {shown} látható'

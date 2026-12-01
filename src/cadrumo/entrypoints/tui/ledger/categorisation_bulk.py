@@ -42,7 +42,7 @@ from .categorisation_common import (
 )
 from .categorisation_doors import LedgerBulkClassifyDoorV1, LedgerSelectionDoorV1
 from .controller import LedgerWorkspaceController
-from .entries_common import classification_label
+from .entries_common import classification_label, entry_amount_words, entry_date_words
 from .served_periods import ServedPeriodPicker, served_options
 from .text_values import blank_to_none
 
@@ -205,8 +205,8 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
                 transaction = row.transaction
                 table.add_row(
                     short_id(transaction.transaction_id),
-                    transaction.date,
-                    f"{transaction.amount} {transaction.currency}",
+                    entry_date_words(transaction.date),
+                    entry_amount_words(transaction.amount, transaction.currency),
                     transaction.description,
                     classification_label(transaction.business_classification),
                     key=transaction.transaction_id,

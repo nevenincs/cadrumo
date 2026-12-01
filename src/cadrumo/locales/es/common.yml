@@ -8705,16 +8705,13 @@ tui:
         reason: Motivo (opcional)
         remove_child: Quitar la última parte
         review: Revisar la división
-        stage: Dividir el apunte de %{parent} %{currency} en las %{count} partes de
-          arriba.
+        stage: Dividir el apunte de %{parent} en las %{count} partes de arriba.
         suggestion_heading: División sugerida
         title: Dividir apunte
         too_few: Una división necesita al menos dos partes.
         too_many: Una división tiene como máximo %{limit} partes.
-        total: Partes %{children} de %{parent} %{currency} · pendiente de asignar
-          %{remaining}
-        unbalanced: Las partes suman %{children}, no los %{parent} %{currency} del
-          apunte.
+        total: Partes %{children} de %{parent} · pendiente de asignar %{remaining}
+        unbalanced: Las partes suman %{children}, no los %{parent} del apunte.
       tool:
         allocate: Asignar uso profesional
         bulk: Clasificación masiva
@@ -8867,7 +8864,7 @@ tui:
         lifecycle: Estado
         marked: Fusionar
       confirm: Confirmar y guardar
-      entry_label: '{date} · {amount} {currency} · {description}'
+      entry_label: '{date} · {amount} · {description}'
       export:
         again: Iniciar otra exportación
         confirming: Revisa el destino de arriba y confirma para escribir el fichero.
@@ -9016,7 +9013,7 @@ tui:
       add_label: Añade un PDF o una imagen de una factura
       added: Se ha añadido {file}.
       adding: Guardando el documento de forma segura…
-      already_confirmed: La factura {number} ya estaba registrada (total {total} {currency});
+      already_confirmed: La factura {number} ya estaba registrada (total {total});
         no se ha añadido nada.
       column:
         file: Fichero
@@ -9025,13 +9022,13 @@ tui:
         type: Tipo
       confirm: Confirmar como factura
       confirm_failed: La factura no se ha registrado.
-      confirmed: 'Factura {number} registrada: total {total} {currency}.'
+      confirmed: 'Factura {number} registrada: total {total}.'
       confirming: Registrando la factura a partir del documento…
       detail: 'Tamaño: {size} bytes · añadido {captured}'
       draft:
         adjustments: 'Recargo: {recargo} · tipo de retención: {retention_rate} · retención:
           {retention} · suplidos: {suplidos}'
-        amounts: Base {base} · IVA {rate}% = {iva} · total {total} {currency}
+        amounts: Base {base} · IVA {rate}% = {iva} · total {total}
         breakdown: '{index}. tipo: {rate} · base: {base} · IVA: {iva} · tipo de recargo:
           {recargo_rate} · recargo: {recargo}'
         breakdown_empty: No hay desglose por tipo
@@ -9514,13 +9511,13 @@ tui:
       success: 'Factura {number} registrada: base {base}, IVA {iva}, total {total}
         {currency}.'
       summary:
-        amounts: Base imponible {base} {currency} · tipo de IVA {rate}
+        amounts: Base imponible {base} · tipo de IVA {rate}
         counterparty: 'Contraparte: {name} · NIF {nif} · {country}'
         identity: Factura {kind} {number} con fecha {date}
         lease: Arrendamiento de local de negocio · situación {situacion} · referencia
           catastral {referencia}
         operation: Clave del modelo 349 {code} · fecha de la operación {date}
-        recargo: Recargo de equivalencia {amount} {currency}
+        recargo: Recargo de equivalencia {amount}
         rectifies: Rectifica la factura {number}
         retention: 'Retención de IRPF: tipo {rate} · importe {amount}'
       title: Añadir una factura
@@ -9770,7 +9767,7 @@ tui:
       staged_heading: 'Se guardarán estos cambios:'
       stale: Este registro ha cambiado después de que lo abrieras. Vuelve atrás y
         ábrelo de nuevo antes de cambiarlo.
-      totals: '{base} + {iva} = {total} {currency}'
+      totals: '{base} + {iva} = {total}'
       transaction_detail: Detalle del apunte
       transaction_field:
         accrual_date: Fecha de devengo en Renta (AAAA-MM-DD, opcional)
@@ -10374,7 +10371,7 @@ tui:
       empty: Tu perfil aún no tiene registros relacionados.
       fact_stated: '[x] {words}'
       fact_unstated: '[ ] {words}'
-      ledger_row: '{date} · {direction} {amount} {currency} · {description}'
+      ledger_row: '{date} · {direction} {amount} · {description}'
       linked_rows: Movimientos del libro vinculados
       linked_rows_none: No hay ningún movimiento del libro vinculado.
       linked_rows_shown: Se muestran {shown} de {total}

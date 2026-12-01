@@ -13,6 +13,7 @@ from ....application.ledger.invoice_evidence_operation_dtos import (
 from ....application.operations.public_scalar import PublicDecimal
 from ....core.i18n.render import tr
 from ....domain.iva.schema import InvoiceKind
+from .entries_common import entry_amount_words
 from .models import LedgerEvidenceDraftV1
 
 _KIND_LOCALE_KEYS: Final[dict[InvoiceKind, str]] = {
@@ -32,6 +33,9 @@ def draft_lines(draft: LedgerEvidenceDraftV1) -> tuple[str, ...]:
     def shown(value: str | None) -> str:
         return unread if value is None else value
 
+    def money(value: str | None) -> str:
+        return unread if value is None else entry_amount_words(value, draft.currency)
+
     if draft.full_projection is None:
         lines: tuple[str, ...] = (
             tr(
@@ -46,11 +50,10 @@ def draft_lines(draft: LedgerEvidenceDraftV1) -> tuple[str, ...]:
             ),
             tr(
                 "tui.ledger.evidence.draft.amounts",
-                base=shown(draft.taxable_base),
+                base=money(draft.taxable_base),
                 rate=shown(draft.iva_rate),
-                iva=shown(draft.iva_amount),
-                total=shown(draft.grand_total),
-                currency=shown(draft.currency),
+                iva=money(draft.iva_amount),
+                total=money(draft.grand_total),
             ),
             tr("tui.ledger.evidence.draft.discrepancies", count=draft.discrepancies),
         )
@@ -72,6 +75,9 @@ def _full_draft_lines(
 
     def amount(value: PublicDecimal | None) -> str:
         return unread if value is None else value.decimal
+
+    def money(value: PublicDecimal | None) -> str:
+        return unread if value is None else entry_amount_words(value.decimal, projection.currency)
 
     def invoice_kind(value: InvoiceKind | None) -> str:
         return unread if value is None else tr(_KIND_LOCALE_KEYS[value])
@@ -110,11 +116,10 @@ def _full_draft_lines(
         ),
         tr(
             "tui.ledger.evidence.draft.amounts",
-            base=amount(projection.taxable_base),
+            base=money(projection.taxable_base),
             rate=amount(projection.iva_rate),
-            iva=amount(projection.iva_amount),
-            total=amount(projection.grand_total),
-            currency=shown(projection.currency),
+            iva=money(projection.iva_amount),
+            total=money(projection.grand_total),
         ),
         tr("tui.ledger.evidence.draft.regime", value=shown(projection.regime_legend)),
         tr(

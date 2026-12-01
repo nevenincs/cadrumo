@@ -8509,15 +8509,13 @@ tui:
         reason: Reason (optional)
         remove_child: Remove last child
         review: Review split
-        stage: Split the entry of %{parent} %{currency} into the %{count} children
-          above.
+        stage: Split the entry of %{parent} into the %{count} children above.
         suggestion_heading: Suggested split
         title: Split entry
         too_few: A split needs at least two children.
         too_many: A split has at most %{limit} children.
-        total: Children %{children} of %{parent} %{currency} · left to assign %{remaining}
-        unbalanced: The children add up to %{children}, not to the entry's %{parent}
-          %{currency}.
+        total: Children %{children} of %{parent} · left to assign %{remaining}
+        unbalanced: The children add up to %{children}, not to the entry's %{parent}.
       tool:
         allocate: Allocate business use
         bulk: Bulk classify
@@ -8670,7 +8668,7 @@ tui:
         lifecycle: State
         marked: Merge
       confirm: Confirm and save
-      entry_label: '{date} · {amount} {currency} · {description}'
+      entry_label: '{date} · {amount} · {description}'
       export:
         again: Start another export
         confirming: Check the destination above, then confirm to write the file.
@@ -8813,8 +8811,8 @@ tui:
       add_label: Add a PDF or image of an invoice
       added: '{file} was added.'
       adding: Storing the document securely…
-      already_confirmed: Invoice {number} was already recorded (total {total} {currency});
-        nothing was added.
+      already_confirmed: Invoice {number} was already recorded (total {total}); nothing
+        was added.
       column:
         file: File
         invoice: Invoice
@@ -8822,13 +8820,13 @@ tui:
         type: Type
       confirm: Confirm as invoice
       confirm_failed: The invoice was not recorded.
-      confirmed: 'Invoice {number} recorded: total {total} {currency}.'
+      confirmed: 'Invoice {number} recorded: total {total}.'
       confirming: Recording the invoice from the document…
       detail: 'Size: {size} bytes · added {captured}'
       draft:
         adjustments: 'Surcharge: {recargo} · withholding rate: {retention_rate} ·
           withholding: {retention} · pass-through expenses: {suplidos}'
-        amounts: Base {base} · VAT {rate}% = {iva} · total {total} {currency}
+        amounts: Base {base} · VAT {rate}% = {iva} · total {total}
         breakdown: '{index}. rate: {rate} · base: {base} · IVA: {iva} · surcharge
           rate: {recargo_rate} · surcharge: {recargo}'
         breakdown_empty: No rate breakdown
@@ -9296,13 +9294,13 @@ tui:
       situacion_none: Choose a property situation (optional)
       success: 'Invoice {number} recorded: base {base}, VAT {iva}, total {total} {currency}.'
       summary:
-        amounts: Taxable base {base} {currency} · VAT rate {rate}
+        amounts: Taxable base {base} · VAT rate {rate}
         counterparty: 'Counterparty: {name} · NIF {nif} · {country}'
         identity: '{kind} invoice {number} dated {date}'
         lease: Business premises lease · property location {situacion} · cadastral
           reference {referencia}
         operation: Modelo 349 key {code} · operation date {date}
-        recargo: Equivalence surcharge {amount} {currency}
+        recargo: Equivalence surcharge {amount}
         rectifies: Corrects invoice {number}
         retention: 'IRPF withholding: rate {rate} · amount {amount}'
       title: Add an invoice
@@ -9550,7 +9548,7 @@ tui:
       staged_heading: 'These changes will be saved:'
       stale: This record changed after you opened it. Go back and open it again before
         changing it.
-      totals: '{base} + {iva} = {total} {currency}'
+      totals: '{base} + {iva} = {total}'
       transaction_detail: Entry detail
       transaction_field:
         accrual_date: Accrual date for Renta (YYYY-MM-DD, optional)
@@ -10146,7 +10144,7 @@ tui:
       empty: Your profile has no related records yet.
       fact_stated: '[x] {words}'
       fact_unstated: '[ ] {words}'
-      ledger_row: '{date} · {direction} {amount} {currency} · {description}'
+      ledger_row: '{date} · {direction} {amount} · {description}'
       linked_rows: Linked ledger entries
       linked_rows_none: No ledger entry is linked.
       linked_rows_shown: '{shown} of {total} shown'

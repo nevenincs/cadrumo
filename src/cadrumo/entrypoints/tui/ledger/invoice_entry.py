@@ -20,6 +20,7 @@ from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..account import AccountSessionExpiredError
 from ..components.language import localized
 from .controller import LedgerWorkspaceController
+from .entries_common import entry_amount_words
 from .invoice_entry_wording import SITUACION_LOCALE_KEYS, invoice_line_row, supplemental_summary_lines
 from .models import LedgerFlowState, LedgerInvoiceClassChoice, LedgerInvoiceEntryV1, LedgerInvoiceLineEntryV1
 from .text_values import field_label
@@ -455,9 +456,8 @@ class LedgerInvoiceEntryScreen(LedgerConfirmationFlowScreen):
             lines.append(
                 tr(
                     "tui.ledger.invoice.summary.amounts",
-                    base="-" if entry.taxable_base is None else format(entry.taxable_base, "f"),
+                    base="-" if entry.taxable_base is None else entry_amount_words(entry.taxable_base, entry.currency),
                     rate="-" if entry.iva_rate is None else format(entry.iva_rate, "f"),
-                    currency=entry.currency,
                 )
             )
         lines.extend(supplemental_summary_lines(entry))
