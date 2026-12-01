@@ -26,7 +26,9 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Mapping, MutableMapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from time import monotonic, sleep
 from typing import Final, Literal
 from uuid import UUID, uuid4
 
@@ -45,6 +47,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationObservationSuccessV1,
     OperationResponseApplyRequestV1,
     OperationResponseRejectRequestV1,
+    OperationResultProjectionRefusalCode,
     OperationResultProjectionRequestV1,
     OperationReviewProjectionRequestV1,
 )
@@ -105,6 +108,19 @@ _LOGGER = logging.getLogger(__name__)
 _EVENT_PAGE: Final = 64
 _MAX_WATCHED: Final = 16
 _MAX_PAYLOAD_TEXT: Final = 12_288
+# How long a stopped operation's detail is waited for while the worker answers
+# that the terminal record it is asked about is not yet the one it reads, and
+# the pauses between reads. The worker stores the detail before that record, so
+# any other refusal, an unrecorded detail among them, is final.
+_DETAIL_PATIENCE_SECONDS: Final = 5.0
+_DETAIL_FIRST_PAUSE_SECONDS: Final = 0.1
+_DETAIL_LONGEST_PAUSE_SECONDS: Final = 0.8
+_DETAIL_STILL_ARRIVING: Final = frozenset(
+    {
+        OperationResultProjectionRefusalCode.OPERATION_NOT_TERMINAL.value,
+        OperationResultProjectionRefusalCode.STALE_OPERATION_REVISION.value,
+    }
+)
 
 
 class RelayRefusedError(Exception):
@@ -325,6 +341,25 @@ class OperationRelay:
         return schema
 
     def _result(self, operation_id: str, *, deadline: float) -> dict[str, object]:
+        # A stopped operation's detail is read again while the worker can still
+        # release it: its terminal record may be observed before the detail
+        # read sees the same revision. Any other answer is final at once.
+        patience = min(deadline, monotonic() + _DETAIL_PATIENCE_SECONDS)
+        pause = _DETAIL_FIRST_PAUSE_SECONDS
+        attempts = 1
+        while True:
+            read = self._result_once(operation_id, deadline=deadline)
+            if not isinstance(read, _PendingDetail):
+                return read
+            wait = min(pause, patience - monotonic())
+            if wait <= 0:
+                _log_unread_result(read.projection, cause="projection_refused", read_code=read.code, attempts=attempts)
+                raise RelayRefusedError("no_result")
+            sleep(wait)
+            pause = min(pause * 2, _DETAIL_LONGEST_PAUSE_SECONDS)
+            attempts += 1
+
+    def _result_once(self, operation_id: str, *, deadline: float) -> dict[str, object] | _PendingDetail:
         projection = self._observe(operation_id, 0, deadline=deadline).projection
         contract = projection.definition_contract
         try:
@@ -355,9 +390,10 @@ class OperationRelay:
             raise RelayRefusedError("unavailable") from None
         if document.get("outcome") == "refused":
             code = document.get("code")
-            _log_unread_result(
-                projection, cause="projection_refused", read_code=code if isinstance(code, str) else "unnamed"
-            )
+            read_code = code if isinstance(code, str) else "unnamed"
+            if schema == operation_error_detail_schema() and read_code in _DETAIL_STILL_ARRIVING:
+                return _PendingDetail(projection, read_code)
+            _log_unread_result(projection, cause="projection_refused", read_code=read_code)
             raise RelayRefusedError("no_result")
         if document.get("result_schema") != schema.model_dump(mode="json") or document.get(
             "definition_contract_digest"
@@ -469,7 +505,17 @@ class OperationRelay:
         return {"kind": "operation_cancel_requested", "operation_id": operation_id}
 
 
-def _log_unread_result(projection: OperationPublicProjectionV1, *, cause: str, read_code: str) -> None:
+@dataclass(frozen=True, slots=True)
+class _PendingDetail:
+    """A stopped operation's detail the worker answered it cannot release yet, and why."""
+
+    projection: OperationPublicProjectionV1
+    code: str
+
+
+def _log_unread_result(
+    projection: OperationPublicProjectionV1, *, cause: str, read_code: str, attempts: int = 1
+) -> None:
     """Record once why a settled operation's result or refusal detail could not be read for the window.
 
     Only the operation's identity, its terminal facts and closed codes are
@@ -487,6 +533,7 @@ def _log_unread_result(projection: OperationPublicProjectionV1, *, cause: str, r
             "refusal_code": projection.refusal_ref or projection.failure_error_code or "none",
             "cause": cause,
             "read_code": read_code,
+            "attempts": attempts,
         },
     )
 
