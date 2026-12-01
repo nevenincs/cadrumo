@@ -29,6 +29,8 @@ pub mod admission;
 pub mod components;
 pub mod google;
 pub mod reports;
+#[cfg(test)]
+mod window_schema;
 pub mod wire;
 
 use super::sign_in::{Presence, SignIn, wire::SignInStatus};
@@ -105,10 +107,15 @@ fn lock<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     value.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-/// Whether the window is shown setup: `Unavailable` until the engine's side is
-/// first read and whenever the snapshot cannot be composed, `Ready` with the
+/// Whether the window is shown setup: `unavailable` until the engine's side is
+/// first read and whenever the snapshot cannot be composed, `ready` with the
 /// snapshot otherwise, signed in or not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "SetupAvailability")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Availability {
     Unavailable,
@@ -179,9 +186,19 @@ impl Apart {
 }
 
 /// What every setup command answers and the observe channel carries.
+/// `revision` grows with every change; `snapshot` is present exactly when
+/// `state` is `ready`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct DesktopSetup {
     revision: u64,
+    /// `ready` with the snapshot whether or not anyone is signed in and
+    /// whether or not the profile's runtime answers: the components are this
+    /// installation's. Signed out, `google` reads `signed_out` and what is a
+    /// profile's is refused as `not_signed_in`; signed in while the runtime
+    /// does not answer, `google` reads `unknown` and what is the profile's is
+    /// refused as `unavailable`. `unavailable` only while this window's own
+    /// setup engine cannot be read.
     state: Availability,
     snapshot: Option<Snapshot>,
 }

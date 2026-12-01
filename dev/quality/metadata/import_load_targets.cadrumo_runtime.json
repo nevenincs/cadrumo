@@ -26,6 +26,7 @@
         "cadrumo_runtime.adapters.linux_logind_bus",
         "cadrumo_runtime.adapters.linux_logind_native",
         "cadrumo_runtime.adapters.linux_pidfd",
+        "cadrumo_runtime.adapters.linux_session_binding",
         "cadrumo_runtime.adapters.linux_worker_process",
         "cadrumo_runtime.adapters.login",
         "cadrumo_runtime.adapters.login_policy",

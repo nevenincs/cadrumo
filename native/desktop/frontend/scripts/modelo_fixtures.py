@@ -139,9 +139,6 @@ RECEIPT_ON = (4, 21, 9, 30)
 AEAT_ONLY = ("130", "2T")
 AEAT_PRESENTED_ON = (7, 14, 11, 0)
 AEAT_SEEN_ON = (7, 15, 9, 0)
-#: What the calculated-only profile states over the activity persona: no estimation regime, as a filer who never
-#: answered it.
-UNREGIMED: tuple[tuple[str, object], ...] = (("irpf.estimation_regime", None),)
 #: The value the edit scenarios type over a Modelo 130 box, as the desktop stages it.
 EDIT_130: tuple[tuple[str, str], ...] = (("06", "1234.56"),)
 #: The box and figure the correction of the recorded 130 states, as the filer types it.
@@ -3931,11 +3928,11 @@ def _write_filed_part(directory: Path) -> None:
 def _write_income_part(directory: Path) -> None:
     """Its own profile, whose ledger carries the quarter's income and whose declaration is calculated only.
 
-    It records no estimation regime, so its form shows what that leaves it waiting on.
+    The persona states its estimation method: a Modelo 130 is not created without it.
     """
     with (
         scratch_tree() as tmp,
-        _seeded(Path(tmp), stated=UNREGIMED) as booked,
+        _seeded(Path(tmp)) as booked,
     ):
         booked.recalculate()
         _write_form(directory, booked, "modelo-130-1T-income")

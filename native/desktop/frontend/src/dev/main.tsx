@@ -24,6 +24,7 @@ import { LEDGER_SHAPES } from "./ledgerFixture";
 import { JOB_SCENARIOS } from "./backgroundTasksFixture";
 import { modeloShape } from "./modeloFixture";
 import { findScenario, type Scenario } from "./scenarios";
+import { INSTALLATION_MODES } from "./installationFixture";
 import { SETUP_SHAPES } from "./setupFixture";
 import { parseFixtureEngineHealth } from "./fixtures/agentCatalog";
 
@@ -157,6 +158,10 @@ function readParams() {
     ),
     // The shape of the component setup.
     setup: SETUP_SHAPES.find((shape) => shape === params.get("setup")),
+    // How the installation acts answer.
+    installation: INSTALLATION_MODES.find(
+      (mode) => mode === params.get("installation"),
+    ),
     // How the made-up ledger answers.
     ledger: LEDGER_SHAPES.find((shape) => shape === params.get("ledger")),
     // The background classification jobs the profile holds.
@@ -361,6 +366,7 @@ function Scenarios() {
       localEngine: initial.localEngine,
       readingDefault: initial.readingDefault,
       setup: initial.setup,
+      installation: initial.installation,
       ledger: initial.ledger,
       jobs: initial.jobs,
       modelo: initial.modelo,

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 /// The user's runtime directory, refused unless this user owns it and no one else may
 /// enter it.
-fn runtime_directory() -> io::Result<PathBuf> {
+pub(super) fn runtime_directory() -> io::Result<PathBuf> {
     let directory = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())

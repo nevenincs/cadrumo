@@ -6140,6 +6140,18 @@ desktop:
         El clauer del sistema no està disponible.
       login_mismatch: El teu inici de sessió és d'una sessió anterior en aquest ordinador.
         Torna a iniciar la sessió.
+      login_session_inactive: La teva sessió d'escriptori no és l'activa. Torna-hi
+        i obre Cadrumo de nou.
+      login_session_none: Cadrumo no sap a quina sessió d'escriptori has entrat. Inicia
+        la sessió a l'escriptori de l'ordinador i obre-hi Cadrumo.
+      login_session_outside: Cadrumo no s'ha obert des de la teva sessió d'escriptori.
+        Obre'l des del menú d'aplicacions.
+      login_session_restarted: L'ordinador s'ha reiniciat mentre Cadrumo s'obria.
+        Torna a obrir Cadrumo.
+      login_session_several: Has iniciat la sessió a l'escriptori d'aquest ordinador
+        més d'una vegada. Tanca les altres sessions d'escriptori i torna a obrir Cadrumo.
+      login_session_unreadable: Cadrumo no ha pogut confirmar la teva sessió d'escriptori.
+        Obre els registres per veure'n els detalls.
       manager: Cadrumo no s'ha pogut iniciar. Obre els registres per veure'n els detalls.
       other: No s'ha pogut iniciar la sessió. Torna-ho a provar.
       profile_locked: Aquest perfil està bloquejat. Inicia la sessió amb la seva contrasenya
@@ -7333,9 +7345,6 @@ navigation:
     reference:
       keywords: referència normativa legislació fonts boe
       label: Referència
-    terminal:
-      keywords: terminal espai de treball tui
-      label: Espai de treball
     withholding:
       keywords: retencions ingressos a compte retenciones irpf
       label: Retencions
@@ -8510,7 +8519,6 @@ tui:
       destructive_title: Confirma aquest canvi
       diagnostics:
         column:
-          cache_hits: A la memòria cau
           calls: Crides
           classified: Classificats
           cost: Cost estimat
@@ -8519,28 +8527,24 @@ tui:
           mean: Mitjana aritmètica
           medium: Mitjana
           provider: Proveïdor
-          tokens: Fragments llegits / escrits
           unpriced: Sense preu
         confidence_heading: Confiança per proveïdor
         empty: No es van registrar classificacions suggerides en aquest interval.
+        period: Període de l'informe
         prompt: Ús, cost i confiança de les classificacions suggerides. Les crides
           sense preu es compten, mai no es valoren a zero.
         read: Llegeix l'informe
-        since: Des de (AAAA-MM-DD, opcional)
         threshold_invalid: Escriu el llindar com un percentatge entre 0 i 100, per
           exemple 50.
-        threshold_percent: Llindar de confiança baixa (%)
+        threshold_percent: Llindar de confiança baixa
         title: Diagnòstic del classificador
         totals:
-          cache_hits: 'Respostes des de la memòria cau: %{count}'
           calls: 'Crides: %{count}'
           confidence: 'Classificacions suggerides: %{classified} · amb confiança inferior
             al %{threshold}: %{low}'
           cost: 'Cost estimat: %{cost}'
           cost_unknown: 'Cost estimat: desconegut'
-          text: 'Fragments de text llegits: %{input} · escrits: %{output}'
           unpriced: 'Crides sense preu: %{count}'
-        until: Fins a (AAAA-MM-DD, opcional)
         usage_heading: Ús per proveïdor
       entry: 'Apunt: %{entry}'
       failed: No s'ha fet.

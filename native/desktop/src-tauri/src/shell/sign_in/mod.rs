@@ -1008,7 +1008,7 @@ fn native_runtime(launch: &Launch) -> Result<watch::Native> {
     })
 }
 
-fn resolve_image(launch: &Launch, entrypoint: &str) -> Result<ChildConfiguration> {
+pub(crate) fn resolve_image(launch: &Launch, entrypoint: &str) -> Result<ChildConfiguration> {
     let contract: Contract =
         serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/contract.json")))
             .map_err(|_| failure(ErrorCode::PackageUnavailable))?;
@@ -1057,7 +1057,22 @@ fn resolve_image(launch: &Launch, entrypoint: &str) -> Result<ChildConfiguration
 // A host whose runtime the native client cannot reach yet must not claim a
 // positively observed sign-in.
 fn supported() -> bool {
-    cfg!(any(windows, target_os = "macos"))
+    cfg!(any(windows, target_os = "macos", target_os = "linux"))
+}
+
+/// The sign-in refusal that says why the window's own login cannot be bound to a
+/// session. Reasons a person cannot act on differently share one code.
+#[cfg(any(target_os = "linux", test))]
+fn login_session_code(refusal: cadrumo_manager::session_binding::Refusal) -> &'static str {
+    use cadrumo_manager::session_binding::Refusal;
+    match refusal {
+        Refusal::NoGraphicalSession => "LOGIN_SESSION_NONE",
+        Refusal::SeveralGraphicalSessions => "LOGIN_SESSION_SEVERAL",
+        Refusal::GraphicalSessionInactive => "LOGIN_SESSION_INACTIVE",
+        Refusal::OutsideUserManager => "LOGIN_SESSION_OUTSIDE",
+        Refusal::BootChanged => "LOGIN_SESSION_RESTARTED",
+        Refusal::OwnerMismatch | Refusal::LookupFailed => "LOGIN_SESSION_UNREADABLE",
+    }
 }
 
 pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
@@ -1096,6 +1111,12 @@ pub async fn sign_in_status(
 ) -> Result<SignInStatus> {
     if !supported() {
         return Ok(SignInStatus::unsupported());
+    }
+    // The runtime binds the window to its login by the same rule; when the rule refuses,
+    // no runtime can admit the window, and the status says why.
+    #[cfg(target_os = "linux")]
+    if let Some(refusal) = manager.check_login().await? {
+        return Ok(SignInStatus::login_refused(login_session_code(refusal)));
     }
     // Dispatch completion is not runtime readiness. The canonical CLI below
     // remains the only authority on availability and authentication.
@@ -1409,8 +1430,31 @@ mod tests {
             assert_eq!(status.refusal.unwrap().code, "runtime_unavailable");
         }
         check(crate::manager::StartOutcome::Dispatched);
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
         check(crate::manager::StartOutcome::Unsupported);
+    }
+
+    #[test]
+    fn every_login_session_refusal_has_its_own_or_a_shared_unreadable_code() {
+        use cadrumo_manager::session_binding::Refusal;
+        let codes = [
+            (Refusal::NoGraphicalSession, "LOGIN_SESSION_NONE"),
+            (Refusal::SeveralGraphicalSessions, "LOGIN_SESSION_SEVERAL"),
+            (Refusal::GraphicalSessionInactive, "LOGIN_SESSION_INACTIVE"),
+            (Refusal::OutsideUserManager, "LOGIN_SESSION_OUTSIDE"),
+            (Refusal::BootChanged, "LOGIN_SESSION_RESTARTED"),
+            (Refusal::OwnerMismatch, "LOGIN_SESSION_UNREADABLE"),
+            (Refusal::LookupFailed, "LOGIN_SESSION_UNREADABLE"),
+        ];
+        for (refusal, code) in codes {
+            assert_eq!(super::login_session_code(refusal), code, "{refusal}");
+        }
+        let status = SignInStatus::login_refused("LOGIN_SESSION_SEVERAL");
+        let document = serde_json::to_value(&status).unwrap();
+        assert_eq!(document["supported"], true);
+        assert_eq!(document["runtimeAvailable"], false);
+        assert_eq!(document["state"], "unknown");
+        assert_eq!(document["refusal"]["code"], "LOGIN_SESSION_SEVERAL");
     }
 
     #[test]

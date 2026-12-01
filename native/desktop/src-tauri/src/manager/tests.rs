@@ -204,9 +204,15 @@ fn fixture(target: Result<std::result::Result<PathBuf, &'static str>>) -> Arc<Ma
         spawn_fence: Arc::new(Mutex::new(())),
         closing: tokio::sync::Notify::new(),
         supervision: Arc::new(tokio::sync::watch::Sender::new(0)),
-        observation: observation::Observer::new(cfg!(any(windows, target_os = "macos"))),
-        #[cfg(any(windows, target_os = "macos"))]
+        observation: observation::Observer::new(cfg!(any(
+            windows,
+            target_os = "macos",
+            target_os = "linux"
+        ))),
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         host: Mutex::new(None),
+        #[cfg(target_os = "linux")]
+        login_refusal: Mutex::new(None),
     })
 }
 

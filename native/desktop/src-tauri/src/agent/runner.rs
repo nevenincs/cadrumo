@@ -173,7 +173,8 @@ pub fn start_child(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let entered = Instant::now();
-    let child = command.spawn().map_err(spawn_failure)?;
+    let child =
+        cadrumo_application::process::creation::run(|| command.spawn()).map_err(spawn_failure)?;
     let created = Instant::now();
     let mut supervised = supervise(child, scope, bearer, signals, diagnostics)?;
     supervised.phases = SpawnPhases {

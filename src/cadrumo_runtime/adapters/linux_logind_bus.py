@@ -37,6 +37,7 @@ _PROPERTY_SIGNATURES = {
     "Class": b"s",
     "Type": b"s",
     "State": b"s",
+    "Remote": b"b",
     "LockedHint": b"b",
 }
 
@@ -295,7 +296,7 @@ class SessionBus:
             raise unavailable()
         session_id, uid, created = values["Id"], values["User"], values["TimestampMonotonic"]
         session_class, session_type, state = values["Class"], values["Type"], values["State"]
-        locked = values["LockedHint"]
+        locked, remote = values["LockedHint"], values["Remote"]
         if not isinstance(session_id, str):
             raise unavailable()
         if type(uid) is not int:
@@ -308,6 +309,6 @@ class SessionBus:
             raise unavailable()
         if not isinstance(state, str):
             raise unavailable()
-        if type(locked) is not bool:
+        if type(locked) is not bool or type(remote) is not bool:
             raise unavailable()
-        return SessionRecord(session_id, uid, created, session_class, session_type, state, locked)
+        return SessionRecord(session_id, uid, created, session_class, session_type, state, locked, remote)

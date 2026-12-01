@@ -450,6 +450,62 @@ test("runtime-unavailable remains distinct from unknown presence", async ({
   expect((await signInState(target)).tuiStarts).toBe(0);
 });
 
+test("a login bound to no single desktop session says why and offers no service start", async ({
+  page: target,
+}) => {
+  await signInHost(target);
+  const dialog = target.locator(".sign-in");
+  const start = dialog.getByRole("button", {
+    name: label("desktop.signin.start_services"),
+  });
+  const refusals: [string, string][] = [
+    ["LOGIN_SESSION_NONE", "desktop.signin.refused.login_session_none"],
+    ["LOGIN_SESSION_SEVERAL", "desktop.signin.refused.login_session_several"],
+    ["LOGIN_SESSION_INACTIVE", "desktop.signin.refused.login_session_inactive"],
+    ["LOGIN_SESSION_OUTSIDE", "desktop.signin.refused.login_session_outside"],
+    [
+      "LOGIN_SESSION_RESTARTED",
+      "desktop.signin.refused.login_session_restarted",
+    ],
+    [
+      "LOGIN_SESSION_UNREADABLE",
+      "desktop.signin.refused.login_session_unreadable",
+    ],
+  ];
+  for (const [code, key] of refusals) {
+    await target.evaluate((code) => {
+      Object.assign(
+        (window as unknown as { __signInTest: object }).__signInTest,
+        {
+          presence: "unknown",
+          runtimeAvailable: false,
+          refusal: { code, retryAfterSeconds: null },
+        },
+      );
+      window.dispatchEvent(new Event("focus"));
+    }, code);
+    await expect(dialog.getByText(label(key))).toBeVisible();
+    await expect(dialog.getByRole("heading")).toHaveText(
+      label("desktop.account.services_down"),
+    );
+    // Starting services would meet the same refusal.
+    await expect(start).toHaveCount(0);
+    await expect(
+      target.getByLabel(label("desktop.signin.password"), { exact: true }),
+    ).toHaveCount(0);
+  }
+  // Once the login is bound, the services can be started again.
+  await target.evaluate(() => {
+    Object.assign(
+      (window as unknown as { __signInTest: object }).__signInTest,
+      { refusal: null },
+    );
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(start).toBeVisible();
+  expect((await signInState(target)).submissions).toBe(0);
+});
+
 test("unsupported platforms hide desktop sign-in and Account", async ({
   page: target,
 }) => {

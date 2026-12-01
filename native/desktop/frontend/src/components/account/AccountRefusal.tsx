@@ -140,6 +140,38 @@ const REFUSALS: Record<string, { key: string; tone: Tone; icon: IconName }> = {
   SPAWN_FAILED: MANAGER,
   MANAGER_UNAVAILABLE: MANAGER,
   MANAGER_UNSUPPORTED: MANAGER,
+  // The window's own login could not be bound to one desktop session, so no
+  // runtime can admit it. Each says what the person can change.
+  LOGIN_SESSION_NONE: {
+    key: "desktop.signin.refused.login_session_none",
+    tone: "warning",
+    icon: "unplug",
+  },
+  LOGIN_SESSION_SEVERAL: {
+    key: "desktop.signin.refused.login_session_several",
+    tone: "warning",
+    icon: "unplug",
+  },
+  LOGIN_SESSION_INACTIVE: {
+    key: "desktop.signin.refused.login_session_inactive",
+    tone: "warning",
+    icon: "unplug",
+  },
+  LOGIN_SESSION_OUTSIDE: {
+    key: "desktop.signin.refused.login_session_outside",
+    tone: "warning",
+    icon: "unplug",
+  },
+  LOGIN_SESSION_RESTARTED: {
+    key: "desktop.signin.refused.login_session_restarted",
+    tone: "neutral",
+    icon: "info",
+  },
+  LOGIN_SESSION_UNREADABLE: {
+    key: "desktop.signin.refused.login_session_unreadable",
+    tone: "danger",
+    icon: "alert",
+  },
 };
 
 const OTHER = {

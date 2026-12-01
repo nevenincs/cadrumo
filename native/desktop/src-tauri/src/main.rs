@@ -9,6 +9,8 @@ mod environment;
 mod launch;
 mod logs;
 mod manager;
+#[cfg(test)]
+mod process_creation_audit;
 mod role;
 mod shell;
 mod startup;

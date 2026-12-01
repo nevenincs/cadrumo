@@ -34,7 +34,7 @@ def dictionaries(monkeypatch: pytest.MonkeyPatch) -> None:
         ("desktop.palette.keywords.messages", "dehu", "dehhu"),
         ("navigation.view.panel.python.keywords", "repl", "replx"),
         ("navigation.view.reference.keywords", "boe", "boee"),
-        ("navigation.view.terminal.keywords", "tui", "tuii"),
+        ("navigation.view.panel.console.keywords", "tui", "tuii"),
     ],
 )
 def test_attested_name_alias_keeps_near_misses_and_adjacent_prose_checked(
@@ -57,7 +57,7 @@ def test_attested_name_alias_keeps_near_misses_and_adjacent_prose_checked(
         "desktop.ledger.category.cuotas_autonomos_ss",
         "desktop.palette.label",
         "desktop.palette.keyword.copy_link",
-        "navigation.view.terminal.label",
+        "navigation.view.panel.console.label",
         "parallel:docs/example.md:line[1]",
     ],
 )
@@ -73,7 +73,7 @@ def test_aliases_stay_unknown_in_ordinary_prose_labels_and_similar_paths(locale:
     [
         "desktop.ledger.category_keywords.cuotas_autonomos_ss",
         "desktop.palette.keywords.copy_link",
-        "navigation.view.terminal.keywords",
+        "navigation.view.panel.console.keywords",
     ],
 )
 def test_alias_rule_does_not_casefold_or_guess_other_abbreviations(key: str, tmp_path) -> None:

@@ -75,11 +75,11 @@ test("an unchanged profile editor asks nothing, and showing a pane over a draft 
   page,
 }) => {
   await openProfile(page);
-  const pane = await linkTo(page, "cadrumo://view/terminal");
+  const pane = await linkTo(page, "cadrumo://view/panel/console");
   const away = await linkTo(page, "cadrumo://view/calendar");
   const { field } = await draftGivenName(page, "Borrador");
   await pane.dispatchEvent("click");
-  await expect(page.locator('[data-terminal="tui"]')).toBeVisible();
+  await expect(page.locator("#panel-console")).toBeVisible();
   await expect(prompt(page)).toHaveCount(0);
   await expect(field).toHaveValue("Borrador");
   // Typed back to what is stored, the draft holds nothing to lose.
@@ -94,7 +94,7 @@ test("an open dialog stands every navigation down and keeps its input", async ({
 }) => {
   await openProfile(page);
   const link = await linkTo(page, "cadrumo://view/calendar");
-  const pane = await linkTo(page, "cadrumo://view/terminal");
+  const pane = await linkTo(page, "cadrumo://view/panel/console");
   await profilePage(page)
     .getByRole("button", {
       name: label("desktop.profile.action.menu"),
@@ -124,7 +124,7 @@ test("an open dialog stands every navigation down and keeps its input", async ({
   await expect(dialog).toBeVisible();
   await expect(current).toHaveValue("not yet sent");
   await expect(calendar(page)).toHaveCount(0);
-  await expect(page.locator('[data-terminal="tui"]')).toBeHidden();
+  await expect(page.locator("#panel-console")).toBeHidden();
 });
 
 test("an unanswered Censo review is asked about, and an answer in flight is refused", async ({

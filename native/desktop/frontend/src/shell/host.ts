@@ -16,7 +16,7 @@ import type {
   SetupCheckMode,
   SetupItemId,
   SetupRemoval,
-  SetupStartOptions,
+  SetupStartCommand,
 } from "../ipc/componentSetup";
 import type {
   LogBatch,
@@ -35,6 +35,7 @@ import type { ProfileAccounts } from "./profiles";
 import type { AgentAccess } from "./agentAccess";
 import type { AgentSession } from "./agentSession";
 import type { AgentViews } from "./agentViews";
+import type { InstallationPort } from "./installationHostContract";
 import type { ProviderSettings } from "./providerSettings";
 import type { ProfileViews } from "./views";
 
@@ -93,6 +94,16 @@ export type TerminalSession = {
  * current `DesktopSetup`; a refusal rejects with `{ code: SetupRefusalCode }`.
  * A plan never downloads before `answer` approves it.
  */
+/** How one item's setup starts: as a resume of the plan approved before, as
+ * the reinstall of the local AI's program, or with one model to download.
+ * The Tauri adapter sends each as the start command's own argument. */
+export type SetupStartOptions = Partial<
+  Pick<
+    SetupStartCommand["desktop_setup_start"]["args"],
+    "resume" | "reinstall" | "download"
+  >
+>;
+
 export type Setup = {
   read(): Promise<DesktopSetup>;
   check(mode: SetupCheckMode): Promise<DesktopSetup>;
@@ -239,6 +250,9 @@ export interface Host {
   /** Component setup, where this host offers it. Without it the shell shows
    * no Components section and no setup actions. */
   readonly setup?: Setup;
+  /** The runtime's installation acts, as the command line serves them, where
+   * this host runs them. Without it the window offers no Instalación. */
+  readonly installation?: InstallationPort;
 }
 
 export class HostUnavailable extends Error {

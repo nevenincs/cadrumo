@@ -24,7 +24,7 @@
 # is never declared again, so an old link cannot open something new.
 
 schema = 1
-retired = ["setup"]
+retired = ["setup", "terminal"]
 
 # A bank or manual ledger movement: its content-derived SHA-256 transaction id.
 [[kind]]
@@ -125,13 +125,13 @@ label = "navigation.view.operations.label"
 keywords = "navigation.view.operations.keywords"
 surfaces = ["gui"]
 
-# Intentionally not drawn by the window: its acts are the runtime's sessionless installation
-# administration, which the desktop shell keeps out of the window (no runtime control).
+# The runtime's sessionless installation acts, as the command line serves them: the window
+# opens them in its Instalación dialog, signed in or not.
 [[element]]
 id = "installation"
 label = "navigation.view.installation.label"
 keywords = "navigation.view.installation.keywords"
-surfaces = []
+surfaces = ["gui"]
 
 [[element]]
 id = "reference"
@@ -175,12 +175,6 @@ surfaces = ["gui"]
 id = "agent"
 label = "navigation.view.agent.label"
 keywords = "navigation.view.agent.keywords"
-surfaces = ["gui"]
-
-[[element]]
-id = "terminal"
-label = "navigation.view.terminal.label"
-keywords = "navigation.view.terminal.keywords"
 surfaces = ["gui"]
 
 [[element]]

@@ -1,0 +1,1055 @@
+{
+  "$defs": {
+    "DesktopSetup": {
+      "description": "What every setup command answers and the observe channel carries.\n`revision` grows with every change; `snapshot` is present exactly when\n`state` is `ready`.",
+      "properties": {
+        "revision": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/SetupAvailability",
+          "description": "`ready` with the snapshot whether or not anyone is signed in and\nwhether or not the profile's runtime answers: the components are this\ninstallation's. Signed out, `google` reads `signed_out` and what is a\nprofile's is refused as `not_signed_in`; signed in while the runtime\ndoes not answer, `google` reads `unknown` and what is the profile's is\nrefused as `unavailable`. `unavailable` only while this window's own\nsetup engine cannot be read."
+        }
+      },
+      "required": [
+        "revision",
+        "state",
+        "snapshot"
+      ],
+      "type": "object"
+    },
+    "GoogleAccount": {
+      "additionalProperties": false,
+      "description": "The signed-in profile's Google account: not a setup item.",
+      "properties": {
+        "drive_folder_id": {
+          "description": "The profile's saved folder, only with a stored Drive grant.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effect_unknown": {
+          "description": "Whether the failed act's effect is unknown: Google may hold a grant\nfor it although the profile stored no sign-in. `false` unless `stage`\nis `failed`.",
+          "type": "boolean"
+        },
+        "email": {
+          "description": "The signed-in account's address; present only when signed in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupFailureCategory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the sign-in or sign-out failed; present exactly when `stage` is\n`failed`."
+        },
+        "stage": {
+          "$ref": "#/$defs/GoogleActStage"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoogleAccountState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the profile's sign-in has been read."
+        }
+      },
+      "required": [
+        "state",
+        "email",
+        "drive_folder_id",
+        "stage",
+        "failure",
+        "effect_unknown"
+      ],
+      "type": "object"
+    },
+    "GoogleAccountState": {
+      "description": "What the profile's Google sign-in reads as, from the product's own status\nread. The account is the profile's, not a setup item.",
+      "enum": [
+        "signed_in",
+        "signed_out",
+        "not_in_this_build",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "GoogleActStage": {
+      "description": "The sign-in or sign-out this window started, while it runs or after it failed.",
+      "enum": [
+        "idle",
+        "signing_in",
+        "signing_out",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "SetupAvailability": {
+      "description": "Whether the window is shown setup: `unavailable` until the engine's side is\nfirst read and whenever the snapshot cannot be composed, `ready` with the\nsnapshot otherwise, signed in or not.",
+      "enum": [
+        "unavailable",
+        "ready"
+      ],
+      "type": "string"
+    },
+    "SetupAwaits": {
+      "description": "What the local AI still waits for while its row is absent and its program is set up.",
+      "oneOf": [
+        {
+          "const": "model",
+          "description": "A model downloaded from the person's list.",
+          "type": "string"
+        }
+      ]
+    },
+    "SetupBlockedReason": {
+      "enum": [
+        "offline",
+        "needs_person",
+        "hardware",
+        "not_in_this_build"
+      ],
+      "type": "string"
+    },
+    "SetupCheck": {
+      "additionalProperties": false,
+      "description": "A status read or a full check this window started. A settled check has\nalready replaced `rows`; a failed one leaves the earlier rows, except a\nstatus read refused because the local engine record cannot be read, which\nreplaces them with the browser row alone.",
+      "properties": {
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupFailureCategory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The category a failed check carried, worded as a row's failure is; absent while\nthe check runs, when it is done, and when a failure carried no category."
+        },
+        "kind": {
+          "$ref": "#/$defs/SetupCheckKind"
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupRefusalCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the check was refused before the engine ran: the person's selection of local\nmodels could not be handed to it, or the local engine record cannot be read, when a\nstatus read still reads the browser alone. Present only on a failed check, and never\nwith a `failure`."
+        },
+        "stage": {
+          "$ref": "#/$defs/SetupCheckStage"
+        }
+      },
+      "required": [
+        "operation_id",
+        "kind",
+        "stage",
+        "failure",
+        "refusal"
+      ],
+      "type": "object"
+    },
+    "SetupCheckKind": {
+      "enum": [
+        "status_quick",
+        "status_full",
+        "verify"
+      ],
+      "type": "string"
+    },
+    "SetupCheckMode": {
+      "enum": [
+        "quick",
+        "full"
+      ],
+      "type": "string"
+    },
+    "SetupCheckStage": {
+      "enum": [
+        "running",
+        "done",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "SetupFailureCategory": {
+      "enum": [
+        "offline",
+        "host_unreachable",
+        "server_error",
+        "secure_connection_failed",
+        "blocked_by_network",
+        "disk_full",
+        "no_permission",
+        "damaged_download",
+        "not_enough_memory",
+        "memory_busy",
+        "program_missing",
+        "program_not_running",
+        "engine_program_unusable",
+        "engine_package_damaged",
+        "interrupted",
+        "needs_sign_in",
+        "not_in_this_build",
+        "cancelled",
+        "unexpected"
+      ],
+      "type": "string"
+    },
+    "SetupItemId": {
+      "description": "`browser` or `local_ai`.",
+      "type": "string"
+    },
+    "SetupItemKind": {
+      "enum": [
+        "browser",
+        "local_ai"
+      ],
+      "type": "string"
+    },
+    "SetupItemProgress": {
+      "additionalProperties": false,
+      "description": "The item a setup sets up while it runs: its current step, byte progress\nand last retry notice, then its result once setup settles.",
+      "properties": {
+        "completed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "item": {
+          "$ref": "#/$defs/SetupItemId"
+        },
+        "parts": {
+          "description": "The local AI's parts in the order setup carries them out; empty for any other item.",
+          "items": {
+            "$ref": "#/$defs/SetupPartProgress"
+          },
+          "type": "array"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupItemResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupRetry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "item",
+        "step",
+        "completed",
+        "total",
+        "retry",
+        "result",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "SetupItemResult": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupFailureCategory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transferred_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "changed",
+        "failure",
+        "transferred_bytes"
+      ],
+      "type": "object"
+    },
+    "SetupModelDownload": {
+      "additionalProperties": false,
+      "description": "A catalogue model the person requested without assigning a document task.",
+      "properties": {
+        "lane": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lane",
+        "model"
+      ],
+      "type": "object"
+    },
+    "SetupOutcome": {
+      "enum": [
+        "completed",
+        "nothing_to_do",
+        "rejected",
+        "plan_changed",
+        "not_enough_space",
+        "interrupted",
+        "cancelled",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "SetupPartProgress": {
+      "additionalProperties": false,
+      "description": "How far one part of the local AI's setup came: its program, which names no model,\nor the model one part pulls, which it always names so that model's own row finds its\nprogress. A part sharing an earlier part's model moves no bytes of its own.",
+      "properties": {
+        "completed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "part": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupItemResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "part",
+        "step",
+        "completed",
+        "total",
+        "result"
+      ],
+      "type": "object"
+    },
+    "SetupPlanEntry": {
+      "additionalProperties": false,
+      "description": "One entry of the plan a person approves: what, how large, from where and\nwhere it is stored. Shown, never sent back.",
+      "properties": {
+        "destination": {
+          "description": "The folder the entry as a whole is stored in; none for the local AI, whose parts\neach carry their own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "download_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "installs_outside_program": {
+          "type": "boolean"
+        },
+        "item": {
+          "$ref": "#/$defs/SetupItemId"
+        },
+        "parts": {
+          "description": "The parts of the local AI, in the order setup carries them out; empty\nfor any other item.",
+          "items": {
+            "$ref": "#/$defs/SetupPlanPart"
+          },
+          "type": "array"
+        },
+        "shares_download_with": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupItemId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Another entry of this plan that downloads the same files."
+        },
+        "source_hosts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "item",
+        "download_bytes",
+        "source_hosts",
+        "destination",
+        "installs_outside_program",
+        "shares_download_with",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "SetupPlanPart": {
+      "additionalProperties": false,
+      "description": "One part of the local AI's plan: its program, or the model one role reads\nwith. A part sharing an earlier part's download has size 0.",
+      "properties": {
+        "destination": {
+          "description": "The folder this part is stored in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "download_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "part": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "part",
+        "download_bytes",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "SetupRecovery": {
+      "description": "The one button a row offers, worded by the window.",
+      "enum": [
+        "set_up",
+        "update",
+        "try_again",
+        "resume",
+        "check_again",
+        "reinstall_engine_program"
+      ],
+      "type": "string"
+    },
+    "SetupRefusal": {
+      "description": "What a command refuses with. Only the code crosses to the window.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/SetupRefusalCode"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "type": "object"
+    },
+    "SetupRefusalCode": {
+      "description": "Why a setup command was refused, as the stable code the window words.",
+      "oneOf": [
+        {
+          "enum": [
+            "not_signed_in",
+            "busy",
+            "plan_changed",
+            "not_pending",
+            "not_cancellable",
+            "unavailable"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "model_selection_unusable",
+          "description": "The requested model cannot be handed to the engine: it is not on a turned-on\nlocal lane's model list, or its name is not one the engine can pull.",
+          "type": "string"
+        },
+        {
+          "const": "model_not_removed",
+          "description": "The engine did not remove the model; what is stored is unchanged or reads\nagain on the next check.",
+          "type": "string"
+        },
+        {
+          "const": "browser_not_removed",
+          "description": "The engine did not remove the browser; what is stored is unchanged or reads\nagain on the next check.",
+          "type": "string"
+        },
+        {
+          "const": "local_ai_not_removed",
+          "description": "The engine did not remove the local AI, or its program; what is stored is\nunchanged or reads again on the next check.",
+          "type": "string"
+        }
+      ]
+    },
+    "SetupRemoval": {
+      "description": "What a removal deletes from this computer.",
+      "oneOf": [
+        {
+          "const": "browser",
+          "description": "The browser for the tax agency website.",
+          "type": "string"
+        },
+        {
+          "const": "local_ai",
+          "description": "The local AI: its program, the models on the person's lists and its record.",
+          "type": "string"
+        },
+        {
+          "const": "local_ai_program",
+          "description": "The local AI's program and record alone; every model stays.",
+          "type": "string"
+        }
+      ]
+    },
+    "SetupRetry": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "delay_s": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attempt",
+        "delay_s"
+      ],
+      "type": "object"
+    },
+    "SetupReview": {
+      "additionalProperties": false,
+      "description": "The plan awaiting approval. `plan_digest` is what an answer binds.",
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/SetupPlanEntry"
+          },
+          "type": "array"
+        },
+        "free_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "has_unknown_size": {
+          "type": "boolean"
+        },
+        "installs_outside_program": {
+          "type": "boolean"
+        },
+        "known_download_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "plan_digest": {
+          "type": "string"
+        },
+        "required_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "space_sufficient": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "plan_digest",
+        "entries",
+        "known_download_bytes",
+        "has_unknown_size",
+        "installs_outside_program",
+        "required_bytes",
+        "free_bytes",
+        "space_sufficient"
+      ],
+      "type": "object"
+    },
+    "SetupRow": {
+      "additionalProperties": false,
+      "description": "One item's derived state, with exactly the reason it needs.",
+      "properties": {
+        "awaits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupAwaits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the local AI still waits for while it is absent and its program is set up;\non no other row or state."
+        },
+        "blocked_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupBlockedReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupFailureCategory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "item": {
+          "$ref": "#/$defs/SetupItemId"
+        },
+        "kind": {
+          "$ref": "#/$defs/SetupItemKind"
+        },
+        "mode": {
+          "$ref": "#/$defs/SetupCheckMode"
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupRecovery"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recovery_action_id": {
+          "description": "The operator action that offers `recovery`, such as\n`operator.provision.browser`; present exactly when `recovery` is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "removals": {
+          "description": "The removals the row offers, in the order they are listed; the window offers\nno other.",
+          "items": {
+            "$ref": "#/$defs/SetupRemoval"
+          },
+          "type": "array"
+        },
+        "server": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupServer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the local AI's server does while it is ready; on no other row or state."
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stale_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupStaleReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/SetupState"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "item",
+        "kind",
+        "mode",
+        "state",
+        "stale_reason",
+        "blocked_reason",
+        "failure",
+        "recovery",
+        "recovery_action_id",
+        "version",
+        "size_bytes",
+        "removals",
+        "server",
+        "awaits"
+      ],
+      "type": "object"
+    },
+    "SetupRun": {
+      "additionalProperties": false,
+      "description": "One item's setup this window started or joined.",
+      "properties": {
+        "cancel_requested": {
+          "type": "boolean"
+        },
+        "cancellable": {
+          "type": "boolean"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupFailureCategory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the setup failed; present exactly when `outcome` is `failed`."
+        },
+        "item": {
+          "$ref": "#/$defs/SetupItemId",
+          "description": "The one item this setup sets up."
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SetupItemProgress"
+          },
+          "type": "array"
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupReview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stage": {
+          "$ref": "#/$defs/SetupRunStage"
+        }
+      },
+      "required": [
+        "item",
+        "operation_id",
+        "stage",
+        "review",
+        "items",
+        "cancellable",
+        "cancel_requested",
+        "outcome",
+        "failure"
+      ],
+      "type": "object"
+    },
+    "SetupRunStage": {
+      "enum": [
+        "planning",
+        "review",
+        "running",
+        "settled"
+      ],
+      "type": "string"
+    },
+    "SetupServer": {
+      "description": "What the local AI's server does while its row is ready.",
+      "oneOf": [
+        {
+          "const": "dormant",
+          "description": "No server runs; it starts when a document is read.",
+          "type": "string"
+        }
+      ]
+    },
+    "SetupSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupCheck"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "complete": {
+          "description": "Every item ready or usable: Cadrumo is set up.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "details": {
+          "description": "The redacted report \"Copy details\" puts on the clipboard.",
+          "type": "string"
+        },
+        "google": {
+          "$ref": "#/$defs/GoogleAccount"
+        },
+        "hardware_limited": {
+          "description": "Setup cannot complete on this computer's hardware.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "rows": {
+          "description": "Empty until the first status read settles.",
+          "items": {
+            "$ref": "#/$defs/SetupRow"
+          },
+          "type": "array"
+        },
+        "rows_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupCheckMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the first status read settles, as are the next two."
+        },
+        "runs": {
+          "description": "Each item's setup, at most one per item, in the engine's item order.",
+          "items": {
+            "$ref": "#/$defs/SetupRun"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows",
+        "rows_mode",
+        "complete",
+        "hardware_limited",
+        "check",
+        "runs",
+        "google",
+        "details"
+      ],
+      "type": "object"
+    },
+    "SetupStaleReason": {
+      "enum": [
+        "older_revision",
+        "program_too_old"
+      ],
+      "type": "string"
+    },
+    "SetupState": {
+      "enum": [
+        "absent",
+        "provisioning",
+        "verifying",
+        "ready",
+        "stale",
+        "failed",
+        "blocked",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "SetupStep": {
+      "enum": [
+        "plan",
+        "preflight",
+        "download",
+        "install",
+        "verify",
+        "cleanup"
+      ],
+      "type": "string"
+    }
+  },
+  "roots": [
+    "DesktopSetup",
+    "SetupRefusal",
+    "SetupRemoval",
+    "SetupModelDownload"
+  ],
+  "x-cadrumo-commands": {
+    "commands": [
+      {
+        "args": [
+          {
+            "name": "item",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resume",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "reinstall",
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "download",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SetupModelDownload"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "command": "desktop_setup_start",
+        "description": "Plans setup of one item. `resume` approves again the unchanged plan approved before; `reinstall` installs the local AI's downloaded program afresh; `download` names one model to download.",
+        "result": {
+          "$ref": "#/$defs/DesktopSetup"
+        }
+      }
+    ],
+    "description": "The arguments `desktop_setup_start` takes, as the host's command declares them; the window's start options choose among them.",
+    "name": "SetupStartCommand"
+  }
+}

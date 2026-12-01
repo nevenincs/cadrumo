@@ -1,0 +1,702 @@
+[
+  {
+    "name": "a process in a session scope keeps that session",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "session",
+        "session": "7"
+      },
+      "system_unit": null,
+      "user_unit": null,
+      "sessions": null,
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "bound": {
+        "session": "7",
+        "via": "scope"
+      }
+    }
+  },
+  {
+    "name": "a user-manager process binds to the single active graphical session",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "bound": {
+        "session": "2",
+        "via": "user_manager"
+      }
+    }
+  },
+  {
+    "name": "an x11 session binds as a wayland one does",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "c1",
+          "uid": 1000,
+          "class": "user",
+          "type": "x11",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "bound": {
+        "session": "c1",
+        "via": "user_manager"
+      }
+    }
+  },
+  {
+    "name": "a text login beside the graphical one does not count",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        },
+        {
+          "id": "3",
+          "uid": 1000,
+          "class": "user",
+          "type": "tty",
+          "remote": false,
+          "state": "active"
+        },
+        {
+          "id": "4",
+          "uid": 1000,
+          "class": "greeter",
+          "type": "x11",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "bound": {
+        "session": "2",
+        "via": "user_manager"
+      }
+    }
+  },
+  {
+    "name": "a closing graphical session beside the active one does not count",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        },
+        {
+          "id": "5",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "closing"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "bound": {
+        "session": "2",
+        "via": "user_manager"
+      }
+    }
+  },
+  {
+    "name": "a remote graphical session beside the local one does not count",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        },
+        {
+          "id": "6",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": true,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "bound": {
+        "session": "2",
+        "via": "user_manager"
+      }
+    }
+  },
+  {
+    "name": "another account's graphical session does not count",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        },
+        {
+          "id": "8",
+          "uid": 1001,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "bound": {
+        "session": "2",
+        "via": "user_manager"
+      }
+    }
+  },
+  {
+    "name": "the boot changed while the facts were read",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    },
+    "expected": {
+      "refused": "boot_changed"
+    }
+  },
+  {
+    "name": "the boot changed even for a scope session",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "session",
+        "session": "7"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    },
+    "expected": {
+      "refused": "boot_changed"
+    }
+  },
+  {
+    "name": "an unreadable boot id refuses",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "",
+      "boot_after": ""
+    },
+    "expected": {
+      "refused": "lookup_failed"
+    }
+  },
+  {
+    "name": "a process of another account is refused",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1001,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1001.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "owner_mismatch"
+    }
+  },
+  {
+    "name": "a failed session lookup refuses",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "failed"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "lookup_failed"
+    }
+  },
+  {
+    "name": "unreadable sessions refuse",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": null,
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "lookup_failed"
+    }
+  },
+  {
+    "name": "a system service is outside the user manager",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "cron.service",
+      "user_unit": null,
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "outside_user_manager"
+    }
+  },
+  {
+    "name": "another uid's user manager is outside this uid's user manager",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1001.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "outside_user_manager"
+    }
+  },
+  {
+    "name": "a process of the user manager itself has no user unit",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": null,
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "outside_user_manager"
+    }
+  },
+  {
+    "name": "an empty user unit is no user unit",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "outside_user_manager"
+    }
+  },
+  {
+    "name": "no graphical session refuses",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "3",
+          "uid": 1000,
+          "class": "user",
+          "type": "tty",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "no_graphical_session"
+    }
+  },
+  {
+    "name": "no session at all refuses",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "no_graphical_session"
+    }
+  },
+  {
+    "name": "only a remote graphical session refuses",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "6",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": true,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "no_graphical_session"
+    }
+  },
+  {
+    "name": "only a closing graphical session refuses",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "5",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "closing"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "no_graphical_session"
+    }
+  },
+  {
+    "name": "two graphical sessions refuse",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        },
+        {
+          "id": "9",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "online"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "several_graphical_sessions"
+    }
+  },
+  {
+    "name": "two active graphical sessions on two seats refuse",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "active"
+        },
+        {
+          "id": "9",
+          "uid": 1000,
+          "class": "user",
+          "type": "x11",
+          "remote": false,
+          "state": "active"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "several_graphical_sessions"
+    }
+  },
+  {
+    "name": "the one graphical session in the background refuses",
+    "facts": {
+      "expected_uid": 1000,
+      "owner_uid": 1000,
+      "scope": {
+        "kind": "no_session"
+      },
+      "system_unit": "user@1000.service",
+      "user_unit": "app-gnome-cadrumo-4242.scope",
+      "sessions": [
+        {
+          "id": "2",
+          "uid": 1000,
+          "class": "user",
+          "type": "wayland",
+          "remote": false,
+          "state": "online"
+        }
+      ],
+      "boot_before": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f",
+      "boot_after": "6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f"
+    },
+    "expected": {
+      "refused": "graphical_session_inactive"
+    }
+  }
+]

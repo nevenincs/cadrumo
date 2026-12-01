@@ -198,9 +198,31 @@ async def test_the_one_unbuilt_window_view_the_desktop_draws_opens() -> None:
     }
 
 
+_UNDRAWN = "installation"
+
+
+@pytest.fixture
+def register_with_an_undrawn_element(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[NavigationRegister]:
+    """The shipped register with one element drawn by no surface, served to the tool as the packaged one."""
+    source = Path(navigation.__file__).with_name("navigation.toml").read_text(encoding="utf-8")
+    declared = f'id = "{_UNDRAWN}"\n'
+    start = source.index(declared)
+    drawn = source.index("surfaces = ", start)
+    end = source.index("\n", drawn)
+    fixture = tmp_path / "navigation.toml"
+    fixture.write_text(source[:drawn] + "surfaces = []" + source[end:], encoding="utf-8")
+    register = load_navigation_register(fixture)
+    element = register.element(_UNDRAWN)
+    assert element is not None and element.surfaces == ()
+    monkeypatch.setattr(view_register, "load_navigation_register", lambda: register)
+    yield register
+
+
 @pytest.mark.anyio
-@pytest.mark.parametrize("view_id", ["installation"])
-async def test_a_view_no_surface_implements_is_not_advertised_and_its_link_is_refused(view_id: str) -> None:
+@pytest.mark.parametrize("view_id", [_UNDRAWN])
+async def test_a_view_no_surface_implements_is_not_advertised_and_its_link_is_refused(
+    view_id: str, register_with_an_undrawn_element: NavigationRegister
+) -> None:
     assert await _call({"id": view_id}, language="en") == {"outcome": "not_found", "id": view_id, "language": "en"}
     assert await _call({"link": f"cadrumo://view/{view_id}"}) == {"outcome": "invalid", "reason": "not_implemented"}
     listed = await _call({"limit": 50})

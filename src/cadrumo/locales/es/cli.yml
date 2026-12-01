@@ -2752,6 +2752,14 @@ cli:
         activo
     help: Gestiona el inicio de sesión, el acceso al perfil y la configuración de
       autenticación local.
+    installation:
+      act_help: Ejecuta un acto de instalación a partir de un formulario leído por
+        el canal secreto.
+      act_option_help: El acto de instalación que se ejecuta.
+      catalogue_help: Muestra cada acto de instalación con su formulario y sus textos.
+      confirmed_help: Envía el acto confirmado, después de mostrar su vista previa.
+      help: Lista y ejecuta los actos de instalación que el entorno de ejecución sirve
+        sin sesión de perfil.
     list:
       help: Listar todos los perfiles registrados y marcar el activo
     login:

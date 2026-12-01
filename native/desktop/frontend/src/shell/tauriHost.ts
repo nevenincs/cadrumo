@@ -23,6 +23,7 @@ import type { Host } from "./host";
 import type { CallPlan, HostCall } from "./hostCall";
 import { modelListState } from "./modelListState";
 import { hostCall, observedInvoke } from "./hostCall";
+import { tauriInstallation } from "./installation";
 import { refuseIfEnded, sessionBound } from "./sessionGate";
 import { settingsSetupState, type ProviderSettings } from "./providerSettings";
 import type {
@@ -566,6 +567,7 @@ export function tauriHost(): Host {
     revealLogs: () => call("logs_reveal", {}).then(() => undefined),
     openExternal,
     providerSettings: tauriProviderSettings(token, openExternal),
+    installation: tauriInstallation(token),
     agentAccess: tauriAgentAccess(call),
     ...tauriAgent(call),
   };

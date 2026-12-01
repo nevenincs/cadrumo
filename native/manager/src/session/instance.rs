@@ -38,8 +38,18 @@ pub struct SessionLock {
     _mutex: super::windows::SessionMutex,
     #[cfg(target_os = "linux")]
     _lock: crate::custody::LocalLock,
+    /// The root-scoped identifier the lock was claimed for, which also names the socket.
+    #[cfg(target_os = "linux")]
+    manager_id: String,
     #[cfg(target_os = "macos")]
     claim: crate::macos::ipc::SessionClaim,
+}
+
+#[cfg(target_os = "linux")]
+impl SessionLock {
+    pub(crate) fn manager_id(&self) -> &str {
+        &self.manager_id
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -143,7 +153,12 @@ impl SessionRelease {
 fn claim_platform(manager_id: &str, patience: Duration) -> io::Result<Option<SessionLock>> {
     let current = super::ManagerSession::current()?;
     let name = session_lock_name(manager_id, &current.user, &current.session)?;
-    Ok(super::linux::claim(&name, patience)?.map(|lock| SessionLock { _lock: lock }))
+    Ok(
+        super::linux::claim(&name, patience)?.map(|lock| SessionLock {
+            _lock: lock,
+            manager_id: manager_id.to_owned(),
+        }),
+    )
 }
 
 #[cfg(target_os = "macos")]

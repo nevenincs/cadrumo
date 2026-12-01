@@ -179,6 +179,8 @@ const row = (
   version: null,
   size_bytes: size,
   removals: [],
+  server: null,
+  awaits: null,
 });
 
 /** The removals the engine serves on a row: those of an item with something on

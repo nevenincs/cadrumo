@@ -46,6 +46,7 @@ from cadrumo.entrypoints.operation_composition import build_production_operation
 from cadrumo.entrypoints.tests.source_tree_support import SourceTree
 from cadrumo.tests.inventory import SRC_CADRUMO, production_python_files, python_files_under
 from cadrumo_client.commands.graph import CommandSpecGraph
+from dev.first_party_source import is_production_source
 from dev.operation_contract_manifest.submission_flow import SubmissionFlow
 from dev.operation_contract_manifest.submission_source import FlowValue, Submission, SubmissionReading, Symbol
 
@@ -424,7 +425,7 @@ def authentication_command_line_files() -> tuple[str, ...]:
     return tuple(
         path.relative_to(root).as_posix()
         for path in python_files_under(package, include_data=False)
-        if "tests" not in path.relative_to(package).parts and not path.name.startswith("test_")
+        if is_production_source(path, root=package)
     )
 
 

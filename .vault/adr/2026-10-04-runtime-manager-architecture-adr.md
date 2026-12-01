@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#runtime-manager-architecture'
 date: '2026-10-04'
-modified: '2026-11-13'
+modified: '2026-12-01'
 body_schema: 'body-v2'
-body_hash: 'sha256:b7f93b2c4c642e9d64bfb7dcb40cac41b4b01da5d4cc65e4dcb09ff5231a3e52'
+body_hash: 'sha256:6b10877bfdb80ef9b87d1bb46996a052502dd350f9d2623b9a894d19cbae8b9e'
 related:
   - "[[2026-10-04-runtime-manager-architecture-requirements-research]]"
   - "[[2026-10-03-runtime-manager-architecture-research]]"
@@ -22,6 +22,8 @@ related:
   - '[[2026-10-04-canonical-environment-adr]]'
   - '[[2026-10-04-application-sign-in-adr]]'
   - '[[2026-10-08-canonical-environment-darwin-transport-adr]]'
+  - '[[2026-10-08-runtime-manager-architecture-linux-placement-adr]]'
+  - '[[2026-12-01-runtime-manager-architecture-linux-session-binding-adr]]'
 ---
 
 # `runtime-manager-architecture` adr: `Per-user runtime manager` | (**status:** `accepted`)
@@ -414,3 +416,18 @@ Superseded sentences:
 - Accepted costs: "One more signed binary." now reads "One more sealed binary." "macOS ships without login start until signing exists, and Linux waits for the POSIX platform crate." now reads "Linux waits for the POSIX platform crate."
 
 Unchanged: installed-scope login defaults, the per-user opt-out under the user data root, that installers never write it, and that development builds never register login start. "`SMAppService` proves unworkable for unsigned or ad-hoc builds" stays under Reconsider if, now as an open acceptance question: registration of an ad-hoc sealed agent has not been observed on a disposable Mac. If it fails there, the fallback is a per-user agent under `~/Library/LaunchAgents`, as `2026-10-08-application-distribution-darwin-versioned-installation-adr` proposes, not a wait for signing. Disposable-host acceptance of registration, the first sign-in start, opt-out and bundle removal is still outstanding.
+
+## Amendment 2026-12-01 - Linux placement, session end and the root-scoped Linux socket
+
+Basis: the operator's answer of 2026-12-01, "Design Linux first", relayed by ISSUES. It accepted `2026-10-08-runtime-manager-architecture-linux-placement-adr`, whose Implementation section names the three sentences below, together with `2026-12-01-runtime-manager-architecture-linux-session-binding-adr`. The session-binding record supplies the native login binding that the placement record found missing on the default GNOME profile: a manager or desktop under `user@UID.service` binds to the uid's single active graphical session. ISSUES directed this application on 2026-12-01 (FS-148, FS-151). Implemented in commits f4e66b4a27 (the session binding, the Linux manager main and the desktop host), 685da55d74 (the root-scoped Linux socket).
+
+Superseded sentences:
+
+- Platform placement, Linux: "The runtime is placed in its own cgroup with `systemd-run --user --scope --quiet` and an explicit stop timeout. A probed fallback to `--pipe` is used where the scope move is refused." now reads: "Linux launches the runtime as a direct child in the manager's independently verified native desktop login session, with a separate process group and held-pidfd stop delivery. A systemd placement is eligible only after native runner evidence proves it preserves the same session identity and lifetime guarantees; entering a scope alone is insufficient. Unsupported autostart profiles refuse visibly."
+- Placement and adoption: "The runtime is never a descendant of a frontend, and never in a job the manager does not own." gains: "On Linux an OS-owned native login-session cgroup is permitted; frontend-owned or manager-owned units that terminate the runtime when their owner exits are not. A separate runtime cgroup is not mandatory when preserving native session identity requires inherited-session placement."
+- Session end, Linux: "sign-out stops the autostart unit. The manager sends `session-end` on SIGTERM." now reads: "The manager observes its own native session ending and native shutdown, suppresses restarts, and sends session-end within the existing drain bound. Installed-runner evidence must cover logout, cancelled shutdown and manager failure; an autostart unit's SIGTERM behavior alone does not establish those guarantees."
+- Amendment 2026-10-31, session lock and IPC name: "On macOS the compact manager socket name keeps its digest grammar over the scoped identifier" now reads: "On macOS and Linux the compact manager socket name keeps its digest grammar over the scoped identifier, the owner uid and the native session; on Linux the session is the logind session id." Before this amendment the Linux socket was named by the product identifier and the session alone, so two roots in one session shared it.
+
+What changed besides these sentences: the manager image runs on Linux, as the installed session owner, with no login start and no tray; the desktop hosts the shared manager core on Linux as it does on macOS; and both bind a process under the user manager by the session-binding record.
+
+Unchanged: native same-owner, same-session admission, held pidfds, image and start-identity checks, the runtime's independence from frontend and manager crashes, and the refusal of root, elevated and unsupported identity states. This amendment chooses no libsystemd minimum for the runtime or the manager. Linux activation still needs a disposable graphical runner proving native login and autostart, crash and logout lifetime, two distinct installed releases, package ownership and upgrade and uninstall acceptance. None of that has run.

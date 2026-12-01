@@ -200,7 +200,7 @@ test("leaving a page takes it down; a section, a pane or the panel keeps it", ()
     ...unmountedBy(onLedger, view("ledger/invoices"), "movements"),
   ]).toEqual(["ledger/movements"]);
   expect(unmountedBy(onLedger, view("ledger"), "movements").size).toBe(0);
-  for (const id of ["agent", "terminal", "panel", "panel/logs"])
+  for (const id of ["agent", "panel", "panel/logs"])
     expect(unmountedBy(onLedger, view(id), "movements").size, id).toBe(0);
 });
 

@@ -121,6 +121,7 @@ export function Settings({
   onReset,
   close,
   about,
+  installation,
 }: {
   prefs: Prefs;
   setPrefs: (prefs: Prefs) => void;
@@ -130,6 +131,9 @@ export function Settings({
   /** The installation's version row, which opens the About dialog; absent
    * where the host cannot say what is installed. */
   about?: { state: AboutState | null; onOpen: () => void };
+  /** Opens the Instalación dialog; absent where the host runs no
+   * installation act. */
+  installation?: { onOpen: () => void };
 }) {
   const t = useStrings();
   const windowId = useId();
@@ -178,6 +182,17 @@ export function Settings({
       >
         <h2 className="font-serif text-lg">{t("desktop.settings.title")}</h2>
         <ProvisioningSection />
+        {installation && (
+          <Button
+            data-settings-installation
+            variant="outline"
+            size="sm"
+            className="justify-self-start"
+            onClick={installation.onOpen}
+          >
+            {t("navigation.view.installation.label")}
+          </Button>
+        )}
         <section className="grid gap-3" aria-labelledby={windowId}>
           <h3
             id={windowId}

@@ -8,7 +8,7 @@ related:
   - '[[2026-12-01-desktop-tui-decoupling-adr]]'
 modified: '2026-12-01'
 body_schema: body-v2
-body_hash: 'sha256:e2e7e36f2a5be6a07fb1caf786b81a671f7774be322fef38a0b3625a69550f87'
+body_hash: 'sha256:713ec0508e947cfdb13b7adcfec481a0a90efa72b81065209c2444b189c6e524'
 ---
 
 # `desktop-tui-decoupling` plan
@@ -21,9 +21,9 @@ Make the desktop independent of the TUI. First give the two capabilities that re
 
 ## Steps
 
-- [ ] `S01` - Add a desktop Settings, Instalación screen that offers every installation act from the served catalogue, with preview, confirmation, secret channel and recovery-code read-back; `native/desktop/frontend/src/components/settings, native/desktop/src-tauri/src/shell/installation, src/cadrumo/entrypoints (served installation catalogue and outcome presentation)`.
+- [x] `S01` - Add a desktop Settings, Instalación screen that offers every installation act from the served catalogue, with preview, confirmation, secret channel and recovery-code read-back; `native/desktop/frontend/src/components/settings, native/desktop/src-tauri/src/shell/installation, src/cadrumo/entrypoints (served installation catalogue and outcome presentation)`.
 - [ ] `S02` - Add a Linux desktop sign-in so the desktop sign-in is offered on Linux (owned by W-148B, a parallel worker); `native/desktop/src-tauri/src/shell/sign_in`.
-- [ ] `S03` - Close the agent and palette terminal door: retire the navigation register element append-only, drop its window views and locale keys; `src/cadrumo/_data navigation.toml, native/desktop/frontend/src/shell/windowViewApplication.ts`.
+- [x] `S03` - Close the agent and palette terminal door: retire the navigation register element append-only, drop its window views and locale keys; `src/cadrumo/_data navigation.toml, native/desktop/frontend/src/shell/windowViewApplication.ts`.
 - [ ] `S04` - Remove the embedded TUI pane from the frontend: pane, rail item, Mod+Shift+T, actions, layout migration, focus fallbacks, locale keys and rewritten specs; `native/desktop/frontend/src/components/TuiPane.tsx, ShellDock.tsx, railItems.ts, shell/useColumnCommands.ts, tests`.
 - [ ] `S05` - Remove Kind::Tui from the Tauri host and the packaged TUI checks, and add a CLI-side packaged smoke of cadrumo-runtime tui; `native/desktop/src-tauri/src/terminal/mod.rs, packaged acceptance checks`.
 - [ ] `S06` - Update docs, README and apply the ADR amendments the decoupling ADR lists; `docs, README.md, .vault/adr`.

@@ -1,9 +1,9 @@
 """Read-only GNOME lock observations bound to a native desktop incarnation.
 
-Only the explicitly provisioned producer is supported. A Shell outside the
-caller's native logind session is unavailable, including user-manager launches
-for which sd_pidfd_get_session supplies no session. Observations are snapshots,
-not an atomic promise that a later operating-system lock cannot occur.
+Only the explicitly provisioned producer is supported. A Shell is bound to a login
+session by the shared Linux session binding rule, and a Shell bound to any session
+other than the caller's is unavailable. Observations are snapshots, not an atomic
+promise that a later operating-system lock cannot occur.
 """
 
 from __future__ import annotations

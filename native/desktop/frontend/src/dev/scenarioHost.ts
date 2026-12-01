@@ -74,6 +74,7 @@ import {
   providerSettingsFixture,
   type ProviderSignInFixtureControls,
 } from "./providerSettingsFixture";
+import { installationPort, type InstallationMode } from "./installationFixture";
 import {
   ADVISED_CALENDAR,
   ADVICE_ONLY_CALENDAR,
@@ -175,6 +176,8 @@ export type ScenarioHostOptions = {
   /** The shape of the made-up computer's component setup; where neither
    * this nor the scenario names one, the host offers no setup. */
   setup?: SetupShape | null;
+  /** How made-up installation acts answer; none where left out. */
+  installation?: InstallationMode;
   /** How the made-up ledger answers, over the scenario's own shape. */
   ledger?: LedgerShape | null;
   /** The background classification jobs the made-up profile holds. */
@@ -1133,6 +1136,7 @@ export function scenarioHost(
           agentAccess,
         }),
     ...(setup ? { setup } : {}),
+    ...installationPort(options.installation, say),
     ...(scenario.profiles === "absent" ? {} : { profiles }),
     ...managerCommand,
     ...(supervision

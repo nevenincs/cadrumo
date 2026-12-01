@@ -12,6 +12,7 @@ pub mod channel;
 pub(crate) mod host_schema;
 mod clipboard;
 mod external;
+pub mod installation;
 mod interrupts;
 pub mod language;
 pub mod ledger;
@@ -111,6 +112,7 @@ async fn shell_clipboard_write<R: Runtime>(app: AppHandle<R>, text: String) -> R
 
 pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
     let sign_in = Arc::new(sign_in::SignIn::new(launch));
+    let installation = Arc::new(installation::Installation::new(launch, &sign_in));
     let output_language = launch.output_language.clone();
     let log_level = launch.log_level;
     #[cfg(windows)]
@@ -134,6 +136,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
                 sign_in.clone(),
                 output_language,
             )));
+            app.manage(installation.clone());
             app.manage(sign_in);
             app.manage(about.clone());
             app.manage(channel::Deliveries::default());

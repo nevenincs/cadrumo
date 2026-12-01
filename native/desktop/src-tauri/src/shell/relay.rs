@@ -48,8 +48,9 @@ pub struct Failure {
     pub(crate) refusal_words: Option<String>,
     /// The step the application served for putting a refusal right, as
     /// served, where it served one. The window runs only kinds it knows.
+    /// Boxed: few refusals carry one, and every relay result carries the room.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) next_step: Option<Value>,
+    pub(crate) next_step: Option<Box<Value>>,
 }
 impl Failure {
     pub(crate) fn new(code: &'static str) -> Self {

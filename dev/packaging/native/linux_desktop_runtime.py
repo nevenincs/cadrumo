@@ -96,8 +96,26 @@ DEPENDENCY_INPUTS = {
     # from those version numbers: no package, feature or native provider enters, and the
     # GTK/GLib/GIO/WebKit2GTK/soup sys-crates are unchanged. Source/feature evidence only;
     # Linux artifact and minimum-host proof remain separate.
+    # The desktop then took the local manager crate under cfg(target_os = "linux") as well, so
+    # the window hosts the shared manager core and binds its own login session as the runtime
+    # does. The lock is unchanged: the manager and its Linux zbus 6.1 graph were already
+    # locked. Locked offline `cargo tree --target <triple> -e normal,build,features` for
+    # x86_64- and aarch64-unknown-linux-gnu, before and after on the same lock, removes
+    # nothing and adds cadrumo-manager 0.1.0 (default), cadrumo-application/platform, zbus
+    # 6.1.0 (default: default-rt, zruntime, comms, proxy, service, object-manager, tracing)
+    # with zbus_macros, zbus_utils 6.0.0, zruntime 0.2.1, zcheapstr 1.1.0, endi 1.1.1,
+    # ordered-stream 0.2.0, hex 0.4.3, socket2 0.6.5, tracing 0.1.44 with tracing-core and
+    # tracing-attributes, async-trait 0.1.92, uuid/serde, rustix pipe/process/time, winnow
+    # parser features and syn visit-mut. All are pure Rust or proc-macros: the -sys crate set
+    # is identical and zbus speaks D-Bus over its own socket, linking no libdbus. The manager
+    # loads libsystemd.so.0 with dlopen, never as DT_NEEDED, for the login session binding;
+    # that native provider is declared below. Source/feature evidence only; Linux artifact
+    # and minimum-host proof remain separate.
     "native/desktop/src-tauri/Cargo.lock": "4d8db67687e5ec85d2c3f67b88e7c1aa6df875cc8a3bd3c87f8c8e152e331985",
-    "native/desktop/src-tauri/Cargo.toml": "e5fd5ff6c7407545cb41f353adc6cff231af43423309f18f7dab713a8cfe85ce",
+    "native/desktop/src-tauri/Cargo.toml": "96e4c6b43ae1158019193fa70440ad52671f1a2c06a7e54ddc8cee536660b746",
+    # The manager manifest enters the Linux graph with the desktop dependency above; its
+    # Linux-target dependencies are libc and zbus, reviewed there.
+    "native/manager/Cargo.toml": "79c1804bbd512e5d935773cdb4acb0b31aef7ae3b8f8a2e7f6ed85a12c90406e",
     # The application manifest later gained only a [[test]] target (service_diagnostics,
     # required-features diagnostics-test-support, an existing feature): no dependency,
     # feature or Linux graph change. Declaration-level evidence.
@@ -156,6 +174,9 @@ REQUIREMENTS = (
     Requirement("pango", "1.40", ("libpango-1.0.so.0",), ("libpango-1.0-0",), "pango"),
     Requirement("gdk-pixbuf", "2.36.9", ("libgdk_pixbuf-2.0.so.0",), ("libgdk-pixbuf-2.0-0",), "gdk-pixbuf2"),
     Requirement("dbus", "1.9.14", ("libdbus-1.so.3",), ("libdbus-1-3",), "dbus-libs"),
+    # Loaded at run time, not imported: the window binds its login session through the
+    # sd_pidfd_* login calls, which systemd 253 introduced.
+    Requirement("systemd-login", "253", ("libsystemd.so.0",), ("libsystemd0",), "systemd-libs"),
 )
 
 

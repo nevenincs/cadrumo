@@ -6019,6 +6019,18 @@ desktop:
         keychain isn't available.
       login_mismatch: Your sign-in is from an earlier session on this computer. Sign
         in again.
+      login_session_inactive: Your desktop session isn't the active one. Switch back
+        to it, then open Cadrumo again.
+      login_session_none: Cadrumo can't tell which desktop session you're signed in
+        to. Sign in to the computer's desktop and open Cadrumo there.
+      login_session_outside: Cadrumo wasn't opened from your desktop session. Open
+        it from the applications menu.
+      login_session_restarted: The computer restarted while Cadrumo was opening. Open
+        Cadrumo again.
+      login_session_several: You're signed in to this computer's desktop more than
+        once. Sign out of the other desktop sessions, then open Cadrumo again.
+      login_session_unreadable: Cadrumo couldn't confirm your desktop session. Open
+        Logs for details.
       manager: Cadrumo couldn't start. Open Logs for details.
       other: Signing in didn't work. Try again.
       profile_locked: This profile is locked. Sign in with its password to unlock
@@ -7177,9 +7189,6 @@ navigation:
     reference:
       keywords: reference law legislation sources corpus normativa boe
       label: Reference
-    terminal:
-      keywords: terminal workspace workbench tui
-      label: Workspace
     withholding:
       keywords: withholding tax withheld retenciones irpf
       label: Withholding
@@ -8328,7 +8337,6 @@ tui:
       destructive_title: Confirm this change
       diagnostics:
         column:
-          cache_hits: Cached
           calls: Calls
           classified: Classified
           cost: Estimated cost
@@ -8337,28 +8345,24 @@ tui:
           mean: Mean
           medium: Medium
           provider: Provider
-          tokens: Text pieces read / written
           unpriced: No price
         confidence_heading: Confidence by provider
         empty: No suggested classifications were recorded in this range.
+        period: Report period
         prompt: Usage, cost and confidence of suggested classifications. Calls without
           a price are counted, never priced at zero.
         read: Read report
-        since: From (YYYY-MM-DD, optional)
         threshold_invalid: Write the threshold as a percentage from 0 to 100, for
           example 50.
-        threshold_percent: Low-confidence threshold (%)
+        threshold_percent: Low-confidence threshold
         title: Classifier diagnostics
         totals:
-          cache_hits: 'Answered from the cache: %{count}'
           calls: 'Calls: %{count}'
           confidence: 'Suggested classifications: %{classified} · with confidence
             below %{threshold}: %{low}'
           cost: 'Estimated cost: %{cost}'
           cost_unknown: 'Estimated cost: not known'
-          text: 'Text pieces read: %{input} · written: %{output}'
           unpriced: 'Calls without a price: %{count}'
-        until: To (YYYY-MM-DD, optional)
         usage_heading: Usage by provider
       entry: 'Entry: %{entry}'
       failed: Not done.

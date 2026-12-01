@@ -21,6 +21,8 @@ from ..navigation import (
     SurfaceImplementation,
     ValueKind,
     ViewLink,
+    ViewLinkRefusal,
+    ViewLinkRefused,
     ViewOpened,
     ViewRefused,
     load_navigation_register,
@@ -199,13 +201,23 @@ def test_the_nearest_ancestor_opens_when_the_element_is_not_implemented(tmp_path
     )
 
 
-def test_installation_is_declared_and_intentionally_drawn_by_no_surface() -> None:
-    # Its acts are the runtime's sessionless installation administration, which the window keeps out.
+def test_the_workspace_terminal_is_retired_so_an_old_link_to_it_is_refused() -> None:
+    # The window no longer embeds the TUI, so nothing opens the old terminal element.
+    register = load_navigation_register()
+    assert register.element("terminal") is None
+    assert "terminal" in register.retired
+    refused = parse_view_link("cadrumo://view/terminal")
+    assert isinstance(refused, ViewLinkRefused)
+    assert refused.reason is ViewLinkRefusal.UNKNOWN_VIEW
+
+
+def test_installation_is_drawn_by_the_window_signed_in_or_not() -> None:
+    # The window opens the runtime's sessionless installation acts, as the command line serves them.
     register = load_navigation_register()
     element = register.element("installation")
     assert element is not None
-    assert element.surfaces == ()
-    assert "installation" not in register.ids_for(NavigationSurface.GUI)
+    assert element.surfaces == (NavigationSurface.GUI,)
+    assert "installation" in register.ids_for(NavigationSurface.GUI)
 
 
 def test_the_shipped_register_declares_the_initial_elements() -> None:
@@ -224,7 +236,7 @@ def test_the_shipped_register_declares_the_initial_elements() -> None:
         "declarations": {gui},
         "aeat-sync": {gui},
         "operations": {gui},
-        "installation": set(),
+        "installation": {gui},
         "reference": {gui},
         "profile": {gui},
         "profile/aeat-access": {gui},
@@ -232,7 +244,6 @@ def test_the_shipped_register_declares_the_initial_elements() -> None:
         "browser": {gui},
         "docs": {gui},
         "agent": {gui},
-        "terminal": {gui},
         "panel": {gui},
         "panel/console": {gui},
         "panel/python": {gui},

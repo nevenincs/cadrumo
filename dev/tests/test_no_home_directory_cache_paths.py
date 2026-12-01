@@ -90,6 +90,12 @@ _HOME_IS_REDACTED: Final[dict[str, str]] = {
     "src/cadrumo/core/tests/test_logging_private_helpers.py": (
         "exercises that scrubbing, so it must build the paths the redaction is meant to remove"
     ),
+    "dev/packaging/native/portable_provenance.py": (
+        "rewrites the builder's home directory as ~ so shipped build provenance never names it"
+    ),
+    "dev/packaging/native/release_image_scan.py": (
+        "defaults to the builder's home directory so a staged release package is refused when it names it"
+    ),
 }
 
 

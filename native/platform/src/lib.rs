@@ -26,6 +26,7 @@ pub mod desktop;
 #[cfg(windows)]
 pub mod error_mode;
 pub mod file_changes;
+pub mod inherited_pipe;
 #[cfg(windows)]
 pub mod installation;
 #[cfg(target_os = "macos")]

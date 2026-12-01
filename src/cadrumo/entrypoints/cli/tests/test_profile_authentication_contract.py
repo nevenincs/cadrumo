@@ -91,6 +91,7 @@ def test_leaf_machine_secret_inventory_remains_leaf_only_and_scope_disjoint() ->
         "config.login",
         "config.logout",
         "config.profile.create",
+        "config.installation.act",
         "config.profile.archive.import",
         "ledger.account.add",
         "ledger.account.update",

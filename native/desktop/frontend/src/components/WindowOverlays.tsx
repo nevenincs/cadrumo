@@ -18,6 +18,7 @@ import type { useDocsNavigation } from "../shell/useDocsNavigation";
 import type { useWindowOverlays } from "../shell/useWindowOverlays";
 import { AboutDialog } from "./AboutDialog";
 import { CommandPalette } from "./CommandPalette";
+import { InstallationDialog } from "./installation/InstallationDialog";
 import { ContextMenu, type MenuAction, type MenuEntry } from "./ContextMenu";
 import type { LanguageControl } from "./LanguageSelect";
 import { NavigationPrompt } from "./NavigationPrompt";
@@ -30,7 +31,7 @@ const isAction = (item: MenuEntry): item is MenuAction => "id" in item;
 type Docs = ReturnType<typeof useDocsNavigation>;
 
 /** What the window lays over the workspace: the settings, About, the
- * palette, a context menu, the toast, the reconnection notice, the
+ * Instalación dialog, the palette, a context menu, the toast, the reconnection notice, the
  * navigation's question and the setup panel. */
 export function WindowOverlays({
   host,
@@ -100,6 +101,8 @@ export function WindowOverlays({
     setSettingsOpen,
     aboutOpen,
     setAboutOpen,
+    installationOpen,
+    setInstallationOpen,
     paletteOpen,
     setPaletteOpen,
     paletteExtra,
@@ -149,6 +152,16 @@ export function WindowOverlays({
                 }
               : undefined
           }
+          installation={
+            host.installation
+              ? {
+                  onOpen: () => {
+                    setSettingsOpen(false);
+                    setInstallationOpen(true);
+                  },
+                }
+              : undefined
+          }
           onReset={() => {
             setPrefs(DEFAULT_PREFS);
             setLayout((current) => ({
@@ -169,6 +182,14 @@ export function WindowOverlays({
         state={about}
         onCopy={copy}
       />
+      {host.installation && (
+        <InstallationDialog
+          open={installationOpen}
+          onOpenChange={setInstallationOpen}
+          installation={host.installation}
+          language={locale}
+        />
+      )}
       {paletteOpen && (
         <CommandPalette
           actions={[...paletteExtra, ...actions]}

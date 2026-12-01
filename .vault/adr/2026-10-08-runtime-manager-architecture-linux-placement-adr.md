@@ -5,7 +5,7 @@ tags:
 date: '2026-10-08'
 modified: '2026-12-01'
 body_schema: 'body-v2'
-body_hash: 'sha256:a6d1f04d72a3e6fe49002296e835296e304a7996b13e3f41f523d819335320e9'
+body_hash: 'sha256:bd7fd8db0c89afa7a3b4d582997560e4739842fc5724bfeb725e00b55b425c24'
 related:
   - "[[2026-10-04-runtime-manager-architecture-adr]]"
   - "[[2026-10-08-runtime-manager-architecture-linux-placement-research]]"
@@ -19,7 +19,7 @@ related:
 
 # `runtime-manager-architecture` adr: `Proposed Linux placement amendment preserving native session admission` | (**status:** `accepted`)
 
-Accepted by the operator on 2026-12-01. Basis: the operator's answer "Design Linux first", relayed by ISSUES, which accepts this placement record together with `2026-12-01-runtime-manager-architecture-linux-session-binding-adr`. That record supplies the native session binding whose absence the GNOME evidence below records, so a direct child under the user manager binds to the uid's single active graphical session. The text below is kept as written; its runtime-manager amendments remain to be applied through the owning tools.
+Accepted by the operator on 2026-12-01. Basis: the operator's answer "Design Linux first", relayed by ISSUES, which accepts this placement record together with `2026-12-01-runtime-manager-architecture-linux-session-binding-adr`. That record supplies the native session binding whose absence the GNOME evidence below records, so a direct child under the user manager binds to the uid's single active graphical session. The text below is kept as written. Its three runtime-manager amendments were applied on 2026-12-01 as the "Linux placement, session end and the root-scoped Linux socket" amendment of `2026-10-04-runtime-manager-architecture-adr`.
 
 ## Problem Statement
 

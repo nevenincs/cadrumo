@@ -27,7 +27,13 @@ export type WindowDialog = "aeat-access";
 
 /** A host port a view needs; without it the window does not implement it. */
 export type WindowPort =
-  "userProfile" | "views" | "ledger" | "modelo" | "sedeView" | "aeatSync";
+  | "userProfile"
+  | "views"
+  | "ledger"
+  | "modelo"
+  | "sedeView"
+  | "aeatSync"
+  | "installation";
 
 export type WindowView =
   /** A page of the first pane: opening it unmounts the page shown before. */
@@ -42,8 +48,8 @@ export type WindowView =
     }
   /** The agent column, beside the rail. */
   | { readonly kind: "agent" }
-  /** The terminal workspace pane. */
-  | { readonly kind: "terminal" }
+  /** The Instalación dialog, over whatever is shown. */
+  | { readonly kind: "installation" }
   /** The bottom panel, on a tab; null keeps the tab saved. */
   | { readonly kind: "panel"; readonly tab: PanelTab | null };
 
@@ -114,10 +120,10 @@ export const WINDOW_VIEWS: Readonly<Record<string, WindowViewEntry>> = {
   browser: page("browser", null, "sedeView"),
   "aeat-sync": page("aeat-sync", null, "aeatSync"),
   agent: { view: { kind: "agent" }, signedIn: true, port: null, honours: [] },
-  terminal: {
-    view: { kind: "terminal" },
+  installation: {
+    view: { kind: "installation" },
     signedIn: false,
-    port: null,
+    port: "installation",
     honours: [],
   },
   panel: panel(null),

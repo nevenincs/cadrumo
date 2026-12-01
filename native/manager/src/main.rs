@@ -4,7 +4,7 @@
 #![windows_subsystem = "windows"]
 
 use cadrumo_application::diagnostics::{DiagnosticSource, Diagnostics, panic};
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 use cadrumo_application::diagnostics::{EventKind, HostOutcome, HostStage};
 use cadrumo_manager::{
     identity,
@@ -106,7 +106,38 @@ fn start(
             }
         }
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(target_os = "linux")]
+    {
+        let _ = breakaway_attempted;
+        diagnostics.host_event(EventKind::HostStarted, HostStage::Admission);
+        // A cutover designation needs a versioned installation to hand over to.
+        if designation.is_some() {
+            diagnostics.host_outcome(HostStage::Admission, HostOutcome::Unavailable);
+            diagnostics.host_stopped(i32::from(STARTUP_FAILED));
+            let _ = writeln!(io::stderr(), "manager_cutover_unavailable");
+            return ExitCode::from(STARTUP_FAILED);
+        }
+        diagnostics.host_outcome(HostStage::Admission, HostOutcome::Ready);
+        match run_linux(intent, diagnostics.clone()) {
+            Ok(()) => {
+                diagnostics.host_stopped(0);
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                use cadrumo_application::error::application::{
+                    ApplicationError, ErrorCode, Operation,
+                };
+                diagnostics.failure(
+                    ApplicationError::new(ErrorCode::ManagerUnavailable, Operation::Manager)
+                        .caused_by(error),
+                );
+                diagnostics.host_stopped(i32::from(STARTUP_FAILED));
+                let _ = writeln!(io::stderr(), "manager_startup_failed");
+                ExitCode::from(STARTUP_FAILED)
+            }
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = (diagnostics, breakaway_attempted, intent, designation);
         let _ = writeln!(io::stderr(), "manager_platform_unavailable");
@@ -115,8 +146,102 @@ fn start(
 }
 
 /// How long a host whose event loop returned keeps polling its supervisor to settlement.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 const SETTLEMENT_BOUND: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The Linux manager: the session's owner serves the manager socket and supervises the
+/// runtime until its login session ends. Login start and a tray menu are not composed here.
+#[cfg(target_os = "linux")]
+fn run_linux(intent: Intent, diagnostics: Arc<Diagnostics>) -> io::Result<()> {
+    use cadrumo_application::error::application::{ErrorCode, Operation};
+    use cadrumo_manager::{
+        background::Background,
+        diagnostics::{configure, inspection_failed, stage},
+        installed::InstalledRuntime,
+        linux::{
+            host::Host,
+            ipc,
+            lifecycle::{Termination, activity},
+        },
+        preferences::Preferences,
+        session::{
+            ManagerSession,
+            instance::{claim_session, manager_id},
+            ownership::StartKind,
+        },
+        supervision::environment::ManagedLocations,
+    };
+    let executable = env::current_exe()?;
+    let locations = stage(
+        &diagnostics,
+        HostStage::Package,
+        ErrorCode::PackageUnavailable,
+        Operation::Manager,
+        || ManagedLocations::resolve(&executable),
+    )?;
+    let manager_id = stage(
+        &diagnostics,
+        HostStage::Storage,
+        ErrorCode::EnvironmentFailed,
+        Operation::Manager,
+        || manager_id(locations.storage_root()),
+    )?;
+    let Some(session_lock) = stage(
+        &diagnostics,
+        HostStage::Instance,
+        ErrorCode::InstanceLockForeign,
+        Operation::Manager,
+        || claim_session(&manager_id, std::time::Duration::ZERO),
+    )?
+    else {
+        diagnostics.host_outcome(HostStage::Instance, HostOutcome::AlreadyRunning);
+        if let Some(request) = intent.existing_request() {
+            // The session's core may be hosted by this package's desktop instead.
+            let response = ipc::request_host(&manager_id, locations.package_root(), &request)?;
+            if intent == Intent::Retry
+                && response.outcome != cadrumo_manager::ipc::Outcome::ReEvaluated
+            {
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+        }
+        return Ok(());
+    };
+    configure(&locations, &diagnostics);
+    if intent == Intent::Retry {
+        // Only an admitted session owner may clear failures for a fresh launch.
+        // Existing owners receive Retry over their authenticated IPC instead.
+        cadrumo_manager::failed_versions::FailedVersions::retry(locations.storage_root())?;
+    }
+    let preferences = Preferences::read(locations.storage_root())?;
+    if matches!(intent, Intent::SignIn | Intent::Recovery) && !preferences.start_at_sign_in {
+        return Ok(());
+    }
+    let termination = Termination::install()?;
+    let server = ipc::Server::bind_installed(locations.package_root(), &session_lock)?;
+    diagnostics.host_event(EventKind::StageStarted, HostStage::Package);
+    let installed = InstalledRuntime::inspect(&locations)
+        .map_err(|error| inspection_failed(&diagnostics, error))?;
+    diagnostics.host_outcome(HostStage::Package, HostOutcome::Ready);
+    let session = stage(
+        &diagnostics,
+        HostStage::Session,
+        ErrorCode::SessionUnavailable,
+        Operation::Manager,
+        ManagerSession::current,
+    )?;
+    let background = Background::new(
+        installed,
+        session,
+        activity,
+        diagnostics.clone(),
+        match intent {
+            Intent::SignIn => StartKind::SignIn,
+            Intent::Recovery => StartKind::Recovery,
+            Intent::Manual | Intent::Retry => StartKind::Manual,
+        },
+    )?;
+    Host::new(background, session_lock, server, termination).run(SETTLEMENT_BOUND)
+}
 
 #[cfg(target_os = "macos")]
 fn run_macos(intent: Intent, diagnostics: Arc<Diagnostics>) -> io::Result<()> {

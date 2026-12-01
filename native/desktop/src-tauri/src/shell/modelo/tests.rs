@@ -852,7 +852,7 @@ fn a_refused_read_keeps_the_served_sentence_and_step() {
         refused.refusal_words.as_deref(),
         Some("El NIF no es válido.")
     );
-    assert_eq!(refused.next_step, Some(step));
+    assert_eq!(refused.next_step, Some(Box::new(step)));
 
     let bare = refused_read(None, Some(json!({"refusal_words":"","next_step":null})));
     assert_eq!(bare.refusal_words, None);

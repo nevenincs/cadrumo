@@ -1,5 +1,5 @@
-//! Desktop-owned hosting of the canonical manager core on macOS, with arbitration
-//! against a manager that already owns the session for the same storage root.
+//! Desktop-owned hosting of the canonical manager core on macOS and Linux, with
+//! arbitration against a manager that already owns the session for the same storage root.
 //!
 //! The desktop claims the same per-session lock the installed manager claims for its
 //! root, so a manager or desktop on another root is never consulted. While
@@ -10,11 +10,14 @@
 //! supervisor this desktop owns; another owner is never started, stopped or
 //! signalled.
 
+#[cfg(target_os = "linux")]
+use crate::linux::{ipc::Server, lifecycle::activity};
+#[cfg(target_os = "macos")]
+use crate::macos::{activity::activity, ipc::Server};
 use crate::{
     background::Background,
     installed::InstalledRuntime,
-    ipc::{self, Outcome, Request},
-    macos::{activity, ipc::Server},
+    ipc::{self, Outcome, Request, Response},
     session::{
         ManagerSession,
         instance::{SessionLock, claim_session, manager_id},
@@ -365,7 +368,7 @@ fn run(
                 let background = Background::new(
                     installed.clone(),
                     ManagerSession::current()?,
-                    activity::activity,
+                    activity,
                     diagnostics.clone(),
                     StartKind::Manual,
                 )?;
@@ -382,12 +385,26 @@ fn run(
             } else {
                 Request::Status { schema: 1 }
             };
-            let response = crate::macos::ipc::request_host(&manager_id, &package, &request);
+            let response = request_owner(&manager_id, &package, &request);
             state.set(response.map_or(Outcome::Waiting, |reply| reply.outcome));
             next_external = Instant::now() + EXTERNAL_PACE;
         }
         inbox.wake.wait_until(next_external);
     }
+}
+
+/// Ask the session's current owner of this storage root, authenticated as an exact image
+/// of this package.
+#[cfg(target_os = "macos")]
+fn request_owner(manager_id: &str, package: &Path, request: &Request) -> io::Result<Response> {
+    crate::macos::ipc::request_host(manager_id, package, request)
+}
+
+/// Ask the session's current owner of this storage root, authenticated as an exact image
+/// of this package.
+#[cfg(target_os = "linux")]
+fn request_owner(manager_id: &str, package: &Path, request: &Request) -> io::Result<Response> {
+    crate::linux::ipc::request_host(manager_id, package, request)
 }
 
 #[cfg(test)]

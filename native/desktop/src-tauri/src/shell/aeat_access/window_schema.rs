@@ -290,7 +290,7 @@ fn schema() -> String {
 fn the_catalogue_lists_exactly_the_registered_commands() {
     let registered: BTreeSet<String> = commands::<tauri::test::MockRuntime>()
         .names()
-        .into_iter()
+        .iter()
         .map(|name| name.to_string())
         .collect();
     let listed: BTreeSet<String> = catalogued(&schema()).into_iter().collect();

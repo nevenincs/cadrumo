@@ -88,6 +88,51 @@ def _read_recovery_verification(descriptor: int) -> ProfileRecoveryVerification:
             os.close(descriptor)
 
 
+def validated_recovery_descriptors(
+    *,
+    passphrase_fd: int | None,
+    handoff_fd: int | None,
+    verification_fd: int | None,
+) -> tuple[int, int] | None:
+    """Preflight the headless handoff pair before any descriptor is consumed."""
+    if (handoff_fd is None) != (verification_fd is None):
+        raise CliRefusedBoundaryError(translated_message="cli.config.profile.recovery.descriptor_pair_required")
+    if handoff_fd is None or verification_fd is None:
+        return None
+    descriptors = (handoff_fd, verification_fd)
+    if any(descriptor < 0 or descriptor in {0, 1, 2} for descriptor in descriptors):
+        raise CliRefusedBoundaryError(translated_message="cli.config.profile.recovery.descriptor_reserved")
+    occupied = {descriptor for descriptor in (passphrase_fd,) if descriptor is not None}
+    if descriptors[0] == descriptors[1] or any(descriptor in occupied for descriptor in descriptors):
+        raise CliRefusedBoundaryError(translated_message="cli.config.profile.recovery.descriptor_collision")
+    return descriptors
+
+
+def close_recovery_descriptors(descriptors: tuple[int, int] | None) -> None:
+    """Close both handoff descriptors after success or any refusal."""
+    if descriptors is None:
+        return
+    for descriptor in descriptors:
+        with suppress(OSError):
+            os.close(descriptor)
+
+
+def exchange_recovery_code(descriptors: tuple[int, int], code: str) -> str:
+    """Deliver ``code`` on the handoff descriptor and return the copy read back on the verification descriptor.
+
+    Both descriptors are closed on every exit. The copy is returned as supplied;
+    the caller compares it with what was delivered.
+    """
+    handoff_fd, verification_fd = descriptors
+    try:
+        write_recovery_handoff(handoff_fd, code)
+    except BaseException:
+        with suppress(OSError):
+            os.close(verification_fd)
+        raise
+    return _read_recovery_verification(verification_fd).recovery_code.get_secret_value()
+
+
 def recovery_handover(
     *,
     descriptors: tuple[int, int] | None,
@@ -108,9 +153,7 @@ def recovery_handover(
             )
             supplied = prompt_secret_no_echo(tr("cli.config.profile.recovery.verification_prompt"))
         else:
-            handoff_fd, verification_fd = descriptors
-            write_recovery_handoff(handoff_fd, expected)
-            supplied = _read_recovery_verification(verification_fd).recovery_code.get_secret_value()
+            supplied = exchange_recovery_code(descriptors, expected)
         try:
             try:
                 normalised = canonical_recovery_code(supplied)
@@ -127,4 +170,10 @@ def recovery_handover(
     return handover
 
 
-__all__ = ["ProfileRecoveryVerification", "recovery_handover"]
+__all__ = [
+    "ProfileRecoveryVerification",
+    "close_recovery_descriptors",
+    "exchange_recovery_code",
+    "recovery_handover",
+    "validated_recovery_descriptors",
+]

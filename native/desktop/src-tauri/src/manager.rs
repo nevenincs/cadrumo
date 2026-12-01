@@ -36,8 +36,8 @@ pub use observation::{ManagerState, ManagerStatus};
 #[cfg(windows)]
 type DesktopHost = cadrumo_manager::desktop_host::DesktopHost;
 /// The desktop's supervision host on this platform.
-#[cfg(target_os = "macos")]
-type DesktopHost = cadrumo_manager::macos::desktop_host::DesktopHost;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+type DesktopHost = cadrumo_manager::posix_desktop_host::DesktopHost;
 
 #[cfg(any(windows, test))]
 const DISPATCH: &str = include_str!("python/manager_dispatch.py");
@@ -71,7 +71,7 @@ async fn wait_for_readiness_or_stop(
 #[serde(rename_all = "snake_case")]
 pub enum StartOutcome {
     Dispatched,
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     Unsupported,
 }
 
@@ -103,8 +103,12 @@ pub struct ManagerStart {
     /// on it instead of polling the host.
     supervision: Arc<tokio::sync::watch::Sender<u64>>,
     observation: observation::Observer,
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     host: Mutex<Option<DesktopHost>>,
+    /// Why the shared login session rule last refused this window's own process, if
+    /// it did: no supervisor can exist for such a login, and the window says why.
+    #[cfg(target_os = "linux")]
+    login_refusal: Mutex<Option<cadrumo_manager::session_binding::Refusal>>,
 }
 
 impl ManagerStart {
@@ -124,10 +128,44 @@ impl ManagerStart {
             spawn_fence: Arc::new(Mutex::new(())),
             closing: tokio::sync::Notify::new(),
             supervision: Arc::new(tokio::sync::watch::Sender::new(0)),
-            observation: observation::Observer::new(cfg!(any(windows, target_os = "macos"))),
-            #[cfg(any(windows, target_os = "macos"))]
+            observation: observation::Observer::new(cfg!(any(
+                windows,
+                target_os = "macos",
+                target_os = "linux"
+            ))),
+            #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
             host: Mutex::new(None),
+            #[cfg(target_os = "linux")]
+            login_refusal: Mutex::new(None),
         }
+    }
+
+    /// Bind this window's own process to its login session under the shared rule, as
+    /// the runtime will bind it, and keep the refusal so the sign-in status can say why.
+    #[cfg(target_os = "linux")]
+    pub async fn check_login(&self) -> Result<Option<cadrumo_manager::session_binding::Refusal>> {
+        let refusal = tokio::task::spawn_blocking(login_refusal)
+            .await
+            .map_err(|_| failure(ErrorCode::Panic))?;
+        *self
+            .login_refusal
+            .lock()
+            .map_err(|_| failure(ErrorCode::LockPoisoned))? = refusal;
+        Ok(refusal)
+    }
+
+    /// Whether the shared rule refused this window's login when it was last checked.
+    pub fn login_refused(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            // A poisoned record cannot show the login was bound.
+            match self.login_refusal.lock() {
+                Ok(refusal) => refusal.is_some(),
+                Err(_) => true,
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        false
     }
 
     /// Concurrent callers share the initial attempt; retries are explicit.
@@ -151,6 +189,14 @@ impl ManagerStart {
         self: &Arc<Self>,
         sign_in: &Arc<crate::shell::sign_in::SignIn>,
     ) -> Result<()> {
+        // A login the shared rule refuses can have no supervisor: the window opens and
+        // its sign-in status says why, instead of the launch failing.
+        #[cfg(target_os = "linux")]
+        if self.check_login().await?.is_some() {
+            self.diagnostics
+                .host_outcome(HostStage::Manager, HostOutcome::Unavailable);
+            return Ok(());
+        }
         let closing = self.closing.notified();
         tokio::pin!(closing);
         closing.as_mut().enable();
@@ -299,14 +345,14 @@ impl ManagerStart {
             Ok(StartOutcome::Dispatched) => self
                 .diagnostics
                 .host_outcome(HostStage::Manager, HostOutcome::Dispatched),
-            #[cfg(not(any(windows, target_os = "macos")))]
+            #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
             Ok(StartOutcome::Unsupported) => self
                 .diagnostics
                 .host_outcome(HostStage::Manager, HostOutcome::Unavailable),
             Err(_) => {}
         }
         match &outcome {
-            #[cfg(not(any(windows, target_os = "macos")))]
+            #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
             Ok(StartOutcome::Unsupported) => {
                 if let Err(error) = self.observation.set_state(ManagerState::Unsupported) {
                     self.observation.observation_failed(error);
@@ -368,7 +414,7 @@ impl ManagerStart {
 
     /// Wait for this host's actual supervisor worker and owned runtime settlement.
     pub async fn stop_owned(&self) -> Result<()> {
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         {
             let host = self
                 .host
@@ -391,7 +437,7 @@ impl ManagerStart {
     }
 
     pub fn supervision_status(&self) -> Result<bool> {
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         {
             let host = self.host.lock().map_err(|_| {
                 let error = failure(ErrorCode::LockPoisoned);
@@ -424,7 +470,7 @@ impl ManagerStart {
                 .inspect_err(|error| self.observation.observation_failed(error.clone()))?;
             Ok(status == Some(cadrumo_manager::ipc::Outcome::Running))
         }
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
         Ok(false)
     }
 
@@ -465,11 +511,15 @@ impl ManagerStart {
     }
 
     async fn dispatch(&self, _retry: bool, _provision: bool) -> Result<StartOutcome> {
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
         {
             return Ok(StartOutcome::Unsupported);
         }
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(target_os = "linux")]
+        if let Some(refusal) = self.check_login().await? {
+            return Err(failure(ErrorCode::SessionUnavailable).with_reason(refusal.code()));
+        }
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         {
             let package_root = self
                 .package_root
@@ -512,7 +562,7 @@ impl ManagerStart {
                 .await?;
             // The installed manager starts at login on its own; the desktop never starts
             // it, and reaches it only at an exact image of its own package.
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             let manager = None;
             let mut host = self.host.lock().map_err(|_| failure(ErrorCode::Panic))?;
             if let Some(host) = host.as_ref() {
@@ -865,7 +915,7 @@ fn target_from(
 
 /// Why this image supervises no package: only the packaged image of the selected
 /// package, serving that package's own resolved storage root, supervises.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn unmanaged(launch: &Launch) -> Result<Option<&'static str>> {
     use cadrumo_platform::storage;
     if storage::authority_override_present(std::env::vars_os()) {
@@ -894,7 +944,18 @@ fn unmanaged(launch: &Launch) -> Result<Option<&'static str>> {
     Ok((!own_root).then_some("storage_root_not_package_root"))
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+/// Why the shared rule refuses to bind this process to a login session, if it does.
+#[cfg(target_os = "linux")]
+fn login_refusal() -> Option<cadrumo_manager::session_binding::Refusal> {
+    cadrumo_manager::session::ManagerSession::current()
+        .err()
+        .map(|error| {
+            cadrumo_manager::linux::login::refusal(&error)
+                .unwrap_or(cadrumo_manager::session_binding::Refusal::LookupFailed)
+        })
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn unmanaged(_: &Launch) -> Result<Option<&'static str>> {
     Ok(Some("unsupported_platform"))
 }

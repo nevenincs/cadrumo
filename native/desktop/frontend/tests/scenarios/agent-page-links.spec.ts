@@ -112,7 +112,7 @@ test("a link to the AEAT data opens its page and gives it the keyboard", async (
   await noLinkLeftTheWindow(page);
 });
 
-test("an unknown view and a link in the retired profile form say why and open nothing", async ({
+test("an unknown view, a retired view and a link in the retired profile form say why and open nothing", async ({
   page,
 }) => {
   await linksReply(page, "signed-in");
@@ -124,6 +124,12 @@ test("an unknown view and a link in the retired profile form say why and open no
   await expect(windowToast(page)).toHaveText(
     label("desktop.navigation.refused.link"),
   );
+  // The window no longer embeds the TUI, so its retired view opens nothing.
+  await link(page, "el espacio de trabajo").click();
+  await expect(windowToast(page)).toHaveText(
+    label("desktop.navigation.refused.unknown_view"),
+  );
+  await expect(page.locator(".pane-tui")).toBeHidden();
   await noLinkLeftTheWindow(page);
 });
 
@@ -191,8 +197,8 @@ test("a link that only shows a pane asks nothing and keeps the page", async ({
   await stageOnLedger(page);
   await ask(page, "Respóndeme con enlaces");
   await settled(page);
-  await link(page, "el espacio de trabajo").click();
-  await expect(page.locator('[data-terminal="tui"]')).toBeVisible();
+  await link(page, "la consola").click();
+  await expect(page.locator("#panel-console")).toBeVisible();
   await expect(page.locator(".ledger-leave")).toHaveCount(0);
   await expect(ledger(page)).toBeVisible();
   expect(await trayCount(page)).toBe(1);
@@ -232,8 +238,8 @@ function shownBy(page: Page, id: string): Locator {
       return page.locator(PAGE_ROOT[view.page]);
     case "agent":
       return page.locator(".pane-agent");
-    case "terminal":
-      return page.locator('[data-terminal="tui"]');
+    case "installation":
+      return page.locator("[data-installation]");
     case "panel":
       return view.tab === null
         ? page
@@ -251,7 +257,10 @@ for (const id of [...idsFor(register, "gui")]) {
   test(`an agent's link to ${id} opens it with no refusal`, async ({
     page,
   }) => {
-    await page.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
+    // A host that runs the installation acts, as the desktop host does.
+    await page.goto(
+      "/scenarios.html?scenario=signed-in&latency=0&bar=off&installation=ready",
+    );
     await ask(page, `enlaza cadrumo://view/${id}`);
     await settled(page);
     await link(page, "el enlace").click();

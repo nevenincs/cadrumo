@@ -23,6 +23,7 @@ path of the module as ``target``, and the unformatted source as ``module``.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -36,12 +37,27 @@ _SHELL: Final = Path(__file__).resolve().parents[2] / "src-tauri" / "src" / "she
 
 
 @dataclass(frozen=True)
+class Served:
+    """A generated module of served models' window types, which a host schema may name types of."""
+
+    specifier: str
+    """How the host module's generated file imports it."""
+    target: str
+    """Its frontend-relative path, read for the types it exports."""
+
+
+@dataclass(frozen=True)
 class HostContract:
-    """Where one module's schema is, the window module written from it, and what that module imports."""
+    """Where one module's schema is, the window module written from it, and what that module imports.
+
+    ``served`` is the module whose types the schema names by ``x-cadrumo-reference``: documents the
+    host relays unchanged, typed by the models that serve them rather than retyped by the host.
+    """
 
     schema: Path
     target: str
     imports: tuple[str, ...] = ()
+    served: Served | None = None
 
 
 #: Each host module whose window types are generated, by the name the driver takes.
@@ -56,10 +72,50 @@ HOST_CONTRACTS: Final[Mapping[str, HostContract]] = {
     "borrador-guide": HostContract(
         _SHELL / "aeat_sync" / "borrador_guide.schema.json", "src/shell/borradorGuideContract.ts"
     ),
+    "setup": HostContract(_SHELL / "setup" / "setup.schema.json", "src/ipc/componentSetup.ts"),
+    "installation": HostContract(
+        _SHELL / "installation" / "installation.schema.json",
+        "src/shell/installationHostContract.ts",
+        ('import type { Authorized } from "../ipc/contract";',),
+        Served("./installationContract", "src/shell/installationContract.ts"),
+    ),
 }
 
 _PARAMETER: Final = "x-cadrumo-parameter"
 """Marks where a generic's parameter stands in the instance it is read from."""
+_REFERENCE: Final = "x-cadrumo-reference"
+"""Names a type of the contract's served module, for a document the host relays unchanged."""
+_FRONTEND: Final = Path(__file__).resolve().parents[1]
+
+
+def _served_names(node: object) -> set[str]:
+    """Every served type ``node`` names by ``x-cadrumo-reference``, at any depth."""
+    if isinstance(node, list):
+        return {name for item in cast(list[object], node) for name in _served_names(item)}
+    if not isinstance(node, dict):
+        return set()
+    mapping = cast(dict[str, object], node)
+    named: set[str] = {cast(str, mapping[_REFERENCE])} if _REFERENCE in mapping else set()
+    for value in mapping.values():
+        named |= _served_names(value)
+    return named
+
+
+def _served_import(contract: HostContract, named: set[str]) -> str | None:
+    """The import of the served types ``named``, each of which the served module must export."""
+    if not named:
+        return None
+    if contract.served is None:
+        raise SystemExit(
+            f"the host's schema names served types but its contract names no served module: {sorted(named)}"
+        )
+    exported = set(
+        re.findall(r"^export type (\w+)\b", (_FRONTEND / contract.served.target).read_text(encoding="utf-8"), re.M)
+    )
+    missing = sorted(named - exported)
+    if missing:
+        raise SystemExit(f"{contract.served.target} exports no {missing}")
+    return f'import type {{ {", ".join(sorted(named))} }} from "{contract.served.specifier}";'
 
 
 class HostWriter(TypeScriptWriter):
@@ -85,10 +141,12 @@ class HostWriter(TypeScriptWriter):
         return name in self._instances
 
     @override
-    def type_of(self, node: Mapping[str, Any]) -> str:
+    def type_of(self, node: Mapping[str, Any] | bool) -> str:
         """Also an inline object, a list of types, a parameter, and any JSON value (``true``)."""
-        if not node:
+        if isinstance(node, bool) or not node:
             return "unknown"
+        if _REFERENCE in node:
+            return cast(str, node[_REFERENCE])
         if _PARAMETER in node:
             return cast(str, node[_PARAMETER])
         if "$ref" not in node and "const" not in node and "enum" not in node and "properties" in node:
@@ -238,7 +296,8 @@ def render(name: str) -> str:
         f"// host's own types, {relative}; do not edit. Regenerate with\n"
         f"// `node scripts/host-contract.mjs --module {name}`; `--check` fails when it is stale.\n"
     )
-    imports = "".join(line + "\n" for line in contract.imports)
+    served = _served_import(contract, _served_names([*(defs[each] for each in reached), *_sections(document)]))
+    imports = "".join(line + "\n" for line in (*contract.imports, *((served,) if served is not None else ())))
     return header + (("\n" + imports) if imports else "") + "\n" + "\n\n".join(definitions) + "\n"
 
 

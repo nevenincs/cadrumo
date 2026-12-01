@@ -88,6 +88,24 @@ impl SignInStatus {
             ended: None,
         }
     }
+
+    /// No runtime can admit this window, because its own login cannot be bound to a
+    /// session; `code` says why.
+    #[cfg(any(target_os = "linux", test))]
+    pub fn login_refused(code: &str) -> Self {
+        Self {
+            supported: true,
+            state: Presence::Unknown,
+            active_profile: None,
+            runtime_available: false,
+            refusal: Some(Refusal {
+                code: code.into(),
+                retry_after_seconds: None,
+            }),
+            reconnecting: None,
+            ended: None,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]

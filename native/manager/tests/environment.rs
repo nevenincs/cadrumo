@@ -98,8 +98,15 @@ fn runtime_children_pin_canonical_paths_and_never_inherit_operator_settings() {
                 .eq(package.join(AUTHORITY).components())
         );
     }
+    // Only the names the runtime's launch profile declares as pass-through reach it, unchanged.
+    let passed = LAUNCH_PROFILES
+        .iter()
+        .find(|profile| profile.name == "cadrumo-runtime")
+        .expect("the runtime declares a launch profile")
+        .pass;
     for name in declared.iter().filter(|name| **name != ROOT_VARIABLE) {
-        assert_eq!(value(name), None, "operator setting {name}");
+        let expected = passed.contains(name).then(|| OsString::from("untrusted"));
+        assert_eq!(value(name), expected.as_ref(), "operator setting {name}");
     }
     assert!(storage.is_dir() && temporary.is_dir());
 }

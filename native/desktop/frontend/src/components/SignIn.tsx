@@ -124,6 +124,10 @@ export function SignInDialog({
   // does.
   const noProfile = account.phase === "no-profile" && !creating;
   const servicesDown = account.phase === "services-down";
+  // A login that cannot be bound to one desktop session admits no services:
+  // starting them meets the same refusal, so only the reason is offered.
+  const loginRefused =
+    account.refusal?.code.toUpperCase().startsWith("LOGIN_SESSION_") === true;
   const waitingForServices =
     account.startingServices && !status.runtimeAvailable;
   const answerable =
@@ -398,41 +402,47 @@ export function SignInDialog({
           <AccountRefusal refusal={account.refusal} seconds={seconds} />
         )}
 
-        {!creating && servicesDown && account.canStartServices && (
-          <Button
-            className="w-full"
-            pending={account.startingServices}
-            onClick={() => void account.startServices()}
-          >
-            {t(
-              account.startingServices
-                ? "desktop.signin.starting_services"
-                : "desktop.signin.start_services",
-            )}
-          </Button>
-        )}
+        {!creating &&
+          servicesDown &&
+          !loginRefused &&
+          account.canStartServices && (
+            <Button
+              className="w-full"
+              pending={account.startingServices}
+              onClick={() => void account.startServices()}
+            >
+              {t(
+                account.startingServices
+                  ? "desktop.signin.starting_services"
+                  : "desktop.signin.start_services",
+              )}
+            </Button>
+          )}
 
-        {!creating && servicesDown && account.canInstallServices && (
-          <div className="grid gap-2">
-            <Button
-              variant="outline"
-              pending={account.startingServices}
-              onClick={() => void account.startServices("user")}
-            >
-              {t("desktop.signin.install_user_services")}
-            </Button>
-            <Button
-              variant="outline"
-              pending={account.startingServices}
-              onClick={() => void account.startServices("machine")}
-            >
-              {t("desktop.signin.install_machine_services")}
-            </Button>
-            <p className="text-sm text-muted-foreground">
-              {t("desktop.signin.install_machine_permission")}
-            </p>
-          </div>
-        )}
+        {!creating &&
+          servicesDown &&
+          !loginRefused &&
+          account.canInstallServices && (
+            <div className="grid gap-2">
+              <Button
+                variant="outline"
+                pending={account.startingServices}
+                onClick={() => void account.startServices("user")}
+              >
+                {t("desktop.signin.install_user_services")}
+              </Button>
+              <Button
+                variant="outline"
+                pending={account.startingServices}
+                onClick={() => void account.startServices("machine")}
+              >
+                {t("desktop.signin.install_machine_services")}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                {t("desktop.signin.install_machine_permission")}
+              </p>
+            </div>
+          )}
 
         {!creating && answerable && account.canCreate && account.offering && (
           <>

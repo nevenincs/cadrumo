@@ -8,6 +8,7 @@
 
 import type { Channel } from "@tauri-apps/api/core";
 import type { AeatAccessCommands } from "../shell/aeatAccessContract";
+import type { InstallationCommands } from "../shell/installationHostContract";
 import type { AgentAccessAnswer } from "../shell/agentAccess";
 import type { ServedCatalogAnswer } from "../shell/agentCatalogContract";
 import type {
@@ -332,7 +333,7 @@ export type StartupProgress = {
  * `HostFailure`. Commands that return nothing resolve with `null`.
  * `terminal_write` takes a raw body instead: see `TerminalWriteBody`.
  */
-export interface HostCommands extends AeatAccessCommands {
+export interface HostCommands extends AeatAccessCommands, InstallationCommands {
   user_profile_read: {
     args: { language: string };
     result: import("../shell/userProfile").UserProfile;

@@ -155,6 +155,7 @@ pub fn run(
         shell::window_controls::commands(),
         shell::about::commands(),
         shell::sign_in::commands(),
+        shell::installation::commands(),
         shell::provider_settings::commands(),
         shell::agent_access::commands(),
         shell::language::commands(),
@@ -688,12 +689,12 @@ pub(crate) async fn assemble<R: Runtime>(
         diagnostics.clone(),
     )));
     startup.stage(crate::startup::Phase::Runtime);
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     tokio::select! {
         result = manager.ensure_ready(&sign_in) => result?,
         _ = startup.wait_cancelled() => { startup.check_cancelled()?; }
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     manager.start(false).await?;
     startup.check_cancelled()?;
     startup.stage(crate::startup::Phase::Workspace);
@@ -772,7 +773,7 @@ pub(crate) async fn assemble<R: Runtime>(
     workspace.map_err(|e| {
         ApplicationError::new(ErrorCode::WebviewFailed, Operation::Webview).caused_by(e)
     })?;
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         let host = app.clone();
         spawn_detached(
@@ -784,7 +785,11 @@ pub(crate) async fn assemble<R: Runtime>(
                 let mut changes = manager.supervision_changes();
                 while !manager.is_closed() {
                     changes.borrow_and_update();
-                    if let Err(error) = supervision_continues(
+                    // A login the shared rule refuses has no supervisor to lose; the
+                    // window says why instead of closing.
+                    if manager.login_refused() {
+                        lost_since = None;
+                    } else if let Err(error) = supervision_continues(
                         manager.supervision_status(),
                         &mut lost_since,
                         std::time::Instant::now(),
@@ -1122,6 +1127,7 @@ mod tests {
             shell::window_controls::commands(),
             shell::about::commands(),
             shell::sign_in::commands(),
+            shell::installation::commands(),
             shell::provider_settings::commands(),
             shell::agent_access::commands(),
             shell::language::commands(),

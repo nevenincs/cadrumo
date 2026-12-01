@@ -17,8 +17,6 @@ variable, or a log.
 
 from __future__ import annotations
 
-import os
-from contextlib import suppress
 from uuid import UUID
 
 import typer
@@ -27,10 +25,13 @@ from pydantic import SecretStr
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.json_contract import Notice, NoticeSeverity
-from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.output import activate_subcommand_output_language
 from cadrumo_client.commands.payloads import ConfigProfileRecoveryResult, ConfigProfileRecoveryStatusResult
-from cadrumo_client.commands.recovery_handover import recovery_handover
+from cadrumo_client.commands.recovery_handover import (
+    close_recovery_descriptors,
+    recovery_handover,
+    validated_recovery_descriptors,
+)
 from cadrumo_client.commands.secure_input import (
     MachineSecretPayload,
     prompt_secret_no_echo,
@@ -46,31 +47,6 @@ class RecoveryEnableSecrets(MachineSecretPayload):
     """Strict machine-channel payload for ``config profile recovery enable`` and ``disable``."""
 
     passphrase: SecretStr
-
-
-def validated_recovery_descriptors(
-    *,
-    passphrase_fd: int | None,
-    handoff_fd: int | None,
-    verification_fd: int | None,
-) -> tuple[int, int] | None:
-    """Preflight the headless handoff pair before any descriptor is consumed."""
-    if (handoff_fd is None) != (verification_fd is None):
-        raise CliRefusedBoundaryError(translated_message="cli.config.profile.recovery.descriptor_pair_required")
-    if handoff_fd is None or verification_fd is None:
-        return None
-    descriptors = (handoff_fd, verification_fd)
-    _require_recovery_descriptor_admission(descriptors, passphrase_fd)
-    return descriptors
-
-
-def close_recovery_descriptors(descriptors: tuple[int, int] | None) -> None:
-    """Close both handoff descriptors after success or any refusal."""
-    if descriptors is None:
-        return
-    for descriptor in descriptors:
-        with suppress(OSError):
-            os.close(descriptor)
 
 
 def _collect_passphrase(*, secrets_stdin: bool, secrets_fd: int | None) -> str:
@@ -179,18 +155,7 @@ def profile_recovery_status(
 
 __all__ = [
     "RecoveryEnableSecrets",
-    "close_recovery_descriptors",
     "profile_recovery_disable",
     "profile_recovery_enable",
     "profile_recovery_status",
-    "validated_recovery_descriptors",
 ]
-
-
-def _require_recovery_descriptor_admission(descriptors: tuple[int, int], passphrase_fd: int | None) -> None:
-    """Reject reserved or colliding handoff channels before consuming either descriptor."""
-    if any(descriptor < 0 or descriptor in {0, 1, 2} for descriptor in descriptors):
-        raise CliRefusedBoundaryError(translated_message="cli.config.profile.recovery.descriptor_reserved")
-    occupied = {descriptor for descriptor in (passphrase_fd,) if descriptor is not None}
-    if descriptors[0] == descriptors[1] or any(descriptor in occupied for descriptor in descriptors):
-        raise CliRefusedBoundaryError(translated_message="cli.config.profile.recovery.descriptor_collision")
