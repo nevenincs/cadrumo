@@ -24,11 +24,7 @@ import {
   useModeloBlockingWriteHold,
   useModeloReviewedFailure,
 } from "./WriteHoldNotice";
-import {
-  runOperation,
-  type OperationRun,
-  type ReviewAnswer,
-} from "./dialogs/operationRun";
+import { runOperation, type OperationRun } from "./dialogs/operationRun";
 
 type Scope = {
   holds: ModeloWriteHolds;
@@ -230,7 +226,7 @@ export function useModeloOperation() {
     async <Result,>(
       send: () => Promise<LedgerOutcome<Result>>,
       alive: () => boolean,
-      review?: ReviewAnswer<Result>,
+      review?: (operation: string) => Promise<LedgerOutcome<Result>>,
     ): Promise<OperationRun<Result> | null> => {
       if (!alive()) return null;
       const mine = generation.current;

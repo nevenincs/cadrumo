@@ -56,7 +56,6 @@ import { servedRefusal } from "../../../shell/refusal";
 import { RefusalNotice } from "../../RefusalNotice";
 import { servedNextStep, type LedgerErrorDetail } from "../../../shell/ledger";
 import { exportWarnings, type ExportWarning } from "./exportDisclosures";
-import type { ReviewAnswer } from "./operationRun";
 import {
   ReconciliationResult,
   type ReconciliationReport,
@@ -305,7 +304,7 @@ export function FilingView({
       settled: (result: Result) => Notice,
       tokens: FileToken[],
       keep: FileToken | null = null,
-      review?: ReviewAnswer<Result>,
+      review?: (operation: string) => Promise<LedgerOutcome<Result>>,
     ) => {
       const mine = generation.current;
       setNotice({ kind: "busy", write });

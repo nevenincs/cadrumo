@@ -74,21 +74,16 @@ const NOT_SENT: ReadonlySet<LedgerFailureCode> = new Set([
   "file_unavailable",
 ]);
 
-/** Shows the review a paused write waits on, takes the person's answer and
- * sends it, answering where the operation stands after that answer. */
-export type ReviewAnswer<Result> = (
-  operation: string,
-) => Promise<LedgerOutcome<Result>>;
-
 /** Sends one write through `start` and follows it with `observe` until it
  * settles, while `alive` holds; stopping early leaves it unknown. A write
- * that pauses for a review is answered through `review`; without one, what it
- * did is not known. */
+ * that pauses for a review is answered through `review`, which shows the
+ * review, sends the person's answer and says where the operation stands
+ * after it; without one, what it did is not known. */
 export async function runOperation<Result>(
   port: ModeloPort,
   start: () => Promise<LedgerOutcome<Result>>,
   alive: () => boolean,
-  review?: ReviewAnswer<Result>,
+  review?: (operation: string) => Promise<LedgerOutcome<Result>>,
 ): Promise<OperationRun<Result>> {
   let outcome: LedgerOutcome<Result>;
   try {
