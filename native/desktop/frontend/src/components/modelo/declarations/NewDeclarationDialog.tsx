@@ -520,8 +520,22 @@ function Chooser({
             <div className="new-declaration-requirements text-sm text-muted-foreground">
               <p>{picked.profile_requirements_words}</p>
               <ul className="list-disc pl-5">
-                {picked.profile_requirements.map((label) => (
-                  <li key={label}>{label}</li>
+                {picked.profile_requirements.map((question) => (
+                  // Each fact opens at its own field, where the dialog has
+                  // somewhere to take it.
+                  <li key={question.next_step.path}>
+                    {onProfileStep ? (
+                      <Button
+                        variant="link"
+                        className="new-declaration-requirement-step h-auto px-0"
+                        onClick={() => openProfileStep(question.next_step)}
+                      >
+                        {question.label}
+                      </Button>
+                    ) : (
+                      question.label
+                    )}
+                  </li>
                 ))}
               </ul>
             </div>

@@ -286,10 +286,10 @@ class ModeloDeclarationCreationTargetV1(BaseModel):
     #: period already ended, else its earliest.
     suggested: bool = False
     existing: ModeloDeclarationExistingV1 | None = None
-    #: The profile facts, as their labels in the filer's language, still unanswered that decide whether this
-    #: period is filed at all, such as the one choosing a monthly or a quarterly cadence; empty when the
-    #: profile decides it.
-    profile_requirements: tuple[str, ...] = ()
+    #: The profile facts still unanswered that decide whether this period is filed at all, such as the one
+    #: choosing a monthly or a quarterly cadence, each by its label in the filer's language with the door to
+    #: its field; empty when the profile decides it.
+    profile_requirements: tuple[ModeloDeclarationProfileQuestionV1, ...] = ()
     #: What the dialog says above ``profile_requirements``; ``None`` when they are empty.
     profile_requirements_words: str | None = None
 
@@ -312,7 +312,7 @@ def _worded_creation_target(
         None,
     )
     deadline = deadlines.get((target.modelo, target.period))
-    requirements = tuple(_profile_field_words(path, language) for path in target.profile_requirements)
+    requirements = tuple(_profile_question(path, language) for path in target.profile_requirements)
     return ModeloDeclarationCreationTargetV1(
         modelo=target.modelo,
         modelo_title=modelo_title(target.modelo, language),

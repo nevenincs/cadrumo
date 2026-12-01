@@ -73,7 +73,13 @@ def test_an_unanswered_regime_leaves_130_and_131_waiting_on_it(operation: Pinned
     for modelo in ("130", "131"):
         targets = [target for target in listed.creation_targets if target.modelo == modelo]
         assert targets, f"Modelo {modelo} is not offered at all"
-        assert all(_regime_words() in target.profile_requirements for target in targets), modelo
+        assert all(
+            any(
+                question.label == _regime_words() and question.next_step.path == "irpf.estimation_regime"
+                for question in target.profile_requirements
+            )
+            for target in targets
+        ), modelo
         assert all(target.profile_requirements_words for target in targets), modelo
         assert not any(target.expected for target in targets), modelo
 

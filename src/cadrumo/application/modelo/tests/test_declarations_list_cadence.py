@@ -130,7 +130,9 @@ def test_an_unanswered_gran_empresa_question_keeps_both_families_naming_the_fact
 
     assert _kinds_offered(authority_operation, listed) == {"monthly", "quarterly"}
     for target in _targets(listed, "303"):
-        assert target.profile_requirements == (label,)
+        assert [question.label for question in target.profile_requirements] == [label]
+        # The fact is a door to its own field, not a name to look for.
+        assert [question.next_step.path for question in target.profile_requirements] == [_LARGE_COMPANY]
         assert target.profile_requirements_words == tr(
             "workspace.declarations.list.new.profile_requirements", locale=OutputLanguage.EN.value
         )
