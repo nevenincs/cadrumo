@@ -266,140 +266,151 @@ export function MainPane({
   return (
     <>
       {declarationsOn && host.modelo ? (
-        <DeclarationsPane
-          key={openDeclaration.arrival}
-          port={host.modelo}
-          reader={reader}
-          workUnitId={openDeclaration.workUnitId}
-          view={openDeclaration.view}
-          onViewChange={showDeclarationView}
-          onOpen={openWorkUnit}
-          onOpenWork={(id) => guarded(() => openWorkUnit(id))}
-          // The one census flow, as the palette offers it.
-          onCensus={
-            signedIn && host.censo && host.userProfile ? askCenso : undefined
-          }
-          // The door a readiness refusal here names; only the window that has
-          // a profile page can offer it.
-          // A step asked while making a declaration keeps the way back to
-          // it: the list comes back with that declaration's choice reopened.
-          onProfileStep={
+        // The door a refusal inside an open declaration names for the
+        // profile, asked through the staged-edit guard before it is left.
+        <ProfileStepContext.Provider
+          value={
             signedIn && host.userProfile
-              ? (step, reopen) =>
-                  askProfileStep(
-                    step,
-                    reopen && {
-                      words: reopen.words,
-                      run: () =>
-                        guarded(() => {
-                          openDeclaration.memory.current.reopen = reopen.start;
-                          openWorkUnit(null);
-                          setPage("declarations");
-                        }),
-                    },
-                  )
-              : undefined
+              ? (step) => guarded(() => askProfileStep(step))
+              : null
           }
-          // The movement a calculation refusal names; only a window with a
-          // Libro can open it.
-          onOpenMovement={
-            host.ledger
-              ? (transactionId) =>
-                  guarded(() =>
-                    openView(
-                      "ledger/movements",
-                      { select: transactionId },
-                      null,
-                    ),
-                  )
-              : undefined
-          }
-          // The invoice a check line asks a document for.
-          onOpenInvoice={
-            host.ledger
-              ? (invoiceId) =>
-                  guarded(() =>
-                    openView("ledger/invoices", { select: invoiceId }, null),
-                  )
-              : undefined
-          }
-          // The counterparty a calculation note asks a statement for; the
-          // Libro opens Rules › Counterparties on what the way out bound.
-          onOpenCounterparty={
-            host.ledger
-              ? (ask) =>
-                  guarded(() =>
-                    openView("ledger/rules", {}, null, {
-                      opened: () => {
-                        ledgerMemory.current.counterpartyAsk = ask;
+        >
+          <DeclarationsPane
+            key={openDeclaration.arrival}
+            port={host.modelo}
+            reader={reader}
+            workUnitId={openDeclaration.workUnitId}
+            view={openDeclaration.view}
+            onViewChange={showDeclarationView}
+            onOpen={openWorkUnit}
+            onOpenWork={(id) => guarded(() => openWorkUnit(id))}
+            // The one census flow, as the palette offers it.
+            onCensus={
+              signedIn && host.censo && host.userProfile ? askCenso : undefined
+            }
+            // The door a readiness refusal here names; only the window that has
+            // a profile page can offer it.
+            // A step asked while making a declaration keeps the way back to
+            // it: the list comes back with that declaration's choice reopened.
+            onProfileStep={
+              signedIn && host.userProfile
+                ? (step, reopen) =>
+                    askProfileStep(
+                      step,
+                      reopen && {
+                        words: reopen.words,
+                        run: () =>
+                          guarded(() => {
+                            openDeclaration.memory.current.reopen =
+                              reopen.start;
+                            openWorkUnit(null);
+                            setPage("declarations");
+                          }),
                       },
-                    }),
-                  )
-              : undefined
-          }
-          onBack={() => guarded(() => openWorkUnit(null))}
-          onOpenSurface={(surface) => {
-            if (surface === "declarations") guarded(() => openWorkUnit(null));
-            else if (surface === "ledger") runAction("view.ledger");
-            else if (surface === "withholding")
-              // The Ledger page opens on the area asked for, once shown.
-              openView("ledger/registers", {}, null, {
-                opened: () => {
-                  ledgerMemory.current.registersArea = "withholding";
+                    )
+                : undefined
+            }
+            // The movement a calculation refusal names; only a window with a
+            // Libro can open it.
+            onOpenMovement={
+              host.ledger
+                ? (transactionId) =>
+                    guarded(() =>
+                      openView(
+                        "ledger/movements",
+                        { select: transactionId },
+                        null,
+                      ),
+                    )
+                : undefined
+            }
+            // The invoice a check line asks a document for.
+            onOpenInvoice={
+              host.ledger
+                ? (invoiceId) =>
+                    guarded(() =>
+                      openView("ledger/invoices", { select: invoiceId }, null),
+                    )
+                : undefined
+            }
+            // The counterparty a calculation note asks a statement for; the
+            // Libro opens Rules › Counterparties on what the way out bound.
+            onOpenCounterparty={
+              host.ledger
+                ? (ask) =>
+                    guarded(() =>
+                      openView("ledger/rules", {}, null, {
+                        opened: () => {
+                          ledgerMemory.current.counterpartyAsk = ask;
+                        },
+                      }),
+                    )
+                : undefined
+            }
+            onBack={() => guarded(() => openWorkUnit(null))}
+            onOpenSurface={(surface) => {
+              if (surface === "declarations") guarded(() => openWorkUnit(null));
+              else if (surface === "ledger") runAction("view.ledger");
+              else if (surface === "withholding")
+                // The Ledger page opens on the area asked for, once shown.
+                openView("ledger/registers", {}, null, {
+                  opened: () => {
+                    ledgerMemory.current.registersArea = "withholding";
+                  },
+                });
+              else if (surface === "profile") setPage("profile");
+            }}
+            // Only an area this window has a page for is linked.
+            canOpenSurface={(surface) =>
+              surface === "declarations" ||
+              (surface === "ledger" && host.ledger !== undefined) ||
+              (surface === "withholding" && host.ledger !== undefined) ||
+              (surface === "profile" && host.userProfile !== undefined)
+            }
+            openLink={openLink}
+            guardLeave={guardLeave}
+            memory={openDeclaration.memory}
+            withheld={
+              <SignedOut
+                account={account}
+                lead={t("desktop.declarations.signed_out")}
+                quiet
+                onSignIn={askSignIn}
+              />
+            }
+            // The desktop's locales are the read models' output languages.
+            language={locale as OutputLanguage}
+            locale={locale}
+            shown={firstPaneShown}
+            page={declarationsPage}
+            profileCompanions={
+              host.profileCompanions && host.userProfile
+                ? {
+                    reads: host.profileCompanions,
+                    change: host.userProfile.change,
+                  }
+                : undefined
+            }
+            borrador={host.borrador}
+            pane={{
+              title: t("workspace.declarations.destination.overview"),
+              onToggleMaximize: () => toggleMaximize("docs"),
+              controls: [
+                maximizeControl("docs", "desktop.declarations.maximize"),
+                ...splitControls.map((control) => ({
+                  ...control,
+                  yields: true,
+                })),
+                {
+                  id: "close",
+                  icon: "close",
+                  label: t("desktop.declarations.close"),
+                  run: closePage,
                 },
-              });
-            else if (surface === "profile") setPage("profile");
-          }}
-          // Only an area this window has a page for is linked.
-          canOpenSurface={(surface) =>
-            surface === "declarations" ||
-            (surface === "ledger" && host.ledger !== undefined) ||
-            (surface === "withholding" && host.ledger !== undefined) ||
-            (surface === "profile" && host.userProfile !== undefined)
-          }
-          openLink={openLink}
-          guardLeave={guardLeave}
-          memory={openDeclaration.memory}
-          withheld={
-            <SignedOut
-              account={account}
-              lead={t("desktop.declarations.signed_out")}
-              quiet
-              onSignIn={askSignIn}
-            />
-          }
-          // The desktop's locales are the read models' output languages.
-          language={locale as OutputLanguage}
-          locale={locale}
-          shown={firstPaneShown}
-          page={declarationsPage}
-          profileCompanions={
-            host.profileCompanions && host.userProfile
-              ? {
-                  reads: host.profileCompanions,
-                  change: host.userProfile.change,
-                }
-              : undefined
-          }
-          borrador={host.borrador}
-          pane={{
-            title: t("workspace.declarations.destination.overview"),
-            onToggleMaximize: () => toggleMaximize("docs"),
-            controls: [
-              maximizeControl("docs", "desktop.declarations.maximize"),
-              ...splitControls.map((control) => ({
-                ...control,
-                yields: true,
-              })),
-              {
-                id: "close",
-                icon: "close",
-                label: t("desktop.declarations.close"),
-                run: closePage,
-              },
-            ],
-          }}
-        />
+              ],
+            }}
+          />
+        </ProfileStepContext.Provider>
       ) : ledgerOn && routedLedger ? (
         <ModelListContext.Provider value={modelList}>
           <AgentHandoffContext.Provider value={agentHandoff}>

@@ -632,15 +632,55 @@ def identity_from_profile_facts(
     *,
     schema: ProfileSchemaDefinition,
 ) -> tuple[PresenterIdentity, TaxpayerIdentityFacts] | None:
-    """Build the explicit presenter/taxpayer pair from indexed profile facts."""
-    tax_id = str(facts.get(IDENTITY_TAX_ID_PATH) or "").strip()
-    if not tax_id:
-        return None
+    """Build the explicit presenter/taxpayer pair from indexed profile facts.
 
+    ``None`` exactly when :func:`export_identity_missing_paths` names a fact.
+    """
     identity = _taxpayer_identity_from_profile_facts(facts, schema=schema)
-    if identity.full_name is None:
+    if export_identity_missing_paths(facts, schema=schema) or identity.full_name is None:
         return None
+    tax_id = str(facts.get(IDENTITY_TAX_ID_PATH) or "").strip()
     return PresenterIdentity(tax_id=tax_id, full_name=identity.full_name), identity
+
+
+def export_identity_missing_paths(
+    facts: Mapping[str, UserProfileFactValue],
+    *,
+    schema: ProfileSchemaDefinition,
+) -> tuple[str, ...]:
+    """Name the profile facts whose absence leaves the export without the filer's identity.
+
+    The one rule the export admits a filer's identity by, which verification
+    asks too, so a check cannot pass what the export then refuses. The tax id
+    is always owed. The name is owed as the entity states it: a natural person
+    by surnames and name, either of which composes the "Apellidos y nombre"
+    the designs print, and any other entity by its registered name.
+    """
+    missing: list[str] = []
+    if not str(facts.get(IDENTITY_TAX_ID_PATH) or "").strip():
+        missing.append(IDENTITY_TAX_ID_PATH)
+    if _taxpayer_identity_from_profile_facts(facts, schema=schema).full_name is None:
+        natural_person = str(facts.get(_ENTITY_TYPE_KEY) or "").strip().casefold() == (
+            entity_type_natural_person_token().value
+        )
+        missing.extend((IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH) if natural_person else (IDENTITY_LEGAL_NAME_PATH,))
+    return tuple(missing)
+
+
+def resolve_export_identity_missing_paths(
+    *,
+    bucket_id: str,
+    operation: PinnedAuthorityOperation,
+    profile_record: object | None = None,
+    schema: ProfileSchemaDefinition | None = None,
+) -> tuple[str, ...]:
+    """Name the identity facts the stored profile lacks for the export; an absent profile lacks them all."""
+    record = load_export_profile_record(bucket_id=bucket_id, operation=operation, profile_record=profile_record)
+    resolved_schema = operation.profile_schema() if schema is None else schema
+    if record is None:
+        return export_identity_missing_paths({}, schema=resolved_schema)
+    facts = profile_fact_index(record, resolved_schema)
+    return export_identity_missing_paths(facts, schema=resolved_schema)
 
 
 def _taxpayer_identity_from_profile_facts(

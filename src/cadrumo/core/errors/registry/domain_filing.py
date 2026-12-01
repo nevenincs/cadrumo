@@ -810,16 +810,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.domain.modelos.errors.ModeloExportProducerFactsRefusedError",
-        ErrorCode(
-            code="REFUSED_MODELO_EXPORT_PRODUCER_FACTS",
-            category=ErrorCategory.REFUSED,
-            message_key="errors.refused.refused_modelo_export_producer_facts",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
         "cadrumo.domain.modelos.errors.ModeloExportManifestError",
         ErrorCode(
             code="FAIL_MODELO_EXPORT_MANIFEST",

@@ -3485,7 +3485,10 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
         complete_profile_setup_step,
         open_profile_field_step,
     )
-    from cadrumo.application.operator_actions.preconditions import profile_setup_incomplete_verdict
+    from cadrumo.application.operator_actions.preconditions import (
+        profile_required_facts_missing_verdict,
+        profile_setup_incomplete_verdict,
+    )
     from cadrumo.application.user_profile.fact_reading import unreadable_profile_fact_refusal
     from cadrumo.core.i18n.render import tr
     from cadrumo.domain.user_profile.errors import (
@@ -3555,6 +3558,31 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
                     missing_required_field_count=0,
                 ),
                 next_step=complete_profile_setup_step(),
+            ),
+        ),
+        # An export whose profile does not name the filer: the refusal names
+        # each missing detail and opens the first of them.
+        (
+            "export-identity",
+            ModeloProfileReadinessError(
+                translated_message="application.modelo.errors.profile_readiness_missing",
+                context={
+                    "calculation_revision_id": "c" * 64,
+                    "modelo": "130",
+                    "filing_year": str(year),
+                    "period": "1T",
+                    "profile_requirements": ", ".join(
+                        tr(profile_field_label_key("identity", field)) for field in ("surnames", "name")
+                    ),
+                    "reason": "export_identity_unresolved",
+                },
+                profile_precondition_verdict=profile_required_facts_missing_verdict(
+                    modelo="130", field_paths=("identity.surnames", "identity.name")
+                ),
+                next_step=open_profile_field_step(
+                    path="identity.surnames",
+                    label=tr(profile_field_label_key("identity", "surnames")),
+                ),
             ),
         ),
         # A read of a profile that holds a NIF whose check letter is wrong:

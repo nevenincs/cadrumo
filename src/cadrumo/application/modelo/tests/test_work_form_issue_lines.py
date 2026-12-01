@@ -38,6 +38,7 @@ from ..calculation_notes import (
     what_locale_key,
     what_to_do_locale_key,
 )
+from ..export_content_findings import EXPORT_IDENTITY_MISSING_KEY
 from ..finding_message_text import finding_message_text
 from ..source_policy import SourceSurface
 from ..withholding_total_reconciliation import WITHHOLDING_TOTAL_MISMATCH_KEY
@@ -517,3 +518,29 @@ def test_a_withholding_total_apart_from_the_periodic_returns_opens_both_sides(
     assert "760.00" in line.message
     assert "9,405.00" in line.message
     assert "8,645.00" in line.message
+
+
+def test_a_filer_the_profile_does_not_name_is_put_right_on_the_profile(operation: PinnedAuthorityOperation) -> None:
+    """The line names the profile details by their labels and leads to the profile, not to a box."""
+    year = filing_year_envelope().years[-1]
+    finding = ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.BLOCKING_RULE,
+        severity=ModeloVerificationFindingSeverity.BLOCKING,
+        message_locale_key=EXPORT_IDENTITY_MISSING_KEY,
+        message_facts={"modelo": "130", "profile_fields": "identity.surnames,identity.name"},
+        legal_refs=(_LEGAL_REF,),
+    )
+    form = _with_issues(built_form(operation, "130", year, "1T"), finding)
+    say = _say(OutputLanguage.ES)
+
+    (line,) = form_issue_lines(form, OutputLanguage.ES)
+
+    assert line.level is ModeloFormAttention.BLOCKS
+    assert line.surface is SourceSurface.PROFILE
+    assert line.address is None
+    assert line.where == say("workspace.modelo.issues.where.profile")
+    assert "Apellidos, Nombre" in line.message
+    assert line.action == say(
+        "workspace.modelo.issues.what_to_do",
+        action=say("application.modelo.work_form.finding_action.add_identity_to_profile"),
+    )

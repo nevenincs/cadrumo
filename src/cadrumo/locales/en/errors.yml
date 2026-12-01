@@ -1886,10 +1886,6 @@ errors:
       that states casilla 111 needs a choice for the earlier direct debit (keep it,
       or cancel or modify it); none was given, so nothing was written. Choose one
       and export again.
-    refused_modelo_export_producer_facts: 'Nothing was written: facts the file states
-      about you or about this return are missing or inconsistent (identification,
-      bank account or facts specific to the modelo). Complete them in your profile
-      or in the export options and export again.'
     refused_modelo_export_required_record_absent: The official design requires at
       least one %{export_record_id} record, but this return has none, so there is
       nothing to write in this format and nothing was written.

@@ -13,6 +13,7 @@ import {
   views,
 } from "../support/scenarioModelo";
 import { calls, filing, refusal } from "../support/scenarioModeloWrites";
+import { servedNextStep } from "../../src/shell/ledger";
 
 test("an export writes the file the filer saved, through its save token", async ({
   page: target,
@@ -191,6 +192,34 @@ for (const language of ["en", "es"] as const)
     ).toHaveCount(0);
     await expect(target.getByText(served.error_code)).toHaveCount(0);
   });
+
+test("an export refused for a filer the profile does not name opens the first detail it lacks", async ({
+  page: target,
+}) => {
+  const served = refusal("export-identity");
+  if (!served.refusal_words) throw new Error("the refusal serves no words");
+  const step = servedNextStep(served);
+  expect(step?.kind).toBe("open_profile_field");
+  if (step?.kind !== "open_profile_field") return;
+  await openDeclaration(target, "130", { shape: "export-identity" });
+  await tab(target, "workspace.modelo.filing.title").click();
+  await target
+    .getByRole("button", {
+      name: label("workspace.modelo.filing.export_again"),
+    })
+    .click();
+  const notice = target.locator("[data-slot=refusal-notice]");
+  await expect(
+    notice.getByText(served.refusal_words, { exact: true }),
+  ).toBeVisible();
+  // The served step is the way out; the served action the window has no
+  // place for is not offered disabled beside it.
+  await expect(
+    notice.getByText(label("desktop.refusal.action_unroutable")),
+  ).toHaveCount(0);
+  await notice.getByRole("button", { name: step.words, exact: true }).click();
+  await expect(target.locator(".user-profile-page")).toBeVisible();
+});
 
 test("a refused report of an outdated calculation says why in the sentence the backend served", async ({
   page: target,

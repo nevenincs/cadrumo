@@ -6,6 +6,19 @@ import type { OperationNextStepV1 } from "../../../shell/ledgerDocumentContract"
 import { useModelList } from "../../../shell/agentModelList";
 import { useProfileStepDoor } from "../../../shell/profileStepDoor";
 
+/** Whether this window answers a served step: the model picker for
+ * `choose_reading_model`, the profile page for a step that puts the profile
+ * right. */
+export function useAnswersStep(
+  step: OperationNextStepV1 | null | undefined,
+): boolean {
+  const models = useModelList();
+  const profile = useProfileStepDoor();
+  if (!step) return false;
+  if (step.kind === "choose_reading_model") return models !== null;
+  return isProfileStep(step) && profile !== null;
+}
+
 /** The control a refusal's served step leads to where this window answers the
  * step, labelled with the words the backend served: the model picker of the
  * agent column for `choose_reading_model`, the profile page for a step that

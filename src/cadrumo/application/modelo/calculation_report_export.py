@@ -80,7 +80,7 @@ from .export_ports import ModeloExportPorts
 from .export_preparation import envelope_stamped_software_identity, require_exportable_revision_state
 from .export_sink import LocalFileExportReceipt, LocalFileExportSink
 from .lifecycle_view_refusal_doors import no_active_profile_verdict, profile_facts_verdict
-from .profile_export_binding import resolve_export_identity
+from .profile_export_binding import resolve_export_identity, resolve_export_identity_missing_paths
 from .refusal_door_verdicts import operator_choice_verdict
 from .review_package_signing import ensure_review_package_signing_keypair
 from .work_review import build_modelo_work_review_casillas
@@ -241,7 +241,9 @@ def _taxpayer_identity(*, active_bucket_id: str, operation: PinnedAuthorityOpera
         raise ModeloCalculationReportTaxpayerUnknownError(
             translated_message="application.modelo.errors.calculation_report_taxpayer_unknown",
             context={"bucket_id": active_bucket_id},
-            precondition_verdict=profile_facts_verdict(("identity.tax_id", "identity.legal_name")),
+            precondition_verdict=profile_facts_verdict(
+                resolve_export_identity_missing_paths(bucket_id=active_bucket_id, operation=operation)
+            ),
         )
     presenter, taxpayer = identity
     if taxpayer.full_name is None:

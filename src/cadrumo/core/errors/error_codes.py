@@ -294,6 +294,8 @@ RETIRED_ERROR_CODE_SUCCESSORS: Final[Mapping[str, str]] = MappingProxyType(
         # The interim refusal of a savings return ended when the export placed its detail records;
         # a record settled under it reads as an export the product did not support.
         "REFUSED_MODELO_EXPORT_SAVINGS_DETAIL_RECORDS_UNWRITABLE": "REFUSED_MODELO_EXPORT_UNSUPPORTED",
+        # An export refused for the filer's unstated identity became the readiness refusal naming each fact.
+        "REFUSED_MODELO_EXPORT_PRODUCER_FACTS": "REFUSED_MODELO_PROFILE_READINESS",
     }
 )
 """Every code no longer declared that a persisted record can still hold, with the code it now reads as.
