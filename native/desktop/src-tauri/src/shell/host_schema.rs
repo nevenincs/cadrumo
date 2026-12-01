@@ -10,8 +10,12 @@
 //! the window implements over the module's commands, method by method with
 //! their parameters; and `x-cadrumo-commands`, the module's command catalogue,
 //! each command's arguments (or a raw body) and result.
+//!
+//! A document the host relays unchanged is held as `serde_json::Value`; its
+//! schema names, as `x-cadrumo-reference`, the window type generated from the
+//! models that serve it, so the host never retypes them.
 
-use schemars::{JsonSchema, SchemaGenerator, generate::SchemaSettings};
+use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
@@ -69,6 +73,38 @@ impl HostSchema {
         assert_eq!(bound, parameter, "{name} has one parameter name");
         instances.insert(I::schema_name().into_owned(), A::schema_name().into_owned());
         self
+    }
+
+    /// A type the window sends and the host reads member by member, as
+    /// headers and a raw body, rather than as one serde value: each member
+    /// required, with what it says. Answers the reference to it.
+    pub fn record(
+        &mut self,
+        name: &str,
+        description: &str,
+        members: Vec<(&str, Option<&str>, Value)>,
+    ) -> Value {
+        let required: Vec<&str> = members.iter().map(|(member, _, _)| *member).collect();
+        let properties: Map<String, Value> = members
+            .into_iter()
+            .map(|(member, said, mut schema)| {
+                if let (Some(said), Value::Object(fields)) = (said, &mut schema) {
+                    fields.insert("description".into(), said.into());
+                }
+                (member.to_owned(), schema)
+            })
+            .collect();
+        let previous = self.generator.definitions_mut().insert(
+            name.to_owned(),
+            json!({
+                "description": description,
+                "type": "object",
+                "properties": properties,
+                "required": required,
+            }),
+        );
+        assert!(previous.is_none(), "{name} is defined once");
+        json!({ "$ref": format!("#/$defs/{name}") })
     }
 
     /// The window's port over the module's commands.
@@ -141,6 +177,12 @@ pub fn command(name: &str, description: &str, args: Option<Arguments>, result: V
         "args": args.map(arguments),
         "result": result,
     })
+}
+
+/// A document the host relays unchanged, typed in the window as `name`, a
+/// type of the module generated from the models that serve it.
+pub fn served(name: &str) -> Schema {
+    json_schema!({ "x-cadrumo-reference": name })
 }
 
 /// The schema of the literal `true`, for an argument that is sent only once

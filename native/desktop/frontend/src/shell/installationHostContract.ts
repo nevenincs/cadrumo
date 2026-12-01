@@ -3,14 +3,61 @@
 // `node scripts/host-contract.mjs --module installation`; `--check` fails when it is stale.
 
 import type { Authorized } from "../ipc/contract";
+import type {
+  InstallationAct,
+  InstallationActDocument,
+  InstallationCatalogue,
+  InstallationOutcome,
+} from "./installationContract";
 
 /**
  * What one act answered: how it settled, or the code the person must copy and
  * type back before it settles.
  */
 export type InstallationActAnswer =
-  | { kind: "settled"; outcome: unknown }
+  | { kind: "settled"; outcome: InstallationOutcome }
   | { kind: "handover"; recoveryCode: string };
+
+/**
+ * One act as the window sends it. The host reads the act, its confirmation,
+ * its language and whether it hands out a code as headers, and the document as
+ * the call's raw body.
+ */
+export type InstallationRun = {
+  act: InstallationAct;
+  /**
+   * Sent confirmed, after the person saw its preview.
+   */
+  confirmed: boolean;
+  /**
+   * The catalogue says the act hands out a recovery code.
+   */
+  handsOver: boolean;
+  language: string;
+  document: InstallationActDocument;
+};
+
+/**
+ * The Instalación port: the runtime's sessionless installation acts, as the
+ * command line serves them. A form and any password travel once, as the raw
+ * body of the call that runs the act; a recovery code the act hands out comes
+ * back once to be shown, and the person's copy goes back once as the raw body
+ * of the read-back.
+ */
+export type InstallationPort = {
+  /**
+   * Every act the runtime serves, worded in `language`.
+   */
+  catalogue(language: string): Promise<InstallationCatalogue>;
+  /**
+   * Runs one act and answers how it settled, or the code it hands out.
+   */
+  run(request: InstallationRun): Promise<InstallationActAnswer>;
+  /**
+   * The person's copy of a handed-out code, or null to decline it.
+   */
+  readBack(copy: string | null): Promise<InstallationActAnswer>;
+};
 
 /**
  * The installation commands as the host declares them. An act and its read-
@@ -24,7 +71,7 @@ export interface InstallationCommands {
    */
   installation_catalogue: {
     args: { language: string | null };
-    result: unknown;
+    result: InstallationCatalogue;
   };
   /**
    * Runs one act from its form and answers how it settled, or the code it

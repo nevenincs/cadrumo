@@ -9,40 +9,15 @@
 // the person's copy goes back once as the raw body of the read-back.
 
 import type { ShellToken } from "../ipc/contract";
-import type { InstallationActAnswer } from "./installationHostContract";
 import type {
-  InstallationAct,
-  InstallationActDocument,
+  InstallationActAnswer,
+  InstallationPort,
+} from "./installationHostContract";
+import type {
   InstallationCatalogue,
-  InstallationOutcome,
   InstallationReadBackDocument,
 } from "./installationContract";
 import { observedInvoke } from "./hostCall";
-
-/** How one act answered: settled, with the served outcome the command line
- * printed, or a code the person must copy and type back first. */
-export type InstallationAnswer =
-  | Exclude<InstallationActAnswer, { kind: "settled" }>
-  | { kind: "settled"; outcome: InstallationOutcome };
-
-/** One act as the window sends it. */
-export type InstallationRun = {
-  act: InstallationAct;
-  /** Sent confirmed, after the person saw its preview. */
-  confirmed: boolean;
-  /** The catalogue says the act hands out a recovery code. */
-  handsOver: boolean;
-  language: string;
-  document: InstallationActDocument;
-};
-
-export interface Installation {
-  /** Every act the runtime serves, worded in `language`. */
-  catalogue(language: string): Promise<InstallationCatalogue>;
-  run(request: InstallationRun): Promise<InstallationAnswer>;
-  /** The person's copy of a handed-out code, or null to decline it. */
-  readBack(copy: string | null): Promise<InstallationAnswer>;
-}
 
 const TOKEN_HEADER = "x-cadrumo-token";
 const ACT_HEADER = "x-cadrumo-act";
@@ -50,27 +25,19 @@ const CONFIRMED_HEADER = "x-cadrumo-confirmed";
 const HANDS_OVER_HEADER = "x-cadrumo-hands-over";
 const LANGUAGE_HEADER = "x-cadrumo-language";
 
-/** The host relays the command line's served outcome unchanged. */
-const served = (answer: InstallationActAnswer): InstallationAnswer =>
-  answer.kind === "settled"
-    ? { kind: "settled", outcome: answer.outcome as InstallationOutcome }
-    : answer;
-
-export function tauriInstallation(token: ShellToken | null): Installation {
+export function tauriInstallation(token: ShellToken | null): InstallationPort {
   const missing = () =>
     Promise.reject(new Error("Missing desktop launch token."));
   const raw = async (
     command: "installation_act" | "installation_recovery_read_back",
     body: Uint8Array,
     headers: Record<string, string>,
-  ): Promise<InstallationAnswer> => {
+  ): Promise<InstallationActAnswer> => {
     if (!token) return missing();
     try {
-      return served(
-        await observedInvoke<InstallationActAnswer>(token, command, body, {
-          headers: { [TOKEN_HEADER]: token, ...headers },
-        }),
-      );
+      return await observedInvoke<InstallationActAnswer>(token, command, body, {
+        headers: { [TOKEN_HEADER]: token, ...headers },
+      });
     } finally {
       body.fill(0);
     }

@@ -63,7 +63,10 @@ fn failure(code: ErrorCode) -> ApplicationError {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum ActAnswer {
     /// The served outcome of `config installation act`, as the command line answered it.
-    Settled { outcome: serde_json::Value },
+    Settled {
+        #[cfg_attr(test, schemars(schema_with = "window_schema::outcome"))]
+        outcome: serde_json::Value,
+    },
     /// The one-time code the act delivered: shown once, then typed back.
     Handover {
         #[serde(rename = "recoveryCode")]

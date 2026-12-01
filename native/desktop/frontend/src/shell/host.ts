@@ -35,7 +35,7 @@ import type { ProfileAccounts } from "./profiles";
 import type { AgentAccess } from "./agentAccess";
 import type { AgentSession } from "./agentSession";
 import type { AgentViews } from "./agentViews";
-import type { Installation } from "./installation";
+import type { InstallationPort } from "./installationHostContract";
 import type { ProviderSettings } from "./providerSettings";
 import type { ProfileViews } from "./views";
 
@@ -252,7 +252,7 @@ export interface Host {
   readonly setup?: Setup;
   /** The runtime's installation acts, as the command line serves them, where
    * this host runs them. Without it the window offers no Instalación. */
-  readonly installation?: Installation;
+  readonly installation?: InstallationPort;
 }
 
 export class HostUnavailable extends Error {

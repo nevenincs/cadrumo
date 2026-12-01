@@ -10,7 +10,9 @@
               "const": "settled",
               "type": "string"
             },
-            "outcome": true
+            "outcome": {
+              "x-cadrumo-reference": "InstallationOutcome"
+            }
           },
           "required": [
             "kind",
@@ -36,6 +38,36 @@
           "type": "object"
         }
       ]
+    },
+    "InstallationRun": {
+      "description": "One act as the window sends it. The host reads the act, its confirmation, its language and whether it hands out a code as headers, and the document as the call's raw body.",
+      "properties": {
+        "act": {
+          "x-cadrumo-reference": "InstallationAct"
+        },
+        "confirmed": {
+          "description": "Sent confirmed, after the person saw its preview.",
+          "type": "boolean"
+        },
+        "document": {
+          "x-cadrumo-reference": "InstallationActDocument"
+        },
+        "handsOver": {
+          "description": "The catalogue says the act hands out a recovery code.",
+          "type": "boolean"
+        },
+        "language": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "act",
+        "confirmed",
+        "handsOver",
+        "language",
+        "document"
+      ],
+      "type": "object"
     }
   },
   "roots": [],
@@ -55,7 +87,9 @@
         ],
         "command": "installation_catalogue",
         "description": "Every act the runtime serves, with its form and wording, in `language`.",
-        "result": true
+        "result": {
+          "x-cadrumo-reference": "InstallationCatalogue"
+        }
       },
       {
         "args": null,
@@ -76,5 +110,59 @@
     ],
     "description": "The installation commands as the host declares them. An act and its read-back take the exact document the command line reads as a raw body; the act, its confirmation, its language and whether it hands out a code travel as headers.",
     "name": "InstallationCommands"
+  },
+  "x-cadrumo-port": {
+    "description": "The Instalación port: the runtime's sessionless installation acts, as the command line serves them. A form and any password travel once, as the raw body of the call that runs the act; a recovery code the act hands out comes back once to be shown, and the person's copy goes back once as the raw body of the read-back.",
+    "methods": [
+      {
+        "description": "Every act the runtime serves, worded in `language`.",
+        "method": "catalogue",
+        "parameters": [
+          {
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "x-cadrumo-reference": "InstallationCatalogue"
+        }
+      },
+      {
+        "description": "Runs one act and answers how it settled, or the code it hands out.",
+        "method": "run",
+        "parameters": [
+          {
+            "name": "request",
+            "schema": {
+              "$ref": "#/$defs/InstallationRun"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/InstallationActAnswer"
+        }
+      },
+      {
+        "description": "The person's copy of a handed-out code, or null to decline it.",
+        "method": "readBack",
+        "parameters": [
+          {
+            "name": "copy",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/InstallationActAnswer"
+        }
+      }
+    ],
+    "name": "InstallationPort"
   }
 }

@@ -16,9 +16,9 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type {
-  Installation,
-  InstallationAnswer,
-} from "../../shell/installation";
+  InstallationActAnswer,
+  InstallationPort,
+} from "../../shell/installationHostContract";
 import type {
   ActTone,
   FormValue,
@@ -195,7 +195,7 @@ export function InstallationDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  installation: Installation;
+  installation: InstallationPort;
   language: string;
 }) {
   const t = useStrings();
@@ -229,7 +229,7 @@ export function InstallationDialog({
     setStage({ kind: "form" });
   };
 
-  const answered = (answer: InstallationAnswer) => {
+  const answered = (answer: InstallationActAnswer) => {
     if (answer.kind === "handover") {
       setCopy("");
       setStage({ kind: "handover", code: answer.recoveryCode });

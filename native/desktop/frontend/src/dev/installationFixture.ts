@@ -1,5 +1,8 @@
 import fixtures from "@fixtures/desktop-installation/installation.json" with { type: "json" };
-import type { Installation, InstallationAnswer } from "../shell/installation";
+import type {
+  InstallationActAnswer,
+  InstallationPort,
+} from "../shell/installationHostContract";
 import type {
   InstallationCatalogue,
   InstallationOutcome,
@@ -41,9 +44,9 @@ export function installationFixture({
 }: {
   mode: InstallationMode;
   say: (call: string) => void;
-}): Installation {
+}): InstallationPort {
   let language = "en";
-  const settled = (outcome: InstallationOutcome): InstallationAnswer => ({
+  const settled = (outcome: InstallationOutcome): InstallationActAnswer => ({
     kind: "settled",
     outcome,
   });
@@ -95,6 +98,6 @@ export function installationFixture({
 export function installationPort(
   mode: InstallationMode | undefined,
   say: (call: string) => void,
-): { installation?: Installation } {
+): { installation?: InstallationPort } {
   return mode ? { installation: installationFixture({ mode, say }) } : {};
 }
