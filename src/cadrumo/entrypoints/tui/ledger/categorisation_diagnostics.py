@@ -44,14 +44,10 @@ _COST_CURRENCY = "USD"
 _HUNDRED = Decimal(100)
 
 
-def _language() -> OutputLanguage:
-    return OutputLanguage(output_language())
-
-
 def count_words(count: int) -> str:
     """A count in the language's grouping ("12.000")."""
     text = str(count)
-    return group_decimal_text(text, _language()) or text
+    return group_decimal_text(text, OutputLanguage(output_language())) or text
 
 
 def percent_words(fraction: PublicDecimal | None) -> str:
@@ -59,7 +55,10 @@ def percent_words(fraction: PublicDecimal | None) -> str:
     if fraction is None:
         return "-"
     return format_casilla_value(
-        Decimal(fraction.decimal), data_type="ratio", language=_language(), ratio_unit=ModeloEditRatioUnit.FRACTION
+        Decimal(fraction.decimal),
+        data_type="ratio",
+        language=OutputLanguage(output_language()),
+        ratio_unit=ModeloEditRatioUnit.FRACTION,
     )
 
 
@@ -71,7 +70,7 @@ def cost_words(cost: PublicDecimal | None) -> str:
 def _percent_entry(fraction: Decimal) -> str:
     """The figure a threshold field shows for ``fraction``: its percentage, without the sign."""
     text = format((fraction * _HUNDRED).normalize(), "f")
-    return group_decimal_text(text, _language()) or text
+    return group_decimal_text(text, OutputLanguage(output_language())) or text
 
 
 def read_threshold(typed: str) -> PublicDecimal:
