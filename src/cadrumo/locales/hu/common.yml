@@ -5337,11 +5337,17 @@ desktop:
       switch_profile: váltás másik felhasználó fiók választás profil
     kind_casilla: Casilla
     kind_cli: Parancs
+    kind_document: Dokumentum
+    kind_invoice: Számla
+    kind_movement: Tétel
     kind_term: Fogalom
     label: Keresés
-    no_results: 'Egy oldal sem felel meg ennek: „{query}”.'
+    ledger_failed: A tételeid, számláid és dokumentumaid keresése nem sikerült ({code}).
+      A többi találat látható. Írj be újra az ismétléshez.
+    no_results: 'Semmi sem felel meg ennek: „{query}”.'
     open_link: 'Megnyitás: {view}'
-    placeholder: Keress a dokumentációban, vagy futtass egy műveletet
+    placeholder: Keress a tételeid, számláid és dokumentumaid, a dokumentáció vagy
+      egy művelet között
     searching: Keresés…
     show_view: 'Megjelenítés: {view}'
     type_to_search: Írj a kereséshez.
@@ -10524,6 +10530,7 @@ tui:
         declaration: Bevallás
         filing: Benyújtás
         history: Benyújtási előzmények
+        invoice: Számla
         ledger_entry: Tétel
         ledger_evidence: Bizonylat
         modelo: Modelo
@@ -10534,6 +10541,7 @@ tui:
         declaration: Bevallások
         filing: Benyújtások
         history: Benyújtási előzmények
+        invoice: Számlák
         ledger_entry: Nyilvántartás
         ledger_evidence: Bizonylatok
         modelo: Modelo-katalógus
@@ -10551,6 +10559,7 @@ tui:
         filing_submitted: Benyújtás megfigyelve
         history_not_observed: Nem figyelték meg
         history_observed: Megfigyelt
+        invoice_recorded: Rögzítve
         ledger_entry_classified: Osztályozva
         ledger_entry_needs_review: Felülvizsgálat szükséges
         ledger_entry_ready: Kész
@@ -10831,6 +10840,10 @@ workspace:
         create: Létrehozás és megnyitás
         create_declaration: Bevallás létrehozása
         creating: A bevallás létrehozása…
+        deadline_missing:
+          calendar_unread: 'Nincs határidő: a profilod naptárát nem sikerült beolvasni.'
+          not_listed: Nincs határidő a naptáradban, amely csak {from_date} és {to_date}
+            között sorolja fel a határidőket.
         exists: Ez a bevallás már létezik. Megnyitja?
         expected: Neked várhatók
         failed: A bevallást nem sikerült létrehozni.

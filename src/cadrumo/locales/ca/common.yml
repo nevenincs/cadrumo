@@ -5359,11 +5359,17 @@ desktop:
       switch_profile: canviar un altre usuari compte triar perfil
     kind_casilla: Casilla
     kind_cli: Ordre
+    kind_document: Document
+    kind_invoice: Factura
+    kind_movement: Moviment
     kind_term: Terme
     label: Cerca
-    no_results: Cap pàgina no coincideix amb «{query}».
+    ledger_failed: No s'han pogut cercar els teus moviments, factures i documents
+      ({code}). Es mostren els altres resultats. Escriu de nou per tornar-ho a provar.
+    no_results: Res no coincideix amb «{query}».
     open_link: Obre {view}
-    placeholder: Cerca a la documentació o executa una acció
+    placeholder: Cerca els teus moviments, factures i documents, la documentació o
+      una acció
     searching: S'està cercant…
     show_view: Mostra {view}
     type_to_search: Escriu per cercar.
@@ -10555,6 +10561,7 @@ tui:
         declaration: Declaració
         filing: Presentació
         history: Historial de presentacions
+        invoice: Factura
         ledger_entry: Apunt
         ledger_evidence: Justificant
         modelo: Model
@@ -10565,6 +10572,7 @@ tui:
         declaration: Declaracions
         filing: Presentacions
         history: Historial de presentacions
+        invoice: Factures
         ledger_entry: Registres
         ledger_evidence: Justificants
         modelo: Catàleg de models
@@ -10582,6 +10590,7 @@ tui:
         filing_submitted: Presentació observada
         history_not_observed: No observada
         history_observed: Observada
+        invoice_recorded: Registrada
         ledger_entry_classified: Classificat
         ledger_entry_needs_review: Requereix revisió
         ledger_entry_ready: Preparat
@@ -10861,6 +10870,11 @@ workspace:
         create: Crear i obrir
         create_declaration: Crear la declaració
         creating: S'està creant la declaració…
+        deadline_missing:
+          calendar_unread: 'No es mostra el termini: no s''ha pogut llegir el calendari
+            del teu perfil.'
+          not_listed: Sense termini al teu calendari, que només llista els terminis
+            del {from_date} al {to_date}.
         exists: Aquesta declaració ja existeix. Obrir-la?
         expected: Previstos per a tu
         failed: No s'ha pogut crear la declaració.
