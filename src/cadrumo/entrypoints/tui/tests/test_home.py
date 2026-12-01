@@ -249,9 +249,7 @@ async def test_home_says_the_words_the_projection_served_for_every_code_it_carri
         rows = tuple(str(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
         contexts = str(screen.query_one("#home-action-contexts", Static).render())
         ledger = str(screen.query_one("#home-ledger", Static).render())
-    assert rows == tuple(
-        f"M{item.modelo} {item.period_words} · {item.name} · {item.state_words}" for item in projection.declarations
-    )
+    assert rows == tuple(f"M{item.modelo} {item.period_words} · {item.state_words}" for item in projection.declarations)
     for item in projection.actions:
         assert item.action_words is not None and item.reason_words is not None
         assert f"{item.action_words} - {item.reason_words}" in contexts
@@ -316,8 +314,54 @@ async def test_home_meets_a_projection_with_no_served_words_in_its_own_generic_w
         ledger = str(screen.query_one("#home-ledger", Static).render())
     assert action_rows == (tr("tui.search.action.unknown"),) * len(bare.actions)
     assert tr("tui.home.action.reason") in contexts
-    assert declaration_rows == tuple(f"M{item.modelo} · {item.name}" for item in bare.declarations)
+    assert declaration_rows == tuple(f"M{item.modelo}" for item in bare.declarations)
     assert ledger == tr("tui.home.availability.available")
+
+
+@pytest.mark.asyncio
+async def test_home_says_dates_and_declarations_in_the_declarations_list_words_never_an_internal_name() -> None:
+    """Rows the list worded show its Modelo title, period, state and deadline, and no work unit name."""
+    served = build_home_projection_fixture(HomeFixtureScenario.READY)
+    language = served.agenda[0].words_language
+    listed = served.model_copy(
+        update={
+            "declarations": tuple(
+                item.model_copy(update={"modelo_words": f"Listed title {item.modelo}", "state_words": "Listed state"})
+                for item in served.declarations
+            ),
+            "agenda": tuple(
+                entry.model_copy(
+                    update={
+                        "modelo_words": f"Listed title {entry.modelo}",
+                        "state_words": "Listed state",
+                        "due_words": "Listed deadline",
+                        "words_language": language,
+                    }
+                )
+                for entry in served.agenda
+            ),
+        }
+    )
+    screen = HomeScreen(listed)
+    app = ScreenHostApp[None](screen)
+    async with app.run_test(size=(160, 40)) as pilot:
+        await settle(pilot)
+        declarations = cast("DataTable[str]", screen.query_one("#home-declarations", DataTable))
+        declaration_rows = tuple(str(declarations.get_row_at(index)[0]) for index in range(declarations.row_count))
+        agenda = cast("DataTable[str]", screen.query_one("#home-agenda", DataTable))
+        agenda_rows = tuple(str(agenda.get_row_at(index)[0]) for index in range(agenda.row_count))
+    assert declaration_rows == tuple(
+        f"Listed title {item.modelo} {item.period_words} · Listed state" for item in listed.declarations
+    )
+    assert agenda_rows == tuple(
+        f"{entry.due_on_text} · Listed title {entry.modelo} {entry.period_words} · Listed state · Listed deadline"
+        for entry in listed.agenda
+    )
+    for item in listed.declarations:
+        assert all(item.name not in row for row in (*declaration_rows, *agenda_rows))
+    for entry in listed.agenda:
+        status = filing_status_words(entry.filing_status, OutputLanguage.EN)
+        assert all(status not in row for row in agenda_rows), "the list's state replaces the evidence status"
 
 
 def test_home_module_reads_no_filing_evidence_axis() -> None:

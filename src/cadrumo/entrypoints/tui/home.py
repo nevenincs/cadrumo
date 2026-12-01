@@ -164,9 +164,14 @@ def _state_copy(state: HomeZoneState, *, empty_key: str | None = None) -> str:
     return label
 
 
-def _address(modelo: object, period_words: str | None) -> str:
-    """Name a Modelo and its period as the agenda rows do, from the period words the projection served."""
-    return f"M{modelo}" if period_words is None else f"M{modelo} {period_words}"
+def _address(modelo: object, period_words: str | None, modelo_words: str | None = None) -> str:
+    """Name a Modelo and its period from the words the projection served.
+
+    ``modelo_words`` is the Modelo's title as the declarations list says it;
+    a row served without it keeps the bare number.
+    """
+    name = modelo_words if modelo_words is not None else f"M{modelo}"
+    return name if period_words is None else f"{name} {period_words}"
 
 
 def home_action_identity(item: HomeNextAction) -> str:
@@ -231,13 +236,13 @@ def _action_cells(item: HomeNextAction) -> tuple[str, str, str]:
     elif item.modelo is None or item.filing_year is None:  # pragma: no cover - projection rejects this shape
         raise ValueError("an addressed Home action requires Modelo, year, and period")
     else:
-        context = _address(item.modelo, item.period_words)
+        context = _address(item.modelo, item.period_words, item.modelo_words)
     return reason, label, context
 
 
 def _declaration_text(item: HomeDeclarationResume) -> str:
-    """One resumable-declaration row: address, name and the state words the projection served."""
-    parts = (_address(item.modelo, item.period_words), item.name, item.state_words)
+    """One resumable-declaration row: the Modelo, period and state as the declarations list says them."""
+    parts = (_address(item.modelo, item.period_words, item.modelo_words), item.state_words)
     return " · ".join(part for part in parts if part is not None)
 
 
@@ -259,8 +264,12 @@ def _link_cell(link: HomeLinkV1, state: WorkbenchDestinationAdmissionState) -> t
 
 
 def _agenda_text(item: HomeAgendaEntry) -> str:
-    """One agenda row: the served date, address and filing status words."""
-    parts = (item.due_on_text, _address(item.modelo, item.period_words), item.filing_status_words)
+    """One agenda row: the date, the Modelo and period, and the state and deadline the declarations list says.
+
+    A row served without the list's words keeps its filing status words.
+    """
+    state = item.state_words if item.state_words is not None else item.filing_status_words
+    parts = (item.due_on_text, _address(item.modelo, item.period_words, item.modelo_words), state, item.due_words)
     return " · ".join(part for part in parts if part is not None)
 
 
