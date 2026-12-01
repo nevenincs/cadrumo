@@ -1,5 +1,5 @@
 import type { TerminalKind } from "./host";
-import { readDockLayout, type DockLayout } from "./docking";
+import { readDockLayout, type DockLayout } from "./docking.ts";
 
 export type PanelTab = Exclude<TerminalKind, "tui"> | "logs";
 export type Maximized = "agent" | "docs" | "tui" | "panel" | null;
@@ -326,9 +326,10 @@ export function loadState(): { prefs: Prefs; layout: Layout } {
           ? "docs"
           : DEFAULT_LAYOUT.page,
       ),
+      // The TUI's workspace is never restored maximized: that would open it.
       maximized: pick(
         l.maximized,
-        ["agent", "docs", "tui", "panel", null] as const,
+        ["agent", "docs", "panel", null] as const,
         null,
       ),
       logLevel: pick(l.logLevel, [0, 1, 2, 3, 4, null], null),
@@ -357,10 +358,10 @@ export function loadState(): { prefs: Prefs; layout: Layout } {
           ? l.agentShown
           : DEFAULT_LAYOUT.agentShown,
       agentRatio: share(l.agentRatio, DEFAULT_LAYOUT.agentRatio, 0.1, 0.9),
-      // A TUI the person left shown is part of their saved arrangement; the
-      // account still withholds its session until a profile is signed in.
-      tuiShown:
-        typeof l.tuiShown === "boolean" ? l.tuiShown : DEFAULT_LAYOUT.tuiShown,
+      // The TUI's workspace opens only when the person asks for it in this
+      // window: a launch starts with it closed, whatever was saved. Where it
+      // sits in the dock is kept for when it is opened again.
+      tuiShown: false,
       docsShown:
         typeof l.docsShown === "boolean"
           ? l.docsShown

@@ -266,7 +266,10 @@ test("the remembered layout survives a reload", async ({ page: target }) => {
     )
     .toBe("python");
   await target.reload();
-  // The TUI left shown is shown again, without being asked for.
+  // The TUI left shown is not opened by the launch; asked for, it comes back
+  // in the arrangement that was remembered.
+  await expect(target.locator(".pane-tui")).toBeHidden();
+  await revealTui(target);
   await expect(target.locator(".pane-tui")).toBeVisible();
   await expect.poll(() => arrangement(target)).toBe("column");
   await expect(target.locator("section.panel")).toBeVisible();

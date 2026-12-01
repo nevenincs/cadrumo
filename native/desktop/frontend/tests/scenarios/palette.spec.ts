@@ -404,7 +404,7 @@ test("a shown pane's entry hides it, and a hidden one's shows it with the keyboa
   page: target,
 }) => {
   await seedLayout(target, {
-    layout: { agentShown: true, docsShown: true, tuiShown: true, page: "docs" },
+    layout: { agentShown: true, docsShown: true, page: "docs" },
   });
   await open(target);
   const agent = target.locator(".pane-agent");

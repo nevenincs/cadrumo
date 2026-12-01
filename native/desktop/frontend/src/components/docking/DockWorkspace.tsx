@@ -322,25 +322,30 @@ export function DockWorkspace({
       expanded ? { ...item, active: expanded, rect: FULL } : item,
     );
 
+  const placed = (current: DockLayout, pane: DockPane, target: DockTarget) =>
+    target.intent === "empty"
+      ? returnDockPane(current, pane)
+      : moveDockPane(current, pane, target.pane, target.intent);
   const candidate = (
     current: DockLayout,
     pane: DockPane,
     target: DockTarget,
   ) => {
-    const moved =
-      target.intent === "empty"
-        ? returnDockPane(current, pane)
-        : moveDockPane(current, pane, target.pane, target.intent);
+    const moved = placed(current, pane, target);
     // A rail item can reopen at its existing position even if the move itself is a no-op.
     if (moved === current && visible.includes(pane)) return current;
     return activateDockPane(moved, pane);
   };
   const commit = (pane: DockPane, target: DockTarget) => {
     if (candidate(layout, pane, target) === layout) return;
+    // Moved only where the panel now sits elsewhere: a panel shown again in
+    // its own place was not moved, and is not said to be.
+    const moved = placed(layout, pane, target) !== layout;
     if (expanded) onExpand(expanded);
     onChange((current) => candidate(current, pane, target));
     onActivate(pane);
-    setAnnouncement(t("desktop.dock.drag_moved", { pane: title(pane) }));
+    if (moved)
+      setAnnouncement(t("desktop.dock.drag_moved", { pane: title(pane) }));
     requestAnimationFrame(() =>
       document.getElementById(`tab-${pane}`)?.focus({ preventScroll: true }),
     );
@@ -526,6 +531,13 @@ export function DockWorkspace({
         const pane = event.dataTransfer.getData(DROP_TYPE);
         if (!isDockPane(pane)) return;
         event.preventDefault();
+        // Only a drag the person started on this window's rail places a
+        // panel: a drop nobody dragged here changes nothing.
+        if (!event.isTrusted || railPane !== pane) {
+          setRailPane(null);
+          setRailHit(null);
+          return;
+        }
         const hit = hitTest(
           event.currentTarget,
           event.clientX,
