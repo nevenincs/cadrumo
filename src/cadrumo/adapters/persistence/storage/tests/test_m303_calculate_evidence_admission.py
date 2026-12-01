@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -67,7 +67,7 @@ _M303_BUCKET_ID = "3a1f0b2c-4d5e-4f60-8a71-92b3c4d5e6f7"
 #: DP30301 Nota 4 asks the Modelo 390 exemption only in the last settlement period, so the attestation cases use 4T.
 _M303_PERIOD = Period.from_year_and_code(2025, "4T")
 _M303_CLOCK = datetime(2026, 1, 2, 10, tzinfo=UTC)
-_M303_OBSERVED_AT = datetime(2025, 12, 31, 12, tzinfo=UTC)
+_M303_OBSERVED_AT = datetime.combine(_M303_PERIOD.end_date + timedelta(days=1), time(12), tzinfo=UTC)
 _OUTSIDE_LAST_PERIOD = "modelo.work.calculate.m303_filing_evidence.exonerado_390_attestation_outside_last_period"
 
 

@@ -56,6 +56,7 @@ from .edit_refusal_projection import ModeloEditCalculationPrerequisiteV1
 from .edit_review_wording import edit_refusal_words
 from .export_ports import M303ArrivalPorts
 from .m303_exonerado_390_applicability_attestation import (
+    modelo_390_attestation_first_day,
     modelo_390_attestation_observable_at,
     modelo_390_question_asked,
 )
@@ -245,7 +246,8 @@ class ModeloWorkbenchFormReadV1:
     #: The declarations an annual summary sums whose filed figures are not there yet, each worded in the
     #: form's language with its step; the same answer its calculation's refusal names them from.
     source_requirements: tuple[ReconciliationSourceRequirementV1, ...] = ()
-    #: Why the Modelo 390 exemption the period asks cannot be confirmed now; ``None`` when it can, or is not asked.
+    #: Why the Modelo 390 exemption the period asks cannot be confirmed now, which holds calculating the
+    #: declaration until that day; ``None`` when it can, is not asked, or a calculation already recorded it.
     modelo_390_hold: ModeloFormModelo390Hold | None = None
 
     @property
@@ -547,6 +549,7 @@ def read_modelo_workbench_form(
         language=language,
     )
     is_m303 = str(unit.modelo) == form_for_role("iva.periodic")
+    asks_m303_evidence = is_m303 and _lacks_filing_instance_evidence(facts.head)
     asks_modelo_390 = is_m303 and modelo_390_question_asked(unit.period, operation=operation)
     profile = _loaded_profile(ports)
     return ModeloWorkbenchFormReadV1(
@@ -554,7 +557,7 @@ def read_modelo_workbench_form(
         admission=admission,
         calculation_revision_id=form.calculation_revision_id,
         verification_report_id=facts.verification_report_id,
-        asks_m303_evidence=is_m303 and _lacks_filing_instance_evidence(facts.head),
+        asks_m303_evidence=asks_m303_evidence,
         asks_modelo_390=asks_modelo_390,
         registry_revision_id=form.registry_revision_id,
         tax_id_format=runtime_tax_id_format(authority=operation),
@@ -565,12 +568,20 @@ def read_modelo_workbench_form(
             unit, form.registry_revision_id, profile, ports=ports, operation=operation, language=language
         ),
         source_requirements=_source_requirements(unit, facts.snapshot, ports=ports, language=language),
-        modelo_390_hold=modelo_390_confirmation_hold(unit.period, language=language) if asks_modelo_390 else None,
+        modelo_390_hold=(
+            modelo_390_confirmation_hold(unit.period, language=language)
+            if asks_m303_evidence and asks_modelo_390
+            else None
+        ),
     )
 
 
 def modelo_390_confirmation_hold(period: Period, *, language: OutputLanguage) -> ModeloFormModelo390Hold | None:
-    """Why confirming ``period``'s Modelo 390 exemption now would be refused, by the admission's own timing rule."""
+    """Why confirming ``period``'s Modelo 390 exemption now would be refused, by the admission's own timing rule.
+
+    The words name the first day the admission accepts the confirmation, so
+    they and the refusal never disagree about the period's last day.
+    """
     current = now()
     if modelo_390_attestation_observable_at(observed_at=current, captured_at=current, period=period):
         return None
@@ -580,7 +591,7 @@ def modelo_390_confirmation_hold(period: Period, *, language: OutputLanguage) ->
             "application.modelo.projection_words.modelo_390_hold.period_open",
             locale=language.value,
             period=period_words(period, language),
-            date=format_casilla_value(period.end_date, data_type="date", language=language),
+            date=format_casilla_value(modelo_390_attestation_first_day(period), data_type="date", language=language),
         ),
     )
 

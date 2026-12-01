@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11841,
+  "count": 11838,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -3051,7 +3051,6 @@
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_calculate_evidence_admission.py: year bound: filing_year=2025",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_calculate_evidence_admission.py: year bound: filing_year=2025",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_calculate_evidence_admission.py: year bound: filing_year=2025",
-    "src/cadrumo/adapters/persistence/storage/tests/test_m303_calculate_evidence_admission.py: year date: datetime(2025, 12, 31, 12, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_calculate_evidence_admission.py: year date: datetime(2026, 1, 2, 10, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year argument: Period.from_year_and_code(2025, '12')",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year argument: Period.from_year_and_code(2025, '4T')",
@@ -3062,7 +3061,6 @@
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year bound: filing_year=2025",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year bound: filing_year=2025",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year date: datetime(2025, 11, 30, 12, tzinfo=UTC)",
-    "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year date: datetime(2025, 12, 31, 12, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year date: datetime(2025, 3, 31, 12, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_exonerado_390_applicability_attestation.py: year date: datetime(2026, 1, 2, 10, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/storage/tests/test_m303_ordinary_filing_evidence_authoring.py: year argument: Period.from_year_and_code(2025, '1T')",
@@ -10385,7 +10383,6 @@
     "src/cadrumo/entrypoints/tests/test_m303_calculate_operation_evidence.py: year bound: filing_year=2025",
     "src/cadrumo/entrypoints/tests/test_m303_calculate_operation_evidence.py: year bound: filing_year=2025",
     "src/cadrumo/entrypoints/tests/test_m303_calculate_operation_evidence.py: year bound: filing_year=2025",
-    "src/cadrumo/entrypoints/tests/test_m303_calculate_operation_evidence.py: year date: datetime(2025, 12, 31, 12, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/test_m303_calculate_operation_evidence.py: year date: datetime(2026, 1, 2, 10, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/test_m347_ledger_verdict_parity.py: year bound: _FILING_YEAR=2025",
     "src/cadrumo/entrypoints/tests/test_m347_ledger_verdict_parity.py: year date: date(2020, 1, 1)",
