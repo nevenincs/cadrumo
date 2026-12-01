@@ -161,6 +161,7 @@ def _long_rows() -> tuple[ModeloCalculationReportRow, ...]:
                     "casilla_id": f"L{index:03d}",
                     "number": f"{index + 1:03d}" if base.number != template[-1].number else base.number,
                     "section_path": (f"seccion_{index // 35}",),
+                    "section_heading": f"Apartado {index // 35 + 1}",
                     "value": base.value + Decimal(index) if isinstance(base.value, Decimal) else base.value,
                 },
             ),
@@ -175,14 +176,23 @@ def _without_csv_relationship(pdf: pikepdf.Pdf) -> None:
 def _with_untagged_heading(pdf: pikepdf.Pdf) -> None:
     page = pdf.pages[0]
     instructions = list(pikepdf.parse_content_stream(page))
-    opening = next(
-        index
-        for index, instruction in enumerate(instructions)
-        if str(instruction.operator) == "BDC" and instruction.operands[0] == Name.H1
-    )
-    closing = next(index for index in range(opening, len(instructions)) if str(instructions[index].operator) == "EMC")
-    del instructions[closing]
-    del instructions[opening]
+    # A title that wraps is set as one marked run per line; untag every one.
+    while True:
+        opening = next(
+            (
+                index
+                for index, instruction in enumerate(instructions)
+                if str(instruction.operator) == "BDC" and instruction.operands[0] == Name.H1
+            ),
+            None,
+        )
+        if opening is None:
+            break
+        closing = next(
+            index for index in range(opening, len(instructions)) if str(instructions[index].operator) == "EMC"
+        )
+        del instructions[closing]
+        del instructions[opening]
     page.obj.Contents = pdf.make_stream(pikepdf.unparse_content_stream(instructions))
 
 

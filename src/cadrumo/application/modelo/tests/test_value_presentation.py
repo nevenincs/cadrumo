@@ -18,7 +18,7 @@ from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation
 from ....domain.calculations.registry.schema_base import CasillaDataType
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ..calculation_summary_presentation import VALUE_NOT_APPLICABLE_LOCALE_KEY
+from ..calculation_report import VALUE_NOT_APPLICABLE_LOCALE_KEY
 from ..edit_value_grammar import ModeloEditRatioUnit
 from ..value_presentation import (
     LOCALE_NUMBER_FORMATS,

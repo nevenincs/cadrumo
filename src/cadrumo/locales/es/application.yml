@@ -2656,21 +2656,39 @@ application:
         oficial de presentación ante la AEAT. La evidencia oficial la emite la AEAT
         tras la presentación: justificante; consulta de declaraciones presentadas;
         o cotejo por CSV.'
+    calculation_sources:
+      direction_incoming: Cobro
+      direction_internal_transfer: Traspaso entre tus cuentas
+      direction_outgoing: Pago
+      invoice: Factura {number}
+      invoice_missing: factura que ya no está en tu catálogo
     calculation_summary:
+      column_accepted: Valor aceptado
       column_amount: Importe
       column_casilla: Casilla
       column_concept: Concepto
+      column_date: Fecha
+      column_detail: Detalle
+      column_fact: Dato
+      column_fact_value: Valor
+      column_origin: Cómo se obtuvo
+      column_reason: Motivo
+      column_section: Apartado
+      column_sources_said: Lo que indican las fuentes
+      exported_at_value: '{date}, {time} (hora peninsular)'
       fact_exported_at: Exportado
       fact_filing: Presentación
+      fact_modelo: Modelo
+      fact_notice: Aviso
+      fact_period: Periodo
       fact_revision_state: Estado de la revisión
+      fact_software_identity: Identidad de software
       fact_taxpayer: Contribuyente
       fact_verification: Comprobación
       filing_none: No registrado como presentado
       filing_recorded: Presentación registrada en Cadrumo; la prueba oficial es el
         justificante de la AEAT
       footer_notice: 'Cálculo local de Cadrumo: no es evidencia oficial de la AEAT'
-      grade_development_mock: desarrollo (no presentable)
-      grade_reviewed: revisada
       identity_development_mock: 'Identidad de software de desarrollo: el fichero
         de presentación de este modelo no es presentable en la AEAT.'
       identity_none: El diseño de registro de este modelo no reserva identidad de
@@ -2681,42 +2699,45 @@ application:
         indica que este cálculo no registró valor para la casilla; «n/a · no aplicable»
         indica que las reglas oficiales muestran que la casilla no aplica a este periodo.'
       notice_title: 'Cálculo local: no es un justificante de la AEAT'
+      origin_computed: Calculado
+      origin_fixed_by_design: Fijado por el modelo oficial
+      origin_informational: Informativo
+      origin_input: Dato de entrada
+      origin_projection_only: Solo figura en el modelo
+      origin_result: Resultado de la declaración
+      origin_subtotal: Subtotal de la liquidación
       page_counter: Página {page} de {pages}
-      resolution_label: Casilla {box} · discrepancia {finding}
+      resolution_label: Casilla {number} · {label}
+      resolution_other: Otra cifra del cálculo
       resolution_value: 'Aceptado {accepted}. Las fuentes indican: {sources}. Motivo:
         {reason}'
       resolutions_heading: Discrepancias entre fuentes aceptadas
+      section_off_form: Otras cifras del cálculo
       section_unnamed: Casillas
       signature_meaning: La firma de integridad de Cadrumo adjunta a este PDF acredita
         que la clave de este perfil declaró que, en el instante de exportación según
         el reloj de esta instalación, el cálculo guardado, el informe de comprobación,
-        las definiciones del modelo y la versión de las reglas indicados produjeron
-        exactamente este informe, este CSV y estas páginas. No acredita la aceptación
-        ni la presentación ante la AEAT, la corrección jurídica, la veracidad de los
-        datos, la identidad ni el consentimiento del contribuyente, una hora de confianza
-        ni que la clave pertenezca a una persona concreta. Compara la huella de la
-        clave con una recibida por otro canal antes de confiar en ella.
+        las definiciones del modelo y la versión de las reglas produjeron exactamente
+        este informe, este CSV y estas páginas. No acredita la aceptación ni la presentación
+        ante la AEAT, la corrección jurídica, la veracidad de los datos, la identidad
+        ni el consentimiento del contribuyente, una hora de confianza ni que la clave
+        pertenezca a una persona concreta. La comprobación del informe de Cadrumo
+        verifica este archivo; quien lo reciba puede pedirte tu clave pública por
+        otro canal para comprobar que la firma es tuya.
+      sources_heading: En qué se basa el cálculo
+      sources_invoices: 'Facturas en las que se basa:'
+      sources_invoices_missing: 'Facturas que el cálculo leyó y que ya no están en
+        tu catálogo: {count}.'
+      sources_movements: 'Movimientos de tus registros en los que se basa:'
+      sources_no_ledger: 'Este cálculo no se basa en movimientos de tus registros:
+        se calculó a partir de estas facturas.'
+      sources_none: Este cálculo no se basa en movimientos ni en facturas de tus registros.
       state_borrador: Borrador
       state_descartado: Descartado
       state_presentado: Registrado como presentado
       state_presentado_supersedido: Registrado como presentado y sustituido
       state_verificado_completo: Comprobación completa
-      subtitle: Ejercicio {year} · Periodo {period} · Versión de las definiciones
-        del modelo {registry_revision}
-      title: Resumen del cálculo · Modelo {modelo}
-      trace_authority_generation: Generación de las reglas
-      trace_calculation_revision: Revisión del cálculo
-      trace_csv_sha256: SHA-256 del CSV adjunto
-      trace_filing_record: Registro de presentación
-      trace_heading: Detalles técnicos
-      trace_ledger_snapshot: Huella de la instantánea de tus registros
-      trace_none: ninguno
-      trace_registry_snapshot: Definiciones del modelo (modelo · versión · año · periodo)
-      trace_report_sha256: SHA-256 del informe (JSON adjunto)
-      trace_signing_key: Huella de la clave de firma (SHA-256)
-      trace_software_identity: Grado de identidad de software
-      trace_verification_report: Informe de comprobación
-      trace_work_unit: Declaración
+      title: Resumen del cálculo · {modelo}
       value_absent: sin dato
       value_false: 'No'
       value_not_applicable: n/a · no aplicable

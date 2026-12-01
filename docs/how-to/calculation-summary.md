@@ -60,20 +60,25 @@ software identity the filing file would carry. For the development identity
 (program `0000`, developer NIF `00000000T`) it says that file cannot be
 presented at AEAT. For a modelo whose layout Cadrumo does not fill with a
 software identity, such as Modelo 130, it says so instead. A table then shows the calculation's state, its check,
-whether a filing is recorded, the export instant, and your NIF and name.
+whether a filing is recorded, the export time in mainland Spain time, and your
+NIF and name.
 
-Each section of the modelo follows as a table of box, concept and amount. Three
-states read differently:
+The boxes follow in the order the official modelo prints them, grouped under the
+headings of its parts, as a table of box, concept and amount. A rate that the
+official form prints, such as a Modelo 303 tipo from 2023 onward, shows that
+rate. Three states read differently:
 
 - a figure, including a zero, is a calculated value;
 - `sin dato` (`no data`) means the calculation recorded no value;
 - `n/a · no aplicable` (`n/a · not applicable`) means the official rules show that the box does not apply to the period.
 
-Subtotals are set in bold and the result row is shaded. The last section,
-Traceability and integrity, prints every identifier in full: the saved
-calculation, the declaration, the check report, the filing record, the tax rules
-snapshot and its published version, the fingerprint of the snapshot of your
-records, the report and CSV digests, and the signing key's fingerprint.
+Subtotals are set in bold and the result row is shaded. A section then says
+what the calculation rests on: the movements from your records, with their date,
+and the invoices. When it rests on no movements, it says so and lists the
+invoices it was calculated from.
+
+The pages show no identifiers, digests or codes. Those travel only inside the
+file, where the check reads them.
 
 ## What travels inside the file
 
@@ -81,9 +86,9 @@ The PDF is archival (PDF/A-3) and tagged for assistive technology (PDF/UA-1). It
 embeds four files, which any PDF viewer lists as attachments:
 
 - `cadrumo-calculation-report.json`, the authoritative data the pages render;
-- `cadrumo-calculation-report.csv`, the same table the CSV format writes, with
-  one row per box and a `value_state` of `value`, `absent`, or
-  `not_applicable`;
+- `cadrumo-calculation-report.csv`, the same file the CSV format writes: the
+  summary's facts, then one row per box with its part, concept, amount in words
+  and how it was obtained, then what the calculation rests on;
 - `cadrumo-report-certification.json`, the signed integrity statement;
 - `cadrumo-report-certification.sig`, its 64-byte Ed25519 signature.
 
@@ -103,8 +108,11 @@ It does not mean that AEAT accepted or received a filing, that the calculation
 is legally correct, that the inputs were true, or that the key belongs to a
 particular person. PDF viewers show no signature badge: the check is done with
 Cadrumo or with OpenSSL as described below. A recipient trusts the key by
-comparing its fingerprint, printed on the last page, with one received from you
-through another channel.
+asking you for your public key through another channel and giving it to the
+check, as `--trusted-key` below shows.
+
+A summary written by an earlier Cadrumo version, which printed identifiers on
+its pages, is refused by the check. Write the summary again.
 
 (verify-a-summary-with-cadrumo)=
 ## Check a summary with Cadrumo

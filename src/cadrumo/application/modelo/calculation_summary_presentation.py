@@ -1,16 +1,19 @@
-"""Every string a calculation summary's pages show, decided once.
+"""Every string a calculation summary's pages and its CSV show, decided once.
 
-A calculation summary is the report rendered for a person: the same header facts
-and casilla rows, set in the report's language with the chrome an accountant
+A calculation summary is the report rendered for a person: the same facts and
+casilla rows, set in the report's language with the chrome a taxpayer or gestor
 needs to read them. This module decides exactly which words and figures appear;
-the PDF adapter decides only where they go on the page. Keeping the two apart is
-what lets a verifier holding nothing but the file re-derive the text a genuine
-summary shows and compare it with the page, without a renderer.
+the PDF adapter decides only where they go on the page, and the CSV serialiser
+only which column holds them. Keeping the three apart is what lets a verifier
+holding nothing but the file re-derive the text a genuine summary shows and
+compare it with the page, without a renderer.
 
-Everything here is a pure function of the report's canonical JSON form and three
-digests. Values are formatted from the JSON spelling of each row's value -- not
-from its in-memory Python type -- because the JSON is what the summary embeds and
-what a verifier re-reads, so both directions format the same token the same way.
+Everything here is a pure function of the report. The report already carries
+each row's value in words, the served label, the heading of the form part that
+prints the box and its sources by date, so nothing here formats a figure or reads
+the registry. No identifier, digest or registry token is shown: those travel only
+inside the file, in the embedded report, the signed statement and the document
+properties.
 
 Three value states stay three different texts, not three colours of one: a
 proven zero prints as a formatted zero, an absent value and a not-applicable one
@@ -31,10 +34,9 @@ from typing import Final
 
 from pydantic import BaseModel, Field
 
-from ...core.errors.hierarchy import CadrumoError, TerminalPreconditionErrorMixin
 from ...core.external_constants import OutputLanguage
-from ...core.i18n.render import lookup_translation
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.time.clock import MADRID_TZ
 from ...domain.filing.software_identity import AeatSoftwareIdentityGrade
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.verification_report import VerificationCompletenessStatus
@@ -43,52 +45,55 @@ from .calculation_report import (
     CalculationReportValueState,
     ModeloCalculationReport,
     ModeloCalculationReportRow,
+    ModeloCalculationReportSourceLine,
+    report_catalogue_text,
 )
-from .refusal_door_verdicts import registry_defect_verdict
-from .value_presentation import group_decimal_text
+from .value_presentation import date_words
+from .work_form_wording import modelo_title, period_words
 
 TITLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.title"
-SUBTITLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.subtitle"
 NOTICE_TITLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.notice_title"
 IDENTITY_DEVELOPMENT_MOCK_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.identity_development_mock"
 IDENTITY_REVIEWED_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.identity_reviewed"
 IDENTITY_NONE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.identity_none"
+FACT_MODELO_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_modelo"
+FACT_PERIOD_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_period"
 FACT_REVISION_STATE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_revision_state"
 FACT_VERIFICATION_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_verification"
 FACT_FILING_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_filing"
 FACT_EXPORTED_AT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_exported_at"
 FACT_TAXPAYER_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_taxpayer"
+FACT_NOTICE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_notice"
+FACT_SOFTWARE_IDENTITY_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.fact_software_identity"
+EXPORTED_AT_VALUE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.exported_at_value"
 VERIFICATION_NONE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.verification_none"
 FILING_RECORDED_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.filing_recorded"
 FILING_NONE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.filing_none"
 LEGEND_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.legend"
+COLUMN_SECTION_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_section"
 COLUMN_CASILLA_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_casilla"
 COLUMN_CONCEPT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_concept"
 COLUMN_AMOUNT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_amount"
-VALUE_ABSENT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.value_absent"
-VALUE_NOT_APPLICABLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.value_not_applicable"
-VALUE_TRUE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.value_true"
-VALUE_FALSE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.value_false"
-SECTION_UNNAMED_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.section_unnamed"
+COLUMN_ORIGIN_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_origin"
+COLUMN_FACT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_fact"
+COLUMN_FACT_VALUE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_fact_value"
+COLUMN_DATE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_date"
+COLUMN_DETAIL_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_detail"
+COLUMN_ACCEPTED_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_accepted"
+COLUMN_SOURCES_SAID_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_sources_said"
+COLUMN_REASON_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.column_reason"
+SOURCES_HEADING_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.sources_heading"
+SOURCES_MOVEMENTS_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.sources_movements"
+SOURCES_INVOICES_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.sources_invoices"
+SOURCES_NO_LEDGER_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.sources_no_ledger"
+SOURCES_NONE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.sources_none"
+SOURCES_INVOICES_MISSING_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.sources_invoices_missing"
 RESOLUTIONS_HEADING_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.resolutions_heading"
-RESOLUTION_LABEL_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.resolution_label"
 RESOLUTION_VALUE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.resolution_value"
-TRACE_HEADING_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_heading"
-TRACE_NONE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_none"
-TRACE_CALCULATION_REVISION_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_calculation_revision"
-TRACE_WORK_UNIT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_work_unit"
-TRACE_VERIFICATION_REPORT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_verification_report"
-TRACE_FILING_RECORD_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_filing_record"
-TRACE_REGISTRY_SNAPSHOT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_registry_snapshot"
-TRACE_AUTHORITY_GENERATION_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_authority_generation"
-TRACE_LEDGER_SNAPSHOT_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_ledger_snapshot"
-TRACE_SOFTWARE_IDENTITY_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_software_identity"
-TRACE_REPORT_SHA256_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_report_sha256"
-TRACE_CSV_SHA256_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_csv_sha256"
-TRACE_SIGNING_KEY_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.trace_signing_key"
 SIGNATURE_MEANING_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.signature_meaning"
 FOOTER_NOTICE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.footer_notice"
 PAGE_COUNTER_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.page_counter"
+FIXED_BY_DESIGN_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.origin_fixed_by_design"
 
 REVISION_STATE_LOCALE_KEYS: Final[Mapping[CalculationRevisionState, str]] = MappingProxyType(
     {
@@ -114,29 +119,21 @@ VERIFICATION_OUTCOME_LOCALE_KEYS: Final[Mapping[VerificationCompletenessStatus, 
 )
 """The label each verification verdict is shown with; total over the verdict axis."""
 
-SOFTWARE_IDENTITY_GRADE_LOCALE_KEYS: Final[Mapping[AeatSoftwareIdentityGrade, str]] = MappingProxyType(
+ROW_ORIGIN_LOCALE_KEYS: Final[Mapping[CalculationReportRowRole, str]] = MappingProxyType(
     {
-        AeatSoftwareIdentityGrade.REVIEWED: "application.modelo.calculation_summary.grade_reviewed",
-        AeatSoftwareIdentityGrade.DEVELOPMENT_MOCK: "application.modelo.calculation_summary.grade_development_mock",
+        CalculationReportRowRole.INPUT: "application.modelo.calculation_summary.origin_input",
+        CalculationReportRowRole.COMPUTED: "application.modelo.calculation_summary.origin_computed",
+        CalculationReportRowRole.SUBTOTAL: "application.modelo.calculation_summary.origin_subtotal",
+        CalculationReportRowRole.RESULT: "application.modelo.calculation_summary.origin_result",
+        CalculationReportRowRole.INFORMATIONAL: "application.modelo.calculation_summary.origin_informational",
+        CalculationReportRowRole.PROJECTION_ONLY: "application.modelo.calculation_summary.origin_projection_only",
     },
 )
-"""The short label each software-identity grade is shown with in the trace section."""
-
-
-_SECTION_SEPARATOR: Final[str] = " \u203a "
-_REVISION_PREFIX_LENGTH: Final[int] = 16
-
-
-class CalculationSummaryChromeUnavailableError(TerminalPreconditionErrorMixin[object], CadrumoError):
-    """The catalogue carries no text for a string the summary must show.
-
-    Refused rather than rendered with a humanised key: a summary whose notice,
-    legend or state labels are missing would misstate what it is.
-    """
+"""How each row's role is said in words, as the CSV states how a figure was obtained; total over the role axis."""
 
 
 class CalculationSummaryFact(BaseModel):
-    """One labelled fact of the summary's facts or traceability table."""
+    """One labelled fact of the summary: a label and its value, both words."""
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -157,12 +154,21 @@ class CalculationSummaryRow(BaseModel):
 
 
 class CalculationSummarySection(BaseModel):
-    """One registry section: its heading and its rows, in registry order."""
+    """One part of the official form: its heading and its rows, in printed order."""
 
     model_config = STRICT_FROZEN_CONFIG
 
     heading: str = Field(min_length=1)
     rows: tuple[CalculationSummaryRow, ...] = Field(min_length=1)
+
+
+class CalculationSummarySourceGroup(BaseModel):
+    """One statement about what the calculation rests on, and the dated items it introduces."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    intro: str = Field(min_length=1)
+    items: tuple[CalculationSummaryFact, ...] = ()
 
 
 class CalculationSummaryPresentation(BaseModel):
@@ -188,118 +194,54 @@ class CalculationSummaryPresentation(BaseModel):
     column_concept: str = Field(min_length=1)
     column_amount: str = Field(min_length=1)
     sections: tuple[CalculationSummarySection, ...]
+    sources_heading: str = Field(min_length=1)
+    sources: tuple[CalculationSummarySourceGroup, ...] = Field(min_length=1)
     resolutions_heading: str = ""
     resolutions: tuple[CalculationSummaryFact, ...] = ()
     """The acceptances of source disagreements the report lists, as a label and a statement each; none if none."""
-    trace_heading: str = Field(min_length=1)
-    trace: tuple[CalculationSummaryFact, ...]
     signature_meaning: str = Field(min_length=1)
     footer_notice: str = Field(min_length=1)
     page_counter_template: str = Field(min_length=1)
-    revision_prefix: str = Field(min_length=1)
 
     def page_counter(self, page: int, pages: int) -> str:
         """Return the ``page n of N`` text for one page."""
         return self.page_counter_template.format(page=page, pages=pages)
 
 
-class _Chrome:
-    """Resolve the summary's catalogue strings in one language, refusing gaps."""
-
-    def __init__(self, language: OutputLanguage) -> None:
-        self._language = language
-
-    def text(self, translation_key: str, /, **values: object) -> str:
-        template = self._template(translation_key)
-        return template.format(**values) if values else template
-
-    def raw(self, translation_key: str, /) -> str:
-        return self._template(translation_key)
-
-    def _template(self, translation_key: str) -> str:
-        value = lookup_translation(translation_key, locale=self._language.value)
-        if value is None:
-            raise CalculationSummaryChromeUnavailableError(
-                translated_message="application.modelo.errors.calculation_summary_chrome_unavailable",
-                context={"report_language": self._language.value, "translation_key": translation_key},
-                precondition_verdict=registry_defect_verdict("calculation_summary_chrome_text"),
-            )
-        return value
+def _text(translation_key: str, language: OutputLanguage, /, **values: object) -> str:
+    template = report_catalogue_text(translation_key, language)
+    return template.format(**values) if values else template
 
 
-def format_summary_value(value: object, *, language: OutputLanguage, true_text: str, false_text: str) -> str:
-    """Format one row's JSON-spelled value in ``language``.
-
-    A JSON string that spells a decimal number is a figure and gets the
-    language's grouping and decimal marks, keeping every fractional digit it has:
-    nothing is rounded, so ``0.00`` prints as a zero with its two places. A JSON
-    integer is a figure without a fraction. A boolean is a yes or a no. Anything
-    else -- a date, a code, a name -- is shown exactly as the report spells it.
-    """
-    if isinstance(value, bool):
-        return true_text if value else false_text
-    text = str(value)
-    return group_decimal_text(text, language) or text
-
-
-def _section_heading(section_path: tuple[str, ...], chrome: _Chrome) -> str:
-    """Return the heading of one registry section.
-
-    The report carries the registry's section tokens rather than titles, so the
-    heading is the token itself, spelled for reading: underscores become spaces
-    and the first letter is capitalised. No title is invented.
-    """
-    if not section_path:
-        return chrome.raw(SECTION_UNNAMED_LOCALE_KEY)
-    parts = [part.replace("_", " ").strip() for part in section_path]
-    return _SECTION_SEPARATOR.join(part[:1].upper() + part[1:] for part in parts if part) or chrome.raw(
-        SECTION_UNNAMED_LOCALE_KEY
-    )
-
-
-def _row_value_text(row: ModeloCalculationReportRow, *, language: OutputLanguage, chrome: _Chrome) -> str:
-    if row.value_state is CalculationReportValueState.ABSENT:
-        return chrome.raw(VALUE_ABSENT_LOCALE_KEY)
-    if row.value_state is CalculationReportValueState.NOT_APPLICABLE:
-        return chrome.raw(VALUE_NOT_APPLICABLE_LOCALE_KEY)
-    return format_summary_value(
-        row.model_dump(mode="json")["value"],
-        language=language,
-        true_text=chrome.raw(VALUE_TRUE_LOCALE_KEY),
-        false_text=chrome.raw(VALUE_FALSE_LOCALE_KEY),
-    )
-
-
-def _sections(report: ModeloCalculationReport, *, chrome: _Chrome) -> tuple[CalculationSummarySection, ...]:
-    """Group consecutive rows sharing a section path, keeping registry order."""
-    language = report.header.report_language
-    grouped: list[tuple[tuple[str, ...], list[CalculationSummaryRow]]] = []
+def _sections(report: ModeloCalculationReport) -> tuple[CalculationSummarySection, ...]:
+    """Group consecutive rows sharing a form part, keeping the printed order."""
+    grouped: list[tuple[str, list[CalculationSummaryRow]]] = []
     for row in report.rows:
         presented = CalculationSummaryRow(
             casilla_number=row.number,
             label=row.label,
-            value_text=_row_value_text(row, language=language, chrome=chrome),
+            value_text=row.value_text,
             value_state=row.value_state,
             row_role=row.row_role,
         )
-        if grouped and grouped[-1][0] == row.section_path:
+        if grouped and grouped[-1][0] == row.section_heading:
             grouped[-1][1].append(presented)
         else:
-            grouped.append((row.section_path, [presented]))
-    return tuple(
-        CalculationSummarySection(heading=_section_heading(path, chrome), rows=tuple(rows)) for path, rows in grouped
-    )
+            grouped.append((row.section_heading, [presented]))
+    return tuple(CalculationSummarySection(heading=heading, rows=tuple(rows)) for heading, rows in grouped)
 
 
-def _resolutions(report: ModeloCalculationReport, *, chrome: _Chrome) -> tuple[CalculationSummaryFact, ...]:
+def calculation_summary_resolutions(report: ModeloCalculationReport) -> tuple[CalculationSummaryFact, ...]:
     """One labelled statement for each applied resolution, in the order the report lists them."""
+    language = report.header.report_language
     return tuple(
         CalculationSummaryFact(
-            label=chrome.text(RESOLUTION_LABEL_LOCALE_KEY, box=item.box, finding=item.finding_id),
-            value=chrome.text(
+            label=item.subject,
+            value=_text(
                 RESOLUTION_VALUE_LOCALE_KEY,
-                accepted=next(source.value for source in item.sources if source.role == item.accepted_role),
-                sources="; ".join(f"{source.role}={source.value}" for source in item.sources),
+                language,
+                accepted=item.accepted_text,
+                sources=item.sources_text,
                 reason=" ".join(item.reason.split()),
             ),
         )
@@ -307,35 +249,118 @@ def _resolutions(report: ModeloCalculationReport, *, chrome: _Chrome) -> tuple[C
     )
 
 
-def _software_identity_notice(grade: AeatSoftwareIdentityGrade | None, *, chrome: _Chrome) -> str:
+def calculation_summary_sources(report: ModeloCalculationReport) -> tuple[CalculationSummarySourceGroup, ...]:
+    """What the calculation rests on: its movements, or the words that it has none, and its invoices."""
+    language = report.header.report_language
+    sources = report.header.sources
+    groups: list[CalculationSummarySourceGroup] = []
+
+    def items(lines: tuple[ModeloCalculationReportSourceLine, ...]) -> tuple[CalculationSummaryFact, ...]:
+        return tuple(CalculationSummaryFact(label=line.date_text, value=line.text) for line in lines)
+
+    if sources.movements:
+        groups.append(
+            CalculationSummarySourceGroup(
+                intro=_text(SOURCES_MOVEMENTS_LOCALE_KEY, language), items=items(sources.movements)
+            )
+        )
+    if sources.invoices or sources.invoices_missing:
+        intro_key = SOURCES_INVOICES_LOCALE_KEY if sources.movements else SOURCES_NO_LEDGER_LOCALE_KEY
+        groups.append(CalculationSummarySourceGroup(intro=_text(intro_key, language), items=items(sources.invoices)))
+    if sources.invoices_missing:
+        groups.append(
+            CalculationSummarySourceGroup(
+                intro=_text(SOURCES_INVOICES_MISSING_LOCALE_KEY, language, count=sources.invoices_missing)
+            )
+        )
+    if not groups:
+        groups.append(CalculationSummarySourceGroup(intro=_text(SOURCES_NONE_LOCALE_KEY, language)))
+    return tuple(groups)
+
+
+def _software_identity_notice(grade: AeatSoftwareIdentityGrade | None, language: OutputLanguage) -> str:
     if grade is AeatSoftwareIdentityGrade.DEVELOPMENT_MOCK:
         # The embedded report certifies the grade, not current registry identity
         # values. Standalone verification must reconstruct only those facts.
-        return chrome.raw(IDENTITY_DEVELOPMENT_MOCK_LOCALE_KEY)
+        return _text(IDENTITY_DEVELOPMENT_MOCK_LOCALE_KEY, language)
     if grade is AeatSoftwareIdentityGrade.REVIEWED:
-        return chrome.raw(IDENTITY_REVIEWED_LOCALE_KEY)
-    return chrome.raw(IDENTITY_NONE_LOCALE_KEY)
+        return _text(IDENTITY_REVIEWED_LOCALE_KEY, language)
+    return _text(IDENTITY_NONE_LOCALE_KEY, language)
 
 
 def _exported_at_text(report: ModeloCalculationReport) -> str:
-    """Return the export instant as ``YYYY-MM-DD HH:MM:SS UTC``: unambiguous in every language."""
-    return report.header.exported_at.strftime("%Y-%m-%d %H:%M:%S UTC")
+    """Return the export instant in Spain's civil time, as the report's language writes a date."""
+    language = report.header.report_language
+    local = report.header.exported_at.astimezone(MADRID_TZ)
+    return _text(EXPORTED_AT_VALUE_LOCALE_KEY, language, date=date_words(local.date(), language), time=f"{local:%H:%M}")
+
+
+def calculation_summary_facts(report: ModeloCalculationReport) -> tuple[CalculationSummaryFact, ...]:
+    """The labelled facts the first page shows: state, verification, filing, export time and taxpayer."""
+    header = report.header
+    language = header.report_language
+    return (
+        CalculationSummaryFact(
+            label=_text(FACT_REVISION_STATE_LOCALE_KEY, language),
+            value=_text(REVISION_STATE_LOCALE_KEYS[header.calculation_revision_state], language),
+        ),
+        CalculationSummaryFact(
+            label=_text(FACT_VERIFICATION_LOCALE_KEY, language),
+            value=(
+                _text(VERIFICATION_NONE_LOCALE_KEY, language)
+                if header.verification_outcome is None
+                else _text(VERIFICATION_OUTCOME_LOCALE_KEYS[header.verification_outcome], language)
+            ),
+        ),
+        CalculationSummaryFact(
+            label=_text(FACT_FILING_LOCALE_KEY, language),
+            value=_text(
+                FILING_NONE_LOCALE_KEY if header.filing_record_id is None else FILING_RECORDED_LOCALE_KEY, language
+            ),
+        ),
+        CalculationSummaryFact(label=_text(FACT_EXPORTED_AT_LOCALE_KEY, language), value=_exported_at_text(report)),
+        CalculationSummaryFact(
+            label=_text(FACT_TAXPAYER_LOCALE_KEY, language),
+            value=f"{header.taxpayer_tax_id} · {header.taxpayer_name}",
+        ),
+    )
+
+
+def calculation_summary_document_facts(report: ModeloCalculationReport) -> tuple[CalculationSummaryFact, ...]:
+    """Every labelled fact a standalone document states: the modelo and period, the page facts and the notices."""
+    header = report.header
+    language = header.report_language
+    return (
+        CalculationSummaryFact(
+            label=_text(FACT_MODELO_LOCALE_KEY, language), value=modelo_title(str(header.modelo), language)
+        ),
+        CalculationSummaryFact(
+            label=_text(FACT_PERIOD_LOCALE_KEY, language), value=period_words(header.period, language)
+        ),
+        *calculation_summary_facts(report),
+        CalculationSummaryFact(
+            label=_text(FACT_SOFTWARE_IDENTITY_LOCALE_KEY, language),
+            value=_software_identity_notice(header.software_identity_grade, language),
+        ),
+        CalculationSummaryFact(label=_text(FACT_NOTICE_LOCALE_KEY, language), value=header.local_calculation_notice),
+    )
+
+
+def calculation_summary_row_origin(row: ModeloCalculationReportRow, language: OutputLanguage) -> str:
+    """How one row's figure was obtained, in the report's language: a role, or the design that fixes it."""
+    key = FIXED_BY_DESIGN_LOCALE_KEY if row.fixed_by_design else ROW_ORIGIN_LOCALE_KEYS[row.row_role]
+    return _text(key, language)
 
 
 def build_calculation_summary_presentation(
     report: ModeloCalculationReport,
     *,
-    csv_sha256: str,
-    signing_key_fingerprint: str,
     brand: str,
 ) -> CalculationSummaryPresentation:
     """Decide every string of ``report``'s summary pages, in the report's language.
 
     Args:
         report: The report being presented. Its language selects the chrome.
-        csv_sha256: Digest of the CSV the summary embeds, printed in the trace.
-        signing_key_fingerprint: Fingerprint of the key the summary is signed
-            with, printed so a recipient can compare it out of band.
         brand: The product name set in the page's brand rule.
 
     Raises:
@@ -344,95 +369,43 @@ def build_calculation_summary_presentation(
     """
     header = report.header
     language = header.report_language
-    chrome = _Chrome(language)
-    none_text = chrome.raw(TRACE_NONE_LOCALE_KEY)
-    snapshot = header.registry_snapshot_ref
-    facts = (
-        CalculationSummaryFact(
-            label=chrome.raw(FACT_REVISION_STATE_LOCALE_KEY),
-            value=chrome.raw(REVISION_STATE_LOCALE_KEYS[header.calculation_revision_state]),
-        ),
-        CalculationSummaryFact(
-            label=chrome.raw(FACT_VERIFICATION_LOCALE_KEY),
-            value=(
-                chrome.raw(VERIFICATION_NONE_LOCALE_KEY)
-                if header.verification_outcome is None
-                else chrome.raw(VERIFICATION_OUTCOME_LOCALE_KEYS[header.verification_outcome])
-            ),
-        ),
-        CalculationSummaryFact(
-            label=chrome.raw(FACT_FILING_LOCALE_KEY),
-            value=chrome.raw(FILING_NONE_LOCALE_KEY if header.filing_record_id is None else FILING_RECORDED_LOCALE_KEY),
-        ),
-        CalculationSummaryFact(label=chrome.raw(FACT_EXPORTED_AT_LOCALE_KEY), value=_exported_at_text(report)),
-        CalculationSummaryFact(
-            label=chrome.raw(FACT_TAXPAYER_LOCALE_KEY),
-            value=f"{header.taxpayer_tax_id} \u00b7 {header.taxpayer_name}",
-        ),
-    )
-    trace = (
-        (TRACE_CALCULATION_REVISION_LOCALE_KEY, header.calculation_revision_id),
-        (TRACE_WORK_UNIT_LOCALE_KEY, header.work_unit_id),
-        (TRACE_VERIFICATION_REPORT_LOCALE_KEY, header.verification_report_id),
-        (TRACE_FILING_RECORD_LOCALE_KEY, header.filing_record_id),
-        (
-            TRACE_REGISTRY_SNAPSHOT_LOCALE_KEY,
-            f"{snapshot.modelo} \u00b7 {snapshot.revision_id} \u00b7 {snapshot.modelo_year} \u00b7 {snapshot.period}",
-        ),
-        (TRACE_AUTHORITY_GENERATION_LOCALE_KEY, header.authority_logical_generation),
-        (TRACE_LEDGER_SNAPSHOT_LOCALE_KEY, header.ledger_filing_snapshot_fingerprint),
-        (
-            TRACE_SOFTWARE_IDENTITY_LOCALE_KEY,
-            None
-            if header.software_identity_grade is None
-            else chrome.raw(SOFTWARE_IDENTITY_GRADE_LOCALE_KEYS[header.software_identity_grade]),
-        ),
-        (TRACE_REPORT_SHA256_LOCALE_KEY, report.report_sha256),
-        (TRACE_CSV_SHA256_LOCALE_KEY, csv_sha256),
-        (TRACE_SIGNING_KEY_LOCALE_KEY, signing_key_fingerprint),
-    )
     return CalculationSummaryPresentation(
         language=language,
         brand=brand,
-        title=chrome.text(TITLE_LOCALE_KEY, modelo=str(header.modelo)),
-        subtitle=chrome.text(
-            SUBTITLE_LOCALE_KEY,
-            year=str(header.filing_year),
-            period=header.period.registry_token,
-            registry_revision=snapshot.revision_id,
-        ),
-        notice_title=chrome.raw(NOTICE_TITLE_LOCALE_KEY),
+        title=_text(TITLE_LOCALE_KEY, language, modelo=modelo_title(str(header.modelo), language)),
+        subtitle=period_words(header.period, language),
+        notice_title=_text(NOTICE_TITLE_LOCALE_KEY, language),
         notice_body=header.local_calculation_notice,
-        software_identity_notice=_software_identity_notice(header.software_identity_grade, chrome=chrome),
-        facts=facts,
-        legend=chrome.raw(LEGEND_LOCALE_KEY),
-        column_casilla=chrome.raw(COLUMN_CASILLA_LOCALE_KEY),
-        column_concept=chrome.raw(COLUMN_CONCEPT_LOCALE_KEY),
-        column_amount=chrome.raw(COLUMN_AMOUNT_LOCALE_KEY),
-        sections=_sections(report, chrome=chrome),
-        resolutions_heading=chrome.raw(RESOLUTIONS_HEADING_LOCALE_KEY) if report.credit_resolutions else "",
-        resolutions=_resolutions(report, chrome=chrome),
-        trace_heading=chrome.raw(TRACE_HEADING_LOCALE_KEY),
-        trace=tuple(
-            CalculationSummaryFact(label=chrome.raw(key), value=none_text if value is None else value)
-            for key, value in trace
-        ),
-        signature_meaning=chrome.raw(SIGNATURE_MEANING_LOCALE_KEY),
-        footer_notice=chrome.raw(FOOTER_NOTICE_LOCALE_KEY),
-        page_counter_template=chrome.raw(PAGE_COUNTER_LOCALE_KEY),
-        revision_prefix=header.calculation_revision_id[:_REVISION_PREFIX_LENGTH],
+        software_identity_notice=_software_identity_notice(header.software_identity_grade, language),
+        facts=calculation_summary_facts(report),
+        legend=_text(LEGEND_LOCALE_KEY, language),
+        column_casilla=_text(COLUMN_CASILLA_LOCALE_KEY, language),
+        column_concept=_text(COLUMN_CONCEPT_LOCALE_KEY, language),
+        column_amount=_text(COLUMN_AMOUNT_LOCALE_KEY, language),
+        sections=_sections(report),
+        sources_heading=_text(SOURCES_HEADING_LOCALE_KEY, language),
+        sources=calculation_summary_sources(report),
+        resolutions_heading=_text(RESOLUTIONS_HEADING_LOCALE_KEY, language) if report.credit_resolutions else "",
+        resolutions=calculation_summary_resolutions(report),
+        signature_meaning=_text(SIGNATURE_MEANING_LOCALE_KEY, language),
+        footer_notice=_text(FOOTER_NOTICE_LOCALE_KEY, language),
+        page_counter_template=_text(PAGE_COUNTER_LOCALE_KEY, language),
     )
 
 
 __all__ = [
     "REVISION_STATE_LOCALE_KEYS",
-    "SOFTWARE_IDENTITY_GRADE_LOCALE_KEYS",
+    "ROW_ORIGIN_LOCALE_KEYS",
     "VERIFICATION_OUTCOME_LOCALE_KEYS",
-    "CalculationSummaryChromeUnavailableError",
     "CalculationSummaryFact",
     "CalculationSummaryPresentation",
     "CalculationSummaryRow",
     "CalculationSummarySection",
+    "CalculationSummarySourceGroup",
     "build_calculation_summary_presentation",
-    "format_summary_value",
+    "calculation_summary_document_facts",
+    "calculation_summary_facts",
+    "calculation_summary_resolutions",
+    "calculation_summary_row_origin",
+    "calculation_summary_sources",
 ]

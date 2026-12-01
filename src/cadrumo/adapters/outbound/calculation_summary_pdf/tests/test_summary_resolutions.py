@@ -35,9 +35,7 @@ def test_an_acceptance_is_shown_on_the_page_in_the_reports_language_and_the_docu
     resolution = synthetic_resolution()
     report = synthetic_report(language, credit_resolutions=(resolution,))
     payload = render_summary(report, keypair=_KEY).payload
-    presentation = build_calculation_summary_presentation(
-        report, csv_sha256="c" * 64, signing_key_fingerprint="d" * 64, brand=PRODUCT_IDENTITY.display_name
-    )
+    presentation = build_calculation_summary_presentation(report, brand=PRODUCT_IDENTITY.display_name)
 
     (fact,) = presentation.resolutions
     page = _page_text(payload)
@@ -45,7 +43,7 @@ def test_an_acceptance_is_shown_on_the_page_in_the_reports_language_and_the_docu
     assert presentation.resolutions_heading
     for text in (presentation.resolutions_heading, fact.label, fact.value):
         assert "".join(text.split()) in page
-    assert resolution.finding_id in page
+    assert resolution.finding_id not in page
     verification = verify_calculation_summary(
         payload, reader=read_calculation_summary_pdf, trusted_public_key_hex=_KEY.public_key_hex
     )
@@ -54,9 +52,7 @@ def test_an_acceptance_is_shown_on_the_page_in_the_reports_language_and_the_docu
 
 def test_a_summary_without_an_acceptance_has_no_such_section() -> None:
     report = synthetic_report(OutputLanguage.EN)
-    presentation = build_calculation_summary_presentation(
-        report, csv_sha256="c" * 64, signing_key_fingerprint="d" * 64, brand=PRODUCT_IDENTITY.display_name
-    )
+    presentation = build_calculation_summary_presentation(report, brand=PRODUCT_IDENTITY.display_name)
 
     assert presentation.resolutions == () and presentation.resolutions_heading == ""
     assert (

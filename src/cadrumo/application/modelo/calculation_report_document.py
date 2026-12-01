@@ -6,13 +6,16 @@ and nothing here derives a value: a serialiser that computed anything would be a
 second place where a report's content is decided, and two formats of one revision
 could then disagree.
 
-The CSV document is a commented preamble carrying the report's header facts and
-its content digest, followed by the fixed-column table of its rows. The table is
-produced by the product's one tabular serialiser rather than a second CSV writer,
-so quoting, line terminator and encoding match every other delimited export the
-product emits. The preamble lines lead with ``#`` and carry no delimiter, so the
-product's own tabular reader resolves them as metadata above the header rather
-than as table rows.
+The CSV document is written for a person opening it in a spreadsheet: a block of
+labelled facts (modelo, period, state, taxpayer, export time, the local
+calculation notice), then the casillas in printed order with their part, label,
+worded value and how each figure was obtained, then what the calculation rests
+on, then any accepted disagreement, each block with headings in the report's
+language and a blank line between them. It carries no id, digest or registry
+token: those travel only in the report JSON the summary PDF embeds. Every block
+is produced by the product's one tabular serialiser rather than a second CSV
+writer, so quoting, formula neutralisation, line terminator and encoding match
+every other delimited export the product emits.
 
 The PDF document is the calculation summary. It embeds the report's canonical
 bytes and exactly the CSV document above, presents the strings
@@ -38,79 +41,48 @@ from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 
 from ...core.calculation_report_format import CalculationReportDocumentFormat
 from ...core.errors.hierarchy import pydantic_validation_boundary
-from ...core.external_constants import CSV_MIME_TYPE, PDF_MIME_TYPE, UTF_8_ENCODING
+from ...core.external_constants import CSV_MIME_TYPE, PDF_MIME_TYPE, OutputLanguage
 from ...core.hashing import sha256_hex
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.optional_extras import PDF_EXTRA, MissingOptionalExtraError, require_optional_extra
 from ...core.product_identity import PRODUCT_IDENTITY
-from ...core.type_guards import is_str_keyed_dict
 from ...domain.modelos.errors import ModeloExportError
 from ..export.errors import ExportFormatError
 from ..export.tabular import ExportSerializationFormat, serialize_tabular_rows
-from .calculation_report import (
-    ModeloCalculationReport,
-    ModeloCalculationReportResolution,
-    ModeloCalculationReportRow,
-)
+from .calculation_report import ModeloCalculationReport, report_catalogue_text
 from .calculation_report_certification import (
     CalculationReportCertification,
     certify_calculation_report,
     signing_key_fingerprint,
 )
 from .calculation_summary_pdf_ports import CalculationSummaryPdfRequest, CalculationSummaryPdfWriter
-from .calculation_summary_presentation import build_calculation_summary_presentation
+from .calculation_summary_presentation import (
+    COLUMN_ACCEPTED_LOCALE_KEY,
+    COLUMN_AMOUNT_LOCALE_KEY,
+    COLUMN_CASILLA_LOCALE_KEY,
+    COLUMN_CONCEPT_LOCALE_KEY,
+    COLUMN_DATE_LOCALE_KEY,
+    COLUMN_DETAIL_LOCALE_KEY,
+    COLUMN_FACT_LOCALE_KEY,
+    COLUMN_FACT_VALUE_LOCALE_KEY,
+    COLUMN_ORIGIN_LOCALE_KEY,
+    COLUMN_REASON_LOCALE_KEY,
+    COLUMN_SECTION_LOCALE_KEY,
+    COLUMN_SOURCES_SAID_LOCALE_KEY,
+    RESOLUTIONS_HEADING_LOCALE_KEY,
+    build_calculation_summary_presentation,
+    calculation_summary_document_facts,
+    calculation_summary_row_origin,
+    calculation_summary_sources,
+)
 from .refusal_door_verdicts import caller_defect_verdict, operator_choice_verdict
 
 if TYPE_CHECKING:
     from .review_package_signing import ReviewPackageSigningKeypair
 
-CALCULATION_REPORT_CSV_FIELDNAMES: Final[tuple[str, ...]] = (
-    "casilla_id",
-    "casilla_number",
-    "section_path",
-    "label",
-    "row_role",
-    "semantic_role",
-    "declared_input_kind",
-    "formula_id",
-    "realised_kind",
-    "value_state",
-    "value",
-    "legal_refs",
-    "source_refs",
-    "source_provenance",
-)
-"""The fixed columns of a calculation report CSV table, in order.
-
-``casilla_id`` leads deliberately. The product's tabular reader classifies a
-data row whose leading cell folds to an aggregate word -- ``total``, ``suma`` --
-as an appended summary rather than a movement, so a leading section or label
-column would make some modelos' own section names disappear from a parse-back.
-
-``row_role`` is what lets a reader separate an operator input from a derived
-figure, a settlement subtotal and the declaration's result without consulting the
-registry; ``semantic_role``, ``declared_input_kind`` and ``formula_id`` follow it
-as the registry declarations that role was derived from.
-"""
-
-CALCULATION_REPORT_CSV_PREAMBLE_PREFIX: Final[str] = "# "
-"""Marker that makes a header-fact line metadata rather than a table row."""
-
-CALCULATION_REPORT_DIGEST_PREAMBLE_KEY: Final[str] = "report_sha256"
-"""Preamble key carrying the report's own content digest.
-
-The digest is derived from the report rather than stored on its header, so it is
-named here as the one preamble line that is not a header field.
-"""
-
-CALCULATION_REPORT_RESOLUTION_PREAMBLE_KEY: Final[str] = "credit_resolution"
-"""Preamble key stem of each applied resolution, numbered from one, after the header facts."""
-
-_SECTION_PATH_SEPARATOR: Final[str] = " / "
-_REFERENCE_SEPARATOR: Final[str] = " "
-_PROVENANCE_FIELD_SEPARATOR: Final[str] = "|"
-_PROVENANCE_ROW_SEPARATOR: Final[str] = " "
+_CSV_BLOCK_SEPARATOR: Final[bytes] = b"\n"
+"""The blank line between the CSV's blocks, in the tabular serialiser's own line ending."""
 
 _FORMAT_WIRE_NAMES: Final[Mapping[CalculationReportDocumentFormat, tuple[str, str]]] = {
     CalculationReportDocumentFormat.CSV: (CSV_MIME_TYPE, "csv"),
@@ -204,94 +176,105 @@ class CalculationReportDocument(BaseModel):
         return self
 
 
-def calculation_report_csv_row(row: ModeloCalculationReportRow) -> dict[str, str]:
-    """Render one report row as the fixed CSV columns.
+def _csv_block(fieldnames: tuple[str, ...], rows: list[dict[str, str]]) -> bytes:
+    return serialize_tabular_rows(rows, fieldnames=fieldnames, export_format=ExportSerializationFormat.CSV).payload
 
-    An absent or not-applicable row leaves ``value`` empty and says which state
-    it is in ``value_state``, so it stays distinguishable from the proven zero
-    that renders as ``value_state=value`` with ``value=0``.
-    """
-    return {
-        "casilla_id": row.casilla_id,
-        "casilla_number": row.number,
-        "section_path": _SECTION_PATH_SEPARATOR.join(row.section_path),
-        "label": row.label,
-        "row_role": row.row_role.value,
-        "semantic_role": row.semantic_role or "",
-        "declared_input_kind": row.declared_input_kind.value,
-        "formula_id": "" if row.formula_id is None else row.formula_id,
-        "realised_kind": row.realised_kind.value,
-        "value_state": row.value_state.value,
-        "value": "" if row.value is None else str(row.value),
-        "legal_refs": _REFERENCE_SEPARATOR.join(row.legal_refs),
-        "source_refs": _REFERENCE_SEPARATOR.join(row.source_refs),
-        "source_provenance": _PROVENANCE_ROW_SEPARATOR.join(
-            _PROVENANCE_FIELD_SEPARATOR.join(
-                (
-                    trace.resolver_id,
-                    trace.contributor_source_kind,
-                    trace.lineage_role.value,
-                    trace.source_ref_digest,
-                    trace.source_content_digest or "",
-                ),
+
+def _text(translation_key: str, language: OutputLanguage) -> str:
+    return report_catalogue_text(translation_key, language)
+
+
+def _facts_block(report: ModeloCalculationReport) -> bytes:
+    language = report.header.report_language
+    fieldnames = (_text(COLUMN_FACT_LOCALE_KEY, language), _text(COLUMN_FACT_VALUE_LOCALE_KEY, language))
+    return _csv_block(
+        fieldnames,
+        [
+            dict(zip(fieldnames, (fact.label, fact.value), strict=True))
+            for fact in calculation_summary_document_facts(report)
+        ],
+    )
+
+
+def _casillas_block(report: ModeloCalculationReport) -> bytes:
+    language = report.header.report_language
+    fieldnames = tuple(
+        _text(key, language)
+        for key in (
+            COLUMN_SECTION_LOCALE_KEY,
+            COLUMN_CASILLA_LOCALE_KEY,
+            COLUMN_CONCEPT_LOCALE_KEY,
+            COLUMN_AMOUNT_LOCALE_KEY,
+            COLUMN_ORIGIN_LOCALE_KEY,
+        )
+    )
+    return _csv_block(
+        fieldnames,
+        [
+            dict(
+                zip(
+                    fieldnames,
+                    (
+                        row.section_heading,
+                        row.number,
+                        row.label,
+                        row.value_text,
+                        calculation_summary_row_origin(row, language),
+                    ),
+                    strict=True,
+                )
             )
-            for trace in row.source_provenance
-        ),
-    }
-
-
-def calculation_report_csv_preamble_lines(report: ModeloCalculationReport) -> tuple[str, ...]:
-    """Render the report's header facts and content digest as commented lines.
-
-    Every line is one ``# key: value`` pair carrying no delimiter, which is what
-    keeps the facts above the table addressable by a reader and out of the
-    rectangle the table occupies. The content digest joins the header facts under
-    its own key so a reader can check the rows they received against it.
-    """
-    facts: dict[str, object] = dict(report.header.model_dump(mode="json"))
-    facts[CALCULATION_REPORT_DIGEST_PREAMBLE_KEY] = report.report_sha256
-    header_lines = tuple(
-        f"{CALCULATION_REPORT_CSV_PREAMBLE_PREFIX}{key}: {_preamble_value(facts[key])}" for key in sorted(facts)
-    )
-    return header_lines + tuple(
-        f"{CALCULATION_REPORT_CSV_PREAMBLE_PREFIX}{CALCULATION_REPORT_RESOLUTION_PREAMBLE_KEY}_{index}: "
-        f"{calculation_report_resolution_text(item)}"
-        for index, item in enumerate(report.credit_resolutions, start=1)
+            for row in report.rows
+        ],
     )
 
 
-def calculation_report_resolution_text(item: ModeloCalculationReportResolution) -> str:
-    """State one applied resolution on a single line: box, finding id, accepted value, sources and reason.
+def _sources_block(report: ModeloCalculationReport) -> bytes:
+    language = report.header.report_language
+    fieldnames = (_text(COLUMN_DATE_LOCALE_KEY, language), _text(COLUMN_DETAIL_LOCALE_KEY, language))
+    rows: list[dict[str, str]] = []
+    for group in calculation_summary_sources(report):
+        rows.append(dict(zip(fieldnames, ("", group.intro), strict=True)))
+        rows.extend(dict(zip(fieldnames, (item.label, item.value), strict=True)) for item in group.items)
+    return _csv_block(fieldnames, rows)
 
-    Line breaks and runs of blanks in the operator's reason are folded to single
-    spaces, so the statement stays on the one comment line it is written on.
-    """
-    sources = "; ".join(f"{source.role}={source.value}" for source in item.sources)
-    reason = " ".join(item.reason.split())
-    return f"box={item.box} finding={item.finding_id} accepted={item.accepted_role} sources={sources} reason={reason}"
 
-
-def _preamble_value(value: object) -> str:
-    """Render one header fact for a single-field preamble line."""
-    if value is None:
-        return ""
-    if is_str_keyed_dict(value):
-        return _REFERENCE_SEPARATOR.join(f"{key}={value[key]}" for key in sorted(value))
-    return str(value)
+def _resolutions_block(report: ModeloCalculationReport) -> bytes:
+    language = report.header.report_language
+    fieldnames = tuple(
+        _text(key, language)
+        for key in (
+            RESOLUTIONS_HEADING_LOCALE_KEY,
+            COLUMN_ACCEPTED_LOCALE_KEY,
+            COLUMN_SOURCES_SAID_LOCALE_KEY,
+            COLUMN_REASON_LOCALE_KEY,
+        )
+    )
+    return _csv_block(
+        fieldnames,
+        [
+            dict(
+                zip(
+                    fieldnames,
+                    (item.subject, item.accepted_text, item.sources_text, " ".join(item.reason.split())),
+                    strict=True,
+                )
+            )
+            for item in report.credit_resolutions
+        ],
+    )
 
 
 def _serialize_csv(report: ModeloCalculationReport) -> bytes:
-    preamble = "".join(f"{line}\n" for line in calculation_report_csv_preamble_lines(report))
-    table = serialize_tabular_rows(
-        [calculation_report_csv_row(row) for row in report.rows],
-        fieldnames=CALCULATION_REPORT_CSV_FIELDNAMES,
-        export_format=ExportSerializationFormat.CSV,
-    )
-    return preamble.encode(UTF_8_ENCODING) + table.payload
+    """Lay the report out as readable blocks: its facts, its casillas, its sources and any acceptances."""
+    blocks = [_facts_block(report), _casillas_block(report), _sources_block(report)]
+    if report.credit_resolutions:
+        blocks.append(_resolutions_block(report))
+    return _CSV_BLOCK_SEPARATOR.join(blocks)
 
 
 def serialize_calculation_report_csv(report: ModeloCalculationReport) -> bytes:
-    """Return the CSV document's bytes: the preamble, then the fixed-column table.
+    """Return the CSV document's bytes: its facts, casillas, sources and acceptances as readable blocks.
 
     Public because the summary PDF embeds exactly these bytes, and a verifier
     proves an embedded CSV was derived from the embedded report by re-running it.
@@ -314,12 +297,7 @@ def _serialize_pdf(report: ModeloCalculationReport, rendering: CalculationSummar
         )
 
     request = CalculationSummaryPdfRequest(
-        presentation=build_calculation_summary_presentation(
-            report,
-            csv_sha256=csv_sha256,
-            signing_key_fingerprint=signing_key_fingerprint(keypair.public_key_hex),
-            brand=PRODUCT_IDENTITY.display_name,
-        ),
+        presentation=build_calculation_summary_presentation(report, brand=PRODUCT_IDENTITY.display_name),
         report_bytes=report.canonical_bytes(),
         report_sha256=report.report_sha256,
         csv_bytes=csv_bytes,
@@ -411,17 +389,10 @@ def serialize_calculation_report(
 
 
 __all__ = [
-    "CALCULATION_REPORT_CSV_FIELDNAMES",
-    "CALCULATION_REPORT_CSV_PREAMBLE_PREFIX",
-    "CALCULATION_REPORT_DIGEST_PREAMBLE_KEY",
-    "CALCULATION_REPORT_RESOLUTION_PREAMBLE_KEY",
     "DOCUMENT_SERIALIZERS",
     "CalculationReportDocument",
     "CalculationSummaryPdfRendering",
     "CalculationSummaryPdfUnavailableError",
-    "calculation_report_csv_preamble_lines",
-    "calculation_report_csv_row",
-    "calculation_report_resolution_text",
     "require_calculation_summary_pdf_available",
     "serialize_calculation_report",
     "serialize_calculation_report_csv",

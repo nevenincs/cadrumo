@@ -29,9 +29,11 @@ from .....core.external_constants import OutputLanguage
 from .....tests.audited_process import run_audited_process
 from ..summary_layout import INK, MUTED_INK, PANEL, RUST_INK, SUCCESS_INK, SUCCESS_WASH, WARNING_INK
 from .summary_report_support import (
+    SYNTHETIC_SOURCES,
     TAXPAYER_NAME,
     TAXPAYER_TAX_ID,
     render_summary,
+    synthetic_keypair,
     synthetic_report,
 )
 
@@ -40,10 +42,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 #: What each language must show for the measured figure, the result, the proven
 #: zero and the two value states that are not figures.
 _EXPECTED_PAGE_TEXT: Final[dict[OutputLanguage, tuple[str, ...]]] = {
-    OutputLanguage.ES: ("1.234.567,89", "-2.750,40", "0,00", "sin dato", "n/a · no aplicable", "Sí"),
-    OutputLanguage.EN: ("1,234,567.89", "-2,750.40", "0.00", "no data", "n/a · not applicable", "Yes"),
-    OutputLanguage.CA: ("1.234.567,89", "-2.750,40", "0,00", "sense dada", "n/a · no aplicable", "Sí"),
-    OutputLanguage.HU: ("1 234 567,89", "-2 750,40", "0,00", "nincs adat", "n/a · nem alkalmazandó", "Igen"),
+    OutputLanguage.ES: ("1.234.567,89 €", "\u22122.750,40 €", "0,00 €", "sin dato", "n/a · no aplicable", "Sí"),
+    OutputLanguage.EN: ("1,234,567.89 €", "\u22122,750.40 €", "0.00 €", "no data", "n/a · not applicable", "Yes"),
+    OutputLanguage.CA: ("1.234.567,89 €", "\u22122.750,40 €", "0,00 €", "sense dada", "n/a · no aplicable", "Sí"),
+    OutputLanguage.HU: ("1 234 567,89 €", "\u22122 750,40 €", "0,00 €", "nincs adat", "n/a · nem alkalmazandó", "Igen"),
 }
 _WCAG_AA_TEXT: Final[float] = 4.5
 _WHITE: Final[tuple[float, float, float]] = (1.0, 1.0, 1.0)
@@ -71,6 +73,34 @@ def test_every_value_and_state_reads_off_the_page_in_the_report_language(languag
         assert expected in text, f"{expected!r} is not on the {language.value} page"
     assert TAXPAYER_TAX_ID in text
     assert TAXPAYER_NAME in text
+
+
+@pytest.mark.parametrize("language", tuple(OutputLanguage))
+def test_the_page_names_what_the_calculation_rests_on_and_no_identifier(language: OutputLanguage) -> None:
+    """Movements and invoices read off the page; identifiers and digests stay inside the file."""
+    report = synthetic_report(language)
+    payload = render_summary(report).payload
+    text = _page_text(payload)
+    compact = "".join(text.split())
+
+    for line in (*SYNTHETIC_SOURCES.movements, *SYNTHETIC_SOURCES.invoices):
+        assert "".join(line.text.replace("\u00a0", " ").split()) in compact
+        assert line.date_text in text
+    header = report.header
+    for token in (
+        report.report_sha256,
+        header.calculation_revision_id,
+        header.work_unit_id,
+        header.authority_logical_generation,
+        str(header.verification_report_id),
+        header.registry_snapshot_ref.revision_id,
+        hashlib.sha256(bytes.fromhex(synthetic_keypair().public_key_hex)).hexdigest(),
+        hashlib.sha256(_attachment(payload, CSV_ATTACHMENT_NAME)).hexdigest(),
+        "SHA-256",
+    ):
+        assert token not in compact, token
+    for row in report.rows:
+        assert not any(token in compact for token in row.section_path if "_" in token)
 
 
 def test_the_embedded_report_and_csv_are_the_builder_bytes() -> None:

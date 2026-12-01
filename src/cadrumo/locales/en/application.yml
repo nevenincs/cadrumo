@@ -2532,21 +2532,39 @@ application:
       local_calculation_notice: 'Cadrumo local calculation report. Not official AEAT
         filing evidence. Official evidence comes from AEAT after filing: justificante;
         consulta de declaraciones presentadas; or CSV cotejo.'
+    calculation_sources:
+      direction_incoming: Received
+      direction_internal_transfer: Transfer between your accounts
+      direction_outgoing: Paid
+      invoice: Invoice {number}
+      invoice_missing: invoice no longer in your catalogue
     calculation_summary:
+      column_accepted: Accepted value
       column_amount: Amount
       column_casilla: Box
       column_concept: Concept
+      column_date: Date
+      column_detail: Detail
+      column_fact: Fact
+      column_fact_value: Value
+      column_origin: How it was obtained
+      column_reason: Reason
+      column_section: Part
+      column_sources_said: What the sources state
+      exported_at_value: '{date}, {time} (mainland Spain time)'
       fact_exported_at: Exported
       fact_filing: Filing
+      fact_modelo: Modelo
+      fact_notice: Notice
+      fact_period: Period
       fact_revision_state: Revision state
+      fact_software_identity: Software identity
       fact_taxpayer: Taxpayer
       fact_verification: Check
       filing_none: Not recorded as filed
       filing_recorded: Filing recorded in Cadrumo; the official proof is the AEAT
         receipt
       footer_notice: 'Cadrumo local calculation: not official AEAT evidence'
-      grade_development_mock: development (not presentable)
-      grade_reviewed: reviewed
       identity_development_mock: 'Development software identity: the filing file for
         this modelo cannot be presented at AEAT.'
       identity_none: This modelo's record design reserves no software identity.
@@ -2556,41 +2574,44 @@ application:
         this calculation recorded no value for the box; “n/a · not applicable” means
         the official rules show the box does not apply to this period.'
       notice_title: 'Local calculation: not an AEAT receipt'
+      origin_computed: Calculated
+      origin_fixed_by_design: Fixed by the official form
+      origin_informational: For information
+      origin_input: Input
+      origin_projection_only: Shown on the form only
+      origin_result: Result of the return
+      origin_subtotal: Settlement subtotal
       page_counter: Page {page} of {pages}
-      resolution_label: Box {box} · finding {finding}
+      resolution_label: Box {number} · {label}
+      resolution_other: Another figure of the calculation
       resolution_value: 'Accepted {accepted}. The sources state: {sources}. Reason:
         {reason}'
       resolutions_heading: Accepted source disagreements
+      section_off_form: Other figures of the calculation
       section_unnamed: Boxes
       signature_meaning: The Cadrumo integrity signature embedded in this PDF attests
         that this profile's key declared that, at the export instant by this installation's
-        clock, the named saved calculation, check report, modelo definitions and rule-set
+        clock, the saved calculation, check report, modelo definitions and rule-set
         version produced exactly this report, this CSV and these pages. It does not
         attest AEAT acceptance or filing, legal correctness, the truth of the inputs,
         the taxpayer's identity or consent, a trusted time, or that the key belongs
-        to a named person. Compare the key fingerprint with one received through another
-        channel before trusting it.
+        to a named person. Cadrumo's report check verifies this file; whoever receives
+        it can ask you for your public key through another channel to confirm the
+        signature is yours.
+      sources_heading: What the calculation rests on
+      sources_invoices: 'Invoices it rests on:'
+      sources_invoices_missing: 'Invoices the calculation read that are no longer
+        in your catalogue: {count}.'
+      sources_movements: 'Movements from your records it rests on:'
+      sources_no_ledger: 'This calculation does not rest on movements from your records:
+        it was calculated from these invoices.'
+      sources_none: This calculation rests on no movements or invoices from your records.
       state_borrador: Draft
       state_descartado: Discarded
       state_presentado: Recorded as filed
       state_presentado_supersedido: Recorded as filed, then replaced
       state_verificado_completo: Check complete
-      subtitle: Filing year {year} · Period {period} · Modelo definitions version
-        {registry_revision}
-      title: Calculation summary · Modelo {modelo}
-      trace_authority_generation: Rule set generation
-      trace_calculation_revision: Calculation revision
-      trace_csv_sha256: Embedded CSV SHA-256
-      trace_filing_record: Filing record
-      trace_heading: Technical details
-      trace_ledger_snapshot: Records snapshot fingerprint
-      trace_none: none
-      trace_registry_snapshot: Modelo definitions (modelo · version · year · period)
-      trace_report_sha256: Report SHA-256 (embedded JSON)
-      trace_signing_key: Signing key fingerprint (SHA-256)
-      trace_software_identity: Software identity grade
-      trace_verification_report: Check report
-      trace_work_unit: Declaration
+      title: Calculation summary · {modelo}
       value_absent: no data
       value_false: 'No'
       value_not_applicable: n/a · not applicable

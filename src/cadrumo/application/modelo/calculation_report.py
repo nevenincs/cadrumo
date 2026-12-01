@@ -2,9 +2,17 @@
 
 A calculation report is the local, human- and machine-readable record of what a
 verified or filed calculation revision holds: header facts that identify the
-revision, the taxpayer and the authority it was calculated against, then one row
-per casilla the revision carries, in the registry's section order and casilla
-numbering.
+revision, the taxpayer and the authority it was calculated against, what the
+calculation rests on, then one row per casilla the revision carries, in the
+order the official form prints them.
+
+The report carries two readings of each fact. The machine reading -- ids,
+digests, registry tokens -- lives in the canonical JSON the summary PDF embeds,
+where only software reads it. The person's reading -- the served label, the
+heading of the form part that shows the box, the value already worded, the
+sources by date and invoice number -- is decided here too, once, so the CSV and
+the PDF page only lay those words out and a verifier holding nothing but the
+file can re-derive them.
 
 This module is the single place that decides what a report contains. A
 serialiser renders the report and adds nothing of its own, so two formats of the
@@ -29,9 +37,10 @@ whose return they are reading. A THIRD PARTY's identity is never shown: a source
 reference can name a perceptor, so every reference is carried as a keyed digest
 (:mod:`cadrumo.application.modelo.calculation_report_provenance_key`).
 
-Casilla labels are the registry's own official wording and are not translated.
-The label is the legal name of the box on AEAT's form; the report's language
-selects its chrome, not the vocabulary of the declaration.
+Casilla labels are the labels the workbench serves in the report's language,
+falling back to the registry's official wording where no translation exists. A
+box whose value the official design fixes, such as a printed tipo, shows the
+design's figure, as the workbench does.
 
 See Also:
     :func:`~cadrumo.application.modelo.work_review.build_modelo_work_review_casillas`:
@@ -80,12 +89,15 @@ from ...domain.modelos.credit_resolution import CreditResolutionRecord
 from ...domain.modelos.verification_report import VerificationCompletenessStatus
 from ...domain.modelos.work_unit import WorkUnit
 from .calculation_note_gate import SOURCE_DISAGREEMENT_FINDING_ID_LENGTH
-from .disagreement_words import disagreement_value_text
+from .disagreement_words import disagreement_value_text, sources_words, value_words
+from .edit_value_grammar import ratio_unit
 from .refusal_door_verdicts import registry_defect_verdict
 from .settlement_casilla import DECLARATION_RESULT_SEMANTIC_ROLES, SETTLEMENT_SEMANTIC_ROLES
+from .value_presentation import VALUE_ABSENT_LOCALE_KEY, format_casilla_value
 from .work_review import ModeloWorkReviewCasilla
 
 if TYPE_CHECKING:
+    from .calculation_report_form import ReportFormReading
     from .calculation_report_provenance_key import CalculationReportProvenanceKey
 
 CALCULATION_REPORT_NOTICE_LOCALE_KEY: Final[str] = "application.modelo.calculation_report.local_calculation_notice"
@@ -96,11 +108,18 @@ read from the catalogue rather than hard-coded so the statement is in the
 report's own language.
 """
 
-CALCULATION_REPORT_CONTENT_VERSION: Final[int] = 1
+VALUE_NOT_APPLICABLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.value_not_applicable"
+SECTION_UNNAMED_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.section_unnamed"
+SECTION_OFF_FORM_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.section_off_form"
+RESOLUTION_LABEL_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.resolution_label"
+RESOLUTION_OTHER_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.resolution_other"
+
+CALCULATION_REPORT_CONTENT_VERSION: Final[int] = 2
 """Version of the canonical payload shape.
 
 Part of the digest input, so a later change to which facts the canonical form
-covers cannot silently produce the same digest for a different report.
+covers cannot silently produce the same digest for a different report. Only the
+current version is produced or verified.
 """
 
 
@@ -110,6 +129,14 @@ class CalculationReportNoticeUnavailableError(TerminalPreconditionErrorMixin[obj
     A refusal rather than a blank or a humanised key: the statement is what tells
     a reader the artefact is not AEAT evidence, and a report that cannot make it
     must not be produced.
+    """
+
+
+class CalculationSummaryChromeUnavailableError(TerminalPreconditionErrorMixin[object], CadrumoError):
+    """The catalogue carries no text for a string the report must state.
+
+    Refused rather than rendered with a humanised key: a report whose headings,
+    value words or state labels are missing would misstate what it is.
     """
 
 
@@ -251,8 +278,17 @@ class ModeloCalculationReportRow(BaseModel):
     casilla_id: CasillaId
     number: str = Field(min_length=1)
     section_path: tuple[str, ...]
-    #: The registry's official wording for the casilla, untranslated.
+    #: The heading of the official form part that prints the box, in the
+    #: report's language; the rows a form does not place share one heading.
+    section_heading: str = Field(min_length=1)
+    #: The label the workbench serves for the box, in the report's language.
     label: str
+    #: The row's value as a person reads it: a figure with the language's marks
+    #: and unit, or the words for an absent or not-applicable value.
+    value_text: str = Field(min_length=1)
+    #: The official design fixes this box's value, as a printed tipo; ``value``
+    #: is then the design's figure, not the engine's.
+    fixed_by_design: bool = False
     #: The registry's declared role for the casilla, when it declares one. It is
     #: the evidence behind ``row_role`` and is carried so a reader can see what
     #: the classification rests on.
@@ -281,6 +317,32 @@ class ModeloCalculationReportRow(BaseModel):
                 f"a calculation report row in state {self.value_state.value!r} cannot carry a value",
             )
         return self
+
+
+class ModeloCalculationReportSourceLine(BaseModel):
+    """One movement or invoice the calculation rests on, as a person reads it."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    date_text: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+
+
+class ModeloCalculationReportSources(BaseModel):
+    """What the calculation rests on, by date, in the report's language.
+
+    ``movements`` are the ledger movements the revision's capture recorded;
+    ``invoices`` the invoices an invoice-sourced calculation read. A return
+    built from invoices has no movements by design, and the report says so in
+    words rather than showing an empty capture. ``invoices_missing`` counts
+    invoices the revision read that the catalogue no longer holds.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    movements: tuple[ModeloCalculationReportSourceLine, ...] = ()
+    invoices: tuple[ModeloCalculationReportSourceLine, ...] = ()
+    invoices_missing: NonNegativeInt = 0
 
 
 class ModeloCalculationReportHeader(BaseModel):
@@ -331,6 +393,7 @@ class ModeloCalculationReportHeader(BaseModel):
     exported_at: UtcInstant
     row_count: NonNegativeInt
     local_calculation_notice: str = Field(min_length=1)
+    sources: ModeloCalculationReportSources = ModeloCalculationReportSources()
 
 
 class ModeloCalculationReportResolutionSource(BaseModel):
@@ -355,13 +418,19 @@ class ModeloCalculationReportResolution(BaseModel):
     accepted_role: str = Field(min_length=1)
     reason: str = Field(min_length=1)
     resolved_at: UtcInstant
+    #: The figure in words: its casilla number and label, or a general name.
+    subject: str = Field(min_length=1)
+    #: The accepted value as the report's language writes it.
+    accepted_text: str = Field(min_length=1)
+    #: What each source stated, in words.
+    sources_text: str = Field(min_length=1)
 
 
 class ModeloCalculationReport(BaseModel):
     """One sealed revision's header facts, its casilla rows and the resolutions applied to it.
 
-    Rows are in the registry's own casilla order, which is its section order and
-    casilla numbering.
+    Rows are in the order the official form prints them; boxes the form does not
+    print follow in the registry's order.
 
     ``credit_resolutions`` lists each acceptance of a source disagreement that
     covered a finding of the revision when the report was produced. The report
@@ -487,6 +556,22 @@ def _row_value_state(row: ModeloWorkReviewCasilla) -> CalculationReportValueStat
     return CalculationReportValueState.VALUE
 
 
+def report_catalogue_text(translation_key: str, language: OutputLanguage) -> str:
+    """Return one catalogue string the report states, in ``language``; refuse a gap.
+
+    Raises:
+        CalculationSummaryChromeUnavailableError: The catalogue lacks the string.
+    """
+    value = lookup_translation(translation_key, locale=language.value)
+    if value is None:
+        raise CalculationSummaryChromeUnavailableError(
+            translated_message="application.modelo.errors.calculation_summary_chrome_unavailable",
+            context={"report_language": language.value, "translation_key": translation_key},
+            precondition_verdict=registry_defect_verdict("calculation_summary_chrome_text"),
+        )
+    return value
+
+
 def _source_provenance_by_casilla(
     revision: CalculationRevision,
     *,
@@ -509,10 +594,79 @@ def _source_provenance_by_casilla(
     return {casilla_id: tuple(refs) for casilla_id, refs in grouped.items()}
 
 
+def _value_text(
+    row: ModeloWorkReviewCasilla,
+    *,
+    state: CalculationReportValueState,
+    value: ModeloScalar,
+    language: OutputLanguage,
+) -> str:
+    """The row's value as a person reads it, through the shared value presentation."""
+    if state is CalculationReportValueState.NOT_APPLICABLE:
+        return report_catalogue_text(VALUE_NOT_APPLICABLE_LOCALE_KEY, language)
+    if state is CalculationReportValueState.ABSENT or value is None:
+        return report_catalogue_text(VALUE_ABSENT_LOCALE_KEY, language)
+    maximum = None if row.constraints is None else row.constraints.max_value
+    return format_casilla_value(
+        value,
+        data_type=row.data_type,
+        language=language,
+        ratio_unit=ratio_unit(row.data_type, maximum),
+    )
+
+
+def _report_rows(
+    review_casillas: tuple[ModeloWorkReviewCasilla, ...],
+    *,
+    form: ReportFormReading,
+    provenance: Mapping[CasillaId, tuple[ModeloCalculationReportSourceProvenance, ...]],
+    language: OutputLanguage,
+) -> tuple[ModeloCalculationReportRow, ...]:
+    """Project the review rows in the printed form's sequence, each worded for a person."""
+    projected: list[tuple[tuple[int, int], ModeloCalculationReportRow]] = []
+    for index, row in enumerate(review_casillas):
+        fixed = form.design_values.get(row.casilla_id)
+        state = CalculationReportValueState.VALUE if fixed is not None else _row_value_state(row)
+        value: ModeloScalar = (
+            fixed if fixed is not None else (row.value if state is CalculationReportValueState.VALUE else None)
+        )
+        placement = form.placements.get(row.casilla_id)
+        order = (0, placement.position) if placement is not None else (1, index)
+        projected.append(
+            (
+                order,
+                ModeloCalculationReportRow(
+                    casilla_id=row.casilla_id,
+                    number=row.number,
+                    section_path=row.section_path,
+                    section_heading=form.off_form_heading if placement is None else placement.section_heading,
+                    label=form.labels.get(row.casilla_id, row.label),
+                    value_text=_value_text(row, state=state, value=value, language=language),
+                    fixed_by_design=fixed is not None,
+                    semantic_role=row.semantic_role,
+                    declared_input_kind=row.declared_input_kind,
+                    row_role=calculation_report_row_role(
+                        declared_input_kind=row.declared_input_kind,
+                        semantic_role=row.semantic_role,
+                    ),
+                    formula_id=row.formula_id,
+                    realised_kind=row.realised_kind,
+                    value_state=state,
+                    value=value,
+                    legal_refs=row.legal_refs,
+                    source_refs=row.source_refs,
+                    source_provenance=provenance.get(row.casilla_id, ()),
+                ),
+            )
+        )
+    return tuple(row for _order, row in sorted(projected, key=lambda item: item[0]))
+
+
 def build_modelo_calculation_report(
     *,
     revision: CalculationRevision,
     work_unit: WorkUnit,
+    form: ReportFormReading,
     review_casillas: tuple[ModeloWorkReviewCasilla, ...],
     taxpayer_tax_id: str,
     taxpayer_name: str,
@@ -524,6 +678,7 @@ def build_modelo_calculation_report(
     provenance_key: CalculationReportProvenanceKey,
     report_language: OutputLanguage,
     exported_at: datetime,
+    sources: ModeloCalculationReportSources,
     credit_resolutions: tuple[CreditResolutionRecord, ...] = (),
 ) -> ModeloCalculationReport:
     """Assemble the calculation report for one sealed revision.
@@ -533,6 +688,9 @@ def build_modelo_calculation_report(
             traces ground each row.
         work_unit: The revision's parent work unit, which owns the filing
             coordinates the operator addressed.
+        form: The revision's form as :func:`~.calculation_report_form.report_form_reading`
+            reads it: the printed order, the part headings, the served labels and
+            the figures the design fixes.
         review_casillas: The canonical review rows for the revision, already in
             registry order.
         taxpayer_tax_id: The filer's own tax identifier, shown in full.
@@ -548,39 +706,23 @@ def build_modelo_calculation_report(
             modelo would stamp, or ``None`` when its layout stamps none.
         provenance_key: The profile's derived key every source reference is
             digested with.
-        report_language: Language the report's chrome is rendered in, and a fact
-            the digest covers.
+        report_language: Language every worded fact of the report is written in,
+            and a fact the digest covers.
         exported_at: UTC instant the report was produced.
+        sources: The movements and invoices the revision rests on, worded.
         credit_resolutions: The active acceptances that cover a disagreement the
             revision persisted; the report lists them as of its production.
 
     Returns:
         :class:`ModeloCalculationReport`: The header facts and the casilla rows.
     """
-    provenance = _source_provenance_by_casilla(revision, provenance_key=provenance_key)
-    rows = tuple(
-        ModeloCalculationReportRow(
-            casilla_id=row.casilla_id,
-            number=row.number,
-            section_path=row.section_path,
-            label=row.label,
-            semantic_role=row.semantic_role,
-            declared_input_kind=row.declared_input_kind,
-            row_role=calculation_report_row_role(
-                declared_input_kind=row.declared_input_kind,
-                semantic_role=row.semantic_role,
-            ),
-            formula_id=row.formula_id,
-            realised_kind=row.realised_kind,
-            value_state=state,
-            value=row.value if state is CalculationReportValueState.VALUE else None,
-            legal_refs=row.legal_refs,
-            source_refs=row.source_refs,
-            source_provenance=provenance.get(row.casilla_id, ()),
-        )
-        for row, state in ((row, _row_value_state(row)) for row in review_casillas)
+    rows = _report_rows(
+        review_casillas,
+        form=form,
+        provenance=_source_provenance_by_casilla(revision, provenance_key=provenance_key),
+        language=report_language,
     )
-    snapshot = revision.ledger_filing_snapshot
+    ledger_snapshot = revision.ledger_filing_snapshot
     return ModeloCalculationReport(
         header=ModeloCalculationReportHeader(
             modelo=work_unit.modelo,
@@ -596,20 +738,32 @@ def build_modelo_calculation_report(
             filing_record_id=filing_record_id,
             registry_snapshot_ref=revision.registry_snapshot_ref,
             authority_logical_generation=authority_logical_generation,
-            ledger_filing_snapshot_fingerprint=None if snapshot is None else snapshot.snapshot_fingerprint,
+            ledger_filing_snapshot_fingerprint=(
+                None if ledger_snapshot is None else ledger_snapshot.snapshot_fingerprint
+            ),
             software_identity_grade=software_identity_grade,
             report_language=report_language,
             exported_at=exported_at,
             row_count=len(rows),
             local_calculation_notice=local_calculation_report_notice(report_language),
+            sources=sources,
         ),
         rows=rows,
-        credit_resolutions=tuple(_report_resolution(record) for record in credit_resolutions),
+        credit_resolutions=tuple(
+            _report_resolution(record, rows, language=report_language) for record in credit_resolutions
+        ),
     )
 
 
-def _report_resolution(record: CreditResolutionRecord) -> ModeloCalculationReportResolution:
+def _report_resolution(
+    record: CreditResolutionRecord,
+    rows: tuple[ModeloCalculationReportRow, ...],
+    *,
+    language: OutputLanguage,
+) -> ModeloCalculationReportResolution:
     fact = record.disagreement
+    row = next((row for row in rows if fact.key in (row.casilla_id, row.number)), None)
+    accepted = next(source for source in fact.sources if source.role is record.accepted_role)
     return ModeloCalculationReportResolution(
         finding_id=record.finding_key[:SOURCE_DISAGREEMENT_FINDING_ID_LENGTH],
         box=fact.key,
@@ -624,22 +778,38 @@ def _report_resolution(record: CreditResolutionRecord) -> ModeloCalculationRepor
         accepted_role=record.accepted_role.value,
         reason=record.reason,
         resolved_at=record.resolved_at,
+        subject=(
+            report_catalogue_text(RESOLUTION_OTHER_LOCALE_KEY, language)
+            if row is None
+            else report_catalogue_text(RESOLUTION_LABEL_LOCALE_KEY, language).format(number=row.number, label=row.label)
+        ),
+        accepted_text=value_words(accepted.value, language),
+        sources_text=sources_words(fact.sources, language),
     )
 
 
 __all__ = [
     "CALCULATION_REPORT_CONTENT_VERSION",
     "CALCULATION_REPORT_NOTICE_LOCALE_KEY",
+    "RESOLUTION_LABEL_LOCALE_KEY",
+    "RESOLUTION_OTHER_LOCALE_KEY",
+    "SECTION_OFF_FORM_LOCALE_KEY",
+    "SECTION_UNNAMED_LOCALE_KEY",
+    "VALUE_NOT_APPLICABLE_LOCALE_KEY",
     "CalculationReportNoticeUnavailableError",
     "CalculationReportRowRole",
     "CalculationReportValueState",
+    "CalculationSummaryChromeUnavailableError",
     "ModeloCalculationReport",
     "ModeloCalculationReportHeader",
     "ModeloCalculationReportResolution",
     "ModeloCalculationReportResolutionSource",
     "ModeloCalculationReportRow",
+    "ModeloCalculationReportSourceLine",
     "ModeloCalculationReportSourceProvenance",
+    "ModeloCalculationReportSources",
     "build_modelo_calculation_report",
     "calculation_report_row_role",
     "local_calculation_report_notice",
+    "report_catalogue_text",
 ]

@@ -5,7 +5,9 @@ calculation, because the subject here is the PDF: every row shape a summary must
 lay out is present on purpose -- a figure, a proven zero, an absent value and a
 not-applicable one; an input, a computed figure, a subtotal and a result; a
 semantic casilla number wider than its column; a label long enough to wrap; and
-text that needs Hungarian and Catalan letters. Every identity is synthetic.
+text that needs Hungarian and Catalan letters. Values are worded through the
+product's own value presentation, and the sources name a movement and an
+invoice. Every identity is synthetic.
 
 The key is derived from a fixed seed so two processes produce the same summary
 bytes. It is test material, never a real profile key.
@@ -21,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 
 from .....application.modelo.calculation_report import (
+    VALUE_NOT_APPLICABLE_LOCALE_KEY,
     CalculationReportRowRole,
     CalculationReportValueState,
     ModeloCalculationReport,
@@ -28,7 +31,10 @@ from .....application.modelo.calculation_report import (
     ModeloCalculationReportResolution,
     ModeloCalculationReportResolutionSource,
     ModeloCalculationReportRow,
+    ModeloCalculationReportSourceLine,
+    ModeloCalculationReportSources,
     local_calculation_report_notice,
+    report_catalogue_text,
 )
 from .....application.modelo.calculation_report_document import (
     CalculationReportDocument,
@@ -36,6 +42,7 @@ from .....application.modelo.calculation_report_document import (
     serialize_calculation_report,
 )
 from .....application.modelo.review_package_signing import ReviewPackageSigningKeypair
+from .....application.modelo.value_presentation import VALUE_ABSENT_LOCALE_KEY, format_casilla_value
 from .....core.calculation_report_format import CalculationReportDocumentFormat
 from .....core.external_constants import OutputLanguage
 from .....core.period import Period
@@ -63,6 +70,22 @@ GENERATION = "4" * 64
 LONG_CASILLA_NUMBER = "saldo-negativo-fin-periodo"
 MEASURED_VALUE = Decimal("1234567.89")
 RESULT_VALUE = Decimal("-2750.40")
+_SECTION_HEADINGS = {
+    "iva_devengado": "IVA devengado · Régimen general",
+    "resultado": "Resultado de la liquidación",
+    "computed_carry_forward": "Otras cifras del cálculo",
+}
+SYNTHETIC_SOURCES = ModeloCalculationReportSources(
+    movements=(
+        ModeloCalculationReportSourceLine(
+            date_text="14/05", text="Cobro · Factura A-17 · Szőlőskert Kft. · 1.452,00 €"
+        ),
+    ),
+    invoices=(
+        ModeloCalculationReportSourceLine(date_text="02/05", text="Factura A-17 · Szőlőskert Kft. · 1.452,00 €"),
+    ),
+)
+"""One movement and one invoice the synthetic calculation rests on, with Hungarian letters to set."""
 
 
 def synthetic_keypair(seed: str = "calculation-summary-profile") -> ReviewPackageSigningKeypair:
@@ -85,12 +108,22 @@ def _row(
     state: CalculationReportValueState,
     value: Decimal | int | bool | None,
     number: str | None = None,
+    language: OutputLanguage,
 ) -> ModeloCalculationReportRow:
+    if state is CalculationReportValueState.NOT_APPLICABLE:
+        value_text = report_catalogue_text(VALUE_NOT_APPLICABLE_LOCALE_KEY, language)
+    elif value is None:
+        value_text = report_catalogue_text(VALUE_ABSENT_LOCALE_KEY, language)
+    else:
+        data_type = "boolean" if isinstance(value, bool) else "integer" if isinstance(value, int) else "money"
+        value_text = format_casilla_value(value, data_type=data_type, language=language)
     return ModeloCalculationReportRow(
         casilla_id=casilla_id,
         number=number or casilla_id,
         section_path=(section,),
+        section_heading=_SECTION_HEADINGS[section],
         label=label,
+        value_text=value_text,
         semantic_role=None,
         declared_input_kind=InputKind.COMPUTED if role is not CalculationReportRowRole.INPUT else InputKind.MANUAL,
         row_role=role,
@@ -103,8 +136,8 @@ def _row(
     )
 
 
-def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
-    """Return one row of every shape a summary lays out, across three sections."""
+def synthetic_report_rows(language: OutputLanguage = OutputLanguage.ES) -> tuple[ModeloCalculationReportRow, ...]:
+    """Return one row of every shape a summary lays out, across three sections, worded in ``language``."""
     value = CalculationReportValueState.VALUE
     return (
         _row(
@@ -114,8 +147,17 @@ def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
             role=CalculationReportRowRole.INPUT,
             state=value,
             value=MEASURED_VALUE,
+            language=language,
         ),
-        _row("02", label="Tipo", section="iva_devengado", role=CalculationReportRowRole.INPUT, state=value, value=21),
+        _row(
+            "02",
+            label="Tipo",
+            section="iva_devengado",
+            role=CalculationReportRowRole.INPUT,
+            state=value,
+            value=21,
+            language=language,
+        ),
         _row(
             "03",
             label="Cuota",
@@ -123,6 +165,7 @@ def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
             role=CalculationReportRowRole.COMPUTED,
             state=value,
             value=Decimal("0.00"),
+            language=language,
         ),
         _row(
             "04",
@@ -131,6 +174,7 @@ def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
             role=CalculationReportRowRole.INPUT,
             state=CalculationReportValueState.ABSENT,
             value=None,
+            language=language,
         ),
         _row(
             "05",
@@ -139,6 +183,7 @@ def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
             role=CalculationReportRowRole.INPUT,
             state=CalculationReportValueState.NOT_APPLICABLE,
             value=None,
+            language=language,
         ),
         _row(
             "27",
@@ -147,6 +192,7 @@ def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
             role=CalculationReportRowRole.SUBTOTAL,
             state=value,
             value=Decimal("259259.26"),
+            language=language,
         ),
         _row(
             "71",
@@ -155,6 +201,7 @@ def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
             role=CalculationReportRowRole.RESULT,
             state=value,
             value=RESULT_VALUE,
+            language=language,
         ),
         _row(
             "carry",
@@ -164,6 +211,7 @@ def synthetic_report_rows() -> tuple[ModeloCalculationReportRow, ...]:
             state=value,
             value=True,
             number=LONG_CASILLA_NUMBER,
+            language=language,
         ),
     )
 
@@ -176,7 +224,7 @@ def synthetic_report(
     credit_resolutions: tuple[ModeloCalculationReportResolution, ...] = (),
 ) -> ModeloCalculationReport:
     """Return the synthetic Modelo 303 report in ``language``."""
-    report_rows = synthetic_report_rows() if rows is None else rows
+    report_rows = synthetic_report_rows(language) if rows is None else rows
     return ModeloCalculationReport(
         header=ModeloCalculationReportHeader(
             modelo=ModeloCode("303"),
@@ -202,6 +250,7 @@ def synthetic_report(
             exported_at=EXPORTED_AT,
             row_count=len(report_rows),
             local_calculation_notice=local_calculation_report_notice(language),
+            sources=SYNTHETIC_SOURCES,
         ),
         rows=report_rows,
         credit_resolutions=credit_resolutions,
@@ -226,7 +275,11 @@ def render_summary(
 
 
 def synthetic_resolution() -> ModeloCalculationReportResolution:
-    """Return one accepted disagreement on casilla 27, whose reason needs Hungarian letters and wraps."""
+    """Return one accepted disagreement on casilla 27, whose reason needs Hungarian letters and wraps.
+
+    Its worded fields are fixed synthetic text: the subject is a summary's
+    concern here, not how the builder words it.
+    """
     return ModeloCalculationReportResolution(
         finding_id="0123456789abcdef",
         box="27",
@@ -237,6 +290,9 @@ def synthetic_resolution() -> ModeloCalculationReportResolution:
         accepted_role="value_source",
         reason="A kifizető saját igazolása ezt az összeget tartalmazza, ezért a számítás összegét fogadtam el.",
         resolved_at=EXPORTED_AT,
+        subject="Casilla 27 · Total cuota devengada",
+        accepted_text="259.259,26 €",
+        sources_text="Cálculo: 259.259,26 €; borrador: 259.259,25 €",
     )
 
 
@@ -248,6 +304,7 @@ __all__ = [
     "LONG_CASILLA_NUMBER",
     "MEASURED_VALUE",
     "RESULT_VALUE",
+    "SYNTHETIC_SOURCES",
     "TAXPAYER_NAME",
     "TAXPAYER_TAX_ID",
     "VERIFICATION_REPORT_ID",

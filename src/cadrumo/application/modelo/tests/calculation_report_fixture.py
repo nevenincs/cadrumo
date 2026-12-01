@@ -17,8 +17,11 @@ rather than a difference in what was asked of it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
+from types import MappingProxyType
 
 from pydantic import SecretBytes
 
@@ -41,7 +44,12 @@ from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.credit_resolution import CreditResolutionRecord
 from ....domain.modelos.verification_report import VerificationCompletenessStatus
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
-from ..calculation_report import ModeloCalculationReport, build_modelo_calculation_report
+from ..calculation_report import (
+    ModeloCalculationReport,
+    ModeloCalculationReportSources,
+    build_modelo_calculation_report,
+)
+from ..calculation_report_form import report_form_reading
 from ..calculation_report_provenance_key import CalculationReportProvenanceKey
 from ..work_review import build_modelo_work_review_casillas
 
@@ -79,6 +87,10 @@ FIXTURE_PROVENANCE_KEY = CalculationReportProvenanceKey(
     bucket_id=BUCKET_ID,
     key=SecretBytes(bytes(range(32))),
 )
+
+
+NO_SOURCES = ModeloCalculationReportSources()
+"""A revision that rests on no movements and no invoices."""
 
 
 def fixture_snapshot(operation: PinnedAuthorityOperation) -> RegistrySnapshot:
@@ -207,14 +219,29 @@ def build_fixture_report(
     exported_at: datetime = EXPORTED_AT,
     provenance_key: CalculationReportProvenanceKey = FIXTURE_PROVENANCE_KEY,
     credit_resolutions: tuple[CreditResolutionRecord, ...] = (),
+    sources: ModeloCalculationReportSources = NO_SOURCES,
+    design_values: Mapping[CasillaId, Decimal] | None = None,
 ) -> tuple[ModeloCalculationReport, RegistrySnapshot]:
-    """Build the fixture revision's calculation report and return it with its snapshot."""
+    """Build the fixture revision's calculation report and return it with its snapshot.
+
+    ``design_values`` stands in for the figures a design fixes, which the
+    fixture's own modelo has none of, so the override is observable.
+    """
     snapshot = fixture_snapshot(operation)
     work_unit = fixture_work_unit(snapshot)
     revision = fixture_revision(snapshot, work_unit, source_provenance=source_provenance)
+    form = report_form_reading(
+        snapshot,
+        operation.form_layout(str(MODELO), snapshot.revision.id),
+        language=report_language,
+        ejercicio=FILING_YEAR,
+    )
+    if design_values is not None:
+        form = replace(form, design_values=MappingProxyType(dict(design_values)))
     report = build_modelo_calculation_report(
         revision=revision,
         work_unit=work_unit,
+        form=form,
         review_casillas=build_modelo_work_review_casillas(
             snapshot=snapshot,
             revision=revision,
@@ -230,6 +257,7 @@ def build_fixture_report(
         provenance_key=provenance_key,
         report_language=report_language,
         exported_at=exported_at,
+        sources=sources,
         credit_resolutions=credit_resolutions,
     )
     return report, snapshot
@@ -256,6 +284,7 @@ __all__ = [
     "MEASURED_CASILLA",
     "MODELO",
     "NOT_APPLICABLE_CASILLA",
+    "NO_SOURCES",
     "PERCEPTOR_NIF",
     "PERCEPTOR_SOURCE_REF",
     "PERIOD_CODE",

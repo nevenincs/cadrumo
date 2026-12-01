@@ -436,7 +436,7 @@ def _lay_footers(layout: _Layout, presentation: CalculationSummaryPresentation) 
             DrawText(
                 PAGE_WIDTH - _MARGIN_X,
                 _FOOTER_Y,
-                f"{presentation.page_counter(number, total)} \u00b7 {presentation.revision_prefix}",
+                presentation.page_counter(number, total),
                 SummaryFace.TEXT,
                 7.5,
                 MUTED_INK,
@@ -465,6 +465,20 @@ def lay_out_summary(presentation: CalculationSummaryPresentation) -> tuple[Summa
     layout.y -= 10
     for index, section in enumerate(presentation.sections):
         _lay_section(layout, presentation, section, index=index)
+    _lay_heading(layout, presentation.sources_heading, key="sources-heading", reserve=2 * _LINE + 8)
+    for index, group in enumerate(presentation.sources):
+        _lay_paragraph(layout, group.intro, key=f"sources-{index}-intro", size=8.5, colour=INK)
+        layout.y -= 3
+        if group.items:
+            _lay_fact_rows(
+                layout,
+                group.items,
+                table_key=f"sources-{index}",
+                value_face=SummaryFace.TEXT,
+                value_size=8.5,
+                value_below=False,
+            )
+        layout.y -= 6
     if presentation.resolutions:
         _lay_heading(layout, presentation.resolutions_heading, key="resolutions-heading", reserve=2 * _LINE + 8)
         _lay_fact_rows(
@@ -475,15 +489,6 @@ def lay_out_summary(presentation: CalculationSummaryPresentation) -> tuple[Summa
             value_size=8,
             value_below=True,
         )
-    _lay_heading(layout, presentation.trace_heading, key="trace-heading", reserve=2 * _LINE + 8)
-    _lay_fact_rows(
-        layout,
-        presentation.trace,
-        table_key="trace",
-        value_face=SummaryFace.FIGURE,
-        value_size=7.5,
-        value_below=True,
-    )
     layout.y -= 4
     _lay_paragraph(layout, presentation.signature_meaning, key="signature-meaning", size=8.5, colour=INK)
     _lay_footers(layout, presentation)

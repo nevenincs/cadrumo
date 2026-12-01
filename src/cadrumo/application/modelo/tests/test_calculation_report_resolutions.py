@@ -1,14 +1,16 @@
 """A calculation report lists the source disagreements the operator had accepted, and only then.
 
 The listing is part of the canonical payload when there is one, and absent from it
-when there is none, so a report that applies no acceptance has the bytes and the
-digest it had before the section existed. The independent oracle for those bytes
+when there is none, so a report that applies no acceptance carries no empty
+section. The CSV gains a block that says each acceptance in words. The independent oracle for those bytes
 is the legacy payload shape written out here, not the model under test.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 from datetime import UTC, datetime
 
@@ -19,7 +21,7 @@ from ....domain.modelos.calculation_revision_sources import CalculationSourceIss
 from ....domain.modelos.credit_resolution import CreditResolutionRecord
 from ....domain.modelos.tests.source_disagreement_support import sample_source_disagreement
 from ..calculation_report import CALCULATION_REPORT_CONTENT_VERSION, ModeloCalculationReport
-from ..calculation_report_document import calculation_report_csv_preamble_lines, serialize_calculation_report_csv
+from ..calculation_report_document import serialize_calculation_report_csv
 from ..credit_resolution import credit_resolution_for_finding
 from .calculation_report_fixture import build_fixture_report
 
@@ -27,6 +29,16 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _AT = datetime(1980, 4, 2, 9, 0, tzinfo=UTC)
 _REASON = "Synthetic reason, with a comma:\nthe payer's copy states\tthis amount."
+
+
+def _csv_blocks(payload: bytes) -> list[list[list[str]]]:
+    blocks: list[list[list[str]]] = [[]]
+    for cells in csv.reader(io.StringIO(payload.decode("utf-8"))):
+        if cells:
+            blocks[-1].append(cells)
+        else:
+            blocks.append([])
+    return [block for block in blocks if block]
 
 
 def _record(casilla_id: str = "0596") -> CreditResolutionRecord:
@@ -64,7 +76,7 @@ def test_a_report_that_applies_no_acceptance_keeps_the_bytes_and_digest_it_alway
     assert set(report.canonical_payload()) == {"content_version", "header", "rows"}
     assert report.canonical_bytes() == expected
     assert report.report_sha256 == hashlib.sha256(expected).hexdigest()
-    assert not [line for line in calculation_report_csv_preamble_lines(report) if "credit_resolution" in line]
+    assert len(_csv_blocks(serialize_calculation_report_csv(report))) == 3
 
 
 def test_a_report_with_an_acceptance_lists_it_in_its_payload_and_changes_its_digest(
@@ -91,25 +103,27 @@ def test_a_report_with_an_acceptance_lists_it_in_its_payload_and_changes_its_dig
     assert report.rows == without.rows
 
 
-def test_the_csv_lists_each_acceptance_on_one_comment_line_above_an_unchanged_table(
+def test_the_csv_lists_each_acceptance_in_words_below_an_unchanged_table(
     operation: PinnedAuthorityOperation,
 ) -> None:
     without, _ = build_fixture_report(operation)
     report, _ = build_fixture_report(operation, credit_resolutions=(_record("0596"), _record("0597")))
 
-    lines = [line for line in calculation_report_csv_preamble_lines(report) if "credit_resolution" in line]
-    csv = serialize_calculation_report_csv(report).decode()
+    blocks = _csv_blocks(serialize_calculation_report_csv(report))
+    plain = _csv_blocks(serialize_calculation_report_csv(without))
 
-    assert len(lines) == 2
-    assert lines[0].startswith("# credit_resolution_1: box=0596 finding=") and lines[1].startswith(
-        "# credit_resolution_2: box=0597 finding="
-    )
-    for line in lines:
-        assert "\n" not in line and "\t" not in line
-        assert "reason=Synthetic reason, with a comma: the payer's copy states this amount." in line
-        assert "sources=value_source=500.00; cross_check=499.99" in line
-
-    def table(text: str) -> str:
-        return text[text.index("casilla_id,") :]
-
-    assert table(csv) == table(serialize_calculation_report_csv(without).decode())
+    assert blocks[:3] == plain
+    acceptances = blocks[3][1:]
+    assert len(acceptances) == len(report.credit_resolutions) == 2
+    for cells, item in zip(acceptances, report.credit_resolutions, strict=True):
+        assert cells == [
+            item.subject,
+            item.accepted_text,
+            item.sources_text,
+            "Synthetic reason, with a comma: the payer's copy states this amount.",
+        ]
+        text = "".join(cells)
+        assert item.finding_id not in text
+        assert item.accepted_role not in text
+        assert "500" in item.sources_text
+        assert "499" in item.sources_text

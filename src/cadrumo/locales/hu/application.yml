@@ -2619,21 +2619,39 @@ application:
       local_calculation_notice: 'Cadrumo helyi számítási jelentés. Nem hivatalos AEAT-bizonyíték
         a benyújtásról. A hivatalos bizonyítékot az AEAT adja ki a benyújtás után:
         justificante; benyújtott bevallások lekérdezése; vagy CSV-egyeztetés.'
+    calculation_sources:
+      direction_incoming: Bevétel
+      direction_internal_transfer: Átvezetés a számláid között
+      direction_outgoing: Kifizetés
+      invoice: '{number} számla'
+      invoice_missing: a katalógusodban már nem szereplő számla
     calculation_summary:
+      column_accepted: Elfogadott érték
       column_amount: Összeg
       column_casilla: Rovat
       column_concept: Megnevezés
+      column_date: Dátum
+      column_detail: Részletek
+      column_fact: Adat
+      column_fact_value: Érték
+      column_origin: Hogyan keletkezett
+      column_reason: Indoklás
+      column_section: Rész
+      column_sources_said: Amit a források mondanak
+      exported_at_value: '{date}, {time} (spanyolországi szárazföldi idő)'
       fact_exported_at: Exportálva
       fact_filing: Benyújtás
+      fact_modelo: Nyomtatvány
+      fact_notice: Figyelmeztetés
+      fact_period: Időszak
       fact_revision_state: Számítási változat állapota
+      fact_software_identity: Szoftverazonosság
       fact_taxpayer: Adózó
       fact_verification: Ellenőrzés
       filing_none: Nincs benyújtottként rögzítve
       filing_recorded: A benyújtás rögzítve a Cadrumóban; a hivatalos bizonyíték az
         AEAT bizonylata
       footer_notice: 'Cadrumo helyi számítás: nem hivatalos AEAT-bizonyíték'
-      grade_development_mock: fejlesztői (nem benyújtható)
-      grade_reviewed: ellenőrzött
       identity_development_mock: 'Fejlesztői szoftverazonosító: e modell bevallási
         fájlja nem nyújtható be az AEAT-hoz.'
       identity_none: A nyomtatvány rekordterve nem tartalmaz helyet szoftverazonosítónak.
@@ -2644,43 +2662,45 @@ application:
         · nem alkalmazandó” azt jelenti, hogy a hivatalos szabályok szerint a rovat
         erre az időszakra nem vonatkozik.'
       notice_title: 'Helyi számítás: nem AEAT-bizonylat'
+      origin_computed: Számított
+      origin_fixed_by_design: A hivatalos nyomtatvány rögzíti
+      origin_informational: Tájékoztató
+      origin_input: Bemenő adat
+      origin_projection_only: Csak a nyomtatványon szerepel
+      origin_result: A bevallás eredménye
+      origin_subtotal: Elszámolási részösszeg
       page_counter: '{page}. oldal / {pages}'
-      resolution_label: '{box}. mező · eltérés {finding}'
+      resolution_label: '{number}. mező · {label}'
+      resolution_other: A számítás egy másik adata
       resolution_value: 'Elfogadva: {accepted}. A források szerint: {sources}. Indoklás:
         {reason}'
       resolutions_heading: Elfogadott forrás-eltérések
+      section_off_form: A számítás további adatai
       section_unnamed: Rovatok
       signature_meaning: 'A PDF-be ágyazott Cadrumo sértetlenségi aláírás azt igazolja,
         hogy ennek a profilnak a kulcsa kijelentette: az exportálás pillanatában,
-        e telepítés órája szerint, a megnevezett mentett számítás, ellenőrzési jelentés,
-        nyomtatványdefiníciók és szabályverzió pontosan ezt a jelentést, ezt a CSV-t
-        és ezeket az oldalakat eredményezte. Nem igazolja az AEAT általi elfogadást
-        vagy a benyújtást, a jogi helyességet, a bemenő adatok valódiságát, az adózó
-        személyazonosságát vagy hozzájárulását, megbízható időpontot, sem azt, hogy
-        a kulcs egy megnevezett személyé. Mielőtt megbíznál a kulcsban, vesd össze
-        az ujjlenyomatát egy más csatornán kapott ujjlenyomattal.'
+        e telepítés órája szerint, a mentett számítás, ellenőrzési jelentés, nyomtatványdefiníciók
+        és szabályverzió pontosan ezt a jelentést, ezt a CSV-t és ezeket az oldalakat
+        eredményezte. Nem igazolja az AEAT általi elfogadást vagy a benyújtást, a
+        jogi helyességet, a bemenő adatok valódiságát, az adózó személyazonosságát
+        vagy hozzájárulását, megbízható időpontot, sem azt, hogy a kulcs egy megnevezett
+        személyé. A Cadrumo jelentésellenőrzése ellenőrzi ezt a fájlt; aki megkapja,
+        más csatornán elkérheti tőled a nyilvános kulcsodat, hogy meggyőződjön róla,
+        hogy az aláírás a tiéd.'
+      sources_heading: Mire épül a számítás
+      sources_invoices: 'A számlák, amelyekre épül:'
+      sources_invoices_missing: 'A számítás által olvasott, de a katalógusodban már
+        nem szereplő számlák: {count}.'
+      sources_movements: 'A nyilvántartásaid tételei, amelyekre épül:'
+      sources_no_ledger: 'Ez a számítás nem a nyilvántartásaid tételeire épül: ezekből
+        a számlákból készült.'
+      sources_none: Ez a számítás nem épül sem a nyilvántartásaid tételeire, sem számlákra.
       state_borrador: Tervezet
       state_descartado: Elvetett
       state_presentado: Benyújtottként rögzítve
       state_presentado_supersedido: Benyújtottként rögzítve, majd felváltva
       state_verificado_completo: Teljeskörűen ellenőrzött
-      subtitle: '{year}. adóév · {period} időszak · A nyomtatványdefiníciók változata:
-        {registry_revision}'
-      title: Számítási összesítő · Modelo {modelo}
-      trace_authority_generation: A szabályrendszer generációja
-      trace_calculation_revision: Számítási változat
-      trace_csv_sha256: A beágyazott CSV SHA-256 értéke
-      trace_filing_record: Benyújtási nyilvántartás
-      trace_heading: Technikai részletek
-      trace_ledger_snapshot: A nyilvántartás pillanatképének ujjlenyomata
-      trace_none: nincs
-      trace_registry_snapshot: Nyomtatványdefiníciók (nyomtatvány · változat · év
-        · időszak)
-      trace_report_sha256: A jelentés SHA-256 értéke (beágyazott JSON)
-      trace_signing_key: Az aláírókulcs ujjlenyomata (SHA-256)
-      trace_software_identity: Szoftverazonosító besorolása
-      trace_verification_report: Ellenőrzési jelentés
-      trace_work_unit: Bevallás
+      title: Számítási összesítő · {modelo}
       value_absent: nincs adat
       value_false: Nem
       value_not_applicable: n/a · nem alkalmazandó

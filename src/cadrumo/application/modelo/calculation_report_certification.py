@@ -74,7 +74,7 @@ which fields a different version binds.
 CALCULATION_REPORT_SCHEMA: Final[str] = f"cadrumo.calculation-report/{CALCULATION_REPORT_CONTENT_VERSION}"
 """Schema identifier of the canonical report bytes the statement binds."""
 
-CALCULATION_SUMMARY_PDF_RENDER_PROFILE: Final[str] = "cadrumo.calculation-summary-pdf/1"
+CALCULATION_SUMMARY_PDF_RENDER_PROFILE: Final[str] = "cadrumo.calculation-summary-pdf/2"
 """Identifier of the page layout, tagging and embedding contract a summary follows.
 
 Signed, so a verifier knows which visible-layer recipe produced the page digest
@@ -133,9 +133,10 @@ _UTF_8: Final[str] = "utf-8"
 class CalculationReportSigningKey(BaseModel):
     """The public half of the key a statement is signed with.
 
-    ``fingerprint_sha256`` is the SHA-256 of the raw 32-byte public key. It is the
-    value printed on the summary's page, and the one a recipient compares with a
-    fingerprint received out of band before trusting any signature this key made.
+    ``fingerprint_sha256`` is the SHA-256 of the raw 32-byte public key. It
+    travels inside the file only, in the statement and the document properties;
+    a recipient pins the key by giving a key received out of band to the
+    verifier, never by reading a fingerprint off a page.
     """
 
     model_config = STRICT_FROZEN_CONFIG

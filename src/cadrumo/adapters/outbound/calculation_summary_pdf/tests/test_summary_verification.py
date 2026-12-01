@@ -43,6 +43,7 @@ from ..summary_reading import read_calculation_summary_pdf
 from .summary_report_support import (
     LONG_CASILLA_NUMBER,
     MEASURED_VALUE,
+    TAXPAYER_NAME,
     render_summary,
     synthetic_keypair,
     synthetic_report,
@@ -109,7 +110,9 @@ def test_without_a_pinned_key_a_genuine_summary_is_only_valid_unpinned(genuine: 
 def test_an_edited_csv_is_refused(genuine: bytes) -> None:
     def edit(pdf: pikepdf.Pdf) -> None:
         csv_bytes = _attachment(pdf, CSV_ATTACHMENT_NAME)
-        _replace_attachment(pdf, CSV_ATTACHMENT_NAME, csv_bytes.replace(str(MEASURED_VALUE).encode(), b"1.00"))
+        edited = csv_bytes.replace(TAXPAYER_NAME.encode(), b"Someone Else")
+        assert edited != csv_bytes
+        _replace_attachment(pdf, CSV_ATTACHMENT_NAME, edited)
 
     verification = _verify(_mutated(genuine, edit))
 
@@ -281,6 +284,31 @@ def test_a_statement_of_another_schema_is_refused_as_unsupported(genuine: bytes)
         )
 
     assert _verify(_mutated(genuine, rename)).reasons == (Reason.UNSUPPORTED_STATEMENT_SCHEMA,)
+
+
+@pytest.mark.parametrize(
+    ("current", "earlier"),
+    (
+        (b"cadrumo.calculation-report/2", b"cadrumo.calculation-report/1"),
+        (b"cadrumo.calculation-summary-pdf/2", b"cadrumo.calculation-summary-pdf/1"),
+    ),
+)
+def test_a_summary_of_the_earlier_format_is_refused_even_when_re_signed(
+    genuine: bytes, current: bytes, earlier: bytes
+) -> None:
+    """The earlier format showed identifiers on its pages; it is no longer verified, whoever signs it."""
+
+    def downgrade(pdf: pikepdf.Pdf) -> None:
+        statement = _attachment(pdf, STATEMENT_ATTACHMENT_NAME)
+        assert statement.count(current) == 1
+        older = statement.replace(current, earlier)
+        signature = sign_digest_hex(
+            private_key_hex=_KEY.private_key_hex, digest_hex=certification_signing_digest_hex(older)
+        )
+        _replace_attachment(pdf, STATEMENT_ATTACHMENT_NAME, older)
+        _replace_attachment(pdf, SIGNATURE_ATTACHMENT_NAME, bytes.fromhex(signature))
+
+    assert _verify(_mutated(genuine, downgrade)).reasons == (Reason.UNSUPPORTED_STATEMENT_SCHEMA,)
 
 
 def test_bytes_that_are_not_a_pdf_are_refused_as_unreadable() -> None:

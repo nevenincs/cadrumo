@@ -2651,21 +2651,39 @@ application:
         oficial de presentació davant l''AEAT. L''evidència oficial l''emet l''AEAT
         després de la presentació: justificant; consulta de declaracions presentades;
         o acarament per CSV.'
+    calculation_sources:
+      direction_incoming: Cobrament
+      direction_internal_transfer: Traspàs entre els teus comptes
+      direction_outgoing: Pagament
+      invoice: Factura {number}
+      invoice_missing: factura que ja no és al teu catàleg
     calculation_summary:
+      column_accepted: Valor acceptat
       column_amount: Import
       column_casilla: Casella
       column_concept: Concepte
+      column_date: Data
+      column_detail: Detall
+      column_fact: Dada
+      column_fact_value: Valor
+      column_origin: Com s'ha obtingut
+      column_reason: Motiu
+      column_section: Apartat
+      column_sources_said: El que indiquen les fonts
+      exported_at_value: '{date}, {time} (hora peninsular)'
       fact_exported_at: Exportat
       fact_filing: Presentació
+      fact_modelo: Model
+      fact_notice: Avís
+      fact_period: Període
       fact_revision_state: Estat de la revisió
+      fact_software_identity: Identitat de programari
       fact_taxpayer: Contribuent
       fact_verification: Comprovació
       filing_none: No registrat com a presentat
       filing_recorded: Presentació registrada a Cadrumo; la prova oficial és el justificant
         de l'AEAT
       footer_notice: 'Càlcul local de Cadrumo: no és evidència oficial de l''AEAT'
-      grade_development_mock: desenvolupament (no presentable)
-      grade_reviewed: revisada
       identity_development_mock: 'Identitat de programari de desenvolupament: el fitxer
         de presentació d''aquest model no es pot presentar a l''AEAT.'
       identity_none: El disseny de registre d'aquest model no reserva cap identitat
@@ -2677,42 +2695,46 @@ application:
         · no aplicable» indica que les regles oficials mostren que la casella no s''aplica
         a aquest període.'
       notice_title: 'Càlcul local: no és un justificant de l''AEAT'
+      origin_computed: Calculat
+      origin_fixed_by_design: Fixat pel model oficial
+      origin_informational: Informatiu
+      origin_input: Dada d'entrada
+      origin_projection_only: Només figura al model
+      origin_result: Resultat de la declaració
+      origin_subtotal: Subtotal de la liquidació
       page_counter: Pàgina {page} de {pages}
-      resolution_label: Casella {box} · discrepància {finding}
+      resolution_label: Casella {number} · {label}
+      resolution_other: Una altra xifra del càlcul
       resolution_value: 'Acceptat {accepted}. Les fonts indiquen: {sources}. Motiu:
         {reason}'
       resolutions_heading: Discrepàncies entre fonts acceptades
+      section_off_form: Altres xifres del càlcul
       section_unnamed: Caselles
       signature_meaning: La signatura d'integritat de Cadrumo adjunta a aquest PDF
         acredita que la clau d'aquest perfil va declarar que, en l'instant d'exportació
         segons el rellotge d'aquesta instal·lació, el càlcul desat, l'informe de comprovació,
-        les definicions del model i la versió de les regles indicats van produir exactament
+        les definicions del model i la versió de les regles van produir exactament
         aquest informe, aquest CSV i aquestes pàgines. No acredita l'acceptació ni
         la presentació davant l'AEAT, la correcció jurídica, la veracitat de les dades,
         la identitat ni el consentiment del contribuent, una hora de confiança ni
-        que la clau pertanyi a una persona concreta. Compara l'empremta de la clau
-        amb una rebuda per un altre canal abans de confiar-hi.
+        que la clau pertanyi a una persona concreta. La comprovació de l'informe de
+        Cadrumo verifica aquest fitxer; qui el rebi et pot demanar la teva clau pública
+        per un altre canal per comprovar que la signatura és teva.
+      sources_heading: En què es basa el càlcul
+      sources_invoices: 'Factures en què es basa:'
+      sources_invoices_missing: 'Factures que el càlcul va llegir i que ja no són
+        al teu catàleg: {count}.'
+      sources_movements: 'Moviments dels teus registres en què es basa:'
+      sources_no_ledger: 'Aquest càlcul no es basa en moviments dels teus registres:
+        s''ha calculat a partir d''aquestes factures.'
+      sources_none: Aquest càlcul no es basa en moviments ni en factures dels teus
+        registres.
       state_borrador: Esborrany
       state_descartado: Descartat
       state_presentado: Registrat com a presentat
       state_presentado_supersedido: Registrat com a presentat i substituït
       state_verificado_completo: Comprovació completa
-      subtitle: Exercici {year} · Període {period} · Versió de les definicions del
-        model {registry_revision}
-      title: Resum del càlcul · Model {modelo}
-      trace_authority_generation: Generació de les regles
-      trace_calculation_revision: Revisió del càlcul
-      trace_csv_sha256: SHA-256 del CSV adjunt
-      trace_filing_record: Registre de presentació
-      trace_heading: Detalls tècnics
-      trace_ledger_snapshot: Empremta de la instantània dels teus registres
-      trace_none: cap
-      trace_registry_snapshot: Definicions del model (model · versió · any · període)
-      trace_report_sha256: SHA-256 de l'informe (JSON adjunt)
-      trace_signing_key: Empremta de la clau de signatura (SHA-256)
-      trace_software_identity: Grau d'identitat de programari
-      trace_verification_report: Informe de comprovació
-      trace_work_unit: Declaració
+      title: Resum del càlcul · {modelo}
       value_absent: sense dada
       value_false: 'No'
       value_not_applicable: n/a · no aplicable

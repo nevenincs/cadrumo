@@ -1,9 +1,9 @@
 """Every string a calculation summary shows, decided from the report alone.
 
-Figure formatting is checked against hand-written expectations in each
-language's convention, and the three value states against each other, so a
-regression that merged two states or dropped a grouping mark cannot pass by
-agreeing with the formatter.
+Figures are checked against hand-written expectations in each language's
+convention, and the three value states against each other, so a regression that
+merged two states or dropped a grouping mark cannot pass by agreeing with the
+formatter. No string the pages show may carry an identifier or a digest.
 """
 
 from __future__ import annotations
@@ -19,13 +19,16 @@ from ....domain.calculations.registry.tests.fact_scope import outside_governed_f
 from ....domain.filing.software_identity import AeatSoftwareIdentityGrade
 from ....domain.modelos.calculation_revision import CalculationRevisionState
 from ....domain.modelos.verification_report import VerificationCompletenessStatus
-from ..calculation_report import CalculationReportValueState
+from ..calculation_report import (
+    CalculationReportRowRole,
+    CalculationReportValueState,
+    CalculationSummaryChromeUnavailableError,
+)
 from ..calculation_summary_presentation import (
     REVISION_STATE_LOCALE_KEYS,
+    ROW_ORIGIN_LOCALE_KEYS,
     VERIFICATION_OUTCOME_LOCALE_KEYS,
-    CalculationSummaryChromeUnavailableError,
     build_calculation_summary_presentation,
-    format_summary_value,
 )
 from ..value_presentation import LOCALE_NUMBER_FORMATS
 from .calculation_report_fixture import (
@@ -55,52 +58,39 @@ def test_development_notice_is_reconstructible_without_registry_authority(
         }
     )
     with outside_governed_fact_validation():
-        presentation = build_calculation_summary_presentation(
-            report, csv_sha256="c" * 64, signing_key_fingerprint="d" * 64, brand="CADRUMO"
-        )
+        presentation = build_calculation_summary_presentation(report, brand="CADRUMO")
     assert presentation.software_identity_notice
     assert "{program}" not in presentation.software_identity_notice
     assert "{developer_tax_id}" not in presentation.software_identity_notice
 
 
 @pytest.mark.parametrize(
-    ("language", "expected"),
+    ("language", "figure"),
     (
-        (OutputLanguage.ES, ("1.234.567,89", "-2.750,40", "0,00", "21", "1.234")),
-        (OutputLanguage.CA, ("1.234.567,89", "-2.750,40", "0,00", "21", "1.234")),
-        (OutputLanguage.EN, ("1,234,567.89", "-2,750.40", "0.00", "21", "1,234")),
-        (
-            OutputLanguage.HU,
-            (f"1{_NBSP}234{_NBSP}567,89", f"-2{_NBSP}750,40", "0,00", "21", f"1{_NBSP}234"),
-        ),
+        (OutputLanguage.ES, "10.000,00"),
+        (OutputLanguage.CA, "10.000,00"),
+        (OutputLanguage.EN, "10,000.00"),
+        (OutputLanguage.HU, f"10{_NBSP}000,00"),
     ),
 )
-def test_figures_follow_the_language_convention_and_keep_their_places(
+def test_a_figure_follows_the_language_convention_and_names_its_currency(
+    operation: PinnedAuthorityOperation,
     language: OutputLanguage,
-    expected: tuple[str, ...],
+    figure: str,
 ) -> None:
-    values = ("1234567.89", "-2750.40", "0.00", 21, 1234)
+    report, _ = build_fixture_report(operation, report_language=language)
+    presentation = build_calculation_summary_presentation(report, brand="CADRUMO")
+    rows = {row.casilla_number: row for section in presentation.sections for row in section.rows}
 
-    rendered = tuple(format_summary_value(value, language=language, true_text="Y", false_text="N") for value in values)
-
-    assert rendered == expected
-
-
-def test_non_figure_values_are_shown_as_the_report_spells_them() -> None:
-    def shown(value: object) -> str:
-        return format_summary_value(value, language=OutputLanguage.ES, true_text="Sí", false_text="No")
-
-    assert shown(True) == "Sí"
-    assert shown(False) == "No"
-    assert shown("1980-06-30") == "1980-06-30"
-    assert shown("01A") == "01A"
-    assert shown("1.2.3") == "1.2.3"
+    assert figure in rows[MEASURED_CASILLA].value_text
+    assert "€" in rows[MEASURED_CASILLA].value_text
 
 
 def test_every_language_axis_is_enrolled() -> None:
     assert set(LOCALE_NUMBER_FORMATS) == set(OutputLanguage)
     assert set(REVISION_STATE_LOCALE_KEYS) == set(CalculationRevisionState)
     assert set(VERIFICATION_OUTCOME_LOCALE_KEYS) == set(VerificationCompletenessStatus)
+    assert set(ROW_ORIGIN_LOCALE_KEYS) == set(CalculationReportRowRole)
 
 
 @pytest.mark.parametrize("language", tuple(OutputLanguage))
@@ -109,49 +99,65 @@ def test_the_three_value_states_read_differently_in_every_language(
     language: OutputLanguage,
 ) -> None:
     report, _ = build_fixture_report(operation, report_language=language)
-    presentation = build_calculation_summary_presentation(
-        report,
-        csv_sha256="c" * 64,
-        signing_key_fingerprint="d" * 64,
-        brand="CADRUMO",
-    )
+    presentation = build_calculation_summary_presentation(report, brand="CADRUMO")
     rows = {row.casilla_number: row for section in presentation.sections for row in section.rows}
 
-    measured = rows[MEASURED_CASILLA]
     zero = rows[ZERO_CASILLA]
     not_applicable = rows[NOT_APPLICABLE_CASILLA]
     absent = next(row for row in rows.values() if row.value_state is CalculationReportValueState.ABSENT)
-    assert measured.value_text == format_summary_value("10000.00", language=language, true_text="", false_text="")
-    assert zero.value_text == format_summary_value("0.00", language=language, true_text="", false_text="")
+    assert "0" in zero.value_text
     assert len({zero.value_text, absent.value_text, not_applicable.value_text}) == 3
     assert presentation.language is language
     assert presentation.notice_body == report.header.local_calculation_notice
     facts = " ".join(fact.value for fact in presentation.facts)
     assert TAXPAYER_TAX_ID in facts
     assert TAXPAYER_NAME in facts
-    assert "d" * 64 in {fact.value for fact in presentation.trace}
-    assert report.report_sha256 in {fact.value for fact in presentation.trace}
     assert presentation.page_counter(2, 3).count("2") == 1
     assert "3" in presentation.page_counter(2, 3)
 
 
-def test_section_headings_spell_the_registry_token_without_inventing_a_title(
+def test_sections_are_the_printed_parts_in_order_and_hold_every_row(
     operation: PinnedAuthorityOperation,
 ) -> None:
     report, _ = build_fixture_report(operation)
-    presentation = build_calculation_summary_presentation(
-        report,
-        csv_sha256="c" * 64,
-        signing_key_fingerprint="d" * 64,
-        brand="CADRUMO",
-    )
-    tokens = [row.section_path[0] for row in report.rows if row.section_path]
+    presentation = build_calculation_summary_presentation(report, brand="CADRUMO")
+    tokens = {token for row in report.rows for token in row.section_path}
 
     assert presentation.sections
+    assert [row.casilla_number for section in presentation.sections for row in section.rows] == [
+        row.number for row in report.rows
+    ]
     for section in presentation.sections:
-        spelled = section.heading.replace(" ", "_").lower()
-        assert spelled in tokens
-    assert sum(len(section.rows) for section in presentation.sections) == len(report.rows)
+        assert section.heading not in tokens
+        assert all(
+            row.section_heading == section.heading
+            for row in report.rows
+            if row.number in {shown.casilla_number for shown in section.rows}
+        )
+
+
+@pytest.mark.parametrize("language", tuple(OutputLanguage))
+def test_no_page_string_carries_an_identifier_or_a_digest(
+    operation: PinnedAuthorityOperation, language: OutputLanguage
+) -> None:
+    """Identifiers, digests and registry tokens live inside the file only, never on a page."""
+    report, snapshot = build_fixture_report(operation, report_language=language)
+    presentation = build_calculation_summary_presentation(report, brand="CADRUMO")
+    shown = presentation.model_dump_json()
+    header = report.header
+
+    for token in (
+        report.report_sha256,
+        str(header.calculation_revision_id),
+        str(header.work_unit_id),
+        str(header.authority_logical_generation),
+        str(header.verification_report_id),
+        str(header.filing_record_id),
+        str(snapshot.revision.id),
+        "sha256",
+        "hmac",
+    ):
+        assert token not in shown, token
 
 
 def test_a_catalogue_without_the_summary_chrome_refuses_the_presentation(
@@ -163,12 +169,7 @@ def test_a_catalogue_without_the_summary_chrome_refuses_the_presentation(
     (tmp_path / "en.yml").write_text("application: {}\n", encoding="utf-8")
 
     with override_locales_root(tmp_path), pytest.raises(CalculationSummaryChromeUnavailableError) as refusal:
-        build_calculation_summary_presentation(
-            report,
-            csv_sha256="c" * 64,
-            signing_key_fingerprint="d" * 64,
-            brand="CADRUMO",
-        )
+        build_calculation_summary_presentation(report, brand="CADRUMO")
 
     assert refusal.value.context is not None
     assert str(refusal.value.context["translation_key"]).startswith("application.modelo.calculation_summary.")
