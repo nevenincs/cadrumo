@@ -1097,6 +1097,19 @@ def test_secure_objects_integrity_unreachable_store_is_not_reported_healthy(tmp_
     assert report.secure_objects.unreadable_total == 0
 
 
+def test_secure_objects_failed_probe_counts_its_namespaces_in_the_singular_or_the_plural(tmp_path: Path) -> None:
+    from .....core.config import override_settings
+
+    with override_settings(cadrumo_output_language="en"):
+        _report_one, one = _integrity_row(tmp_path / "one", namespaces=("alpha", "beta"), counts={"alpha": (3, 0)})
+        _report_two, two = _integrity_row(
+            tmp_path / "two", namespaces=("alpha", "beta", "gamma"), counts={"alpha": (3, 0)}
+        )
+
+    assert one.summary.startswith("Secure-object integrity could not be checked in 1 namespace."), one.summary
+    assert two.summary.startswith("Secure-object integrity could not be checked in 2 namespaces."), two.summary
+
+
 def test_secure_objects_integrity_failed_probe_is_not_an_unreadable_object(tmp_path: Path) -> None:
     """A namespace whose probe raised is surfaced as not checked, with no quarantine verdict."""
     from .....core.i18n.render import tr
@@ -1106,7 +1119,7 @@ def test_secure_objects_integrity_failed_probe_is_not_an_unreadable_object(tmp_p
     assert report.secure_objects.readable_total == 3
     assert [item.namespace for item in report.secure_objects.namespaces] == ["alpha"]
     assert row.status == "warn"
-    assert row.summary == tr("cli.diagnostics.summary.secure_objects_probe_failed", failed=1)
+    assert row.summary == tr("cli.diagnostics.summary.secure_objects_probe_failed.one", failed=1)
     assert row.detail == "beta"
     assert row.precondition_verdict is not None
     assert row.precondition_verdict.action is not None

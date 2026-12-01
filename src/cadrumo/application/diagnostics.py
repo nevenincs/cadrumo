@@ -459,7 +459,9 @@ def _secure_objects_integrity_check(probe: _SecureObjectsProbe) -> DiagnosticChe
         if probe.failed_namespaces:
             return _secure_objects_not_checked_check(
                 summary=tr(
-                    "cli.diagnostics.summary.secure_objects_probe_failed",
+                    "cli.diagnostics.summary.secure_objects_probe_failed.one"
+                    if len(probe.failed_namespaces) == 1
+                    else "cli.diagnostics.summary.secure_objects_probe_failed.other",
                     failed=len(probe.failed_namespaces),
                 ),
                 detail=failed,
