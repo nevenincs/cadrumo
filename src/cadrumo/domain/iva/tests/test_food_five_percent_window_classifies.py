@@ -50,12 +50,17 @@ _RDL_4_2024_FIVE_PERCENT_SPAN = legal_text_match(
 ).groups()
 _RDL_4_2024_FIVE_PERCENT_OPENS = spanish_date(*_RDL_4_2024_FIVE_PERCENT_SPAN[:3])
 _RDL_4_2024_FIVE_PERCENT_CLOSES = spanish_date(*_RDL_4_2024_FIVE_PERCENT_SPAN[3:])
+# RDL 11/2022 art. 18 put electricity supplies at 5 % from the day its window opens,
+# so the 5 % rate is lawful from then on, before the food arm opened.
+_RDL_11_2022_ELECTRICITY_OPENS = published_legal_reference("real-decreto-ley-11-2022:art-18").effective_from
 _DAY = timedelta(days=1)
 
 
 @pytest.mark.parametrize(
     "on_date",
     (
+        pytest.param(_RDL_11_2022_ELECTRICITY_OPENS, id="electricity-window-opens"),
+        pytest.param(_RDL_20_2022_OPENS - _DAY, id="electricity-window-day-before-food"),
         pytest.param(_RDL_20_2022_OPENS, id="window-opens"),
         pytest.param(date(_RDL_20_2022_OPENS.year, 6, 1), id="first-window-opening-year"),
         pytest.param(date(_RDL_20_2022_CLOSES.year, 3, 1), id="first-window-closing-year"),
@@ -65,7 +70,7 @@ _DAY = timedelta(days=1)
     ),
 )
 def test_the_five_percent_food_rate_classifies_across_its_whole_grounded_span(on_date: date) -> None:
-    """Every date the two bundled provisions jointly cover must classify 5 %."""
+    """Every date the bundled provisions jointly cover must classify 5 %."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         assert rate_kinds_for_declared_rate(
             EUMemberState.from_registry("es"), _FIVE, on_date, operation=_authority_operation_for_test
@@ -78,7 +83,7 @@ def test_the_five_percent_food_rate_classifies_across_its_whole_grounded_span(on
 @pytest.mark.parametrize(
     "on_date",
     (
-        pytest.param(_RDL_20_2022_OPENS - _DAY, id="day-before-first-window"),
+        pytest.param(_RDL_11_2022_ELECTRICITY_OPENS - _DAY, id="day-before-electricity-window"),
         pytest.param(_RDL_4_2024_FIVE_PERCENT_CLOSES + _DAY, id="day-after-successor-window"),
         pytest.param(date(_RDL_4_2024_FIVE_PERCENT_CLOSES.year + 1, 6, 1), id="after-withdrawal"),
     ),

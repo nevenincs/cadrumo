@@ -261,6 +261,9 @@ modelo:
           iva-base-repercutida-reducido:
             label: Base imponible IVA repercutido al tipo reducido (10%) (parte de
               la casilla oficial 04)
+          iva-base-repercutida-reducido-5:
+            label: Base imponible IVA repercutido al tipo reducido del 5% en suministros
+              de electricidad (parte de la casilla oficial 01)
           iva-base-repercutida-super-reducido:
             label: Base imponible IVA repercutido al tipo super-reducido (4%) (parte
               de la casilla oficial 01)
@@ -329,6 +332,9 @@ modelo:
             label: Cuota IVA repercutido al tipo general (21%)
           iva-cuota-repercutida-reducido:
             label: Cuota IVA repercutido al tipo reducido (10%)
+          iva-cuota-repercutida-reducido-5:
+            label: Cuota IVA repercutido al tipo reducido del 5% en suministros de
+              electricidad (parte de la casilla oficial 03)
           iva-cuota-repercutida-reducido-transitorio:
             help: Casilla transitoria del RD-ley 4/2024 para el tipo reducido, que
               convive con el tipo reducido ordinario del 10%.

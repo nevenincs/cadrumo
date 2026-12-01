@@ -283,6 +283,9 @@ modelo:
           iva-base-repercutida-reducido:
             label: Felszámított ÁFA adóalapja csökkentett kulccsal (10%) (a hivatalos
               04. rovat része)
+          iva-base-repercutida-reducido-5:
+            label: Felszámított ÁFA adóalapja 5%-os csökkentett kulccsal villamosenergia-szolgáltatásra
+              (a hivatalos 01. rovat része)
           iva-base-repercutida-super-reducido:
             label: Felszámított ÁFA adóalapja szupercsökkentett kulccsal (4%) (a hivatalos
               01. rovat része)
@@ -347,6 +350,9 @@ modelo:
             label: Felszámított ÁFA összeg általános kulccsal (21%)
           iva-cuota-repercutida-reducido:
             label: Felszámított ÁFA összeg csökkentett kulccsal (10%)
+          iva-cuota-repercutida-reducido-5:
+            label: Felszámított ÁFA 5%-os csökkentett kulccsal villamosenergia-szolgáltatásra
+              (a hivatalos 03. rovat része)
           iva-cuota-repercutida-reducido-transitorio:
             help: A 4/2024. sz. spanyol királyi törvényerejű rendelet átmeneti tétele
               a csökkentett kulcshoz, amely a rendes 10%-os csökkentett kulccsal együtt

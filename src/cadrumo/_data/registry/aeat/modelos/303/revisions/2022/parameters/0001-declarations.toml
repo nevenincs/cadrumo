@@ -190,6 +190,27 @@ value = "4"
 date_axis = "filing_period"
 valid_from = 2022-01-01
 
+# The 5 per cent electricity rate box [02] states when the electricity supplies
+# carry the larger cuota of rows [01]-[03] (RDL 11/2022 art. 18; the 2022
+# Manual practico IVA, chapter 1, section 9). [02] reads it only when an
+# electricity cuota exists, which the rate schedule admits from 2022-07-01, so
+# the value spans the edition like the row rates above.
+[[revisions."2022".parameters]]
+id = "m303-dr303-02-tipo-porcentaje-electricidad"
+data_type = "ratio"
+unit = "percent"
+legal_refs = ["real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "aeat-manual-iva-2022"]
+
+[[revisions."2022".parameters.source_citations]]
+source_ref = "aeat-manual-iva-2022"
+required_text = ["se indicará el tipo al que corresponda una mayor cuota"]
+
+[[revisions."2022".parameters.values]]
+value = "5"
+date_axis = "filing_period"
+valid_from = 2022-01-01
+
 # Corpus wording: Se aplicará el tipo del 10 por ciento a las operaciones siguientes
 [[revisions."2022".parameters]]
 id = "m303-dr303-05-tipo-porcentaje"

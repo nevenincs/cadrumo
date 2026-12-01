@@ -553,4 +553,5 @@ export type RegistryUnresolvedOutcomeReason =
   | "joint-return-member-income-unavailable"
   | "m200-tax-regime-unsupported"
   | "m200-extincion-entidad-unsupported"
-  | "m200-cuota-liquida-minima-unstated";
+  | "m200-cuota-liquida-minima-unstated"
+  | "m303-tipo-02-cuota-tie";

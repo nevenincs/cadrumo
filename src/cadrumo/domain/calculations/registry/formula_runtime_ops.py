@@ -80,6 +80,7 @@ class RegistryUnresolvedOutcomeReason(StrEnum):
     M200_TAX_REGIME_UNSUPPORTED = "m200-tax-regime-unsupported"
     M200_EXTINCION_ENTIDAD_UNSUPPORTED = "m200-extincion-entidad-unsupported"
     M200_CUOTA_LIQUIDA_MINIMA_UNSTATED = "m200-cuota-liquida-minima-unstated"
+    M303_TIPO_02_CUOTA_TIE = "m303-tipo-02-cuota-tie"
 
 
 OPERATOR_BOX_CONTEXT_KEY: Final = "operator_box"

@@ -4268,6 +4268,9 @@ application:
         m210_convenio_rate_missing: Ehhez a rovathoz a kettős adóztatást kizáró egyezmény
           szerinti kulcs kell az országra és a jövedelem fajtájára, de ez nem elérhető,
           ezért nincs értéke.
+        m303_tipo_02_cuota_tie: A 01-03. sorban 4 %-os ügyletek és 5 %-os villamosenergia-szolgáltatások
+          szerepelnek egyenlő adóval, és az útmutató ilyenkor nem mondja meg, melyik
+          kulcsot tünteti fel a 02 mező, ezért a 02 mező nyitva marad.
         other: Ezt a rovatot nem sikerült kiszámolni, ezért nincs értéke. Soha nem
           jelenik meg nullaként.
         unresolved_operand: Ez a rovat olyan értéket ad össze vagy olvas, amelynek

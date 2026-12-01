@@ -4313,6 +4313,9 @@ application:
         m210_convenio_rate_missing: Aquesta casella necessita el tipus del conveni
           per evitar la doble imposició segons el país i la classe de renda, que no
           està disponible, així que no té valor.
+        m303_tipo_02_cuota_tie: Les files 01 a 03 recullen operacions al 4 % i subministraments
+          d'electricitat al 5 % amb quotes iguals, i les instruccions no diuen quin
+          tipus indica la casella 02 en aquest cas, així que la casella 02 queda oberta.
         other: Aquesta casella no s'ha pogut calcular, així que no té valor. Mai es
           mostra com a zero.
         unresolved_operand: Aquesta casella suma o llegeix una xifra que encara no

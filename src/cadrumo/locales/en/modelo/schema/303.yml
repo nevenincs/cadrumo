@@ -272,6 +272,9 @@ modelo:
           iva-base-repercutida-reducido:
             label: Taxable base of output VAT at the reduced rate (10%) (part of official
               box 04)
+          iva-base-repercutida-reducido-5:
+            label: Taxable base of output VAT at the 5% reduced rate on electricity
+              supplies (part of official box 01)
           iva-base-repercutida-super-reducido:
             label: Taxable base of output VAT at the super-reduced rate (4%) (part
               of official box 01)
@@ -334,6 +337,9 @@ modelo:
             label: Output VAT amount at the standard rate (21%)
           iva-cuota-repercutida-reducido:
             label: Output VAT amount at the reduced rate (10%)
+          iva-cuota-repercutida-reducido-5:
+            label: Output VAT at the 5% reduced rate on electricity supplies (part
+              of official box 03)
           iva-cuota-repercutida-reducido-transitorio:
             help: Transitional box under RD-ley 4/2024 for the reduced rate, coexisting
               with the ordinary 10% reduced rate.

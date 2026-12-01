@@ -4322,6 +4322,9 @@ application:
         m210_convenio_rate_missing: Esta casilla necesita el tipo del convenio para
           evitar la doble imposición según el país y la clase de renta, que no está
           disponible, así que no tiene valor.
+        m303_tipo_02_cuota_tie: Las filas 01 a 03 recogen operaciones al 4 % y suministros
+          de electricidad al 5 % con cuotas iguales, y las instrucciones no dicen
+          qué tipo indica la casilla 02 en ese caso, así que la casilla 02 queda abierta.
         other: Esta casilla no se ha podido calcular, así que no tiene valor. Nunca
           se muestra como cero.
         unresolved_operand: Esta casilla suma o lee una cifra que todavía no tiene
