@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
-import { facts } from "../../../shell/compose";
+import { facts, factsGap } from "../../../shell/compose";
 import type { PickedFile } from "../../../shell/ledger";
 import type { LedgerImportResultProjection } from "../../../shell/ledgerTransferContract";
 import type { InvoiceKind } from "../../../shell/ledgerInvoiceContract";
@@ -275,12 +275,17 @@ export function ImportBankPreview({
                   <>
                     <span id={select} className="font-medium">
                       {t("desktop.ledger.import.no_account")}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {/* The reason is a fact of its own beside the choice,
+                          with the separator facts take, so the two never
+                          read as one word. */}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {factsGap(t)}
                         {t(`desktop.ledger.import.account_${fact.kind}`)}
                       </span>
                     </span>
-                    {/* No registered account can take these rows: the way to
-                        one is to add it, by hand, among the own accounts. */}
+                    {/* No registered account can take these rows, and none is
+                        needed: they import without one. The door adds one, by
+                        hand, among the own accounts. */}
                     <Button
                       variant="link"
                       size="xs"

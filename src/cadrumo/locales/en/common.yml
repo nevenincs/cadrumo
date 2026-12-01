@@ -3192,8 +3192,9 @@ desktop:
           folders inside a folder are not read
       account: Account
       account_add: Add an own account
-      account_add_note: Closes the import and opens Registers › Own accounts. Import
-        the file again once the account is added.
+      account_add_note: 'It is optional: without an account the movements import all
+        the same. With an own account, each movement is tied to its account and you
+        can filter the ledger by it; you can also assign it later in the Account column.'
       account_choose: Choose the account…
       account_detected: detected from the file
       account_later: The preview shows which account each file belongs to.

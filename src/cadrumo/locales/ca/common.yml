@@ -3259,8 +3259,9 @@ desktop:
           es llegeixen les carpetes de dins
       account: Compte
       account_add: Afegir un compte propi
-      account_add_note: Tanca la importació i obre Registres › Comptes propis. Quan
-        hagis afegit el compte, torna a importar el fitxer.
+      account_add_note: 'És opcional: sense compte, els moviments s''importen igualment.
+        Amb un compte propi, cada moviment queda unit al seu compte i pots filtrar
+        el llibre per compte; també el pots assignar més endavant a la columna Compte.'
       account_choose: Tria el compte…
       account_detected: detectat al fitxer
       account_later: La previsualització mostra a quin compte pertany cada fitxer.

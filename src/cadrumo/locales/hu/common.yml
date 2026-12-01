@@ -3241,8 +3241,9 @@ desktop:
           mappán belüli mappákat nem olvassa
       account: Számla
       account_add: Saját számla felvétele
-      account_add_note: Bezárja az importálást, és megnyitja a Nyilvántartások › Saját
-        számlák részt. A számla felvétele után importáld újra a fájlt.
+      account_add_note: 'Nem kötelező: számla nélkül is importálódnak a mozgások.
+        Saját számlával minden mozgás a számlájához kötődik, és a naplót számla szerint
+        szűrheted; később is beállíthatod a Számla oszlopban.'
       account_choose: Válaszd ki a számlát…
       account_detected: a fájlból felismerve
       account_later: Az előnézetben látod, melyik számlához tartozik az egyes fájl.

@@ -3262,8 +3262,9 @@ desktop:
           se leen las carpetas de dentro
       account: Cuenta
       account_add: Añadir una cuenta propia
-      account_add_note: Cierra la importación y abre Registros › Cuentas propias.
-        Cuando hayas añadido la cuenta, vuelve a importar el archivo.
+      account_add_note: 'Es opcional: sin cuenta, los movimientos se importan igual.
+        Con una cuenta propia, cada movimiento queda unido a su cuenta y puedes filtrar
+        el libro por ella; también puedes asignarla más tarde en la columna Cuenta.'
       account_choose: Elige la cuenta…
       account_detected: detectada en el archivo
       account_later: La vista previa muestra a qué cuenta pertenece cada archivo.

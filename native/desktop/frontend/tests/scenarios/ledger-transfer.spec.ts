@@ -567,8 +567,12 @@ test("a statement with no account to register keeps the explicit choice, and a f
     [STUDIO, BROKEN],
   );
   await button(dialog, "desktop.ledger.import.preview").click();
+  // The choice and its reason are two facts with the separator between
+  // them, never glued into one word.
   await expect(fileRow(dialog, STUDIO)).toContainText(
-    label("desktop.ledger.import.account_no_accounts"),
+    label("desktop.ledger.import.no_account") +
+      label("desktop.compose.facts", { head: "", tail: "" }) +
+      label("desktop.ledger.import.account_no_accounts"),
   );
   await expect(fileRow(dialog, STUDIO).getByRole("combobox")).toHaveCount(0);
   // The failed preview names a reason after its lead, never a bare lead.
