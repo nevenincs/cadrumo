@@ -33,6 +33,7 @@ from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
 from ..storage.calc_sheets.number_formats import DATE_FORMAT, XLSX_NUMBER_LOCALE, numeric_format
 from ..storage.calc_sheets.spreadsheet_text import is_formula_like, neutralise_csv_text
+from ..storage.calc_sheets.styling import fitted_column_width
 from .errors import ExportFieldError, ExportFormatError
 
 if TYPE_CHECKING:
@@ -71,12 +72,6 @@ _DEFAULT_SHEET_TITLE = "ledger"
 #: semicolon cannot be read as a decimal mark.
 _CSV_ENCODING = "utf-8-sig"
 _CSV_DELIMITER = ";"
-
-#: A workbook column is as wide as its longest heading or value, in characters,
-#: within these bounds; a longer value wraps to the column rather than widening it.
-_MIN_COLUMN_WIDTH = 8
-_MAX_COLUMN_WIDTH = 60
-_COLUMN_PADDING = 2
 
 _REFUSED_EXPORT_FIELD_MESSAGE = "errors.refused.refused_export_field"
 _REFUSED_EXPORT_FORMAT_MESSAGE = "errors.refused.refused_export_format"
@@ -403,8 +398,7 @@ def _fit_columns(worksheet: Worksheet, records: tuple[list[TabularCell], ...]) -
 
     for column_index, values in enumerate(zip(*records, strict=True), start=1):
         longest = max(_shown_width(value) for value in values)
-        width = min(max(longest + _COLUMN_PADDING, _MIN_COLUMN_WIDTH), _MAX_COLUMN_WIDTH)
-        worksheet.column_dimensions[get_column_letter(column_index)].width = width
+        worksheet.column_dimensions[get_column_letter(column_index)].width = fitted_column_width(longest)
 
 
 def _shown_width(value: TabularCell) -> int:
