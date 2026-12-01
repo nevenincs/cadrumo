@@ -40,6 +40,7 @@ from cadrumo.domain.calculations.registry.authority import (
     bundled_indexed_authority,
 )
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
+from cadrumo.domain.calculations.registry.tests.published_authority import published_profile_schema
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -91,7 +92,8 @@ def test_modelo_baseline_accepts_canonical_repeatable_activity_row() -> None:
         context=profile_creation_context_for_test(),
     )
 
-    assert modelo_work_profile_baseline_missing_paths(record, modelo="130") == ()
+    missing = modelo_work_profile_baseline_missing_paths(record, schema=published_profile_schema(), modelo="130")
+    assert "activities.description" not in missing
 
 
 def _seed_profile_record(record: UserProfileRecord) -> None:
@@ -350,7 +352,6 @@ def test_create_work_unit_service_refuses_profile_missing_activity(tmp_path: Pat
                 operation=operation,
             )
 
-        from cadrumo.domain.calculations.registry.tests.published_authority import published_profile_schema
         from cadrumo.domain.user_profile.labels import profile_field_label
 
         expected_label = profile_field_label(

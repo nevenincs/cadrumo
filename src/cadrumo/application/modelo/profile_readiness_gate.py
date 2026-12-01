@@ -48,6 +48,7 @@ from ...domain.contribuyente.entity_type import entity_type_natural_person_token
 from ...domain.modelos.work_unit import WorkUnit
 from ...domain.user_profile.errors import ProfileNotFoundError
 from ...domain.user_profile.labels import profile_field_label_key
+from ...domain.user_profile.schema import ProfileSchemaDefinition
 from ...domain.user_profile.values import ProfileSetupState, UserProfileRecord, section_field_key
 from ..operations.next_step import (
     OperationCompleteProfileSetupStepV1,
@@ -71,7 +72,7 @@ from ..user_profile.preflight import (
 )
 from ..user_profile.profile_read_recorder import profile_values_under
 from ..user_profile.profile_record_repository import ProfileRecordRepository, take_invocation_profile_record
-from ..user_profile.projections import projection_for_taxpayer, record_to_path_values
+from ..user_profile.projections import profile_fact_index, projection_for_taxpayer, record_to_path_values
 from ..user_profile.validation import (
     MODELO_WORK_PROFILE_BASELINE_MISSING_CODE,
     ProfileValidationService,
@@ -79,6 +80,7 @@ from ..user_profile.validation import (
 )
 from .action_errors import ModeloProfileReadinessError
 from .lifecycle_view_refusal_doors import no_active_profile_verdict
+from .profile_export_binding import export_identity_missing_paths
 from .refusal_door_verdicts import operator_choice_verdict
 from .work_profile import ModeloWorkProfile
 
@@ -261,6 +263,7 @@ def modelo_work_profile_baseline_paths(
 def modelo_work_profile_baseline_missing_paths(
     record: UserProfileRecord,
     *,
+    schema: ProfileSchemaDefinition,
     modelo: str | None = None,
 ) -> tuple[str, ...]:
     """Return profile facts required before filing-grade work for a target.
@@ -275,8 +278,13 @@ def modelo_work_profile_baseline_missing_paths(
     Args:
         record: Active :class:`domain.user_profile.values.UserProfileRecord`
             projected into schema-path values.
+        schema: Profile schema the filer identity is read through.
         modelo: Optional target modelo used to resolve conditional baseline
             requirements.
+
+    The filer identity every return's identification record carries is owed
+    by the one rule the export admits it by, so readiness never passes a
+    profile the export then refuses for want of its name.
     """
     values = record_to_path_values(record)
 
@@ -290,15 +298,20 @@ def modelo_work_profile_baseline_missing_paths(
             for candidate, value in profile_values_under(values, section).items()
         )
 
-    return tuple(path for path in _modelo_work_baseline_paths(record, modelo=modelo) if not has_value(path))
+    baseline = tuple(path for path in _modelo_work_baseline_paths(record, modelo=modelo) if not has_value(path))
+    identity = export_identity_missing_paths(profile_fact_index(record, schema), schema=schema)
+    return tuple(dict.fromkeys((*baseline, *identity)))
 
 
-def modelo_work_profile_baseline_validation_issues(record: UserProfileRecord) -> tuple[ProfileValidationIssue, ...]:
+def modelo_work_profile_baseline_validation_issues(
+    record: UserProfileRecord, *, schema: ProfileSchemaDefinition
+) -> tuple[ProfileValidationIssue, ...]:
     """Return profile-status issues for universal modelo-work baseline fields.
 
     Args:
         record: Active :class:`domain.user_profile.values.UserProfileRecord`
             checked against the filing-grade baseline.
+        schema: Profile schema the filer identity is read through.
 
     Returns:
         Tuple of :class:`application.user_profile.commands.ProfileValidationIssue`
@@ -311,7 +324,7 @@ def modelo_work_profile_baseline_validation_issues(record: UserProfileRecord) ->
             path=path,
             message=f"modelo work profile baseline field {path} is missing",
         )
-        for path in modelo_work_profile_baseline_missing_paths(record)
+        for path in modelo_work_profile_baseline_missing_paths(record, schema=schema)
     )
 
 
@@ -403,7 +416,9 @@ def modelo_work_profile_preflight_report(
             grounding_index=grounding_index,
             profile_decode_context=profile_decode_context,
         )
-        for path in modelo_work_profile_baseline_missing_paths(record, modelo=modelo)
+        for path in modelo_work_profile_baseline_missing_paths(
+            record, schema=profile_decode_context.schema, modelo=modelo
+        )
     )
     missing = _dedupe_requirements(
         (
@@ -732,7 +747,9 @@ def _require_profile_filing_ready(
             grounding_index=grounding_index,
             profile_decode_context=profile_decode_context,
         )
-        for path in modelo_work_profile_baseline_missing_paths(record, modelo=modelo)
+        for path in modelo_work_profile_baseline_missing_paths(
+            record, schema=profile_decode_context.schema, modelo=modelo
+        )
     ]
     seen = {(item.section_key, item.field_key) for item in missing}
     for requirement in _validation_missing_requirements(

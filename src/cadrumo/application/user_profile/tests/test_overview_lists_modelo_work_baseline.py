@@ -63,7 +63,9 @@ def test_an_active_profile_without_an_activity_row_reports_the_description_missi
 
     # The gate's own answer, so the two surfaces cannot disagree about it.
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        assert _ACTIVITY_DESCRIPTION in modelo_work_profile_baseline_missing_paths(record)
+        assert _ACTIVITY_DESCRIPTION in modelo_work_profile_baseline_missing_paths(
+            record, schema=operation.profile_schema()
+        )
     assert _ACTIVITY_DESCRIPTION in overview.missing_required
 
 
@@ -88,7 +90,9 @@ def test_a_salaried_profile_is_not_asked_for_an_activity() -> None:
     record, overview = _overview("trabajo")
 
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        assert _ACTIVITY_DESCRIPTION not in modelo_work_profile_baseline_missing_paths(record)
+        assert _ACTIVITY_DESCRIPTION not in modelo_work_profile_baseline_missing_paths(
+            record, schema=operation.profile_schema()
+        )
     assert _ACTIVITY_DESCRIPTION not in overview.missing_required
 
 
@@ -104,7 +108,9 @@ def test_the_one_source_list_holds_no_per_modelo_header_attestation() -> None:
     record, overview = _overview(_economic_activity())
 
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        assert _COLEGIO_CONCERTADO not in modelo_work_profile_baseline_missing_paths(record)
+        assert _COLEGIO_CONCERTADO not in modelo_work_profile_baseline_missing_paths(
+            record, schema=operation.profile_schema()
+        )
     assert _COLEGIO_CONCERTADO not in overview.missing_required
 
 
@@ -116,7 +122,9 @@ def test_an_active_natural_person_is_asked_for_the_estimation_method() -> None:
     record, overview = _overview(_economic_activity())
 
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        assert _ESTIMATION_REGIME in modelo_work_profile_baseline_missing_paths(record)
+        assert _ESTIMATION_REGIME in modelo_work_profile_baseline_missing_paths(
+            record, schema=operation.profile_schema()
+        )
         assert _ESTIMATION_REGIME in conditional_profile_missing_required(record_to_path_values(record))
     assert _ESTIMATION_REGIME in overview.missing_required
 
@@ -126,6 +134,45 @@ def test_a_salaried_profile_is_not_asked_for_an_estimation_method() -> None:
     record, overview = _overview("trabajo")
 
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        assert _ESTIMATION_REGIME not in modelo_work_profile_baseline_missing_paths(record)
+        assert _ESTIMATION_REGIME not in modelo_work_profile_baseline_missing_paths(
+            record, schema=operation.profile_schema()
+        )
         assert _ESTIMATION_REGIME not in conditional_profile_missing_required(record_to_path_values(record))
     assert _ESTIMATION_REGIME not in overview.missing_required
+
+
+_NAME_PATHS = ("identity.surnames", "identity.name")
+
+
+def test_a_person_stating_no_name_is_asked_for_it_by_the_rule_the_export_applies() -> None:
+    """DISCRIMINATING: readiness and the overview name the identity the export would refuse without."""
+    record, overview = _overview("trabajo")
+
+    with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
+        missing = modelo_work_profile_baseline_missing_paths(record, schema=operation.profile_schema())
+    rows = {field.path: field for section in overview.sections for field in section.fields}
+    for path in _NAME_PATHS:
+        assert path in missing
+        assert path in overview.missing_required
+        assert rows[path].required, path
+
+
+@pytest.mark.parametrize("stated", _NAME_PATHS)
+def test_either_name_part_composes_the_name_the_export_prints(stated: str) -> None:
+    """ANTI-VACUITY: "Apellidos y nombre" is composed from what is stated, so one part settles it."""
+    with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
+        record = create_user_profile_record(
+            context=operation.profile_create_context(),
+            profile_id=_PROFILE_ID,
+            setup_state=ProfileSetupState.INCOMPLETE,
+            facts=(
+                UserProfileFact(path="identity.tax_id", value="12345678Z"),
+                UserProfileFact(path="taxpayer_type.entity_type", value=entity_type_natural_person_token().value),
+                UserProfileFact(path="taxpayer_type.irpf_income_categories", value="trabajo"),
+                UserProfileFact(path=stated, value="Garcia"),
+            ),
+        )
+        missing = modelo_work_profile_baseline_missing_paths(record, schema=operation.profile_schema())
+        overview = build_profile_overview(record, label="Perfil", schema=operation.profile_schema())
+    assert not set(_NAME_PATHS) & set(missing)
+    assert not set(_NAME_PATHS) & set(overview.missing_required)
