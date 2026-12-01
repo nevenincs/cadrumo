@@ -1098,12 +1098,12 @@ desktop:
       identity:
         about: Si l'AEAT reconeix el teu NIF i el teu nom.
         name: Comprovació del NIF
+      iva:
+        about: Crèdit d'IVA que passa a períodes posteriors.
+        name: Saldo d'IVA
       notifications:
         about: Missatges que t'ha enviat l'AEAT.
         name: Notificacions
-      vat:
-        about: Crèdit d'IVA que passa a períodes posteriors.
-        name: Saldo d'IVA
     areas: Dades de l'AEAT
     attempt:
       failed: No s'ha pogut actualitzar el {date}.

@@ -24,7 +24,7 @@ pub(super) enum Kind {
 /// one the census flow asks.
 pub(super) const READINESS: &str = "auth.local-read";
 
-/// The one-step whole-history pull: the filed history, VAT balance and
+/// The one-step whole-history pull: the filed history, IVA balance and
 /// notifications in one operation, the alternative to the per-item queue.
 pub(super) const WHOLE_HISTORY: &str = "live.filed-history.pull";
 
@@ -42,7 +42,7 @@ pub(crate) enum Area {
     Census,
     Identity,
     Notifications,
-    Vat,
+    Iva,
     Filed,
     Expedientes,
 }
@@ -51,7 +51,7 @@ impl Area {
         Area::Census,
         Area::Identity,
         Area::Notifications,
-        Area::Vat,
+        Area::Iva,
         Area::Filed,
         Area::Expedientes,
     ];
@@ -66,7 +66,7 @@ impl Area {
                 "live.notifications.capture",
                 "live.notifications.document.capture",
             ],
-            Area::Vat => &["live.iva-wallet.history-capture", "live.iva-wallet.capture"],
+            Area::Iva => &["live.iva-wallet.history-capture", "live.iva-wallet.capture"],
             Area::Filed => &["live.filed-discover", "live.filed-capture.bulk"],
             Area::Expedientes => &["live.expedientes.capture.bulk"],
         }

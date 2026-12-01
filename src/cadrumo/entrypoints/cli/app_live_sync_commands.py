@@ -22,7 +22,7 @@ _AREA_NAME_LOCALE_KEYS: Final[dict[AeatSyncStatusArea, str]] = {
     AeatSyncStatusArea.CENSUS: "desktop.aeat_sync.area.census.name",
     AeatSyncStatusArea.IDENTITY_CHECKS: "desktop.aeat_sync.area.identity.name",
     AeatSyncStatusArea.NOTIFICATIONS: "desktop.aeat_sync.area.notifications.name",
-    AeatSyncStatusArea.IVA_WALLET: "desktop.aeat_sync.area.vat.name",
+    AeatSyncStatusArea.IVA_WALLET: "desktop.aeat_sync.area.iva.name",
     AeatSyncStatusArea.FILED_DECLARATIONS: "desktop.aeat_sync.area.filed.name",
     AeatSyncStatusArea.EXPEDIENTES: "desktop.aeat_sync.area.expedientes.name",
     AeatSyncStatusArea.BORRADOR_100: "desktop.aeat_sync.area.borrador.name",

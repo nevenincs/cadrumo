@@ -294,7 +294,7 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
     }
 }
 
-/// The one-step whole-history pull: its declarations, VAT balance and
+/// The one-step whole-history pull: its declarations, IVA balance and
 /// notifications stages, each settled on its own. Something kept beside a
 /// failed stage or pair is partial; none where the result does not read as
 /// the pull's.

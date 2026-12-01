@@ -1055,12 +1055,12 @@ desktop:
       identity:
         about: Whether AEAT recognises your tax ID and name.
         name: Tax ID check
+      iva:
+        about: VAT credit carried to later periods.
+        name: VAT balance
       notifications:
         about: Messages AEAT sent you.
         name: Notifications
-      vat:
-        about: VAT credit carried to later periods.
-        name: VAT balance
     areas: Data from AEAT
     attempt:
       failed: Couldn't update on {date}.

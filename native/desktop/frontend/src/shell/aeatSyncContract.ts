@@ -6,7 +6,7 @@
  * The areas a run brings, in the fixed order they run.
  */
 export type AeatSyncBringArea =
-  "census" | "identity" | "notifications" | "vat" | "filed" | "expedientes";
+  "census" | "identity" | "notifications" | "iva" | "filed" | "expedientes";
 
 /**
  * The years and modelos of filed declarations a person may choose.

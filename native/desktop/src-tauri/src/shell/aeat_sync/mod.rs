@@ -90,7 +90,7 @@ pub(crate) struct Plan {
     pub(crate) whole_history: bool,
 }
 impl Plan {
-    /// The whole filed history, VAT balance and notifications in one step.
+    /// The whole filed history, IVA balance and notifications in one step.
     pub(crate) fn whole_history() -> Self {
         Self {
             areas: vec![Area::Filed],
@@ -396,7 +396,7 @@ impl RelayDriver {
         }
     }
 
-    async fn vat(&self) -> Settled {
+    async fn iva(&self) -> Settled {
         let Some(years) = self.served_years("iva_wallet_years").await else {
             return Settled::of(Outcome::Failed(Reason::Unavailable));
         };
@@ -612,7 +612,7 @@ impl run::Driver for RelayDriver {
             Step::Verify(definition) => self.verify(definition).await,
             Step::Notifications => self.notifications().await,
             Step::Document(certificado) => self.document(certificado).await,
-            Step::Vat => self.vat().await,
+            Step::Iva => self.iva().await,
             Step::Wallet => self.wallet().await,
             Step::Expedientes => self.expedientes().await,
             Step::Discover => {
@@ -694,7 +694,7 @@ fn window_area(area: &str) -> Option<&'static str> {
         "census" => "census",
         "identity_checks" => "identity",
         "notifications" => "notifications",
-        "iva_wallet" => "vat",
+        "iva_wallet" => "iva",
         "filed_declarations" => "filed",
         "expedientes" => "expedientes",
         "borrador_100" => "borrador",
@@ -991,7 +991,7 @@ pub async fn aeat_sync_scope(
         .ok_or_else(|| bare("unavailable"))
 }
 
-/// Brings the whole filed history, VAT balance and notifications in one
+/// Brings the whole filed history, IVA balance and notifications in one
 /// operation. It has no stop point: once started it runs to its end. Refused
 /// as busy while a run of the session still moves.
 #[tauri::command]

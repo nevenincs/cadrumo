@@ -25,8 +25,8 @@ pub(crate) enum Step {
     /// The document of one read notification the backend served as not yet
     /// held, by its AEAT reference; the window only sees the item's address.
     Document(String),
-    /// The VAT balance carried forward over every year the backend serves.
-    Vat,
+    /// The IVA balance carried forward over every year the backend serves.
+    Iva,
     /// The compensations AEAT holds pending for the declaration period the
     /// backend serves as the wallet's target.
     Wallet,
@@ -39,7 +39,7 @@ pub(crate) enum Step {
         year: u16,
         forms: Vec<String>,
     },
-    /// The whole filed history, VAT balance and notifications in one
+    /// The whole filed history, IVA balance and notifications in one
     /// operation, with no stop point inside it.
     History,
 }
@@ -270,8 +270,8 @@ impl Run {
                     (Step::Verify("live.verify.tgvi"), Some(Part::Tgvi), false),
                 ],
                 Area::Notifications => vec![(Step::Notifications, Some(Part::List), false)],
-                Area::Vat => vec![
-                    (Step::Vat, Some(Part::History), false),
+                Area::Iva => vec![
+                    (Step::Iva, Some(Part::History), false),
                     (Step::Wallet, Some(Part::Wallet), false),
                 ],
                 Area::Filed => vec![(Step::Discover, None, true)],

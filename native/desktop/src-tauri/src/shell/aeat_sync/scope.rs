@@ -30,7 +30,7 @@ fn area(name: &str) -> Option<Area> {
         "census" => Area::Census,
         "identity_checks" => Area::Identity,
         "notifications" => Area::Notifications,
-        "iva_wallet" => Area::Vat,
+        "iva_wallet" => Area::Iva,
         "filed_declarations" => Area::Filed,
         "expedientes" => Area::Expedientes,
         _ => return None,

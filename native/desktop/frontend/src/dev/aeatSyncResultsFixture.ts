@@ -288,7 +288,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           }),
           summary("notifications", { new_count: 2 }),
           summary("expedientes", {}),
-          summary("vat", {
+          summary("iva", {
             outcome: "nothing_found",
             not_available: [
               { part: 7, year: null, kind: "wallet", reason: "no_period" },
@@ -317,7 +317,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           summary("census", {}),
           summary("filed", {}),
           summary("notifications", {}),
-          summary("vat", {}),
+          summary("iva", {}),
           summary("borrador", { outcome: "nothing_found", at: null }),
           summary("identity", {}),
         ],
@@ -331,7 +331,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           summary("census", { outcome: "nothing_found" }),
           summary("filed", { outcome: "nothing_found" }),
           summary("notifications", { outcome: "nothing_found" }),
-          summary("vat", { outcome: "nothing_found" }),
+          summary("iva", { outcome: "nothing_found" }),
           summary("borrador", { outcome: "nothing_found", at: null }),
           summary("identity", { outcome: "nothing_found" }),
         ],
@@ -379,7 +379,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
               { part: 0, year: null, kind: null, reason: "unavailable" },
             ],
           }),
-          summary("vat", {
+          summary("iva", {
             outcome: "failed",
             failed: [
               {
@@ -408,7 +408,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           summary("census", { outcome: "unknown", at: ago(1) }),
           summary("filed", { outcome: "unknown", at: ago(1), new_count: 2 }),
           summary("notifications", { outcome: "brought" }),
-          summary("vat", { outcome: "brought" }),
+          summary("iva", { outcome: "brought" }),
           summary("borrador", { outcome: "nothing_found", at: null }),
           summary("identity", { outcome: "brought" }),
         ],

@@ -133,7 +133,7 @@ fn areas_run_in_the_fixed_order() {
             Area::Census,
             Area::Identity,
             Area::Notifications,
-            Area::Vat,
+            Area::Iva,
             Area::Filed,
             Area::Expedientes
         ]
@@ -159,13 +159,13 @@ fn selection(value: Value) -> Result<Plan> {
 
 #[test]
 fn a_selection_runs_each_area_once_in_the_fixed_order() {
-    let plan = selection(json!({"areas": ["filed", "census", "filed", "vat"]})).unwrap();
-    assert_eq!(plan.areas, [Area::Census, Area::Vat, Area::Filed]);
+    let plan = selection(json!({"areas": ["filed", "census", "filed", "iva"]})).unwrap();
+    assert_eq!(plan.areas, [Area::Census, Area::Iva, Area::Filed]);
     for area in [
         "census",
         "identity",
         "notifications",
-        "vat",
+        "iva",
         "filed",
         "expedientes",
     ] {
@@ -245,7 +245,7 @@ fn the_window_is_served_each_year_and_form_under_a_key_stable_for_the_session() 
     let answered = serde_json::to_value(&first).unwrap();
     assert_eq!(
         answered,
-        json!({"areas": ["census", "identity", "notifications", "vat", "filed", "expedientes"],
+        json!({"areas": ["census", "identity", "notifications", "iva", "filed", "expedientes"],
             "filed": {"years": [{"key": "year-0", "year": 2024}, {"key": "year-1", "year": 2025}],
                 "forms": [{"key": "form-0", "form": "130"}, {"key": "form-1", "form": "303"}]}})
     );
@@ -263,11 +263,11 @@ fn the_window_is_served_each_year_and_form_under_a_key_stable_for_the_session() 
 fn a_choice_is_resolved_from_the_keys_of_the_latest_scope_served() {
     let (book, _) = served_book(&scoped(&every_area(), &[2024, 2025], &["130", "303"]));
     let plan = chosen(
-        json!({"areas": ["filed", "vat"], "filed": {"years": ["year-1"], "forms": ["form-1"]}}),
+        json!({"areas": ["filed", "iva"], "filed": {"years": ["year-1"], "forms": ["form-1"]}}),
         &book,
     )
     .unwrap();
-    assert_eq!(plan.areas, [Area::Vat, Area::Filed]);
+    assert_eq!(plan.areas, [Area::Iva, Area::Filed]);
     let choice = plan.filed.unwrap();
     assert_eq!(choice.years, Set::from([2025]));
     assert_eq!(choice.forms, Set::from(["303".to_owned()]));
@@ -279,7 +279,7 @@ fn a_choice_is_resolved_from_the_keys_of_the_latest_scope_served() {
         // A choice that names nothing, or names years for no filed read.
         json!({"areas": ["filed"], "filed": {"years": [], "forms": ["form-0"]}}),
         json!({"areas": ["filed"], "filed": {"years": ["year-0"], "forms": []}}),
-        json!({"areas": ["vat"], "filed": {"years": ["year-0"], "forms": ["form-0"]}}),
+        json!({"areas": ["iva"], "filed": {"years": ["year-0"], "forms": ["form-0"]}}),
         json!({"areas": ["filed"], "filed": {"years": ["year-0"]}}),
     ] {
         assert!(chosen(refused.clone(), &book).is_err(), "{refused}");
@@ -304,14 +304,14 @@ fn a_key_the_latest_scope_no_longer_serves_and_an_area_outside_it_are_refused() 
     assert!(chosen(stale, &book).is_err(), "2024 is not served any more");
     let current = json!({"areas": ["filed"], "filed": {"years": ["year-1"], "forms": ["form-1"]}});
     assert!(chosen(current, &book).is_ok());
-    assert!(chosen(json!({"areas": ["vat", "filed"]}), &book).is_err());
+    assert!(chosen(json!({"areas": ["iva", "filed"]}), &book).is_err());
 }
 
 #[tokio::test]
 async fn no_choice_keeps_the_full_default_queue_whatever_scope_was_served() {
     let (book, _) = served_book(&scoped(&every_area(), &[2025], &["303"]));
     let request =
-        json!({"areas": ["expedientes", "filed", "vat", "notifications", "identity", "census"]});
+        json!({"areas": ["expedientes", "filed", "iva", "notifications", "identity", "census"]});
     let served = chosen(request, &book).unwrap();
     assert_eq!(served, everything());
     assert_eq!(served.filed, None);
@@ -473,7 +473,7 @@ fn plan(value: Value) -> Plan {
     selection(value).unwrap()
 }
 fn everything() -> Plan {
-    plan(json!({"areas": ["expedientes", "filed", "vat", "notifications", "identity", "census"]}))
+    plan(json!({"areas": ["expedientes", "filed", "iva", "notifications", "identity", "census"]}))
 }
 
 /// Starts `plan` and follows it with `driver` until the driver loop ends.
@@ -520,7 +520,7 @@ async fn a_run_brings_the_areas_in_the_fixed_order_and_filed_declarations_year_b
             Step::Verify("live.verify.nif-iva"),
             Step::Verify("live.verify.tgvi"),
             Step::Notifications,
-            Step::Vat,
+            Step::Iva,
             Step::Wallet,
             Step::Discover,
             filed(2024, &["130", "303"]),
@@ -608,7 +608,7 @@ async fn stop_lets_the_item_in_flight_settle_and_starts_nothing_further() {
     assert_eq!(queue::lock(&run).state, RunState::Stopped);
     let shown = states(&run);
     assert!(shown.contains(&(Area::Notifications, None, ItemState::Brought)));
-    assert!(shown.contains(&(Area::Vat, None, ItemState::NotStarted)));
+    assert!(shown.contains(&(Area::Iva, None, ItemState::NotStarted)));
     assert!(shown.contains(&(Area::Filed, None, ItemState::NotStarted)));
     let snapshot = queue::lock(&run).snapshot();
     assert_eq!(snapshot.areas[4].state, queue::AreaState::NotStarted);
@@ -631,7 +631,7 @@ async fn an_ended_session_pauses_and_resume_starts_from_the_first_item_not_broug
     let (run, driver) = follow(&everything(), driver).await;
     assert_eq!(queue::lock(&run).state, RunState::Paused);
     let shown = states(&run);
-    assert!(shown.contains(&(Area::Vat, None, ItemState::Brought)));
+    assert!(shown.contains(&(Area::Iva, None, ItemState::Brought)));
     assert!(shown.contains(&(Area::Filed, None, ItemState::Failed)));
     let paused = queue::lock(&run).snapshot();
     assert_eq!(paused.areas[4].items[0].reason, Some(Reason::SessionEnded));
@@ -675,7 +675,7 @@ async fn an_ended_session_pauses_whatever_the_capture_reported_and_resume_reads_
         (Step::Verify("live.verify.tgvi"), "unknown"),
         (Step::Notifications, "none"),
         (Step::Notifications, "unknown"),
-        (Step::Vat, "unknown"),
+        (Step::Iva, "unknown"),
         (Step::Wallet, "unknown"),
         (Step::Expedientes, "unknown"),
         (Step::Discover, "none"),
@@ -789,7 +789,7 @@ async fn an_unknown_item_is_read_again_only_once_the_person_was_told() {
     // A failed item needs no warning, and one driver follows the queue.
     assert_eq!(queue::lock(&run).retry(Area::Census, None, false), Ok(true));
     assert_eq!(
-        queue::lock(&run).retry(Area::Vat, None, true),
+        queue::lock(&run).retry(Area::Iva, None, true),
         Err(queue::Refusal::Invalid)
     );
     assert_eq!(
@@ -1091,7 +1091,7 @@ fn results() -> Vec<Row> {
             "filing_evidence_conflict_count": 0,
             "pair_outcomes": [{"modelo": "303", "year": 2025, "row_count": rows}]})
     };
-    let vat = |captured: u64| {
+    let iva = |captured: u64| {
         json!({"captured_count": captured, "calculation_observation_count": 0,
             "failed_declaration_count": 0})
     };
@@ -1120,9 +1120,9 @@ fn results() -> Vec<Row> {
         ),
         (
             "live.iva-wallet.history-capture",
-            vat(2),
+            iva(2),
             Outcome::Brought,
-            vat(0),
+            iva(0),
             Outcome::NothingFound,
         ),
         (
@@ -1243,7 +1243,7 @@ fn the_outcome_table_reads_every_capture_an_item_submits() {
     );
 }
 
-/// A whole-history result with `pairs`, the VAT balance and notifications
+/// A whole-history result with `pairs`, the IVA balance and notifications
 /// stages, and `failures` stage failures.
 fn history(pairs: Value, wallet: &str, notices: &str, failures: &[&str]) -> Value {
     let pairs = pairs.as_array().unwrap().clone();
@@ -1278,7 +1278,7 @@ fn the_whole_history_reads_partial_where_something_was_kept_beside_a_failure() {
     assert_eq!(
         read(history(kept.clone(), "skipped_no_target", "captured", &[])).0,
         Outcome::Brought,
-        "a VAT balance with no period to read is no failure"
+        "a IVA balance with no period to read is no failure"
     );
     for partly in [
         history(kept.clone(), "failed", "captured", &["iva_wallet: x"]),
@@ -1356,12 +1356,12 @@ fn a_capture_with_failed_parts_is_failed_and_counts_what_it_kept() {
             "pair_outcomes": [{"row_count": 3}]}),
     );
     assert_eq!(held.0, Outcome::Brought, "rows already held are found");
-    let vat = table::succeeded(
+    let iva = table::succeeded(
         "live.iva-wallet.history-capture",
         &json!({"captured_count": 1, "calculation_observation_count": 0,
             "failed_declaration_count": 1}),
     );
-    assert_eq!(vat.0, Outcome::Failed(Reason::Other));
+    assert_eq!(iva.0, Outcome::Failed(Reason::Other));
 }
 
 #[test]
@@ -1540,7 +1540,7 @@ fn no_identifier_code_or_path_reaches_the_window() {
             "census",
             "identity",
             "notifications",
-            "vat",
+            "iva",
             "filed",
             "expedientes",
             "borrador"
@@ -1577,7 +1577,7 @@ fn no_identifier_code_or_path_reaches_the_window() {
             Step::Verify("live.verify.nif-iva") => {
                 Settled::of(Outcome::NotAvailable(Reason::SignInMethod))
             }
-            Step::Vat => Settled::of(Outcome::Failed(Reason::Refused)),
+            Step::Iva => Settled::of(Outcome::Failed(Reason::Refused)),
             Step::Wallet => Settled::of(Outcome::NotAvailable(Reason::NoPeriod)),
             Step::Census => Settled {
                 outcome: Outcome::Brought,
@@ -1600,8 +1600,8 @@ fn no_identifier_code_or_path_reaches_the_window() {
     leaks(&window.to_string());
     assert_eq!(results.areas[0].at.as_deref(), at);
     assert!(results.areas[0].review_pending);
-    let vat = results.areas.iter().find(|a| a.area == Area::Vat).unwrap();
-    assert_eq!((json!(vat.outcome), vat.failed.len()), (json!("failed"), 1));
+    let iva = results.areas.iter().find(|a| a.area == Area::Iva).unwrap();
+    assert_eq!((json!(iva.outcome), iva.failed.len()), (json!("failed"), 1));
     let register = results
         .areas
         .iter()
@@ -2356,14 +2356,14 @@ async fn the_documents_served_to_bring_run_after_the_notifications_list_once_eac
         Step::Notifications => listed(&["1001", "1002", "1001"]),
         _ => brought(step, times),
     });
-    let (run, driver) = follow(&plan(json!({"areas": ["vat", "notifications"]})), driver).await;
+    let (run, driver) = follow(&plan(json!({"areas": ["iva", "notifications"]})), driver).await;
     assert_eq!(
         driver.ran(),
         [
             Step::Notifications,
             document("1001"),
             document("1002"),
-            Step::Vat,
+            Step::Iva,
             Step::Wallet
         ]
     );
@@ -2450,7 +2450,7 @@ async fn a_read_served_as_not_available_is_never_resumed_or_retried() {
         Step::Wallet => Settled::of(Outcome::NotAvailable(Reason::NoPeriod)),
         _ => brought(step, times),
     });
-    let (run, _) = follow(&plan(json!({"areas": ["identity", "vat"]})), driver).await;
+    let (run, _) = follow(&plan(json!({"areas": ["identity", "iva"]})), driver).await;
     let snapshot = queue::lock(&run).snapshot();
     let identity = &snapshot.areas[0];
     assert_eq!(

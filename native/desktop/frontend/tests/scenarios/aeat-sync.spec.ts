@@ -197,13 +197,13 @@ test("the page names its seven areas and their states from what is served", asyn
     filed: "possibly_stale",
     expedientes: "current",
     notifications: "possibly_stale",
-    vat: "never_brought",
+    iva: "never_brought",
     borrador: "unavailable",
     identity: "current",
   };
   for (const [id, state] of Object.entries(states))
     await expect(area(page, id), id).toHaveAttribute("data-state", state);
-  await expect(area(page, "vat")).toContainText(
+  await expect(area(page, "iva")).toContainText(
     label("desktop.aeat_sync.state.never_brought"),
   );
   await expect(area(page, "borrador")).toContainText(
@@ -283,7 +283,7 @@ test("one action brings everything and each area can be updated on its own", asy
   await expect
     .poll(() => calls(target, "aeatSync.start"))
     .toEqual([
-      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
+      "aeatSync.start census,filed,expedientes,notifications,iva,identity",
     ]);
   await done(page).click();
   await button(area(page, "notifications"), "desktop.aeat_sync.update_area", {
@@ -300,7 +300,7 @@ test("one action brings everything and each area can be updated on its own", asy
   await expect
     .poll(() => calls(target, "aeatSync.start"))
     .toEqual([
-      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
+      "aeatSync.start census,filed,expedientes,notifications,iva,identity",
       "aeatSync.start notifications",
     ]);
 });
@@ -390,7 +390,7 @@ test("a running update is shown again when the page is, and stops when asked", a
   expect(await calls(target, "aeatSyncRun.stop")).toHaveLength(1);
   // What was reached is in the results, and the parts not reached say so.
   await expect(results(again)).toBeVisible();
-  await expect(progress(again).locator('[data-area="vat"]')).toContainText(
+  await expect(progress(again).locator('[data-area="iva"]')).toContainText(
     label("desktop.aeat_sync.progress.not_started"),
   );
   await done(again).click();
@@ -429,7 +429,7 @@ test("a missing secure browser is installed in the page and the update then goes
   await expect
     .poll(() => calls(target, "aeatSync.start"))
     .toEqual([
-      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
+      "aeatSync.start census,filed,expedientes,notifications,iva,identity",
     ]);
   await expect(results(page)).toBeVisible();
 });
@@ -504,7 +504,7 @@ test("waiting for the phone shows the approval and carries the update on once ap
   await expect
     .poll(() => calls(target, "aeatSync.start"))
     .toEqual([
-      "aeatSync.start census,filed,expedientes,notifications,vat,identity",
+      "aeatSync.start census,filed,expedientes,notifications,iva,identity",
     ]);
   await expect(phone).toHaveCount(0);
   await expect(results(page)).toBeVisible();
@@ -1095,7 +1095,7 @@ test("the guide opens the served Renta page in the person's browser and shows th
 // by its own horizon; the page words and marks what it is served.
 const HORIZONS = [
   ["notifications", 7],
-  ["vat", 30],
+  ["iva", 30],
   ["census", 90],
   ["filed", 90],
   ["identity", 90],

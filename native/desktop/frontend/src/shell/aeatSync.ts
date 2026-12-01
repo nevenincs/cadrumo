@@ -12,7 +12,7 @@ export type AeatSyncAreaId =
   | "filed"
   | "expedientes"
   | "notifications"
-  | "vat"
+  | "iva"
   | "borrador"
   | "identity";
 
@@ -22,7 +22,7 @@ export const AEAT_SYNC_AREAS: readonly AeatSyncAreaId[] = [
   "filed",
   "expedientes",
   "notifications",
-  "vat",
+  "iva",
   "borrador",
   "identity",
 ];
@@ -89,7 +89,7 @@ export type AeatSyncPort = {
   start(profile: string, request: AeatSyncStart): Promise<void>;
   /** What the person may choose before an update; it reaches no network. */
   scope(profile: string): Promise<AeatSyncScope>;
-  /** Asks the host to bring the whole filed history, the VAT balance and
+  /** Asks the host to bring the whole filed history, the IVA balance and
    * the notifications in one step, which cannot be stopped once started.
    * Refused while an update goes on. */
   startWholeHistory(profile: string): Promise<void>;

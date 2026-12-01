@@ -1106,12 +1106,12 @@ desktop:
       identity:
         about: Si la AEAT reconoce tu NIF y tu nombre.
         name: Comprobación del NIF
+      iva:
+        about: Crédito de IVA que pasa a periodos posteriores.
+        name: Saldo de IVA
       notifications:
         about: Mensajes que te envió la AEAT.
         name: Notificaciones
-      vat:
-        about: Crédito de IVA que pasa a periodos posteriores.
-        name: Saldo de IVA
     areas: Datos de la AEAT
     attempt:
       failed: No se pudo actualizar el {date}.

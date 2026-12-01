@@ -1080,12 +1080,12 @@ desktop:
       identity:
         about: Felismeri-e az AEAT az adóazonosítódat és a neved.
         name: Adóazonosító ellenőrzése
+      iva:
+        about: Későbbi időszakra átvitt áfa-jóváírás.
+        name: Áfa-egyenleg
       notifications:
         about: Az AEAT által küldött üzenetek.
         name: Értesítések
-      vat:
-        about: Későbbi időszakra átvitt áfa-jóváírás.
-        name: Áfa-egyenleg
     areas: AEAT-adatok
     attempt:
       failed: 'Nem sikerült frissíteni: {date}.'
