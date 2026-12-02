@@ -1053,7 +1053,13 @@ def iva_wallet_error_verification_finding(
         kind=ModeloVerificationFindingKind.BLOCKING_RULE,
         severity=ModeloVerificationFindingSeverity.BLOCKING,
         casilla_id=M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA,
-        message_locale_key="application.modelo.findings.iva_wallet_precondition_failed",
+        # An earlier 303 only calculated here is a cause the filer can act on, so the
+        # finding states it; its sentence needs no fact the finding lacks.
+        message_locale_key=(
+            "application.iva_wallet.decision_reason.local_calculation_only"
+            if error.translated_message == "application.iva_wallet.decision_reason.local_calculation_only"
+            else "application.modelo.findings.iva_wallet_precondition_failed"
+        ),
         message_facts={
             "condition_id": error.precondition_failure.verdict.failed_condition_id,
             "scenario_id": error.precondition_failure.scenario_id,
