@@ -7687,6 +7687,10 @@ operation:
         match:
           description: Suggest which invoices belong to which movements.
           name: Suggest invoice links
+        presented-declarations:
+          description: Name the declarations already presented whose period holds
+            an invoice's dates.
+          name: Find presented declarations for an invoice
         preview:
           description: Show the figures of a draft invoice before saving it.
           name: Preview an invoice

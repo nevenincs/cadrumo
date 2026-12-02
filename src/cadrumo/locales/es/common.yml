@@ -7869,6 +7869,10 @@ operation:
         match:
           description: Sugiere qué facturas corresponden a qué movimientos.
           name: Sugerir vínculos de facturas
+        presented-declarations:
+          description: Nombra las declaraciones ya presentadas cuyo periodo incluye
+            las fechas de una factura.
+          name: Buscar declaraciones presentadas de una factura
         preview:
           description: Muestra las cifras de una factura en borrador antes de guardarla.
           name: Vista previa de una factura

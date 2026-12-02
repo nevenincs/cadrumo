@@ -7853,6 +7853,10 @@ operation:
         match:
           description: Suggereix quines factures corresponen a quins moviments.
           name: Suggerir vincles de factures
+        presented-declarations:
+          description: Indica les declaracions ja presentades el període de les quals
+            inclou les dates d'una factura.
+          name: Cercar declaracions presentades d'una factura
         preview:
           description: Mostra les xifres d'una factura en esborrany abans de desar-la.
           name: Previsualitzar una factura

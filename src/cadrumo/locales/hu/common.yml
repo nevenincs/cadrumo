@@ -7831,6 +7831,10 @@ operation:
         match:
           description: Javasolja, melyik számla melyik tételhez tartozik.
           name: Számlakapcsolások javaslata
+        presented-declarations:
+          description: Megnevezi azokat a már benyújtott bevallásokat, amelyek időszakába
+            a számla dátumai esnek.
+          name: Benyújtott bevallások keresése egy számlához
         preview:
           description: Megmutatja egy számlatervezet összegeit mentés előtt.
           name: Számla előnézete
