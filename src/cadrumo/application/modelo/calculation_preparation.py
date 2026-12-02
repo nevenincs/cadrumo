@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 
 from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.casilla_id import CasillaId
-from ...core.external_constants import DEFAULT_CURRENCY, OutputLanguage
+from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
@@ -88,7 +88,7 @@ from .required_binding_gate import (
     require_modelo_required_bindings_resolved,
     resolved_required_profile_binding_values,
 )
-from .value_presentation import format_casilla_value
+from .value_presentation import amount_in_currency_words, format_casilla_value
 from .work_form_wording import period_words
 from .work_profile import ModeloWorkProfile
 
@@ -437,15 +437,10 @@ def _movement_words(movement: Transaction, language: OutputLanguage) -> dict[str
     """The date, description and signed amount the person knows the movement by."""
     raw = movement.raw
     magnitude = -raw.amount if movement.direction is TransactionDirection.OUTGOING else raw.amount
-    amount = (
-        format_casilla_value(magnitude, data_type="money", language=language)
-        if raw.currency == DEFAULT_CURRENCY
-        else f"{format_casilla_value(magnitude, data_type='decimal', language=language)} {raw.currency}"
-    )
     return {
         "movement_date": format_casilla_value(raw.value_date or raw.booked_date, data_type="date", language=language),
         "movement_description": raw.description.strip() or "-",
-        "movement_amount": amount,
+        "movement_amount": amount_in_currency_words(magnitude, raw.currency, language),
     }
 
 
@@ -482,11 +477,6 @@ _INVOICE_REMEDIED_PREFLIGHT_REASONS = frozenset({"invoice_iva_category_unresolve
 
 def _invoice_words(invoice: Invoice, language: OutputLanguage) -> dict[str, str]:
     """The direction, number, counterpart, date and total the person knows the invoice by."""
-    amount = (
-        format_casilla_value(invoice.grand_total, data_type="money", language=language)
-        if invoice.currency == DEFAULT_CURRENCY
-        else f"{format_casilla_value(invoice.grand_total, data_type='decimal', language=language)} {invoice.currency}"
-    )
     return {
         "invoice": tr(
             _LEDGER_HOLD_INVOICE_LOCALE_KEYS[invoice.kind],
@@ -495,7 +485,7 @@ def _invoice_words(invoice: Invoice, language: OutputLanguage) -> dict[str, str]
             counterparty=invoice.counterparty_name,
         ),
         "invoice_date": format_casilla_value(invoice.issued_at, data_type="date", language=language),
-        "invoice_amount": amount,
+        "invoice_amount": amount_in_currency_words(invoice.grand_total, invoice.currency, language),
     }
 
 

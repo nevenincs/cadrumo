@@ -30,7 +30,7 @@ from typing import Final
 from pydantic import BaseModel, Field
 
 from ...core.errors.hierarchy import InternalInvariantError
-from ...core.external_constants import OutputLanguage
+from ...core.external_constants import DEFAULT_CURRENCY, OutputLanguage
 from ...core.i18n.render import lookup_translation
 from ...core.iban import mask_iban as mask_iban_text
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -320,6 +320,13 @@ def money_words(amount: Decimal | str, language: OutputLanguage) -> str:
     return format_casilla_value(Decimal(amount), data_type="money", language=language)
 
 
+def amount_in_currency_words(amount: Decimal | str, currency: str, language: OutputLanguage) -> str:
+    """Write ``amount`` of ``currency`` in ``language``: euros as a box writes money, others with their code."""
+    if currency == DEFAULT_CURRENCY:
+        return money_words(amount, language)
+    return f"{format_casilla_value(Decimal(amount), data_type='decimal', language=language)} {currency}"
+
+
 def absent_value_text(language: OutputLanguage) -> str:
     """Return the words that stand in for a value nobody supplied."""
     return _catalogue_text(VALUE_ABSENT_LOCALE_KEY, language)
@@ -336,6 +343,7 @@ __all__ = [
     "ValuePresentationCatalogueError",
     "ValuePresentationKind",
     "absent_value_text",
+    "amount_in_currency_words",
     "date_words",
     "format_casilla_value",
     "group_decimal_text",

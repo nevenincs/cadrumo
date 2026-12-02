@@ -31,7 +31,7 @@ from ...core.i18n.render import tr
 from ...domain.calculations.registry.modelo_localization import binding_label_text
 from ...domain.modelos.verification_report import ModeloVerificationFinding
 from ...domain.user_profile.labels import profile_field_label_key
-from .value_presentation import format_casilla_value, money_words
+from .value_presentation import amount_in_currency_words, format_casilla_value, money_words
 
 #: What a producer states for a list of periods that is empty.
 NO_PERIODS_FACT: Final = "none"
@@ -93,6 +93,7 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         # Dates.
         "activity_start_date": FindingFactKind.DATE,
         "transaction_date": FindingFactKind.DATE,
+        "invoice_date": FindingFactKind.DATE,
         # Boxes, by casilla id or printed number.
         "casilla_id": FindingFactKind.BOX,
         "open_casilla_id": FindingFactKind.BOX,
@@ -195,6 +196,11 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "expected": FindingFactKind.OFFICIAL_CODE,
         # Numbers printed on the filer's own documents.
         "invoice_number": FindingFactKind.DOCUMENT_NUMBER,
+        # The other party printed on the filer's own invoice, kept as written.
+        "invoice_counterparty": FindingFactKind.DOCUMENT_NUMBER,
+        # An invoice's total, written in the currency its own fact names.
+        "invoice_total": FindingFactKind.MONEY,
+        "invoice_currency": FindingFactKind.TECHNICAL,
         # Profile details, by the labels the profile shows them under.
         "profile_fields": FindingFactKind.PROFILE_FIELDS,
         # The filer's own sector names in their prorrata register, kept as written.
@@ -248,6 +254,9 @@ A verification report keeps the facts its run produced, so a sentence whose
 fact was added later reads that fact from the earlier one rather than show its
 placeholder.
 """
+
+_CURRENCY_OF_AMOUNT_FACTS: Final[Mapping[str, str]] = MappingProxyType({"invoice_total": "invoice_currency"})
+"""An amount fact keyed to the fact naming its currency, so the amount is written in that currency."""
 
 _PERIOD_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
     {
@@ -506,6 +515,11 @@ def finding_message_text(
             stated[name] = stated[earlier]
     facts: dict[str, str] = {}
     for name, value in stated.items():
+        currency = stated.get(_CURRENCY_OF_AMOUNT_FACTS.get(name, ""))
+        amount = None if currency is None else _figure(value)
+        if currency is not None and amount is not None:
+            facts[name] = amount_in_currency_words(amount, str(currency), language)
+            continue
         text = fact_text(
             FINDING_FACT_KINDS.get(name, FindingFactKind.TECHNICAL),
             value,
