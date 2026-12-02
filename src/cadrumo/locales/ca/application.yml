@@ -2449,6 +2449,8 @@ application:
         si no va pagar cap premi.
       profile_fact_unrecorded: 'Per calcular la casella {box}, registra al teu perfil:
         {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'Per calcular la casella {box}, registra
+        al teu perfil: {field}, per a l''exercici {ejercicio}.'
       register_cost_exceeds_paid: '{elements}: aquests elements indiquen un cost de
         {cost}, i els moviments que anomenen van pagar {paid}.'
       register_owned_acquisition: '{element}: el moviment del {row_date} per {row_amount}

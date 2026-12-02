@@ -389,10 +389,13 @@ class ProfileFieldView(BaseModel):
     parts_spec: ProfileFieldPartsSpec | None = Field(default=None)
     """What a packed field's part is and its sub-fields in words, or ``None`` for a field that is not packed."""
     value_words: str | None = Field(default=None)
-    """A stated date as the window's other dates read, in the output language, or ``None``.
+    """The stored value as the page shows it, in the output language, or ``None`` to show it as stored.
 
-    ``None`` for any field that is not a date, an unstated or masked one, and
-    stored text that names no day; :attr:`value` stays the one stored text.
+    A stated date reads as the window's other dates read. A field stated per
+    ejercicio names each value with the ejercicios it covers and says the rest
+    state none, since only a dated fact answers a year. ``None`` for any other
+    field, an unstated or masked one, and stored text that names no day;
+    :attr:`value` stays the one stored text.
     """
     row_index: str | None = Field(default=None)
     """Which instance of a repeated fact this row belongs to, if any.
@@ -459,7 +462,9 @@ def relocalize_profile_field(view: ProfileFieldView) -> ProfileFieldView:
             "choices": choices,
             "parts": served.parts,
             "parts_spec": served.spec,
-            "value_words": _date_value_words(view.field_type, view.value, masked=view.masked),
+            "value_words": _date_value_words(view.field_type, view.value, masked=view.masked)
+            if view.ejercicio_answer is None
+            else _ejercicio_value_words(view.ejercicio_answer, view.value, choices),
         }
     )
 
@@ -473,6 +478,44 @@ def _date_value_words(field_type: ProfileFieldType, value: str | None, *, masked
     except ValueError:
         return None
     return date_words(day, OutputLanguage(output_language()))
+
+
+def _ejercicio_value_words(
+    answer: ProfileFieldEjercicioAnswer, value: str | None, choices: tuple[ProfileFieldChoice, ...]
+) -> str | None:
+    """Each value a field stated per ejercicio holds, with the ejercicios it covers and that the rest state none.
+
+    The stored text alone reads as if it held for every year, while only a fact
+    dated into an ejercicio answers that ejercicio. An undated value answers
+    none, and is worded so; ``None`` where nothing is stored at all.
+    """
+    labels = {choice.value: choice.label for choice in choices}
+    years_by_value: dict[str, list[int]] = {}
+    for statement in answer.statements:
+        years_by_value.setdefault(statement.value, []).append(statement.ejercicio)
+    if not years_by_value:
+        if value is None or not profile_value_is_present(value):
+            return None
+        return tr("flows.manager.ejercicio_value.undated", value=labels.get(value.strip(), value))
+    stated = "; ".join(
+        tr(
+            "flows.manager.ejercicio_value.stated",
+            value=labels.get(token, token),
+            ejercicios=", ".join(str(year) for year in years),
+        )
+        for token, years in years_by_value.items()
+    )
+    return tr("flows.manager.ejercicio_value.others_unstated", stated=stated)
+
+
+def _ejercicio_answer_update(
+    view: ProfileFieldView, answers: Mapping[str, ProfileFieldEjercicioAnswer]
+) -> dict[str, object]:
+    """The per-ejercicio questions and the words naming the years each value covers, or nothing to change."""
+    answer = answers.get(view.path)
+    if answer is None:
+        return {}
+    return {"ejercicio_answer": answer, "value_words": _ejercicio_value_words(answer, view.value, view.choices)}
 
 
 def _multiple_choice_update(
@@ -1127,7 +1170,7 @@ def build_profile_overview(
         fields = tuple(
             view.model_copy(
                 update={
-                    "ejercicio_answer": ejercicio_answers.get(view.path),
+                    **_ejercicio_answer_update(view, ejercicio_answers),
                     **_multiple_choice_update(view, multiple_choices),
                 }
             )

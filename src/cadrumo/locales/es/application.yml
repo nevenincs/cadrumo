@@ -2454,6 +2454,8 @@ application:
         si no pagó ningún premio.
       profile_fact_unrecorded: 'Para calcular la casilla {box}, registra en tu perfil:
         {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'Para calcular la casilla {box}, registra
+        en tu perfil: {field}, para el ejercicio {ejercicio}.'
       register_cost_exceeds_paid: '{elements}: estos elementos indican un coste de
         {cost}, y los movimientos que nombran pagaron {paid}.'
       register_owned_acquisition: '{element}: el movimiento del {row_date} por {row_amount}

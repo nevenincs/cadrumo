@@ -67,6 +67,10 @@ flows:
       write_failed: The field could not be saved. Try again.
       write_in_flight: Saving the previous field. Wait for it to finish, then try
         again.
+    ejercicio_value:
+      others_unstated: '{stated}; no other tax year stated'
+      stated: '{value} ({ejercicios})'
+      undated: '{value} (no tax year, so it counts for none)'
     field_unavailable: Unavailable profile field
     help:
       about: 'About this setting:'

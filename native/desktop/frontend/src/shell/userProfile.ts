@@ -17,8 +17,9 @@ export type ProfileField = {
   multiple?: boolean;
   help: string[] | null;
   about: string;
-  /** A stated date in the words the window reads every other date in; absent
-   * or null for anything else, which shows as stated. */
+  /** The value as the backend words it: a stated date as the window reads
+   * every other date, a detail stated per ejercicio with the years each value
+   * covers; absent or null for anything else, which shows as stored. */
   value_words?: string | null;
   row_index: string | null;
   /** Set on a detail stated per ejercicio: the wizard questions that answer

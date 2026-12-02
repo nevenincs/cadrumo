@@ -2334,6 +2334,8 @@ application:
         --ledger-payment-withholding`, or change the movement's IRPF category if it
         paid no prize.
       profile_fact_unrecorded: 'To calculate box {box}, record in your profile: {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'To calculate box {box}, record in your
+        profile: {field}, for tax year {ejercicio}.'
       register_cost_exceeds_paid: '{elements}: these assets state a cost of {cost},
         and the ledger entries they name paid {paid}.'
       register_owned_acquisition: '{element}: the ledger entry of {row_date} for {row_amount}

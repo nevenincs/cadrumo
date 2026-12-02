@@ -2411,6 +2411,8 @@ application:
         vagy módosítsd a mozgás IRPF-kategóriáját, ha nem nyereményt fizetett ki.
       profile_fact_unrecorded: 'A(z) {box} mező kiszámításához rögzítsd a profilodban:
         {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'A(z) {box} mező kiszámításához rögzítsd
+        a profilodban: {field}, a(z) {ejercicio} adóévre.'
       register_cost_exceeds_paid: '{elements}: ezek az eszközök {cost} költséget adnak
         meg, a megnevezett tételek pedig {paid} összeget fizettek.'
       register_owned_acquisition: '{element}: a(z) {row_date} napi, {row_amount} összegű
