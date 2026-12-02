@@ -235,14 +235,14 @@ class FormCellBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplat
         self.values.append(SheetValueCell(address=address, value=value, role="label"))
         self.formats.append(SheetNumberFormat(address=address, data_type=data_type, pattern=pattern))
 
-    def _design_figure(self, casilla_id: str, literal: str, decimals: int | None) -> str | Decimal:
-        """The figure the official design prints in a box, read with the fichero's implied decimals."""
-        figure = read_design_value(literal, decimals if decimals is not None else self.export_decimals.get(casilla_id))
-        if figure is None and literal.isdigit() and int(literal) == 0:
-            # The design record fixes some tipos, such as the 303's box 17, as the bare
-            # text 00000 with no implied decimals; zero reads the same at every scale.
-            figure = Decimal(0)
-        return literal if figure is None else figure
+    def _design_figure(self, casilla_id: str, literal: str, decimals: int | None) -> Decimal | None:
+        """The figure the official design prints in a box, read with the fichero's implied decimals.
+
+        ``None`` when the design states no figure, as the editor form reads it:
+        a file constant such as the 303's ``00000`` in boxes 151 and 17 is a
+        placeholder the file always carries, not a rate, so its cell stays empty.
+        """
+        return read_design_value(literal, decimals if decimals is not None else self.export_decimals.get(casilla_id))
 
     def value(
         self, casilla_id: str, column: int, end: int, *, constant: str | None = None, decimals: int | None = None

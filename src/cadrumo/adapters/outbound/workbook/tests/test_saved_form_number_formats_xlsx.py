@@ -4,6 +4,8 @@ The figures are synthetic and stated by hand: a 1.000,00 € base taxed at the
 design's 21 % tipo gives 210,00 €; 500,00 € at a saved 21 % gives 105,00 €;
 the State's share is 100 % of a 681,00 € result. A rate cell holds the fraction
 and shows the percentage, so ``21 %`` is the number 0,21 and never ``2100 %``.
+A box the design fixes as a file constant of zeros (the 303's 151 and 17) is a
+placeholder, not a rate: its cell stays empty, with no number and no format.
 """
 
 from datetime import UTC, datetime
@@ -26,12 +28,19 @@ from .....application.export.review_snapshot import (
     ReviewSourceKind,
     seal_review_snapshot,
 )
+from .....application.modelo.work_form_context import export_decimal_index
 from .....application.storage.calc_sheets.records import TabName
 from .....application.storage.calc_sheets.review_labels import ReviewWorkbookLabels
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
 from .....core.external_constants import OutputLanguage
 from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.schema import RegistrySnapshot
+from .....domain.calculations.registry.schema_form_layouts import (
+    FormCellKind,
+    FormFieldBlock,
+    FormGridBlock,
+    FormLayoutDefinition,
+)
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.modelos.calculation_revision import CalculationRevisionState
 from .....domain.modelos.calculation_revision_rendering import CalculationRenderingSnapshot
@@ -43,7 +52,7 @@ _PERCENT = '[$-C0A]0"\N{NO-BREAK SPACE}"%'
 _EUROS = '[$-C0A]#,##0.00" €"'
 
 #: Hand-stated saved figures by box. A box an edition does not declare is left out of that edition; where
-#: the edition's design prints a box's tipo (such as 08 or 17), the form shows the design's figure.
+#: the edition's design fixes a box (such as 08 or 17), the form shows the design's figure or its placeholder.
 _SAVED: dict[str, Decimal] = {
     "07": Decimal("1000.00"),
     "08": Decimal("21"),
@@ -71,8 +80,43 @@ _EXPECTED: dict[str, tuple[float, str]] = {
     "166": (0.21, _PERCENT),
     "167": (105, _EUROS),
     "16": (300, _EUROS),
-    "17": (0, _PERCENT),
 }
+
+#: Boxes some editions fix as the file constant ``00000``: a placeholder the file always carries, never a rate.
+_PLACEHOLDER_BOXES = ("151", "17")
+
+
+def _unscaled_zero_constants(layout: FormLayoutDefinition) -> set[str]:
+    """The boxes the layout fixes with a literal of zeros alone and no declared scale of its own.
+
+    Where the edition's export field emits the box with implied decimals, the
+    file carries the box's own figure and the zeros read as one; only a box the
+    record design fixes as a bare constant is a placeholder.
+    """
+    fixed: set[str] = set()
+    for page in layout.pages:
+        for section in page.sections:
+            for block in section.blocks:
+                if (
+                    isinstance(block, FormFieldBlock)
+                    and block.casilla_id is not None
+                    and block.design_constant is not None
+                    and block.literal_decimals is None
+                    and set(block.design_constant) == {"0"}
+                ):
+                    fixed.add(block.casilla_id)
+                elif isinstance(block, FormGridBlock):
+                    fixed.update(
+                        cell.casilla_id
+                        for row in block.rows
+                        for cell in row.cells
+                        if cell.kind is FormCellKind.DESIGN_CONSTANT
+                        and cell.casilla_id is not None
+                        and cell.literal is not None
+                        and cell.literal_decimals is None
+                        and set(cell.literal) == {"0"}
+                    )
+    return fixed
 
 
 def _review(snapshot: RegistrySnapshot, generation: str, year: int, period: str) -> ReviewSnapshotContent:
@@ -179,3 +223,9 @@ def test_saved_303_form_formats_each_box_by_its_own_type(year: int, period: str)
             continue
         actual = [(cell.value, cell.number_format) for cell in shown[number]]
         assert actual == [expected], (number, actual)
+
+    # A placeholder box of the design is left empty, as the editor form shows it: no figure and no rate claimed.
+    placeholders = _unscaled_zero_constants(layout) - set(export_decimal_index(snapshot.revision))
+    for number in placeholders & set(_PLACEHOLDER_BOXES):
+        actual = [(cell.value, cell.number_format) for cell in shown[number]]
+        assert actual == [(None, "General")], (number, actual)
