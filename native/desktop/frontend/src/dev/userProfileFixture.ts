@@ -33,6 +33,9 @@ declare global {
       /** The profile states no taxpayer name, and the product heads it with
        * `name`, the name it was created under. */
       servedName(name: string): void;
+      /** The next read serves the detail's value `words` as the host words
+       * them, and its stored `value` when one is given. */
+      servedValueWords(path: string, words: string, value?: string): void;
       /** The providers whose passphrase or password was saved. */
       credentials(): string[];
       /** How many times a credential save was sent, whatever came of it. */
@@ -143,6 +146,11 @@ export function userProfileFixture(
       ])
         fieldOf(path)!.value = null;
       created = name;
+      changed();
+    },
+    servedValueWords(path: string, words: string, value?: string) {
+      if (value !== undefined) fieldOf(path)!.value = value;
+      fieldOf(path)!.value_words = words;
       changed();
     },
     completeWithMissing() {
