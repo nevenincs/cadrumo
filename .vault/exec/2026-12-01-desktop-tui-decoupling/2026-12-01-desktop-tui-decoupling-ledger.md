@@ -5,7 +5,7 @@ tags:
 date: '2026-12-01'
 modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:f919fea1716b1c03e6fa1faadc85dae9b478cafb8bf5aa72f574ecf75542c2c4'
+body_hash: 'sha256:4176faff01852688c307c493092cf8046af534bdd895cc835ea608e19f0880a1'
 related:
   - "[[2026-12-01-desktop-tui-decoupling-plan]]"
 ---
@@ -279,6 +279,20 @@ related:
 - `S05` `verify:` `lint-imports` -> `pass`
 - `S05` `verify:` `frontend-typecheck` -> `pass`
 - `S05` `by:` `W-148A`
+- `S06` `M` `.vault/adr/2026-10-03-application-packaging-adr.md`
+- `S06` `M` `.vault/adr/2026-10-04-application-sign-in-adr.md`
+- `S06` `M` `.vault/adr/2026-10-04-desktop-shell-adr.md`
+- `S06` `M` `.vault/adr/2026-10-04-runtime-manager-architecture-adr.md`
+- `S06` `M` `.vault/adr/2026-10-05-desktop-design-system-adr.md`
+- `S06` `M` `.vault/adr/2026-10-06-desktop-shell-capabilities-shell-profile-reads-adr.md`
+- `S06` `M` `.vault/adr/2026-11-15-desktop-shell-console-environment-adr.md`
+- `S06` `M` `.vault/adr/2026-12-01-desktop-tui-decoupling-adr.md`
+- `S06` `M` `.vault/index/desktop-tui-decoupling.index.md`
+- `S06` `M` `native/desktop/frontend/README.md`
+- `S06` `M` `.vault/plan/2026-12-01-desktop-tui-decoupling-plan.md`
+- `S06` `verify:` `vault-check-edited-records` -> `pass`
+- `S06` `verify:` `readme-prettier` -> `pass`
+- `S06` `by:` `W-148A`
 
 ## Notes
 
@@ -288,3 +302,4 @@ related:
 - `S03` palette.spec.ts:241 fails at HEAD as well; its TUI rail test is removed in S04
 - `S04` Playwright 475 pass; 5 calendar scenario failures (calendar-place today, drift, moved stop; calendar-months 229, 527) also fail on the pre-S04 frontend against the same build. dev/locales: 3 failures from other workers' uncommitted diagnostics and installation keys.
 - `S05` The TUI operator command is aeat app tui; no cadrumo-runtime tui command exists. The package smoke runs python -I -m `cadrumo_runtime.host.frontend.tui` --self-test in `windows_verify` product evidence; not executed against a built package here. desktop.fmt flags only another worker's uncommitted shell/mod.rs. packaged-harness: 2 environmental failures (200 ms CDP connect, missing packaged host.json).
+- `S06` User docs already name aeat app tui and never placed the TUI in the window; only the frontend README changed. Plan S05 row and Verification corrected from cadrumo-runtime tui to aeat app tui. Choice A (descriptor-pair recovery handoff) recorded in the decoupling ADR implementation notes. Linux sign-in landed in f4e66b4a27.
