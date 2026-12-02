@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-design-system'
 date: '2026-10-05'
-modified: '2026-10-31'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:c0aa7f0703d61bdc5e45bb2d7034d6035e2d81ecf795b3804edd9e05a37210c7'
+body_hash: 'sha256:4fbb961317775dbb6acd2dbb86667815eea090c051201766d9635472e047c06c'
 related:
   - "[[2026-10-05-desktop-design-system-reference]]"
   - "[[2026-10-04-desktop-shell-adr]]"
@@ -178,3 +178,10 @@ Accepted by the user on 2026-10-31.
 - **Number entry and language.** Reading typed numbers follows `2026-10-04-desktop-shell-adr`. Staged values stay in memory.
 
 File names and the editor props are hypotheses within these commitments.
+
+### Amendment 2026-12-02: no TUI pane
+
+Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the operator on 2026-12-01 on the ruling that the TUI is internal and never triggers from the desktop. Applied by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`.
+
+- "Opened whenever the active profile has no live sign-in and the TUI pane would otherwise start" now reads "opened whenever the active profile has no live sign-in".
+- The rail order drops the TUI item: search, docs home, the shortcuts group, the bottom-panel toggle, then settings alone in the last group.

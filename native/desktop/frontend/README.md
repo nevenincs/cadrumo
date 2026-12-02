@@ -162,8 +162,9 @@ The terminals show deterministic fixture sessions in the real xterm view: type
 `exit` in the console or `exit()` in the Python tab to see an exited session,
 then Enter to restart it. Hiding the panel keeps its sessions.
 
-The window does not embed the TUI. Run it from a terminal with
-`cadrumo-runtime tui`.
+The window never starts the TUI. The TUI is a console interface: run it from
+a terminal with `aeat app tui`. The installation acts it offers without a
+sign-in are in the window's Settings, under the Instalación dialog.
 
 The documentation pane shows a stand-in documentation site. The development
 server starts it beside itself, on the same address and fixed port 15372; the

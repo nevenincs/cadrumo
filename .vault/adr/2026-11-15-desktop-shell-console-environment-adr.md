@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-shell'
 date: '2026-11-15'
-modified: '2026-11-15'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:ceaef05d742dc6a2b5535dcd05d2ee8779cc341c4333a41af79e185bfb6319f8'
+body_hash: 'sha256:c8044b6ae85c2cd730db1e5b698f3516be04996c16556cd5f28cffc4e9ee0068'
 related:
   - '[[2026-11-15-desktop-shell-console-environment-reference]]'
   - '[[2026-10-04-desktop-shell-adr]]'
@@ -76,3 +76,10 @@ Option A keeps one owner for each fact: cadrumo-agent owns provisioning, the ser
 - Accepted cost: a program that keeps running after sign-out or a profile switch keeps its old home until the person restarts it; its `cadrumo-mcp` calls are refused once the profile differs.
 - Provider programs write their own transcripts into the provider home. This record makes no claim about protecting them at rest; whether that is acceptable under the private-data rule is for the operator.
 - Reconsider if the operator accepts option B, if cadrumo-agent changes its provider home layout or hosting contract, or if admission for console-started tool servers is refused by design.
+
+## Amendment 2026-12-02: the tui kind is removed
+
+Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the operator on 2026-12-01 on the ruling that the TUI is internal and never triggers from the desktop. Applied by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`.
+
+- The `tui` terminal kind is removed from the host. Constraint 5's last sentence now reads "The `python` kind is unchanged".
+- The `console` kind's environment is unchanged.

@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#runtime-manager-architecture'
 date: '2026-10-04'
-modified: '2026-12-01'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:6b10877bfdb80ef9b87d1bb46996a052502dd350f9d2623b9a894d19cbae8b9e'
+body_hash: 'sha256:275eac54666104f30b64b0e0b57b7ee1813e4cc88ba09d200c3ec97dace6c5fa'
 related:
   - "[[2026-10-04-runtime-manager-architecture-requirements-research]]"
   - "[[2026-10-03-runtime-manager-architecture-research]]"
@@ -431,3 +431,9 @@ Superseded sentences:
 What changed besides these sentences: the manager image runs on Linux, as the installed session owner, with no login start and no tray; the desktop hosts the shared manager core on Linux as it does on macOS; and both bind a process under the user manager by the session-binding record.
 
 Unchanged: native same-owner, same-session admission, held pidfds, image and start-identity checks, the runtime's independence from frontend and manager crashes, and the refusal of root, elevated and unsupported identity states. This amendment chooses no libsystemd minimum for the runtime or the manager. Linux activation still needs a disposable graphical runner proving native login and autostart, crash and logout lifetime, two distinct installed releases, package ownership and upgrade and uninstall acceptance. None of that has run.
+
+## Amendment 2026-12-02: approval prompts belong to the submitting frontend
+
+Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the operator on 2026-12-01 on the ruling that the TUI is internal and never triggers from the desktop. Applied by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`.
+
+- "Approval prompts belong to the TUI" now reads "Approval prompts belong to the frontend that submitted the operation; the desktop answers its own and never hands one to a TUI". The same sentence in the `2026-10-04-desktop-shell-adr` amendment list reads the same way.

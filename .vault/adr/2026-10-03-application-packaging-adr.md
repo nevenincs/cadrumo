@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#application-packaging'
 date: '2026-10-03'
-modified: '2026-10-29'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:61068c76f93171c16848978125ac31ebe81ef5ca7c1b26249d8491bcc1b56a4c'
+body_hash: 'sha256:8e5815ca77d3a0c7059c0a4a259782267a05e30f124315a017673cb673611f34'
 related:
   - "[[2026-10-03-application-packaging-research]]"
   - "[[2026-10-03-runtime-without-service-manager-adr]]"
@@ -142,3 +142,10 @@ The composition retains existing runtime and declaration ownership while adding 
 ## Consequences
 
 The application gains a coherent package and data contract, at the cost of native build/release tooling and explicit storage transition work. Tauri is settled. The listed lifecycle, distribution and ABI choices need evidence before implementation commits to them; this record neither installs services nor claims the package exists.
+
+### Amendment 2026-12-02: the desktop presents no TUI
+
+Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the operator on 2026-12-01 on the ruling that the TUI is internal and never triggers from the desktop. Applied by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`.
+
+- `cadrumo.exe` presents no TUI. "It presents a bundled open-source terminal and later GUI screens" now reads "It presents GUI screens and console and Python terminals; it never starts the TUI".
+- The TUI remains a console interface, started with `aeat app tui`. Package verification checks it on the command-line side: it starts the module that command launches in its headless self-test and requires an orderly exit.

@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#application-sign-in'
 date: '2026-10-04'
-modified: '2026-10-28'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:1218db394c5a91ae5ad835d3ddfc5e7434ca76bc22772f1ef81dddc7f292f336'
+body_hash: 'sha256:46dd471ca3725d62e9bdadf01213761902544960a84b883f2e7ca19dfb3652b6'
 related:
   - "[[2026-10-04-application-sign-in-reference]]"
   - "[[2026-09-26-mcp-purpose-authentication-profile-access-adr]]"
@@ -333,3 +333,12 @@ Accepted 2026-10-27 under `2026-10-27-sede-browser-adr`, on the user's choice of
 - The runtime gains one pushed binary lane, the view stream, used only by the `live.sede.view` operation. It runs on a dedicated verified connection on each leg, worker to host and host to window, never on the person connection or an operation channel. On those connections only, a new frame kind `B` carries image chunks and the bytes of a download or upload the person chose, and `J` carries control documents; `S` and `E` never appear there, and every other connection keeps refusing `B`. The frame layout, credit and bounds are ruled in `2026-10-27-sede-browser-adr`.
 - The window attaches to a view by asking on its own person connection, receiving a single-use attach token valid for 10 seconds, and presenting it as the first document of the view connection from the same native peer. The token binds the lane to the exact admitted desktop session that submitted the operation; it is never journaled, logged or persisted.
 - Retiring the window's person session (sign-out, lock, idle or absolute deadline, generation change, lock-down) unbinds the lane at once and cancels the view. The lane grants no other authority and never extends the idle deadline by itself. Person input sent on it counts as the person's activity under the 2026-10-15 amendment, at the window's existing bounded rate, because it is the person's keyboard and pointer input on an admitted person frontend.
+
+## Amendment 2026-12-02: no sign-in handover to a TUI
+
+Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the operator on 2026-12-01 on the ruling that the TUI is internal and never triggers from the desktop. Applied by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`.
+
+- The desktop sign-in is offered on Linux, bound to the user's one active graphical login.
+- The desktop never hands sign-in, recovery or a `PROFILE_LOCKED` resume to a TUI. "`PROFILE_LOCKED` refusals are handed to the TUI, which owns the resume flow" and "Recovery and `PROFILE_LOCKED` hand over to the TUI" now apply to the TUI's own command-line use only; the window handles a locked profile in its own sign-in view.
+- "It is shown before the TUI pane starts whenever the active profile has no live sign-in" now reads "It is shown whenever the active profile has no live sign-in".
+- The TUI's own behaviour as a command-line interface is unchanged: automatic resume first, the "Stay signed in" opt-in, event subscription, global sign-out and "Lock this window".

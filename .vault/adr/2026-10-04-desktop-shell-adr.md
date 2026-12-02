@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-shell'
 date: '2026-10-04'
-modified: '2026-11-20'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:960934e2b335b1a17e4c97a13b3e3e3c2c8fa9606deb1579f6d35c4c7b53395c'
+body_hash: 'sha256:9c453dae9e8eb7ea34d7680617f3539cfb2b375a7cbb4f90acea2aaf4b0a89ce'
 related:
   - "[[2026-10-04-desktop-shell-reference]]"
   - "[[2026-10-03-application-packaging-adr]]"
@@ -484,3 +484,15 @@ Basis: the operator authorised this amendment by demand on 2026-11-20, relayed b
 - `family` is a closed vocabulary, starting with `ledger_classification`. `revision` is the opaque revision the backend serves. The cue carries no private fact and grants nothing.
 - The window re-reads through the typed read operation, gated on revision. It also re-reads on subscribe and on window focus. No periodic polling is added.
 - The shell shows a background-task indicator. The window still holds no domain data: the indicator renders what the read returns.
+
+## Amendment 2026-12-02: the desktop never starts the TUI
+
+Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the operator on 2026-12-01 on the ruling that the TUI is internal and never triggers from the desktop. Applied by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`. The accepted text above is kept as history; where it conflicts, this amendment governs.
+
+- The main area holds the documentation and the pages. It never holds the TUI. "A main area that splits the packaged user documentation, in a cross-origin iframe, with the Cadrumo TUI" now reads "a main area that holds the packaged user documentation, in a cross-origin iframe, and the window's pages".
+- Terminal kinds are `console` and `python`, at most one live session each. The `tui` kind is removed from the host; an open request naming it is refused.
+- `Mod+Shift+T` and the TUI rail button are retired. A saved layout that names the TUI pane degrades to the default layout.
+- The close prompt keyed to a fact the TUI reports, that it has an open interaction, is retired with the pane.
+- The shell no longer withholds or starts a TUI on sign-in state; it shows the sign-in view on the same conditions as before.
+- The shell offers the sessionless installation acts on a Settings, Instalación screen through closed host commands that start the canonical command line. This is an exception to "no runtime control", limited to the acts the runtime's installation table serves. The window holds no act, rule or wording of its own.
+- A person may still start the TUI by hand in the console pane. That is a command they type; the app never issues it and never reacts to it.
