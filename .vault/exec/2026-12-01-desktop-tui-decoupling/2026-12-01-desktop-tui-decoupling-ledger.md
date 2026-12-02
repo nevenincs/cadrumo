@@ -5,7 +5,7 @@ tags:
 date: '2026-12-01'
 modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:27fbcecc8e99b588194976fd7922897938bc59baf143fd0042dc80b46c0f6f45'
+body_hash: 'sha256:f919fea1716b1c03e6fa1faadc85dae9b478cafb8bf5aa72f574ecf75542c2c4'
 related:
   - "[[2026-12-01-desktop-tui-decoupling-plan]]"
 ---
@@ -246,6 +246,39 @@ related:
 - `S04` `verify:` `locale-drift` -> `pass`
 - `S04` `verify:` `playwright-touched-specs` -> `pass`
 - `S04` `by:` `W-148A`
+- `S05` `M` `dev/packaging/native/platforms/windows_verify.py`
+- `S05` `A` `dev/packaging/native/tests/test_tui_self_test_verification.py`
+- `S05` `M` `native/application/src/process/status.rs`
+- `S05` `M` `native/application/src/runtime_client/session.rs`
+- `S05` `M` `native/application/tests/diagnostics.rs`
+- `S05` `M` `native/application/tests/webview_diagnostics.rs`
+- `S05` `M` `native/desktop/frontend/src/dev/fixtures/logs.ts`
+- `S05` `M` `native/desktop/frontend/src/ipc/contract.ts`
+- `S05` `M` `native/desktop/frontend/src/ipc/terminalFrames.ts`
+- `S05` `M` `native/desktop/src-tauri/src/logs/host.rs`
+- `S05` `M` `native/desktop/src-tauri/src/logs/severity.rs`
+- `S05` `M` `native/desktop/src-tauri/src/logs/tests.rs`
+- `S05` `M` `native/desktop/src-tauri/src/terminal/console_environment.rs`
+- `S05` `M` `native/desktop/src-tauri/src/terminal/mod.rs`
+- `S05` `M` `native/desktop/src-tauri/src/terminal/tests.rs`
+- `S05` `M` `native/desktop/src-tauri/src/terminal/tests/live.rs`
+- `S05` `M` `native/desktop/tests/packaged-harness.test.mjs`
+- `S05` `M` `native/desktop/tests/packaged.test.mjs`
+- `S05` `M` `native/desktop/tests/packaged/browser.mjs`
+- `S05` `M` `native/desktop/tests/packaged/failure-capture.mjs`
+- `S05` `M` `native/desktop/tests/packaged/session.mjs`
+- `S05` `M` `native/desktop/tests/packaged/terminal-observer.mjs`
+- `S05` `M` `native/desktop/tests/terminal-observer.test.mjs`
+- `S05` `verify:` `desktop-host-unit-test` -> `pass`
+- `S05` `verify:` `desktop-host-live-clippy` -> `pass`
+- `S05` `verify:` `application.rust` -> `pass`
+- `S05` `verify:` `application.clippy` -> `pass`
+- `S05` `verify:` `terminal-observer-test` -> `pass`
+- `S05` `verify:` `packaged-harness-agent-pane` -> `pass`
+- `S05` `verify:` `windows-verify-pytest` -> `pass`
+- `S05` `verify:` `lint-imports` -> `pass`
+- `S05` `verify:` `frontend-typecheck` -> `pass`
+- `S05` `by:` `W-148A`
 
 ## Notes
 
@@ -254,3 +287,4 @@ related:
 - `S01` tests/scenarios/palette.spec.ts:533 (ledger invoice selection) fails in this worktree; it touches no installation code.
 - `S03` palette.spec.ts:241 fails at HEAD as well; its TUI rail test is removed in S04
 - `S04` Playwright 475 pass; 5 calendar scenario failures (calendar-place today, drift, moved stop; calendar-months 229, 527) also fail on the pre-S04 frontend against the same build. dev/locales: 3 failures from other workers' uncommitted diagnostics and installation keys.
+- `S05` The TUI operator command is aeat app tui; no cadrumo-runtime tui command exists. The package smoke runs python -I -m `cadrumo_runtime.host.frontend.tui` --self-test in `windows_verify` product evidence; not executed against a built package here. desktop.fmt flags only another worker's uncommitted shell/mod.rs. packaged-harness: 2 environmental failures (200 ms CDP connect, missing packaged host.json).
