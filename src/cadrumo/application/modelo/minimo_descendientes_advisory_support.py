@@ -821,6 +821,8 @@ _DESCENDANT_MINIMUM_NOT_COMPUTED_KEY: Final[str] = "application.modelo.findings.
 def descendant_minimum_not_computed_findings(target: CalculationRevision) -> tuple[ModeloVerificationFinding, ...]:
     """The served limitation of a result that leaves out the mínimo por descendientes, once per box it names.
 
+    ``target`` is the :class:`CalculationRevision` whose result is checked.
+
     A profile that neither records a descendant nor states that there are none
     leaves the minimum unworked (LIRPF art. 58). Leaving a minimum out cannot
     lower the tax, so the check warns and discloses it rather than refusing; a
