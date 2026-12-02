@@ -50,6 +50,7 @@ from ....application.modelo.calculation_summary_presentation import (
     FACT_REVISION_STATE_LOCALE_KEY,
     REVISION_STATE_LOCALE_KEYS,
 )
+from ....application.modelo.edit_value_grammar import ModeloEditRatioUnit
 from ....application.modelo.export_sink import ModeloExportOutputPathError
 from ....application.operations.models import OperationIdentity, OperationRequest
 from ....application.operations.owner import OperationExecutorContext
@@ -361,17 +362,17 @@ def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -
     _revision, plan = _saved_review_plan(repos)
 
     header, *rows = _table(plan, TabName.CALCULOS)
-    assert header[:5] == [
+    # A return with no repeating rows has no row column, so no column stands empty.
+    assert header[:4] == [
         report_catalogue_text(key, OutputLanguage.ES)
         for key in (
             COLUMN_SECTION_LOCALE_KEY,
             COLUMN_CASILLA_LOCALE_KEY,
             COLUMN_CONCEPT_LOCALE_KEY,
-            "application.storage.calc_sheets.review.labels.row",
             COLUMN_AMOUNT_LOCALE_KEY,
         )
     ]
-    assert header[5] == report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES)
+    assert header[4] == report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES)
     assert rows
     printed = [row for row in rows if row[1]]
     assert printed and all(_PRINTED_BOX.fullmatch(str(row[1])) for row in printed)
@@ -417,3 +418,31 @@ def test_saved_review_speaks_plainly(repos: Repos) -> None:
 
     for fragment in ("capturad", "instantánea", "paquete", "Hallazgo", "Fuente histórica", "registrad"):
         assert not [text for text in shown if fragment in text], fragment
+
+
+def test_saved_review_workbook_writes_rates_as_percent_numbers(repos: Repos) -> None:
+    """Every figure of the Cálculos sheet is a number in the materialized workbook; a rate shows as a percentage.
+
+    The rate cell holds the fraction and its format shows the same decimals the
+    report's words write, so ``20 %`` is the number 0.2 shown as a percentage.
+    """
+    from ....adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
+    from ....application.modelo.value_presentation import percentage_figure
+
+    _revision, plan = _saved_review_plan(repos)
+    book = load_workbook(BytesIO(materialize_export_plan(plan)))
+    sheet = book[TabName.CALCULOS.value]
+    header = [cell.value for cell in sheet[4]]
+    amount_column = header.index(report_catalogue_text(COLUMN_AMOUNT_LOCALE_KEY, OutputLanguage.ES)) + 1
+    assert None not in header[: header.index(report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES))]
+    amounts = [sheet.cell(row=row, column=amount_column) for row in range(5, sheet.max_row + 1)]
+    assert amounts and not [cell.value for cell in amounts if isinstance(cell.value, str) and "%" in cell.value]
+    rates = [cell for cell in amounts if "%" in cell.number_format]
+    assert rates, "the 130 review carries a rate box"
+    for cell in rates:
+        assert isinstance(cell.value, (int, float))
+        figure = percentage_figure(Decimal(str(cell.value)) * 100, ModeloEditRatioUnit.PERCENT)
+        assert figure is not None
+        exponent = figure.as_tuple().exponent
+        places = -exponent if isinstance(exponent, int) and exponent < 0 else 0
+        assert cell.number_format.endswith(("0" if places == 0 else "0." + "0" * places) + '" "%')

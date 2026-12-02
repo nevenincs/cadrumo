@@ -202,9 +202,15 @@ def test_a_ratio_reads_as_a_percentage_only_where_its_unit_is_declared() -> None
         return format_casilla_value(value, data_type="ratio", language=language, ratio_unit=unit)
 
     assert ratio(Decimal("21"), ModeloEditRatioUnit.PERCENT, OutputLanguage.EN) == f"21{_PERCENT}"
-    assert ratio(Decimal("10.50"), ModeloEditRatioUnit.PERCENT, OutputLanguage.ES) == f"10,50{_PERCENT}"
+    assert ratio(Decimal("10.50"), ModeloEditRatioUnit.PERCENT, OutputLanguage.ES) == f"10,5{_PERCENT}"
+    # One rate has one spelling whatever scale its source kept: a design literal "0" and an engine "0.00" agree.
+    assert ratio(Decimal("0"), ModeloEditRatioUnit.PERCENT, OutputLanguage.ES) == f"0{_PERCENT}"
+    assert ratio(Decimal("0.00"), ModeloEditRatioUnit.PERCENT, OutputLanguage.ES) == f"0{_PERCENT}"
+    assert ratio(Decimal("21.00"), ModeloEditRatioUnit.PERCENT, OutputLanguage.ES) == f"21{_PERCENT}"
+    assert ratio(Decimal("100.00"), ModeloEditRatioUnit.PERCENT, OutputLanguage.ES) == f"100{_PERCENT}"
+    assert ratio(Decimal("1.75"), ModeloEditRatioUnit.PERCENT, OutputLanguage.ES) == f"1,75{_PERCENT}"
     assert ratio("4", ModeloEditRatioUnit.PERCENT, OutputLanguage.CA) == f"4{_PERCENT}"
-    # A fraction moves its point by exactly two places, keeping every digit it carried.
+    # A fraction moves its point by exactly two places, keeping every digit that states a value.
     assert ratio(Decimal("0.21"), ModeloEditRatioUnit.FRACTION, OutputLanguage.EN) == f"21{_PERCENT}"
     assert ratio(Decimal("0.1275"), ModeloEditRatioUnit.FRACTION, OutputLanguage.HU) == f"12,75{_PERCENT}"
     assert ratio(Decimal("-0.5"), ModeloEditRatioUnit.FRACTION, OutputLanguage.EN) == f"{_MINUS}50{_PERCENT}"

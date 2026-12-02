@@ -134,7 +134,7 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
         assert cells["'Detalle'!W5"] == labels("unattributed")
     else:
         assert cells["'Cálculos'!B5"] == "29"
-        assert cells["'Cálculos'!E5"] == Decimal("25.20")
+        assert cells["'Cálculos'!D5"] == Decimal("25.20")
         assert cells["'Detalle'!W5"] == labels("casilla") + " 29"
     visible = " ".join(str(cell.value) for cell in plan.value_cells)
     for identifier in ("a" * 12, "b" * 12, "c" * 12, "d" * 12, "e" * 12, "f" * 12, "1" * 12, "law", "official-source"):

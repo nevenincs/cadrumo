@@ -9,7 +9,8 @@ way in the PDF a filer keeps.
 
 Formatting never rounds. A value keeps every fractional digit it carries; a
 money amount with fewer than two places is padded to two, which adds no
-precision it did not have. A number whose spelling this module cannot read is
+precision it did not have. A percentage drops trailing zeros, so one rate has
+one spelling whatever scale its source kept. A number whose spelling this module cannot read is
 shown exactly as stored rather than guessed at.
 
 Absence is never a figure. :func:`format_casilla_value` has no arm for ``None``:
@@ -217,9 +218,8 @@ def _format_declared_ratio(
     ratio_unit: ModeloEditRatioUnit | None,
     language: OutputLanguage,
 ) -> str | None:
-    shift = None if ratio_unit is None else _PERCENT_SHIFT.get(ratio_unit)
-    if kind is ValuePresentationKind.RATIO and shift is not None:
-        return _format_percentage(value, shift=shift, language=language)
+    if kind is ValuePresentationKind.RATIO and ratio_unit in _PERCENT_SHIFT:
+        return _format_percentage(value, ratio_unit=ratio_unit, language=language)
     return None
 
 
@@ -298,12 +298,18 @@ def _format_quantity(value: object, *, kind: ValuePresentationKind, language: Ou
     return f"{grouped}{_EURO_SUFFIX}" if kind is ValuePresentationKind.MONEY else grouped
 
 
-def _format_percentage(value: object, *, shift: int, language: OutputLanguage) -> str | None:
-    """Format a ratio as a percentage, moving the decimal point ``shift`` places; ``None`` when unreadable.
+def percentage_figure(value: object, ratio_unit: ModeloEditRatioUnit | None) -> Decimal | None:
+    """The percentage a ratio states, as every surface writes it; ``None`` when it is not one or cannot be read.
 
-    Moving the point is exact, so a stored fraction reads as its percentage
-    with every digit it carried and nothing rounded.
+    The decimal point moves by the unit's declared shift, which is exact, and
+    trailing zeros are dropped, so a rate stored as ``0`` and one stored as
+    ``0.00`` both read ``0 %`` and ``21.00`` reads ``21 %``: one rate, one
+    spelling, whatever scale its source kept. No digit that states a value is
+    dropped and nothing rounds.
     """
+    shift = None if ratio_unit is None else _PERCENT_SHIFT.get(ratio_unit)
+    if shift is None or isinstance(value, bool):
+        return None
     if isinstance(value, (Decimal, int)):
         number = Decimal(value)
     else:
@@ -311,7 +317,21 @@ def _format_percentage(value: object, *, shift: int, language: OutputLanguage) -
         if _DECIMAL_TOKEN.match(text) is None:
             return None
         number = Decimal(text)
-    grouped = group_decimal_text(_decimal_text(number.scaleb(shift)), language, minus=SCREEN_MINUS_SIGN)
+    if not number.is_finite():
+        return None
+    figure = number.scaleb(shift).normalize()
+    exponent = figure.as_tuple().exponent
+    return figure.quantize(Decimal(1)) if isinstance(exponent, int) and exponent > 0 else figure
+
+
+def _format_percentage(
+    value: object, *, ratio_unit: ModeloEditRatioUnit | None, language: OutputLanguage
+) -> str | None:
+    """Format a ratio as its :func:`percentage_figure`; ``None`` when unreadable."""
+    figure = percentage_figure(value, ratio_unit)
+    if figure is None:
+        return None
+    grouped = group_decimal_text(_decimal_text(figure), language, minus=SCREEN_MINUS_SIGN)
     return None if grouped is None else f"{grouped}{_PERCENT_SUFFIX}"
 
 
@@ -348,5 +368,6 @@ __all__ = [
     "format_casilla_value",
     "group_decimal_text",
     "money_words",
+    "percentage_figure",
     "value_presentation_kind",
 ]
