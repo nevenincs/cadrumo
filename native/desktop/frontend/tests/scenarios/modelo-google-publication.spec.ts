@@ -15,6 +15,12 @@ async function review(target: Page, answer: "publishes" | "refuses") {
   return target.getByRole("dialog");
 }
 
+declare global {
+  interface Window {
+    __releasePublication?: () => void;
+  }
+}
+
 const card = (target: Page) =>
   target.getByRole("region", { name: label("google_review.offer.title") });
 
@@ -105,3 +111,41 @@ for (const code of ["review_changed", "unknown", "unavailable"])
     await expect(dialog).toBeHidden();
     await expect(busy(target)).toHaveCount(0);
   });
+
+test("a running Google publication shows it is running and cannot be pressed again", async ({
+  page: target,
+}) => {
+  const dialog = await review(target, "publishes");
+  // The answer is held until the scenario lets it go, as the runtime holds
+  // it while it writes to Google.
+  await target.evaluate(() => {
+    const port = window.__fixtureModelo!;
+    const answer = port.answer;
+    window.__releasePublication = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      window.__releasePublication = resolve;
+    });
+    port.answer = async (...sent) => {
+      await held;
+      return answer(...sent);
+    };
+  });
+  await dialog
+    .getByRole("button", { name: label("google_review.publish") })
+    .click();
+  await expect(dialog).toBeHidden();
+  const publish = card(target).getByRole("button", {
+    name: label("google_review.publish"),
+  });
+  await expect(publish).toBeDisabled();
+  await expect(publish).toHaveAttribute("aria-busy", "true");
+  await expect(card(target).getByRole("status")).toContainText(
+    label("desktop.navigation.busy"),
+  );
+  await target.evaluate(() => window.__releasePublication!());
+  await expect(
+    target.getByText(label("google_review.publication.published")),
+  ).toBeVisible();
+  await expect(card(target).getByRole("status")).toHaveCount(0);
+  await expect(publish).toBeEnabled();
+});

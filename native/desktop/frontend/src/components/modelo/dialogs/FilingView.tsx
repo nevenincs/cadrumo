@@ -1015,6 +1015,7 @@ export function FilingView({
           <Button
             variant="outline"
             disabled={!calculation || quiet}
+            aria-busy={working === "google"}
             onClick={() => {
               void publishToGoogle();
             }}
@@ -1026,6 +1027,16 @@ export function FilingView({
             )}
             {t("google_review.publish")}
           </Button>
+          {working === "google" && (
+            <span
+              role="status"
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+              data-google-review="running"
+            >
+              <Spinner />
+              {t("desktop.navigation.busy")}
+            </span>
+          )}
           {!calculation && (
             <span className="text-sm text-muted-foreground">
               {t("google_review.notice.calculation_required")}
