@@ -12,6 +12,7 @@ from typing import Final
 
 from ...core.aggregation import BindingSourceKind
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
+from ...domain.calculations.registry.formula_initial_values import previous_filing_has_no_source_period
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema_input_kind import InputKind
 from ...domain.filing.schema import ModeloValueKind
@@ -106,12 +107,26 @@ def casilla_origin(row: ModeloWorkReviewCasilla, context: WorkFormContext, *, re
     requires it or because the calculation refuses to run without it.
     """
     if row.absent_by_design:
-        return ModeloFormOrigin.NOT_APPLICABLE
+        return ModeloFormOrigin.CALCULATED if _proven_zero_carry(row, context) else ModeloFormOrigin.NOT_APPLICABLE
     for classify in (_source_override_origin, _computed_origin, _declared_origin):
         origin = classify(row, context)
         if origin is not None:
             return origin
     return _operator_entry_origin(row, context, required=required)
+
+
+def _proven_zero_carry(row: ModeloWorkReviewCasilla, context: WorkFormContext) -> bool:
+    """Whether the box carries earlier periods of which this one has none, a zero the calculation proves.
+
+    The first quarter's earlier-quarter carries are such: the form prints their
+    zero as worked out, never as a box left blank by design.
+    """
+    period = context.review.period.registry_token
+    definitions = [context.bindings.get(origin.binding_id) for origin in row.concrete_bindings]
+    return bool(definitions) and all(
+        definition is not None and previous_filing_has_no_source_period(definition, target_period=period)
+        for definition in definitions
+    )
 
 
 def _source_override_origin(row: ModeloWorkReviewCasilla, context: WorkFormContext) -> ModeloFormOrigin | None:
