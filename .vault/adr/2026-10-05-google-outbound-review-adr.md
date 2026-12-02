@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#google-outbound-review'
 date: '2026-10-05'
-modified: '2026-10-05'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:32cbfa76ef5e62a12e27565b4ec90565457083eee2f816b746077ef7b5d5daaf'
+body_hash: 'sha256:17350214a1db0e4908f431995876c832e1b045e0f7437ec91fec0e846617eae0'
 related:
   - "[[2026-10-05-google-outbound-review-reference]]"
   - "[[2026-10-05-google-outbound-review-research]]"
@@ -77,3 +77,7 @@ OAuth-token/config mirror selection, any change from plaintext structural manife
 ## Amendment 2026-10-05 - application parent layout
 
 The product owner requested Cadrumo/<Cadrumo {foo}>/** after observing the live profile folder at My Drive root, and explicitly instructed continued work. This authorizes the layout and identity-preserving relocation of known current-client folders. It does not authorize deleting artifacts, adopting foreign folders, broadening OAuth scopes or reopening retired remote calculation. After the narrow metadata-only parent-discovery question, the owner explicitly directed move it now and continue. This is the authorization for the bounded exception in constraint 5, not an inference from elapsed time. Session01 implements the dedicated migration operation and its admission contract; Session02 owns fresh bootstrap integration. Live testing established that drive.file cannot read My Drive itself: retain the exact profile-root source-parent identity and validate it against the marked application parent created or discovered directly under root; do not request broader scopes. Relocation completion is recorded separately in live results.
+
+## Amendment 2026-12-02 - default placement under the application parent
+
+The operator ruled on 2026-12-02, after a published 303 review sat in a profile folder loose in the My Drive root, that every Cadrumo export lives under the single top-level My Drive/Cadrumo folder, with the profile folder inside it, and never loose in the Drive root. Placement is the default path for sign-in and publication, not a separate step. Constraint 5 is amended accordingly: sign-in finds the marked application parent by its full marker set, or creates it once, and creates the profile root directly inside it; before a known current-client profile root is used for sign-in or publication, a root still loose in My Drive is moved under the application parent automatically by the same journaled layout operation. The sentence "Ordinary content access cannot silently move folders or repair placement" no longer forbids that move: the move is not silent, because it records intent before the provider mutation, verifies the resulting parent, reconciles a lost response by exact identity, and is reported to the person as a remote write effect of the operation. Every other requirement of constraint 5 stands: no name-only adoption, no profile-root discovery, no sibling listing, no adoption of foreign or copied markers, and refusal on profile or ownership mismatch. The visible layout remains My Drive/Cadrumo/Cadrumo {profile discriminator}, where the discriminator is now the profile's own label in plain words. Before this amendment constraint 5 permitted relocation only through an explicit layout operation and forbade ordinary access from repairing placement.
