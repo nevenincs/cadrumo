@@ -379,9 +379,7 @@ test("the payment movement is chosen among the linked movements by its words, sa
   await expect(paymentChoice(target)).toContainText(transfer.description);
 
   const confirmed = await review(target);
-  await expect(confirmed).toContainText(
-    label("desktop.ledger.invoices.none"),
-  );
+  await expect(confirmed).toContainText(label("desktop.ledger.invoices.none"));
   await expect(confirmed).toContainText(transfer.description);
   await expect(confirmed).not.toContainText(NO_ID);
   await button(target, "desktop.ledger.invoices.save").click();
@@ -448,7 +446,5 @@ test("a stored payment movement no longer in the ledger is said to be gone, and 
   await expect(cleared).toContainText(
     label("desktop.ledger.invoices.payment_reference.missing"),
   );
-  await expect(cleared).toContainText(
-    label("desktop.ledger.invoices.none"),
-  );
+  await expect(cleared).toContainText(label("desktop.ledger.invoices.none"));
 });
