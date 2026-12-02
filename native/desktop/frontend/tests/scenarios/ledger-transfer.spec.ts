@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { label } from "../support/strings";
 import { SERVED } from "../support/servedVocabulary";
+import { servedPeriodLabel } from "../support/servedPeriods";
+import { fixtureYear } from "../../src/dev/fixtureDates";
 
 declare global {
   interface Window {
@@ -716,7 +718,9 @@ test("likely duplicates are imported and compared with the movement already in t
   // at the cadence the page showed: its quarter, not their month.
   await button(dialog, "desktop.ledger.import.show_imported").click();
   await expect(dialog).toBeHidden();
-  await expect(head(target).locator(".ledger-period")).toHaveText(/2026 · 4T/);
+  await expect(head(target).locator(".ledger-period")).toHaveText(
+    servedPeriodLabel(fixtureYear, "4T"),
+  );
   await expect(target.locator(".ledger-shown-import")).toBeVisible();
   await noPathShown(target);
 });
