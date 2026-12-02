@@ -101,6 +101,9 @@ export type LedgerAddRequest = {
   taxable_base?: string | null;
   iva_rate?: string | null;
   iva_amount?: string | null;
+  taxable_base_eur?: string | null;
+  iva_amount_eur?: string | null;
+  recargo_amount_eur?: string | null;
   iva_category?: string | null;
   deduction_fact_kind?: string | null;
   investment_asset_id?: string | null;
@@ -340,6 +343,9 @@ export type LedgerClassifyPatch = {
   iva_rate?: string | null;
   iva_amount?: string | null;
   recargo_amount?: string | null;
+  taxable_base_eur?: string | null;
+  iva_amount_eur?: string | null;
+  recargo_amount_eur?: string | null;
   irpf_category?: string | null;
   iva_category?: string | null;
   exemption_article?: string | null;
@@ -374,6 +380,9 @@ export type LedgerClassifyRequest = {
     | "iva_rate"
     | "iva_amount"
     | "recargo_amount"
+    | "taxable_base_eur"
+    | "iva_amount_eur"
+    | "recargo_amount_eur"
     | "irpf_category"
     | "m210_income_classification"
     | "iva_category"
@@ -759,6 +768,9 @@ export type LedgerUpdatePatch = {
   taxable_base?: string | null;
   iva_rate?: string | null;
   iva_amount?: string | null;
+  taxable_base_eur?: string | null;
+  iva_amount_eur?: string | null;
+  recargo_amount_eur?: string | null;
   irpf_category?: string | null;
   notes?: string | null;
   group_label?: string | null;
@@ -792,11 +804,15 @@ export type LedgerUpdateRequest = {
     | "taxable_base"
     | "iva_rate"
     | "iva_amount"
+    | "taxable_base_eur"
+    | "iva_amount_eur"
+    | "recargo_amount_eur"
     | "irpf_category"
     | "notes"
     | "group_label"
     | "own_account_id"
   )[];
+  derive_eur_figures?: boolean;
   actor?: string | null;
   output_language?: OutputLanguage;
 };

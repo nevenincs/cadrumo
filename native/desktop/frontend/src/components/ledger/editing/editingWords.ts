@@ -82,6 +82,9 @@ const FIGURES: ReadonlySet<string> = new Set([
   "taxable_base",
   "iva_amount",
   "recargo_amount",
+  "taxable_base_eur",
+  "iva_amount_eur",
+  "recargo_amount_eur",
 ]);
 
 /** A field's value as the review writes it: figures grouped, shares as

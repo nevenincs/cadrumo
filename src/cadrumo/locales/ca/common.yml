@@ -1927,6 +1927,7 @@ desktop:
         attach_other: Adjunta com a un altre document
         attach_purchase: Adjunta com a factura de compra
         detach: Separa
+        eur_derive: Calcula els imports en euros amb el tipus de canvi desat
         exclude: Exclou
         iva_derive: Calcula l'IVA · {category}
         link: Vincula
@@ -3183,6 +3184,7 @@ desktop:
       deduction_fact_kind: Fet deduïble
       input_classification: Ús de l'adquisició
       investment_asset_id: Bé d'inversió
+      iva_amount_eur: Quota d'IVA en euros
       m210_income_classification: Renda del model 210
       operation_date: Data de l'operació
       own_account_id: Compte
@@ -3190,6 +3192,8 @@ desktop:
       prorrata_sector_id: Sector de prorrata
       purchase_invoice_evidence_id: Document de compra
       recargo_amount: Recàrrec
+      recargo_amount_eur: Recàrrec d'equivalència en euros
+      taxable_base_eur: Base imposable en euros
       usage_ratio_id: Ràtio d'ús
       value_date: Data valor
     fill:
@@ -3710,6 +3714,8 @@ desktop:
       file_row: '{file}, fila {row}'
       fix:
         derive_already: El càlcul ja és entre els teus canvis sense desar.
+        derive_eur: Calcula els imports en euros amb el tipus de canvi desat
+        derive_eur_staged: Imports en euros encara sense desar
         derive_from_category: Calcula amb la categoria d'IVA
         derive_needs_category: 'Tria primer la categoria d''IVA: els imports es calculen
           a partir d''ella.'

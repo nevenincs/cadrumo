@@ -135,6 +135,22 @@ export function ClassifySection({
   const ivaCategory = effective.iva_category || null;
   // One way of working the missing IVA figures out, offered once for all.
   const derivable = !refusesDerive && issues.some(isIvaDerivableReason);
+  // A foreign-currency movement declares its own euro figures (LIVA art.
+  // 79.Once): typed here, or worked out from the rate it stores.
+  const foreign = effective.currency !== null && effective.currency !== "EUR";
+  const eurDerivable = issues.includes("missing_eur_tax_substrate");
+  const eurDerivation = actions.find((action) => action.kind === "eur_derive");
+  const deriveEur = () => {
+    if (eurDerivation) {
+      say(t("desktop.ledger.inspector.fix.derive_already"));
+      return;
+    }
+    onStage({
+      type: "stage_action",
+      action: { id: `eur_derive:${id}`, kind: "eur_derive", transactionId: id },
+    });
+    say(t("desktop.ledger.inspector.fix.derive_eur_staged"));
+  };
 
   const suggestion = actions.find(
     (action): action is Extract<StagedAction, { kind: "suggestion" }> =>
@@ -346,6 +362,16 @@ export function ClassifySection({
                 {t("desktop.ledger.inspector.fix.derive_from_category")}
               </Button>
             )}
+            {eurDerivable && (
+              <Button
+                variant="outline"
+                size="xs"
+                className="w-fit"
+                onClick={deriveEur}
+              >
+                {t("desktop.ledger.inspector.fix.derive_eur")}
+              </Button>
+            )}
           </div>
         </Alert>
       )}
@@ -491,6 +517,9 @@ export function ClassifySection({
         {field("taxable_base", "figure")}
         {field("iva_rate", "percent")}
         {field("iva_amount", "figure")}
+        {foreign && field("taxable_base_eur", "figure")}
+        {foreign && field("iva_amount_eur", "figure")}
+        {foreign && field("recargo_amount_eur", "figure")}
         {field("irpf_category", "irpf_category")}
         <dt className="pt-1 text-sm text-muted-foreground">
           {fieldName(t, "usage_ratio_id")}

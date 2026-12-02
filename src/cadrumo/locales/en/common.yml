@@ -1865,6 +1865,7 @@ desktop:
         attach_other: Attach as another document
         attach_purchase: Attach as the purchase invoice
         detach: Detach
+        eur_derive: Work out the euro figures from the stored rate
         exclude: Exclude
         iva_derive: Work out IVA · {category}
         link: Link
@@ -3113,6 +3114,7 @@ desktop:
       deduction_fact_kind: Deduction fact
       input_classification: Input use
       investment_asset_id: Investment asset
+      iva_amount_eur: IVA amount in euros
       m210_income_classification: Modelo 210 income
       operation_date: Operation date
       own_account_id: Account
@@ -3120,6 +3122,8 @@ desktop:
       prorrata_sector_id: Prorrata sector
       purchase_invoice_evidence_id: Purchase document
       recargo_amount: Equivalence surcharge
+      recargo_amount_eur: Recargo de equivalencia in euros
+      taxable_base_eur: Taxable base in euros
       usage_ratio_id: Usage ratio
       value_date: Value date
     fill:
@@ -3635,6 +3639,8 @@ desktop:
       file_row: '{file}, row {row}'
       fix:
         derive_already: The calculation is already waiting in your unsaved changes.
+        derive_eur: Work out the euro figures from the stored rate
+        derive_eur_staged: Euro figures not saved yet
         derive_from_category: Work out from the IVA category
         derive_needs_category: 'Choose the IVA category first: the figures are worked
           out from it.'

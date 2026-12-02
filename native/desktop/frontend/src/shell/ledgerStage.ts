@@ -35,6 +35,9 @@ export const STAGE_FIELDS = [
   "taxable_base",
   "iva_rate",
   "iva_amount",
+  "taxable_base_eur",
+  "iva_amount_eur",
+  "recargo_amount_eur",
   "iva_category",
   "irpf_category",
   "notes",
@@ -50,6 +53,9 @@ const DECIMAL_FIELDS: ReadonlySet<StageFieldName> = new Set([
   "taxable_base",
   "iva_rate",
   "iva_amount",
+  "taxable_base_eur",
+  "iva_amount_eur",
+  "recargo_amount_eur",
 ]);
 
 /** A staged value: a canonical value to set, or a clear. A blank paste is
@@ -166,6 +172,14 @@ export type StagedAction =
       kind: "iva_derive";
       transactionId: string;
       ivaCategory: string;
+    }
+  | {
+      /** The euro base, cuota and recargo of a foreign-currency movement
+       * worked out from the rate it stores (LIVA art. 79.Once), through the
+       * same `ledger.update` that takes the figures typed by hand. */
+      id: string;
+      kind: "eur_derive";
+      transactionId: string;
     }
   | {
       /** A business share set through `ledger.allocate`, as a fraction,

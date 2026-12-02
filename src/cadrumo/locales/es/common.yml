@@ -1937,6 +1937,7 @@ desktop:
         attach_other: Adjuntar como otro documento
         attach_purchase: Adjuntar como factura de compra
         detach: Separar
+        eur_derive: Calcular los importes en euros con el tipo de cambio guardado
         exclude: Excluir
         iva_derive: Calcular el IVA · {category}
         link: Vincular
@@ -3188,6 +3189,7 @@ desktop:
       deduction_fact_kind: Hecho deducible
       input_classification: Uso de la adquisición
       investment_asset_id: Bien de inversión
+      iva_amount_eur: Cuota de IVA en euros
       m210_income_classification: Renta del modelo 210
       operation_date: Fecha de la operación
       own_account_id: Cuenta
@@ -3195,6 +3197,8 @@ desktop:
       prorrata_sector_id: Sector de prorrata
       purchase_invoice_evidence_id: Documento de compra
       recargo_amount: Recargo
+      recargo_amount_eur: Recargo de equivalencia en euros
+      taxable_base_eur: Base imponible en euros
       usage_ratio_id: Ratio de uso
       value_date: Fecha valor
     fill:
@@ -3714,6 +3718,8 @@ desktop:
       file_row: '{file}, fila {row}'
       fix:
         derive_already: El cálculo ya está entre tus cambios sin guardar.
+        derive_eur: Calcular los importes en euros con el tipo de cambio guardado
+        derive_eur_staged: Importes en euros aún sin guardar
         derive_from_category: Calcular con la categoría de IVA
         derive_needs_category: 'Elige primero la categoría de IVA: los importes se
           calculan a partir de ella.'

@@ -288,6 +288,7 @@ DESKTOP_LEDGER_WORKFLOW_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.apply.action.attach_file_other",
         "desktop.ledger.apply.action.attach_file_purchase",
         "desktop.ledger.apply.action.iva_derive",
+        "desktop.ledger.apply.action.eur_derive",
         "desktop.ledger.apply.action.rule_apply",
         "desktop.ledger.apply.actions_heading",
         "desktop.ledger.apply.approvals",

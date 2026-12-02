@@ -1903,6 +1903,7 @@ desktop:
         attach_other: Csatolás egyéb dokumentumként
         attach_purchase: Csatolás beszerzési számlaként
         detach: Leválasztás
+        eur_derive: Euróösszegek kiszámítása a tárolt árfolyammal
         exclude: Kizárás
         iva_derive: IVA kiszámítása · {category}
         link: Összekapcsolás
@@ -3163,6 +3164,7 @@ desktop:
       deduction_fact_kind: Levonási tény
       input_classification: Beszerzés felhasználása
       investment_asset_id: Beruházási javak
+      iva_amount_eur: IVA összege euróban
       m210_income_classification: 210-es modell jövedelme
       operation_date: Ügylet dátuma
       own_account_id: Számla
@@ -3170,6 +3172,8 @@ desktop:
       prorrata_sector_id: Arányosítási ágazat
       purchase_invoice_evidence_id: Beszerzési bizonylat
       recargo_amount: Egyenértékűségi pótdíj
+      recargo_amount_eur: Egyenértékűségi pótdíj euróban
+      taxable_base_eur: Adóalap euróban
       usage_ratio_id: Használati arány
       value_date: Értéknap
     fill:
@@ -3691,6 +3695,8 @@ desktop:
       file_row: '{file}, {row}. sor'
       fix:
         derive_already: A számítás már ott van a még nem mentett változásaid között.
+        derive_eur: Euróösszegek kiszámítása a tárolt árfolyammal
+        derive_eur_staged: Az euróösszegek még nincsenek mentve
         derive_from_category: Számítás az ÁFA-kategóriából
         derive_needs_category: 'Előbb válassz ÁFA-kategóriát: az összegeket abból
           számítjuk ki.'

@@ -1191,6 +1191,13 @@ export type LedgerTransactionProjection = {
   source_jurisdiction: string | null;
   value_in_eur: string | null;
   fx_rate: string | null;
+  taxable_base_eur: string | null;
+  iva_amount_eur: string | null;
+  recargo_amount_eur: string | null;
+  eur_figures_origin: string | null;
+  eur_figures_rate: string | null;
+  eur_figures_rate_date: string | null;
+  eur_figures_rate_source: string | null;
   created_at: string;
   modified_at: string;
 };

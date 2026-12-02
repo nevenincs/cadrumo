@@ -53,7 +53,16 @@ const DECIMAL_FIELDS: ReadonlySet<StageFieldName> = new Set([
   "taxable_base",
   "iva_rate",
   "iva_amount",
+  "taxable_base_eur",
+  "iva_amount_eur",
+  "recargo_amount_eur",
 ]);
+/** The euro figures a staged derivation works out and would overwrite. */
+const EUR_FIGURE_FIELDS: readonly StageFieldName[] = [
+  "taxable_base_eur",
+  "iva_amount_eur",
+  "recargo_amount_eur",
+];
 const STRUCTURAL: ReadonlySet<StagedActionKind> = new Set([
   "archive",
   "stash",
@@ -66,6 +75,7 @@ const STRUCTURAL: ReadonlySet<StagedActionKind> = new Set([
 /** Actions that write a movement's classification figures themselves. */
 const CLASSIFYING: ReadonlySet<StagedActionKind> = new Set([
   "iva_derive",
+  "eur_derive",
   "allocate",
 ]);
 
@@ -514,6 +524,8 @@ const ACTION_RANK: Record<StagedActionKind, number> = {
   suggestion: 0,
   m210: 0,
   iva_derive: 0,
+  // Worked out from the movement as its own edits leave it.
+  eur_derive: 1,
   allocate: 0,
   rule_apply: 0,
   link: 1,
@@ -643,6 +655,18 @@ function actionStep(action: StagedAction): PlanStep | null {
         request: {
           transaction_id: action.transactionId,
           iva_category: action.ivaCategory,
+        },
+      };
+    case "eur_derive":
+      return {
+        kind: "action",
+        action,
+        definition: "ledger.update",
+        request: {
+          transaction_id: action.transactionId,
+          patch: {},
+          patch_fields: [],
+          derive_eur_figures: true,
         },
       };
     case "allocate":
@@ -786,6 +810,16 @@ function checkRow(
   const allocation = classifying.find((action) => action.kind === "allocate");
   if (allocation && (classifyingEdits || m210))
     entry.blockers.push({ kind: "action_and_edits", action: allocation.id });
+  // Euro figures are either typed or worked out from the stored rate.
+  const eurDerivation = actions.find((action) => action.kind === "eur_derive");
+  if (
+    eurDerivation &&
+    EUR_FIGURE_FIELDS.some((field) => changes[field] !== undefined)
+  )
+    entry.blockers.push({
+      kind: "action_and_edits",
+      action: eurDerivation.id,
+    });
   // A model approval commits against the movement exactly as it was when
   // the model was asked, so nothing else may change it first.
   const suggestion = suggestions[0];
