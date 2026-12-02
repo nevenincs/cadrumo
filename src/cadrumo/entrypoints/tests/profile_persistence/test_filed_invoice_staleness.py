@@ -16,7 +16,7 @@ from __future__ import annotations
 import itertools
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -29,9 +29,15 @@ from cadrumo.adapters.persistence.profile.transactions import TransactionCatalog
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from cadrumo.application.invoices.presented_declarations_contracts import InvoiceDates, InvoicePresentedDeclaration
+from cadrumo.application.invoices.presented_declarations_operation import (
+    PresentedFilingRecords,
+    presented_declarations_touched,
+)
 from cadrumo.application.ledger.stale_filing_query import LedgerStaleFilingV1, read_stale_ledger_filings
 from cadrumo.application.modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
@@ -213,4 +219,110 @@ def test_an_invoice_entering_the_period_after_verification_reads_stale(filed: _F
     filed.invoices.save(build_invoice_catalogue((filed.purchase_invoice, late)))
 
     (finding,) = _stale(filed)
+    assert (finding.invoice_state, finding.invoice_change_count) == (FiledRegisterState.CHANGED, 1)
+
+
+# -- Which presented declarations an invoice's dates fall in ----------------------------------------------------------
+
+
+def _presented(filed: _Filed) -> CalculationRevision:
+    """The verified revision as it reads once registered as presented."""
+    return filed.revision.model_copy(update={"state": CalculationRevisionState.PRESENTADO})
+
+
+def _touched(
+    filed: _Filed, revision: CalculationRevision, *dates: InvoiceDates
+) -> tuple[InvoicePresentedDeclaration, ...]:
+    with bundled_indexed_authority().operation() as operation:
+        return presented_declarations_touched(
+            bucket_id=BUCKET_ID,
+            dates=dates,
+            records=PresentedFilingRecords(
+                work_units=WorkUnitCatalogueRepository(objects=filed.objects).load().work_units,
+                revisions={revision.calculation_revision_id: revision},
+            ),
+            operation=operation,
+            language=OutputLanguage.ES,
+        )
+
+
+def _quarter(filed: _Filed) -> tuple[date, date]:
+    work_unit = WorkUnitCatalogueRepository(objects=filed.objects).load().work_units[filed.revision.work_unit_id]
+    return work_unit.period.start_date, work_unit.period.end_date
+
+
+def test_a_date_inside_a_presented_303_quarter_names_it_in_words(filed: _Filed) -> None:
+    first, last = _quarter(filed)
+    presented = _presented(filed)
+
+    (declaration,) = _touched(filed, presented, InvoiceDates(issued_at=last))
+
+    assert (declaration.modelo, declaration.period) == ("303", "1T")
+    assert declaration.filing_year == first.year
+    assert declaration.calculation_revision_id == presented.calculation_revision_id
+    assert declaration.period_words == f"1.er trimestre {first.year}"
+
+
+def test_a_date_outside_the_quarter_names_none(filed: _Filed) -> None:
+    first, last = _quarter(filed)
+    presented = _presented(filed)
+
+    assert _touched(filed, presented, InvoiceDates(issued_at=last + timedelta(days=1))) == ()
+    assert _touched(filed, presented, InvoiceDates(issued_at=first - timedelta(days=1))) == ()
+
+
+def test_the_operation_date_decides_the_quarter_when_stated(filed: _Filed) -> None:
+    """LIVA art. 75: the operation devenga the tax, so an invoice issued after the quarter can still fall in it."""
+    first, last = _quarter(filed)
+    presented = _presented(filed)
+    after = last + timedelta(days=5)
+
+    assert len(_touched(filed, presented, InvoiceDates(issued_at=after, operation_date=first))) == 1
+    assert _touched(filed, presented, InvoiceDates(issued_at=first, operation_date=after)) == ()
+
+
+def test_a_correction_moving_an_invoice_out_of_the_quarter_names_it_too(filed: _Filed) -> None:
+    first, last = _quarter(filed)
+    stored, corrected = InvoiceDates(issued_at=first), InvoiceDates(issued_at=last + timedelta(days=1))
+
+    assert len(_touched(filed, _presented(filed), stored, corrected)) == 1
+
+
+def test_a_declaration_only_verified_or_superseded_is_not_registered_as_presented(filed: _Filed) -> None:
+    first, _ = _quarter(filed)
+    superseded = filed.revision.model_copy(update={"state": CalculationRevisionState.PRESENTADO_SUPERSEDIDO})
+
+    assert _touched(filed, filed.revision, InvoiceDates(issued_at=first)) == ()
+    assert _touched(filed, superseded, InvoiceDates(issued_at=first)) == ()
+
+
+def test_an_invoice_saved_where_the_warning_named_a_presented_303_leaves_it_not_matching(filed: _Filed) -> None:
+    """What the editor warned of is what the stale-filing read then reports on that declaration."""
+    presented = _presented(filed)
+    late = _invoice("P-PRESENTED", purchase=filed.purchase, base=Decimal("100.00"), iva=Decimal("21.00"))
+    assert _touched(filed, presented, InvoiceDates(issued_at=late.issued_at))
+    filed.invoices.save(build_invoice_catalogue((filed.purchase_invoice, late)))
+
+    objects = filed.objects
+    work_units = WorkUnitCatalogueRepository(objects=objects).load()
+    ports = build_ledger_membership_ports(
+        bucket_id=BUCKET_ID, transaction_repository=filed.transactions, objects=objects
+    )
+    with bundled_indexed_authority().operation() as operation:
+        (finding,) = read_stale_ledger_filings(
+            bucket_id=BUCKET_ID,
+            revisions={presented.calculation_revision_id: presented},
+            work_units=work_units,
+            transactions=filed.transactions.load(),
+            register_reader=filed_register_reader(
+                bucket_id=BUCKET_ID, work_units=work_units, ports=ports, operation=operation
+            ),
+            invoice_reader=filed_invoice_reader(
+                bucket_id=BUCKET_ID,
+                work_units=work_units,
+                ports=ports.invoice_catalogue_read_ports,
+                operation=operation,
+            ),
+        )
+    assert finding.calculation_revision_id == presented.calculation_revision_id
     assert (finding.invoice_state, finding.invoice_change_count) == (FiledRegisterState.CHANGED, 1)

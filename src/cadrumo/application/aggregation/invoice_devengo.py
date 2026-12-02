@@ -76,6 +76,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "InvoiceDevengo",
+    "devengo_date_of",
     "devengo_proxy_attribution_diagnostics",
     "invoice_devengo_in_period",
     "resolve_invoice_devengo",
@@ -111,6 +112,15 @@ class InvoiceDevengo(BaseModel):
     rank: InvoiceDevengoRank
 
 
+def devengo_date_of(*, issued_at: date, operation_date: date | None) -> date:
+    """Return the date an invoice with these dates files under: its operation date, else its issue date.
+
+    The rule of :func:`resolve_invoice_devengo` (LIVA art. 75), for dates that are
+    not yet an invoice, such as a draft about to be added.
+    """
+    return issued_at if operation_date is None else operation_date
+
+
 def resolve_invoice_devengo(invoice: Invoice) -> InvoiceDevengo:
     """Return the LIVA art. 75 devengo date for one invoice, with its rank.
 
@@ -126,13 +136,14 @@ def resolve_invoice_devengo(invoice: Invoice) -> InvoiceDevengo:
         otherwise :attr:`~cadrumo.domain.invoices.models.Invoice.issued_at` ranked
         :attr:`~cadrumo.core.aggregation.InvoiceDevengoRank.ISSUE_DATE_PROXY`.
     """
-    operation_date = invoice.operation_date
-    if operation_date is not None:
-        return InvoiceDevengo(
-            devengo_date=operation_date,
-            rank=InvoiceDevengoRank.OPERATION_DATE_DECLARED,
-        )
-    return InvoiceDevengo(devengo_date=invoice.issued_at, rank=InvoiceDevengoRank.ISSUE_DATE_PROXY)
+    return InvoiceDevengo(
+        devengo_date=devengo_date_of(issued_at=invoice.issued_at, operation_date=invoice.operation_date),
+        rank=(
+            InvoiceDevengoRank.ISSUE_DATE_PROXY
+            if invoice.operation_date is None
+            else InvoiceDevengoRank.OPERATION_DATE_DECLARED
+        ),
+    )
 
 
 def _advance_payment_partially_collected(invoice: Invoice) -> bool:

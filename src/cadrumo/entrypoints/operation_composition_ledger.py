@@ -231,6 +231,32 @@ def compose_invoice_figures_preview_operation(inputs: OperationCompositionInputs
     return built((definition,), (build_invoice_figures_preview_registration(definition),))
 
 
+def compose_invoice_presented_declarations_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the read that names the presented declarations an invoice's dates fall in."""
+    from cadrumo_client.contracts.access_refusals import AccessDenialCode
+
+    from ..application.invoices.presented_declarations_operation import (
+        PresentedFilingRecords,
+        build_invoice_presented_declarations_definition,
+        build_invoice_presented_declarations_registration,
+    )
+    from ..application.user_profile.access_errors import ProfileAccessRefusedError
+
+    bundle = inputs.verification_bundle()
+
+    def read(bucket_id: str, operation: PinnedAuthorityOperation) -> PresentedFilingRecords:
+        repositories = bundle(bucket_id, operation=operation)
+        if repositories.work_unit.bucket_id != bucket_id or repositories.calculation.bucket_id != bucket_id:
+            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+        return PresentedFilingRecords(
+            work_units=repositories.work_unit.load().work_units,
+            revisions=repositories.calculation.load(operation=operation).revisions,
+        )
+
+    definition = build_invoice_presented_declarations_definition(read)
+    return built((definition,), (build_invoice_presented_declarations_registration(definition),))
+
+
 # -- ledger ------------------------------------------------------------------------------------------------------------
 
 

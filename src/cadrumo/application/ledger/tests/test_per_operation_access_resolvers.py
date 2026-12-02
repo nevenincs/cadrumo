@@ -54,6 +54,8 @@ from ...invoices.payment_match_operation import (
     LedgerInvoiceMatchRequest,
     resolve_ledger_invoice_match_access,
 )
+from ...invoices.presented_declarations_contracts import InvoicePresentedDeclarationsRequest
+from ...invoices.presented_declarations_operation import resolve_invoice_presented_declarations_access
 from ...modelo.invoice_withholding_capture_contracts import ModeloInvoiceWithholdingCaptureRequest
 from ...modelo.invoice_withholding_capture_operation import (
     resolve_modelo_invoice_withholding_capture_access,
@@ -314,6 +316,13 @@ _RESOLVERS = [
         InvoiceFiguresPreviewRequest,
         False,
         id="ledger.invoice.preview",
+    ),
+    pytest.param(
+        resolve_invoice_presented_declarations_access,
+        "ledger.invoice.presented-declarations",
+        InvoicePresentedDeclarationsRequest,
+        False,
+        id="ledger.invoice.presented-declarations",
     ),
     pytest.param(resolve_ledger_add_access, "ledger.add", LedgerAddRequest, True, id="ledger.add"),
     pytest.param(resolve_ledger_allocate_access, "ledger.allocate", LedgerAllocateRequest, True, id="ledger.allocate"),

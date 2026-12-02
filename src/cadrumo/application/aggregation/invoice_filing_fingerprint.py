@@ -231,6 +231,21 @@ def screens_invoice_iva_without_criterion(revision: ModeloRevision, *, work_unit
     return selection.iva_screen and not (selection.accrued_income or selection.accrued_expense)
 
 
+def iva_screen_scope_contains(revision: ModeloRevision, *, work_unit: WorkUnit, devengo: date) -> bool:
+    """Whether an invoice devengando on ``devengo`` enters the scope a sealed revision's invoices are compared over.
+
+    True only for a revision :func:`screens_invoice_iva_without_criterion` admits, whose
+    aggregation period holds the date: an invoice added there, or changed while there,
+    moves that revision's invoice fingerprint.
+
+    ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
+    """
+    if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit):
+        return False
+    period = aggregation_period_for_modelo(filing_year=work_unit.filing_year, code=work_unit.period.registry_token)
+    return period.contains(devengo)
+
+
 def fingerprint_scope_is_narrower(
     snapshot: InvoiceFingerprintSnapshot,
     *,
@@ -618,6 +633,7 @@ __all__ = [
     "evaluate_invoice_fingerprint",
     "fingerprint_scope_is_narrower",
     "invoice_row_fingerprint",
+    "iva_screen_scope_contains",
     "revision_reads_invoices",
     "screens_invoice_iva_without_criterion",
 ]

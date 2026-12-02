@@ -211,6 +211,14 @@ export type InvoiceAddResult = {
 };
 
 /**
+ * The dates one invoice would be saved with.
+ */
+export type InvoiceDates = {
+  issued_at: string;
+  operation_date?: string | null;
+};
+
+/**
  * The invoice and the document now recorded as its source.
  */
 export type InvoiceDocumentAttachProjection = {
@@ -523,6 +531,40 @@ export type InvoicePaymentReferenceSnapshot = {
   transaction_id: TransactionId;
   state: PaymentReferenceState;
   movement: InvoiceReferencedMovementSnapshot | null;
+};
+
+/**
+ * One declaration registered as presented whose period holds one of the dates.
+ */
+export type InvoicePresentedDeclaration = {
+  modelo: string;
+  filing_year: number;
+  period: string;
+  period_words: string;
+  calculation_revision_id: string;
+};
+
+/**
+ * The exact profile, the language its periods are named in, and the invoice's
+ * dates.
+ *
+ * A correction asks with the dates as stored and as corrected: a move out of a
+ * presented period changes that declaration as much as a move into one.
+ */
+export type InvoicePresentedDeclarationsRequest = {
+  profile_id: string;
+  output_language: OutputLanguage;
+  dates: InvoiceDates[];
+};
+
+/**
+ * Every presented declaration the dates fall in, in modelo, year and period
+ * order; empty when none.
+ */
+export type InvoicePresentedDeclarationsResult = {
+  profile_id: string;
+  output_language: OutputLanguage;
+  declarations: InvoicePresentedDeclaration[];
 };
 
 /**
@@ -1309,6 +1351,10 @@ export type LedgerInvoiceContracts = {
     request: LedgerInvoiceMatchRequest;
     result: LedgerInvoiceMatchResult;
   };
+  "ledger.invoice.presented-declarations": {
+    request: InvoicePresentedDeclarationsRequest;
+    result: InvoicePresentedDeclarationsResult;
+  };
   "ledger.invoice.preview": {
     request: InvoiceFiguresPreviewRequest;
     result: InvoiceFiguresPreviewResult;
@@ -1348,6 +1394,11 @@ export type InvoiceFiguresPreviewWindowRequest = Omit<
 >;
 
 export type InvoiceListWindowRequest = Omit<InvoiceListRequest, "profile_id">;
+
+export type InvoicePresentedDeclarationsWindowRequest = Omit<
+  InvoicePresentedDeclarationsRequest,
+  "profile_id"
+>;
 
 export type InvoiceRemoveWindowRequest = Omit<
   InvoiceRemoveRequest,
