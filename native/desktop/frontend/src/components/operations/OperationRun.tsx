@@ -44,7 +44,8 @@ const OUTCOME_TONE: Record<OperationTerminalCondition, Tone> = {
 
 /** The page a run's records show on: the register's own label, as a link that
  * opens the page the way any link to it does. A page the window does not draw
- * is named by its label alone, with no way to open it. */
+ * is named by its label alone, with no way to open it, and a page the register
+ * no longer declares is said to be gone rather than shown by its id. */
 function PageLink({
   page,
   onOpen,
@@ -54,7 +55,12 @@ function PageLink({
 }) {
   const t = useStrings();
   const element = elementOf(NAVIGATION, page);
-  if (!element) return <code data-operation-page-token={page}>{page}</code>;
+  if (!element)
+    return (
+      <span data-operation-page-retired="">
+        {t("desktop.operations.page_retired")}
+      </span>
+    );
   const label = t(element.label);
   if (!element.surfaces.includes("gui"))
     return <span data-operation-page-label={page}>{label}</span>;

@@ -3,10 +3,10 @@
 A run is named by the words the operation history serves for it, in the window's language; the page
 holds no operation words of its own. These keys are only its chrome: the title, the notice that the
 page lists and never runs anything, its states, the words for a run whose operation the product no
-longer words, and one word per closed value of the lifecycle, the effect and the receipt outcome.
-Those members are read from the enums the history read serves, so the window cannot word a list of
-its own that drifts from what is served, and a value the product adds is declared with it until its
-word is authored.
+longer words, the words for a page the window no longer has, and one word per closed value of the
+lifecycle, the effect and the receipt outcome. Those members are read from the enums the history
+read serves, so the window cannot word a list of its own that drifts from what is served, and a
+value the product adds is declared with it until its word is authored.
 """
 
 from __future__ import annotations
@@ -57,6 +57,7 @@ _CHROME_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.operations.started",
         "desktop.operations.title",
         "desktop.operations.unnamed",
+        "desktop.operations.page_retired",
         "desktop.operations.unreadable",
         "desktop.operations.unverifiable",
         "desktop.operations.updated",

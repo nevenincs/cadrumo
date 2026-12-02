@@ -184,7 +184,7 @@ const register = JSON.parse(
   ),
 ) as NavigationRegister;
 
-test("a page the window no longer draws is shown as served and cannot be opened", async ({
+test("a page the window no longer draws is said to be gone, never shown by its id, and cannot be opened", async ({
   page: target,
 }) => {
   const retired = register.retired[0];
@@ -194,9 +194,10 @@ test("a page the window no longer draws is shown as served and cannot be opened"
   await open(target, "signed-in");
   await openRailView(target, "desktop.operations.title");
   const undrawn = run(target, "synthetic-run-08");
-  await expect(
-    undrawn.locator(`[data-operation-page-token="${retired}"]`),
-  ).toHaveText(retired ?? "");
+  await expect(undrawn.locator("[data-operation-page-retired]")).toHaveText(
+    label("desktop.operations.page_retired"),
+  );
+  await expect(undrawn).not.toContainText(retired ?? "");
   await expect(undrawn.locator("[data-operation-page]")).toHaveCount(0);
   await expect(undrawn.getByRole("button")).toHaveCount(0);
   // A run with no page says nothing of one.
