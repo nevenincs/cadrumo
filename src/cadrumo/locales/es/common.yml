@@ -2420,10 +2420,10 @@ desktop:
       undo_unread: 'No está en el libro actualizado, así que no se deshace: {count}'
       unwritten: Movimientos que no cambiarán
       written:
-        applied: 'Cambiados: {count}'
-        conflict: 'Cambiados desde que los viste: {count}'
-        refused: 'Rechazados: {count}'
-        unchanged: 'Ya así: {count}'
+        applied: 'Movimientos cambiados: {count}'
+        conflict: 'Movimientos cambiados desde que los viste: {count}'
+        refused: 'Movimientos rechazados: {count}'
+        unchanged: 'Movimientos que ya estaban así: {count}'
     capital:
       art108: Acogido al art. 108
       column:

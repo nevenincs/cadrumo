@@ -2390,10 +2390,10 @@ desktop:
       undo_unread: 'Nincs a frissített könyvben, ezért nem lett visszavonva: {count}'
       unwritten: Mozgások, amelyek nem változnak
       written:
-        applied: 'Megváltozott: {count}'
-        conflict: 'Módosult, mióta megnézted: {count}'
-        refused: 'Elutasítva: {count}'
-        unchanged: 'Már így van: {count}'
+        applied: 'Megváltozott mozgások: {count}'
+        conflict: 'Mióta megnézted, módosult mozgások: {count}'
+        refused: 'Elutasított mozgások: {count}'
+        unchanged: 'Mozgások, amelyek már így voltak: {count}'
     capital:
       art108: A 108. cikk alá tartozik
       column:

@@ -2412,10 +2412,10 @@ desktop:
       undo_unread: 'No és al llibre actualitzat, així que no es desfà: {count}'
       unwritten: Moviments que no canviaran
       written:
-        applied: 'Canviats: {count}'
-        conflict: 'Canviats des que els vas veure: {count}'
-        refused: 'Rebutjats: {count}'
-        unchanged: 'Ja és així: {count}'
+        applied: 'Moviments canviats: {count}'
+        conflict: 'Moviments canviats des que els vas veure: {count}'
+        refused: 'Moviments rebutjats: {count}'
+        unchanged: 'Moviments que ja eren així: {count}'
     capital:
       art108: Acollit a l'art. 108
       column:
