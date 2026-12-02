@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import UTC, datetime, time
 from pathlib import Path
 
 import pytest
@@ -11,8 +12,10 @@ import pytest
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
+from cadrumo.application.modelo.m303_exonerado_390_applicability_attestation import modelo_390_attestation_first_day
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
 from cadrumo.core.period import Period
+from cadrumo.core.time.clock import MADRID_TZ
 from cadrumo.domain.attachments.m303_filing_evidence import (
     M303Exonerado390ApplicabilityAssertion,
     parse_m303_exonerado_390_applicability_attestation,
@@ -51,6 +54,11 @@ def test_cli_attests_period_before_any_work_unit_and_refuses_other_periods(
         label = fixture.label
         close_active_bucket_session()
 
+        # The confirmation is admitted from the day after the 4T closes, in peninsular time.
+        attested = Period.from_year_and_code(2025, "4T")
+        first_day = modelo_390_attestation_first_day(attested)
+        observed_at = datetime.combine(first_day, time(12), tzinfo=MADRID_TZ).astimezone(UTC).isoformat()
+
         def invoke(period: str):
             result = invoke_cached_cli(
                 (
@@ -68,7 +76,7 @@ def test_cli_attests_period_before_any_work_unit_and_refuses_other_periods(
                     "--period",
                     period,
                     "--observed-at",
-                    "2025-12-31T12:00:00+00:00",
+                    observed_at,
                 ),
                 input=json.dumps({"profile_passphrase": fixture.passphrase}),
             )
@@ -95,7 +103,7 @@ def test_cli_attests_period_before_any_work_unit_and_refuses_other_periods(
             manifests = tuple(store.iter_manifests())
             assert len(manifests) == 1
             evidence = parse_m303_exonerado_390_applicability_attestation(store.read_bytes(payload["attachment_id"]))
-            assert evidence.period == Period.from_year_and_code(2025, "4T")
+            assert evidence.period == attested
             assert evidence.asserted_value is M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE
         finally:
             close_active_bucket_session()
