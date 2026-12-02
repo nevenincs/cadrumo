@@ -3289,6 +3289,12 @@ application:
         para reconstruir la decisión con importe.'
       iva_wallet_selected_amount_missing: La decisión de conciliación de la cartera
         de IVA no tiene un importe seleccionado.
+      iva_wallet_stated_carry_differs_from_override: El saldo a compensar de periodos
+        anteriores del periodo %{period} de %{filing_year} ya tiene otra cifra fijada
+        con una anulación expresa, y no se sustituye sin avisar. Puedes ver esa cifra
+        con `aeat app modelo iva-wallet balance`. Para cambiarla, registra la nueva
+        con `aeat app modelo iva-wallet override --filing-year %{filing_year} --period
+        %{period}`; las dos cifras quedan en el historial.
       iva_wallet_supplied_decision_mismatch: La decisión de conciliación de la cartera
         de IVA aportada no coincide con la decisión persistida.
       iva_wallet_target_mismatch: El objetivo de la decisión de cartera de IVA %{target_period}
@@ -3511,6 +3517,10 @@ application:
         MARCA_DE_TIEMPO` para registrarla y luego reintenta el cálculo.'
       m303_filing_evidence_invalid: La evidencia de la instancia de declaración del
         modelo 303 no superó la validación.
+      m303_filing_evidence_joint_return_unanswered: 'Falta tu respuesta a si esta
+        es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala
+        al calcular la declaración: --joint-return-elected si lo es, --no-joint-return-elected
+        si no lo es.'
       m349_operator_rows_required: El libro de este periodo tiene operaciones intracomunitarias
         sin sus filas de operador del Modelo 349; añádelas antes de calcular.
       m390_attestation_attachment_digest_differs: El documento adjunto a la atestación

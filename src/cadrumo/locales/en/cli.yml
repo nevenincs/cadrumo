@@ -4118,12 +4118,6 @@ cli:
           stored locally.
         live_filed_pull_all: Pull the complete AEAT filed-declaration history in one
           sweep.
-        modelo_bindings: Show where each box's value comes from for a modelo.
-        modelo_describe: Describe one modelo revision.
-        modelo_list: List supported modelos.
-        modelo_m036: Record a Modelo 036 declaration you filed at AEAT.
-        modelo_verification_report: List and view modelo check reports.
-        modelo_work: Create and work on modelo declarations.
         overview_status: Summarize current profile and work state.
         paragraph_operational_workflow: App commands operate on the active profile.
         review_queue: List items waiting for your review.

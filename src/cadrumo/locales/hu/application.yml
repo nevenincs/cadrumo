@@ -3241,6 +3241,13 @@ application:
         összeggel épüljön fel.'
       iva_wallet_selected_amount_missing: Az IVA-tárca egyeztetési döntéshez nincs
         kiválasztott összeg.
+      iva_wallet_stated_carry_differs_from_override: A korábbi időszakokból áthozott,
+        beszámítandó összeg a(z) %{filing_year}. év %{period} időszakára már egy másik,
+        kifejezett felülírással rögzített összeget tartalmaz, és ezt nem cseréljük
+        le figyelmeztetés nélkül. Ezt az összeget az `aeat app modelo iva-wallet balance`
+        paranccsal nézheted meg. A módosításhoz rögzítsd az újat az `aeat app modelo
+        iva-wallet override --filing-year %{filing_year} --period %{period}` paranccsal;
+        mindkét összeg megmarad az előzményekben.
       iva_wallet_supplied_decision_mismatch: A megadott IVA-tárca egyeztetési döntés
         nem egyezik a tárolt döntéssel.
       iva_wallet_target_mismatch: Az IVA-tárca döntés célja (%{target_period} %{target_year})
@@ -3466,6 +3473,10 @@ application:
         IDOBELYEG`, majd próbáld újra a számítást.'
       m303_filing_evidence_invalid: A Modelo 303 bevallási példányának bizonyítéka
         nem felelt meg az ellenőrzésnek.
+      m303_filing_evidence_joint_return_unanswered: 'Hiányzik a válaszod arra, hogy
+        ez közös Modelo 303 önbevallás-e, és ezt sosem feltételezzük. Add meg a bevallás
+        kiszámításakor: --joint-return-elected, ha igen, --no-joint-return-elected,
+        ha nem.'
       m349_operator_rows_required: Ennek az időszaknak a főkönyvében Közösségen belüli
         ügyletek vannak a Modelo 349 partnersorai nélkül; add hozzá őket a számítás
         előtt.

@@ -237,6 +237,10 @@ def _require_no_authority_source_coordinates(source: IvaCompensationAuthoritySou
 def _require_registry_authority_source_coordinates(source: IvaCompensationAuthoritySource) -> None:
     if source.source_modelo is None:
         raise ValueError("registry-derived authority sources require source_modelo")
+    if source.source_kind == "local_recurrence" and not source.registry_snapshot_refs:
+        # An opening balance the person stated for a period outside the support
+        # envelope: no design is selected for that period, so it has no coordinate.
+        return
     expected_coordinates = {
         (source.source_modelo, source.source_filing_year, period.registry_token) for period in source.source_periods
     }

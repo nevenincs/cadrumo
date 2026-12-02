@@ -31,6 +31,7 @@ _IVA_WALLET_CALCULATE_SCENARIOS = (
     "caller_binding_conflict",
     "caller_casilla_conflict",
     "first_period_zero_ungrounded",
+    "stated_carry_differs_from_override",
     "not_seeded",
     "registry_snapshot_unavailable",
     "selected_amount_missing",
@@ -100,6 +101,14 @@ recorded as filed first. The amount the calculation carries is known, so the
 action names it.
 """
 
+IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS: Final[frozenset[str]] = frozenset({"stated_carry_differs_from_override"})
+"""The wallet refusals of a figure stated on a declaration that differs from the override the period already holds.
+
+A period's carry holds one stated figure, so a different one is never recorded
+over it in silence. The override entry replaces it, keeping both in the
+history; the new amount is the taxpayer's to give, so the action leaves it open.
+"""
+
 IVA_WALLET_OVERRIDE_ACTION_ID: Final[str] = "operator.modelo.iva_wallet.override"
 """The catalogue action that records an explicit taxpayer override of a period's carry."""
 
@@ -108,7 +117,11 @@ def _iva_wallet_action_id(scenario_code: str) -> str | None:
     """Name the catalogue action that settles one wallet refusal, or None when none does."""
     if scenario_code in IVA_WALLET_OPENING_BALANCE_SCENARIOS:
         return IVA_WALLET_OPENING_BALANCE_ACTION_ID
-    if scenario_code in IVA_WALLET_OVERRIDE_SCENARIOS or scenario_code in IVA_WALLET_DECLARED_CARRY_SCENARIOS:
+    if (
+        scenario_code in IVA_WALLET_OVERRIDE_SCENARIOS
+        or scenario_code in IVA_WALLET_DECLARED_CARRY_SCENARIOS
+        or scenario_code in IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS
+    ):
         return IVA_WALLET_OVERRIDE_ACTION_ID
     return None
 
@@ -149,4 +162,5 @@ __all__ = [
     "IVA_WALLET_OVERRIDE_ACTION_ID",
     "IVA_WALLET_OVERRIDE_SCENARIOS",
     "IVA_WALLET_REFUSAL_PROFILES",
+    "IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS",
 ]

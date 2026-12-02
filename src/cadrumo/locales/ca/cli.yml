@@ -4381,12 +4381,6 @@ cli:
           desades en local.
         live_filed_pull_all: Baixa l'historial complet de declaracions de l'AEAT en
           una sola passada.
-        modelo_bindings: Mostrar d'on surt el valor de cada casella d'un model.
-        modelo_describe: Descriure l'estructura d'un model fiscal.
-        modelo_list: Llistar els models fiscals disponibles.
-        modelo_m036: Registrar una declaració Modelo 036 presentada a l'AEAT.
-        modelo_verification_report: Llistar i veure informes de comprovació de models.
-        modelo_work: 'Treballar amb un model fiscal: introduir dades, calcular i exportar.'
         overview_status: Mostrar l'estat general de la declaració activa.
         paragraph_operational_workflow: 'Flux operatiu: configura el perfil -> importa
           transaccions -> treballa el model -> revisa -> exporta.'

@@ -630,7 +630,13 @@ class FilingYearOutsideSupportEnvelopeError(RegistrySnapshotError):
             detail = f"{detail}, and no modelo {modelo_id} revision covers it either"
         super().__init__(
             detail,
-            translated_message="errors.snapshot.filing_year_outside_support_envelope",
+            # With nothing authoring the coordinate the sentence names no revisions,
+            # rather than an empty list.
+            translated_message=(
+                "errors.snapshot.filing_year_outside_support_envelope"
+                if covering
+                else "errors.snapshot.filing_year_outside_support_envelope_uncovered"
+            ),
             context={
                 "modelo_id": modelo_id,
                 "filing_year": filing_year,

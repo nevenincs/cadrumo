@@ -258,7 +258,9 @@ def _operator_declared_carry_evidence(
             source_modelo=Modelo("303").value,
             source_filing_year=requirement.filing_year,
             source_periods=(source_period,),
-            source_registry_snapshot_refs=(state.registry_snapshot_ref,),
+            source_registry_snapshot_refs=(
+                () if state.registry_snapshot_ref is None else (state.registry_snapshot_ref,)
+            ),
             resolved_at=state.presented_at,
             source_locator=(
                 f"{_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX}{source_period.filing_year}:{source_period.registry_token}"

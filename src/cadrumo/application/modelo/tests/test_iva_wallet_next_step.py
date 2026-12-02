@@ -30,6 +30,7 @@ from ..iva_wallet_refusal_profiles import (
     IVA_WALLET_DECLARED_CARRY_SCENARIOS,
     IVA_WALLET_OPENING_BALANCE_SCENARIOS,
     IVA_WALLET_OVERRIDE_SCENARIOS,
+    IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS,
 )
 from ..preconditions import MODELO_PRECONDITION_PROFILES
 
@@ -187,7 +188,11 @@ def test_every_refusal_the_opening_balance_settles_names_the_command_on_every_le
         if scenario in IVA_WALLET_OPENING_BALANCE_SCENARIOS:
             assert profile.action is not None, f"{leaf} {scenario} names no action"
             assert profile.action.action_id == "operator.modelo.iva_wallet.seed"
-        elif scenario in IVA_WALLET_OVERRIDE_SCENARIOS or scenario in IVA_WALLET_DECLARED_CARRY_SCENARIOS:
+        elif (
+            scenario in IVA_WALLET_OVERRIDE_SCENARIOS
+            or scenario in IVA_WALLET_DECLARED_CARRY_SCENARIOS
+            or scenario in IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS
+        ):
             assert profile.action is not None, f"{leaf} {scenario} names no action"
             assert profile.action.action_id == "operator.modelo.iva_wallet.override"
         else:

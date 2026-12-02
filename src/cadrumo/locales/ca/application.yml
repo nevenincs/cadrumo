@@ -3286,6 +3286,12 @@ application:
         o recalcula perquè la decisió es reconstrueixi amb import.'
       iva_wallet_selected_amount_missing: La decisió de la cartera de compensació
         d'IVA no té cap import seleccionat.
+      iva_wallet_stated_carry_differs_from_override: El saldo a compensar de períodes
+        anteriors del període %{period} de %{filing_year} ja té una altra xifra fixada
+        amb una anul·lació expressa, i no se substitueix sense avisar. Pots veure
+        aquesta xifra amb `aeat app modelo iva-wallet balance`. Per canviar-la, registra
+        la nova amb `aeat app modelo iva-wallet override --filing-year %{filing_year}
+        --period %{period}`; les dues xifres queden a l'historial.
       iva_wallet_supplied_decision_mismatch: La decisió de conciliació de la cartera
         de compensació d'IVA aportada no coincideix amb la decisió persistida.
       iva_wallet_target_mismatch: El destí %{target_period} %{target_year} de la decisió
@@ -3509,6 +3515,10 @@ application:
         el càlcul.'
       m303_filing_evidence_invalid: L'evidència de la instància de declaració del
         model 303 no ha superat la validació.
+      m303_filing_evidence_joint_return_unanswered: 'Falta la teva resposta sobre
+        si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa.
+        Dona-la en calcular la declaració: --joint-return-elected si ho és, --no-joint-return-elected
+        si no ho és.'
       m349_operator_rows_required: El llibre d'aquest període té operacions intracomunitàries
         sense les seves files d'operador del Model 349; afegeix-les abans de calcular.
       m390_attestation_attachment_digest_differs: El document adjunt a l'atestació

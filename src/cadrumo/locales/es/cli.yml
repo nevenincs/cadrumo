@@ -4398,13 +4398,6 @@ cli:
           guardadas en local.
         live_filed_pull_all: Descarga el historial completo de declaraciones de la
           AEAT en una sola pasada.
-        modelo_bindings: Mostrar de dónde sale el valor de cada casilla de un modelo.
-        modelo_describe: Describir la estructura de un modelo fiscal.
-        modelo_list: Listar los modelos fiscales disponibles.
-        modelo_m036: Registrar una declaración Modelo 036 presentada en la AEAT.
-        modelo_verification_report: Listar y ver informes de comprobación de modelos.
-        modelo_work: 'Trabajar con un modelo fiscal: introducir datos, calcular y
-          exportar.'
         overview_status: Mostrar el estado general de la declaración activa.
         paragraph_operational_workflow: 'Flujo operativo: configura el perfil -> importa
           transacciones -> trabaja el modelo -> revisa -> exporta.'

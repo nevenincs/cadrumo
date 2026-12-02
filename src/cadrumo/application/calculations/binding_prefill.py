@@ -370,7 +370,10 @@ def _gather_single_key_observation(
         state = iva_history_repository.load_period(
             Period.from_year_and_code(requirement_filing_year, requirement_period),
         )
-        if state is not None:
+        # A balance stated for a period outside the support envelope has no
+        # design to read casillas from; it reaches the carry through the wallet
+        # decision alone.
+        if state is not None and state.registry_snapshot_ref is not None:
             history_gathered = _gathered_observation(
                 observation_from_iva_compensation_history(state, operation=operation),
                 registry_snapshot_ref=state.registry_snapshot_ref,

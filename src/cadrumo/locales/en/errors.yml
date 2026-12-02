@@ -2132,6 +2132,9 @@ errors:
     filing_year_outside_support_envelope: 'Filing year %{filing_year} period %{period}
       for modelo %{modelo_id} lies outside the supported filing years (floor %{floor},
       horizon %{horizon}); revisions covering that coordinate: %{covering_revision_ids}.'
+    filing_year_outside_support_envelope_uncovered: Filing year %{filing_year} period
+      %{period} for modelo %{modelo_id} lies outside the supported filing years (floor
+      %{floor}, horizon %{horizon}).
     filing_year_projected: Modelo %{modelo_id} has no %{filing_year} edition yet.
       Period %{period} is worked out with the rules of %{authored_filing_year}, which
       can be calculated and previewed but not checked for filing or exported as a

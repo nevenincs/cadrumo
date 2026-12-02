@@ -3135,6 +3135,12 @@ application:
         with an amount.'
       iva_wallet_selected_amount_missing: IVA wallet reconciliation decision has no
         selected amount.
+      iva_wallet_stated_carry_differs_from_override: The carry pending from earlier
+        periods for period %{period} of %{filing_year} already holds a different figure
+        set by an explicit override, and it is not replaced without notice. You can
+        see that figure with `aeat app modelo iva-wallet balance`. To change it, record
+        the new figure with `aeat app modelo iva-wallet override --filing-year %{filing_year}
+        --period %{period}`; both figures stay in the history.
       iva_wallet_supplied_decision_mismatch: Supplied IVA wallet reconciliation decision
         does not match the persisted decision.
       iva_wallet_target_mismatch: IVA wallet decision target %{target_period} %{target_year}
@@ -3352,6 +3358,10 @@ application:
         Run `aeat app modelo work attest-m303-exonerado-390 --year %{filing_year}
         --period %{period} --observed-at TIMESTAMP` to record it, then retry the calculation.'
       m303_filing_evidence_invalid: Modelo 303 filing-instance evidence failed validation.
+      m303_filing_evidence_joint_return_unanswered: 'Your answer to whether this is
+        a joint Modelo 303 return is missing, and it is never assumed. Give it when
+        you calculate the return: --joint-return-elected if it is, --no-joint-return-elected
+        if it is not.'
       m349_operator_rows_required: This period's ledger has intra-community operations
         without their Modelo 349 operator rows; add them before calculating.
       m390_attestation_attachment_digest_differs: The document attached to the Modelo
