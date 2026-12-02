@@ -5,9 +5,9 @@
 id = "form-layout"
 revision_id = "2022"
 seed_source = "authored"
-review = { state = "generated", notes = "Authored from the ANEXO of Orden HFP/823/2022 (BOE-A-2022-14168) as approved: registro de tipo 1 and registro de tipo 2 in the anexo's own position order. No AEAT diseno de registro exists for ejercicio 2022 and the bundled anexo is provenance only, so no export target seeds a generated layout. Parent campos 107-160 and 170-189 are placed at their campo row, their sub-campos after them." }
+review = { state = "generated", notes = "Authored from the ANEXO of Orden HFP/823/2022 (BOE-A-2022-14168) as approved: registro de tipo 1 and registro de tipo 2 in the anexo's own position order. No AEAT diseno de registro exists for ejercicio 2022 and the bundled anexo is provenance only, so no export target seeds a generated layout. Campos 107-160 and 170-189 are subdivided by the anexo and carry no box of their own; their sub-campos are placed." }
 generator_version = 1
-source_state_digest = "7bc2a028dd9975e5e2859a22be36ab95458f3ba0f67f6c85fb9d8fa21ef7d4df"
+source_state_digest = "00fbf9cf5044323d1ed54b367d69d136b77115235c0eec9287b549e21177c0b5"
 design_sources = [
     { source_ref = "boe-dr-345-2022", sha256 = "75975d86406df229cd5eaebc7ba26dc06359f753faf4553d50ee9e7743a61825" },
 ]
@@ -16,8 +16,6 @@ placements = [
     { casilla_id = "beneficiario-nif", kind = "on_form" },
     { casilla_id = "clave", kind = "on_form" },
     { casilla_id = "codigo-provincia", kind = "on_form" },
-    { casilla_id = "datos-adicionales-clave-i", kind = "on_form" },
-    { casilla_id = "datos-adicionales-claves-abc", kind = "on_form" },
     { casilla_id = "declaracion-complementaria-sustitutiva", kind = "on_form" },
     { casilla_id = "declarado-nif", kind = "on_form" },
     { casilla_id = "declarado-nombre", kind = "on_form" },
@@ -78,12 +76,10 @@ blocks = [
     { kind = "field", id = "field-7", casilla_id = "subclave" },
     { kind = "field", id = "field-8", casilla_id = "beneficiario-nif" },
     { kind = "field", id = "field-9", casilla_id = "importe" },
-    { kind = "field", id = "field-10", casilla_id = "datos-adicionales-claves-abc" },
-    { kind = "field", id = "field-11", casilla_id = "plan-pensiones-denominacion" },
-    { kind = "field", id = "field-12", casilla_id = "fondo-pensiones-numero-registro" },
-    { kind = "field", id = "field-13", casilla_id = "fondo-pensiones-nif" },
-    { kind = "field", id = "field-14", casilla_id = "entidad-aseguradora-nif" },
-    { kind = "field", id = "field-15", casilla_id = "datos-adicionales-clave-i" },
-    { kind = "field", id = "field-16", casilla_id = "pias-fecha-primera-prima" },
-    { kind = "field", id = "field-17", casilla_id = "pias-importe-acumulado" },
+    { kind = "field", id = "field-10", casilla_id = "plan-pensiones-denominacion" },
+    { kind = "field", id = "field-11", casilla_id = "fondo-pensiones-numero-registro" },
+    { kind = "field", id = "field-12", casilla_id = "fondo-pensiones-nif" },
+    { kind = "field", id = "field-13", casilla_id = "entidad-aseguradora-nif" },
+    { kind = "field", id = "field-14", casilla_id = "pias-fecha-primera-prima" },
+    { kind = "field", id = "field-15", casilla_id = "pias-importe-acumulado" },
 ]

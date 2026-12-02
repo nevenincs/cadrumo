@@ -192,12 +192,6 @@ removed_fields = []
 restate_provenance = true
 
 [[revisions."2023".casilla_overrides]]
-selector = { revision = "2022", id = "datos-adicionales-claves-abc" }
-fields = { continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. boe-modelo-345-base-order (orden HFP/823/2022 ANEXO) declares '107-160 Alfanumerico DATOS ADICIONALES PARA LAS CLAVES A, B y C' for ejercicio 2022, and aeat-dr-345-2023 declares the identical '107-160 Alfanumerico DATOS ADICIONALES PARA LAS CLAVES A, B y C' for ejercicio 2023. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded", legal_refs = ["orden-hfp-823-2022:art-3", "orden-hfp-528-2023:art-unico"] }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2023".casilla_overrides]]
 selector = { revision = "2022", id = "plan-pensiones-denominacion" }
 fields = { continuidad_origin = "seeded" }
 removed_fields = []
@@ -218,12 +212,6 @@ restate_provenance = true
 [[revisions."2023".casilla_overrides]]
 selector = { revision = "2022", id = "entidad-aseguradora-nif" }
 fields = { continuidad_origin = "seeded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2023".casilla_overrides]]
-selector = { revision = "2022", id = "datos-adicionales-clave-i" }
-fields = { continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. boe-modelo-345-base-order (orden HFP/823/2022 ANEXO) declares '170-189 Numerico DATOS ADICIONALES PARA LA CLAVE I' for ejercicio 2022, and aeat-dr-345-2023 declares the identical '170-189 Numerico DATOS ADICIONALES PARA LA CLAVE I' for ejercicio 2023. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded" }
 removed_fields = []
 restate_provenance = true
 
@@ -270,36 +258,32 @@ removed_fields = []
 restate_provenance = true
 
 [[revisions."2023".casilla_positions]]
-id = "datos-adicionales-clave-m"
-position = 21
-
-[[revisions."2023".casilla_positions]]
 id = "pepp-denominacion"
-position = 22
+position = 19
 
 [[revisions."2023".casilla_positions]]
 id = "pepp-numero-inscripcion"
-position = 23
+position = 20
 
 [[revisions."2023".casilla_positions]]
 id = "pepp-cuenta-subcuenta"
-position = 24
+position = 21
 
 [[revisions."2023".casilla_positions]]
 id = "rendimientos-trabajo-no-superiores-60000"
-position = 25
+position = 22
 
 [[revisions."2023".casilla_positions]]
 id = "empleador-nif"
-position = 26
+position = 23
 
 [[revisions."2023".casilla_positions]]
 id = "empleador-nombre"
-position = 27
+position = 24
 
 [[revisions."2023".casilla_positions]]
 id = "devoluciones-excesos"
-position = 28
+position = 25
 
 [[revisions."2023".family_overrides]]
 family = "application_links"

@@ -140,16 +140,10 @@ section = ["registro_declarado", "aportaciones"]
 semantic_role = "m345_importe"
 legal_refs = ["orden-hfp-823-2022:art-3"]
 
-# The anexo's own parent span for the claves A, B and C additional data, declared
-# here the way this modelo declares the other parent spans.
-[[revisions."2022".casillas]]
-id = "datos-adicionales-claves-abc"
-continuidad_id = "m345-datos-adicionales-claves-abc"
-number = "tipo2.107-160"
-section = ["registro_declarado", "datos_adicionales"]
-data_type = "text"
-legal_refs = ["orden-hfp-823-2022:art-3"]
-
+# 107-160 DATOS ADICIONALES PARA LAS CLAVES A, B y C is no box of its own: the anexo of
+# Orden HFP/823/2022 says «Este campo se subdivide en tres:» and gives positions only to
+# 107-146, 147-151 and 152-160 (corpus/normatives/html/orden-hfp-823-2022.html.extracted.md
+# lines 415-428), so only those three sub-campos below are casillas.
 [[revisions."2022".casillas]]
 id = "plan-pensiones-denominacion"
 continuidad_id = "m345-plan-pensiones-denominacion"
@@ -190,17 +184,10 @@ semantic_role = "m345_entidad_aseguradora_nif"
 constraints = { max_length = 9, legal_refs = ["orden-hfp-823-2022:art-3"] }
 legal_refs = ["orden-hfp-823-2022:art-3"]
 
-# The anexo's own parent span for the clave I additional data, positions 170-189.
-# This is the LAST campo of the ejercicio-2022 registro de tipo 2; the anexo
-# closes the record immediately after it with «190‑500 – BLANCOS.».
-[[revisions."2022".casillas]]
-id = "datos-adicionales-clave-i"
-continuidad_id = "m345-datos-adicionales-clave-i"
-number = "tipo2.170-189"
-section = ["registro_declarado", "datos_adicionales"]
-data_type = "integer"
-legal_refs = ["orden-hfp-823-2022:art-3"]
-
+# 170-189 DATOS ADICIONALES PARA LA CLAVE I is no box of its own: the anexo gives positions
+# only to its sub-campos 170-177 and 178-189 (orden-hfp-823-2022.html.extracted.md lines
+# 439-447), the two casillas below. It is the last campo of the ejercicio-2022 registro de
+# tipo 2; the anexo closes the record after it with «190‑500 – BLANCOS.».
 [[revisions."2022".casillas]]
 id = "pias-fecha-primera-prima"
 continuidad_id = "m345-pias-fecha-primera-prima"

@@ -185,12 +185,6 @@ removed_fields = []
 restate_provenance = true
 
 [[revisions."2024".casilla_overrides]]
-selector = { revision = "2023", id = "datos-adicionales-claves-abc" }
-fields = { continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. aeat-dr-345-2023 declares '107-160 Alfanumerico DATOS ADICIONALES PARA LAS CLAVES A, B y C' for ejercicio 2023, and aeat-dr-345-2024 declares the identical '107-160 Alfanumerico DATOS ADICIONALES PARA LAS CLAVES A, B y C' for ejercicio 2024. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2024".casilla_overrides]]
 selector = { revision = "2023", id = "plan-pensiones-denominacion" }
 fields = { continuidad_origin = "seeded" }
 removed_fields = []
@@ -215,12 +209,6 @@ removed_fields = []
 restate_provenance = true
 
 [[revisions."2024".casilla_overrides]]
-selector = { revision = "2023", id = "datos-adicionales-clave-i" }
-fields = { continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. aeat-dr-345-2023 declares '170-189 Numerico DATOS ADICIONALES PARA LA CLAVE I' for ejercicio 2023, and aeat-dr-345-2024 declares the identical '170-189 Numerico DATOS ADICIONALES PARA LA CLAVE I' for ejercicio 2024. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2024".casilla_overrides]]
 selector = { revision = "2023", id = "pias-fecha-primera-prima" }
 fields = { continuidad_origin = "seeded" }
 removed_fields = []
@@ -229,12 +217,6 @@ restate_provenance = true
 [[revisions."2024".casilla_overrides]]
 selector = { revision = "2023", id = "pias-importe-acumulado" }
 fields = { continuidad_origin = "seeded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2024".casilla_overrides]]
-selector = { revision = "2023", id = "datos-adicionales-clave-m" }
-fields = { continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. aeat-dr-345-2023 declares '190-270 Alfanumerico DATOS ADICIONALES PARA LA CLAVE M' for ejercicio 2023, and aeat-dr-345-2024 declares the identical '190-270 Alfanumerico DATOS ADICIONALES PARA LA CLAVE M' for ejercicio 2024. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded" }
 removed_fields = []
 restate_provenance = true
 
@@ -306,12 +288,6 @@ restate_provenance = true
 
 [[revisions."2024".casilla_overrides]]
 selector = { revision = "2023", id = "representante-legal-nif" }
-fields = { continuidad_origin = "seeded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2024".casilla_overrides]]
-selector = { revision = "2023", id = "datos-identificativos-empleador" }
 fields = { continuidad_origin = "seeded" }
 removed_fields = []
 restate_provenance = true

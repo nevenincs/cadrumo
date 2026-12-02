@@ -11,15 +11,6 @@ modelo:
             label: Kód
           m345-codigo-provincia:
             label: Tartománykód
-          m345-datos-adicionales-clave-i:
-            label: Kiegészítő adatok az I kódhoz
-          m345-datos-adicionales-clave-m:
-            label: Kiegészítő adatok az M kódhoz
-          m345-datos-adicionales-claves-abc:
-            label: Kiegészítő adatok az A, B és C kódokhoz
-          m345-datos-identificativos-empleador:
-            label: A szociális előtakarékossági rendszert alapító vagy szerződő munkáltató
-              azonosító adatai
           m345-declaracion-complementaria-sustitutiva:
             label: Kiegészítő vagy helyettesítő bevallás
           m345-declarado-nif:
