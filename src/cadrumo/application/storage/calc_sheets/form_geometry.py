@@ -44,6 +44,8 @@ def form_sources[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePrev
                 raise CalcSheetsEngineError("form source contains ambiguous duplicate casilla values")
             sources[cell.casilla_id] = cell
     if saved_form is not None:
+        # A saved form has no source sheet: these addresses are placeholders, never
+        # a Cálculos cell to read a format from, so each box formats from its own type.
         return {
             item.id: SheetValueCell(
                 address=SheetCellAddress.at(TabName.CALCULOS, index, 4),

@@ -35,11 +35,10 @@ from ...export.review_snapshot import (
 from ...export.review_snapshot_loader import CALCULATION_NOTE_FINDING_PREFIX
 from ...modelo.calculation_report_form import report_form_reading
 from ...modelo.calculation_summary_presentation import exported_at_words
-from ...modelo.edit_value_grammar import ratio_unit
-from ...modelo.value_presentation import ValuePresentationKind, percentage_figure, value_presentation_kind
 from ...modelo.work_form_wording import modelo_title
+from .form_cell_builder import CellFormat, casilla_cell
 from .form_workbook import add_saved_review_form
-from .number_formats import NumericFormatKind, date_format, numeric_format, percent_format
+from .number_formats import date_format, numeric_format
 from .records import (
     SheetAutoFilter,
     SheetCellAddress,
@@ -123,10 +122,7 @@ def _column_width(header: str) -> int:
     return 26
 
 
-type _CellFormat = tuple[NumericFormatKind, str]
-
-
-def _cell_format(unit: str, currency: str | None) -> _CellFormat:
+def _cell_format(unit: str, currency: str | None) -> CellFormat:
     return numeric_format(unit, currency=currency) or ("decimal", "#,##0.############")
 
 
@@ -244,7 +240,7 @@ class _ReviewLayout:
         if value is not None:
             self.formatted(tab, row, column, _cell_format(unit, currency))
 
-    def formatted(self, tab: TabName, row: int, column: int, cell_format: _CellFormat) -> None:
+    def formatted(self, tab: TabName, row: int, column: int, cell_format: CellFormat) -> None:
         data_type, pattern = cell_format
         self.formats.append(
             SheetNumberFormat(address=SheetCellAddress.at(tab, row, column), data_type=data_type, pattern=pattern)
@@ -505,29 +501,18 @@ def _source_kinds(snapshot: ReviewSnapshot, layout: _ReviewLayout, contribution_
 
 def _result_value(
     value: Decimal | str, name: _CasillaName, currency: str | None
-) -> tuple[SheetCellValue, _CellFormat | None]:
+) -> tuple[SheetCellValue, CellFormat | None]:
     """A saved figure as a number a reader can add up, and the format it shows in.
 
-    Money, counts, plain decimals and rates are all numbers. A rate whose unit
-    the registry declares holds its fraction and shows the percentage the
-    report writes, with the same decimals, such as ``21 %`` or ``1,4 %``. A
-    text value stays as stored. A box whose figure the official design fixes
-    shows the design's figure, as the report does.
+    Money, counts, plain decimals and rates are all numbers, formatted as the
+    form sheet formats the same box (:func:`casilla_cell`). A text value stays
+    as stored. A box whose figure the official design fixes shows the design's
+    figure, as the report does.
     """
     shown: Decimal | str = name.design_value if name.design_value is not None else value
     if isinstance(shown, str):
         return shown, None
-    definition = name.definition
-    if definition is None:
-        return shown, _cell_format("decimal", currency)
-    if value_presentation_kind(definition.data_type) is ValuePresentationKind.RATIO:
-        maximum = None if definition.constraints is None else definition.constraints.max_value
-        figure = percentage_figure(shown, ratio_unit(definition.data_type, maximum))
-        if figure is not None:
-            exponent = figure.as_tuple().exponent
-            places = -exponent if isinstance(exponent, int) and exponent < 0 else 0
-            return figure.scaleb(-2), ("percentage", percent_format(places))
-    return shown, _cell_format(definition.data_type, currency)
+    return casilla_cell(name.definition, shown, currency=currency)
 
 
 def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Names, language: OutputLanguage) -> None:
@@ -543,7 +528,7 @@ def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Nam
         else tuple(header for header in _RESULT_HEADERS if header != "row")
     )
     value_column = headers.index("result_amount") + 1
-    items: list[tuple[tuple[int, int, int], tuple[SheetCellValue, ...], _CellFormat | None]] = []
+    items: list[tuple[tuple[int, int, int], tuple[SheetCellValue, ...], CellFormat | None]] = []
     for index, item in enumerate(entries):
         casilla_id = str(item.casilla_id)
         name = names.name(casilla_id)

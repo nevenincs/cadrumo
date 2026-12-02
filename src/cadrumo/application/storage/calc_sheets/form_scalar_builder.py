@@ -122,12 +122,17 @@ class FormScalarBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTempl
 
     def _saved_binding_value(self, saved_form: ReviewSavedForm, binding_id: str, column: int, end: int) -> None:
         bindings = {item.id: item.value for item in saved_form.bindings}
+        owners = [casilla.id for casilla in self.casillas.values() if casilla.binding == binding_id]
         value = bindings.get(binding_id)
         if value is None:
-            owners = [casilla.id for casilla in self.casillas.values() if casilla.binding == binding_id]
             source = self.sources.get(owners[0]) if len(owners) == 1 else None
             value = source.value if isinstance(source, SheetValueCell) else None
-        self.text(saved_cell_value(value) if value is not None else "Sin dato", column)
+        shown = saved_cell_value(value) if value is not None else "Sin dato"
+        if len(owners) == 1:
+            # The one box that carries the binding gives the figure its format.
+            self._figure(owners[0], shown, column)
+        else:
+            self.text(shown, column)
         self.span(column, end, StyleRole.FORM_COMPUTED, boxed=True)
 
     def _binding_source(self, binding_id: str) -> tuple[SheetCellAddress, SheetValueCell | SheetFormulaCell]:
