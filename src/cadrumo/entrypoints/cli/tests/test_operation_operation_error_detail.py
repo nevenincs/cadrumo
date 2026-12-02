@@ -38,6 +38,7 @@ from cadrumo.application.modelo.operation_shared import (
     MODELO_WORK_FILE_OPERATION_DEFINITION_ID,
     MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
 )
+from cadrumo.application.modelo.period_wording import period_coordinate_words
 from cadrumo.application.modelo.work_calculation_contracts import (
     ModeloWorkCalculatePublicResultV3,
     ModeloWorkCalculateRequest,
@@ -50,6 +51,7 @@ from cadrumo.application.operations.error_detail import (
     OperationErrorDetailV1,
     build_operation_error_detail,
     operation_error_detail_schema,
+    served_words_language,
 )
 from cadrumo.application.operations.frontend_projection import (
     OperationNoPendingInteractionV1,
@@ -129,12 +131,14 @@ _DIAGNOSTIC = "sha256:" + "d" * 64
 def test_profile_requirement_explanation_survives_recorded_detail(message_key: str) -> None:
     """Public labels survive native transport while wizard internals stay suppressed."""
     explanation = "Activity description (Ley 37/1992, art. 164)"
+    period_words = period_coordinate_words("1T", 2024, served_words_language())
     error = ModeloProfileReadinessError(
         translated_message=message_key,
         context={
             "modelo": "303",
             "filing_year": 2024,
             "period": "1T",
+            "period_words": period_words,
             "profile_requirements": explanation,
             "missing": ("private-question-id",),
             "flow_id": "private-flow-id",
@@ -144,6 +148,7 @@ def test_profile_requirement_explanation_survives_recorded_detail(message_key: s
     assert detail is not None
     persisted = OperationErrorDetailV1.model_validate_json(detail.model_dump_json())
     assert persisted.context_mapping()["profile_requirements"] == explanation
+    assert persisted.context_mapping()["period_words"] == period_words
     assert "missing" not in persisted.context_mapping()
     assert "flow_id" not in persisted.context_mapping()
     recorded = detailed_registered_operation_error(persisted, {})
