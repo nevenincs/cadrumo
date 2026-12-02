@@ -15,7 +15,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Final
 
-from ...core.absence_attestation_family import PRIOR_CARRY_FAMILIES, ROW_GRAIN_FAMILIES, AbsenceAttestationFamily
+from ...core.absence_attestation_family import (
+    PRIOR_CARRY_FAMILIES,
+    RECORDS_NONE_FAMILIES,
+    ROW_GRAIN_FAMILIES,
+    AbsenceAttestationFamily,
+)
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.modelos.errors import ModeloError
 from ..operator_actions.models import PreconditionVerdict
@@ -32,10 +37,32 @@ from .work_form_models import ModeloFormCarryAttestation
 
 # A row family's carries are amounts earlier ejercicios left pending, so its refusal takes the carries' words.
 _WORDED_FAMILIES: Final[frozenset[AbsenceAttestationFamily]] = (
-    PRIOR_CARRY_FAMILIES | ROW_GRAIN_FAMILIES | {AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED}
+    PRIOR_CARRY_FAMILIES
+    | ROW_GRAIN_FAMILIES
+    | RECORDS_NONE_FAMILIES
+    | {AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED}
 )
 if frozenset(AbsenceAttestationFamily) != _WORDED_FAMILIES:
     raise ValueError("every statement family needs the words of its nothing-open refusal")
+
+
+def _nothing_open_reason(family: AbsenceAttestationFamily) -> str:
+    """The catalogue reason of the refusal that ``family`` has nothing left to state, in its own words."""
+    if family is AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED:
+        return "trabajo_income_nothing_open"
+    if family.records_none:
+        return "records_none_nothing_open"
+    return "prior_carries_nothing_open"
+
+
+def _nothing_open_verdict(family: AbsenceAttestationFamily) -> str:
+    """The decision reason of the same refusal."""
+    if family is AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED:
+        return "work_income_nothing_open"
+    if family.records_none:
+        return "records_none_nothing_open"
+    return "prior_carry_nothing_open"
+
 
 type _StatedAddress = tuple[BindingId, str | None]
 """A binding the statement answers and the row it names, ``None`` for a declaration-wide carry."""
@@ -58,11 +85,7 @@ class ModeloAbsenceStatementNothingOpenError(ModeloError):
     ) -> None:
         """Name the declaration the filer asked about, in the words of the family."""
         super().__init__(
-            translated_message=(
-                "application.modelo.errors.trabajo_income_nothing_open"
-                if family is AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED
-                else "application.modelo.errors.prior_carries_nothing_open"
-            ),
+            translated_message=f"application.modelo.errors.{_nothing_open_reason(family)}",
             context={"modelo": modelo, "filing_year": filing_year},
             precondition_verdict=precondition_verdict,
         )
@@ -122,11 +145,7 @@ def _stated_absence(
             modelo=str(baseline.modelo),
             filing_year=baseline.filing_year,
             family=family,
-            precondition_verdict=operator_choice_verdict(
-                "work_income_nothing_open"
-                if family is AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED
-                else "prior_carry_nothing_open"
-            ),
+            precondition_verdict=operator_choice_verdict(_nothing_open_verdict(family)),
         )
     return ModeloEditSubmissionV1(
         baseline=baseline,

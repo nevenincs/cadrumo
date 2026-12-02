@@ -150,6 +150,9 @@ id = "modelo-130-actividad-economica-gastos-cumulative"
 provider = { kind = "ledger_renta_gastos_pago_fraccionado_aggregation", modelo = "130", target_casilla_id = "gastos-deducibles-previos", fact = "deductible_amount_sum" }
 value = { data_type = "money", channel = "decimal" }
 aggregation = { op = "sum" }
+# When the records leave the expenses without a figure, the filer who had none in the window states so,
+# and the statement stands for them as a zero the filer stated, never one read from absent records.
+absence_attestation = "renta_activity_expenses_none"
 legal_refs = ["rd-439-2007:art-110", "orden-eha-672-2007:art-1", "ley-35-2006:art-99", "rd-439-2007:art-95", "ley-35-2006:art-28", "ley-35-2006:art-30"]
 source_refs = ["aeat-dr-130-2019-v12", "aeat-modelo-130-instructions"]
 

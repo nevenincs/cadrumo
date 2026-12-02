@@ -266,6 +266,9 @@ def permitted_binding_entry(
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
     source = binding.source
+    records_statement = _records_none_statement_entry(binding, revision=revision, period=period, channels=channels)
+    if records_statement is not None:
+        return records_statement
     source_refusal = _source_refusal(binding)
     if source_refusal is not None:
         return ModeloEditNonWritableBindingOverrideSurfaceEntryV1(binding_id=binding.id, reason=source_refusal)
@@ -286,6 +289,33 @@ def permitted_binding_entry(
             *((ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE,) if value_attestable else ()),
         ),
         grammar=grammar,
+    )
+
+
+def _records_none_statement_entry(
+    binding: BindingDefinition,
+    *,
+    revision: ModeloRevision,
+    period: str,
+    channels: ConsumedBindingChannels | None,
+) -> ModeloEditPermittedSurfaceEntryV1 | None:
+    """Admit the statement that the records a figure adds up hold nothing, or ``None`` for any other binding.
+
+    The figure stays the records' own: no value is typed over it. The filer may only state that the
+    period held none of those records, a zero they stated, and withdraw that statement again. A
+    figure the calculation does not read for ``period`` takes neither.
+    """
+    family = binding.absence_attestation
+    if family is None or not family.records_none or binding.source not in BUCKET_AGGREGATION_LOCK_SOURCES:
+        return None
+    if not binding_applies_to_period(binding.applicability, period):
+        return ModeloEditNonWritableBindingOverrideSurfaceEntryV1(
+            binding_id=binding.id, reason=ModeloEditNonWritableReason.NOT_READ_BY_CALCULATION
+        )
+    return ModeloEditWritableBindingOverrideSurfaceEntryV1(
+        binding_id=binding.id,
+        allowed_intents=(ModeloEditBindingIntentKind.REMOVE_OVERRIDE, ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT),
+        grammar=binding_value_grammar(binding, revision=revision, channels=channels),
     )
 
 

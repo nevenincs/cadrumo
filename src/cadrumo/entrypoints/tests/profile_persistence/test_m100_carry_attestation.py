@@ -345,7 +345,9 @@ def test_a_declaration_whose_registry_declares_no_statement_of_absence_offers_no
         profile_adapter_composition(),
         seeded_operator_work(tmp_path, modelo=modelo, filing_year=year, period_code=period_code) as work,
     ):
-        assert _attestable(work) == frozenset()
+        # No carry read from an earlier filing takes the statement; a figure the records add up may
+        # declare its own, which the form offers only once a calculation left it without a figure.
+        assert _attestable(work).isdisjoint(earlier)
         offered = _form(work, OutputLanguage.EN).carry_attestations
         assert offered == ()
         # The command line, staging what the form names, has nothing to state and refuses before any edit.

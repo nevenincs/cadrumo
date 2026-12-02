@@ -20,6 +20,13 @@ statement names the row it speaks of and may state an amount as well as an
 absence: the interest and repair expenses a let property still carries from the
 four previous ejercicios (Ley 35/2006 art. 23.1.a; RIRPF art. 13.a) are one.
 
+A records family's binding is a figure the filer's own records add up for the
+period. When the records leave it without a figure, the filer who kept nothing
+of the kind in the period states that there was none, and the statement stands
+for the figure as a zero the filer stated, never as a zero read from an absence
+of records: the deductible expenses a Modelo 130 quarter adds up from 1 January
+(RD 439/2007 art. 110.2.a) are one.
+
 The closed family is declared in ``core`` like the other closed axes an
 operator chooses from, so a command that offers it as a choice resolves without
 loading the registry that hydrates it.
@@ -47,15 +54,30 @@ class AbsenceAttestationFamily(StrEnum):
     #: The interest and repair expenses a let property carries from the four previous ejercicios
     #: (Ley 35/2006 art. 23.1.a), stated per property row.
     RENTA_CAPITAL_INMOBILIARIO_GASTOS_PENDIENTES = "renta_capital_inmobiliario_gastos_pendientes"
+    #: The deductible expenses of the economic activity from 1 January to the end of the period, which the
+    #: filer's records add up (RD 439/2007 art. 110.2.a), stated none when the records leave them without a figure.
+    RENTA_ACTIVITY_EXPENSES_NONE = "renta_activity_expenses_none"
 
     @property
     def row_grain(self) -> bool:
         """Whether each statement of this family names one row of a repeating group."""
         return self in ROW_GRAIN_FAMILIES
 
+    @property
+    def records_none(self) -> bool:
+        """Whether this family states that the filer's records of a kind hold nothing for the period."""
+        return self in RECORDS_NONE_FAMILIES
+
 
 ROW_GRAIN_FAMILIES: Final = frozenset({AbsenceAttestationFamily.RENTA_CAPITAL_INMOBILIARIO_GASTOS_PENDIENTES})
 """The families stated per row, each statement naming the row's source identity."""
+
+RECORDS_NONE_FAMILIES: Final = frozenset({AbsenceAttestationFamily.RENTA_ACTIVITY_EXPENSES_NONE})
+"""The families stating that the records a figure is added up from hold nothing for the period.
+
+Their binding is one the filer's records supply, so the statement is admitted only while the
+records leave it without a figure.
+"""
 
 PRIOR_CARRY_FAMILIES: Final[frozenset[AbsenceAttestationFamily]] = frozenset(
     {
@@ -72,4 +94,4 @@ declaration-wide carry.
 """
 
 
-__all__ = ["PRIOR_CARRY_FAMILIES", "ROW_GRAIN_FAMILIES", "AbsenceAttestationFamily"]
+__all__ = ["PRIOR_CARRY_FAMILIES", "RECORDS_NONE_FAMILIES", "ROW_GRAIN_FAMILIES", "AbsenceAttestationFamily"]
