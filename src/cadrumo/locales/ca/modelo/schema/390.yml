@@ -453,20 +453,16 @@ modelo:
               7,5% - quota
           iva-anual-autorepercutido-interior-deducible-base:
             label: IVA deduïble per inversió del subjecte passiu en operacions interiors
-              corrents - base imposable (LIVA art. 84.Uno.2; part de la casella oficial
-              48)
+              corrents - base imposable (part de la casella 48)
           iva-anual-autorepercutido-interior-deducible-cuota:
             label: IVA deduïble per inversió del subjecte passiu en operacions interiors
-              corrents - quota deduïble (LIVA art. 84.Uno.2; part de la casella oficial
-              49)
+              corrents - Quota deduïble (part de la casella 49)
           iva-anual-autorepercutido-interior-deducible-inversion-base:
             label: IVA deduïble per inversió del subjecte passiu en béns d'inversió
-              interiors - base imposable (LIVA art. 84.Uno.2; part de la casella oficial
-              50)
+              interiors - base imposable (part de la casella 50)
           iva-anual-autorepercutido-interior-deducible-inversion-cuota:
             label: IVA deduïble per inversió del subjecte passiu en béns d'inversió
-              interiors - quota deduïble (LIVA art. 84.Uno.2; part de la casella oficial
-              51)
+              interiors - Quota deduïble (part de la casella 51)
           iva-anual-compensacion-generada-ejercicio:
             label: Saldo a compensar generat en l'exercici
           iva-anual-compensacion-ultimo-periodo:
@@ -477,54 +473,54 @@ modelo:
             label: Total quota d'IVA meritada de l'exercici
           iva-anual-deducible-aic-corrientes-todos-tipos-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents, tots els tipus - base imposable (casella oficial 56)
+              corrents, tots els tipus - base imposable (casella 56)
           iva-anual-deducible-aic-corrientes-todos-tipos-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents, tots els tipus - quota deduïble (casella oficial 57)
+              corrents, tots els tipus - Quota deduïble (casella 57)
           iva-anual-deducible-aic-inversion-todos-tipos-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              d'inversió, tots els tipus - base imposable (casella oficial 58)
+              d'inversió, tots els tipus - base imposable (casella 58)
           iva-anual-deducible-aic-inversion-todos-tipos-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              d'inversió, tots els tipus - quota deduïble (casella oficial 59)
+              d'inversió, tots els tipus - Quota deduïble (casella 59)
           iva-anual-deducible-aic-servicios-todos-tipos-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis,
-              tots els tipus - base imposable (casella oficial 597)
+              tots els tipus - base imposable (casella 597)
           iva-anual-deducible-aic-servicios-todos-tipos-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis,
-              tots els tipus - quota deduïble (casella oficial 598)
+              tots els tipus - Quota deduïble (casella 598)
           iva-anual-deducible-interiores-corrientes-soportado-base:
             label: IVA suportat deduïble en operacions interiors corrents - base imposable
-              (part de la casella oficial 48)
+              (part de la casella 48)
           iva-anual-deducible-interiores-corrientes-soportado-cuota:
-            label: IVA suportat deduïble en operacions interiors corrents - quota
-              deduïble (part de la casella oficial 49)
+            label: IVA suportat deduïble en operacions interiors corrents - Quota
+              deduïble (part de la casella 49)
           iva-anual-deducible-interiores-inversion-soportado-base:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              - base imposable (part de la casella oficial 50)
+              - base imposable (part de la casella 50)
           iva-anual-deducible-interiores-inversion-soportado-cuota:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              - quota deduïble (part de la casella oficial 51)
+              - Quota deduïble (part de la casella 51)
           iva-anual-deducible-rectificacion-importaciones-base:
             label: Rectificació de deduccions en importacions - base imposable (part
-              de la casella oficial 639)
+              de la casella 639)
           iva-anual-deducible-rectificacion-importaciones-cuota:
-            label: Rectificació de deduccions en importacions - quota deduïble (part
-              de la casella oficial 62)
+            label: Rectificació de deduccions en importacions - Quota deduïble (part
+              de la casella 62)
           iva-anual-deducible-rectificacion-interiores-base:
             label: Rectificació de deduccions en operacions interiors - base imposable
-              (part de la casella oficial 639)
+              (part de la casella 639)
           iva-anual-deducible-rectificacion-interiores-cuota:
-            label: Rectificació de deduccions en operacions interiors - quota deduïble
-              (part de la casella oficial 62)
+            label: Rectificació de deduccions en operacions interiors - Quota deduïble
+              (part de la casella 62)
           iva-anual-deducible-rectificacion-inversion-sujeto-pasivo-base:
             label: Rectificació de deduccions en operacions amb inversió del subjecte
               passiu, interiors i intracomunitàries - base imposable (part de la casella
-              oficial 639)
+              639)
           iva-anual-deducible-rectificacion-inversion-sujeto-pasivo-cuota:
             label: Rectificació de deduccions en operacions amb inversió del subjecte
-              passiu, interiors i intracomunitàries - quota deduïble (part de la casella
-              oficial 62)
+              passiu, interiors i intracomunitàries - Quota deduïble (part de la casella
+              62)
           iva-anual-prorrata-actividad-1-codigo-cnae:
             label: 'Prorrata 1: codi CNAE'
           iva-anual-prorrata-actividad-1-importe-con-derecho:
@@ -586,7 +582,6 @@ modelo:
             label: Reconciliació anual - resultat declarat en els models 303
           iva-anual-reconciliacion-resultados-liquidaciones:
             label: Reconciliació anual - resultats de les liquidacions de l'exercici
-              ([95] - [97] - [98] - [662])
           iva-anual-regimen-simplificado-aic-bienes-cuota-devengada:
             label: IVA meritat en adquisicions intracomunitàries
           iva-anual-regimen-simplificado-cuota-resultante-agricola:
@@ -608,7 +603,7 @@ modelo:
           iva-anual-regimen-simplificado-suma-deducciones:
             label: Deduccions - Suma de deduccions
           iva-anual-regularizacion-bienes-inversion:
-            label: Regularització de béns d'inversió (LIVA arts. 107-110)
+            label: Regularització de béns d'inversió
           iva-anual-regularizacion-prorrata-definitiva:
             label: Regularització de prorrata per percentatge definitiu - quota
           iva-anual-repercutido-recargo-tipo-0-26-base:
@@ -691,8 +686,7 @@ modelo:
           iva-compensacion-cuotas-ejercicio-anterior:
             label: Compensació de quotes de l'exercici anterior
           iva-cuota-autorepercutida-intracomunitaria:
-            label: Quota d'IVA autorepercutit en adquisicions intracomunitàries (LIVA
-              art. 84.Uno.2)
+            label: Quota d'IVA autorepercutit en adquisicions intracomunitàries
           iva-cuota-recargo-equivalencia-general:
             label: Recàrrec d'equivalència al tipus general (5,2%) - quota
           iva-cuota-recargo-equivalencia-reducido:
@@ -733,7 +727,7 @@ modelo:
             label: Quota d'IVA repercutit al tipus 7,5%
           iva-cuota-soportada-importaciones:
             label: Quota d'IVA suportat deduïble en importacions de béns corrents
-              (LIVA art. 17 + art. 92; casella oficial 33)
+              (casella 33)
           iva-cuota-soportada-interiores:
             label: Quota IVA suportat en operacions interiors corrents
           iva-deducible-aic-corrientes-tipo-10-base:
@@ -741,169 +735,169 @@ modelo:
               corrents al tipus 10% - base imposable
           iva-deducible-aic-corrientes-tipo-10-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents al tipus 10% - quota deduïble
+              corrents al tipus 10% - Quota deduïble
           iva-deducible-aic-corrientes-tipo-2-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               corrents al tipus 2% - base imposable
           iva-deducible-aic-corrientes-tipo-2-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents al tipus 2% - quota deduïble
+              corrents al tipus 2% - Quota deduïble
           iva-deducible-aic-corrientes-tipo-21-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               corrents al tipus 21% - base imposable
           iva-deducible-aic-corrientes-tipo-21-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents al tipus 21% - quota deduïble
+              corrents al tipus 21% - Quota deduïble
           iva-deducible-aic-corrientes-tipo-4-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               corrents al tipus 4% - base imposable
           iva-deducible-aic-corrientes-tipo-4-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents al tipus 4% - quota deduïble
+              corrents al tipus 4% - Quota deduïble
           iva-deducible-aic-corrientes-tipo-5-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               corrents al tipus 5% - base imposable
           iva-deducible-aic-corrientes-tipo-5-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents al tipus 5% - quota deduïble
+              corrents al tipus 5% - Quota deduïble
           iva-deducible-aic-corrientes-tipo-7-5-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               corrents al tipus 7,5% - base imposable
           iva-deducible-aic-corrientes-tipo-7-5-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              corrents al tipus 7,5% - quota deduïble
+              corrents al tipus 7,5% - Quota deduïble
           iva-deducible-aic-corrientes-total-base:
             label: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
               de béns corrents - base imposable'
           iva-deducible-aic-corrientes-total-cuota:
             label: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-              de béns corrents - quota deduïble'
+              de béns corrents - Quota deduïble'
           iva-deducible-aic-inversion-tipo-10-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               d'inversió al tipus 10% - base imposable
           iva-deducible-aic-inversion-tipo-10-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              d'inversió al tipus 10% - quota deduïble
+              d'inversió al tipus 10% - Quota deduïble
           iva-deducible-aic-inversion-tipo-2-base:
             label: IVA deduïble en adquisicions intracomunitàries de béns d'inversió
-              - Tipus 2% - Base imposable [769]
+              - Tipus 2% - base imposable
           iva-deducible-aic-inversion-tipo-2-cuota:
             label: IVA deduïble en adquisicions intracomunitàries de béns d'inversió
-              - Tipus 2% - Quota deduïble [770]
+              - Tipus 2% - Quota deduïble
           iva-deducible-aic-inversion-tipo-21-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               d'inversió al tipus 21% - base imposable
           iva-deducible-aic-inversion-tipo-21-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              d'inversió al tipus 21% - quota deduïble
+              d'inversió al tipus 21% - Quota deduïble
           iva-deducible-aic-inversion-tipo-4-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               d'inversió al tipus 4% - base imposable
           iva-deducible-aic-inversion-tipo-4-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              d'inversió al tipus 4% - quota deduïble
+              d'inversió al tipus 4% - Quota deduïble
           iva-deducible-aic-inversion-tipo-5-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
               d'inversió al tipus 5% - base imposable
           iva-deducible-aic-inversion-tipo-5-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de béns
-              d'inversió al tipus 5% - quota deduïble
+              d'inversió al tipus 5% - Quota deduïble
           iva-deducible-aic-inversion-tipo-7-5-base:
             label: IVA deduïble en adquisicions intracomunitàries de béns d'inversió
-              - Tipus 7,5% - Base imposable [771]
+              - Tipus 7,5% - base imposable
           iva-deducible-aic-inversion-tipo-7-5-cuota:
             label: IVA deduïble en adquisicions intracomunitàries de béns d'inversió
-              - Tipus 7,5% - Quota deduïble [772]
+              - Tipus 7,5% - Quota deduïble
           iva-deducible-aic-inversion-total-base:
             label: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
               de béns d''inversió - base imposable'
           iva-deducible-aic-inversion-total-cuota:
             label: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-              de béns d''inversió - quota deduïble'
+              de béns d''inversió - Quota deduïble'
           iva-deducible-aic-servicios-tipo-10-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
               al tipus 10% - base imposable
           iva-deducible-aic-servicios-tipo-10-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-              al tipus 10% - quota deduïble
+              al tipus 10% - Quota deduïble
           iva-deducible-aic-servicios-tipo-2-base:
             label: IVA deduïble en adquisicions intracomunitàries de serveis - Tipus
-              2% - Base imposable [773]
+              2% - base imposable
           iva-deducible-aic-servicios-tipo-2-cuota:
             label: IVA deduïble en adquisicions intracomunitàries de serveis - Tipus
-              2% - Quota deduïble [774]
+              2% - Quota deduïble
           iva-deducible-aic-servicios-tipo-21-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
               al tipus 21% - base imposable
           iva-deducible-aic-servicios-tipo-21-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-              al tipus 21% - quota deduïble
+              al tipus 21% - Quota deduïble
           iva-deducible-aic-servicios-tipo-4-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
               al tipus 4% - base imposable
           iva-deducible-aic-servicios-tipo-4-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-              al tipus 4% - quota deduïble
+              al tipus 4% - Quota deduïble
           iva-deducible-aic-servicios-tipo-5-base:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
               al tipus 5% - base imposable
           iva-deducible-aic-servicios-tipo-5-cuota:
             label: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-              al tipus 5% - quota deduïble
+              al tipus 5% - Quota deduïble
           iva-deducible-aic-servicios-tipo-7-5-base:
             label: IVA deduïble en adquisicions intracomunitàries de serveis - Tipus
-              7,5% - Base imposable [775]
+              7,5% - base imposable
           iva-deducible-aic-servicios-tipo-7-5-cuota:
             label: IVA deduïble en adquisicions intracomunitàries de serveis - Tipus
-              7,5% - Quota deduïble [776]
+              7,5% - Quota deduïble
           iva-deducible-aic-servicios-total-base:
             label: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
               de serveis - base imposable'
           iva-deducible-aic-servicios-total-cuota:
             label: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-              de serveis - quota deduïble'
+              de serveis - Quota deduïble'
           iva-deducible-compensaciones-reagp-base:
             label: Compensacions del règim especial de l'agricultura, ramaderia i
               pesca - base imposable
           iva-deducible-compensaciones-reagp-cuota:
             label: Compensacions del règim especial de l'agricultura, ramaderia i
-              pesca - quota deduïble
+              pesca - Quota deduïble
           iva-deducible-importaciones-corrientes-tipo-10-base:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
               10% - base imposable
           iva-deducible-importaciones-corrientes-tipo-10-cuota:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
-              10% - quota deduïble
+              10% - Quota deduïble
           iva-deducible-importaciones-corrientes-tipo-2-base:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
               2% - base imposable
           iva-deducible-importaciones-corrientes-tipo-2-cuota:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
-              2% - quota deduïble
+              2% - Quota deduïble
           iva-deducible-importaciones-corrientes-tipo-21-base:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
               21% - base imposable
           iva-deducible-importaciones-corrientes-tipo-21-cuota:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
-              21% - quota deduïble
+              21% - Quota deduïble
           iva-deducible-importaciones-corrientes-tipo-4-base:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
               4% - base imposable
           iva-deducible-importaciones-corrientes-tipo-4-cuota:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
-              4% - quota deduïble
+              4% - Quota deduïble
           iva-deducible-importaciones-corrientes-tipo-5-base:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
               5% - base imposable
           iva-deducible-importaciones-corrientes-tipo-5-cuota:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
-              5% - quota deduïble
+              5% - Quota deduïble
           iva-deducible-importaciones-corrientes-tipo-7-5-base:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
               7,5% - base imposable
           iva-deducible-importaciones-corrientes-tipo-7-5-cuota:
             label: IVA suportat deduïble en importacions de béns corrents al tipus
-              7,5% - quota deduïble
+              7,5% - Quota deduïble
           iva-deducible-importaciones-corrientes-total-base:
             label: 'Total: IVA suportat deduïble en importacions de béns corrents
               - base imposable'
@@ -912,228 +906,227 @@ modelo:
               10% - base imposable
           iva-deducible-importaciones-inversion-tipo-10-cuota:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
-              10% - quota deduïble
+              10% - Quota deduïble
           iva-deducible-importaciones-inversion-tipo-2-base:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
               2% - base imposable
           iva-deducible-importaciones-inversion-tipo-2-cuota:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
-              2% - quota deduïble
+              2% - Quota deduïble
           iva-deducible-importaciones-inversion-tipo-21-base:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
               21% - base imposable
           iva-deducible-importaciones-inversion-tipo-21-cuota:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
-              21% - quota deduïble
+              21% - Quota deduïble
           iva-deducible-importaciones-inversion-tipo-4-base:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
               4% - base imposable
           iva-deducible-importaciones-inversion-tipo-4-cuota:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
-              4% - quota deduïble
+              4% - Quota deduïble
           iva-deducible-importaciones-inversion-tipo-5-base:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
               5% - base imposable
           iva-deducible-importaciones-inversion-tipo-5-cuota:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
-              5% - quota deduïble
+              5% - Quota deduïble
           iva-deducible-importaciones-inversion-tipo-7-5-base:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
               7,5% - base imposable
           iva-deducible-importaciones-inversion-tipo-7-5-cuota:
             label: IVA suportat deduïble en importacions de béns d'inversió al tipus
-              7,5% - quota deduïble
+              7,5% - Quota deduïble
           iva-deducible-importaciones-inversion-total-base:
             label: 'Total: IVA suportat deduïble en importacions de béns d''inversió
               - base imposable'
           iva-deducible-importaciones-inversion-total-cuota:
             label: 'Total: IVA suportat deduïble en importacions de béns d''inversió
-              - quota deduïble'
+              - Quota deduïble'
           iva-deducible-interiores-corrientes-tipo-10-base:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
               10% - base imposable
           iva-deducible-interiores-corrientes-tipo-10-cuota:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
-              10% - quota deduïble
+              10% - Quota deduïble
           iva-deducible-interiores-corrientes-tipo-2-base:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
               2% - base imposable
           iva-deducible-interiores-corrientes-tipo-2-cuota:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
-              2% - quota deduïble
+              2% - Quota deduïble
           iva-deducible-interiores-corrientes-tipo-21-base:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
               21% - base imposable
           iva-deducible-interiores-corrientes-tipo-21-cuota:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
-              21% - quota deduïble
+              21% - Quota deduïble
           iva-deducible-interiores-corrientes-tipo-4-base:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
               4% - base imposable
           iva-deducible-interiores-corrientes-tipo-4-cuota:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
-              4% - quota deduïble
+              4% - Quota deduïble
           iva-deducible-interiores-corrientes-tipo-5-base:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
               5% - base imposable
           iva-deducible-interiores-corrientes-tipo-5-cuota:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
-              5% - quota deduïble
+              5% - Quota deduïble
           iva-deducible-interiores-corrientes-tipo-7-5-base:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
               7,5% - base imposable
           iva-deducible-interiores-corrientes-tipo-7-5-cuota:
             label: IVA suportat deduïble en operacions interiors corrents al tipus
-              7,5% - quota deduïble
+              7,5% - Quota deduïble
           iva-deducible-interiores-inversion-tipo-10-base:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
               al tipus 10% - base imposable
           iva-deducible-interiores-inversion-tipo-10-cuota:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              al tipus 10% - quota deduïble
+              al tipus 10% - Quota deduïble
           iva-deducible-interiores-inversion-tipo-2-base:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
               al tipus 2% - base imposable
           iva-deducible-interiores-inversion-tipo-2-cuota:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              al tipus 2% - quota deduïble
+              al tipus 2% - Quota deduïble
           iva-deducible-interiores-inversion-tipo-21-base:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
               al tipus 21% - base imposable
           iva-deducible-interiores-inversion-tipo-21-cuota:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              al tipus 21% - quota deduïble
+              al tipus 21% - Quota deduïble
           iva-deducible-interiores-inversion-tipo-4-base:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
               al tipus 4% - base imposable
           iva-deducible-interiores-inversion-tipo-4-cuota:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              al tipus 4% - quota deduïble
+              al tipus 4% - Quota deduïble
           iva-deducible-interiores-inversion-tipo-5-base:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
               al tipus 5% - base imposable
           iva-deducible-interiores-inversion-tipo-5-cuota:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              al tipus 5% - quota deduïble
+              al tipus 5% - Quota deduïble
           iva-deducible-interiores-inversion-tipo-7-5-base:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
               al tipus 7,5% - base imposable
           iva-deducible-interiores-inversion-tipo-7-5-cuota:
             label: IVA suportat deduïble en operacions interiors amb béns d'inversió
-              al tipus 7,5% - quota deduïble
+              al tipus 7,5% - Quota deduïble
           iva-deducible-interiores-inversion-total-base:
             label: 'Total: IVA suportat deduïble en operacions interiors amb béns
               d''inversió - base imposable'
           iva-deducible-interiores-inversion-total-cuota:
             label: 'Total: IVA suportat deduïble en operacions interiors amb béns
-              d''inversió - quota deduïble'
+              d''inversió - Quota deduïble'
           iva-deducible-intragrupo-corrientes-tipo-10-base:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
               10% - base imposable
           iva-deducible-intragrupo-corrientes-tipo-10-cuota:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
-              10% - quota deduïble
+              10% - Quota deduïble
           iva-deducible-intragrupo-corrientes-tipo-2-base:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
               2% - base imposable
           iva-deducible-intragrupo-corrientes-tipo-2-cuota:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
-              2% - quota deduïble
+              2% - Quota deduïble
           iva-deducible-intragrupo-corrientes-tipo-21-base:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
               21% - base imposable
           iva-deducible-intragrupo-corrientes-tipo-21-cuota:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
-              21% - quota deduïble
+              21% - Quota deduïble
           iva-deducible-intragrupo-corrientes-tipo-4-base:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
               4% - base imposable
           iva-deducible-intragrupo-corrientes-tipo-4-cuota:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
-              4% - quota deduïble
+              4% - Quota deduïble
           iva-deducible-intragrupo-corrientes-tipo-5-base:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
               5% - base imposable
           iva-deducible-intragrupo-corrientes-tipo-5-cuota:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
-              5% - quota deduïble
+              5% - Quota deduïble
           iva-deducible-intragrupo-corrientes-tipo-7-5-base:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
               7,5% - base imposable
           iva-deducible-intragrupo-corrientes-tipo-7-5-cuota:
             label: IVA suportat deduïble en operacions intragrup corrents al tipus
-              7,5% - quota deduïble
+              7,5% - Quota deduïble
           iva-deducible-intragrupo-corrientes-total-base:
             label: 'Total: IVA suportat deduïble en operacions intragrup corrents
               - base imposable'
           iva-deducible-intragrupo-corrientes-total-cuota:
             label: 'Total: IVA suportat deduïble en operacions intragrup corrents
-              - quota deduïble'
+              - Quota deduïble'
           iva-deducible-intragrupo-inversion-tipo-10-base:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
               al tipus 10% - base imposable
           iva-deducible-intragrupo-inversion-tipo-10-cuota:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-              al tipus 10% - quota deduïble
+              al tipus 10% - Quota deduïble
           iva-deducible-intragrupo-inversion-tipo-2-base:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
               al tipus 2% - base imposable
           iva-deducible-intragrupo-inversion-tipo-2-cuota:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-              al tipus 2% - quota deduïble
+              al tipus 2% - Quota deduïble
           iva-deducible-intragrupo-inversion-tipo-21-base:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
               al tipus 21% - base imposable
           iva-deducible-intragrupo-inversion-tipo-21-cuota:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-              al tipus 21% - quota deduïble
+              al tipus 21% - Quota deduïble
           iva-deducible-intragrupo-inversion-tipo-4-base:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
               al tipus 4% - base imposable
           iva-deducible-intragrupo-inversion-tipo-4-cuota:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-              al tipus 4% - quota deduïble
+              al tipus 4% - Quota deduïble
           iva-deducible-intragrupo-inversion-tipo-5-base:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
               al tipus 5% - base imposable
           iva-deducible-intragrupo-inversion-tipo-5-cuota:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-              al tipus 5% - quota deduïble
+              al tipus 5% - Quota deduïble
           iva-deducible-intragrupo-inversion-tipo-7-5-base:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
               al tipus 7,5% - base imposable
           iva-deducible-intragrupo-inversion-tipo-7-5-cuota:
             label: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-              al tipus 7,5% - quota deduïble
+              al tipus 7,5% - Quota deduïble
           iva-deducible-intragrupo-inversion-total-base:
             label: 'Total: IVA suportat deduïble en operacions intragrup amb béns
               d''inversió - base imposable'
           iva-deducible-intragrupo-inversion-total-cuota:
             label: 'Total: IVA suportat deduïble en operacions intragrup amb béns
-              d''inversió - quota deduïble'
+              d''inversió - Quota deduïble'
           iva-deducible-rectificacion-base:
             label: Rectificació de deduccions - base imposable
           iva-deducible-rectificacion-cuota:
-            label: Rectificació de deduccions - quota deduïble
+            label: Rectificació de deduccions - Quota deduïble
           iva-deducible-rectificacion-intragrupo-base:
             label: Rectificació de deduccions d'operacions intragrup - base imposable
           iva-deducible-rectificacion-intragrupo-cuota:
-            label: Rectificació de deduccions d'operacions intragrup - quota deduïble
+            label: Rectificació de deduccions d'operacions intragrup - Quota deduïble
           iva-deducible-resolucion-firme-tipos-no-vigentes-base:
             label: Quotes deduïbles en virtut de resolució administrativa o sentència
               fermes amb tipus no vigents - base imposable
           iva-deducible-resolucion-firme-tipos-no-vigentes-cuota:
             label: Quotes deduïbles en virtut de resolució administrativa o sentència
-              fermes amb tipus no vigents - quota deduïble
+              fermes amb tipus no vigents - Quota deduïble
           iva-importacion-diferimiento:
             label: Resultat liquidació anual - IVA a la importació liquidat per la
-              Duana (només subjectes passius amb opció de diferiment) [659]
+              Duana (només subjectes passius amb opció de diferiment)
           iva-isp-interior-base:
             label: Base imposable de l'IVA autorepercutit en operacions interiors
               amb inversió del subjecte passiu
           iva-isp-interior-cuota:
-            label: IVA autorepercutit meritat en operacions interiors (LIVA art. 84.Uno.2;
-              casella oficial 13)
+            label: IVA autorepercutit meritat en operacions interiors (casella 13)
           iva-liquidaciones-total-a-ingresar:
             label: Total resultats a ingressar de les autoliquidacions d'IVA de l'exercici
           iva-liquidaciones-total-devoluciones-elementos-transporte:
@@ -1177,36 +1170,35 @@ modelo:
             label: Modificació de bases imposables i quotes del recàrrec d'equivalència
               - quota
           iva-operaciones-especificas-adquisiciones-interiores-exentas:
-            label: Operacions específiques - Adquisicions interiors exemptes [230]
+            label: Operacions específiques - Adquisicions interiors exemptes
           iva-operaciones-especificas-adquisiciones-intracomunitarias-exentas:
             label: Operacions específiques - Adquisicions intracomunitàries exemptes
-              [109]
           iva-operaciones-especificas-base-iva-soportado-no-deducible:
             label: Operacions específiques - Bases imposables de l'IVA suportat no
-              deduïble [232]
+              deduïble
           iva-operaciones-especificas-criterio-caja-adquisiciones-base:
             label: Operacions específiques - Adquisicions de béns en règim especial
-              del criteri de caixa - Base imposable [656]
+              del criteri de caixa - base imposable
           iva-operaciones-especificas-criterio-caja-adquisiciones-cuota:
             label: Operacions específiques - Adquisicions de béns en règim especial
-              del criteri de caixa - Quota [657]
+              del criteri de caixa - quota
           iva-operaciones-especificas-criterio-caja-entregas-base:
             label: Operacions específiques - Lliuraments de béns en règim especial
-              del criteri de caixa - Base imposable [654]
+              del criteri de caixa - base imposable
           iva-operaciones-especificas-criterio-caja-entregas-cuota:
             label: Operacions específiques - Lliuraments de béns en règim especial
-              del criteri de caixa - Quota [655]
+              del criteri de caixa - quota
           iva-operaciones-especificas-entrega-interior-inversion-triangular:
             label: Operacions específiques - Lliuraments interiors de béns meritats
-              per inversió del subjecte passiu en operacions triangulars [113]
+              per inversió del subjecte passiu en operacions triangulars
           iva-operaciones-especificas-importaciones-exentas:
-            label: Operacions específiques - Importacions exemptes [231]
+            label: Operacions específiques - Importacions exemptes
           iva-operaciones-especificas-operaciones-derecho-devolucion-mensual:
             label: Operacions específiques - Operacions subjectes que originen el
-              dret a la devolució mensual [111]
+              dret a la devolució mensual
           iva-operaciones-especificas-servicios-tai-inversion-sujeto-pasivo:
             label: Operacions específiques - Serveis localitzats al territori d'aplicació
-              de l'impost per inversió del subjecte passiu [523]
+              de l'impost per inversió del subjecte passiu
           iva-pago-cuenta-carburantes-deposito-fiscal:
             label: Pagament a compte atribuïble a l'Administració de l'Estat deduït
               en l'exercici per lliuraments de gasolines, gasoils i biocarburants
@@ -1338,182 +1330,175 @@ modelo:
             label: Resultat de la liquidació
           iva-sector-diferenciado-1-aic-corrientes-base:
             label: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-              de béns corrents - Base imposable [147]
+              de béns corrents - base imposable
           iva-sector-diferenciado-1-aic-corrientes-cuota:
             label: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-              de béns corrents - Quota deduïble [148]
+              de béns corrents - Quota deduïble
           iva-sector-diferenciado-1-aic-inversion-base:
             label: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-              de béns d'inversió - Base imposable [149]
+              de béns d'inversió - base imposable
           iva-sector-diferenciado-1-aic-inversion-cuota:
             label: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-              de béns d'inversió - Quota deduïble [150]
+              de béns d'inversió - Quota deduïble
           iva-sector-diferenciado-1-compensaciones-reagp-base:
             label: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-              ramaderia i pesca - Base imposable [151]
+              ramaderia i pesca - base imposable
           iva-sector-diferenciado-1-compensaciones-reagp-cuota:
             label: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-              ramaderia i pesca - Quota deduïble [152]
+              ramaderia i pesca - Quota deduïble
           iva-sector-diferenciado-1-importaciones-corrientes-base:
             label: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-              - Base imposable [143]
+              - base imposable
           iva-sector-diferenciado-1-importaciones-corrientes-cuota:
             label: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-              - Quota deduïble [144]
+              - Quota deduïble
           iva-sector-diferenciado-1-importaciones-inversion-base:
             label: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-              - Base imposable [145]
+              - base imposable
           iva-sector-diferenciado-1-importaciones-inversion-cuota:
             label: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-              - Quota deduïble [146]
+              - Quota deduïble
           iva-sector-diferenciado-1-interiores-corrientes-base:
             label: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-              béns i serveis corrents - Base imposable [139]
+              béns i serveis corrents - base imposable
           iva-sector-diferenciado-1-interiores-corrientes-cuota:
             label: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-              béns i serveis corrents - Quota deduïble [140]
+              béns i serveis corrents - Quota deduïble
           iva-sector-diferenciado-1-interiores-inversion-base:
             label: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-              béns d'inversió - Base imposable [141]
+              béns d'inversió - base imposable
           iva-sector-diferenciado-1-interiores-inversion-cuota:
             label: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-              béns d'inversió - Quota deduïble [142]
+              béns d'inversió - Quota deduïble
           iva-sector-diferenciado-1-rectificacion-base:
-            label: Sector diferenciat 1 - Rectificació de deduccions - Base imposable
-              [640]
+            label: Sector diferenciat 1 - Rectificació de deduccions - base imposable
           iva-sector-diferenciado-1-rectificacion-cuota:
             label: Sector diferenciat 1 - Rectificació de deduccions - Quota deduïble
-              [153]
           iva-sector-diferenciado-1-regularizacion-inversiones:
-            label: Sector diferenciat 1 - Regularització d'inversions [154]
+            label: Sector diferenciat 1 - Regularització d'inversions
           iva-sector-diferenciado-1-suma-deducciones:
-            label: Sector diferenciat 1 - Suma de deduccions [155]
+            label: Sector diferenciat 1 - Suma de deduccions
           iva-sector-diferenciado-2-aic-corrientes-base:
             label: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-              de béns corrents - Base imposable [164]
+              de béns corrents - base imposable
           iva-sector-diferenciado-2-aic-corrientes-cuota:
             label: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-              de béns corrents - Quota deduïble [165]
+              de béns corrents - Quota deduïble
           iva-sector-diferenciado-2-aic-inversion-base:
             label: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-              de béns d'inversió - Base imposable [166]
+              de béns d'inversió - base imposable
           iva-sector-diferenciado-2-aic-inversion-cuota:
             label: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-              de béns d'inversió - Quota deduïble [167]
+              de béns d'inversió - Quota deduïble
           iva-sector-diferenciado-2-compensaciones-reagp-base:
             label: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-              ramaderia i pesca - Base imposable [168]
+              ramaderia i pesca - base imposable
           iva-sector-diferenciado-2-compensaciones-reagp-cuota:
             label: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-              ramaderia i pesca - Quota deduïble [169]
+              ramaderia i pesca - Quota deduïble
           iva-sector-diferenciado-2-importaciones-corrientes-base:
             label: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-              - Base imposable [160]
+              - base imposable
           iva-sector-diferenciado-2-importaciones-corrientes-cuota:
             label: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-              - Quota deduïble [161]
+              - Quota deduïble
           iva-sector-diferenciado-2-importaciones-inversion-base:
             label: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-              - Base imposable [162]
+              - base imposable
           iva-sector-diferenciado-2-importaciones-inversion-cuota:
             label: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-              - Quota deduïble [163]
+              - Quota deduïble
           iva-sector-diferenciado-2-interiores-corrientes-base:
             label: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-              béns i serveis corrents - Base imposable [156]
+              béns i serveis corrents - base imposable
           iva-sector-diferenciado-2-interiores-corrientes-cuota:
             label: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-              béns i serveis corrents - Quota deduïble [157]
+              béns i serveis corrents - Quota deduïble
           iva-sector-diferenciado-2-interiores-inversion-base:
             label: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-              béns d'inversió - Base imposable [158]
+              béns d'inversió - base imposable
           iva-sector-diferenciado-2-interiores-inversion-cuota:
             label: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-              béns d'inversió - Quota deduïble [159]
+              béns d'inversió - Quota deduïble
           iva-sector-diferenciado-2-rectificacion-base:
-            label: Sector diferenciat 2 - Rectificació de deduccions - Base imposable
-              [641]
+            label: Sector diferenciat 2 - Rectificació de deduccions - base imposable
           iva-sector-diferenciado-2-rectificacion-cuota:
             label: Sector diferenciat 2 - Rectificació de deduccions - Quota deduïble
-              [170]
           iva-sector-diferenciado-2-regularizacion-inversiones:
-            label: Sector diferenciat 2 - Regularització d'inversions [171]
+            label: Sector diferenciat 2 - Regularització d'inversions
           iva-sector-diferenciado-2-suma-deducciones:
-            label: Sector diferenciat 2 - Suma de deduccions [172]
+            label: Sector diferenciat 2 - Suma de deduccions
           iva-sector-diferenciado-3-aic-corrientes-base:
             label: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-              de béns corrents - Base imposable [181]
+              de béns corrents - base imposable
           iva-sector-diferenciado-3-aic-corrientes-cuota:
             label: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-              de béns corrents - Quota deduïble [182]
+              de béns corrents - Quota deduïble
           iva-sector-diferenciado-3-aic-inversion-base:
             label: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-              de béns d'inversió - Base imposable [183]
+              de béns d'inversió - base imposable
           iva-sector-diferenciado-3-aic-inversion-cuota:
             label: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-              de béns d'inversió - Quota deduïble [184]
+              de béns d'inversió - Quota deduïble
           iva-sector-diferenciado-3-compensaciones-reagp-base:
             label: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-              ramaderia i pesca - Base imposable [185]
+              ramaderia i pesca - base imposable
           iva-sector-diferenciado-3-compensaciones-reagp-cuota:
             label: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-              ramaderia i pesca - Quota deduïble [186]
+              ramaderia i pesca - Quota deduïble
           iva-sector-diferenciado-3-importaciones-corrientes-base:
             label: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-              - Base imposable [177]
+              - base imposable
           iva-sector-diferenciado-3-importaciones-corrientes-cuota:
             label: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-              - Quota deduïble [178]
+              - Quota deduïble
           iva-sector-diferenciado-3-importaciones-inversion-base:
             label: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-              - Base imposable [179]
+              - base imposable
           iva-sector-diferenciado-3-importaciones-inversion-cuota:
             label: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-              - Quota deduïble [180]
+              - Quota deduïble
           iva-sector-diferenciado-3-interiores-corrientes-base:
             label: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-              béns i serveis corrents - Base imposable [173]
+              béns i serveis corrents - base imposable
           iva-sector-diferenciado-3-interiores-corrientes-cuota:
             label: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-              béns i serveis corrents - Quota deduïble [174]
+              béns i serveis corrents - Quota deduïble
           iva-sector-diferenciado-3-interiores-inversion-base:
             label: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-              béns d'inversió - Base imposable [175]
+              béns d'inversió - base imposable
           iva-sector-diferenciado-3-interiores-inversion-cuota:
             label: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-              béns d'inversió - Quota deduïble [176]
+              béns d'inversió - Quota deduïble
           iva-sector-diferenciado-3-rectificacion-base:
-            label: Sector diferenciat 3 - Rectificació de deduccions - Base imposable
-              [642]
+            label: Sector diferenciat 3 - Rectificació de deduccions - base imposable
           iva-sector-diferenciado-3-rectificacion-cuota:
             label: Sector diferenciat 3 - Rectificació de deduccions - Quota deduïble
-              [187]
           iva-sector-diferenciado-3-regularizacion-inversiones:
-            label: Sector diferenciat 3 - Regularització d'inversions [188]
+            label: Sector diferenciat 3 - Regularització d'inversions
           iva-sector-diferenciado-3-suma-deducciones:
-            label: Sector diferenciat 3 - Suma de deduccions [189]
+            label: Sector diferenciat 3 - Suma de deduccions
           iva-suma-resultados:
             label: Suma de resultats
           iva-territorio-alava-porcentaje:
-            label: Tributació per raó de territori - Àlaba - Percentatge [88]
+            label: Tributació per raó de territori - Àlaba - Percentatge
           iva-territorio-compensacion-atribuible-comun:
             label: Tributació per raó de territori - Compensació de quotes de l'exercici
-              anterior atribuïble a territori comú [93]
+              anterior atribuïble a territori comú
           iva-territorio-comun-porcentaje:
             label: Tributació per raó de territori - Territori comú - Percentatge
-              [87]
           iva-territorio-guipuzcoa-porcentaje:
-            label: Tributació per raó de territori - Guipúscoa - Percentatge [89]
+            label: Tributació per raó de territori - Guipúscoa - Percentatge
           iva-territorio-navarra-porcentaje:
-            label: Tributació per raó de territori - Navarra - Percentatge [91]
+            label: Tributació per raó de territori - Navarra - Percentatge
           iva-territorio-resultado-anual-atribuible-comun:
             label: Tributació per raó de territori - Resultat de la liquidació anual
-              atribuïble a territori comú [94]
+              atribuïble a territori comú
           iva-territorio-resultado-atribuible-comun:
             label: Tributació per raó de territori - Resultat atribuïble a territori
-              comú [92]
+              comú
           iva-territorio-vizcaya-porcentaje:
-            label: Tributació per raó de territori - Biscaia - Percentatge [90]
+            label: Tributació per raó de territori - Biscaia - Percentatge
           iva-total-bases-iva-base:
             label: Total bases imposables de l'IVA meritat
           iva-volumen-agencias-viajes:
@@ -1997,10 +1982,9 @@ modelo:
                 amb inversió del subjecte passiu
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst35e9kmushecdqmut31:
               help: Quota d'IVA autorepercutida en operacions interiors amb inversió
-                del subjecte passiu (LIVA art. 84.Uno.2; casella oficial 13).
+                del subjecte passiu (casella 13).
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst3ic5hmurbldpkn8obid5gg:
-              help: Quota d'IVA autorepercutida en adquisicions intracomunitàries
-                (LIVA art. 84.Uno.2).
+              help: Quota d'IVA autorepercutida en adquisicions intracomunitàries.
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qorldtq62spdcll6asj3d5hmirpdc5n78pbid5nn4:
               help: Compensació de quotes de l'exercici anterior
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qpr5dpin4ob4c4mmaqj5e9hmior9dsmmsrpd74rg:
@@ -2016,121 +2000,121 @@ modelo:
                 corrents al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd64o2sorldtq62:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 10% - quota deduïble
+                corrents al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd68oisoj1edig:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd68oisorldtq62:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 21% - quota deduïble
+                corrents al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6gn64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6gn66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 4% - quota deduïble
+                corrents al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6kn64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6kn66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 5% - quota deduïble
+                corrents al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehnn8obc5ph62sr5:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de béns corrents - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehnn8obc5phnarrkc4:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de béns corrents - quota deduïble'
+                de béns corrents - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9h60n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 10% - quota deduïble
+                d'inversió al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 21% - quota deduïble
+                d'inversió al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 4% - quota deduïble
+                d'inversió al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 5% - quota deduïble
+                d'inversió al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de béns d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de béns d''inversió - quota deduïble'
+                de béns d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9h60n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de serveis - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de serveis - quota deduïble'
+                de serveis - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ecdnmqs35dppm2or9dtn6aspde9im2prg5ph62sr5:
               help: Compensacions del règim especial de l'agricultura, ramaderia i
                 pesca - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ecdnmqs35dppm2or9dtn6aspde9im2prg5phnarrkc4:
               help: Compensacions del règim especial de l'agricultura, ramaderia i
-                pesca - quota deduïble
+                pesca - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd64o2soj1edig:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd64o2sorldtq62:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd68oisoj1edig:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd68oisorldtq62:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6gn64objck:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6gn66tbfehgg:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6kn64objck:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6kn66tbfehgg:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehnn8obc5ph62sr5:
               help: 'Total: IVA suportat deduïble en importacions de béns corrents
                 - base imposable'
@@ -2139,193 +2123,192 @@ modelo:
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en importacions de béns d''inversió
                 - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en importacions de béns d''inversió
-                - quota deduïble'
+                - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj2c1ec9gn6p8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj2c1ecdqmut31:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj4c9ec9gn6p8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj4c9ecdqmut31:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj8bj2c5pma:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj8bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmjabj2c5pma:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmjabj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5koj0bj2c5pma:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5koj0bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kp32bj2c5pma:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kp32bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kq2soj1edig:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kq2sorldtq62:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kqisoj1edig:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kqisorldtq62:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6ut31dgn64objck:
               help: 'Total: IVA suportat deduïble en operacions interiors amb béns
                 d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6ut31dgn66tbfehgg:
               help: 'Total: IVA suportat deduïble en operacions interiors amb béns
-                d''inversió - quota deduïble'
+                d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj2c1ec9gn6p8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj2c1ecdqmut31:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj4c9ec9gn6p8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj4c9ecdqmut31:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj8bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj8bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmjabj2c5pma:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmjabj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78rrkc5m2soj1edig:
               help: 'Total: IVA suportat deduïble en operacions intragrup corrents
                 - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78rrkc5m2sorldtq62:
               help: 'Total: IVA suportat deduïble en operacions intragrup corrents
-                - quota deduïble'
+                - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5koj0bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5koj0bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kp32bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kp32bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kq2soj1edig:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kq2sorldtq62:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kqisoj1edig:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kqisorldtq62:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6ut31dgn64objck:
               help: 'Total: IVA suportat deduïble en operacions intragrup amb béns
                 d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6ut31dgn66tbfehgg:
               help: 'Total: IVA suportat deduïble en operacions intragrup amb béns
-                d''inversió - quota deduïble'
+                d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbb9dpq74ob7e9qn0rpec9gn6p8:
               help: Rectificació de deduccions d'operacions intragrup - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbb9dpq74ob7e9qn0rpecdqmut31:
-              help: Rectificació de deduccions d'operacions intragrup - quota deduïble
+              help: Rectificació de deduccions d'operacions intragrup - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbj2c5pma:
               help: Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbj3elnn8o8:
-              help: Rectificació de deduccions - quota deduïble
+              help: Rectificació de deduccions - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9in6rrcelhmirre5lj6isjdckmn8qbgdtpiqrjf5lr6ipr5dpq6aspec9gn6p8:
               help: Quotes deduïbles en virtut de resolució administrativa o sentència
                 fermes amb tipus no vigents - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9in6rrcelhmirre5lj6isjdckmn8qbgdtpiqrjf5lr6ipr5dpq6aspecdqmut31:
               help: Quotes deduïbles en virtut de resolució administrativa o sentència
-                fermes amb tipus no vigents - quota deduïble
+                fermes amb tipus no vigents - Quota deduïble
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst35e9kmusj5ecmmau35dpq62so:
-              help: Operacions específiques - Adquisicions interiors exemptes [230]
+              help: Operacions específiques - Adquisicions interiors exemptes
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst3ic5hmurbldpkn8obid5gn6bb5f1imst31ec:
               help: Operacions específiques - Adquisicions intracomunitàries exemptes
-                [109]
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn64objckmmitj15lpmus3fe9q62p3f5ln6ubb4cli7aor9c9m6a:
               help: Operacions específiques - Bases imposables de l'IVA suportat no
-                deduïble [232]
+                deduïble
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspec9gn6p8:
               help: Operacions específiques - Adquisicions de béns en règim especial
-                del criteri de caixa - Base imposable [656]
+                del criteri de caixa - base imposable
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspecdqmut31:
               help: Operacions específiques - Adquisicions de béns en règim especial
-                del criteri de caixa - Quota [657]
+                del criteri de caixa - quota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2spec9gn6p8:
               help: Operacions específiques - Lliuraments de béns en règim especial
-                del criteri de caixa - Base imposable [654]
+                del criteri de caixa - base imposable
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2specdqmut31:
               help: Operacions específiques - Lliuraments de béns en règim especial
-                del criteri de caixa - Quota [655]
+                del criteri de caixa - quota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6arjke9imeo9dd5n78pbid5nn4bb9dpr6asjjd5nmsbbke9km2rj7elm62sg:
               help: Operacions específiques - Lliuraments interiors de béns meritats
-                per inversió del subjecte passiu en operacions triangulars [113]
+                per inversió del subjecte passiu en operacions triangulars
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6irbgdtp78ob3d5nmspbj5lingpbeehgn6:
-              help: Operacions específiques - Importacions exemptes [231]
+              help: Operacions específiques - Importacions exemptes
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6us35e9gm6qbfdpin6bb4clp6aor8dsmm8pbmdtm7aor9dtn2qrb5dppnaobc:
               help: Operacions específiques - Operacions subjectes que originen el
-                dret a la devolució mensual [111]
+                dret a la devolució mensual
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn76pbiepkm6qbfecmn8ob95lkmstj5e9pmirre5lpnaqj5ehniqs31edkncro:
               help: Operacions específiques - Serveis localitzats al territori d'aplicació
-                de l'impost per inversió del subjecte passiu [523]
+                de l'impost per inversió del subjecte passiu
             x-d5r62bj1dpqm2r1ed5r62bb9dlo6usjkc5hmirre5li6ipj5e9kmqqb5dpq6u:
               help: Resultat liquidació anual - IVA a la importació liquidat per la
-                Duana (només subjectes passius amb opció de diferiment) [659]
+                Duana (només subjectes passius amb opció de diferiment)
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dc4mmirj7e9in6obi:
               help: Total resultats a ingressar de les autoliquidacions d'IVA de l'exercici
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dchincrrcelhmirreclpiqpbcclmmarjkdtpiqt3ic5n76s3fe9q6a:
@@ -2402,7 +2385,7 @@ modelo:
               help: Informació fiscal sobre informació fiscal de la casella 82 del
                 Modelo 390.
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdc9kmarj5ecmmirjmclp76qbfdo:
-              help: Regularització per béns d'inversió (LIVA arts. 107-110).
+              help: Regularització per béns d'inversió.
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdcdqmut31ecmm2sjk5ks30bb3d5n66rpd6k:
               help: Regularització de quotes de l'art. 80.Cinc.5a LIVA
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhde1p6usjic5q62bb4clj6irj9ehknco8:
@@ -2552,163 +2535,157 @@ modelo:
               help: Resultat del règim general
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [147]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [148]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [149]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [150]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [151]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [152]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-                - Base imposable [143]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [144]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [145]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [146]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [139]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [140]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [141]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [142]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 1 - Rectificació de deduccions - Base imposable
-                [640]
+              help: Sector diferenciat 1 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 1 - Rectificació de deduccions - Quota deduïble
-                [153]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 1 - Regularització d'inversions [154]
+              help: Sector diferenciat 1 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 1 - Suma de deduccions [155]
+              help: Sector diferenciat 1 - Suma de deduccions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [164]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [165]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [166]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [167]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [168]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [169]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-                - Base imposable [160]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [161]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [162]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [163]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [156]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [157]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [158]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [159]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 2 - Rectificació de deduccions - Base imposable
-                [641]
+              help: Sector diferenciat 2 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 2 - Rectificació de deduccions - Quota deduïble
-                [170]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 2 - Regularització d'inversions [171]
+              help: Sector diferenciat 2 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 2 - Suma de deduccions [172]
+              help: Sector diferenciat 2 - Suma de deduccions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [181]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [182]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [183]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [184]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [185]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [186]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-                - Base imposable [177]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [178]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [179]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [180]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [173]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [174]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [175]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [176]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 3 - Rectificació de deduccions - Base imposable
-                [642]
+              help: Sector diferenciat 3 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 3 - Rectificació de deduccions - Quota deduïble
-                [187]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 3 - Regularització d'inversions [188]
+              help: Sector diferenciat 3 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 3 - Suma de deduccions [189]
+              help: Sector diferenciat 3 - Suma de deduccions
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5mn0rriehgm6qbfdpin6:
               help: Quota d'IVA suportat deduïble en importacions de béns corrents
-                (LIVA art. 17 + art. 92; casella oficial 33).
+                (casella 33).
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj:
               help: Quota IVA suportat en operacions interiors corrents
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj5ph62sr5:
@@ -2716,25 +2693,24 @@ modelo:
             x-d5r62bj1dpqm2r1eedqmqo9de9in6tbcehgm8rrj:
               help: Suma de resultats
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pgmoobmc4n70rricdimst31d9ig:
-              help: Tributació per raó de territori - Àlaba - Percentatge [88]
+              help: Tributació per raó de territori - Àlaba - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbgcln76ob3d5nmsbb1ehp6iojld5h6op9dcdnmqtbe:
               help: Tributació per raó de territori - Compensació de quotes de l'exercici
-                anterior atribuïble a territori comú [93]
+                anterior atribuïble a territori comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbldon70rricdimst31d9ig:
               help: Tributació per raó de territori - Territori comú - Percentatge
-                [87]
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pjnaqbgelt66rr15po6usj3cln78oback:
-              help: Tributació per raó de territori - Guipúscoa - Percentatge [89]
+              help: Tributació per raó de territori - Guipúscoa - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pn62tj1e9p62bjgdtp66pbeehgmkp8:
-              help: Tributació per raó de territori - Navarra - Percentatge [91]
+              help: Tributació per raó de territori - Navarra - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgmstb1dgmm2t3id5h7aqb2dhiiqorfdlqms:
               help: Tributació per raó de territori - Resultat de la liquidació anual
-                atribuïble a territori comú [94]
+                atribuïble a territori comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgn8sj9c9qmiojcckmm6rrdeln0:
               help: Tributació per raó de territori - Resultat atribuïble a territori
-                comú [92]
+                comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pr6iuj3c5sm2bjgdtp66pbeehgmkp8:
-              help: Tributació per raó de territori - Biscaia - Percentatge [90]
+              help: Tributació per raó de territori - Biscaia - Percentatge
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmm6tbfehgn6bb9epgg:
               help: Total de bases i quotes d'IVA de l'exercici
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmmitj1:
@@ -2877,10 +2853,9 @@ modelo:
                 amb inversió del subjecte passiu
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst35e9kmushecdqmut31:
               help: Quota d'IVA autorepercutida en operacions interiors amb inversió
-                del subjecte passiu (LIVA art. 84.Uno.2; casella oficial 13).
+                del subjecte passiu (casella 13).
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst3ic5hmurbldpkn8obid5gg:
-              help: Quota d'IVA autorepercutida en adquisicions intracomunitàries
-                (LIVA art. 84.Uno.2).
+              help: Quota d'IVA autorepercutida en adquisicions intracomunitàries.
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qorldtq62spdcll6asj3d5hmirpdc5n78pbid5nn4:
               help: Compensació de quotes de l'exercici anterior
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qpr5dpin4ob4c4mmaqj5e9hmior9dsmmsrpd74rg:
@@ -2896,121 +2871,121 @@ modelo:
                 corrents al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd64o2sorldtq62:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 10% - quota deduïble
+                corrents al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd68oisoj1edig:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd68oisorldtq62:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 21% - quota deduïble
+                corrents al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6gn64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6gn66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 4% - quota deduïble
+                corrents al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6kn64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6kn66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 5% - quota deduïble
+                corrents al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehnn8obc5ph62sr5:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de béns corrents - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehnn8obc5phnarrkc4:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de béns corrents - quota deduïble'
+                de béns corrents - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9h60n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 10% - quota deduïble
+                d'inversió al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 21% - quota deduïble
+                d'inversió al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 4% - quota deduïble
+                d'inversió al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 5% - quota deduïble
+                d'inversió al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de béns d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de béns d''inversió - quota deduïble'
+                de béns d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9h60n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de serveis - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de serveis - quota deduïble'
+                de serveis - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ecdnmqs35dppm2or9dtn6aspde9im2prg5ph62sr5:
               help: Compensacions del règim especial de l'agricultura, ramaderia i
                 pesca - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ecdnmqs35dppm2or9dtn6aspde9im2prg5phnarrkc4:
               help: Compensacions del règim especial de l'agricultura, ramaderia i
-                pesca - quota deduïble
+                pesca - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd64o2soj1edig:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd64o2sorldtq62:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd68oisoj1edig:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd68oisorldtq62:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6gn64objck:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6gn66tbfehgg:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6kn64objck:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6kn66tbfehgg:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehnn8obc5ph62sr5:
               help: 'Total: IVA suportat deduïble en importacions de béns corrents
                 - base imposable'
@@ -3019,193 +2994,192 @@ modelo:
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en importacions de béns d''inversió
                 - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en importacions de béns d''inversió
-                - quota deduïble'
+                - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj2c1ec9gn6p8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj2c1ecdqmut31:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj4c9ec9gn6p8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj4c9ecdqmut31:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj8bj2c5pma:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj8bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmjabj2c5pma:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmjabj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5koj0bj2c5pma:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5koj0bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kp32bj2c5pma:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kp32bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kq2soj1edig:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kq2sorldtq62:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kqisoj1edig:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kqisorldtq62:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6ut31dgn64objck:
               help: 'Total: IVA suportat deduïble en operacions interiors amb béns
                 d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6ut31dgn66tbfehgg:
               help: 'Total: IVA suportat deduïble en operacions interiors amb béns
-                d''inversió - quota deduïble'
+                d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj2c1ec9gn6p8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj2c1ecdqmut31:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj4c9ec9gn6p8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj4c9ecdqmut31:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj8bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj8bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmjabj2c5pma:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmjabj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78rrkc5m2soj1edig:
               help: 'Total: IVA suportat deduïble en operacions intragrup corrents
                 - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78rrkc5m2sorldtq62:
               help: 'Total: IVA suportat deduïble en operacions intragrup corrents
-                - quota deduïble'
+                - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5koj0bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5koj0bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kp32bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kp32bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kq2soj1edig:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kq2sorldtq62:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kqisoj1edig:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kqisorldtq62:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6ut31dgn64objck:
               help: 'Total: IVA suportat deduïble en operacions intragrup amb béns
                 d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6ut31dgn66tbfehgg:
               help: 'Total: IVA suportat deduïble en operacions intragrup amb béns
-                d''inversió - quota deduïble'
+                d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbb9dpq74ob7e9qn0rpec9gn6p8:
               help: Rectificació de deduccions d'operacions intragrup - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbb9dpq74ob7e9qn0rpecdqmut31:
-              help: Rectificació de deduccions d'operacions intragrup - quota deduïble
+              help: Rectificació de deduccions d'operacions intragrup - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbj2c5pma:
               help: Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbj3elnn8o8:
-              help: Rectificació de deduccions - quota deduïble
+              help: Rectificació de deduccions - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9in6rrcelhmirre5lj6isjdckmn8qbgdtpiqrjf5lr6ipr5dpq6aspec9gn6p8:
               help: Quotes deduïbles en virtut de resolució administrativa o sentència
                 fermes amb tipus no vigents - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9in6rrcelhmirre5lj6isjdckmn8qbgdtpiqrjf5lr6ipr5dpq6aspecdqmut31:
               help: Quotes deduïbles en virtut de resolució administrativa o sentència
-                fermes amb tipus no vigents - quota deduïble
+                fermes amb tipus no vigents - Quota deduïble
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst35e9kmusj5ecmmau35dpq62so:
-              help: Operacions específiques - Adquisicions interiors exemptes [230]
+              help: Operacions específiques - Adquisicions interiors exemptes
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst3ic5hmurbldpkn8obid5gn6bb5f1imst31ec:
               help: Operacions específiques - Adquisicions intracomunitàries exemptes
-                [109]
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn64objckmmitj15lpmus3fe9q62p3f5ln6ubb4cli7aor9c9m6a:
               help: Operacions específiques - Bases imposables de l'IVA suportat no
-                deduïble [232]
+                deduïble
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspec9gn6p8:
               help: Operacions específiques - Adquisicions de béns en règim especial
-                del criteri de caixa - Base imposable [656]
+                del criteri de caixa - base imposable
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspecdqmut31:
               help: Operacions específiques - Adquisicions de béns en règim especial
-                del criteri de caixa - Quota [657]
+                del criteri de caixa - quota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2spec9gn6p8:
               help: Operacions específiques - Lliuraments de béns en règim especial
-                del criteri de caixa - Base imposable [654]
+                del criteri de caixa - base imposable
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2specdqmut31:
               help: Operacions específiques - Lliuraments de béns en règim especial
-                del criteri de caixa - Quota [655]
+                del criteri de caixa - quota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6arjke9imeo9dd5n78pbid5nn4bb9dpr6asjjd5nmsbbke9km2rj7elm62sg:
               help: Operacions específiques - Lliuraments interiors de béns meritats
-                per inversió del subjecte passiu en operacions triangulars [113]
+                per inversió del subjecte passiu en operacions triangulars
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6irbgdtp78ob3d5nmspbj5lingpbeehgn6:
-              help: Operacions específiques - Importacions exemptes [231]
+              help: Operacions específiques - Importacions exemptes
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6us35e9gm6qbfdpin6bb4clp6aor8dsmm8pbmdtm7aor9dtn2qrb5dppnaobc:
               help: Operacions específiques - Operacions subjectes que originen el
-                dret a la devolució mensual [111]
+                dret a la devolució mensual
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn76pbiepkm6qbfecmn8ob95lkmstj5e9pmirre5lpnaqj5ehniqs31edkncro:
               help: Operacions específiques - Serveis localitzats al territori d'aplicació
-                de l'impost per inversió del subjecte passiu [523]
+                de l'impost per inversió del subjecte passiu
             x-d5r62bj1dpqm2r1ed5r62bb9dlo6usjkc5hmirre5li6ipj5e9kmqqb5dpq6u:
               help: Resultat liquidació anual - IVA a la importació liquidat per la
-                Duana (només subjectes passius amb opció de diferiment) [659]
+                Duana (només subjectes passius amb opció de diferiment)
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dc4mmirj7e9in6obi:
               help: Total resultats a ingressar de les autoliquidacions d'IVA de l'exercici
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dchincrrcelhmirreclpiqpbcclmmarjkdtpiqt3ic5n76s3fe9q6a:
@@ -3282,7 +3256,7 @@ modelo:
               help: Informació fiscal sobre informació fiscal de la casella 82 del
                 Modelo 390.
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdc9kmarj5ecmmirjmclp76qbfdo:
-              help: Regularització per béns d'inversió (LIVA arts. 107-110).
+              help: Regularització per béns d'inversió.
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdcdqmut31ecmm2sjk5ks30bb3d5n66rpd6k:
               help: Regularització de quotes de l'art. 80.Cinc.5a LIVA
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhde1p6usjic5q62bb4clj6irj9ehknco8:
@@ -3428,163 +3402,157 @@ modelo:
               help: Resultat del règim general
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [147]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [148]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [149]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [150]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [151]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [152]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-                - Base imposable [143]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [144]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [145]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [146]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [139]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [140]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [141]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [142]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 1 - Rectificació de deduccions - Base imposable
-                [640]
+              help: Sector diferenciat 1 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 1 - Rectificació de deduccions - Quota deduïble
-                [153]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 1 - Regularització d'inversions [154]
+              help: Sector diferenciat 1 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 1 - Suma de deduccions [155]
+              help: Sector diferenciat 1 - Suma de deduccions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [164]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [165]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [166]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [167]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [168]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [169]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-                - Base imposable [160]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [161]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [162]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [163]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [156]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [157]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [158]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [159]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 2 - Rectificació de deduccions - Base imposable
-                [641]
+              help: Sector diferenciat 2 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 2 - Rectificació de deduccions - Quota deduïble
-                [170]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 2 - Regularització d'inversions [171]
+              help: Sector diferenciat 2 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 2 - Suma de deduccions [172]
+              help: Sector diferenciat 2 - Suma de deduccions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [181]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [182]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [183]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [184]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [185]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [186]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-                - Base imposable [177]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [178]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [179]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [180]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [173]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [174]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [175]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [176]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 3 - Rectificació de deduccions - Base imposable
-                [642]
+              help: Sector diferenciat 3 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 3 - Rectificació de deduccions - Quota deduïble
-                [187]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 3 - Regularització d'inversions [188]
+              help: Sector diferenciat 3 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 3 - Suma de deduccions [189]
+              help: Sector diferenciat 3 - Suma de deduccions
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5mn0rriehgm6qbfdpin6:
               help: Quota d'IVA suportat deduïble en importacions de béns corrents
-                (LIVA art. 17 + art. 92; casella oficial 33).
+                (casella 33).
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj:
               help: Quota IVA suportat en operacions interiors corrents
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj5ph62sr5:
@@ -3592,25 +3560,24 @@ modelo:
             x-d5r62bj1dpqm2r1eedqmqo9de9in6tbcehgm8rrj:
               help: Suma de resultats
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pgmoobmc4n70rricdimst31d9ig:
-              help: Tributació per raó de territori - Àlaba - Percentatge [88]
+              help: Tributació per raó de territori - Àlaba - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbgcln76ob3d5nmsbb1ehp6iojld5h6op9dcdnmqtbe:
               help: Tributació per raó de territori - Compensació de quotes de l'exercici
-                anterior atribuïble a territori comú [93]
+                anterior atribuïble a territori comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbldon70rricdimst31d9ig:
               help: Tributació per raó de territori - Territori comú - Percentatge
-                [87]
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pjnaqbgelt66rr15po6usj3cln78oback:
-              help: Tributació per raó de territori - Guipúscoa - Percentatge [89]
+              help: Tributació per raó de territori - Guipúscoa - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pn62tj1e9p62bjgdtp66pbeehgmkp8:
-              help: Tributació per raó de territori - Navarra - Percentatge [91]
+              help: Tributació per raó de territori - Navarra - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgmstb1dgmm2t3id5h7aqb2dhiiqorfdlqms:
               help: Tributació per raó de territori - Resultat de la liquidació anual
-                atribuïble a territori comú [94]
+                atribuïble a territori comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgn8sj9c9qmiojcckmm6rrdeln0:
               help: Tributació per raó de territori - Resultat atribuïble a territori
-                comú [92]
+                comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pr6iuj3c5sm2bjgdtp66pbeehgmkp8:
-              help: Tributació per raó de territori - Biscaia - Percentatge [90]
+              help: Tributació per raó de territori - Biscaia - Percentatge
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmm6tbfehgn6bb9epgg:
               help: Total de bases i quotes d'IVA de l'exercici
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmmitj1:
@@ -3777,10 +3744,9 @@ modelo:
                 amb inversió del subjecte passiu
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst35e9kmushecdqmut31:
               help: Quota d'IVA autorepercutida en operacions interiors amb inversió
-                del subjecte passiu (LIVA art. 84.Uno.2; casella oficial 13).
+                del subjecte passiu (casella 13).
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst3ic5hmurbldpkn8obid5gg:
-              help: Quota d'IVA autorepercutida en adquisicions intracomunitàries
-                (LIVA art. 84.Uno.2).
+              help: Quota d'IVA autorepercutida en adquisicions intracomunitàries.
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qorldtq62spdcll6asj3d5hmirpdc5n78pbid5nn4:
               help: Compensació de quotes de l'exercici anterior
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qpr5dpin4ob4c4mmaqj5e9hmior9dsmmsrpd74rg:
@@ -3796,121 +3762,121 @@ modelo:
                 corrents al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd64o2sorldtq62:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 10% - quota deduïble
+                corrents al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd68oisoj1edig:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd68oisorldtq62:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 21% - quota deduïble
+                corrents al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6gn64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6gn66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 4% - quota deduïble
+                corrents al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6kn64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 corrents al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehkn0rpd6kn66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                corrents al tipus 5% - quota deduïble
+                corrents al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehnn8obc5ph62sr5:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de béns corrents - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb3dtp74qb5dpq6aspeehnn8obc5phnarrkc4:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de béns corrents - quota deduïble'
+                de béns corrents - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9h60n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 10% - quota deduïble
+                d'inversió al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 21% - quota deduïble
+                d'inversió al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 4% - quota deduïble
+                d'inversió al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
                 d'inversió al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de béns
-                d'inversió al tipus 5% - quota deduïble
+                d'inversió al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de béns d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bb9dpr6asjjd5nmsbjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de béns d''inversió - quota deduïble'
+                de béns d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9h60n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en adquisicions intracomunitàries de serveis
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
                 de serveis - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ec5km6bbjclp7cqb3d5nn6bjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en adquisicions intracomunitàries
-                de serveis - quota deduïble'
+                de serveis - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ecdnmqs35dppm2or9dtn6aspde9im2prg5ph62sr5:
               help: Compensacions del règim especial de l'agricultura, ramaderia i
                 pesca - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ecdnmqs35dppm2or9dtn6aspde9im2prg5phnarrkc4:
               help: Compensacions del règim especial de l'agricultura, ramaderia i
-                pesca - quota deduïble
+                pesca - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd64o2soj1edig:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd64o2sorldtq62:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd68oisoj1edig:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd68oisorldtq62:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6gn64objck:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6gn66tbfehgg:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6kn64objck:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehkn0rpd6kn66tbfehgg:
               help: IVA suportat deduïble en importacions de béns corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb3dtp74qb5dpq6aspeehnn8obc5ph62sr5:
               help: 'Total: IVA suportat deduïble en importacions de béns corrents
                 - base imposable'
@@ -3919,193 +3885,192 @@ modelo:
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9h60n66tbfehgg:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9i64n64objck:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9i64n66tbfehgg:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9k5ph62sr5:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9k5phnarrkc4:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9l5ph62sr5:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkd5o6ub9l5phnarrkc4:
               help: IVA suportat deduïble en importacions de béns d'inversió al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkdtq62r1ec9gn6p8:
               help: 'Total: IVA suportat deduïble en importacions de béns d''inversió
                 - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5mn0rriehgm6qbfdpin6bb9dpr6asjjd5nmsbjkdtq62r1ecdqmut31:
               help: 'Total: IVA suportat deduïble en importacions de béns d''inversió
-                - quota deduïble'
+                - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj2c1ec9gn6p8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj2c1ecdqmut31:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj4c9ec9gn6p8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj4c9ecdqmut31:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj8bj2c5pma:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmj8bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmjabj2c5pma:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lhmusjid5imst35ecn78qbgdsmjabj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5koj0bj2c5pma:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5koj0bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kp32bj2c5pma:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kp32bj3elnn8o8:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kq2soj1edig:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kq2sorldtq62:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kqisoj1edig:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6is3f5kqisorldtq62:
               help: IVA suportat deduïble en operacions interiors amb béns d'inversió
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6ut31dgn64objck:
               help: 'Total: IVA suportat deduïble en operacions interiors amb béns
                 d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78pbid5nn4pbj5lkmstj5e9pmirre5pq6ut31dgn66tbfehgg:
               help: 'Total: IVA suportat deduïble en operacions interiors amb béns
-                d''inversió - quota deduïble'
+                d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj2c1ec9gn6p8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj2c1ecdqmut31:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                10% - quota deduïble
+                10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj4c9ec9gn6p8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj4c9ecdqmut31:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                21% - quota deduïble
+                21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj8bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmj8bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                4% - quota deduïble
+                4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmjabj2c5pma:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
                 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78qbgdsmjabj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup corrents al tipus
-                5% - quota deduïble
+                5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78rrkc5m2soj1edig:
               help: 'Total: IVA suportat deduïble en operacions intragrup corrents
                 - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lhmusjid5imst35ecn78rrkc5m2sorldtq62:
               help: 'Total: IVA suportat deduïble en operacions intragrup corrents
-                - quota deduïble'
+                - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5koj0bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 10% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5koj0bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 10% - quota deduïble
+                al tipus 10% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kp32bj2c5pma:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 21% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kp32bj3elnn8o8:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 21% - quota deduïble
+                al tipus 21% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kq2soj1edig:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 4% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kq2sorldtq62:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 4% - quota deduïble
+                al tipus 4% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kqisoj1edig:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
                 al tipus 5% - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6is3f5kqisorldtq62:
               help: IVA suportat deduïble en operacions intragrup amb béns d'inversió
-                al tipus 5% - quota deduïble
+                al tipus 5% - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6ut31dgn64objck:
               help: 'Total: IVA suportat deduïble en operacions intragrup amb béns
                 d''inversió - base imposable'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ed5n78sj1ctp7as3f5lkmstj5e9pmirre5pq6ut31dgn66tbfehgg:
               help: 'Total: IVA suportat deduïble en operacions intragrup amb béns
-                d''inversió - quota deduïble'
+                d''inversió - Quota deduïble'
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbb9dpq74ob7e9qn0rpec9gn6p8:
               help: Rectificació de deduccions d'operacions intragrup - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbb9dpq74ob7e9qn0rpecdqmut31:
-              help: Rectificació de deduccions d'operacions intragrup - quota deduïble
+              help: Rectificació de deduccions d'operacions intragrup - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbj2c5pma:
               help: Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9im6t39cpkm6ob3d5nmsbj3elnn8o8:
-              help: Rectificació de deduccions - quota deduïble
+              help: Rectificació de deduccions - Quota deduïble
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9in6rrcelhmirre5lj6isjdckmn8qbgdtpiqrjf5lr6ipr5dpq6aspec9gn6p8:
               help: Quotes deduïbles en virtut de resolució administrativa o sentència
                 fermes amb tipus no vigents - base imposable
             x-d5r62bj1dpqm2r1echim8tb3d5h6op9ee9in6rrcelhmirre5lj6isjdckmn8qbgdtpiqrjf5lr6ipr5dpq6aspecdqmut31:
               help: Quotes deduïbles en virtut de resolució administrativa o sentència
-                fermes amb tipus no vigents - quota deduïble
+                fermes amb tipus no vigents - Quota deduïble
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst35e9kmusj5ecmmau35dpq62so:
-              help: Operacions específiques - Adquisicions interiors exemptes [230]
+              help: Operacions específiques - Adquisicions interiors exemptes
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst3ic5hmurbldpkn8obid5gn6bb5f1imst31ec:
               help: Operacions específiques - Adquisicions intracomunitàries exemptes
-                [109]
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn64objckmmitj15lpmus3fe9q62p3f5ln6ubb4cli7aor9c9m6a:
               help: Operacions específiques - Bases imposables de l'IVA suportat no
-                deduïble [232]
+                deduïble
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspec9gn6p8:
               help: Operacions específiques - Adquisicions de béns en règim especial
-                del criteri de caixa - Base imposable [656]
+                del criteri de caixa - base imposable
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspecdqmut31:
               help: Operacions específiques - Adquisicions de béns en règim especial
-                del criteri de caixa - Quota [657]
+                del criteri de caixa - quota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2spec9gn6p8:
               help: Operacions específiques - Lliuraments de béns en règim especial
-                del criteri de caixa - Base imposable [654]
+                del criteri de caixa - base imposable
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2specdqmut31:
               help: Operacions específiques - Lliuraments de béns en règim especial
-                del criteri de caixa - Quota [655]
+                del criteri de caixa - quota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6arjke9imeo9dd5n78pbid5nn4bb9dpr6asjjd5nmsbbke9km2rj7elm62sg:
               help: Operacions específiques - Lliuraments interiors de béns meritats
-                per inversió del subjecte passiu en operacions triangulars [113]
+                per inversió del subjecte passiu en operacions triangulars
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6irbgdtp78ob3d5nmspbj5lingpbeehgn6:
-              help: Operacions específiques - Importacions exemptes [231]
+              help: Operacions específiques - Importacions exemptes
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6us35e9gm6qbfdpin6bb4clp6aor8dsmm8pbmdtm7aor9dtn2qrb5dppnaobc:
               help: Operacions específiques - Operacions subjectes que originen el
-                dret a la devolució mensual [111]
+                dret a la devolució mensual
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn76pbiepkm6qbfecmn8ob95lkmstj5e9pmirre5lpnaqj5ehniqs31edkncro:
               help: Operacions específiques - Serveis localitzats al territori d'aplicació
-                de l'impost per inversió del subjecte passiu [523]
+                de l'impost per inversió del subjecte passiu
             x-d5r62bj1dpqm2r1ed5r62bb9dlo6usjkc5hmirre5li6ipj5e9kmqqb5dpq6u:
               help: Resultat liquidació anual - IVA a la importació liquidat per la
-                Duana (només subjectes passius amb opció de diferiment) [659]
+                Duana (només subjectes passius amb opció de diferiment)
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dc4mmirj7e9in6obi:
               help: Total resultats a ingressar de les autoliquidacions d'IVA de l'exercici
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dchincrrcelhmirreclpiqpbcclmmarjkdtpiqt3ic5n76s3fe9q6a:
@@ -4182,7 +4147,7 @@ modelo:
               help: Informació fiscal sobre informació fiscal de la casella 82 del
                 Modelo 390.
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdc9kmarj5ecmmirjmclp76qbfdo:
-              help: Regularització per béns d'inversió (LIVA arts. 107-110).
+              help: Regularització per béns d'inversió.
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdcdqmut31ecmm2sjk5ks30bb3d5n66rpd6k:
               help: Regularització de quotes de l'art. 80.Cinc.5a LIVA
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhde1p6usjic5q62bb4clj6irj9ehknco8:
@@ -4328,163 +4293,157 @@ modelo:
               help: Resultat del règim general
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [147]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [148]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [149]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 1 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [150]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [151]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 1 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [152]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-                - Base imposable [143]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [144]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [145]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 1 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [146]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [139]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [140]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [141]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 1 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [142]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 1 - Rectificació de deduccions - Base imposable
-                [640]
+              help: Sector diferenciat 1 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 1 - Rectificació de deduccions - Quota deduïble
-                [153]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 1 - Regularització d'inversions [154]
+              help: Sector diferenciat 1 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 1 - Suma de deduccions [155]
+              help: Sector diferenciat 1 - Suma de deduccions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [164]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [165]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [166]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 2 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [167]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [168]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 2 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [169]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-                - Base imposable [160]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [161]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [162]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 2 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [163]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [156]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [157]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [158]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 2 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [159]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 2 - Rectificació de deduccions - Base imposable
-                [641]
+              help: Sector diferenciat 2 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 2 - Rectificació de deduccions - Quota deduïble
-                [170]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 2 - Regularització d'inversions [171]
+              help: Sector diferenciat 2 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 2 - Suma de deduccions [172]
+              help: Sector diferenciat 2 - Suma de deduccions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Base imposable [181]
+                de béns corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns corrents - Quota deduïble [182]
+                de béns corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Base imposable [183]
+                de béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 3 - IVA deduïble en adquisicions intracomunitàries
-                de béns d'inversió - Quota deduïble [184]
+                de béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Base imposable [185]
+                ramaderia i pesca - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciat 3 - Compensacions del règim especial de l'agricultura,
-                ramaderia i pesca - Quota deduïble [186]
+                ramaderia i pesca - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-                - Base imposable [177]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns corrents
-                - Quota deduïble [178]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-                - Base imposable [179]
+                - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciat 3 - IVA deduïble en importacions de béns d'inversió
-                - Quota deduïble [180]
+                - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Base imposable [173]
+                béns i serveis corrents - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns i serveis corrents - Quota deduïble [174]
+                béns i serveis corrents - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns d'inversió - Base imposable [175]
+                béns d'inversió - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciat 3 - IVA deduïble en operacions interiors de
-                béns d'inversió - Quota deduïble [176]
+                béns d'inversió - Quota deduïble
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5ph62sr5:
-              help: Sector diferenciat 3 - Rectificació de deduccions - Base imposable
-                [642]
+              help: Sector diferenciat 3 - Rectificació de deduccions - base imposable
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciat 3 - Rectificació de deduccions - Quota deduïble
-                [187]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciat 3 - Regularització d'inversions [188]
+              help: Sector diferenciat 3 - Regularització d'inversions
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciat 3 - Suma de deduccions [189]
+              help: Sector diferenciat 3 - Suma de deduccions
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5mn0rriehgm6qbfdpin6:
               help: Quota d'IVA suportat deduïble en importacions de béns corrents
-                (LIVA art. 17 + art. 92; casella oficial 33).
+                (casella 33).
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj:
               help: Quota IVA suportat en operacions interiors corrents
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj5ph62sr5:
@@ -4492,25 +4451,24 @@ modelo:
             x-d5r62bj1dpqm2r1eedqmqo9de9in6tbcehgm8rrj:
               help: Suma de resultats
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pgmoobmc4n70rricdimst31d9ig:
-              help: Tributació per raó de territori - Àlaba - Percentatge [88]
+              help: Tributació per raó de territori - Àlaba - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbgcln76ob3d5nmsbb1ehp6iojld5h6op9dcdnmqtbe:
               help: Tributació per raó de territori - Compensació de quotes de l'exercici
-                anterior atribuïble a territori comú [93]
+                anterior atribuïble a territori comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbldon70rricdimst31d9ig:
               help: Tributació per raó de territori - Territori comú - Percentatge
-                [87]
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pjnaqbgelt66rr15po6usj3cln78oback:
-              help: Tributació per raó de territori - Guipúscoa - Percentatge [89]
+              help: Tributació per raó de territori - Guipúscoa - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pn62tj1e9p62bjgdtp66pbeehgmkp8:
-              help: Tributació per raó de territori - Navarra - Percentatge [91]
+              help: Tributació per raó de territori - Navarra - Percentatge
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgmstb1dgmm2t3id5h7aqb2dhiiqorfdlqms:
               help: Tributació per raó de territori - Resultat de la liquidació anual
-                atribuïble a territori comú [94]
+                atribuïble a territori comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgn8sj9c9qmiojcckmm6rrdeln0:
               help: Tributació per raó de territori - Resultat atribuïble a territori
-                comú [92]
+                comú
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pr6iuj3c5sm2bjgdtp66pbeehgmkp8:
-              help: Tributació per raó de territori - Biscaia - Percentatge [90]
+              help: Tributació per raó de territori - Biscaia - Percentatge
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmm6tbfehgn6bb9epgg:
               help: Total de bases i quotes d'IVA de l'exercici
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmmitj1:
