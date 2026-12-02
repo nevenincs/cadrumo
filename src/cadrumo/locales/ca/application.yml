@@ -2418,10 +2418,28 @@ application:
       instalment_free_gap: '{element}: no hi ha dotació registrada de {start} a {end}.
         El seu mètode deixa l''import a la teva elecció, de manera que no suma res
         a la casella {box}.'
+      inventory_book_missing: Falta el llibre d'existències de {year} de la teva activitat
+        en estimació directa, així que no se'n coneixen les existències. A Llibre
+        › Actius › Existències, afegeix el llibre d'existències de {year} i fixa'n
+        el valor de tancament; si no vas tenir existències, afegeix-lo sense existències
+        i fixa el tancament a zero.
+      inventory_books_do_not_match_activities: 'Llibres d''existències de {year}:
+        {count}. No n''hi ha un per a cada activitat en estimació directa del teu
+        perfil. Revisa les activitats al perfil i els llibres a Llibre › Actius ›
+        Existències.'
+      inventory_closing_unrecorded: Un llibre d'existències de {year} no té fixat
+        el valor de tancament. A Llibre › Actius › Existències, fixa el valor de tancament
+        de {year} de cada llibre.
+      inventory_estimation_regime_unstated: 'Llibres d''existències de {year}: {count}.
+        El teu perfil no indica el règim d''estimació de l''IRPF de les teves activitats
+        per a tot l''any. Indica''l al perfil.'
       inventory_purchase_claim_refused: '{count} compres de l''inventari de {year}
         indiquen un moviment que no hi coincideix.'
       inventory_purchase_ledger_row_unstated: '{count} compres de l''inventari de
         {year} no indiquen quin moviment les registra.'
+      inventory_retired_book_holds_stock: Un llibre d'existències de {year} donat
+        de baixa encara té existències. A Llibre › Actius › Existències, restaura'l
+        o corregeix-ne les existències.
       ledger_rows_outside_period: 'Moviments amb data fora d''aquest període: {count},
         del {start} al {end}. No compten en aquesta declaració.'
       m347_provincia_unrecorded: 'Declarats sense codi de província: {parties}.'

@@ -81,6 +81,7 @@ from cadrumo.domain.contribuyente.inventory.records import InventoryLedgerDocume
 from cadrumo.domain.deadlines.models import IVARegime, TaxpayerProfile
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
+from cadrumo.domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from cadrumo.domain.modelos.filing_kind_evidence import FilingKindEvidenceBasis
 from cadrumo.domain.modelos.filing_record import FilingDeclarationKind
 from cadrumo.domain.transactions.models import TransactionCatalogue
@@ -422,6 +423,10 @@ def test_without_an_inventory_book_the_activity_expenses_and_net_income_stay_unr
 
     assert _M100_EXPENSES_PREVIOUS_SUM_CASILLA not in annual.casilla_values
     assert M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA not in annual.casilla_values
+    # The stored note names the missing book and its year, so the declaration says what to keep, not only "not ready".
+    assert CalculationNoteFact.of(CalculationNoteSentence.INVENTORY_BOOK_MISSING, year=YEAR) in [
+        issue.fact for issue in annual.source_issues if issue.reason == "source_domain_not_ready"
+    ]
 
 
 def test_a_locally_filed_quarter_records_the_kind_its_revision_states(

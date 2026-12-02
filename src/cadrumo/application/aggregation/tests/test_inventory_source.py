@@ -70,6 +70,7 @@ from ....domain.contribuyente.inventory.records import (
 )
 from ....domain.contribuyente.inventory.valuation import compute_inventory_anexo_d_projection
 from ....domain.filing_evidence import FilingEvidenceReference
+from ....domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ..inventory import VALUE_ATTRIBUTE_BY_OPERATION, InventorySourceResolver
 from ..source_mesh import CalculationSourceContext
 from ..terminal_origin_audit import collect_terminal_origin_diagnostics
@@ -475,6 +476,7 @@ def test_a_filer_with_an_activity_in_estimacion_directa_and_no_book_is_asked_for
     assert refusal.reason == "source_domain_not_ready"
     assert "missing_activity_ledgers" in refusal.message
     assert "inventory book" in (refusal.remedy or "")
+    assert refusal.fact == CalculationNoteFact.of(CalculationNoteSentence.INVENTORY_BOOK_MISSING, year=year)
 
 
 def test_a_filer_with_no_stated_regime_and_no_book_is_not_excused_from_the_book() -> None:
@@ -527,6 +529,9 @@ def test_an_activity_with_no_stated_estimation_regime_asks_for_the_regime_not_it
     assert "estimation_regime_undeclared" in result.diagnostics[0].message
     assert "activity_books_do_not_match_activities" not in result.diagnostics[0].message
     assert "estimation regime" in (result.diagnostics[0].remedy or "")
+    assert result.diagnostics[0].fact == CalculationNoteFact.of(
+        CalculationNoteSentence.INVENTORY_ESTIMATION_REGIME_UNSTATED, year=newest_authored_edition("100"), count=1
+    )
 
 
 def test_a_regime_stated_for_only_part_of_an_activitys_year_asks_for_the_regime() -> None:
@@ -556,6 +561,9 @@ def test_a_book_without_a_profile_to_count_activities_against_projects_no_row() 
 
     assert result.row_binding_values == {}
     assert "activity_books_do_not_match_activities" in result.diagnostics[0].message
+    assert result.diagnostics[0].fact == CalculationNoteFact.of(
+        CalculationNoteSentence.INVENTORY_BOOKS_DO_NOT_MATCH_ACTIVITIES, year=newest_authored_edition("100"), count=1
+    )
 
 
 def test_resale_stock_document_refuses_duplicate_activity_year_collision() -> None:
@@ -612,6 +620,9 @@ def test_a_retired_inventory_holding_stock_facts_fails_the_cohort_closed() -> No
     assert result.row_binding_values == {}
     assert result.row_source_identities == {}
     assert [item.reason for item in result.diagnostics] == ["source_domain_not_ready"]
+    assert result.diagnostics[0].fact == CalculationNoteFact.of(
+        CalculationNoteSentence.INVENTORY_RETIRED_BOOK_HOLDS_STOCK, year=newest_authored_edition("100")
+    )
 
 
 def test_a_retired_inventory_without_stock_facts_leaves_the_cohort() -> None:
@@ -683,6 +694,7 @@ def test_a_book_with_no_recorded_closing_value_is_not_ready_rather_than_tampered
     assert "closing_value_not_recorded" in diagnostic.message
     assert "tampered" not in diagnostic.message
     assert diagnostic.remedy is not None
+    assert diagnostic.fact == CalculationNoteFact.of(CalculationNoteSentence.INVENTORY_CLOSING_UNRECORDED, year=year)
 
 
 def test_a_book_with_no_stock_closed_on_its_movements_projects_proven_zero_variation_and_purchases() -> None:
@@ -750,6 +762,7 @@ def test_every_year_with_the_rows_keeps_stated_none_zero_unanswered_refused_and_
         assert refusal.reason == "source_domain_not_ready", year
         assert "missing_activity_ledgers" in refusal.message, year
         assert "inventory book" in (refusal.remedy or ""), year
+        assert refusal.fact == CalculationNoteFact.of(CalculationNoteSentence.INVENTORY_BOOK_MISSING, year=year), year
 
         # Opening 100.00 plus one purchase at 100.00 closing on movements at 200.00: the increase and the
         # purchases are each 100.00 and nothing decreased.
