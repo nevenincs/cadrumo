@@ -13205,6 +13205,13 @@ workspace:
         your_entries: A tiéd, felülírja a bejegyzésedet
       this_declaration: Ebből a bevallásból
     outcome:
+      choice_not_made: 'Nem történt semmi: fájl választása nélkül zártad be a párbeszédablakot.'
+      choice_overtaken: 'Nem történt semmi: a bevallás megváltozott, amíg a fájlt
+        választottad. Próbáld újra.'
+      choice_refused: 'Nem történt semmi: a választott fájlt nem lehetett használni.
+        Válassz másik helyet vagy nevet, és próbáld újra.'
+      choice_wrong_kind: 'Nem történt semmi: a választott fájl nem olyan típusú, amilyet
+        ez a lépés kér. Válassz a párbeszédablakban látható típusból.'
       failed: Nem sikerült. Próbáld újra.
       not_done: Nem történt meg; semmi sem változott.
       refused: Nem történt meg. Semmi sem változott.

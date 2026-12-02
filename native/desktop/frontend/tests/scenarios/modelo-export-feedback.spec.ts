@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { label } from "../support/strings";
 import {
   declarations,
+  FILING_FILE,
   list,
   openList,
   rowsOf,
@@ -10,6 +11,12 @@ import {
 } from "../support/scenarioModelo";
 import { calls } from "../support/scenarioModeloWrites";
 
+declare global {
+  interface Window {
+    __modeloExportRequests?: unknown[];
+  }
+}
+
 // Pressing the export button must always end in a file or in words: a
 // cancelled or lost save dialog, a request that never settles and a read model
 // that offers nothing to save each say so, and a wait shows that it is waiting.
@@ -17,6 +24,9 @@ import { calls } from "../support/scenarioModeloWrites";
 const EXPORT = () => label("workspace.modelo.filing.export_again", {}, "en");
 const BUSY = () => label("desktop.navigation.busy");
 const NOT_DONE = () => label("workspace.modelo.outcome.not_done");
+/** Why a save dialog's answer led to nothing being sent. */
+const CHOICE = (cause: string) =>
+  label(`workspace.modelo.outcome.choice_${cause}`);
 /** The view's busy notice; the record button's words repeat the same sentence. */
 const busyNotice = (target: Page) =>
   target.locator('[data-slot="alert"]').filter({ hasText: BUSY() });
@@ -48,18 +58,31 @@ async function openFiling(target: Page, patch: () => void) {
 const exportButton = (target: Page) =>
   target.getByRole("button", { name: EXPORT() });
 
-test("a save dialog closed without a choice says nothing was done", async ({
+test("a save dialog closed without a choice says nothing was done, and why", async ({
   page: target,
 }) => {
   await openFiling(target, () => {
     window.__fixtureModelo!.saveFile = async () => ({ files: [], refused: 0 });
   });
   await exportButton(target).click();
-  await expect(target.getByText(NOT_DONE())).toBeVisible();
+  await expect(target.getByText(CHOICE("not_made"))).toBeVisible();
+  await expect(target.getByText(NOT_DONE())).toHaveCount(0);
   expect(await calls(target, "modelo submit modelo.export")).toHaveLength(0);
 });
 
-test("a save dialog that fails says nothing was done", async ({
+test("a save dialog whose file is not of the kind saved says nothing was done, and why", async ({
+  page: target,
+}) => {
+  await openFiling(target, () => {
+    window.__fixtureModelo!.saveFile = async () => ({ files: [], refused: 1 });
+  });
+  await exportButton(target).click();
+  await expect(target.getByText(CHOICE("wrong_kind"))).toBeVisible();
+  await expect(target.getByText(NOT_DONE())).toHaveCount(0);
+  expect(await calls(target, "modelo submit modelo.export")).toHaveLength(0);
+});
+
+test("a save dialog answer the host cannot use says nothing was done, and why", async ({
   page: target,
 }) => {
   await openFiling(target, () => {
@@ -68,7 +91,41 @@ test("a save dialog that fails says nothing was done", async ({
     };
   });
   await exportButton(target).click();
-  await expect(target.getByText(NOT_DONE())).toBeVisible();
+  await expect(target.getByText(CHOICE("refused"))).toBeVisible();
+  await expect(target.getByText(NOT_DONE())).toHaveCount(0);
+  expect(await calls(target, "modelo submit modelo.export")).toHaveLength(0);
+});
+
+test("exporting again writes over the file the save dialog named, each time", async ({
+  page: target,
+}) => {
+  await openFiling(target, () => {
+    const port = window.__fixtureModelo!;
+    const sent: unknown[] = (window.__modeloExportRequests = []);
+    const submit = port.submit;
+    port.submit = async (definition, payload, ...workUnit) => {
+      if (definition === "modelo.export") sent.push(payload);
+      return submit(definition, payload, ...workUnit);
+    };
+  });
+  const saved = target.getByText(
+    label("workspace.modelo.filing.saved", { name: FILING_FILE }),
+  );
+  for (let time = 1; time <= 2; time++) {
+    await expect(exportButton(target)).toBeEnabled();
+    await exportButton(target).click();
+    await expect
+      .poll(() => calls(target, "modelo submit modelo.export"))
+      .toHaveLength(time);
+    await expect(saved).toBeVisible();
+  }
+  await expect(target.getByText(NOT_DONE())).toHaveCount(0);
+  // The save dialog asked before replacing a file it named, so each export
+  // asks the backend to write over the earlier one rather than refuse it.
+  const requests = await target.evaluate(() => window.__modeloExportRequests);
+  expect(requests).toHaveLength(2);
+  for (const request of requests ?? [])
+    expect(request).toMatchObject({ replace_existing: true });
 });
 
 test("a save dialog that has not answered shows that it is waiting", async ({

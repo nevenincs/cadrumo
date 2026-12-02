@@ -13284,6 +13284,14 @@ workspace:
         your_entries: Tuyo, sustituye a lo que escribiste
       this_declaration: De esta declaración
     outcome:
+      choice_not_made: 'No se ha hecho nada: has cerrado el diálogo sin elegir un
+        fichero.'
+      choice_overtaken: 'No se ha hecho nada: la declaración ha cambiado mientras
+        elegías el fichero. Inténtalo de nuevo.'
+      choice_refused: 'No se ha hecho nada: no se ha podido usar el fichero elegido.
+        Elige otro sitio o nombre e inténtalo de nuevo.'
+      choice_wrong_kind: 'No se ha hecho nada: el fichero elegido no es del tipo que
+        pide este paso. Elige uno del tipo que muestra el diálogo.'
       failed: No se ha podido hacer. Inténtalo de nuevo.
       not_done: No se ha hecho; no ha cambiado nada.
       refused: No se ha hecho. No ha cambiado nada.

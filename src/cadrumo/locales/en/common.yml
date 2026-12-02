@@ -13000,6 +13000,14 @@ workspace:
         your_entries: Yours, replaces your entry
       this_declaration: From this declaration
     outcome:
+      choice_not_made: 'Nothing was done: you closed the dialog without choosing a
+        file.'
+      choice_overtaken: 'Nothing was done: the declaration changed while you were
+        choosing the file. Try again.'
+      choice_refused: 'Nothing was done: the file you chose could not be used. Choose
+        another place or name and try again.'
+      choice_wrong_kind: 'Nothing was done: the file you chose is not the kind this
+        step needs. Choose one of the kind the dialog shows.'
       failed: It could not be done. Try again.
       not_done: It was not done; nothing changed.
       refused: Not done. Nothing changed.

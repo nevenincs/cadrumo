@@ -13259,6 +13259,13 @@ workspace:
         your_entries: Teu, substitueix el que vas escriure
       this_declaration: D'aquesta declaració
     outcome:
+      choice_not_made: 'No s''ha fet res: has tancat el diàleg sense triar cap fitxer.'
+      choice_overtaken: 'No s''ha fet res: la declaració ha canviat mentre triaves
+        el fitxer. Torna-ho a provar.'
+      choice_refused: 'No s''ha fet res: no s''ha pogut fer servir el fitxer triat.
+        Tria un altre lloc o nom i torna-ho a provar.'
+      choice_wrong_kind: 'No s''ha fet res: el fitxer triat no és del tipus que demana
+        aquest pas. Tria''n un del tipus que mostra el diàleg.'
       failed: No s'ha pogut fer. Torna-ho a provar.
       not_done: No s'ha fet; no ha canviat res.
       refused: No s'ha fet. No ha canviat res.
