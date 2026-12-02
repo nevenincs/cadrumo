@@ -54,6 +54,15 @@ def google_account_required() -> GoogleReviewAccountRequiredError:
     )
 
 
+class GoogleReviewDeclinedError(CadrumoError):
+    """The person cancelled the publication at its review; nothing was read from or sent to Google."""
+
+
+def google_review_declined() -> GoogleReviewDeclinedError:
+    """The refusal a cancelled publication settles with, worded as the person's own cancellation."""
+    return GoogleReviewDeclinedError("the person cancelled the publication at its review")
+
+
 class GoogleReviewRequest(CredentialFreeOperationRequest):
     """Select retained local evidence, never caller-provided financial contents."""
 

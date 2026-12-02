@@ -42,6 +42,7 @@ from ..google_review_operation import (
 )
 from ..google_review_operation_contracts import (
     GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
+    GoogleReviewDeclinedError,
     GoogleReviewOperationPorts,
     GoogleReviewProjection,
     GoogleReviewProposal,
@@ -395,7 +396,11 @@ def test_publication_requires_exact_review_and_preserves_effect_truth(
         monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(uuid4()))
     elif failure == "changed_proposal":
         _corrupt_stored_proposal(operands, raw)
-    if failure in {"wrong_root", "foreign_profile", "changed_proposal", "rejected"}:
+    if failure == "rejected":
+        with pytest.raises(GoogleReviewDeclinedError):
+            asyncio.run(executor.resume(request, applied, context))
+        assert publisher.calls == [] and events.effects[-1] is OperationEffect.NONE
+    elif failure in {"wrong_root", "foreign_profile", "changed_proposal"}:
         with pytest.raises(ProfileAccessRefusedError):
             asyncio.run(executor.resume(request, applied, context))
         assert publisher.calls == []

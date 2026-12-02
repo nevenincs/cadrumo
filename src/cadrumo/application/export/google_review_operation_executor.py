@@ -34,6 +34,7 @@ from .google_review_operation_contracts import (
     GoogleReviewProposal,
     GoogleReviewRequest,
     GoogleReviewResult,
+    google_review_declined,
 )
 from .managed_artifact_ports import ArtifactCreationReceipt, ManagedArtifactKind
 from .publication_receipt import (
@@ -312,6 +313,13 @@ class GoogleReviewExecutor:
         if type(checkpoint) is not OperationConsumedInteraction:
             raise ProfileAccessRefusedError(AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED)
         consumed = OperationConsumedInteraction.model_validate(checkpoint.model_dump(mode="python"), strict=True)
+        if consumed.response_action == "reject":
+            # The person cancelled at the review: nothing was sent, and the
+            # refusal says so rather than naming an access or custody fault.
+            if not _pending_review_belongs_to_owner(consumed.checkpoint, context):
+                raise ProfileAccessRefusedError(AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED)
+            await context.events.effect(OperationEffect.NONE)
+            raise google_review_declined()
         proposal = await context.operands.resolve(consumed.reviewed_proposal_digest, GoogleReviewProposal)
 
         def admit() -> None:
