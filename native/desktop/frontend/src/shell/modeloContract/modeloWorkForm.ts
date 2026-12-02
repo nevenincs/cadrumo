@@ -70,7 +70,8 @@ export type AbsenceAttestationFamily =
   | "renta_negative_savings_capital_income_pending"
   | "renta_negative_savings_gains_losses_pending"
   | "renta_trabajo_income_not_stated"
-  | "renta_capital_inmobiliario_gastos_pendientes";
+  | "renta_capital_inmobiliario_gastos_pendientes"
+  | "renta_activity_expenses_none";
 
 /**
  * What one reported row does in the declaration.
