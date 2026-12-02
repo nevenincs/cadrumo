@@ -26,6 +26,7 @@ from ....adapters.outbound.google.managed_artifacts import ManagedGoogleArtifact
 from ....adapters.outbound.google.root_folder import ensure_root_folder
 from ....adapters.outbound.google.tests.drive_files_server import drive_files_endpoint
 from ....adapters.outbound.google.tests.review_sheets_server import review_sheets_endpoint
+from ....adapters.persistence.profile.tests.modelo_export_support import isolated_backend
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.export.calculation_review_xlsx_operation import (
     CALCULATION_REVIEW_XLSX_OPERATION_DEFINITION_ID,
@@ -50,7 +51,6 @@ from ....application.modelo.calculation_summary_presentation import (
     FACT_REVISION_STATE_LOCALE_KEY,
     REVISION_STATE_LOCALE_KEYS,
 )
-from ....application.modelo.edit_value_grammar import ModeloEditRatioUnit
 from ....application.modelo.export_sink import ModeloExportOutputPathError
 from ....application.operations.models import OperationIdentity, OperationRequest
 from ....application.operations.owner import OperationExecutorContext
@@ -80,6 +80,7 @@ from .file_flow_test_support import (
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
+__all__ = ["isolated_backend"]
 
 _PRINTED_BOX = re.compile(r"\d{1,4}[A-Z]?")
 # A registry key a person cannot read: dotted or underscored identifiers, or "4pct" rates.
@@ -420,29 +421,45 @@ def test_saved_review_speaks_plainly(repos: Repos) -> None:
         assert not [text for text in shown if fragment in text], fragment
 
 
-def test_saved_review_workbook_writes_rates_as_percent_numbers(repos: Repos) -> None:
-    """Every figure of the Cálculos sheet is a number in the materialized workbook; a rate shows as a percentage.
+def test_saved_review_workbook_writes_rates_as_percent_numbers(isolated_backend: None) -> None:
+    """Every figure of a 303 review's Cálculos sheet is a number in the materialized workbook; a rate is a percentage.
 
     The rate cell holds the fraction and its format shows the same decimals the
-    report's words write, so ``20 %`` is the number 0.2 shown as a percentage.
+    report's words write, so ``21 %`` is the number 0.21 shown as a percentage.
     """
     from ....adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
-    from ....application.modelo.value_presentation import percentage_figure
+    from .modelo_303_export_support import build_verified_modelo_303_revision
 
-    _revision, plan = _saved_review_plan(repos)
+    with bundled_indexed_authority().operation() as operation:
+        _nif, bucket_id, verified, *_repositories = build_verified_modelo_303_revision(operation=operation)
+        baseline = load_calculation_review_snapshot(
+            verified.calculation_revision_id, profile_id=UUID(bucket_id), operation=operation
+        )
+    plan = build_review_workbook(
+        baseline,
+        publication_id=UUID(int=9),
+        exported_at=datetime(filing_year_envelope().horizon, 1, 1, tzinfo=UTC),
+        label=ReviewWorkbookLabels(OutputLanguage.ES),
+        language=OutputLanguage.ES,
+    )
     book = load_workbook(BytesIO(materialize_export_plan(plan)))
     sheet = book[TabName.CALCULOS.value]
     header = [cell.value for cell in sheet[4]]
     amount_column = header.index(report_catalogue_text(COLUMN_AMOUNT_LOCALE_KEY, OutputLanguage.ES)) + 1
     assert None not in header[: header.index(report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES))]
-    amounts = [sheet.cell(row=row, column=amount_column) for row in range(5, sheet.max_row + 1)]
-    assert amounts and not [cell.value for cell in amounts if isinstance(cell.value, str) and "%" in cell.value]
-    rates = [cell for cell in amounts if "%" in cell.number_format]
-    assert rates, "the 130 review carries a rate box"
-    for cell in rates:
-        assert isinstance(cell.value, (int, float))
-        figure = percentage_figure(Decimal(str(cell.value)) * 100, ModeloEditRatioUnit.PERCENT)
-        assert figure is not None
-        exponent = figure.as_tuple().exponent
-        places = -exponent if isinstance(exponent, int) and exponent < 0 else 0
-        assert cell.number_format.endswith(("0" if places == 0 else "0." + "0" * places) + '" "%')
+    rows = {
+        str(sheet.cell(row=row, column=2).value): sheet.cell(row=row, column=amount_column)
+        for row in range(5, sheet.max_row + 1)
+    }
+    assert not [cell.value for cell in rows.values() if isinstance(cell.value, str)]
+    # The general, reduced and super-reduced tipos the 303 design prints beside their bases (boxes 08, 05, 02).
+    assert {box: (rows[box].value, rows[box].number_format) for box in ("02", "05", "08")} == {
+        "02": (0.04, '[$-C0A]0"\N{NO-BREAK SPACE}"%'),
+        "05": (0.1, '[$-C0A]0"\N{NO-BREAK SPACE}"%'),
+        "08": (0.21, '[$-C0A]0"\N{NO-BREAK SPACE}"%'),
+    }
+    # A rate with decimals keeps exactly the decimals the report writes, such as 1,75 %.
+    assert (rows["157"].value, rows["157"].number_format) == (0.0175, '[$-C0A]0.00"\N{NO-BREAK SPACE}"%')
+    # A zero rate reads one way whatever scale it was saved with.
+    zero_formats = {cell.number_format for cell in rows.values() if "%" in cell.number_format and cell.value == 0}
+    assert zero_formats == {'[$-C0A]0"\N{NO-BREAK SPACE}"%'}

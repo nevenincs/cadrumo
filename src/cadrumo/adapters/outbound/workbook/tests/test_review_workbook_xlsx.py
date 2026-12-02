@@ -28,7 +28,7 @@ def test_review_serialization_preserves_literals_dates_values_and_editable_notes
     payload = materialize_export_plan(plan)
     workbook = load_workbook(BytesIO(payload))
     assert workbook.sheetnames == ["Guía", "Cálculos", "Detalle", "Procedencia", "Evidencia", "Entradas"]
-    assert workbook["Cálculos"]["E5"].value == 25.2
+    assert workbook["Cálculos"]["D5"].value == 25.2
     assert workbook["Cálculos"]["B5"].value == "29"
     assert workbook["Detalle"]["D5"].data_type == "s"
     assert workbook["Detalle"]["D5"].value == '=IMPORTXML("https://example.invalid", "x")'
@@ -96,7 +96,6 @@ def test_spanish_review_file_reads_as_words_with_no_identifier_or_digest() -> No
         "Apartado",
         "Casilla",
         "Concepto",
-        "Fila",
         "Importe",
         "Cómo se obtuvo",
         "Nota del cálculo",
