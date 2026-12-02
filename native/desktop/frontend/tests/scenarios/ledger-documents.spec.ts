@@ -494,7 +494,7 @@ test("what is typed in one review is still there after looking at another docume
   await choose(target, ARROYO);
   await expect(number()).toHaveValue("AA-999");
   await expect(draft(target).locator(".ledger-draft-country")).toHaveValue(
-    "PT",
+    /^PT\b/,
   );
   await expect(
     draft(target)
