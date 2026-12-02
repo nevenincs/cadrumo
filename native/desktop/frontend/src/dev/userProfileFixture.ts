@@ -1,6 +1,7 @@
 import fixtures from "@fixtures/desktop-profile/userProfile.json" with { type: "json" };
 import type { CensoMode } from "./censoFixture";
 import { aeatAccessScenario } from "./aeatAccessFixture";
+import { parseIsoDate } from "../shell/ledgerGrammar";
 import type { CensoReadiness } from "../shell/profileCenso";
 import type {
   ProfileChange,
@@ -123,7 +124,25 @@ export function userProfileFixture(
       .join(" ") ||
     fieldOf("identity.legal_name")?.value ||
     created;
+  // The host words a stated date after every change, as it reads every other
+  // date; a date it cannot read keeps no words.
+  const reword = () => {
+    for (const field of data.sections.flatMap((section) => section.fields)) {
+      if (field.field_type !== "date") continue;
+      const day = field.masked ? null : parseIsoDate(field.value ?? "");
+      field.value_words =
+        day?.kind === "value"
+          ? new Date(`${day.value}T00:00:00Z`).toLocaleDateString("en-US", {
+              day: "numeric",
+              month: "short",
+              timeZone: "UTC",
+              year: "numeric",
+            })
+          : null;
+    }
+  };
   const changed = () => {
+    reword();
     data.name = served();
     data.record_revision++;
     data.content_digest = String(data.record_revision).padStart(64, "0");

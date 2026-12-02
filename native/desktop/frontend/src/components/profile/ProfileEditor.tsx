@@ -99,10 +99,13 @@ export function ProfileEditor({
         (field.row_index === null ? 0 : field.row_index.length + 1),
     );
   const title = kind === "field" ? fields[0]!.label : section.title;
-  // An empty masked input keeps the saved value: there is nothing to save,
-  // and clearing it is the page's own action.
+  // A single detail with nothing typed, or left as it was stored, has nothing
+  // to save (an empty masked input keeps the saved value); clearing a stored
+  // detail is the page's own Clear action.
   const nothing =
-    (kind === "field" && fields[0]!.masked && !drafted) ||
+    (kind === "field" &&
+      !answer &&
+      (!drafted || (values[fields[0]!.path] ?? "").trim() === "")) ||
     (Boolean(answer) &&
       (!/^\d{4}$/.test(ejercicio.trim()) || !values[fields[0]!.path]));
   const submit = async () => {
