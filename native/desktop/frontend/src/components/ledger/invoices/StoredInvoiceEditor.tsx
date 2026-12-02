@@ -361,7 +361,12 @@ export function StoredInvoice({
         reader={reader}
         invoiceId={invoice.invoice_id}
         kind={invoice.kind}
-        documents={invoice.documents}
+        documents={
+          // The editor holds the invoice as it was opened; a document stored
+          // since is in the catalogue as read again.
+          invoices.find((found) => found.invoice_id === invoice.invoice_id)
+            ?.documents ?? invoice.documents
+        }
         locale={locale}
         onAttached={onDocumentAttached}
         say={say}

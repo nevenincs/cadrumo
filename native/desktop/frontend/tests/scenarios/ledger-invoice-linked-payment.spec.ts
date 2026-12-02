@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { label } from "../support/strings";
+import { captureUnrecordedQuestions } from "../support/stagedCheckCapture";
 import { servedPeriodName } from "../support/servedPeriods";
 import { fixtureYear } from "../../src/dev/fixtureDates";
 import { fixtureLedger } from "../../src/dev/fixtures/ledger";
@@ -12,8 +13,10 @@ import { fixtureLedger } from "../../src/dev/fixtures/ledger";
 // classification its issued invoice implies. The dialog words the document
 // an issued invoice keeps, and closes by one control.
 
-const open = (target: Page) =>
-  target.goto("/scenarios.html?scenario=ledger&latency=0&bar=off");
+async function open(target: Page) {
+  await captureUnrecordedQuestions(target);
+  await target.goto("/scenarios.html?scenario=ledger&latency=0&bar=off");
+}
 
 const page = (target: Page) => target.locator(".ledger-page");
 const section = (target: Page) => target.locator(".ledger-invoices");
@@ -54,6 +57,16 @@ function issuedAndItsTransfer() {
   };
 }
 
+/** Shows every period. The chooser hands the keyboard back to its button
+ * as it closes, so the grid is used only once it has. */
+async function allPeriods(target: Page) {
+  await target.locator(".pane-docs .pane-head .ledger-period").click();
+  await target.locator(".ledger-period-all").click();
+  await expect(
+    target.getByRole("dialog", { name: label("desktop.ledger.period.choose") }),
+  ).toBeHidden();
+}
+
 async function openInvoices(target: Page) {
   await open(target);
   await target.locator("[data-rail=ledger]").click();
@@ -61,11 +74,13 @@ async function openInvoices(target: Page) {
     .getByRole("tab", { name: label("desktop.ledger.section.invoices") })
     .click();
   await expect(grid(target)).toBeVisible();
-  await target.locator(".pane-docs .pane-head .ledger-period").click();
-  await target.locator(".ledger-period-all").click();
+  await allPeriods(target);
 }
 
+/** The catalogue draws only the rows in view, so the number is searched
+ * for first. */
 async function openStored(target: Page, number: string) {
+  await section(target).locator(".ledger-invoices-search").fill(number);
   const row = dataRows(target).filter({ hasText: number }).first();
   await row.locator("[data-column=number]").click();
   await target.keyboard.press("Enter");
@@ -312,8 +327,10 @@ test("a stored invoice opens on Enter without waiting on a ledger read", async (
   await target
     .getByRole("tab", { name: label("desktop.ledger.section.invoices") })
     .click();
-  await target.locator(".pane-docs .pane-head .ledger-period").click();
-  await target.locator(".ledger-period-all").click();
+  await allPeriods(target);
+  await section(target)
+    .locator(".ledger-invoices-search")
+    .fill(transfer.number);
   const row = dataRows(target).filter({ hasText: transfer.number }).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.locator("[data-column=number]").click();
