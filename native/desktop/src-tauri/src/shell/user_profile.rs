@@ -1162,17 +1162,18 @@ async fn profile_views_reference(
     host.reference_search(query, limit, language).await
 }
 /// Operations: one page of the signed-in profile's operation history, at most
-/// `limit` runs, after the continuation the previous page served, each run
-/// named in `language`. It runs, retries and cancels nothing, and nothing is
-/// kept or logged.
+/// `limit` runs, after the continuation the previous page served, narrowed by
+/// the filter the person chose, each run named in `language`. It runs,
+/// retries and cancels nothing, and nothing is kept or logged.
 #[tauri::command]
 async fn profile_views_operations(
     host: State<'_, Arc<ProfileHost>>,
     limit: u32,
     after: Option<serde_json::Value>,
+    filter: Option<serde_json::Value>,
     language: String,
 ) -> Result<views::OperationsPage> {
-    host.operations_history(limit, after, language).await
+    host.operations_history(limit, after, filter, language).await
 }
 #[tauri::command]
 async fn profile_views_record_groups(

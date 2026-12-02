@@ -5338,6 +5338,8 @@ desktop:
     sign_in: Sign in to open {view}.
   operations:
     cancellation_requested: Cancellation requested
+    copy_failed: The reference could not be copied. Try again.
+    copy_reference: Copy reference
     count: Showing {shown} of {total} runs
     effect:
       none: None
@@ -5349,6 +5351,14 @@ desktop:
     failed: The history is unavailable ({code}).
     field_effect: Effect
     field_outcome: Outcome
+    filter:
+      clear: Clear filters
+      empty: No run matches these filters. Clear them to see every run.
+      from: Started from
+      label: Filter the runs
+      outcome_any: Any outcome
+      page_any: All pages
+      to: Started until
     lifecycle:
       cancellation_requested: Cancellation requested
       created: Created
@@ -5372,6 +5382,7 @@ desktop:
       timed_out: Timed out
     page_retired: a page that no longer exists
     read_again: Read again
+    reference_copied: Reference copied
     refresh: Refresh
     refusal_ref: Refusal reference {ref}
     result_not_stored: No result stored

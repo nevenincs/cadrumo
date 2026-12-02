@@ -35,6 +35,16 @@ DESKTOP_OPERATIONS_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxy
 _CHROME_KEYS: Final[frozenset[str]] = frozenset(
     {
         "desktop.operations.cancellation_requested",
+        "desktop.operations.copy_failed",
+        "desktop.operations.copy_reference",
+        "desktop.operations.filter.clear",
+        "desktop.operations.filter.empty",
+        "desktop.operations.filter.from",
+        "desktop.operations.filter.label",
+        "desktop.operations.filter.outcome_any",
+        "desktop.operations.filter.page_any",
+        "desktop.operations.filter.to",
+        "desktop.operations.reference_copied",
         "desktop.operations.count",
         "desktop.operations.empty",
         "desktop.operations.error_code",

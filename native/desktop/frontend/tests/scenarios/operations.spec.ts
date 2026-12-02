@@ -199,7 +199,10 @@ test("a page the window no longer draws is said to be gone, never shown by its i
   );
   await expect(undrawn).not.toContainText(retired ?? "");
   await expect(undrawn.locator("[data-operation-page]")).toHaveCount(0);
-  await expect(undrawn.getByRole("button")).toHaveCount(0);
+  // Its only control copies its reference; nothing opens the page.
+  await expect(undrawn.getByRole("button")).toHaveText([
+    label("desktop.operations.copy_reference"),
+  ]);
   // A run with no page says nothing of one.
   await expect(
     run(target, "synthetic-run-07").locator("[data-operation-page]"),
@@ -460,6 +463,18 @@ test("no run shows an operation id, and the runs are named again in the language
   await openRailView(target, "desktop.operations.title");
   const page = operationsPage(target);
   await expect(runs(target)).toHaveCount(25);
+  // No run's identity is drawn: it is only put on the clipboard when asked.
+  expect(await page.innerText()).not.toContain("synthetic-run-");
+  const copy = run(target, "synthetic-run-03").locator("[data-operation-copy]");
+  await expect(copy).toHaveText(label("desktop.operations.copy_reference"));
+  await copy.click();
+  await expect(copy).toHaveText(label("desktop.operations.reference_copied"));
+  await expect(
+    target.evaluate(() => window.__scenarioHostCalls ?? []),
+  ).resolves.toContain(
+    `writeClipboard ${"synthetic-run-03".length} characters`,
+  );
+  expect(await page.innerText()).not.toContain("synthetic-run-");
   // Every served identity is dotted, and none reaches the page.
   const dotted = /\b[a-z][a-z_-]*(\.[a-z0-9_-]+)+\b/;
   expect(await page.innerText()).not.toMatch(dotted);
@@ -489,4 +504,83 @@ test("no run shows an operation id, and the runs are named again in the language
     target.evaluate(() => window.__scenarioHostCalls ?? []),
   ).resolves.toContain("operations 25 - es");
   expect(await page.innerText()).not.toMatch(dotted);
+});
+
+// The calendar day, in the window's own time, `days` before the synthetic
+// history's newest run; the oldest run started forty days before it.
+const dayBefore = (days: number) => {
+  const date = new Date(1795089600000 - days * 24 * 60 * 60_000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+test("a filter the product applies reaches a run past the first page, by page, outcome or start", async ({
+  page: target,
+}) => {
+  await seedLayout(target);
+  await open(target, "signed-in");
+  await openRailView(target, "desktop.operations.title");
+  const page = operationsPage(target);
+  await expect(runs(target)).toHaveCount(25);
+  // The oldest run is not among the first 25.
+  await expect(run(target, "synthetic-run-29")).toHaveCount(0);
+  const filter = page.getByRole("group", {
+    name: label("desktop.operations.filter.label"),
+  });
+  const calls = () => target.evaluate(() => window.__scenarioHostCalls ?? []);
+
+  // By the page it shows on: the pages offered are the ones the product served.
+  const pageChoice = filter.locator("select[data-operations-filter-page]");
+  await expect(pageChoice.locator("option")).toContainText([
+    label("desktop.operations.filter.page_any"),
+  ]);
+  await pageChoice.selectOption({
+    label: label("navigation.view.calendar.label"),
+  });
+  await expect(runs(target)).toHaveCount(1);
+  await expect(run(target, "synthetic-run-29")).toBeVisible();
+  await expect(page.locator("[data-operations-count]")).toHaveText(
+    label("desktop.operations.count", { shown: 1, total: 1 }),
+  );
+  await expect(calls()).resolves.toContain(
+    'operations filter {"page":"calendar"}',
+  );
+  await filter
+    .getByRole("button", {
+      name: label("desktop.operations.filter.clear"),
+    })
+    .click();
+  await expect(runs(target)).toHaveCount(25);
+
+  // By how it settled.
+  await filter
+    .locator("select[data-operations-filter-outcome]")
+    .selectOption({ label: label("desktop.operations.outcome.interrupted") });
+  await expect(runs(target)).toHaveCount(1);
+  await expect(run(target, "synthetic-run-29")).toBeVisible();
+  await filter
+    .getByRole("button", {
+      name: label("desktop.operations.filter.clear"),
+    })
+    .click();
+  await expect(runs(target)).toHaveCount(25);
+
+  // By when it started: only the oldest started before the last twenty days.
+  await filter.locator("input[data-operations-filter-to]").fill(dayBefore(20));
+  await expect(runs(target)).toHaveCount(1);
+  await expect(run(target, "synthetic-run-29")).toBeVisible();
+  await expect(calls()).resolves.toContainEqual(
+    expect.stringContaining('operations filter {"started_before":'),
+  );
+  // Narrowed until nothing is left, it says the filter keeps nothing, not
+  // that the profile has no runs.
+  await filter
+    .locator("select[data-operations-filter-outcome]")
+    .selectOption({ label: label("desktop.operations.outcome.cancelled") });
+  await expect(runs(target)).toHaveCount(0);
+  await expect(page.locator("[data-operations-filter-empty]")).toHaveText(
+    label("desktop.operations.filter.empty"),
+  );
+  await expect(page.locator("[data-operations-empty]")).toHaveCount(0);
+  expect(await page.innerText()).not.toContain("synthetic-run-");
 });

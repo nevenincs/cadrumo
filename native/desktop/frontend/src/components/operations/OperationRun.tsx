@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatTime } from "../../shared/dateFormats";
@@ -9,7 +10,7 @@ import type {
   OperationLifecycle,
   OperationTerminalCondition,
 } from "../../shell/operationsContract";
-import { useStrings } from "../../shell/strings";
+import { useStrings, type Translate } from "../../shell/strings";
 
 type Tone = "neutral" | "success" | "warning" | "danger";
 
@@ -41,6 +42,50 @@ const OUTCOME_TONE: Record<OperationTerminalCondition, Tone> = {
   timed_out: "warning",
   interrupted: "warning",
 };
+
+/** The words for a page a run shows on: the register's own label, or, for a
+ * page the register no longer declares, that it is gone, never its id. */
+export function pageLabel(t: Translate, page: string): string {
+  const element = elementOf(NAVIGATION, page);
+  return element ? t(element.label) : t("desktop.operations.page_retired");
+}
+
+/** The way to hand a run's reference on to whoever helps the person: put on
+ * the clipboard, never drawn on the page. */
+function CopyReference({
+  reference,
+  onCopy,
+}: {
+  reference: string;
+  onCopy: (text: string) => Promise<void>;
+}) {
+  const t = useStrings();
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="ghost"
+        size="xs"
+        data-operation-copy=""
+        onClick={() =>
+          onCopy(reference).then(
+            () => setCopy("copied"),
+            () => setCopy("failed"),
+          )
+        }
+      >
+        {copy === "copied"
+          ? t("desktop.operations.reference_copied")
+          : t("desktop.operations.copy_reference")}
+      </Button>
+      {copy === "failed" && (
+        <span role="alert" data-operation-copy-failed="">
+          {t("desktop.operations.copy_failed")}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** The page a run's records show on: the register's own label, as a link that
  * opens the page the way any link to it does. A page the window does not draw
@@ -76,16 +121,19 @@ function PageLink({
   );
 }
 
-/** One run as the journal recorded it. The definition is the untranslated
- * protocol token the product serves, shown as it is. */
+/** One run as the journal recorded it, named by the words the product
+ * served. Its identity is never drawn: it can only be copied, for support. */
 export function OperationRun({
   run,
   locale,
   onOpen,
+  onCopy,
 }: {
   run: OperationHistoryRowV1;
   locale: string;
   onOpen: (destination: string) => void;
+  /** Puts text on the clipboard; without it there is no way to copy. */
+  onCopy?: (text: string) => Promise<void>;
 }) {
   const t = useStrings();
   const { receipt } = run;
@@ -125,12 +173,7 @@ export function OperationRun({
           {run.description}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        <code className="font-mono [overflow-wrap:anywhere]">
-          {run.operation_id}
-        </code>
-      </p>
-      <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
         <span>
           {t("desktop.operations.started", {
             time: formatTime(locale, run.started_at),
@@ -141,6 +184,9 @@ export function OperationRun({
             time: formatTime(locale, run.updated_at),
           })}
         </span>
+        {onCopy && (
+          <CopyReference reference={run.operation_id} onCopy={onCopy} />
+        )}
       </p>
       {run.register_page !== null && (
         <p className="flex flex-wrap items-center gap-1 text-muted-foreground">

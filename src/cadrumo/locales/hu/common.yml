@@ -5416,6 +5416,8 @@ desktop:
     sign_in: 'Jelentkezz be a megnyitáshoz: {view}.'
   operations:
     cancellation_requested: Megszakítás kérve
+    copy_failed: Nem sikerült a hivatkozást másolni. Próbáld újra.
+    copy_reference: Hivatkozás másolása
     count: '{shown} / {total} futtatás látható'
     effect:
       none: Nincs
@@ -5427,6 +5429,15 @@ desktop:
     failed: Az előzmények nem érhetők el ({code}).
     field_effect: Hatás
     field_outcome: Eredmény
+    filter:
+      clear: Szűrők törlése
+      empty: Egy futtatás sem felel meg ezeknek a szűrőknek. Töröld őket, hogy mindet
+        lásd.
+      from: Indítva ettől
+      label: Futtatások szűrése
+      outcome_any: Bármilyen eredmény
+      page_any: Minden oldal
+      to: Indítva eddig
     lifecycle:
       cancellation_requested: Megszakítás kérve
       created: Létrehozva
@@ -5451,6 +5462,7 @@ desktop:
       timed_out: Időtúllépés
     page_retired: egy már nem létező oldal
     read_again: Olvasd be újra
+    reference_copied: Hivatkozás másolva
     refresh: Frissítés
     refusal_ref: 'Az elutasítás hivatkozása: {ref}'
     result_not_stored: Nincs mentett eredmény

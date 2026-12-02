@@ -5442,6 +5442,8 @@ desktop:
     sign_in: Inicia la sessió per obrir {view}.
   operations:
     cancellation_requested: Cancel·lació sol·licitada
+    copy_failed: No s'ha pogut copiar la referència. Torna-ho a provar.
+    copy_reference: Copia la referència
     count: Es mostren {shown} de {total} execucions
     effect:
       none: Cap
@@ -5453,6 +5455,15 @@ desktop:
     failed: L'historial no està disponible ({code}).
     field_effect: Efecte
     field_outcome: Resultat
+    filter:
+      clear: Treu els filtres
+      empty: Cap execució no coincideix amb aquests filtres. Treu-los per veure-les
+        totes.
+      from: Iniciades des de
+      label: Filtra les execucions
+      outcome_any: Qualsevol resultat
+      page_any: Totes les pàgines
+      to: Iniciades fins a
     lifecycle:
       cancellation_requested: Cancel·lació sol·licitada
       created: Creada
@@ -5477,6 +5488,7 @@ desktop:
       timed_out: Temps esgotat
     page_retired: una pàgina que ja no existeix
     read_again: Torna a llegir
+    reference_copied: Referència copiada
     refresh: Actualitza
     refusal_ref: Referència del rebuig {ref}
     result_not_stored: Sense resultat desat

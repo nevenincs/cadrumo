@@ -1,6 +1,7 @@
 import { NAVIGATION } from "../../shell/navigation/projection";
 import type {
   OperationHistoryCursorV1,
+  OperationHistoryFilterV1,
   OperationHistoryRowV1,
   OperationsServed,
 } from "../../shell/operationsContract";
@@ -12,7 +13,9 @@ import type {
 // stand for each state the page must keep apart; the rest only fill a second
 // page. One run names an operation the product no longer words, so it is
 // served without a name, and records a page the window no longer draws: the
-// first id the navigation register retired.
+// first id the navigation register retired. The oldest run is the only one on
+// the calendar page and started weeks before the rest, so only a filter
+// reaches it without reading every page.
 
 /** A page the window does not draw: the register's retired ids are
  * append-only, so its first stays retired. */
@@ -30,6 +33,9 @@ export const OPERATIONS_FIXTURE_RUNS = 30;
 
 /** Where the history begins; each older run started a minute earlier. */
 const NEWEST = 1795089600000;
+
+/** How much earlier than the rest the oldest run started. */
+const OLDEST_AGE = 40 * 24 * 60 * 60_000;
 
 const instant = (milliseconds: number): string =>
   new Date(milliseconds).toISOString().replace(".000Z", "Z");
@@ -173,10 +179,40 @@ export function operationsHistory(): OperationHistoryRowV1[] {
     ),
   ];
   const filler = Array.from(
-    { length: OPERATIONS_FIXTURE_RUNS - named.length },
+    { length: OPERATIONS_FIXTURE_RUNS - named.length - 1 },
     (_, offset) => run(named.length + offset, {}),
   );
-  return [...named, ...filler];
+  const last = OPERATIONS_FIXTURE_RUNS - 1;
+  const oldest = settled(
+    last,
+    "interrupted",
+    "unknown",
+    { result_stored: false, settled_at: instant(NEWEST - OLDEST_AGE + 20_000) },
+    {
+      definition_id: "overview.calendar",
+      register_page: "calendar",
+      started_at: instant(NEWEST - OLDEST_AGE),
+      updated_at: instant(NEWEST - OLDEST_AGE + 20_000),
+    },
+  );
+  return [...named, ...filler, oldest];
+}
+
+/** Whether `row` is one the product lists under `filter`: the same bounds,
+ * read the same way, as the product's history read. */
+function admits(
+  row: OperationHistoryRowV1,
+  filter: OperationHistoryFilterV1,
+): boolean {
+  const started = Date.parse(row.started_at);
+  return (
+    (filter.page == null || row.register_page === filter.page) &&
+    (filter.outcome == null || row.receipt?.condition === filter.outcome) &&
+    (filter.started_from == null ||
+      started >= Date.parse(filter.started_from)) &&
+    (filter.started_before == null ||
+      started < Date.parse(filter.started_before))
+  );
 }
 
 const cursorOf = (row: OperationHistoryRowV1): OperationHistoryCursorV1 => ({
@@ -195,9 +231,12 @@ export function operationsFixture(
     empty?: boolean;
     damaged?: boolean;
     unrecognised?: boolean;
+    filter?: OperationHistoryFilterV1 | null;
   } = {},
 ): OperationsServed {
-  const all = options.empty ? [] : operationsHistory();
+  const every = options.empty ? [] : operationsHistory();
+  const { filter } = options;
+  const all = filter ? every.filter((row) => admits(row, filter)) : every;
   const later =
     after === null
       ? all
@@ -230,5 +269,12 @@ export function operationsFixture(
     next_cursor: later.length > limit && last ? cursorOf(last) : null,
     unreadable_records: options.damaged ? 2 : 0,
     unverifiable_records: options.damaged ? 1 : 0,
+    register_pages: [
+      ...new Set(
+        every.flatMap((row) =>
+          row.register_page === null ? [] : [row.register_page],
+        ),
+      ),
+    ].sort(),
   };
 }

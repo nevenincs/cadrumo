@@ -12,6 +12,10 @@ this profile only when its encrypted admission record, held in this profile's
 own custody, names this profile and the same invocation. A record that cannot
 be read, or that names this profile without being provable, is counted and
 reported with the page, so a damaged journal never reads as an empty history.
+A filter narrows the listed runs by the page that shows them, the outcome
+they settled with, and when they started; the counts then say how many runs
+match, and the pages the profile's runs show on are served whatever the filter
+so a person can pick among them.
 The read itself is ephemeral and never enters the journal, so listing the
 history adds no run to it.
 """
@@ -95,8 +99,53 @@ class OperationHistoryCursorV1(BaseModel):
         return self
 
 
+type OperationHistoryPage = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+(/[a-z0-9-]+)*$")]
+"""A navigation register id, as :func:`operation_destination` names the page that shows a run."""
+
+
+class OperationHistoryFilterV1(BaseModel):
+    """Which runs a page lists: every bound is optional and the bounds combine.
+
+    ``page`` keeps the runs shown on that page; ``outcome`` keeps the settled
+    runs with that terminal condition, so a run still going never matches one;
+    ``started_from`` (inclusive) and ``started_before`` (exclusive) bound when a
+    run started.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    page: OperationHistoryPage | None = None
+    outcome: OperationTerminalCondition | None = None
+    started_from: datetime | None = None
+    started_before: datetime | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _bounds(self) -> Self:
+        for bound in (self.started_from, self.started_before):
+            if bound is not None:
+                validate_utc_aware(bound)
+        if (
+            self.started_from is not None
+            and self.started_before is not None
+            and self.started_from >= self.started_before
+        ):
+            raise ValueError("a start range begins before it ends")
+        return self
+
+    def admits(self, row: OperationHistoryRowV1) -> bool:
+        """Whether ``row`` is one of the runs this filter lists."""
+        if self.page is not None and row.register_page != self.page:
+            return False
+        if self.outcome is not None and (row.receipt is None or row.receipt.condition is not self.outcome):
+            return False
+        if self.started_from is not None and row.started_at < self.started_from:
+            return False
+        return self.started_before is None or row.started_at < self.started_before
+
+
 class OperationHistoryListRequest(CredentialFreeOperationRequest):
-    """List one page of the profile's runs, newest first, after an optional cursor."""
+    """List one page of the profile's runs, newest first, after an optional cursor, as the filter narrows them."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -104,6 +153,7 @@ class OperationHistoryListRequest(CredentialFreeOperationRequest):
     output_language: OutputLanguage
     limit: Annotated[int, Field(ge=1, le=OPERATIONS_HISTORY_PAGE_SIZE_MAX)] = OPERATIONS_HISTORY_PAGE_SIZE_DEFAULT
     after: OperationHistoryCursorV1 | None = None
+    filter: OperationHistoryFilterV1 | None = None
 
 
 class OperationHistoryReceiptV1(BaseModel):
@@ -170,7 +220,12 @@ class OperationHistoryRowV1(BaseModel):
 
 
 class OperationHistoryResultV1(BaseModel):
-    """One page of the profile's runs and what the scan could not account for."""
+    """One page of the profile's runs and what the scan could not account for.
+
+    ``run_count`` counts the runs the filter admits; ``register_pages`` names,
+    in order and once each, every page any of the profile's runs shows on,
+    whatever the filter.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -183,11 +238,14 @@ class OperationHistoryResultV1(BaseModel):
     next_cursor: OperationHistoryCursorV1 | None
     unreadable_records: NonNegativeInt
     unverifiable_records: NonNegativeInt
+    register_pages: tuple[OperationHistoryPage, ...] = ()
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _page(self) -> Self:
         validate_utc_aware(self.observed_at)
+        if list(self.register_pages) != sorted(set(self.register_pages)):
+            raise ValueError("the served pages are unique and in order")
         keys = [(row.started_at, row.operation_id) for row in self.runs]
         if keys != sorted(set(keys), reverse=True):
             raise ValueError("history rows are unique and listed newest first")
@@ -293,6 +351,7 @@ async def read_operation_history(
     limit: int,
     after: OperationHistoryCursorV1 | None,
     observed_at: datetime,
+    filter: OperationHistoryFilterV1 | None = None,
 ) -> OperationHistoryResultV1:
     """Scan the journal once and page the runs this profile's custody proves are its own.
 
@@ -320,10 +379,12 @@ async def read_operation_history(
         elif attribution is _Attribution.UNVERIFIABLE:
             unverifiable += 1
     own.sort(key=lambda row: (row.started_at, row.operation_id), reverse=True)
+    pages = tuple(sorted({row.register_page for row in own if row.register_page is not None}))
+    matching = own if filter is None else [row for row in own if filter.admits(row)]
     later = (
-        own
+        matching
         if after is None
-        else [row for row in own if (row.started_at, row.operation_id) < (after.started_at, after.operation_id)]
+        else [row for row in matching if (row.started_at, row.operation_id) < (after.started_at, after.operation_id)]
     )
     page = tuple(later[:limit])
     return OperationHistoryResultV1(
@@ -331,10 +392,11 @@ async def read_operation_history(
         output_language=language,
         observed_at=observed_at,
         runs=page,
-        run_count=len(own),
+        run_count=len(matching),
         next_cursor=page[-1].cursor if len(later) > limit else None,
         unreadable_records=unreadable,
         unverifiable_records=unverifiable,
+        register_pages=pages,
     )
 
 
@@ -364,6 +426,7 @@ class OperationHistoryListExecutor:
                 limit=payload.limit,
                 after=payload.after,
                 observed_at=now(),
+                filter=payload.filter,
             )
             reference = await context.operands.put(result, written_at=now())
             await context.events.effect(OperationEffect.NONE)
@@ -418,6 +481,7 @@ __all__ = [
     "OPERATIONS_HISTORY_PAGE_SIZE_DEFAULT",
     "OPERATIONS_HISTORY_PAGE_SIZE_MAX",
     "OperationHistoryCursorV1",
+    "OperationHistoryFilterV1",
     "OperationHistoryListExecutor",
     "OperationHistoryListRequest",
     "OperationHistoryPorts",

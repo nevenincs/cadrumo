@@ -23,14 +23,33 @@ export type OperationHistoryCursorV1 = {
 };
 
 /**
- * List one page of the profile's runs, newest first, after an optional cursor.
+ * Which runs a page lists: every bound is optional and the bounds combine.
+ *
+ * `page` keeps the runs shown on that page; `outcome` keeps the settled runs
+ * with that terminal condition, so a run still going never matches one;
+ * `started_from` (inclusive) and `started_before` (exclusive) bound when a run
+ * started.
+ */
+export type OperationHistoryFilterV1 = {
+  page?: OperationHistoryPage | null;
+  outcome?: OperationTerminalCondition | null;
+  started_from?: string | null;
+  started_before?: string | null;
+};
+
+/**
+ * List one page of the profile's runs, newest first, after an optional cursor,
+ * as the filter narrows them.
  */
 export type OperationHistoryListRequest = {
   profile_id: string;
   output_language: OutputLanguage;
   limit?: number;
   after?: OperationHistoryCursorV1 | null;
+  filter?: OperationHistoryFilterV1 | null;
 };
+
+export type OperationHistoryPage = string;
 
 /**
  * The terminal receipt of a settled run, without its result or diagnostic
@@ -47,6 +66,10 @@ export type OperationHistoryReceiptV1 = {
 
 /**
  * One page of the profile's runs and what the scan could not account for.
+ *
+ * `run_count` counts the runs the filter admits; `register_pages` names, in
+ * order and once each, every page any of the profile's runs shows on, whatever
+ * the filter.
  */
 export type OperationHistoryResultV1 = {
   result_version: 1;
@@ -58,6 +81,7 @@ export type OperationHistoryResultV1 = {
   next_cursor: OperationHistoryCursorV1 | null;
   unreadable_records: number;
   unverifiable_records: number;
+  register_pages: OperationHistoryPage[];
 };
 
 /**

@@ -38,6 +38,7 @@ const listing = (
   return {
     runs: served.runs,
     total: served.run_count,
+    pages: served.register_pages,
     unreadable: served.unreadable_records,
     unverifiable: served.unverifiable_records,
     observedAt: served.observed_at,

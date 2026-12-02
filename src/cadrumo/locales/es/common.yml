@@ -5451,6 +5451,8 @@ desktop:
     sign_in: Inicia sesión para abrir {view}.
   operations:
     cancellation_requested: Cancelación solicitada
+    copy_failed: No se ha podido copiar la referencia. Vuelve a intentarlo.
+    copy_reference: Copiar la referencia
     count: Mostrando {shown} de {total} ejecuciones
     effect:
       none: Ninguno
@@ -5462,6 +5464,14 @@ desktop:
     failed: El historial no está disponible ({code}).
     field_effect: Efecto
     field_outcome: Resultado
+    filter:
+      clear: Quitar los filtros
+      empty: Ninguna ejecución coincide con estos filtros. Quítalos para ver todas.
+      from: Iniciadas desde
+      label: Filtrar las ejecuciones
+      outcome_any: Cualquier resultado
+      page_any: Todas las páginas
+      to: Iniciadas hasta
     lifecycle:
       cancellation_requested: Cancelación solicitada
       created: Creada
@@ -5486,6 +5496,7 @@ desktop:
       timed_out: Tiempo agotado
     page_retired: una página que ya no existe
     read_again: Leer de nuevo
+    reference_copied: Referencia copiada
     refresh: Actualizar
     refusal_ref: Referencia del rechazo {ref}
     result_not_stored: Sin resultado guardado

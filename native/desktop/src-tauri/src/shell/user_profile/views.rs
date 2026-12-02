@@ -332,15 +332,48 @@ fn admit_operations_cursor(after: Option<Value>) -> Result<Option<Value>> {
     }
 }
 
-/// The history read for the held profile, the validated limit and the
-/// continuation, when there is one: nothing else is asked.
-fn operations_request(profile: &str, language: &str, limit: u32, after: Option<&Value>) -> Value {
-    match after {
-        Some(cursor) => {
-            json!({"profile_id":profile, "output_language":language, "limit":limit, "after":cursor})
-        }
-        None => json!({"profile_id":profile, "output_language":language, "limit":limit}),
+/// The bounds a history filter may carry; the product reads each one.
+const OPERATIONS_FILTER_FIELDS: [&str; 4] = ["page", "outcome", "started_from", "started_before"];
+
+/// The filter the window passes is read no further than its shape: absent, or
+/// an object of only the bounds the product knows, each absent, null or one
+/// bounded text. The product refuses a bound it cannot read.
+fn admit_operations_filter(filter: Option<Value>) -> Result<Option<Value>> {
+    let Some(filter) = filter else {
+        return Ok(None);
+    };
+    let fields = filter.as_object().ok_or_else(|| Failure::new("refused"))?;
+    let admitted = fields.iter().all(|(name, value)| {
+        OPERATIONS_FILTER_FIELDS.contains(&name.as_str())
+            && (value.is_null()
+                || value.as_str().is_some_and(|text| {
+                    !text.is_empty() && text.chars().count() <= OPERATIONS_CURSOR_FIELD_MAX_CHARS
+                }))
+    });
+    if admitted {
+        Ok(Some(filter))
+    } else {
+        Err(Failure::new("refused"))
     }
+}
+
+/// The history read for the held profile, the validated limit, the
+/// continuation and the filter, when there are: nothing else is asked.
+fn operations_request(
+    profile: &str,
+    language: &str,
+    limit: u32,
+    after: Option<&Value>,
+    filter: Option<&Value>,
+) -> Value {
+    let mut request = json!({"profile_id":profile, "output_language":language, "limit":limit});
+    if let Some(cursor) = after {
+        request["after"] = cursor.clone();
+    }
+    if let Some(filter) = filter {
+        request["filter"] = filter.clone();
+    }
+    request
 }
 
 /// Passes on a history page only if it is the held profile's, in the language
@@ -540,14 +573,15 @@ impl ProfileHost {
         .unwrap_or_else(|_| Err(protocol()))
     }
     /// Lists the signed-in profile's operation history: one
-    /// `operations.history.list` read of the validated limit and the opaque
-    /// continuation, each run named in `language`. The read is ephemeral and
+    /// `operations.history.list` read of the validated limit, the opaque
+    /// continuation and the filter, each run named in `language`. The read is ephemeral and
     /// never enters the journal, and the host runs, retries and cancels
     /// nothing: the page is passed on and dropped, and none of it is logged.
     pub(super) async fn operations_history(
         &self,
         limit: u32,
         after: Option<Value>,
+        filter: Option<Value>,
         language: String,
     ) -> Result<OperationsPage> {
         if !super::super::language::supported(&language) {
@@ -555,6 +589,7 @@ impl ProfileHost {
         }
         let limit = admit_operations_limit(limit)?;
         let after = admit_operations_cursor(after)?;
+        let filter = admit_operations_filter(filter)?;
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
             let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
@@ -563,7 +598,7 @@ impl ProfileHost {
                 .run(
                     &person,
                     OPERATIONS_DEFINITION,
-                    operations_request(&profile, &language, limit, after.as_ref()),
+                    operations_request(&profile, &language, limit, after.as_ref(), filter.as_ref()),
                     false,
                 )
                 .await?;
@@ -808,14 +843,50 @@ mod tests {
     fn the_history_asks_for_the_held_profile_the_limit_and_the_continuation_and_nothing_else() {
         assert_eq!(OPERATIONS_DEFINITION, "operations.history.list");
         assert_eq!(
-            operations_request(PROFILE, "es", 25, None),
+            operations_request(PROFILE, "es", 25, None, None),
             json!({"profile_id":PROFILE, "output_language":"es", "limit":25})
         );
         let cursor = json!({"started_at":"2026-11-20T09:00:00Z", "operation_id":"synthetic-run"});
         assert_eq!(
-            operations_request(PROFILE, "hu", 10, Some(&cursor)),
+            operations_request(PROFILE, "hu", 10, Some(&cursor), None),
             json!({"profile_id":PROFILE, "output_language":"hu", "limit":10, "after":cursor})
         );
+        let filter = json!({"page":"ledger", "outcome":"failed"});
+        assert_eq!(
+            operations_request(PROFILE, "ca", 25, Some(&cursor), Some(&filter)),
+            json!({"profile_id":PROFILE, "output_language":"ca", "limit":25, "after":cursor,
+                "filter":filter})
+        );
+    }
+
+    #[test]
+    fn only_a_filter_of_the_known_bounds_each_one_bounded_text_or_null_is_passed_on() {
+        assert_eq!(admit_operations_filter(None).unwrap(), None);
+        for admitted in [
+            json!({}),
+            json!({"page":"ledger"}),
+            json!({"page":null, "outcome":"refused", "started_from":"2026-11-01T00:00:00Z",
+                "started_before":"2026-12-01T00:00:00Z"}),
+        ] {
+            assert_eq!(
+                admit_operations_filter(Some(admitted.clone())).unwrap(),
+                Some(admitted)
+            );
+        }
+        for refused in [
+            json!(null),
+            json!("ledger"),
+            json!([]),
+            json!({"page":""}),
+            json!({"page":7}),
+            json!({"page":"x".repeat(65)}),
+            json!({"definition_id":"ledger.add"}),
+        ] {
+            assert_eq!(
+                admit_operations_filter(Some(refused)).unwrap_err().code,
+                "refused"
+            );
+        }
     }
 
     #[test]

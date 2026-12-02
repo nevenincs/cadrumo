@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -26,6 +27,7 @@ from cadrumo.application.operation_history.list_operation import (
     OPERATIONS_HISTORY_LIST_DEFINITION_ID,
     OPERATIONS_HISTORY_PAGE_SIZE_MAX,
     OperationHistoryCursorV1,
+    OperationHistoryFilterV1,
     OperationHistoryListRequest,
     OperationHistoryResultV1,
     OperationHistoryRowV1,
@@ -259,6 +261,7 @@ def _read(
     limit: int = 100,
     after: OperationHistoryCursorV1 | None = None,
     language: OutputLanguage = OutputLanguage.ES,
+    narrowed: OperationHistoryFilterV1 | None = None,
 ) -> OperationHistoryResultV1:
     return asyncio.run(
         read_operation_history(
@@ -268,6 +271,7 @@ def _read(
             limit=limit,
             after=after,
             observed_at=_NOW,
+            filter=narrowed,
         )
     )
 
@@ -434,6 +438,94 @@ def test_pages_continue_from_the_cursor_without_repeating_or_skipping_a_run(tmp_
     assert first.next_cursor == first.runs[-1].cursor
 
 
+def _filtered_journal(profile: SupervisedProfile) -> None:
+    """Twelve runs a day apart: ledger, AEAT and profile pages, settled three ways, one still running."""
+    journal = _journal(profile)
+    plan = (
+        ("ledger.add", "succeeded"),
+        ("live.notifications.latest", "refused"),
+        ("user-profile.patch", "succeeded"),
+        ("ledger.list", "interrupted"),
+        ("live.census.capture", "succeeded"),
+        ("ledger.view", "running"),
+    ) * 2
+    for number, (definition_id, state) in enumerate(plan, start=1):
+        journal.admitted(
+            number,
+            definition_id=f"{definition_id}" if number <= 6 else f"{definition_id}.again",
+            started_at=_T0 + timedelta(days=number),
+            state=state,
+        )
+
+
+def _numbers(page: OperationHistoryResultV1) -> list[int]:
+    return [int(row.operation_id, 16) for row in page.runs]
+
+
+def test_a_filter_narrows_the_runs_by_page_outcome_and_start_and_pages_within_them(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        _filtered_journal(profile)
+        everything = _read(profile)
+        on_ledger = _read(profile, narrowed=OperationHistoryFilterV1(page="ledger"))
+        refused = _read(profile, narrowed=OperationHistoryFilterV1(outcome=OperationTerminalCondition.REFUSED))
+        started = _read(
+            profile,
+            narrowed=OperationHistoryFilterV1(
+                started_from=_T0 + timedelta(days=3), started_before=_T0 + timedelta(days=6)
+            ),
+        )
+        combined = OperationHistoryFilterV1(
+            page="ledger", outcome=OperationTerminalCondition.SUCCEEDED, started_before=_T0 + timedelta(days=12)
+        )
+        first = _read(profile, limit=1, narrowed=combined)
+        second = _read(profile, limit=1, after=first.next_cursor, narrowed=combined)
+        nowhere = _read(profile, narrowed=OperationHistoryFilterV1(page="calendar"))
+
+    assert everything.run_count == 12
+    assert everything.register_pages == ("aeat-sync", "ledger", "profile")
+    assert _numbers(on_ledger) == [12, 10, 7, 6, 4, 1]
+    assert on_ledger.run_count == 6
+    assert {row.register_page for row in on_ledger.runs} == {"ledger"}
+    # The pages to pick from stay the profile's own, whatever the filter keeps.
+    assert on_ledger.register_pages == everything.register_pages
+    assert _numbers(refused) == [8, 2]
+    # A run still going has not settled with any outcome.
+    assert all(row.receipt is not None for row in refused.runs)
+    # The start bound is inclusive and the end bound exclusive.
+    assert _numbers(started) == [5, 4, 3]
+    assert (_numbers(first), _numbers(second)) == ([7], [1])
+    assert first.run_count == second.run_count == 2
+    assert first.next_cursor is not None
+    assert second.next_cursor is None
+    # A filter that keeps nothing is an empty page of a history that is not empty.
+    assert (nowhere.runs, nowhere.run_count) == ((), 0)
+    assert nowhere.register_pages == everything.register_pages
+
+
+def test_the_registered_read_carries_the_filter_to_the_page(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        _filtered_journal(profile)
+        settled = profile.run(
+            definition_id=OPERATIONS_HISTORY_LIST_DEFINITION_ID,
+            subject_ref=profile_operation_subject(str(profile.profile_id)),
+            # As the window sends it, over the wire.
+            payload=OperationHistoryListRequest.model_validate_json(
+                json.dumps(
+                    {
+                        "profile_id": str(profile.profile_id),
+                        "output_language": "es",
+                        "filter": {"page": "aeat-sync", "outcome": "succeeded"},
+                    }
+                )
+            ),
+        )
+        page = profile.result(settled, OperationHistoryResultV1)
+
+    assert _numbers(page) == [11, 5]
+    assert page.run_count == 2
+    assert page.register_pages == ("aeat-sync", "ledger", "profile")
+
+
 def test_an_unreadable_record_is_counted_and_never_makes_the_history_look_empty(tmp_path: Path) -> None:
     with supervised_profile(tmp_path / "profile", _composed()) as profile:
         journal = _journal(profile)
@@ -556,6 +648,13 @@ def test_access_is_the_signed_in_profile_own_period_independent_read(tmp_path: P
         {"include": "payloads"},
         {"output_language": "xx"},
         {"output_language": None},
+        {"filter": {"page": ""}},
+        {"filter": {"page": "Ledger"}},
+        {"filter": {"page": "x" * 65}},
+        {"filter": {"outcome": "pending"}},
+        {"filter": {"started_from": _T0.replace(tzinfo=None).isoformat()}},
+        {"filter": {"started_from": _T0.isoformat(), "started_before": _T0.isoformat()}},
+        {"filter": {"definition_id": "ledger.add"}},
     ),
 )
 def test_the_request_is_strict_and_bounded(fields: dict[str, object]) -> None:
