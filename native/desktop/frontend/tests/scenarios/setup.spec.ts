@@ -241,6 +241,9 @@ test("unsupported agent setup does not read the catalog or local models", async 
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&setup=fresh&catalog=unsupported",
   );
+  // Setup never opens on its own: it is opened through its door.
+  await expect(panel(target)).toHaveCount(0);
+  await (await palette(target, label("desktop.setup.palette_open"))).click();
   await expect(panel(target)).toBeVisible();
   await openLocalAi(target);
   await target.waitForTimeout(1200);
@@ -760,7 +763,7 @@ test("a Google sign-in that does not finish says so on the account's row", async
     .click();
   await act(target, "finishGoogle", false);
   await expect(google).toContainText(
-    label("desktop.setup.failure.needs_sign_in"),
+    label("desktop.google.failure.needs_sign_in"),
   );
   await expect(
     google.getByRole("menuitem", {
@@ -1075,7 +1078,8 @@ test("a Censo pull that stops for the missing browser opens the panel, each pull
   await target.goto(
     "/scenarios.html?scenario=censo-browser-missing&latency=0&bar=off",
   );
-  await closePanel(target);
+  // Setup never opens on its own; only the pull's refusal opens it.
+  await expect(panel(target)).toHaveCount(0);
   await target
     .locator(".rail")
     .getByRole("button", { name: label("desktop.profile.title"), exact: true })
