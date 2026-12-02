@@ -274,8 +274,15 @@ test("a movement's invoice mark leads to its invoice with the inspector already 
   await target.keyboard.press("Alt+I");
   await expect(target.locator(".ledger-panel")).toBeVisible();
   const invoice = target.locator('.ledger-panel [data-section-body="invoice"]');
-  const row = marks.last().locator("xpath=ancestor::*[@role='row'][1]");
-  await marks.last().click();
+  // The row is held by its key: selecting it scrolls the grid, which draws
+  // further rows, so "the last mark" names another row afterwards.
+  const key = await marks
+    .last()
+    .locator("xpath=ancestor::*[@role='row'][1]")
+    .getAttribute("data-key");
+  expect(key).not.toBeNull();
+  const row = target.locator(`.ledger-movements [role=row][data-key="${key}"]`);
+  await row.locator("button.ledger-match").click();
   await expect(row).toHaveAttribute("aria-selected", "true");
   await expect(invoice).toBeVisible();
   await expect(invoice.locator("h3")).toBeInViewport();
@@ -286,7 +293,19 @@ test("a movement's invoice mark leads to its invoice with the inspector already 
     .locator("[role=gridcell]")
     .nth(2)
     .click();
-  await row.locator("[data-column=invoice]").focus();
+  // The grid's own keys reach the movement's invoice cell: focusing a cell
+  // from outside does not move the grid's active cell.
+  await target.keyboard.press("End");
+  const focusedRow = () =>
+    target.evaluate(
+      () =>
+        document.activeElement
+          ?.closest("[role=row]")
+          ?.getAttribute("data-key") ?? null,
+    );
+  for (let guard = 0; guard < 80 && (await focusedRow()) !== key; guard += 1)
+    await target.keyboard.press("ArrowDown");
+  await expect(row.locator("[data-column=invoice]")).toBeFocused();
   await target.keyboard.press("Enter");
   await expect(row).toHaveAttribute("aria-selected", "true");
   await expect(invoice.locator("h3")).toBeInViewport();
