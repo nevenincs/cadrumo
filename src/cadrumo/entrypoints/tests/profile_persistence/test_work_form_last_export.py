@@ -35,12 +35,13 @@ from cadrumo.application.modelo.export import export_modelo_revision
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
 from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.modelo.export_sink import ModeloExportOutputPathError
+from cadrumo.application.modelo.modelo_bucket_events import emit_modelo_bucket_event
 from cadrumo.application.modelo.work_form_models import ModeloWorkForm
 from cadrumo.application.modelo.work_form_service import load_modelo_work_form
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
-from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
@@ -239,6 +240,39 @@ def test_a_recalculation_to_the_same_hand_figures_leaves_the_exported_file_curre
     assert same.last_export.current is True
     assert changed.last_export is not None
     assert changed.last_export.current is False
+
+
+def _record_legacy_export(ports: ModeloExportPorts, bucket_id: str, work_unit_id: str, revision_id: str) -> None:
+    """Append an export event of the shape written before exports recorded their input digest."""
+    emit_modelo_bucket_event(
+        repository=ports.bucket_event,
+        bucket_id=bucket_id,
+        event_type=BucketEventType.MODELO_EXPORTED,
+        occurred_at=_EXPORTED_AT,
+        actor="operator",
+        object_type=BucketEventObjectType.CALCULATION_REVISION,
+        object_id=revision_id,
+        payload={"calculation_revision_id": revision_id, "work_unit_id": work_unit_id},
+    )
+
+
+def test_an_export_event_without_a_digest_is_judged_by_its_revision_alone(isolated_backend: None) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = seed_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        _make_current(ports, work_unit_id, exported_revision_id)
+        _record_legacy_export(ports, bucket_id, work_unit_id, exported_revision_id)
+        same_revision = _form(bucket_id, ports, operation)
+        # The same figures under another revision identity: with no digest recorded, nothing says the file still matches.
+        _, later_revision_id = _seed(bucket_id, _LATER_INPUTS)
+        _make_current(ports, work_unit_id, later_revision_id)
+        other_revision = _form(bucket_id, ports, operation)
+
+    assert same_revision.last_export is not None
+    assert same_revision.last_export.current is True
+    assert other_revision.last_export is not None
+    assert other_revision.last_export.current is False
 
 
 def _export_to(
