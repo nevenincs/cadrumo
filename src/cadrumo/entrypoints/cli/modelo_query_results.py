@@ -43,7 +43,7 @@ from ...core.external_constants import OutputLanguage
 from ...core.filing_year import FilingYear
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
-from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
+from ...core.identity.hex_ids import CalculationRevisionId, InvoiceId, WorkUnitId
 from ...core.identity.profile import ProfileId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.json_contract import OutputSchema
@@ -492,6 +492,7 @@ class LedgerIssuePayload(OutputSchema):
     transaction_id: TransactionId
     reason: str
     detail: IssueDetail
+    invoice_id: InvoiceId | None = None
     missing_facts: list[str] = []
     derived_modification_base: str | None = None
     derived_modification_cuota: str | None = None
