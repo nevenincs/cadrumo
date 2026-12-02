@@ -13260,7 +13260,6 @@ workspace:
       does_not_apply: '{page}: no s''aplica en aquest període'
       only_if_it_applies: només si se t'aplica
       other_boxes: Altres caselles de la declaració
-      unplaced: Caselles encara sense col·locar en aquest model
       working_figures: Dades que demana el càlcul i que no tenen casella pròpia
     page_number: Pàgina {page}
     page_position: pàgina {current} de {total}

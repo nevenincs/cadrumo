@@ -13205,7 +13205,6 @@ workspace:
       does_not_apply: '{page}: ebben az időszakban nem alkalmazandó'
       only_if_it_applies: csak ha rád vonatkozik
       other_boxes: A bevallás további rovatai
-      unplaced: Ezen a nyomtatványon még el nem helyezett rovatok
       working_figures: A számításhoz szükséges adatok, amelyeknek nincs saját rovatuk
     page_number: '{page}. oldal'
     page_position: '{current}/{total}. oldal'

@@ -13284,7 +13284,6 @@ workspace:
       does_not_apply: '{page}: no aplica en este periodo'
       only_if_it_applies: solo si se te aplica
       other_boxes: Otras casillas de la declaración
-      unplaced: Casillas aún sin colocar en este modelo
       working_figures: Datos que pide el cálculo y no tienen casilla propia
     page_number: Página {page}
     page_position: página {current} de {total}

@@ -13001,7 +13001,6 @@ workspace:
       does_not_apply: '{page}: does not apply this period'
       only_if_it_applies: only if it applies to you
       other_boxes: Other boxes of the declaration
-      unplaced: Boxes not yet placed on this form
       working_figures: Figures the calculation asks for that have no box of their
         own
     page_number: Page {page}

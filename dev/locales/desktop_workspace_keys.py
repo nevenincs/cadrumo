@@ -589,7 +589,6 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.page.calculation_details",
         "workspace.modelo.page.does_not_apply",
         "workspace.modelo.page.only_if_it_applies",
-        "workspace.modelo.page.unplaced",
         "workspace.modelo.page.working_figures",
         "workspace.modelo.period.annual",
         "workspace.modelo.rate.printed_by_form",
