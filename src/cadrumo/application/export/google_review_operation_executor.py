@@ -108,6 +108,7 @@ class _PublicationEffects:
         self.admit = admit
         self.loop = asyncio.get_running_loop()
         self.pending: list[tuple[str, bool]] = []
+        self.boundary_requests: dict[str, int] = {}
         self.changed = False
         self.local_uncertain = False
 
@@ -119,9 +120,14 @@ class _PublicationEffects:
     async def _handoff(self, action: str, writes: bool) -> None:
         async with self.context.cancellation.irreversible_section():
             self.admit()
-            _LOGGER.info("google publication boundary admitted action=%s writes=%s", action, writes)
+            _LOGGER.debug("google publication boundary admitted action=%s writes=%s", action, writes)
             self.pending.append((action, writes))
             await self.context.events.effect(OperationEffect.UNKNOWN)
+
+    def log_boundary_summary(self) -> None:
+        """Log one INFO line per boundary phase with its completed request count."""
+        for action, count in self.boundary_requests.items():
+            _LOGGER.info("google publication boundary phase action=%s requests=%d", action, count)
 
     def before_handoff(self, action: str, *, writes: bool = False) -> None:
         asyncio.run_coroutine_threadsafe(self._handoff(action, writes), self.loop).result()
@@ -131,7 +137,8 @@ class _PublicationEffects:
             raise ValueError("publication acknowledgement has no matching boundary")
         self.pending.pop()
         self.changed |= writes
-        _LOGGER.info("google publication boundary completed action=%s writes=%s", action, writes)
+        self.boundary_requests[action] = self.boundary_requests.get(action, 0) + 1
+        _LOGGER.debug("google publication boundary completed action=%s writes=%s", action, writes)
         await self.context.events.effect(self.effect())
 
     def acknowledged(self, action: str, *, writes: bool = False) -> None:
@@ -362,6 +369,7 @@ class GoogleReviewExecutor:
                 receipt, payload, proposal, root, tracker, admit, ports, context
             )
         except BaseException as error:
+            tracker.log_boundary_summary()
             effect = tracker.effect()
             failed = OperationEffect.PARTIAL if effect is OperationEffect.UPDATED else effect
             _LOGGER.warning(
@@ -372,6 +380,7 @@ class GoogleReviewExecutor:
             )
             await context.events.effect(failed)
             raise
+        tracker.log_boundary_summary()
         _LOGGER.info(
             "google publication settled definition=%s effect=%s",
             GOOGLE_REVIEW_OPERATION_DEFINITION_ID,

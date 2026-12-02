@@ -451,7 +451,7 @@ def test_publication_logs_each_remote_boundary_without_content(
     assert pending is not None
     raw.revision = pending.request.revision
     applied = _consume_review_response(pending, context, reject=False)
-    with caplog.at_level(logging.INFO, logger=_PUBLICATION_LOGGER):
+    with caplog.at_level(logging.DEBUG, logger=_PUBLICATION_LOGGER):
         if failure is None:
             asyncio.run(executor.resume(request, applied, context))
         else:
@@ -460,11 +460,19 @@ def test_publication_logs_each_remote_boundary_without_content(
 
     records = delivered_records(caplog, _PUBLICATION_LOGGER)
     messages = [record.getMessage() for record in records]
-    assert all(record.levelno >= logging.INFO for record in records)
+    requests = [record for record in records if "boundary admitted" in record.getMessage()]
+    assert requests
+    assert all(record.levelno == logging.DEBUG for record in requests)
+    assert all(record.levelno == logging.DEBUG for record in records if "boundary completed" in record.getMessage())
+    info_messages = [record.getMessage() for record in records if record.levelno >= logging.INFO]
+    messages = info_messages
+    assert len(info_messages) <= 3 + len({m for m in info_messages if "boundary phase" in m})
+    assert not any("boundary admitted" in m or "boundary completed" in m for m in info_messages)
     assert messages[0] == "google publication started definition=export.google-review"
-    assert "google publication boundary admitted action=drive.files.create writes=True" in messages
+    assert any(
+        m.startswith("google publication boundary phase action=drive.files.create requests=") for m in messages
+    ) or (failure is not None)
     if failure is None:
-        assert "google publication boundary completed action=drive.files.create writes=True" in messages
         assert messages[-1] == "google publication settled definition=export.google-review effect=updated"
     else:
         assert messages[-1] == (
@@ -480,4 +488,5 @@ def test_publication_logs_each_remote_boundary_without_content(
         snapshot.snapshot_digest,
         context.identity.operation_id,
     )
-    assert not [text for text in messages for value in private if value in text]
+    every_message = [record.getMessage() for record in records]
+    assert not [text for text in every_message for value in private if value in text]
