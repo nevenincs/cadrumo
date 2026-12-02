@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from ......adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ......application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
@@ -38,7 +39,9 @@ from ......application.modelo.work_form_field_vocabulary import (
 from ......application.modelo.work_form_models import ModeloFormField
 from ......core.casilla_id import validated_casilla_id
 from ......core.external_constants import OutputLanguage
+from ......domain.calculations.registry.tests.registry_observations import registry_grounded_modelo_observation
 from .....tests.modelo_operator_work_storage import SEEDED_AT, SeededOperatorWork, seeded_operator_work
+from .....tests.profile_persistence.observation_seeding_support import save_stamped_observation
 from ....tests.modelo_workbench_session import RecordedSubmissions, application_workbench
 from ..factory import InstalledModeloWorkbench
 from ..ports import WorkbenchParsed
@@ -47,6 +50,26 @@ from ..session import WorkbenchEditSession
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _OVERRIDE_EDITABILITIES = {ModeloFormEditability.OVERRIDABLE_SOURCE, ModeloFormEditability.EDITABLE_OVERRIDE}
+#: The instalment the filed first quarter paid, which the second quarter's box 05 carries.
+_FIRST_QUARTER_PAYMENT = Decimal("142.50")
+
+
+def _save_filed_first_quarter(filing_year: int) -> None:
+    """Store the year's first quarter as filed here, the earlier filing the second quarter's carries read."""
+    save_stamped_observation(
+        CalculationObservationRepository(),
+        registry_grounded_modelo_observation(
+            modelo="130",
+            filing_year=filing_year,
+            period="1T",
+            casilla_values={
+                validated_casilla_id("07"): _FIRST_QUARTER_PAYMENT,
+                validated_casilla_id("16"): Decimal("0"),
+                validated_casilla_id("19"): _FIRST_QUARTER_PAYMENT,
+            },
+        ),
+        source_kind="app_filing",
+    )
 
 
 @dataclass
@@ -70,7 +93,10 @@ class _Workbench:
 @contextmanager
 def _workbench(tmp_path: Path) -> Generator[_Workbench]:
     submissions = RecordedSubmissions()
-    with seeded_operator_work(tmp_path) as work:
+    # A second quarter over a filed first one: its earlier-quarter carries read that filing, whereas a first
+    # quarter's are a proven zero the form offers no figure for.
+    with seeded_operator_work(tmp_path, period_code="2T") as work:
+        _save_filed_first_quarter(work.work_unit.filing_year)
         installed = application_workbench(work.work_unit, operation=work.operation, submissions=submissions)
         yield _Workbench(work=work, installed=installed, submissions=submissions)
 
@@ -84,6 +110,8 @@ def test_a_carried_box_takes_the_filers_value_and_gives_it_back_to_its_source(tm
             for item in form.fields()
             if isinstance(item.address, ModeloFormCasillaAddressV1) and item.editability in _OVERRIDE_EDITABILITIES
         )
+        assert carried.box == "05"
+        assert carried.value == _FIRST_QUARTER_PAYMENT
         key = address_key(carried.address)
         parsed = bench.installed.parse(carried, "100", OutputLanguage.EN)
         assert isinstance(parsed, WorkbenchParsed), parsed
@@ -104,6 +132,7 @@ def test_a_carried_box_takes_the_filers_value_and_gives_it_back_to_its_source(tm
     assert overridden.origin is ModeloFormOrigin.OVERRIDES_SOURCE
     assert overridden.value == Decimal("100")
     assert restored.origin is not ModeloFormOrigin.OVERRIDES_SOURCE
+    assert restored.value == _FIRST_QUARTER_PAYMENT
 
 
 def test_a_declaration_calculated_elsewhere_names_the_value_applying_returns_to_source(tmp_path: Path) -> None:
