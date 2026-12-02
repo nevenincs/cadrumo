@@ -47,6 +47,7 @@ from ...domain.calculations.registry.schema import (
     RegistrySnapshot,
 )
 from ...domain.deadlines.models import IVARegime
+from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.calculation_revision_sources import CalculationSourceRef
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
@@ -93,6 +94,7 @@ from .work_profile import ModeloWorkProfile
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.invoices.models import Invoice
     from ..ledger.preflight import LedgerPreflightIssue
     from ..live.borrador_100 import Borrador100SnapshotRepository
 
@@ -467,20 +469,51 @@ def open_stored_movement_step(movement: Transaction) -> OperationNextStepWording
 
 _OPEN_MOVEMENT_LOCALE_KEY = "application.modelo.projection_words.next_step.open_movement"
 
+#: The noun phrase an invoice is named by, keyed on whether it was received or issued.
+_LEDGER_HOLD_INVOICE_LOCALE_KEYS: Mapping[InvoiceKind, str] = {
+    InvoiceKind.RECEIVED: "application.modelo.projection_words.ledger_hold_invoice.received",
+    InvoiceKind.ISSUED: "application.modelo.projection_words.ledger_hold_invoice.issued",
+}
+
+#: Invoice issues put right on the invoice record itself, so their hold names
+#: the invoice even where a paying movement anchors the issue in the Libro.
+_INVOICE_REMEDIED_PREFLIGHT_REASONS = frozenset({"invoice_iva_category_unresolved"})
+
+
+def _invoice_words(invoice: Invoice, language: OutputLanguage) -> dict[str, str]:
+    """The direction, number, counterpart, date and total the person knows the invoice by."""
+    amount = (
+        format_casilla_value(invoice.grand_total, data_type="money", language=language)
+        if invoice.currency == DEFAULT_CURRENCY
+        else f"{format_casilla_value(invoice.grand_total, data_type='decimal', language=language)} {invoice.currency}"
+    )
+    return {
+        "invoice": tr(
+            _LEDGER_HOLD_INVOICE_LOCALE_KEYS[invoice.kind],
+            locale=language.value,
+            number=invoice.invoice_number,
+            counterparty=invoice.counterparty_name,
+        ),
+        "invoice_date": format_casilla_value(invoice.issued_at, data_type="date", language=language),
+        "invoice_amount": amount,
+    }
+
 
 @dataclass(frozen=True, slots=True)
 class LedgerPreflightHold:
     """The first ledger-readiness issue that holds a revision's calculation, with its served words.
 
-    ``movement`` is the movement the issue names, ``None`` for an issue about
-    the whole period; ``context`` carries the words the refusal and the to-do
-    line are rendered with, in the language they were asked in.
+    ``movement`` is the movement the issue names and ``invoice`` the invoice it
+    names, at most one of the two; both are ``None`` for an issue about the
+    whole period. ``context`` carries the words the refusal and the to-do line
+    are rendered with, in the language they were asked in.
     """
 
     reason: str
     issue_transaction_id: str
     movement: Transaction | None
     context: Mapping[str, str]
+    invoice: Invoice | None = None
 
 
 def _first_blocking_issue(
@@ -500,7 +533,12 @@ def _first_blocking_issue(
 
 
 def _hold_context(
-    issue: LedgerPreflightIssue, period: Period, movement: Transaction | None, language: OutputLanguage
+    issue: LedgerPreflightIssue,
+    period: Period,
+    movement: Transaction | None,
+    language: OutputLanguage,
+    *,
+    invoice: Invoice | None = None,
 ) -> dict[str, str]:
     context = {
         "need": _hold_need_words(issue, language),
@@ -508,7 +546,20 @@ def _hold_context(
     }
     if movement is not None:
         context.update(_movement_words(movement, language))
+    if invoice is not None:
+        context.update(_invoice_words(invoice, language))
     return context
+
+
+def _held_invoice(
+    issue: LedgerPreflightIssue, movement: Transaction | None, invoice_reader: InvoiceCatalogueReader
+) -> Invoice | None:
+    """The invoice the hold names: an invoice issue no movement anchors, or one put right on the invoice."""
+    if issue.invoice_id is None:
+        return None
+    if movement is not None and str(issue.reason.value) not in _INVOICE_REMEDIED_PREFLIGHT_REASONS:
+        return None
+    return invoice_reader.load().get(issue.invoice_id)
 
 
 def _hold_need_words(issue: LedgerPreflightIssue, language: OutputLanguage) -> str:
@@ -621,22 +672,36 @@ def ledger_preflight_hold(
         if first_issue.transaction_id == "__period__"
         else transaction_repository.load_by_ids({first_issue.transaction_id}).get(first_issue.transaction_id)
     )
-    context = _hold_context(first_issue, report.period, movement, language)
+    invoice = _held_invoice(first_issue, movement, invoice_reader)
+    if invoice is not None:
+        movement = None
+    context = _hold_context(first_issue, report.period, movement, language, invoice=invoice)
     return LedgerPreflightHold(
         reason=first_issue.reason.value,
         issue_transaction_id=first_issue.transaction_id,
         movement=movement,
         context=context,
+        invoice=invoice,
     )
+
+
+def ledger_hold_period(hold: LedgerPreflightHold) -> PublicPeriod | None:
+    """The Libro period that shows what the hold names, ``None`` for a hold about the whole period."""
+    if hold.invoice is not None:
+        return ledger_quarter_holding(hold.invoice.issued_at)
+    if hold.movement is not None:
+        return ledger_quarter_holding(transaction_filing_date(hold.movement))
+    return None
 
 
 def ledger_hold_words(hold: LedgerPreflightHold, language: OutputLanguage) -> str:
     """The to-do line for a ledger hold: what to put right before the period can be calculated."""
-    key = (
-        "application.modelo.projection_words.ledger_hold.period"
-        if hold.movement is None
-        else "application.modelo.projection_words.ledger_hold.movement"
-    )
+    if hold.invoice is not None:
+        key = "application.modelo.projection_words.ledger_hold.invoice"
+    elif hold.movement is not None:
+        key = "application.modelo.projection_words.ledger_hold.movement"
+    else:
+        key = "application.modelo.projection_words.ledger_hold.period"
     return tr(key, locale=language.value, **hold.context)
 
 
@@ -676,12 +741,14 @@ def raise_if_ledger_preflight_blocks_calculation(
     if hold is None:
         return
     movement = hold.movement
+    if hold.invoice is not None:
+        translated_message = "application.modelo.errors.ledger_preflight_blocked_invoice"
+    elif movement is not None:
+        translated_message = "application.modelo.errors.ledger_preflight_blocked_movement"
+    else:
+        translated_message = "application.modelo.errors.ledger_preflight_blocked_period"
     raise ModeloLedgerPreflightBlockedError(
-        translated_message=(
-            "application.modelo.errors.ledger_preflight_blocked_movement"
-            if movement is not None
-            else "application.modelo.errors.ledger_preflight_blocked_period"
-        ),
+        translated_message=translated_message,
         context={**hold.context, "reason": hold.reason},
         next_step=None if movement is None else open_stored_movement_step(movement),
         precondition_failure=ledger_preflight_precondition(

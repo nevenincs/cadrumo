@@ -45,9 +45,10 @@ from ...domain.period import calculation_filing_date
 from ...domain.user_profile.labels import profile_field_label
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from ..operations.next_step import OperationOpenProfileFieldStepV1, is_profile_field_path
+from ..operations.public_period import PublicPeriod
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..user_profile.projections import record_to_path_values
-from .calculation_preparation import ledger_hold_words, ledger_preflight_hold
+from .calculation_preparation import ledger_hold_period, ledger_hold_words, ledger_preflight_hold
 from .casilla_help import ModeloCasillaHelpCardV1, build_casilla_help_card
 from .credit_resolution_repository import CreditResolutionReader
 from .edit_admission import admit_modelo_edit_baseline, modelo_edit_ground
@@ -140,14 +141,18 @@ class ModeloFormProfileRequirement(BaseModel):
 class ModeloFormLedgerHold(BaseModel):
     """What in the ledger holds the declaration's calculation, in the form's language.
 
-    ``transaction_id`` is the movement to open, ``None`` when the hold is about
-    the whole period rather than one movement.
+    ``transaction_id`` is the movement to open and ``invoice_id`` the invoice
+    to open, at most one of the two; both are ``None`` when the hold is about
+    the whole period. ``period`` is the Libro period that shows the movement or
+    invoice, ``None`` with them.
     """
 
     model_config = STRICT_FROZEN_CONFIG
 
     words: str = Field(min_length=1)
     transaction_id: str | None
+    invoice_id: str | None = None
+    period: PublicPeriod | None = None
 
 
 class ModeloFormModelo390Hold(BaseModel):
@@ -737,6 +742,8 @@ def _ledger_hold(
     return ModeloFormLedgerHold(
         words=ledger_hold_words(hold, language),
         transaction_id=None if movement is None else movement.transaction_id,
+        invoice_id=None if hold.invoice is None else hold.invoice.invoice_id,
+        period=ledger_hold_period(hold),
     )
 
 

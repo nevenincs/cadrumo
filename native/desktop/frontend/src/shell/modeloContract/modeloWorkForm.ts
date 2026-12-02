@@ -472,12 +472,16 @@ export type ModeloFormLayoutProvenance =
  * What in the ledger holds the declaration's calculation, in the form's
  * language.
  *
- * `transaction_id` is the movement to open, `None` when the hold is about the
- * whole period rather than one movement.
+ * `transaction_id` is the movement to open and `invoice_id` the invoice to
+ * open, at most one of the two; both are `None` when the hold is about the
+ * whole period. `period` is the Libro period that shows the movement or
+ * invoice, `None` with them.
  */
 export type ModeloFormLedgerHold = {
   words: string;
   transaction_id: string | null;
+  invoice_id: string | null;
+  period: PublicPeriod | null;
 };
 
 /**

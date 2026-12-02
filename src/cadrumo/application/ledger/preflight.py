@@ -36,6 +36,7 @@ from pydantic import BaseModel, Field, NonNegativeInt, computed_field, field_ser
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.identity.bucket import BucketId
+from ...core.identity.hex_ids import InvoiceId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import OperatorActionAxis
@@ -182,6 +183,10 @@ class LedgerPreflightIssue(BaseModel):
     transaction_id: TransactionId | Literal["__period__"]
     reason: LedgerPreflightIssueReason
     detail: IssueDetail
+    #: The invoice an invoice-side issue is about, so a hold can name it and
+    #: open it. ``None`` on every movement issue and on an invoice-side issue
+    #: about the whole period.
+    invoice_id: InvoiceId | None = None
     #: Stable untranslated field names the issue says the record is missing, in
     #: the order the owning finding reported them. Empty on every reason that
     #: names no specific absent fact. It is what lets a served sentence list
@@ -516,6 +521,7 @@ def _invoice_issue(
     return LedgerPreflightIssue(
         transaction_id=anchor if anchor is not None else "__period__",
         reason=reason,
+        invoice_id=None if invoice is None else invoice.invoice_id,
         detail=_INVOICE_FINDING_DETAIL[reason.value].format(
             number=repr(invoice.invoice_number) if invoice is not None else "",
             missing=("" if not missing_facts else f"; the invoice does not state {', '.join(missing_facts)}"),

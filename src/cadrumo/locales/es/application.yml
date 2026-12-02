@@ -3273,6 +3273,8 @@ application:
         de IVA no coincide con la declaración del Modelo 303.
       iva_wallet_unsupported_decision_type: 'Tipo de decisión de cartera de IVA no
         admitido: %{decision_type}.'
+      ledger_preflight_blocked_invoice: 'No se puede calcular %{period}. Revisa %{invoice}
+        del %{invoice_date}, %{invoice_amount}: %{need}. No se ha guardado nada.'
       ledger_preflight_blocked_movement: 'No se puede calcular %{period}. El movimiento
         del %{movement_date}, «%{movement_description}», %{movement_amount}: %{need}.
         No se ha guardado nada.'
@@ -3314,9 +3316,8 @@ application:
         invoice_deduction_family_unresolved: 'la factura recibida que paga no indica
           qué deducción corresponde: clasifica el movimiento, por ejemplo como gasto
           corriente o como bien de inversión'
-        invoice_iva_category_unresolved: 'su factura no indica la categoría de IVA,
-          así que no se cuenta en ningún régimen: abre la factura e indica su categoría
-          de IVA'
+        invoice_iva_category_unresolved: 'no indica la categoría de IVA, así que no
+          se cuenta en ningún régimen: ábrela e indica su categoría de IVA'
         invoice_recargo_not_declarable: 'una factura emitida lleva un recargo de equivalencia
           que no es su base por el tipo del art. 161 para su tipo de IVA y fecha:
           corrige la factura o emite una factura rectificativa'
@@ -4374,9 +4375,14 @@ application:
           rendimiento_neto: Rendimiento neto hasta ahora (declaraciones del Modelo
             130)
       ledger_hold:
+        invoice: 'Antes de calcular %{period}, revisa %{invoice} del %{invoice_date},
+          %{invoice_amount}: %{need}.'
         movement: 'Antes de calcular %{period}, revisa el movimiento del %{movement_date},
           «%{movement_description}», %{movement_amount}: %{need}.'
         period: 'Antes de calcular %{period}: %{need}.'
+      ledger_hold_invoice:
+        issued: la factura emitida %{number} a %{counterparty}
+        received: la factura recibida %{number} de %{counterparty}
       modelo_390_hold:
         period_open: El periodo de esta declaración (%{period}) aún no ha terminado.
           Podrás confirmar el apartado del modelo 390 y calcular la declaración a

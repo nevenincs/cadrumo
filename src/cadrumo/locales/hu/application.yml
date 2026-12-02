@@ -3222,6 +3222,8 @@ application:
         a Modelo 303 bevallással.
       iva_wallet_unsupported_decision_type: 'Nem támogatott IVA-tárca döntéstípus:
         %{decision_type}.'
+      ledger_preflight_blocked_invoice: 'A(z) %{period} nem számítható ki. Számla
+        (%{invoice}, %{invoice_date}, %{invoice_amount}): %{need}. Semmi sem mentődött.'
       ledger_preflight_blocked_movement: 'A(z) %{period} nem számítható ki. A(z) %{movement_date}
         tétel („%{movement_description}”, %{movement_amount}): %{need}. Semmi sem
         mentődött.'
@@ -3265,8 +3267,8 @@ application:
         invoice_deduction_family_unresolved: 'a kifizetett bejövő számlából nem derül
           ki, melyik levonás illeti meg: sorold be a tételt, például folyó költségként
           vagy beruházási javakként'
-        invoice_iva_category_unresolved: 'a számlán nincs IVA-kategória, ezért egyik
-          rendszerben sem számít bele: nyisd meg a számlát, és add meg az IVA-kategóriáját'
+        invoice_iva_category_unresolved: 'nincs IVA-kategóriája, ezért egyik rendszerben
+          sem számít bele: nyisd meg, és add meg az IVA-kategóriáját'
         invoice_recargo_not_declarable: 'egy kiállított számla kiegyenlítő pótléka
           (recargo de equivalencia) nem egyezik az adóalap és az áfakulcsához és dátumához
           tartozó art. 161 szerinti kulcs szorzatával: javítsd a számlát, vagy állíts
@@ -4315,9 +4317,14 @@ application:
           pagos_fraccionados: Befizetett előlegfizetések (Modelo 130 bevallások)
           rendimiento_neto: Eddigi nettó jövedelem (Modelo 130 bevallások)
       ledger_hold:
+        invoice: 'A(z) %{period} kiszámítása előtt nézd át ezt a számlát (%{invoice},
+          %{invoice_date}, %{invoice_amount}): %{need}.'
         movement: 'A(z) %{period} kiszámítása előtt nézd át a(z) %{movement_date}
           tételt („%{movement_description}”, %{movement_amount}): %{need}.'
         period: 'A(z) %{period} kiszámítása előtt: %{need}.'
+      ledger_hold_invoice:
+        issued: 'kiállított számla, %{number}, vevő: %{counterparty}'
+        received: 'beérkezett számla, %{number}, kiállító: %{counterparty}'
       modelo_390_hold:
         period_open: A bevallás időszaka (%{period}) még nem zárult le. A Modelo 390-re
           vonatkozó szakaszt %{date} naptól erősítheted meg, és akkortól számíthatod
