@@ -29,7 +29,7 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
-from ..currency.service import ECB_RATE_SOURCE_ID, OPERATOR_DECLARED_RATE_SOURCE
+from ..currency.service import ECB_RATE_SOURCE_ID, OPERATOR_DECLARED_RATE_SOURCE, eur_at_rate
 from .errors import TransactionValidationError
 
 __all__ = [
@@ -164,7 +164,7 @@ def derive_eur_tax_substrate(
         raise _refused(EurTaxSubstrateDerivationRefusal.NATIVE_FIGURES_MISSING)
     if recargo_amount is not None and recargo_amount != Decimal(0):
         raise _refused(EurTaxSubstrateDerivationRefusal.RECARGO_NOT_CONVERTED)
-    taxable_base_eur = round_to_cents(taxable_base * fx_rate)
+    taxable_base_eur = eur_at_rate(taxable_base, fx_rate)
     return EurTaxSubstrate(
         taxable_base_eur=taxable_base_eur,
         iva_amount_eur=round_to_cents(taxable_base_eur * iva_rate),

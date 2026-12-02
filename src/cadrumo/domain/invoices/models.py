@@ -37,7 +37,6 @@ from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import InvoiceId
 from ...core.identity.tax_id import TaxIdIdentityToken
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...core.time.utc import UtcInstant, parse_iso_datetime
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER, STR_KEYED_MAPPING_ADAPTER
@@ -53,6 +52,7 @@ from ..calculations.registry.iva_category_catalogue import require_iva_category,
 from ..calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from ..calculations.registry.rectification_windows import resolve_rectification_period_windows
 from ..calculations.registry.schema_base import DateAxis
+from ..currency.service import eur_at_rate
 from ..identifiers import canonical_decimal_string
 from ..iva.classification import TransactionKind, resolve_transaction_kind_catalogue
 from ..iva.errors import IvaRateNotFoundError, IvaValidationError
@@ -707,7 +707,7 @@ class Invoice(BaseModel):
             return amount
         if self.fx_rate is None:
             return None
-        return round_to_cents(amount * self.fx_rate)
+        return eur_at_rate(amount, self.fx_rate)
 
     def line_amount_eur(self, amount: Decimal) -> Decimal | None:
         """Convert a LINE-level native-currency amount to euro, or ``None`` if unconverted.

@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.translatable import Translatable as tr
+from ...domain.currency.service import eur_at_rate
 from ...domain.transactions.models import Transaction
 from .errors import AggregationConfigError
 
@@ -90,6 +91,9 @@ def effective_eur_taxable_base(transaction: Transaction) -> Decimal | None:
     The euro base the row declares (:attr:`Transaction.eur_tax_substrate`,
     stated or derived under LIVA art. 79.Once) wins whenever it is held: it is
     the figure the person answers for, rounded to the cent.
+    Otherwise the native base is converted at the row's own rate through
+    :func:`~cadrumo.domain.currency.service.eur_at_rate`, rounded to the cent
+    as that pair would have been, so no path declares an unrounded product.
 
     Raises the same way ``effective_eur_amount`` does when the row is
     foreign-currency with no conversion applied.
@@ -117,7 +121,7 @@ def effective_eur_taxable_base(transaction: Transaction) -> Decimal | None:
             },
         )
     if transaction.fx_rate is not None:
-        return transaction.taxable_base * transaction.fx_rate
+        return eur_at_rate(transaction.taxable_base, transaction.fx_rate)
     return transaction.taxable_base
 
 
@@ -150,7 +154,7 @@ def effective_eur_iva_amount(transaction: Transaction) -> Decimal | None:
             },
         )
     if transaction.fx_rate is not None:
-        return transaction.iva_amount * transaction.fx_rate
+        return eur_at_rate(transaction.iva_amount, transaction.fx_rate)
     return transaction.iva_amount
 
 
@@ -183,7 +187,7 @@ def effective_eur_recargo_amount(transaction: Transaction) -> Decimal | None:
             },
         )
     if transaction.fx_rate is not None:
-        return transaction.recargo_amount * transaction.fx_rate
+        return eur_at_rate(transaction.recargo_amount, transaction.fx_rate)
     return transaction.recargo_amount
 
 
