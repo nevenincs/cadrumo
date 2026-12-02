@@ -306,7 +306,8 @@ def test_diagnostics_secure_object_total_degrades_on_missing_session(
         assert raised.value.context is not None
         assert raised.value.context["readiness_code"] == StorageRuntimeReadinessCode.NO_ACTIVE_SESSION.value
 
-        assert secure_object_unreadable_total(ports=_diagnostics_ports()) == 0
+        # The probe could not open the store, so its soundness is unknown, not zero.
+        assert secure_object_unreadable_total(ports=_diagnostics_ports()) is None
 
     logged = delivered_text(caplog)
     assert "secure objects engine unreachable for repair probe" in logged
@@ -330,7 +331,8 @@ def test_diagnostics_secure_object_total_degrades_on_route_session_mismatch(
         assert raised.value.context is not None
         assert raised.value.context["readiness_code"] == StorageRuntimeReadinessCode.ROUTE_BUCKET_MISMATCH.value
 
-        assert secure_object_unreadable_total(ports=_diagnostics_ports()) == 0
+        # The probe could not open the store, so its soundness is unknown, not zero.
+        assert secure_object_unreadable_total(ports=_diagnostics_ports()) is None
 
     logged = delivered_text(caplog)
     assert "secure objects engine unreachable for repair probe" in logged
