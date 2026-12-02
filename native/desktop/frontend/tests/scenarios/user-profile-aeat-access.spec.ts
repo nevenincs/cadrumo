@@ -459,3 +459,46 @@ test("the access dialog has one way to cancel and drops the method requirement o
     label("auth.sync.requirement.auth_method_required"),
   );
 });
+
+/** The format the product says a NIE support number takes, in English. */
+const SUPPORT_FORMAT =
+  "On a foreigner identity card (TIE) or residence permit: E followed by 8 digits; if your card shows fewer, add zeros after the E (E00235566). On an EU citizen registration certificate: C followed by up to 8 digits (C01234567 or C1234567).";
+
+test("the NIE support number is asked with the format AEAT prints it in", async ({
+  page,
+}) => {
+  await open(page, "censo-nie");
+  await band(page)
+    .getByRole("button", {
+      name: label("desktop.profile.censo.setup"),
+      exact: true,
+    })
+    .click();
+  const editor = aeatEditor(page);
+  const support = editor.getByLabel("Support number", { exact: true });
+  // The format is the input's own description, not a note somewhere in the dialog.
+  await expect(support).toHaveAccessibleDescription(SUPPORT_FORMAT);
+  await support.fill("E00235566");
+  await save(editor).click();
+  await expect(editor).toHaveCount(0);
+  await expect(band(page)).not.toContainText(
+    label("auth.sync.requirement.nie_support_required"),
+  );
+});
+
+test("the support number's own detail says the format it takes", async ({
+  page,
+}) => {
+  const profile = await open(page);
+  const support = row(profile, "auth.numero_soporte");
+  await support.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Support number",
+    exact: true,
+  });
+  await dialog.getByText(label("desktop.profile.field_help")).click();
+  await expect(dialog).toContainText(SUPPORT_FORMAT);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

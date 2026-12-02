@@ -444,6 +444,10 @@ export function AeatAccessEditor({
           )}
           {shownFacts.map((field, index) => {
             const text = unreadDate(field, facts[field.path] ?? "");
+            // What a document detail takes, as the product words it; the
+            // NIF/NIE keeps the setup wizard's question to itself.
+            const help =
+              field.path === TAX_ID ? "" : (field.help ?? []).join(" ");
             const refusal = text !== null && told.has(field.path) ? text : null;
             return (
               <Field key={field.path} data-invalid={refusal !== null}>
@@ -458,6 +462,7 @@ export function AeatAccessEditor({
                   invalid={refusal !== null || undefined}
                   describedBy={
                     [
+                      help ? `${id}-fact-${index}-help` : null,
                       refusal !== null ? `${id}-fact-${index}-refused` : null,
                       field.masked && !isEmpty(field)
                         ? `${id}-fact-${index}-saved`
@@ -472,6 +477,11 @@ export function AeatAccessEditor({
                     setFacts({ ...facts, [field.path]: value });
                   }}
                 />
+                {help && (
+                  <FieldDescription id={`${id}-fact-${index}-help`}>
+                    {help}
+                  </FieldDescription>
+                )}
                 <FieldError id={`${id}-fact-${index}-refused`}>
                   {refusal !== null &&
                     t("desktop.editor.date.refused", { raw: refusal })}
