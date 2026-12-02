@@ -258,7 +258,9 @@ async def _run_the_installation_check(
         pilot, lambda: status.tone in {"success", "error"}, "status.tone in {'success', 'error'}", workers=False
     )
     assert status.tone == "success", status.message
-    assert str(storage_root) in _text(check.query_one("#installation-act-result", Static))
+    # A healthy check is told in its one plain verdict; the served document carries no folder path.
+    assert status.message == tr("tui.installation.result.storage_check.healthy")
+    assert str(storage_root) not in _text(check.query_one("#installation-act-result", Static))
     check.action_close()
     await settle_until(pilot, lambda: app.screen is installation, "app.screen is installation", workers=False)
     installation.action_close()
