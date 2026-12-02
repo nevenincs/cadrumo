@@ -401,11 +401,14 @@ def calculate_modelo_revision_with_trusted_mesh_sources(
         Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None
     ) = None,
     profile: ModeloWorkProfile | None,
+    before_commit: Callable[[TrustedMeshCalculation], None] | None = None,
 ) -> TrustedMeshCalculation:
     """Calculate and persist a revision using trusted source evidence.
 
     Every blocking divergence the binding overlay found is persisted as a
-    source issue on the revision beside ``source_issues``.
+    source issue on the revision beside ``source_issues``. ``before_commit``
+    receives the calculation this call returns before its revision is written;
+    whatever it raises leaves the revision unwritten.
     """
     ports.relation_override_migration.migrate(ports.calculation_repository, operation=ports.operation)
     now = _trusted_calculation_clock(clock)
@@ -459,6 +462,7 @@ def calculate_modelo_revision_with_trusted_mesh_sources(
         m303_regimen_simplificado_annual_summary_handoff=m303_regimen_simplificado_annual_summary_handoff,
         detail_rows=detail_rows,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
+        before_commit=before_commit,
     )
 
 
@@ -486,6 +490,7 @@ def _persist_trusted_evaluation(
     m303_regimen_simplificado_annual_summary_handoff: M303RegimenSimplificadoAnnualSummaryHandoff | None,
     detail_rows: tuple[ModeloDetailRow, ...],
     additional_secure_object_writes_for_revision: (Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None),
+    before_commit: Callable[[TrustedMeshCalculation], None] | None,
 ) -> TrustedMeshCalculation:
     """Persist an evaluated calculation as a revision and project its diagnostics."""
     prepared = evaluation.prepared
@@ -510,6 +515,23 @@ def _persist_trusted_evaluation(
         profile=prepared.profile,
         captured_at=now,
     )
+    precedence_diagnostics = (
+        *channels.precedence_diagnostics,
+        *credit_resolution_degradation_diagnostics(resolution_lookup),
+    )
+
+    def calculation_of(publication: CalculationRevisionPublication) -> TrustedMeshCalculation:
+        return TrustedMeshCalculation(
+            publication=publication,
+            engine_result=evaluation.engine_result,
+            precedence_diagnostics=precedence_diagnostics,
+            profile_diagnostics=profile_diagnostics,
+        )
+
+    def check_before_commit(publication: CalculationRevisionPublication) -> None:
+        if before_commit is not None:
+            before_commit(calculation_of(publication))
+
     publication = persist_calculation_revision(
         operation=ports.operation,
         work_unit_id=work_unit_id,
@@ -555,16 +577,9 @@ def _persist_trusted_evaluation(
         work_unit_repository=ports.work_unit_repository,
         bucket_event_repository=ports.bucket_event_repository,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
+        before_commit=check_before_commit,
     )
-    return TrustedMeshCalculation(
-        publication=publication,
-        engine_result=evaluation.engine_result,
-        precedence_diagnostics=(
-            *channels.precedence_diagnostics,
-            *credit_resolution_degradation_diagnostics(resolution_lookup),
-        ),
-        profile_diagnostics=profile_diagnostics,
-    )
+    return calculation_of(publication)
 
 
 def _revision_source_issues(

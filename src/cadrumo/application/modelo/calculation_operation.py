@@ -298,7 +298,7 @@ def replaced_calculation_head(
     return ModeloWorkCalculateReplacedHead(calculation_revision_id=earlier, operator_entries=carry)
 
 
-def calculation_public_result_replacing(
+def _calculation_public_result_replacing(
     result: ModeloWorkCalculationServiceResult,
     *,
     prepared: PreparedModeloWorkCalculation,
@@ -308,7 +308,7 @@ def calculation_public_result_replacing(
     """Project one prepared calculation's return together with the head it replaced.
 
     It reads the registry for the words of what an explicit request left out,
-    so callers run it off the event loop.
+    so it runs off the event loop.
     """
     from .caller_context import caller_context_of
 
@@ -325,23 +325,49 @@ def calculation_public_result_replacing(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class PublishedModeloWorkCalculation:
+    """A calculation the service committed, with the public result built before it was written."""
+
+    result: ModeloWorkCalculationServiceResult
+    public_result: ModeloWorkCalculatePublicResultV3
+
+
 def calculate_prepared_modelo_work(
-    prepared: PreparedModeloWorkCalculation, *, actor: str, profile: ModeloWorkProfile | None = None
-) -> ModeloWorkCalculationServiceResult:
+    prepared: PreparedModeloWorkCalculation,
+    *,
+    payload: ModeloWorkCalculateRequest,
+    operation: PinnedAuthorityOperation,
+    actor: str,
+    profile: ModeloWorkProfile | None = None,
+) -> PublishedModeloWorkCalculation:
     """Run the one canonical calculation service for prepared worker inputs.
 
-    ``profile`` is the record a preflight already checked; without it the
-    calculation loads the profile itself.
+    The public result is built and validated from the revision the service is
+    about to commit, so a result that cannot be built fails the calculation
+    with its revision, parent pointer and event unwritten. ``profile`` is the
+    record a preflight already checked; without it the calculation loads the
+    profile itself.
     """
     from .calculate_input import calculate_modelo_work_revision
 
-    return calculate_modelo_work_revision(
+    built: list[ModeloWorkCalculatePublicResultV3] = []
+
+    def build_public_result(result: ModeloWorkCalculationServiceResult) -> None:
+        built.append(
+            _calculation_public_result_replacing(result, prepared=prepared, payload=payload, operation=operation)
+        )
+
+    result = calculate_modelo_work_revision(
         work_unit_id=prepared.work_unit.work_unit_id,
         actor=actor,
         inputs=prepared.inputs,
         ports=prepared.ports,
         profile=profile,
+        before_commit=build_public_result,
     )
+    (public_result,) = built
+    return PublishedModeloWorkCalculation(result=result, public_result=public_result)
 
 
 class ModeloWorkCalculateExecutor:
@@ -419,25 +445,22 @@ class ModeloWorkCalculateExecutor:
             async with context.cancellation.irreversible_section():
                 # A refusal or failure before the first write leaves the
                 # effect at none; the first write journals that records may
-                # have changed before it begins.
-                result = await asyncio.to_thread(
+                # have changed before it begins. The public result is built
+                # before the revision is written, so a result that cannot be
+                # built writes no revision.
+                calculated = await asyncio.to_thread(
                     calculate_prepared_modelo_work,
                     prepared,
+                    payload=payload,
+                    operation=context.authority_operation,
                     actor=actor,
                     profile=profile,
                 )
                 # A revision no-op alone cannot establish that preparatory
                 # migrations and IVA decisions also made no changes.
-                if result.revision_published or writes.began:
+                if calculated.result.revision_published or writes.began:
                     await context.events.effect(OperationEffect.UPDATED)
-                public_result = await asyncio.to_thread(
-                    calculation_public_result_replacing,
-                    result,
-                    prepared=prepared,
-                    payload=payload,
-                    operation=context.authority_operation,
-                )
-                return await context.operands.put(public_result, written_at=now())
+                return await context.operands.put(calculated.public_result, written_at=now())
 
         return await await_cancellation_complete(publish(), task_name="modelo-work-calculate-publication")
 

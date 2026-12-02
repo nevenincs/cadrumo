@@ -81,7 +81,7 @@ from .m349_ledger_guard import (
 )
 from .operator_override_advisory import collect_operator_override_divergence_diagnostics
 from .preconditions import build_modelo_calculate_refusal_failure
-from .printed_boxes import snapshot_printed_boxes
+from .printed_boxes import PrintedBoxes, snapshot_printed_boxes
 from .profile_export_binding import profile_text_casilla_gap_diagnostics, profile_text_fact_index
 from .projection_unresolved import (
     ModeloProjectionUnresolvedBinding,
@@ -110,6 +110,7 @@ if TYPE_CHECKING:
 from ...core.time.clock import now
 from .bucket_unrouted_source_issues import unrouted_source_issues
 from .calculation_actions import (
+    TrustedMeshCalculation,
     TrustedMeshEvaluation,
     calculate_modelo_revision_with_trusted_mesh_sources,
     evaluate_modelo_revision_with_trusted_mesh_sources,
@@ -817,11 +818,15 @@ def calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None
     ) = None,
     profile: ModeloWorkProfile | None = None,
+    before_commit: Callable[[BucketAggregationCalculationResult], None] | None = None,
 ) -> BucketAggregationCalculationResult:
     """Calculate from bucket sources and return the revision with diagnostics.
 
     Every profile fact the run reads, from the source mesh through the engine,
-    is recorded and kept on the revision, so a later edit to one is seen.
+    is recorded and kept on the revision, so a later edit to one is seen. The
+    result is built before the revision is written and ``before_commit``
+    receives it there, so a result that cannot be built, or that the caller
+    refuses, leaves the revision unwritten.
     """
     ports.relation_override_migration.migrate(ports.calculation_repository, operation=ports.operation)
     with recording_profile_reads():
@@ -852,6 +857,7 @@ def calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             clock=clock,
             additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
             profile=profile,
+            before_commit=before_commit,
         )
 
 
@@ -918,6 +924,7 @@ def _calculate_recorded_bucket_aggregation(
     clock: datetime | None,
     additional_secure_object_writes_for_revision: Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None,
     profile: ModeloWorkProfile | None,
+    before_commit: Callable[[BucketAggregationCalculationResult], None] | None,
 ) -> BucketAggregationCalculationResult:
     run = _resolve_bucket_aggregation_run(
         work_unit_id,
@@ -945,7 +952,23 @@ def _calculate_recorded_bucket_aggregation(
     printed = snapshot_printed_boxes(ports.operation, preparation.snapshot)
     memoized_transaction_repository = run.transaction_repository
     channels = run.channels
-    calculation = calculate_modelo_revision_with_trusted_mesh_sources(
+    built: list[BucketAggregationCalculationResult] = []
+
+    def check_before_commit(calculation: TrustedMeshCalculation) -> None:
+        # Built here, while nothing of the revision is written, and returned once it is.
+        result = _bucket_aggregation_result(
+            calculation,
+            preparation=preparation,
+            channels=channels,
+            printed=printed,
+            ports=ports,
+            transaction_repository=memoized_transaction_repository,
+        )
+        if before_commit is not None:
+            before_commit(result)
+        built.append(result)
+
+    calculate_modelo_revision_with_trusted_mesh_sources(
         work_unit_id,
         ports=ports,
         actor=actor,
@@ -1000,7 +1023,27 @@ def _calculate_recorded_bucket_aggregation(
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
         profile=preparation.profile,
         transaction_repository=memoized_transaction_repository,
+        before_commit=check_before_commit,
     )
+    # Persistence shows every path's publication to its check exactly once, the one it returns.
+    (result,) = built
+    revision = result.revision
+    # Held for the editor form until the next calculation of this declaration; those that withhold filing and
+    # the activity-asset notes also persist on the revision, so a reopened declaration still shows them.
+    CALCULATION_NOTES.record(revision.work_unit_id, revision.calculation_revision_id, result.source_diagnostics)
+    return result
+
+
+def _bucket_aggregation_result(
+    calculation: TrustedMeshCalculation,
+    *,
+    preparation: BucketAggregationPreparation,
+    channels: _BucketAggregationChannels,
+    printed: PrintedBoxes,
+    ports: CalculationActionPorts,
+    transaction_repository: TransactionCatalogueRepositoryProtocol,
+) -> BucketAggregationCalculationResult:
+    """Build what a calculation returns from the publication it is about to commit."""
     publication = calculation.publication
     revision = publication.revision
     source_diagnostics = _bucket_aggregation_source_diagnostics(
@@ -1010,11 +1053,8 @@ def _calculate_recorded_bucket_aggregation(
         profile_diagnostics=calculation.profile_diagnostics,
         revision=revision,
         ports=ports,
-        transaction_repository=memoized_transaction_repository,
+        transaction_repository=transaction_repository,
     )
-    # Held for the editor form until the next calculation of this declaration; those that withhold filing and
-    # the activity-asset notes also persist on the revision, so a reopened declaration still shows them.
-    CALCULATION_NOTES.record(revision.work_unit_id, revision.calculation_revision_id, source_diagnostics)
     return BucketAggregationCalculationResult(
         revision=revision,
         profile=preparation.profile,
