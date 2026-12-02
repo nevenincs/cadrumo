@@ -3657,6 +3657,10 @@ application:
       reconcile_observation_registry_not_current: La declaració capturada es va llegir
         amb unes coordenades del registre que ja no són vigents, així que no es pot
         conciliar. Tria una altra prova.
+      records_none_nothing_open: 'El Modelo %{modelo} de %{filing_year} no té cap
+        xifra dels teus registres que puguis declarar com a inexistent: cadascuna
+        ja té un valor dels teus registres o la teva declaració. No s''ha canviat
+        res.'
       refund_election_not_eligible: S'ha triat tornar per al Model %{modelo} %{period}
         %{filing_year}, però la devolució només està disponible en l'últim període
         de declaració de l'any. Arrossega el crèdit (compensar) o tria la devolució
@@ -4563,6 +4567,15 @@ application:
         onwards: Casella {box} del model {modelo}, exercicis {years} i posteriors.
         year_span: Casella {box} del model {modelo}, exercicis {years}.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: No vaig tenir despeses en aquest període
+          effect: 'Registrat com un 0 que has declarat: cap despesa en el període.
+            Pots retirar-ho quan vulguis.'
+          origin: Has declarat que no vas tenir despeses
+          statement: 'Declara que la teva activitat no va tenir despeses deduïbles
+            des de l''1 de gener fins al final d''aquest període. Els teus registres
+            no permeten treure aquesta xifra, i Cadrumo mai no la compta com a zero
+            pel seu compte: només tu pots declarar que no n''hi va haver cap.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Aquest immoble no té interessos ni despeses de reparació pendents
             d'exercicis anteriors

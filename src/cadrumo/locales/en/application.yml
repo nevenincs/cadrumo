@@ -3483,6 +3483,9 @@ application:
       reconcile_observation_registry_not_current: The captured declaration was read
         under registry coordinates that are no longer current, so it cannot be reconciled.
         Choose other evidence.
+      records_none_nothing_open: 'Modelo %{modelo} for %{filing_year} has no figure
+        from your records left to state as none: each one already holds a value from
+        your records or your statement. Nothing was changed.'
       refund_election_not_eligible: Refund was elected for Modelo %{modelo} %{period}
         %{filing_year}, but a refund is only available in the year's last filing period.
         Carry the credit forward, or make the election in the last period.
@@ -4343,6 +4346,15 @@ application:
         onwards: Box {box} of Modelo {modelo}, tax years {years} onwards.
         year_span: Box {box} of Modelo {modelo}, tax years {years}.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: I had no expenses in this period
+          effect: 'Recorded as a 0 you stated: no expenses in the period. You can
+            withdraw it at any time.'
+          origin: You stated you had no expenses
+          statement: 'States that your activity had no deductible expenses from 1
+            January to the end of this period. Your records do not give that figure,
+            and Cadrumo never counts it as zero on its own: only you can state there
+            were none.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: This property has no interest or repair costs pending from earlier
             years

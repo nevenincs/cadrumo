@@ -3609,6 +3609,10 @@ application:
       reconcile_observation_registry_not_current: A rögzített bevallást olyan nyilvántartási
         koordinátákkal olvasták be, amelyek már nem hatályosak, ezért nem egyeztethető.
         Válassz másik bizonyítékot.
+      records_none_nothing_open: 'A %{filing_year}. évi Modelo %{modelo} bevallásban
+        nincs olyan, a nyilvántartásaidból származó összeg, amelyről kijelenthetnéd,
+        hogy nincs: mindegyiknek van már értéke a nyilvántartásaidból vagy kijelentésed.
+        Semmi sem változott.'
       refund_election_not_eligible: A Modelo %{modelo} (%{period} %{filing_year})
         bevallásnál visszatérítés (devolver) lett kiválasztva, de visszatérítés csak
         az év utolsó bevallási időszakában kérhető. Vidd át a jóváírást (compensar),
@@ -4510,6 +4514,15 @@ application:
           adóévek.
         year_span: A Modelo {modelo} nyomtatvány {box}. mezője, {years}. adóév.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: Ebben az időszakban nem volt költségem
+          effect: 'Általad megadott 0-ként rögzítve: az időszakban nem volt költség.
+            Bármikor visszavonhatod.'
+          origin: Megadtad, hogy nem volt költséged
+          statement: 'Kijelented, hogy a tevékenységednek január 1-jétől az időszak
+            végéig nem volt levonható költsége. A nyilvántartásaidból ez az összeg
+            nem állapítható meg, és a Cadrumo magától soha nem veszi nullának: csak
+            te jelentheted ki, hogy nem volt ilyen.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Ennél az ingatlannál nincs korábbi évekből fennmaradó kamat- vagy
             javítási költség

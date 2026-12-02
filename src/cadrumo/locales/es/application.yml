@@ -3660,6 +3660,9 @@ application:
       reconcile_observation_registry_not_current: La declaración capturada se leyó
         con unas coordenadas del registro que ya no están vigentes, así que no puede
         conciliarse. Elige otra prueba.
+      records_none_nothing_open: 'El Modelo %{modelo} de %{filing_year} no tiene ninguna
+        cifra de tus registros que puedas declarar como inexistente: cada una ya tiene
+        un valor de tus registros o tu declaración. No se ha cambiado nada.'
       refund_election_not_eligible: Se eligió devolver para el Modelo %{modelo} %{period}
         %{filing_year}, pero la devolución solo está disponible en el último periodo
         de declaración del año. Arrastra el crédito (compensar) o elige la devolución
@@ -4570,6 +4573,15 @@ application:
         onwards: Casilla {box} del modelo {modelo}, ejercicio {years} y siguientes.
         year_span: Casilla {box} del modelo {modelo}, ejercicio {years}.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: No tuve gastos en este periodo
+          effect: 'Registrado como un 0 que declaraste: ningún gasto en el periodo.
+            Puedes retirarlo cuando quieras.'
+          origin: Declaraste que no tuviste gastos
+          statement: 'Declara que tu actividad no tuvo gastos deducibles desde el
+            1 de enero hasta el final de este periodo. Tus registros no permiten sacar
+            esa cifra, y Cadrumo nunca la cuenta como cero por su cuenta: solo tú
+            puedes declarar que no hubo ninguno.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Este inmueble no tiene intereses ni gastos de reparación pendientes
             de ejercicios anteriores
