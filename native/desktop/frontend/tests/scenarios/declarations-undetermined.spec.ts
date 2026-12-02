@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { ModeloDeclarationsListProjectionV1 } from "../../src/shell/modeloContract/modeloDeclarations";
+import { label } from "../support/strings";
 import { MODELO_FIXTURES } from "../support/windowFixtures";
 
 // The Declarations page counts what the read model says is owed, and apart
@@ -50,10 +51,16 @@ test("an undetermined row names each field it waits on, with a door to that fiel
   }
   await openDeclarations(target);
   await page(target).locator(".declarations-view [value=all]").click();
+  // The list is drawn in windows: find the modelo first, as the filer would.
+  await page(target)
+    .getByRole("searchbox", {
+      name: label("desktop.declarations.search.label"),
+    })
+    .fill(waiting.modelo);
   await dataRows(target)
     .filter({ hasText: waiting.modelo_title })
     .first()
-    .click();
+    .dblclick();
   const help = page(target).locator(".declarations-help");
   await expect(help).toContainText(waiting.advice_words!);
   for (const question of waiting.profile_questions) {
