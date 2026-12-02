@@ -172,6 +172,7 @@ pub fn run(
         agent::commands(),
         crate::startup::commands(),
         crate::close_outcome::commands(),
+        shell::webview::commands(),
     ];
     let registered = logs::frontend::RegisteredCommands(
         modules

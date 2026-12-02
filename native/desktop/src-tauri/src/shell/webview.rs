@@ -16,12 +16,13 @@ use cadrumo_application::{
     },
     error::application::{ApplicationError, ErrorCode, Operation, Result},
 };
+use serde::Serialize;
 use std::{
     io,
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Manager, Runtime, Webview};
+use tauri::{AppHandle, Manager, Runtime, State, Webview};
 
 /// Maps a platform outcome to the host's typed failure: a runtime without
 /// the needed settings interface is an unsupported platform, anything else a
@@ -96,27 +97,27 @@ pub fn observe<R: Runtime>(webview: &Webview<R>, diagnostics: Arc<Diagnostics>) 
             let WebviewFailure::ProcessFailed { kind, reason, .. } = fact else {
                 return;
             };
-            match recovery.decide(identity, kind, Instant::now()) {
-                Action::None => {}
+            let notice = match recovery.decide(identity, kind, Instant::now()) {
+                Action::None => return,
                 Action::Reload => {
                     log::warn!(
                         "webview {label} reloads after its {} ended ({})",
                         kind_words(kind),
                         reason_words(reason)
                     );
-                    let reloaded = app
-                        .get_webview_window(&label)
-                        .ok_or_else(|| io::Error::other("the webview is gone"))
-                        .and_then(|view| view.reload().map_err(io::Error::other));
-                    if let Err(error) = reloaded {
-                        sink.failure(
-                            ApplicationError::new(
-                                ErrorCode::WebviewProcessFailed,
-                                Operation::Webview,
-                            )
-                            .caused_by(error),
-                        );
-                    }
+                    Notice::Reloaded
+                }
+                Action::ReportFailure => {
+                    log::error!(
+                        "webview {label} failed again soon after a reload: its {} ended ({}); it reloads once more only to say so; restart Cadrumo",
+                        kind_words(kind),
+                        reason_words(reason)
+                    );
+                    sink.failure(ApplicationError::new(
+                        ErrorCode::WebviewProcessFailed,
+                        Operation::Webview,
+                    ));
+                    Notice::Failed
                 }
                 Action::Fail => {
                     log::error!(
@@ -128,7 +129,22 @@ pub fn observe<R: Runtime>(webview: &Webview<R>, diagnostics: Arc<Diagnostics>) 
                         ErrorCode::WebviewProcessFailed,
                         Operation::Webview,
                     ));
+                    return;
                 }
+            };
+            // The reloaded page asks for the notice once and says it.
+            if let Some(notices) = app.try_state::<Notices>() {
+                notices.post(notice);
+            }
+            let reloaded = app
+                .get_webview_window(&label)
+                .ok_or_else(|| io::Error::other("the webview is gone"))
+                .and_then(|view| view.reload().map_err(io::Error::other));
+            if let Err(error) = reloaded {
+                sink.failure(
+                    ApplicationError::new(ErrorCode::WebviewProcessFailed, Operation::Webview)
+                        .caused_by(error),
+                );
             }
         });
         if let Err(failure) = result {
@@ -160,10 +176,53 @@ const REPEATED_FAILURE_BOUND: Duration = Duration::from_secs(120);
 enum Action {
     /// WebView2 recreates the process itself, or the failure leaves the page usable.
     None,
-    /// The main page's process ended: load the page again.
+    /// The main page's process ended: load the page again and say it recovered.
     Reload,
-    /// The page cannot be brought back from here: record a typed failure.
+    /// It ended again soon after a reload: record a typed failure and load the
+    /// page once more only so it can tell the person to restart Cadrumo.
+    ReportFailure,
+    /// Nothing can bring the page back: record a typed failure.
     Fail,
+}
+
+/// What the reloaded main page says about why it was reloaded.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Notice {
+    /// The page's process ended and the page was loaded again.
+    Reloaded,
+    /// It ended again soon after a reload; a restart is the way out.
+    Failed,
+}
+
+/// The notice the next page of the main window takes, at most one.
+#[derive(Debug, Default)]
+pub struct Notices(Mutex<Option<Notice>>);
+
+impl Notices {
+    fn post(&self, notice: Notice) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(notice);
+    }
+
+    fn take(&self) -> Option<Notice> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+    }
+}
+
+/// Why the host last reloaded the main window, once: the page says it.
+#[tauri::command]
+async fn webview_recovery(notices: State<'_, Notices>) -> Result<Option<Notice>> {
+    Ok(notices.take())
+}
+
+pub fn commands<R: Runtime>() -> crate::app::Commands<R> {
+    crate::app::commands![webview_recovery]
 }
 
 /// Decides how the main window recovers from a WebView2 process failure.
@@ -173,12 +232,15 @@ enum Action {
 /// running, so those need nothing. A main-frame renderer that ended or stopped
 /// answering leaves an error page until the page is loaded again: the first
 /// such failure reloads it. One within [`REPEATED_FAILURE_BOUND`] of that
-/// reload is a failure a reload does not cure. An ended browser process
-/// closes the webview for good, so nothing can reload it. Only the main
-/// window is recovered; the startup window lives for the launch alone.
+/// reload is a failure a reload does not cure: the page is loaded once more
+/// only to report it, and any later failure is recorded without a reload. An
+/// ended browser process closes the webview for good, so nothing can reload
+/// it. Only the main window is recovered; the startup window lives for the
+/// launch alone.
 #[derive(Debug, Default)]
 struct Recovery {
     last_reload: Option<Instant>,
+    failure_reported: bool,
 }
 
 impl Recovery {
@@ -193,10 +255,14 @@ impl Recovery {
         }
         match kind {
             Some(ProcessKind::RenderProcessExited | ProcessKind::RenderProcessUnresponsive) => {
+                if self.failure_reported {
+                    return Action::Fail;
+                }
                 if self.last_reload.is_some_and(|last| {
                     now.saturating_duration_since(last) < REPEATED_FAILURE_BOUND
                 }) {
-                    return Action::Fail;
+                    self.failure_reported = true;
+                    return Action::ReportFailure;
                 }
                 self.last_reload = Some(now);
                 Action::Reload
@@ -332,15 +398,6 @@ mod tests {
             ),
             Action::Reload
         );
-        let soon = start + REPEATED_FAILURE_BOUND - Duration::from_secs(1);
-        assert_eq!(
-            recovery.decide(
-                WebviewIdentity::Main,
-                Some(ProcessKind::RenderProcessUnresponsive),
-                soon
-            ),
-            Action::Fail
-        );
         // A failure at the bound from the last reload is reloaded again.
         let later = start + REPEATED_FAILURE_BOUND;
         assert_eq!(
@@ -350,6 +407,39 @@ mod tests {
                 later
             ),
             Action::Reload
+        );
+        let soon = later + REPEATED_FAILURE_BOUND - Duration::from_secs(1);
+        assert_eq!(
+            recovery.decide(
+                WebviewIdentity::Main,
+                Some(ProcessKind::RenderProcessUnresponsive),
+                soon
+            ),
+            Action::ReportFailure
+        );
+        // Once reported, a page that keeps failing is never reloaded again.
+        let much_later = soon + REPEATED_FAILURE_BOUND * 10;
+        assert_eq!(
+            recovery.decide(
+                WebviewIdentity::Main,
+                Some(ProcessKind::RenderProcessExited),
+                much_later
+            ),
+            Action::Fail
+        );
+    }
+
+    #[test]
+    fn the_notice_is_taken_once() {
+        let notices = Notices::default();
+        assert_eq!(notices.take(), None);
+        notices.post(Notice::Reloaded);
+        notices.post(Notice::Failed);
+        assert_eq!(notices.take(), Some(Notice::Failed));
+        assert_eq!(notices.take(), None);
+        assert_eq!(
+            serde_json::to_value(Notice::Reloaded).unwrap(),
+            serde_json::json!("reloaded")
         );
     }
 
