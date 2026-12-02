@@ -72,6 +72,9 @@ _CHECK_LABEL_LOCALE_KEYS: Final[Mapping[str, str]] = {
     "auth.readiness": "tui.installation.result.report.check.auth_readiness",
 }
 
+#: How many bytes make the next size unit up.
+_BYTES_PER_KILOBYTE: Final = 1024
+
 #: The words of each size unit.
 _SIZE_LOCALE_KEYS: Final[Mapping[str, str]] = {
     "bytes": "tui.installation.result.size.bytes",
@@ -252,8 +255,8 @@ def size_text(value: int) -> str:
     units = ("bytes", "kb", "mb", "gb", "tb")
     amount = Decimal(value)
     unit = 0
-    while amount >= 1024 and unit < len(units) - 1:
-        amount /= 1024
+    while amount >= _BYTES_PER_KILOBYTE and unit < len(units) - 1:
+        amount /= _BYTES_PER_KILOBYTE
         unit += 1
     if unit == 0:
         return tr(_SIZE_LOCALE_KEYS[units[0]], amount=count_text(value))
