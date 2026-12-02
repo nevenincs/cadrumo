@@ -3564,6 +3564,7 @@ application:
       casilla_line: 'Box {number} · {label}: {value}'
       casillas_heading: Boxes of the return
       casillas_none: This calculation recorded no values.
+      casillas_rest_zero: Every other box on the return is zero.
       evidence_heading: Movements it is based on, by date
       evidence_none: This return is not based on movements from your records.
       file_name: Summary.txt

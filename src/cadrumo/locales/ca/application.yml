@@ -3744,6 +3744,7 @@ application:
       casilla_line: 'Casella {number} · {label}: {value}'
       casillas_heading: Caselles de la declaració
       casillas_none: Aquest càlcul no va registrar cap valor.
+      casillas_rest_zero: Les altres caselles de la declaració valen zero.
       evidence_heading: Moviments en què es basa, per data
       evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
       file_name: Resum.txt

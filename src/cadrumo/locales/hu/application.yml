@@ -3695,6 +3695,7 @@ application:
       casilla_line: 'Rovat {number} · {label}: {value}'
       casillas_heading: A bevallás rovatai
       casillas_none: Ez a számítás nem rögzített értéket.
+      casillas_rest_zero: A bevallás többi mezőjének értéke nulla.
       evidence_heading: A tételek, amelyeken alapul, dátum szerint
       evidence_none: Ez a bevallás nem a nyilvántartásod tételein alapul.
       file_name: Összefoglaló.txt

@@ -33,6 +33,7 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
+from ....domain.modelos.calculation_revision_operator_layer import CalculationOperatorLayer
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintSnapshot, InvoiceRowFingerprint
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow, LedgerFilingEvidence, ManualFactBasisEntry
@@ -100,6 +101,7 @@ def _revision(
     work_unit: WorkUnit,
     evidence: LedgerFilingEvidence | None,
     invoice_fingerprint: InvoiceFingerprintSnapshot | None = None,
+    operator_layer: CalculationOperatorLayer | None = None,
 ) -> CalculationRevision:
     revision_id = derive_calculation_revision_id(
         work_unit_id=work_unit.work_unit_id,
@@ -109,6 +111,7 @@ def _revision(
         source_transaction_ids=(),
         filing_instance_evidence=None,
         source_provenance=(),
+        operator_layer=operator_layer,
     )
     return CalculationRevision(
         calculation_revision_id=revision_id,
@@ -131,6 +134,7 @@ def _revision(
         ),
         ledger_filing_evidence=evidence,
         invoice_fingerprint=invoice_fingerprint,
+        operator_layer=operator_layer,
         created_at=_NOW,
         updated_at=_NOW,
         verified_at=_NOW,
@@ -148,11 +152,12 @@ def _build(
     evidence: LedgerFilingEvidence | None,
     invoices: dict[str, Invoice],
     invoice_fingerprint: InvoiceFingerprintSnapshot | None = None,
+    operator_layer: CalculationOperatorLayer | None = None,
 ) -> Path:
     work_unit = _work_unit()
     output = tmp_path / f"archive-{language.value}.zip"
     build_export_archive(
-        revision=_revision(work_unit, evidence, invoice_fingerprint),
+        revision=_revision(work_unit, evidence, invoice_fingerprint, operator_layer),
         work_unit=work_unit,
         filing_bytes=_FILING_BYTES,
         output_path=output,
@@ -328,7 +333,14 @@ def test_a_value_entered_by_hand_reads_with_its_box_concept(
         source_refs=("test-export-archive-summary",),
     )
     evidence = LedgerFilingEvidence(snapshot_fingerprint="b" * 64, rows=(), manual_entries=(entry,), captured_at=_NOW)
-    archive_path = _build(tmp_path, authority_operation, language=OutputLanguage.ES, evidence=evidence, invoices={})
+    archive_path = _build(
+        tmp_path,
+        authority_operation,
+        language=OutputLanguage.ES,
+        evidence=evidence,
+        invoices={},
+        operator_layer=CalculationOperatorLayer(decimal_casilla_inputs={_BASE_CASILLA: "100"}),
+    )
 
     with zipfile.ZipFile(archive_path) as archive:
         lines = archive.read(_file_members(archive)[0]).decode("utf-8").splitlines()
@@ -336,3 +348,24 @@ def test_a_value_entered_by_hand_reads_with_its_box_concept(
 
     assert manual
     assert re.fullmatch(r"Casilla 28 · IVA deducible[^:]*: 100,00\s?€ · Según factura del proveedor", manual[0])
+
+
+def test_a_figure_the_calculation_was_fed_is_not_listed_as_entered_by_hand(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """A fact-basis entry the filer never typed, such as an invoice-fed base, stays out of the hand-entered list."""
+    entry = ManualFactBasisEntry(
+        casilla_id=_BASE_CASILLA,
+        value="100.00",
+        note="",
+        legal_refs=("ley-37-1992:art-99",),
+        source_refs=("test-export-archive-summary",),
+    )
+    evidence = LedgerFilingEvidence(snapshot_fingerprint="b" * 64, rows=(), manual_entries=(entry,), captured_at=_NOW)
+    archive_path = _build(tmp_path, authority_operation, language=OutputLanguage.ES, evidence=evidence, invoices={})
+
+    with zipfile.ZipFile(archive_path) as archive:
+        lines = archive.read(_file_members(archive)[0]).decode("utf-8").splitlines()
+
+    assert "Datos introducidos a mano" not in lines
+    assert any(line.startswith("Casilla 28 · ") for line in lines)

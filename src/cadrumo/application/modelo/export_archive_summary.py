@@ -36,12 +36,14 @@ from .calculation_report import (
     ModeloCalculationReportSources,
     calculation_report_rows,
     casilla_value_words,
+    entered_casilla_ids,
     local_calculation_report_notice,
 )
 from .calculation_report_form import report_form_reading
 from .calculation_report_sources import calculation_report_sources
 from .calculation_summary_presentation import REVISION_STATE_LOCALE_KEYS
 from .value_presentation import date_words
+from .work_form_scalar_values import holds_zero
 from .work_form_wording import modelo_title, period_words
 from .work_review import build_modelo_work_review_casillas
 
@@ -157,10 +159,13 @@ def export_archive_summary(
         ejercicio=work_unit.period.filing_year,
     )
     rows = calculation_report_rows(casillas, form=form, language=language)
-    lines.extend(_casilla_lines(rows, language=language))
+    entered = frozenset(entered_casilla_ids(revision, rows))
+    lines.extend(_casilla_lines(rows, entered=entered, language=language))
     lines.append("")
     sources = calculation_report_sources(revision, invoices=invoices, language=language)
-    lines.extend(_movement_lines(sources, revision.ledger_filing_evidence, casillas, rows, language=language))
+    lines.extend(
+        _movement_lines(sources, revision.ledger_filing_evidence, casillas, rows, entered=entered, language=language)
+    )
     lines.extend(_invoice_lines(sources, language=language))
     lines.extend(
         (
@@ -175,12 +180,23 @@ def export_archive_summary(
     )
 
 
-def _casilla_lines(rows: tuple[ModeloCalculationReportRow, ...], *, language: OutputLanguage) -> list[str]:
-    """Every printed box the calculation set, in the form's order, named and worded as the report does."""
+def _casilla_lines(
+    rows: tuple[ModeloCalculationReportRow, ...], *, entered: frozenset[str], language: OutputLanguage
+) -> list[str]:
+    """The printed boxes that state something, in the form's order, named and worded as the report does.
+
+    AEAT's record design fills every numeric box it leaves empty with zeros, so
+    a zero nobody typed says nothing the filing file does not; a zero the filer
+    typed is their statement and stays. The summary then says the rest are zero.
+    """
     locale = language.value
     lines = [tr("application.modelo.export_archive_summary.casillas_heading", locale=locale)]
+    unstated = False
     for row in rows:
         if row.printed_number is None or row.value_state is not CalculationReportValueState.VALUE:
+            continue
+        if holds_zero(row.value) and row.casilla_id not in entered:
+            unstated = True
             continue
         lines.append(
             tr(
@@ -191,8 +207,10 @@ def _casilla_lines(rows: tuple[ModeloCalculationReportRow, ...], *, language: Ou
                 locale=locale,
             )
         )
-    if len(lines) == 1:
+    if len(lines) == 1 and not unstated:
         lines.append(tr("application.modelo.export_archive_summary.casillas_none", locale=locale))
+    if unstated:
+        lines.append(tr("application.modelo.export_archive_summary.casillas_rest_zero", locale=locale))
     return lines
 
 
@@ -206,15 +224,20 @@ def _movement_lines(
     casillas: tuple[ModeloWorkReviewCasilla, ...],
     rows: tuple[ModeloCalculationReportRow, ...],
     *,
+    entered: frozenset[str],
     language: OutputLanguage,
 ) -> list[str]:
-    """The movements the return rests on, by date, then the values entered by hand."""
+    """The movements the return rests on, by date, then the values the filer typed.
+
+    The filing's fact basis also lists the figures sources fed the calculation;
+    those rest on the movements and invoices above, not on the filer's hand.
+    """
     locale = language.value
     lines = [tr("application.modelo.export_archive_summary.evidence_heading", locale=locale)]
     if not sources.movements:
         lines.append(tr("application.modelo.export_archive_summary.evidence_none", locale=locale))
     lines.extend(_source_line(line) for line in sources.movements)
-    manual = () if evidence is None else evidence.manual_entries
+    manual = () if evidence is None else tuple(e for e in evidence.manual_entries if e.casilla_id in entered)
     if manual:
         by_id = {casilla.casilla_id: casilla for casilla in casillas}
         shown = {row.casilla_id: row for row in rows}

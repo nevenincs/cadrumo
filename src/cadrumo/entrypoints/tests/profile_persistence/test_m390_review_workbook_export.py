@@ -9,6 +9,7 @@ than refusing the whole workbook.
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -21,6 +22,7 @@ from pydantic import BaseModel
 
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
+from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.profile.tests.secure_objects_fixture import secure_objects
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.export.calculation_review_xlsx_operation import (
@@ -32,6 +34,7 @@ from cadrumo.application.export.calculation_review_xlsx_operation import (
 )
 from cadrumo.application.modelo.calculation_report import calculation_report_rows, entered_casilla_ids
 from cadrumo.application.modelo.calculation_report_form import report_form_reading
+from cadrumo.application.modelo.export_archive_summary import export_archive_summary
 from cadrumo.application.modelo.tests.filed_observation_fixture import persist_filed_revision_observation
 from cadrumo.application.modelo.work_review import build_modelo_work_review_casillas
 from cadrumo.application.operations.error_detail import build_operation_error_detail
@@ -213,3 +216,48 @@ def test_m390_boxes_fed_by_invoices_are_not_entered_by_hand(
     fed = bound & {key for key, value in annual.input_values_by_casilla_id.items() if value not in {"", "0"}}
     assert fed
     assert not fed & set(entered_casilla_ids(annual, rows))
+
+
+def test_m390_summary_lists_the_boxes_that_state_something(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    """The archive summary prints each figure once and leaves out zeros nobody stated.
+
+    AEAT's record design zero-fills every numeric box left empty, so such a zero
+    says nothing; the summary says the remaining boxes are zero instead. The
+    territorial split (box 87) is filled only by a filer taxed by several
+    administrations, and the prorrata rows (box 118) only by one applying the
+    prorrata rule, so a common-territory filer without prorrata sees neither.
+    """
+    store_profile(secure_objects)
+    annual = _calculated_m390(secure_objects, year=YEAR, operation=operation)
+    assert annual.rendering_snapshot is not None
+    unit = (
+        WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).load().work_units[annual.work_unit_id]
+    )
+    with bundled_indexed_authority().operation() as current:
+        summary = export_archive_summary(
+            revision=annual,
+            work_unit=unit,
+            invoices={},
+            taxpayer=None,
+            built_at=datetime(YEAR + 1, 1, 30, tzinfo=UTC),
+            notes="",
+            filing_file_name="modelo-390.txt",
+            language=OutputLanguage.ES,
+            snapshot=annual.rendering_snapshot.registry_snapshot,
+            operation=current,
+        )
+    lines = summary.text.splitlines()
+    boxes = [line for line in lines if line.startswith("Casilla ")]
+    numbers = [line.split(" ", 2)[1] for line in boxes]
+    assert boxes
+    assert len(numbers) == len(set(numbers)), numbers
+    assert not [line for line in boxes if re.search(r": 0(,00)?(\s?[€%])?$", line)], boxes
+    assert "87" not in numbers and "118" not in numbers
+    assert any(line.startswith("Casilla 05 · ") and line.endswith("46.000,00\N{NO-BREAK SPACE}€") for line in boxes), (
+        boxes
+    )
+    assert "Las demás casillas de la declaración valen cero." in lines
+    # Nothing here was typed by hand: every figure came from the ledger and the quarters.
+    assert "Datos introducidos a mano" not in lines

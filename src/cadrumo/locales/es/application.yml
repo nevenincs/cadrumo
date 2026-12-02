@@ -3748,6 +3748,7 @@ application:
       casilla_line: 'Casilla {number} · {label}: {value}'
       casillas_heading: Casillas de la declaración
       casillas_none: Este cálculo no registró ningún valor.
+      casillas_rest_zero: Las demás casillas de la declaración valen cero.
       evidence_heading: Movimientos en que se basa, por fecha
       evidence_none: Esta declaración no se basa en movimientos de tus registros.
       file_name: Resumen.txt
