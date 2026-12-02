@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from uuid import uuid4
 
 import pytest
@@ -181,3 +182,102 @@ def test_a_refused_summary_is_one_sentence_however_many_checks_refused_it() -> N
         assert outcome.sections == ()
         shown = outcome.model_dump_json()
         assert "a" * 64 not in shown and "b" * 64 not in shown and "text_layer" not in shown
+
+
+#: A dotted storage path such as ``censo.activity_start_date``.
+_DOTTED_KEY = re.compile(r"\b[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*\b")
+
+#: Words of the storage layer a person never needs, in every supported language.
+_INTERNAL_TERMS = (
+    "objetos seguros",
+    "espacios de nombres",
+    "almacén",
+    "flujo de trabajo",
+    "secure object",
+    "namespace",
+    "store",
+    "workflow",
+    "objectes segurs",
+    "espais de noms",
+    "emmagatzematge",
+    "flux de treball",
+    "objektum",
+    "névt",
+    "állapot-tár",
+)
+
+
+def _worded_rows(language: OutputLanguage) -> tuple[str, ...]:
+    """The notes of the four worded report rows, as the diagnosis words them for a signed-in profile."""
+    from ....application.diagnostics import auth_check, build_profile_check
+    from ....application.wizard.status import WizardStatusReport
+    from ....domain.calculations.registry.authority import bundled_indexed_authority
+
+    with bundled_indexed_authority().operation() as operation:
+        decode = operation.profile_decode_context()
+    status = WizardStatusReport(
+        active_profile="operator",
+        profile_ready=False,
+        identity_ready=True,
+        enrolment_ready=False,
+        missing_required=(),
+        missing_enrolment=("censo.activity_start_date",),
+        profile_present_keys=4,
+        profile_total_keys=5,
+        auth_provider="certificate",
+        login_ready=False,
+        next_action=None,
+    )
+    with worded_in(language.value):
+        profile = build_profile_check(status, profile_decode_context=decode)
+        auth = auth_check(status)
+        checks = (
+            RepairCheckDocument(
+                name="secure_state.load",
+                status="ok",
+                summary=tr("cli.diagnostics.summary.state_backend_readable"),
+                audience="operator",
+                findings=(),
+            ),
+            RepairCheckDocument(
+                name="secure_objects.integrity",
+                status="ok",
+                summary=tr("cli.diagnostics.summary.secure_objects_readable"),
+                audience="operator",
+                findings=(),
+            ),
+            RepairCheckDocument(
+                name="profile.readiness", status="warn", summary=profile.summary, audience="operator", findings=()
+            ),
+            RepairCheckDocument(
+                name="auth.readiness", status="warn", summary=auth.summary, audience="operator", findings=()
+            ),
+        )
+        outcome = _served(InstallationAct.REPAIR_REPORT, _report("warn", *checks))
+    return tuple(row.note for section in outcome.sections for row in section.rows if row.note is not None)
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_the_reports_worded_rows_carry_no_storage_path_and_no_storage_terms(language: OutputLanguage) -> None:
+    notes = _worded_rows(language)
+
+    assert len(notes) == 4
+    for note in notes:
+        assert _DOTTED_KEY.search(note) is None, note
+        lowered = note.lower()
+        assert not any(term in lowered for term in _INTERNAL_TERMS), note
+        assert not note.endswith(": certificate.")
+
+
+def test_a_missing_profile_field_is_named_by_the_label_the_profile_editor_shows() -> None:
+    from ....application.user_profile.preflight import build_profile_preflight_requirement
+    from ....domain.calculations.registry.authority import bundled_indexed_authority
+
+    with bundled_indexed_authority().operation() as operation:
+        schema = operation.profile_schema()
+    with worded_in(OutputLanguage.ES.value):
+        label = build_profile_preflight_requirement("censo.activity_start_date", schema=schema).label
+        notes = _worded_rows(OutputLanguage.ES)
+
+    assert label != "censo.activity_start_date"
+    assert f"Al perfil le falta 1 campo obligatorio: {label}" in notes

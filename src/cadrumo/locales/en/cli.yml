@@ -3318,40 +3318,37 @@ cli:
         codex).
       until_help: Inclusive upper ISO date (YYYY-MM-DD) bound on LLM run records.
     summary:
-      auth_no_session: Authentication provider %{provider} has no ready session
-      auth_none: Authentication is not configured
-      auth_session_ready: Authentication session ready for %{provider}
+      auth_no_session: 'You have not signed in to the AEAT yet. Chosen method: %{provider}.'
+      auth_none: You have not chosen how to sign in to the AEAT yet.
+      auth_session_ready: 'You are signed in to the AEAT. Method: %{provider}.'
       auth_state_unreadable: Authentication readiness cannot be checked until saved
         local session data is readable.
       profile_closed_to_check: 'Not checked: this check cannot open the profile''s
         stored data. Sign in to the profile to include it.'
-      profile_keys_set: '%{present}/%{total} profile keys set.'
+      profile_keys_set: You have filled in %{present} of %{total} profile details.
       profile_missing_fields:
         one: 'Profile is missing %{count} required field: %{fields}'
         other: 'Profile is missing %{count} required fields: %{fields}'
       profile_none: No profile configured
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
-      profile_unreadable: 'Profile cannot be read: %{status}'
+      profile_unreadable: The profile's data cannot be read.
       registry_counts: '%{modelos} modelos and %{casillas} boxes in the modelo definitions.'
       registry_integrity_failed: 'Integrity check of the modelo definitions: FAILED.'
       registry_integrity_ok: 'Integrity check of the modelo definitions: OK.'
       registry_integrity_skipped: 'Integrity check of the modelo definitions: skipped.'
       registry_unavailable: The modelo definitions are unavailable.
-      secure_objects_empty: Secure object store is empty.
-      secure_objects_probe_failed:
-        one: Secure-object integrity could not be checked in %{failed} namespace.
-          This does not mean it is empty or healthy.
-        other: Secure-object integrity could not be checked in %{failed} namespaces.
-          This does not mean they are empty or healthy.
+      secure_objects_empty: There is no encrypted data saved yet.
+      secure_objects_probe_failed: Part of your encrypted data could not be checked.
+        This does not mean it is empty or in good order.
       secure_objects_probe_failed_detail: 'not checked: %{namespaces}'
-      secure_objects_readable: 'Readable secure objects: %{readable}, across namespaces:
-        %{namespaces}.'
-      secure_objects_unavailable: Secure-object integrity could not be checked because
-        the encrypted store could not be read. This does not mean the store is empty
-        or healthy.
-      secure_objects_unreadable: 'Unreadable rows: %{unreadable}; readable rows: %{readable}'
-      state_backend_readable: Workflow state store is readable.
-      state_backend_unreadable: Workflow state store is not readable.
+      secure_objects_readable: All your encrypted data can be read.
+      secure_objects_unavailable: Your encrypted data could not be opened to check
+        it. This does not mean it is empty or in good order.
+      secure_objects_unreadable:
+        one: '%{unreadable} encrypted record cannot be read.'
+        other: '%{unreadable} encrypted records cannot be read.'
+      state_backend_readable: Your saved data can be opened.
+      state_backend_unreadable: Your saved data cannot be opened.
     version:
       no_revisions: No versions of the modelo definitions are available.
       registry_summary: '%{package} %{version}: %{modelos} modelos, %{casillas} casillas,

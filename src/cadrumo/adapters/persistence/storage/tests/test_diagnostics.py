@@ -426,7 +426,6 @@ def test_secure_objects_integrity_check_reports_unreadable_rows_from_rotated_mas
         assert integrity_check.status == "warn"
         assert report.secure_objects is not None
         assert str(report.secure_objects.unreadable_total) in integrity_check.summary
-        assert str(report.secure_objects.readable_total) in integrity_check.summary
         verdict = integrity_check.precondition_verdict
         assert verdict is not None
         assert verdict.action is not None
@@ -905,7 +904,7 @@ def test_profile_check_warn_row_names_every_missing_required_key() -> None:
     check = build_profile_check(report)
 
     assert check.status == "warn"
-    finding_keys = {finding.summary.split(" — ", 1)[0] for finding in check.findings}
+    finding_keys = {finding.summary for finding in check.findings}
     assert finding_keys == {"identity.tax_id", "activities.description", "iva.regime"}
     assert all(finding.requirement == "required" for finding in check.findings)
     verdict = check.precondition_verdict
@@ -1165,7 +1164,7 @@ def test_secure_objects_integrity_unreachable_store_is_not_reported_healthy(tmp_
     assert report.secure_objects is None
 
 
-def test_secure_objects_failed_probe_counts_its_namespaces_in_the_singular_or_the_plural(tmp_path: Path) -> None:
+def test_secure_objects_failed_probe_is_told_without_storage_terms(tmp_path: Path) -> None:
     from .....core.config import override_settings
 
     with override_settings(cadrumo_output_language="en"):
@@ -1174,8 +1173,23 @@ def test_secure_objects_failed_probe_counts_its_namespaces_in_the_singular_or_th
             tmp_path / "two", namespaces=("alpha", "beta", "gamma"), counts={"alpha": (3, 0)}
         )
 
-    assert one.summary.startswith("Secure-object integrity could not be checked in 1 namespace."), one.summary
-    assert two.summary.startswith("Secure-object integrity could not be checked in 2 namespaces."), two.summary
+    assert (
+        one.summary
+        == two.summary
+        == ("Part of your encrypted data could not be checked. This does not mean it is empty or in good order.")
+    )
+    assert two.detail == "beta, gamma"
+
+
+def test_secure_objects_unreadable_records_are_counted_in_the_singular_or_the_plural(tmp_path: Path) -> None:
+    from .....core.config import override_settings
+
+    with override_settings(cadrumo_output_language="es"):
+        _report_one, one = _integrity_row(tmp_path / "one", namespaces=("alpha",), counts={"alpha": (1, 1)})
+        _report_two, two = _integrity_row(tmp_path / "two", namespaces=("alpha",), counts={"alpha": (1, 2)})
+
+    assert one.summary == "Hay 1 registro cifrado que no se puede leer."
+    assert two.summary == "Hay 2 registros cifrados que no se pueden leer."
 
 
 def test_secure_objects_integrity_failed_probe_is_not_an_unreadable_object(tmp_path: Path) -> None:
@@ -1186,7 +1200,7 @@ def test_secure_objects_integrity_failed_probe_is_not_an_unreadable_object(tmp_p
     # A partial read has no store totals: they would read as complete counts.
     assert report.secure_objects is None
     assert row.status == "warn"
-    assert row.summary == tr("cli.diagnostics.summary.secure_objects_probe_failed.one", failed=1)
+    assert row.summary == tr("cli.diagnostics.summary.secure_objects_probe_failed")
     assert row.detail == "beta"
     assert row.precondition_verdict is not None
     assert row.precondition_verdict.action is not None
@@ -1236,7 +1250,7 @@ def test_secure_objects_integrity_real_unreadable_keeps_quarantine_row(tmp_path:
     )
     assert report.secure_objects is None
     assert row.status == "warn"
-    assert row.summary == tr("cli.diagnostics.summary.secure_objects_unreadable", unreadable=2, readable=1)
+    assert row.summary == tr("cli.diagnostics.summary.secure_objects_unreadable.other", unreadable=2)
     assert row.precondition_verdict is not None
     assert row.precondition_verdict.action is not None
     assert row.precondition_verdict.action.action_id == "operator.diagnostics.secure_objects.quarantine"

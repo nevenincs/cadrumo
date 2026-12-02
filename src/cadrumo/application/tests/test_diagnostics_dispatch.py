@@ -239,7 +239,7 @@ def test_profile_check_missing_required_keys_returns_warn_with_profile_edit_acti
     assert binding.source is ActionArgumentSource.VERDICT_CONTEXT
     assert binding.source_key == "profile_name"
     assert binding.source_evidence_id is None
-    finding_keys = {finding.summary.split(" — ", 1)[0] for finding in result.findings}
+    finding_keys = {finding.summary for finding in result.findings}
     assert "tax_id" in finding_keys
     assert "ccaa" in finding_keys
 
@@ -270,12 +270,13 @@ def test_profile_check_happy_path_returns_ok_with_present_total_summary() -> Non
         profile_total_keys=4,
     )
 
-    result = build_profile_check(report)
+    with override_settings(cadrumo_output_language="es"):
+        result = build_profile_check(report)
 
     assert result.name == "profile.readiness"
     assert result.status == "ok"
     assert result.precondition_verdict is None
-    assert "4/4" in result.summary
+    assert result.summary == "Has rellenado 4 de 4 datos del perfil."
 
 
 def test_profile_check_active_profile_set_but_not_ready_does_not_short_circuit_to_active_branch() -> None:
@@ -350,33 +351,38 @@ def _assert_login_verdict_binds_provider(result: DiagnosticCheck, provider: str)
 def test_auth_check_provider_configured_but_no_session_returns_warn() -> None:
     report = _wizard_status(auth_provider="certificate", login_ready=False)
 
-    result = auth_check(report)
+    with override_settings(cadrumo_output_language="es"):
+        result = auth_check(report)
 
     assert result.name == "auth.readiness"
     assert result.status == "warn"
-    assert "certificate" in result.summary
+    assert "Certificado digital" in result.summary
+    assert "certificate" not in result.summary
     _assert_login_verdict_binds_provider(result, "certificate")
 
 
 def test_auth_check_uses_configured_provider_for_session_probe() -> None:
     report = _wizard_status(auth_provider="clave_movil", login_ready=False)
 
-    result = auth_check(report)
+    with override_settings(cadrumo_output_language="es"):
+        result = auth_check(report)
 
     assert result.name == "auth.readiness"
     assert result.status == "warn"
-    assert "clave_movil" in result.summary
+    assert "Cl@ve Móvil" in result.summary
+    assert "clave_movil" not in result.summary
     _assert_login_verdict_binds_provider(result, "clave_movil")
 
 
 def test_auth_check_happy_path_returns_ok_with_provider_session_summary() -> None:
     report = _wizard_status(auth_provider="certificate", login_ready=True)
 
-    result = auth_check(report)
+    with override_settings(cadrumo_output_language="es"):
+        result = auth_check(report)
 
     assert result.name == "auth.readiness"
     assert result.status == "ok"
-    assert "certificate" in result.summary
+    assert result.summary == "Has iniciado sesión en la AEAT. Método: Certificado digital."
     assert result.precondition_verdict is None
 
 

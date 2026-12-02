@@ -177,6 +177,10 @@ def _readable_secure_state_repair_checks(
             build_wizard_status(state, operation=operation),
             active_profile_label=profile_health.active_profile_label,
         )
+        # Missing fields are named the way the profile editor names them,
+        # which needs the schema of the generation this report was built on.
+        if profile_decode_context is None:
+            profile_decode_context = operation.profile_decode_context()
     checks.append(_active_profile_storage_check(profile_health))
     checks.append(
         build_profile_check(
@@ -501,12 +505,7 @@ def _secure_objects_integrity_check(probe: _SecureObjectsProbe) -> DiagnosticChe
     if report.unreadable_total == 0:
         if probe.failed_namespaces:
             return _secure_objects_not_checked_check(
-                summary=tr(
-                    "cli.diagnostics.summary.secure_objects_probe_failed.one"
-                    if len(probe.failed_namespaces) == 1
-                    else "cli.diagnostics.summary.secure_objects_probe_failed.other",
-                    failed=len(probe.failed_namespaces),
-                ),
+                summary=tr("cli.diagnostics.summary.secure_objects_probe_failed"),
                 detail=failed,
             )
         if probe.closed:
@@ -520,11 +519,7 @@ def _secure_objects_integrity_check(probe: _SecureObjectsProbe) -> DiagnosticChe
         return DiagnosticCheck(
             name="secure_objects.integrity",
             status=DiagnosticStatus.OK,
-            summary=tr(
-                "cli.diagnostics.summary.secure_objects_readable",
-                readable=report.readable_total,
-                namespaces=len(report.namespaces),
-            ),
+            summary=tr("cli.diagnostics.summary.secure_objects_readable"),
         )
     affected = ", ".join(
         f"{item.namespace} ({item.unreadable}/{item.readable + item.unreadable})"
@@ -537,9 +532,10 @@ def _secure_objects_integrity_check(probe: _SecureObjectsProbe) -> DiagnosticChe
         name="secure_objects.integrity",
         status=DiagnosticStatus.WARN,
         summary=tr(
-            "cli.diagnostics.summary.secure_objects_unreadable",
+            "cli.diagnostics.summary.secure_objects_unreadable.one"
+            if report.unreadable_total == 1
+            else "cli.diagnostics.summary.secure_objects_unreadable.other",
             unreadable=report.unreadable_total,
-            readable=report.readable_total,
         ),
         detail=affected,
         precondition_verdict=diagnostic_action_verdict(
@@ -599,7 +595,7 @@ def _profile_unavailable_check(health: ActiveProfileHealth) -> DiagnosticCheck:
         return DiagnosticCheck(
             name="profile.readiness",
             status=DiagnosticStatus.WARN,
-            summary=tr("cli.diagnostics.summary.profile_unreadable", status=health.status),
+            summary=tr("cli.diagnostics.summary.profile_unreadable"),
             detail=health.profile_record_error or None,
             precondition_verdict=_required_profile_health_verdict(health),
         )
@@ -613,12 +609,28 @@ def _profile_unavailable_check(health: ActiveProfileHealth) -> DiagnosticCheck:
     )
 
 
-def _unset_profile_key_findings(state: WorkflowState | None) -> tuple[DiagnosticFinding, ...]:
+@dataclass(frozen=True, slots=True)
+class _UnsetProfileKey:
+    """One profile key the active profile leaves unset, with the finding that names it.
+
+    The key stays beside the finding so findings can be compared by key, while
+    the finding itself names the field only in the person's words.
+    """
+
+    key: str
+    finding: DiagnosticFinding
+
+
+def _unset_profile_key_findings(
+    state: WorkflowState | None,
+    *,
+    profile_decode_context: ProfileDecodeContext | None,
+) -> tuple[_UnsetProfileKey, ...]:
     """Return one finding per profile key the active profile leaves unset.
 
-    Each finding names the canonical key path, its operator-facing label,
-    whether the key is required or optional. The parent readiness row owns the
-    single typed profile-editor action, avoiding per-finding transport prose.
+    Each finding names the field as the profile editor does and says whether
+    it is required or optional. The parent readiness row owns the single typed
+    profile-editor action, avoiding per-finding transport prose.
     """
     from ..domain.calculations.registry.authority import bundled_indexed_authority
     from .user_profile.profile_keys import profile_keys
@@ -638,7 +650,7 @@ def _unset_profile_key_findings(state: WorkflowState | None) -> tuple[Diagnostic
     from .user_profile.projections import record_to_path_values
 
     values = record_to_path_values(record)
-    findings: list[DiagnosticFinding] = []
+    unset: list[_UnsetProfileKey] = []
     with bundled_indexed_authority().operation() as operation:
         entries = profile_keys(operation)
     for entry in entries:
@@ -648,14 +660,16 @@ def _unset_profile_key_findings(state: WorkflowState | None) -> tuple[Diagnostic
         requirement: RequirementValue = (
             Requirement.REQUIRED if entry.requirement is Requirement.REQUIRED else Requirement.OPTIONAL
         )
-        label = tr(str(entry.description))
-        findings.append(
-            DiagnosticFinding(
-                summary=f"{entry.key} — {label}",
-                requirement=requirement,
+        unset.append(
+            _UnsetProfileKey(
+                key=entry.key,
+                finding=DiagnosticFinding(
+                    summary=profile_field_words(entry.key, profile_decode_context=profile_decode_context),
+                    requirement=requirement,
+                ),
             ),
         )
-    return tuple(findings)
+    return tuple(unset)
 
 
 def build_profile_check(
@@ -687,7 +701,7 @@ def build_profile_check(
         return DiagnosticCheck(
             name="profile.readiness",
             status=DiagnosticStatus.WARN,
-            summary=tr("cli.diagnostics.summary.profile_unreadable", status=profile_health.status),
+            summary=tr("cli.diagnostics.summary.profile_unreadable"),
             detail=profile_health.profile_record_error or None,
             precondition_verdict=_required_profile_health_verdict(profile_health),
         )
@@ -709,11 +723,11 @@ def build_profile_check(
                 )
             ),
         )
-    unset_findings = _unset_profile_key_findings(state)
+    unset = _unset_profile_key_findings(state, profile_decode_context=profile_decode_context)
     if not report.profile_ready:
         return _profile_not_ready_check(
             report,
-            unset_findings=unset_findings,
+            unset=unset,
             profile_decode_context=profile_decode_context,
         )
     return DiagnosticCheck(
@@ -724,14 +738,14 @@ def build_profile_check(
             present=report.profile_present_keys,
             total=report.profile_total_keys,
         ),
-        findings=unset_findings,
+        findings=tuple(item.finding for item in unset),
     )
 
 
 def _profile_not_ready_check(
     report: WizardStatusReport,
     *,
-    unset_findings: tuple[DiagnosticFinding, ...],
+    unset: tuple[_UnsetProfileKey, ...],
     profile_decode_context: ProfileDecodeContext | None,
 ) -> DiagnosticCheck:
     """Render the readiness row for a profile still missing required keys.
@@ -743,7 +757,7 @@ def _profile_not_ready_check(
     """
     findings = _profile_not_ready_findings(
         report,
-        unset_findings,
+        unset,
         profile_decode_context=profile_decode_context,
     )
     return DiagnosticCheck(
@@ -763,29 +777,32 @@ def _profile_not_ready_check(
 
 def _profile_not_ready_findings(
     report: WizardStatusReport,
-    unset_findings: tuple[DiagnosticFinding, ...],
+    unset: tuple[_UnsetProfileKey, ...],
     *,
     profile_decode_context: ProfileDecodeContext | None,
 ) -> tuple[DiagnosticFinding, ...]:
-    missing_required = tuple(f for f in unset_findings if f.requirement == "required")
+    missing_required = tuple(item for item in unset if item.finding.requirement == "required")
     if not missing_required:
         missing_required = tuple(
-            DiagnosticFinding(
-                summary=grounded_profile_key_summary(key, profile_decode_context=profile_decode_context),
-                requirement=Requirement.REQUIRED,
-            )
-            for key in report.missing_required
+            _required_unset_key(key, profile_decode_context=profile_decode_context) for key in report.missing_required
         )
-    already_named = {finding.summary.split(" — ", 1)[0] for finding in missing_required}
-    enrolment_findings = tuple(
-        DiagnosticFinding(
-            summary=grounded_profile_key_summary(key, profile_decode_context=profile_decode_context),
-            requirement=Requirement.REQUIRED,
-        )
+    already_named = {item.key for item in missing_required}
+    enrolment = tuple(
+        _required_unset_key(key, profile_decode_context=profile_decode_context)
         for key in report.missing_enrolment
         if key not in already_named
     )
-    return missing_required + enrolment_findings
+    return tuple(item.finding for item in (*missing_required, *enrolment))
+
+
+def _required_unset_key(key: str, *, profile_decode_context: ProfileDecodeContext | None) -> _UnsetProfileKey:
+    return _UnsetProfileKey(
+        key=key,
+        finding=DiagnosticFinding(
+            summary=profile_field_words(key, profile_decode_context=profile_decode_context),
+            requirement=Requirement.REQUIRED,
+        ),
+    )
 
 
 def _profile_not_ready_verdict(
@@ -810,35 +827,23 @@ def _profile_not_ready_verdict(
     )
 
 
-def grounded_profile_key_summary(
+def profile_field_words(
     key: str,
     *,
     profile_decode_context: ProfileDecodeContext | None = None,
 ) -> str:
-    """Render a bare profile key path as "path - label", or unchanged.
+    """Name one profile field the way the profile editor names it.
 
-    The fallback branch above reads keys straight off the wizard report, which
-    carries canonical paths and no labels, while the primary branch already
-    emits the labelled form. Without this the operator's diagnostics would
-    name the same field two different ways depending on which branch produced
-    it, and the fallback way would be a raw dotted path.
-
-    The path is retained ahead of the label because the enrolment de-duplication
-    above splits on the separator to compare paths, and because the path is what
-    an operator types at the profile editor.
-
-    A key the schema does not resolve is returned unchanged rather than
-    guessed at.
+    The label comes from the profile schema's locale catalogue, the same words
+    the editor shows, so a diagnosis never shows a person a storage path. A key
+    the schema does not resolve, or a call with no schema to resolve it
+    against, is returned unchanged rather than guessed at.
     """
     from .user_profile.preflight import build_profile_preflight_requirement
 
     if profile_decode_context is None:
         return key
-    schema = profile_decode_context.schema
-    requirement = build_profile_preflight_requirement(key, schema=schema)
-    if requirement.label == key:
-        return key
-    return f"{key} — {requirement.label}"
+    return build_profile_preflight_requirement(key, schema=profile_decode_context.schema).label
 
 
 def _auth_unavailable_check(health: ActiveProfileHealth) -> DiagnosticCheck:
@@ -891,7 +896,7 @@ def auth_check(report: WizardStatusReport) -> DiagnosticCheck:
             status=DiagnosticStatus.WARN,
             summary=tr(
                 "cli.diagnostics.summary.auth_no_session",
-                provider=report.auth_provider,
+                provider=_auth_provider_words(report.auth_provider),
             ),
             precondition_verdict=diagnostic_action_verdict(
                 condition_id="diagnostics.auth.session.ready",
@@ -906,9 +911,20 @@ def auth_check(report: WizardStatusReport) -> DiagnosticCheck:
         status=DiagnosticStatus.OK,
         summary=tr(
             "cli.diagnostics.summary.auth_session_ready",
-            provider=report.auth_provider,
+            provider=_auth_provider_words(report.auth_provider),
         ),
     )
+
+
+def _auth_provider_words(provider: str) -> str:
+    """Name a sign-in method by its catalogue label, or by its id when the catalogue has none."""
+    from .auth.catalogue import get_auth_provider
+
+    try:
+        listing = get_auth_provider(provider)
+    except KeyError:
+        return provider
+    return tr(str(listing.label))
 
 
 def is_missing_active_bucket_session_failure(
@@ -1046,6 +1062,7 @@ __all__ = [
     "build_profile_check",
     "is_missing_active_bucket_session_failure",
     "preview_quarantine_unreadable_secure_objects",
+    "profile_field_words",
     "quarantine_unreadable_secure_objects",
     "render_cli_version_text",
     "render_config_repair_text",
