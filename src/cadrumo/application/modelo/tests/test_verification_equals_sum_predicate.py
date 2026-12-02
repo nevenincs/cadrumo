@@ -27,6 +27,7 @@ from ..action_errors import ModeloVerificationPredicateMalformedError
 from ..verification_predicates import (
     VerificationPredicateRefusal,
     VerificationPredicateRoute,
+    advisory_predicate_finding,
     evaluate_advisory_predicate_fires,
     evaluate_predicate_expression,
     evaluate_verification_predicates,
@@ -138,7 +139,8 @@ def test_a_consistent_total_raises_no_finding() -> None:
     assert evaluate_verification_predicates((_predicate(),), consistent, workflow_profile()) == []
 
 
-def test_an_advisory_declaration_warns_through_the_generic_advisory_message() -> None:
+def test_an_advisory_declaration_warns_naming_the_box_and_the_printed_sum() -> None:
+    """An advisory total check only warns, in the same words that name the box and the sum its boxes give."""
     findings = evaluate_verification_predicates(
         (_predicate(finding_kind="ADVISORY"),),
         _values("231.00", "1.00", "20.00", "10.00"),
@@ -149,6 +151,18 @@ def test_an_advisory_declaration_warns_through_the_generic_advisory_message() ->
         (
             ModeloVerificationFindingKind.ADVISORY,
             ModeloVerificationFindingSeverity.WARNING,
-            "application.modelo.findings.registry_advisory_predicate_fired",
+            "application.modelo.findings.printed_total_mismatch",
         ),
     ]
+    assert dict(findings[0].message_facts) == {
+        "box": "27",
+        "predicate_id": "modelo-303-printed-total",
+        "printed_sum": Decimal("31.00"),
+    }
+
+
+def test_an_advisory_without_the_figures_it_compared_keeps_the_generic_advisory_message() -> None:
+    finding = advisory_predicate_finding(_predicate(finding_kind="ADVISORY"))
+
+    assert finding.kind is ModeloVerificationFindingKind.ADVISORY
+    assert finding.message_locale_key == "application.modelo.findings.registry_advisory_predicate_fired"
