@@ -27,7 +27,11 @@ from ...deadlines.models import (
     IVARegime,
     TaxpayerProfile,
 )
-from .applicability_labels import estimation_regime_incomplete_label, payer_fact_incomplete_label
+from .applicability_labels import (
+    ESTIMATION_REGIME_PROFILE_FIELD,
+    estimation_regime_incomplete_label,
+    payer_fact_incomplete_label,
+)
 from .applicability_payer_facts import (
     PayerFactDeclaration,
     PayerFactProjection,
@@ -161,6 +165,8 @@ class ModeloApplicability(BaseModel):
     """Domain facts for a boundary to project when applicability is incomplete."""
     provenance: ApplicabilityProvenance = ApplicabilityProvenance.PROFILE_DECLARED
     evidence_disagreement: ApplicabilityEvidenceDisagreement | None = None
+    undetermined_profile_fields: tuple[str, ...] = ()
+    """Canonical ``section.field`` profile addresses an ``INCOMPLETE`` verdict waits on, where it names them."""
 
     @property
     def applicable(self) -> bool:
@@ -951,6 +957,7 @@ def _unanswered_estimation_regime_applicability(
         verdict=ApplicabilityVerdict.INCOMPLETE,
         reason=f"{tr(_INCOMPLETE_UNDETERMINED_REASON_LOCALE_KEY)} {required}",
         legal_refs=legal_refs,
+        undetermined_profile_fields=(ESTIMATION_REGIME_PROFILE_FIELD,),
     )
 
 

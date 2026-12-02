@@ -3889,6 +3889,10 @@ application:
         de %{source_filing_year}, periodo %{source_period}, así que la cifra %{value}
         que toma para %{stated_binding} es la que indicaste tú. Conserva el justificante
         de esa cifra.
+      cross_period_dependency_source_applicability_undecided: 'Esta declaración usa
+        cifras del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},
+        y aún no se sabe si ese modelo te corresponde porque tu perfil no indica:
+        %{profile_fields}. Complétalo en tu perfil.'
       cross_period_dependency_statement_drift: Esta declaración (modelo %{target_modelo}
         de %{target_filing_year}, periodo %{target_period}) lleva %{value} para %{stated_binding}
         a partir del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},

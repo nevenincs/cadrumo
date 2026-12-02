@@ -695,6 +695,9 @@ class CrossPeriodCleanStateVerdict(BaseModel):
     target_filing_year: FilingYear
     target_period: Period
     dependencies: tuple[CrossPeriodDependencyEvidence, ...] = ()
+    undecided_source_profile_fields: Mapping[str, tuple[str, ...]] = Field(default_factory=dict)
+    """Conditional source modelos whose applicability the profile leaves undecided, each with the
+    canonical ``section.field`` profile addresses that decide it."""
 
     @model_validator(mode="after")
     @pydantic_validation_boundary

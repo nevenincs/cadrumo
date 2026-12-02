@@ -3837,6 +3837,10 @@ application:
         %{source_period} időszak) bevallását, ezért ez a bevallás ehhez az általad
         megadott %{value} összeget veszi át: %{stated_binding}. Őrizd meg az összeg
         bizonyítékát.'
+      cross_period_dependency_source_applicability_undecided: 'Ez a nyilatkozat a(z)
+        %{source_modelo} modell %{source_filing_year} évi, %{source_period} időszakának
+        adataiból dolgozik, de még nem tudni, hogy az a modell vonatkozik-e rád, mert
+        a profilod nem adja meg: %{profile_fields}. Pótold a profilodban.'
       cross_period_dependency_statement_drift: 'Ez a bevallás (Modelo %{target_modelo},
         %{target_filing_year}, %{target_period} időszak) %{value} összeget visz ehhez:
         %{stated_binding}, a Modelo %{source_modelo} (%{source_filing_year}, %{source_period}

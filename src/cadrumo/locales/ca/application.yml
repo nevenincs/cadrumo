@@ -3885,6 +3885,10 @@ application:
         de %{source_filing_year}, període %{source_period}, així que la xifra %{value}
         que pren per a %{stated_binding} és la que vas indicar tu. Conserva el justificant
         d'aquesta xifra.
+      cross_period_dependency_source_applicability_undecided: 'Aquesta declaració
+        fa servir xifres del model %{source_modelo} de %{source_filing_year}, període
+        %{source_period}, i encara no se sap si aquest model et correspon perquè el
+        teu perfil no indica: %{profile_fields}. Completa-ho al teu perfil.'
       cross_period_dependency_statement_drift: Aquesta declaració (model %{target_modelo}
         de %{target_filing_year}, període %{target_period}) porta %{value} per a %{stated_binding}
         a partir del model %{source_modelo} de %{source_filing_year}, període %{source_period},

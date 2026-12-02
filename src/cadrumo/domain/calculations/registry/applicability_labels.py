@@ -33,6 +33,12 @@ def payer_fact_incomplete_label(fact: PayerFactValue) -> str:
     return tr(PAYER_FACT_INCOMPLETE_LABEL_LOCALE_KEYS[fact])
 
 
+ESTIMATION_REGIME_PROFILE_SECTION = "irpf"
+ESTIMATION_REGIME_PROFILE_KEY = "estimation_regime"
+ESTIMATION_REGIME_PROFILE_FIELD = f"{ESTIMATION_REGIME_PROFILE_SECTION}.{ESTIMATION_REGIME_PROFILE_KEY}"
+"""The canonical profile address of the IRPF estimation regime."""
+
+
 def estimation_regime_incomplete_label() -> str:
     """Return the profile's own label for the IRPF estimation regime, as the profile editor names it."""
-    return tr(profile_field_label_key("irpf", "estimation_regime"))
+    return tr(profile_field_label_key(ESTIMATION_REGIME_PROFILE_SECTION, ESTIMATION_REGIME_PROFILE_KEY))
