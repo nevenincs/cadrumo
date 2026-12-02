@@ -84,7 +84,7 @@ test("the review names the Drive folder the backend serves", async ({
     dialog.getByText(label("google_review.destination.managed_google_folder")),
   ).toBeVisible();
   await expect(
-    dialog.getByText("Cadrumo 00000000", { exact: true }),
+    dialog.getByText("Cadrumo - Perfil de prueba", { exact: true }),
   ).toBeVisible();
 });
 

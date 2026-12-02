@@ -31,7 +31,7 @@ declare global {
 /** The Drive folder the scenario's profile publishes into. */
 export const FIXTURE_GOOGLE_FOLDER_ID = "fixture-google-folder";
 /** The name the backend serves for that folder. */
-export const FIXTURE_GOOGLE_FOLDER_NAME = "Cadrumo 00000000";
+export const FIXTURE_GOOGLE_FOLDER_NAME = "Cadrumo - Perfil de prueba";
 /** The profile the host names in the request the window sends without one. */
 const PROFILE = "00000000-0000-4000-8000-00000000f154";
 
