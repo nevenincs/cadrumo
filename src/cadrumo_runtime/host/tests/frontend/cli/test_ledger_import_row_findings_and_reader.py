@@ -173,11 +173,15 @@ def test_a_pdf_statement_with_no_picked_reading_model_says_so_and_carries_the_st
     error = envelope["error"]
     assert error["code"] == "REFUSED_LEDGER_IMPORT_READER"
     assert error["category"] == "REFUSED"
-    assert error["message"] == tr("cli.ledger.import.file_reading_model_not_chosen", locale="es", file="extracto.pdf")
-    assert error["context"]["next_step"] == "choose_reading_model"
-    assert error["context"]["next_step_words"] == tr(
-        "application.ledger.evidence.next_step.choose_reading_model", locale="es"
+    where = tr("cli.ledger.import.next_step.choose_reading_model", locale="es")
+    # The command line chooses no model: it names the desktop's own path to the choice.
+    assert "Agente > Ajustes del agente > Modelos por tarea > Extracción" in where
+    assert error["message"] == tr(
+        "cli.ledger.import.file_reading_model_not_chosen", locale="es", file="extracto.pdf", next_step_words=where
     )
+    assert where in error["message"]
+    assert error["context"]["next_step"] == "choose_reading_model"
+    assert error["context"]["next_step_words"] == where
     assert error["action"]["evidence"][0]["values"]["role_selection_required"] is True
 
 
@@ -209,4 +213,9 @@ def test_a_folder_of_pdf_statements_reaches_the_reader_like_one_statement(tmp_pa
     assert "empty_directory" not in json.dumps(envelope)
     error = envelope["error"]
     assert error["code"] == "REFUSED_LEDGER_IMPORT_READER"
-    assert error["message"] == tr("cli.ledger.import.file_reading_model_not_chosen", locale="es", file="a_abril.pdf")
+    assert error["message"] == tr(
+        "cli.ledger.import.file_reading_model_not_chosen",
+        locale="es",
+        file="a_abril.pdf",
+        next_step_words=tr("cli.ledger.import.next_step.choose_reading_model", locale="es"),
+    )

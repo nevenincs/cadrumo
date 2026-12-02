@@ -3987,7 +3987,7 @@ cli:
         jelenleg nem érhető el a(z) {file} fájl olvasásához. Próbáld újra, amint elérhető.'
       file_reading_model_not_chosen: 'A kivonat nem lett beolvasva: még nem választottál
         modellt a PDF-kivonatok olvasásához, ezért a(z) {file} fájl nem lett beolvasva.
-        Válassz egyet, majd importáld újra.'
+        {next_step_words}'
       file_refused: 'Elutasított és kihagyott kivonat: {file}. A mappa többi része
         importálva lett.'
       file_refused_account_mismatch: 'Elutasított és kihagyott kivonat: a(z) {file}
@@ -4008,6 +4008,10 @@ cli:
         other: '{count} importált sor dátuma és összege megegyezik egy, a nyilvántartásban
           már szereplő vagy ebben a fájlban korábbi tranzakcióéval, ezért ugyanaz
           a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
+      next_step:
+        choose_reading_model: 'Válaszd ki az olvasómodellt az asztali alkalmazásban:
+          Ügynök > Ügynök beállításai > Modellek feladatonként > Kinyerés, majd importáld
+          újra a kivonatot.'
       no_rows_imported: 'Nem importáltak bejegyzéseket: a fájl sikeresen elemzett,
         de nem tartalmazott adatsorokat. A banki CSV-nek fejlécsorral kell rendelkeznie
         (dátum, összeg, leírás oszlopokkal), amelyet legalább egy adatsor követ.'

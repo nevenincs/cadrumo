@@ -3766,7 +3766,7 @@ cli:
       file_reader_unavailable: 'Statement not read: the model you picked is not available
         right now to read {file}. Try again once it is available.'
       file_reading_model_not_chosen: 'Statement not read: no model is picked yet to
-        read PDF statements, so {file} was not read. Pick one, then import it again.'
+        read PDF statements, so {file} was not read. {next_step_words}'
       file_refused: 'Statement refused and skipped: {file}. The rest of the folder
         was imported.'
       file_refused_account_mismatch: 'Statement refused and skipped: {file} names
@@ -3786,6 +3786,10 @@ cli:
         other: '{count} imported rows share a date and amount with another transaction
           already in your records or earlier in this file, so they may be the same
           movement recorded twice. These rows require review.'
+      next_step:
+        choose_reading_model: Choose the reading model in the desktop app, under Agent
+          > Agent settings > Models per task > Extraction, then import the statement
+          again.
       no_rows_imported: 'No entries were imported: the file parsed but contained no
         data rows. A bank CSV must have a header row naming a date, an amount, and
         a description column followed by at least one data row.'

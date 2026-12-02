@@ -4033,8 +4033,7 @@ cli:
       file_reader_unavailable: 'Extracto no leído: el modelo que elegiste no está
         disponible ahora mismo para leer {file}. Vuelve a intentarlo cuando esté disponible.'
       file_reading_model_not_chosen: 'Extracto no leído: aún no has elegido ningún
-        modelo para leer extractos en PDF, así que {file} no se ha leído. Elige uno
-        y vuelve a importarlo.'
+        modelo para leer extractos en PDF, así que {file} no se ha leído. {next_step_words}'
       file_refused: 'Extracto rechazado y omitido: {file}. El resto de la carpeta
         se ha importado.'
       file_refused_account_mismatch: 'Extracto rechazado y omitido: {file} indica
@@ -4055,6 +4054,10 @@ cli:
         other: '{count} filas importadas coinciden en fecha e importe con otro movimiento
           ya presente en tus registros o anterior en este fichero, así que pueden
           ser el mismo movimiento registrado dos veces. Estas filas requieren revisión.'
+      next_step:
+        choose_reading_model: Elige el modelo de lectura en la aplicación de escritorio,
+          en Agente > Ajustes del agente > Modelos por tarea > Extracción, y vuelve
+          a importar el extracto.
       no_rows_imported: 'No se importó ninguna entrada: el archivo se analizó pero
         no contenía filas de datos. Un CSV bancario debe tener una fila de cabecera
         con una columna de fecha, importe y descripción seguida de al menos una fila

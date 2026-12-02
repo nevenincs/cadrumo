@@ -76,7 +76,11 @@ def _refusal_message(refusal: LedgerImportFileRefusal) -> str:
     verdict = _reader_verdict(refusal)
     if verdict is not None:
         if reading_model_not_selected(model_run_refusal_code(verdict)):
-            return tr("cli.ledger.import.file_reading_model_not_chosen", file=refusal.file_name)
+            return tr(
+                "cli.ledger.import.file_reading_model_not_chosen",
+                file=refusal.file_name,
+                next_step_words=_choose_reading_model_words(),
+            )
         return tr("cli.ledger.import.file_reader_unavailable", file=refusal.file_name)
     return tr("cli.ledger.import.file_refused", file=refusal.file_name)
 
@@ -96,12 +100,13 @@ def _next_step_context(refusal: LedgerImportFileRefusal) -> dict[str, str]:
     step = refusal.next_step
     if step is None:
         return {}
-    words = (
-        tr("application.ledger.evidence.next_step.choose_reading_model")
-        if step.kind == "choose_reading_model"
-        else step.words
-    )
+    words = _choose_reading_model_words() if step.kind == "choose_reading_model" else step.words
     return {"next_step": step.kind, "next_step_words": words}
+
+
+def _choose_reading_model_words() -> str:
+    """Say where the desktop chooses the model that reads PDF statements; the command line chooses none."""
+    return tr("cli.ledger.import.next_step.choose_reading_model")
 
 
 def _row_finding_words(finding: LedgerImportRowFinding) -> str:
@@ -267,7 +272,7 @@ def ledger_import(
             if reading_model_not_selected(model_run_refusal_code(verdict)):
                 raise LedgerImportReaderUnavailableError(
                     translated_message="cli.ledger.import.file_reading_model_not_chosen",
-                    context=_reader_refusal_context(refusal),
+                    context=_reader_refusal_context(refusal) | {"next_step_words": _choose_reading_model_words()},
                     precondition_verdict=verdict,
                 )
             raise LedgerImportReaderUnavailableError(

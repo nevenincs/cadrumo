@@ -4015,8 +4015,7 @@ cli:
       file_reader_unavailable: 'Extracte no llegit: el model que has triat no està
         disponible ara mateix per llegir {file}. Torna-ho a provar quan estigui disponible.'
       file_reading_model_not_chosen: 'Extracte no llegit: encara no has triat cap
-        model per llegir extractes en PDF, així que {file} no s''ha llegit. Tria''n
-        un i torna''l a importar.'
+        model per llegir extractes en PDF, així que {file} no s''ha llegit. {next_step_words}'
       file_refused: 'Extracte rebutjat i omès: {file}. La resta de la carpeta s''ha
         importat.'
       file_refused_account_mismatch: 'Extracte rebutjat i omès: {file} indica un compte
@@ -4038,6 +4037,10 @@ cli:
           moviment ja present als teus registres o anterior en aquest fitxer, així
           que poden ser el mateix moviment registrat dues vegades. Aquestes files
           requereixen revisió.'
+      next_step:
+        choose_reading_model: Tria el model de lectura a l'aplicació d'escriptori,
+          a Agent > Configuració de l'agent > Models per tasca > Extracció, i torna
+          a importar l'extracte.
       no_rows_imported: 'No s''ha importat cap entrada: l''arxiu s''ha analitzat però
         no contenia files de dades. Un CSV bancari ha de tenir una fila de capçalera
         amb una columna de data, import i descripció seguida d''almenys una fila de
