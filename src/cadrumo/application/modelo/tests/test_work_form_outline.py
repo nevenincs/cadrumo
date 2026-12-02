@@ -186,7 +186,9 @@ def test_boxes_the_calculation_could_not_work_out_need_the_filer_until_the_decla
     assert any(group.counts.could_not_calculate for group in draft.outline)
     assert filed.counts.needs_you == 0
     assert all(group.counts.needs_you == 0 for group in filed.outline)
-    assert filed.counts.could_not_calculate == draft.counts.could_not_calculate
+    # The boxes that could not be worked out count among what needs the filer, which a filed declaration has none of.
+    assert filed.counts.could_not_calculate == 0
+    assert all(group.counts.could_not_calculate == 0 for group in filed.outline)
 
 
 def test_a_section_applies_as_its_page_does_unless_every_box_is_proven_not_to(

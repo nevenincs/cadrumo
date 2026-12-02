@@ -141,7 +141,7 @@ def test_complementaria_editions_do_not_inherit_rectificativa_fields(position: i
     assert {source.source_ref for source in layout.design_sources} >= {"boe-modelo-303-2023-form-pdf"}
     amendment = layout.pages[2].sections[-1]
     assert amendment.id == "complementaria"
-    assert lookup_translation(amendment.heading_key, locale="es") == "Complementaria (5)"
+    assert lookup_translation(amendment.heading_key, locale="es") == "Complementaria"
     assert [block.id for block in amendment.blocks] == ["justificante"]
     assert not {p.casilla_id for p in layout.placements} & {
         "108",
