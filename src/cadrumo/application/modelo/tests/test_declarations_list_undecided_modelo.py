@@ -21,16 +21,24 @@ from ....core.i18n.render import tr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.deadlines.models import TaxpayerProfile
 from ....domain.deadlines.plazo import resolve_filing_window
 from ....domain.user_profile.labels import profile_field_label_key
-from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
+from ....domain.user_profile.values import (
+    ProfileSetupState,
+    UserProfileFact,
+    UserProfileRecord,
+    create_user_profile_record,
+)
 from ...tests.workbench_generation_support import PROFILE_ID, Repository, plain_generation_door
+from ...user_profile.projections import projection_for_taxpayer
 from ..declaration_targets import registry_deadline
 from ..declarations_list_operation import (
     ModeloDeclarationsListProjectionV1,
     ModeloDeclarationsListRequest,
     project_declarations_list,
 )
+from ..work_create_policy import taxpayer_work_create_applicability_refusal
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -52,17 +60,28 @@ _FACTS: dict[str, object] = {
 }
 
 
-def _list(operation: PinnedAuthorityOperation, facts: dict[str, object]) -> ModeloDeclarationsListProjectionV1:
-    record = create_user_profile_record(
+def _record(operation: PinnedAuthorityOperation, facts: dict[str, object]) -> UserProfileRecord:
+    return create_user_profile_record(
         context=operation.profile_create_context(),
         profile_id=PROFILE_ID,
         setup_state=ProfileSetupState.COMPLETE,
         facts=tuple(UserProfileFact(path=path, value=value) for path, value in facts.items()),
     )
-    door = plain_generation_door(operation, profile=cast(Any, Repository(record)))
+
+
+def _taxpayer(operation: PinnedAuthorityOperation, facts: dict[str, object]) -> TaxpayerProfile:
+    return projection_for_taxpayer(_record(operation, facts), schema=operation.profile_schema())
+
+
+def _list(
+    operation: PinnedAuthorityOperation,
+    facts: dict[str, object],
+    language: OutputLanguage = OutputLanguage.EN,
+) -> ModeloDeclarationsListProjectionV1:
+    door = plain_generation_door(operation, profile=cast(Any, Repository(_record(operation, facts))))
     inputs = door.read_declaration_list_inputs()
     assert inputs.workspace is not None
-    request = ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=OutputLanguage.EN)
+    request = ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=language)
     return project_declarations_list(
         request,
         inputs.workspace,
@@ -122,3 +141,37 @@ def test_an_undecided_130_still_shows_when_each_quarter_closes(operation: Pinned
         if target.period_code == "1T":
             # The 20th of April, or the business day it moves to.
             assert date(target.filing_year, 4, 20) <= window.closes_on < date(target.filing_year, 5, 1)
+
+
+@pytest.mark.parametrize("language", tuple(OutputLanguage))
+def test_a_modelo_the_regime_rules_out_is_shown_with_why(
+    operation: PinnedAuthorityOperation, language: OutputLanguage
+) -> None:
+    # A directa filer does not present the Modelo 131 (Orden EHA/672/2007 art. 3); the list keeps it offered so
+    # the filer reads why, in the creation gate's own words.
+    listed = _list(operation, {**_FACTS, "irpf.estimation_regime": "directa_simplificada"}, language)
+
+    ruled_out = [target for target in listed.creation_targets if target.modelo == "131"]
+    assert ruled_out, "Modelo 131 is not offered at all"
+    for target in ruled_out:
+        refusal = taxpayer_work_create_applicability_refusal(
+            "131",
+            filing_year=target.filing_year,
+            taxpayer=_taxpayer(operation, {**_FACTS, "irpf.estimation_regime": "directa_simplificada"}),
+            operation=operation,
+        )
+        assert refusal is not None, target.filing_year
+        assert target.not_applicable_words == tr(
+            "workspace.declarations.list.new.not_applicable", locale=language.value, reason=refusal.reason
+        )
+    # The Modelo 130 the regime does select may be created.
+    assert all(target.not_applicable_words is None for target in listed.creation_targets if target.modelo == "130")
+
+
+def test_an_undecided_modelo_stays_creatable(operation: PinnedAuthorityOperation) -> None:
+    listed = _list(operation, _FACTS)
+
+    for modelo in ("130", "131"):
+        targets = [target for target in listed.creation_targets if target.modelo == modelo]
+        assert targets, f"Modelo {modelo} is not offered at all"
+        assert all(target.not_applicable_words is None for target in targets), modelo

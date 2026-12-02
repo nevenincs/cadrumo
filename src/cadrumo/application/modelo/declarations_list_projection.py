@@ -295,6 +295,9 @@ class ModeloDeclarationCreationTargetV1(BaseModel):
     profile_requirements: tuple[ModeloDeclarationProfileQuestionV1, ...] = ()
     #: What the dialog says above ``profile_requirements``; ``None`` when they are empty.
     profile_requirements_words: str | None = None
+    #: Why the profile rules this modelo out for the year, as the creation gate says it, in the filer's
+    #: language; the address is shown so the filer reads it, and is not created. ``None`` when it may be.
+    not_applicable_words: str | None = None
 
 
 def _worded_creation_target(
@@ -338,6 +341,13 @@ def _worded_creation_target(
         profile_requirements_words=tr("workspace.declarations.list.new.profile_requirements", locale=language.value)
         if requirements
         else None,
+        not_applicable_words=None
+        if target.not_applicable_reason is None
+        else tr(
+            "workspace.declarations.list.new.not_applicable",
+            locale=language.value,
+            reason=target.not_applicable_reason,
+        ),
     )
 
 

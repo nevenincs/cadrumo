@@ -12366,6 +12366,8 @@ workspace:
         failed: No s'ha pogut crear la declaració.
         no_match: Cap model no coincideix amb «{query}».
         none: No hi ha cap declaració que puguis començar aquí.
+        not_applicable: 'Segons el teu perfil, aquest model no et correspon i no es
+          pot crear: %{reason}'
         open_count: 'obertes: {count}'
         open_it: Obrir-la
         other: Altres models

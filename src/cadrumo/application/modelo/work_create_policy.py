@@ -40,6 +40,7 @@ from ...domain.user_profile.errors import ProfileFactUnreadableError
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.deadlines.models import TaxpayerProfile
     from ...domain.user_profile.values import UserProfileRecord
 
 #: Ceded autonomic-tax modelos that are administered by the Comunidades
@@ -157,16 +158,38 @@ def modelo_work_create_applicability_refusal(
     if allow_not_applicable:
         return None
 
-    from ...domain.calculations.registry.applicability import derive_modelo_applicability
     from ..user_profile.projections import projection_for_taxpayer
-    from .profile_readiness_gate import BLOCKING_APPLICABILITY_VERDICTS
 
     try:
         profile = projection_for_taxpayer(record or {}, schema=operation.profile_schema())
     except (ProfileFactUnreadableError, ValidationError):
         return None
+    return taxpayer_work_create_applicability_refusal(
+        modelo, filing_year=filing_year, taxpayer=profile, operation=operation
+    )
+
+
+def taxpayer_work_create_applicability_refusal(
+    modelo: str,
+    *,
+    filing_year: int,
+    taxpayer: TaxpayerProfile,
+    operation: PinnedAuthorityOperation,
+) -> ModeloWorkCreateApplicabilityRefusal | None:
+    """The creation refusal for ``modelo`` under an already projected taxpayer, or ``None`` when it may be created.
+
+    Only a verdict that positively rules the modelo out refuses; an undecided one
+    leaves creation open. The new-declaration list reads the same refusal, so it
+    marks exactly the addresses this gate would refuse.
+
+    Core types:
+    :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
+    """
+    from ...domain.calculations.registry.applicability import derive_modelo_applicability
+    from .profile_readiness_gate import BLOCKING_APPLICABILITY_VERDICTS
+
     applicability = derive_modelo_applicability(
-        profile,
+        taxpayer,
         modelo.strip(),
         reference_date=date(filing_year, 12, 31),
         operation=operation,
@@ -203,4 +226,5 @@ __all__ = [
     "guard_active_profile_foral_ccaa",
     "modelo_work_create_applicability_refusal",
     "modelo_work_create_refusal_locale_key",
+    "taxpayer_work_create_applicability_refusal",
 ]

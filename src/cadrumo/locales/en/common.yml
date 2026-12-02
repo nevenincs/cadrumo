@@ -12122,6 +12122,8 @@ workspace:
         failed: The declaration could not be created.
         no_match: No modelo matches “{query}”.
         none: There is no declaration you can start here.
+        not_applicable: 'According to your profile, this modelo does not apply to
+          you and cannot be created: %{reason}'
         open_count: 'open: {count}'
         open_it: Open it
         other: Other modelos

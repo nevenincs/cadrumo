@@ -12398,6 +12398,8 @@ workspace:
         failed: No se ha podido crear la declaración.
         no_match: Ningún modelo coincide con «{query}».
         none: No hay ninguna declaración que puedas empezar aquí.
+        not_applicable: 'Según tu perfil, este modelo no te corresponde y no se puede
+          crear: %{reason}'
         open_count: 'abiertas: {count}'
         open_it: Abrirla
         other: Otros modelos

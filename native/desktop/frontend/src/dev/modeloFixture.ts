@@ -242,6 +242,9 @@ export const MODELO_SHAPES = [
   /** The served list, with no period suggested for the first modelo it
    * offers. */
   "unsuggested",
+  /** The served list, with the second quarter of the Modelo 130 of each
+   * year ruled out by the profile and the reason the read model words. */
+  "ruled-out",
 ] as const;
 /** The shapes a scenario names, and `renta-y<year>`: the couple of a filing
  * year the registry supports, whose own edition decides what its Modelo 100
@@ -335,6 +338,30 @@ function withStoredDefaults(
         Partial<Pick<Row, "calculation_notes">> = row;
       return { ...stored, calculation_notes: stored.calculation_notes ?? [] };
     }),
+  };
+}
+
+/** The words the `ruled-out` shape serves for a period the profile rules out. */
+const RULED_OUT_WORDS =
+  "According to your profile, this modelo does not apply to you and cannot be created: the profile states objective estimation.";
+
+/** The list with every second quarter of the Modelo 130 not yet started
+ * ruled out, as the read model marks a modelo the profile does not owe. */
+function withRuledOut(
+  list: ModeloDeclarationsListProjectionV1,
+): ModeloDeclarationsListProjectionV1 {
+  return {
+    ...list,
+    creation_targets: list.creation_targets.map((target) =>
+      target.modelo === "130" && target.period_code === "2T"
+        ? {
+            ...target,
+            existing: null,
+            suggested: false,
+            not_applicable_words: RULED_OUT_WORDS,
+          }
+        : target,
+    ),
   };
 }
 
@@ -883,7 +910,9 @@ export function modeloFixture(options: Options): ModeloPort {
         ? withListNotes(read)
         : shape === "unsuggested"
           ? withoutSuggestion(read)
-          : read;
+          : shape === "ruled-out"
+            ? withRuledOut(read)
+            : read;
     },
     async search(query, language, limit) {
       say(`modelo search ${language}`);

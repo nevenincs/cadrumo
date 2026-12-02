@@ -12318,6 +12318,8 @@ workspace:
         failed: A bevallást nem sikerült létrehozni.
         no_match: 'Egy modelo sem felel meg ennek: „{query}”.'
         none: Itt nem tudsz új bevallást kezdeni.
+        not_applicable: 'A profilod szerint ez a modelo nem vonatkozik rád, ezért
+          nem hozható létre: %{reason}'
         open_count: 'megnyitva: {count}'
         open_it: Megnyitás
         other: Egyéb modelók

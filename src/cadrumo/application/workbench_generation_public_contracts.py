@@ -251,6 +251,7 @@ class PublicDeclarationTarget(BaseModel):
     modelo: str
     period: PublicPeriod
     profile_requirements: tuple[str, ...]
+    not_applicable_reason: str | None = None
 
 
 class PublicDeclarationsWorkspaceCalculationRevisionRefV1(BaseModel):

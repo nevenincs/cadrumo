@@ -232,6 +232,40 @@ test("a creation the backend settled as not applying says the reason it served",
   );
 });
 
+/** The words the `ruled-out` fixture shape serves for the ruled-out period. */
+const RULED_OUT_WORDS =
+  "According to your profile, this modelo does not apply to you and cannot be created: the profile states objective estimation.";
+
+test("a period the profile rules out shows why and is not created", async ({
+  page: target,
+}) => {
+  // The read model keeps the address offered with the reason its creation
+  // gate would refuse it, so the filer reads why instead of being refused.
+  await openDeclarations(target, "&modelo=ruled-out");
+  await chooseModelo(target, "130", YEAR);
+  const ruledOut = dialog(target).getByRole("radio", { name: quarter("2nd") });
+  await expect(ruledOut).toHaveAttribute("data-not-applicable", "true");
+  await ruledOut.click();
+  await expect(
+    dialog(target).locator(".new-declaration-not-applicable"),
+  ).toHaveText(RULED_OUT_WORDS);
+  await expect(
+    dialog(target).locator(".new-declaration-submit"),
+  ).toBeDisabled();
+  // Another quarter the profile does not rule out stays creatable.
+  await dialog(target)
+    .getByRole("radio", { name: quarter("3rd") })
+    .click();
+  await expect(
+    dialog(target).locator(".new-declaration-not-applicable"),
+  ).toHaveCount(0);
+  await expect(dialog(target).locator(".new-declaration-submit")).toBeEnabled();
+  const calls = await target.evaluate(() => window.__scenarioHostCalls ?? []);
+  expect(
+    calls.filter((call) => call === "modelo submit modelo.work.create"),
+  ).toHaveLength(0);
+});
+
 test("a creation whose settlement was not seen is unknown and holds", async ({
   page: target,
 }) => {
