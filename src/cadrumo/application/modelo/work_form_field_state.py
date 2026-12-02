@@ -10,16 +10,20 @@ if TYPE_CHECKING:
 from collections.abc import Mapping
 from typing import Final
 
+from ...core.aggregation import BindingSourceKind
+from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
+from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema_input_kind import InputKind
 from ...domain.filing.schema import ModeloValueKind
 from .calculation_report import CalculationReportRowRole, calculation_report_row_role
 from .edit_models import (
+    ModeloEditBindingIntentKind,
     ModeloEditNonWritableBindingOverrideSurfaceEntryV1,
     ModeloEditNonWritableScalarSurfaceEntryV1,
     ModeloEditWritableBindingOverrideSurfaceEntryV1,
     ModeloEditWritableScalarSurfaceEntryV1,
 )
-from .source_policy import SourceOverridePolicy, source_policy
+from .source_policy import SourceOverridePolicy, SourcePolicyV1, SourceSurface, source_policy
 from .work_form_field_vocabulary import (
     ABSENT_FROM_ADMISSION,
     ModeloFormBinding,
@@ -49,11 +53,49 @@ NUMERIC_BINDING_TYPES: Final[frozenset[str]] = frozenset({"money", "decimal", "i
 """The binding data types whose stored digits stand for a number."""
 
 
-def summarize_bindings(row: ModeloWorkReviewCasilla) -> tuple[ModeloFormBinding, ...]:
+def summarize_bindings(row: ModeloWorkReviewCasilla, context: WorkFormContext) -> tuple[ModeloFormBinding, ...]:
     """Project the reviewed binding provenance into the form's binding summaries."""
     return tuple(
-        ModeloFormBinding(binding_id=origin.binding_id, policy=source_policy(origin.source), resolved=origin.resolved)
+        ModeloFormBinding(
+            binding_id=origin.binding_id,
+            policy=form_binding_policy(origin.binding_id, origin.source, context),
+            resolved=origin.resolved,
+        )
         for origin in row.concrete_bindings
+    )
+
+
+_EARLIER_RETURN_SOURCES: Final[frozenset[BindingSourceKind]] = frozenset(
+    {BindingSourceKind.PREVIOUS_FILING, BindingSourceKind.RELATION_PREFILL}
+)
+
+
+def form_binding_policy(binding_id: BindingId, kind: BindingSourceKind, context: WorkFormContext) -> SourcePolicyV1:
+    """The source policy a form serves for one binding, owning no area where there is no earlier return to open.
+
+    A carry read from earlier returns is put right in those returns, so the form
+    points at the declarations. Where this period reads none (a first quarter's
+    earlier-quarter carry) or the application holds none of them (the filer
+    states the figure instead), there is no declaration to open, and the form
+    serves no area rather than a door that leads nowhere.
+    """
+    policy = source_policy(kind)
+    if kind not in _EARLIER_RETURN_SOURCES or policy.surface is not SourceSurface.DECLARATIONS:
+        return policy
+    binding = context.bindings.get(binding_id)
+    if binding is None or binding.value.channel is BindingValueChannel.ROW_SET:
+        return policy
+    if binding_id in context.earlier_return_carries and not _states_instead(binding_id, context):
+        return policy
+    return policy.model_copy(update={"surface": SourceSurface.NONE})
+
+
+def _states_instead(binding_id: BindingId, context: WorkFormContext) -> bool:
+    """Whether the edit takes the filer's figure for the carry because the application holds none of its returns."""
+    entry = None if context.surface is None else context.surface.get(("binding", binding_id))
+    return (
+        isinstance(entry, ModeloEditWritableBindingOverrideSurfaceEntryV1)
+        and ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE in entry.allowed_intents
     )
 
 

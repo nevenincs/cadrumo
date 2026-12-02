@@ -18,7 +18,6 @@ from ...domain.calculations.registry.schema_input_kind import InputKind
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...domain.filing.schema import ModeloValueKind
 from .printed_boxes import printed_box_number
-from .source_policy import source_policy
 from .work_form_binding_statement import with_binding_statements
 from .work_form_errors import ModeloWorkFormLayoutError
 from .work_form_facts import ModeloFormFieldFacts
@@ -30,6 +29,7 @@ from .work_form_field_state import (
     casilla_editability,
     casilla_field_role,
     casilla_origin,
+    form_binding_policy,
     held_value_origin,
     summarize_bindings,
 )
@@ -157,7 +157,7 @@ def _casilla_field(
         required=row.casilla_id in context.required,
         unattributed=_unattributed(origin, row),
         role=casilla_field_role(row),
-        bindings=summarize_bindings(row),
+        bindings=summarize_bindings(row, context),
         source=_value_source(row, context),
         formula_id=row.formula_id,
         formula_operands=() if row.concrete_formula is None else row.concrete_formula.operand_refs,
@@ -407,7 +407,7 @@ def project_binding_field(facts: ModeloFormFieldFacts, context: WorkFormContext)
     casillas = _binding_casillas(binding, context)
     label, help_text, box = _binding_presentation(binding, binding_id, context, casillas)
     raw = None if context.revision is None else context.revision.binding_overrides.get(binding.id)
-    policy = source_policy(binding.source)
+    policy = form_binding_policy(binding.id, binding.source, context)
     editability, reason = binding_input_editability(binding_id, policy.override_policy, context)
     origin = facts.origin
     field = ModeloFormField(
