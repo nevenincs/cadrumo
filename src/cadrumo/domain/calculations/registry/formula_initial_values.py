@@ -573,6 +573,16 @@ def binding_is_absent_by_design(binding: BindingDefinition, *, target_period: st
     # resolver documents.
     if binding.source == BindingSourceKind.RELATION_PREFILL:
         return True
+    return previous_filing_has_no_source_period(binding, target_period=target_period)
+
+
+def previous_filing_has_no_source_period(binding: BindingDefinition, *, target_period: str) -> bool:
+    """Whether a period-anchored previous-filing carry names no earlier period to read for ``target_period``.
+
+    The carry then holds nothing by its own definition, a proven zero rather
+    than a missing figure: a same-ejercicio quarter span has no earlier quarter
+    before the first one, so nothing exists that a filer could state for it.
+    """
     if binding.source != BindingSourceKind.PREVIOUS_FILING:
         return False
     try:

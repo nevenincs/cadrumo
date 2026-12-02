@@ -33,6 +33,7 @@ from ...domain.calculations.registry.binding_prior_value_rules import set_aside_
 from ...domain.calculations.registry.binding_temporal import binding_applies_to_period
 from ...domain.calculations.registry.casilla_membership import row_field_template_records_by_casilla
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.formula_initial_values import previous_filing_has_no_source_period
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision, RegistrySnapshot
 from ...domain.calculations.registry.schema_base import CasillaDataType
@@ -218,6 +219,11 @@ def _placement_refusal(
     if binding.id in row_filled:
         return ModeloEditNonWritableReason.ROW_FIELD_TEMPLATE
     if not binding_applies_to_period(binding.applicability, period):
+        return ModeloEditNonWritableReason.NOT_READ_BY_CALCULATION
+    # A carry with no earlier period to read for this one (the first quarter's
+    # earlier-quarter carries) is a proven zero the calculation supplies itself;
+    # no figure the filer could state would come from a declaration that exists.
+    if previous_filing_has_no_source_period(binding, target_period=period):
         return ModeloEditNonWritableReason.NOT_READ_BY_CALCULATION
     return None
 
