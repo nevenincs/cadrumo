@@ -538,6 +538,7 @@ class TransactionPayload(OutputSchema):
     # came to be, and the conversion a derived pair names. None while it holds none.
     taxable_base_eur: str | None = None
     iva_amount_eur: str | None = None
+    recargo_amount_eur: str | None = None
     eur_figures_origin: str | None = None
     eur_figures_rate: str | None = None
     eur_figures_rate_date: str | None = None
@@ -902,6 +903,7 @@ class LedgerListRowPayload(OutputSchema):
     fx_rate: str | None = None
     taxable_base_eur: str | None = None
     iva_amount_eur: str | None = None
+    recargo_amount_eur: str | None = None
     eur_figures_origin: str | None = None
     eur_figures_rate: str | None = None
     eur_figures_rate_date: str | None = None

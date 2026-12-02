@@ -2240,9 +2240,11 @@ errors:
         Központi Bank referencia-árfolyama és nem általad megadott árfolyam, ezért
         nem az IVA-törvény 79.Once cikke szerinti árfolyam. Add meg te az euróban
         vett adóalapot és adót.
-      recargo_not_converted: Ez a mozgás kiegyenlítő pótlékot (recargo de equivalencia)
-        tartalmaz, amelynek euróösszegét még nem lehet sehol megadni, ezért az euróösszegek
-        nem számíthatók ki.
+      recargo_rate_not_published: Ez a mozgás olyan egyenértékűségi pótdíjat (recargo
+        de equivalencia) tartalmaz, amely nem a jogszabály által az IVA-kulcsához
+        az adókötelezettség keletkezésének napján közzétett kulcs szerinti, így az
+        euróban vett pótdíj nem számítható ki. Add meg te az euróban vett adóalapot,
+        adót és pótdíjat.
     import_source_invalid: A forrás nem érvényes főkönyvi dokumentum
     ledger_import_failed: 'A főkönyvi fájl nem importálható: {reason}'
     ledger_import_own_account_mismatch: A kivonat más számlát nevez meg, mint a(z)

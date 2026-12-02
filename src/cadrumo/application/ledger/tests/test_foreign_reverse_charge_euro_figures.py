@@ -22,6 +22,20 @@ those figures. A pair the person states afterwards replaces the derived one,
 and the row's history keeps both. A row with no stored rate, or a rate from a
 source the article does not name, is refused with the reason.
 
+The conversion fixes the euros of the whole devengo, so a sale that carries a
+recargo de equivalencia declares its recargo in euros too. A synthetic USD sale
+to a retailer in the régimen especial: 1000.00 USD base, 210.00 USD cuota and
+52.00 USD recargo at the published 5.2 % (LIVA arts. 160 and 161). A stated
+base and cuota alone leave the period refused, because the recargo still has no
+euro figure. The derivation applies the published rate to the euro base:
+
+- base: 1000.00 × 0.8765 = 876.50;
+- cuota: 876.50 × 0.21 = 184.065, half up 184.07;
+- recargo: 876.50 × 0.052 = 45.578, half up 45.58,
+
+and the general recargo casilla declares 45.58. A recargo the person states
+replaces it.
+
 Every case drives the registered ledger update executor, the 303 ledger
 preflight and the ledger IVA source resolver over the published authority, for
 every year of the registry's filing envelope.
@@ -89,6 +103,15 @@ _EUR_BASE = Decimal("1082.09")
 _EUR_CUOTA = Decimal("227.24")
 _STATED_BASE = Decimal("1082.51")
 _STATED_CUOTA = Decimal("227.33")
+
+_SALE_USD_BASE = Decimal("1000.00")
+_SALE_USD_CUOTA = Decimal("210.00")
+_SALE_USD_RECARGO = Decimal("52.00")
+_SALE_EUR_BASE = Decimal("876.50")
+_SALE_EUR_CUOTA = Decimal("184.07")
+_SALE_EUR_RECARGO = Decimal("45.58")
+_SALE_STATED_RECARGO = Decimal("45.59")
+_GENERAL_RECARGO_CUOTA = "modelo-303-recargo-equivalencia-general-cuota"
 
 _SELF_ASSESSED_BASE = "modelo-303-iva-autorepercutido-interior-devengado-base"
 _SELF_ASSESSED_CUOTA = "modelo-303-iva-autorepercutido-interior-devengado-cuota"
@@ -168,6 +191,33 @@ def _subscription(year: int, *, rate_source: str | None) -> Transaction:
         occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
         currency_normalizer=normalizer,
         evidence_records=(_invoice(year),),
+    )
+
+
+def _recargo_sale(year: int) -> Transaction:
+    """The stored USD sale to a retailer in recargo de equivalencia, converted at entry at the ECB rate."""
+    command = ManualLedgerTransactionCommand(
+        bucket_id=BUCKET,
+        booked_date=_paid_on(year),
+        value_date=_paid_on(year),
+        amount=_SALE_USD_BASE + _SALE_USD_CUOTA + _SALE_USD_RECARGO,
+        currency="USD",
+        direction=TransactionDirection.INCOMING,
+        counterparty="Example Retail S.L.",
+        description="Wholesale goods invoiced in dollars",
+        business_classification=BusinessClassification.BUSINESS,
+        taxable_base=_SALE_USD_BASE,
+        iva_rate=Decimal("0.21"),
+        iva_amount=_SALE_USD_CUOTA,
+        recargo_amount=_SALE_USD_RECARGO,
+        source_jurisdiction="ES",
+        actor="operator",
+        source_command="aeat app ledger add",
+    )
+    return transaction_from_command(
+        command,
+        occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
+        currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRate(ECB_RATE_SOURCE_ID)),
     )
 
 
@@ -379,3 +429,72 @@ async def test_a_row_without_an_article_79_rate_is_refused_with_the_reason(
         rate_source=str(rate_source),
     )
     assert reason.value not in sentence
+
+
+def _refused_reason(scenario: ClassificationScenario, operation: PinnedAuthorityOperation, year: int) -> str:
+    with pytest.raises(ModeloLedgerPreflightBlockedError) as refused:
+        _preflight(scenario, operation, year)
+    assert refused.value.context is not None
+    return str(refused.value.context["reason"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_declares_it(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _recargo_sale(year)
+    scenario = _scenario(stored, operation, year)
+    assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
+
+    pair_only = await _update(
+        scenario,
+        operation,
+        stored.transaction_id,
+        taxable_base_eur="876.5",
+        iva_amount_eur=str(_SALE_EUR_CUOTA),
+    )
+    assert pair_only.outcome == "updated", pair_only
+    assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
+
+    derived = await _update(scenario, operation, stored.transaction_id, derive=True)
+
+    assert derived.outcome == "updated", derived
+    figures = _stored(scenario).eur_tax_substrate
+    assert figures is not None
+    assert (figures.taxable_base_eur, figures.iva_amount_eur, figures.recargo_amount_eur) == (
+        _SALE_EUR_BASE,
+        _SALE_EUR_CUOTA,
+        _SALE_EUR_RECARGO,
+    )
+    assert figures.origin is EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE
+    _preflight(scenario, operation, year)
+    assert _declared(scenario.ports.transaction_repository.load(), year).get(_GENERAL_RECARGO_CUOTA) == (
+        _SALE_EUR_RECARGO
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_stated_euro_recargo_replaces_the_derived_one_and_keeps_the_held_pair(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _recargo_sale(year)
+    scenario = _scenario(stored, operation, year)
+    await _update(scenario, operation, stored.transaction_id, derive=True)
+
+    detail = await _update(scenario, operation, stored.transaction_id, recargo_amount_eur=str(_SALE_STATED_RECARGO))
+
+    assert detail.outcome == "updated", detail
+    figures = _stored(scenario).eur_tax_substrate
+    assert figures is not None
+    assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur, figures.recargo_amount_eur) == (
+        EurTaxSubstrateOrigin.STATED,
+        _SALE_EUR_BASE,
+        _SALE_EUR_CUOTA,
+        _SALE_STATED_RECARGO,
+    )
+    _preflight(scenario, operation, year)
+    assert _declared(scenario.ports.transaction_repository.load(), year).get(_GENERAL_RECARGO_CUOTA) == (
+        _SALE_STATED_RECARGO
+    )

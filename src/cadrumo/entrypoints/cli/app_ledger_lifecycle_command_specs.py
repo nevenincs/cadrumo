@@ -271,6 +271,9 @@ LEDGER_LIFECYCLE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 "taxable_base_eur", ("--taxable-base-eur",), "cli.ledger.update.taxable_base_eur_help"
             ),
             optional_text_option("iva_amount_eur", ("--iva-amount-eur",), "cli.ledger.update.iva_amount_eur_help"),
+            optional_text_option(
+                "recargo_amount_eur", ("--recargo-amount-eur",), "cli.ledger.update.recargo_amount_eur_help"
+            ),
             boolean_flag_option(
                 "derive_eur_figures", ("--derive-eur-figures",), "cli.ledger.update.derive_eur_figures_help"
             ),

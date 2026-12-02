@@ -420,10 +420,13 @@ class ManualLedgerTransactionPatch(ManualLedgerTransactionInput):
     iva_rate: Decimal | None = None
     iva_amount: Decimal | None = None
     recargo_amount: Decimal | None = None
-    #: The euro base and cuota the person states for a foreign-currency row. Set
-    #: together; both cleared together withdraws the stated pair.
+    #: The euro base and cuota the person states for a foreign-currency row; one
+    #: left out keeps the figure the row holds, and all cleared withdraws the
+    #: figures. A row carrying a recargo de equivalencia states its euro recargo
+    #: with them.
     taxable_base_eur: Decimal | None = None
     iva_amount_eur: Decimal | None = None
+    recargo_amount_eur: Decimal | None = None
     #: Work the euro base and cuota out from the row's stored rate at the devengo
     #: (LIVA art. 79.Once) instead of stating them.
     derive_eur_figures: bool = False
@@ -468,12 +471,8 @@ class ManualLedgerTransactionPatch(ManualLedgerTransactionInput):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _euro_figures_are_one_answer(self) -> Self:
-        """State both euro figures or neither, and either state them or derive them."""
-        stated = {"taxable_base_eur", "iva_amount_eur"} & self.model_fields_set
-        if stated and len(stated) != 2:
-            raise TransactionValidationError("the euro base and the euro cuota are stated together")
-        if stated and (self.taxable_base_eur is None) != (self.iva_amount_eur is None):
-            raise TransactionValidationError("the euro base and the euro cuota are stated together")
+        """Either state the euro figures or derive them, not both."""
+        stated = {"taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"} & self.model_fields_set
         if stated and self.derive_eur_figures:
             raise TransactionValidationError("euro figures are either stated or derived from the stored rate, not both")
         return self
@@ -575,6 +574,7 @@ class LedgerTransactionPayload(_LedgerCountryCodeModel):
     # 79.Once), how they came to be, and the conversion a derived pair names.
     taxable_base_eur: str | None = None
     iva_amount_eur: str | None = None
+    recargo_amount_eur: str | None = None
     eur_figures_origin: str | None = None
     eur_figures_rate: str | None = None
     eur_figures_rate_date: str | None = None

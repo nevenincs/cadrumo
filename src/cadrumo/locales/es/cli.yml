@@ -3687,6 +3687,8 @@ cli:
         LIVA) al que corresponde este IVA soportado; debe coincidir con un sector
         ya declarado.
       purchase_invoice_evidence_help: Id de justificante de factura de compra
+      recargo_amount_eur_help: Recargo de equivalencia en euros, para un movimiento
+        en otra divisa
       recargo_amount_help: Cuota del recargo de equivalencia repercutida en esta venta
         a un minorista en recargo (art. 161 LIVA); se agrega a la cuota de recargo
         del Modelo 303 por tipo de IVA
@@ -3911,6 +3913,8 @@ cli:
       reason_help: Motivo en texto libre que se registra como notas del movimiento
         y como motivo de la decisión de clasificación (visible en `aeat app ledger
         view`), o con una decisión `--reject`.
+      recargo_amount_eur_help: Recargo de equivalencia en euros, para un movimiento
+        en otra divisa
       recargo_amount_help: Recargo de equivalencia repercutido en este movimiento
         (art. 161 LIVA). En una compra solo se admite si el régimen de IVA del perfil
         es el recargo de equivalencia; con la base y la cuota de IVA debe sumar el
@@ -4350,6 +4354,8 @@ cli:
       notes_help: Tus notas nuevas
       operation_date_help: Nueva fecha del devengo del IVA según el art. 75 LIVA (AAAA-MM-DD).
         En un anticipo, la fecha del cobro.
+      recargo_amount_eur_help: Recargo de equivalencia en euros, para un movimiento
+        en otra divisa
       taxable_base_eur_help: Base imponible en euros, para un movimiento en otra divisa
       taxable_base_help: Nuevo importe de base imponible
       value_date_help: Nueva fecha valor (AAAA-MM-DD)

@@ -82,6 +82,7 @@ def test_the_derived_base_is_the_figure_the_renta_reader_takes() -> None:
         taxable_base=row.taxable_base,
         iva_rate=row.iva_rate,
         recargo_amount=None,
+        recargo_rate=None,
         fx_rate=row.fx_rate,
         rate_date=row.rate_date,
         rate_source=row.rate_source,

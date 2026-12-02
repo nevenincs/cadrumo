@@ -3438,6 +3438,8 @@ cli:
       prorrata_sector_help: Differentiated-sector id (LIVA arts. 9.1.c / 101) to which
         this input belongs; it must match an already declared sector.
       purchase_invoice_evidence_help: Canonical purchase-invoice evidence id
+      recargo_amount_eur_help: Recargo de equivalencia in euros, for a movement in
+        another currency
       recargo_amount_help: Amount of recargo de equivalencia charged on this sale
         to a retailer under that regime (LIVA art. 161); aggregated into the Modelo
         303 surcharge amount by VAT rate tier
@@ -3650,6 +3652,8 @@ cli:
       reason_help: Free-text reason recorded as the transaction notes and as the reason
         behind the classification decision (visible on `aeat app ledger view`), or
         with a `--reject` decision.
+      recargo_amount_eur_help: Recargo de equivalencia in euros, for a movement in
+        another currency
       recargo_amount_help: Recargo de equivalencia charged on this movement (LIVA
         art. 161). On a purchase it is taken only when the profile's IVA regime is
         the recargo de equivalencia; with the base and the IVA amount it must make
@@ -4075,6 +4079,8 @@ cli:
       notes_help: Your new notes
       operation_date_help: New date the IVA fell due under LIVA art. 75 (YYYY-MM-DD).
         For an advance, the collection date.
+      recargo_amount_eur_help: Recargo de equivalencia in euros, for a movement in
+        another currency
       taxable_base_eur_help: Tax base in euros, for a movement in another currency
       taxable_base_help: New IVA-exclusive base amount
       value_date_help: New value date (YYYY-MM-DD)

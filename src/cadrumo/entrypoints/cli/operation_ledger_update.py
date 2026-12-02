@@ -192,6 +192,7 @@ def ledger_update_field_matches(
         "iva_amount",
         "taxable_base_eur",
         "iva_amount_eur",
+        "recargo_amount_eur",
         "irpf_category",
     }:
         return bool(getattr(transaction, field) == value)

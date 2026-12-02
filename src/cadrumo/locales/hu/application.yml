@@ -1263,6 +1263,7 @@ application:
         prorrata_sector: Prorrata ágazat
         purchase_invoice_evidence_id: Beszerzési számla bizonylatazonosítója
         recargo_amount: Recargo de equivalencia összege
+        recargo_amount_eur: Egyenértékűségi pótdíj euróban
         source_jurisdiction: Forrás joghatóság (országkód)
         taxable_base: Adóalap
         taxable_base_eur: Adóalap euróban

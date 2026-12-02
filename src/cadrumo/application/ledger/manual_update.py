@@ -17,7 +17,9 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    pass
+    from decimal import Decimal
+
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.currency.service import CurrencyNormalizationService
@@ -558,7 +560,7 @@ def prepare_manual_transaction_update(
 
 
 _EVIDENCE_PATCH_FIELDS = frozenset({"purchase_invoice_evidence_id", "attachment_ids"})
-_STATED_EUR_FIGURE_FIELDS = frozenset({"taxable_base_eur", "iva_amount_eur"})
+_STATED_EUR_FIGURE_FIELDS = frozenset({"taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"})
 _RESTATEMENT_RECORD_FIELDS = (
     "classification_origin",
     "classified_by",
@@ -677,6 +679,7 @@ def update_manual_transaction_fields(
         actor=actor,
         source_command=source_command,
         classified_by_override=classified_by_override,
+        operation=ports.operation,
     )
     # Re-affirmation: operator supplied the same ``business_classification`` the record already
     # carries.  ``command_from_patch`` produces a command identical to the stored transaction,
@@ -707,6 +710,18 @@ def update_manual_transaction_fields(
         decides_classification=decides_classification,
         _evidence_authority=_evidence_authority,
     )
+
+
+def _stated_eur_figures(
+    current: Transaction, patch: ManualLedgerTransactionPatch
+) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
+    """Return the euro base, cuota and recargo a patch states, each it leaves out kept as the row holds it."""
+    held = current.eur_tax_substrate
+    stated = patch.model_fields_set
+    base = patch.taxable_base_eur if "taxable_base_eur" in stated or held is None else held.taxable_base_eur
+    cuota = patch.iva_amount_eur if "iva_amount_eur" in stated or held is None else held.iva_amount_eur
+    recargo = patch.recargo_amount_eur if "recargo_amount_eur" in stated or held is None else held.recargo_amount_eur
+    return base, cuota, recargo
 
 
 def _fields_set_to_a_value(patch: ManualLedgerTransactionPatch) -> set[str]:
@@ -748,8 +763,14 @@ def command_from_patch(
     actor: str,
     source_command: str,
     classified_by_override: str | None = None,
+    operation: PinnedAuthorityOperation | None = None,
 ) -> ManualLedgerTransactionCommand:
-    """Merge explicit patch fields with the stored transaction."""
+    """Merge explicit patch fields with the stored transaction.
+
+    ``operation`` is the pinned authority a derivation of the euro figures
+    reads the published recargo rate from; only a patch asking for that
+    derivation on a recargo row needs it.
+    """
     raw = current.raw
     patch_fields = patch.model_fields_set
     booked_date = required_patched(patch, patch_fields, "booked_date", raw.booked_date)
@@ -826,9 +847,7 @@ def command_from_patch(
     eur_tax_substrate, eur_tax_substrate_history = eur_figures_after_write(
         current,
         EurFiguresRequest(
-            stated=(patch.taxable_base_eur, patch.iva_amount_eur)
-            if {"taxable_base_eur", "iva_amount_eur"} & patch_fields
-            else None,
+            stated=_stated_eur_figures(current, patch) if _STATED_EUR_FIGURE_FIELDS & patch_fields else None,
             derive=patch.derive_eur_figures,
         ),
         EurFiguresWrite(
@@ -839,6 +858,7 @@ def command_from_patch(
             recargo_amount=recargo_amount,
             devengo_date=operation_date or value_date or booked_date,
         ),
+        operation=operation,
     )
     return ManualLedgerTransactionCommand(
         bucket_id=bucket_id,

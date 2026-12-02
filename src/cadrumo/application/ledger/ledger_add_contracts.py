@@ -163,6 +163,10 @@ class LedgerAddRequest(BaseModel):
         _AddOptionalDecimalText,
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.iva_amount_eur")),
     ] = None
+    recargo_amount_eur: Annotated[
+        _AddOptionalDecimalText,
+        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.recargo_amount_eur")),
+    ] = None
     iva_category: Annotated[
         _AddIvaCategory,
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.iva_category")),
@@ -287,6 +291,7 @@ class LedgerAddRequest(BaseModel):
         "recargo_amount",
         "taxable_base_eur",
         "iva_amount_eur",
+        "recargo_amount_eur",
     )
     @classmethod
     def _canonical_decimal_inputs(cls, value: str | None, info: object) -> str | None:

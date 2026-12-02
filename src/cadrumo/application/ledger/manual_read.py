@@ -251,6 +251,7 @@ def _eur_figures_payload(transaction: Transaction) -> dict[str, str | None]:
     return {
         "taxable_base_eur": _display_optional_decimal(figures.taxable_base_eur),
         "iva_amount_eur": _display_optional_decimal(figures.iva_amount_eur),
+        "recargo_amount_eur": _display_optional_decimal(figures.recargo_amount_eur),
         "eur_figures_origin": figures.origin.value,
         "eur_figures_rate": _display_optional_decimal(figures.rate),
         "eur_figures_rate_date": None if figures.rate_date is None else figures.rate_date.isoformat(),

@@ -157,7 +157,15 @@ def _normalise_update_dates(patch_values: dict[str, object]) -> None:
 
 
 def _normalise_update_amounts(patch_values: dict[str, object]) -> None:
-    for field_name in ("amount", "taxable_base", "iva_rate", "iva_amount", "taxable_base_eur", "iva_amount_eur"):
+    for field_name in (
+        "amount",
+        "taxable_base",
+        "iva_rate",
+        "iva_amount",
+        "taxable_base_eur",
+        "iva_amount_eur",
+        "recargo_amount_eur",
+    ):
         if field_name in patch_values and patch_values[field_name] is not None:
             raw_value = patch_values[field_name]
             value = try_parse_canonical_decimal(str(raw_value), signed=field_name != "amount")

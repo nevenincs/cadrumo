@@ -3642,6 +3642,7 @@ cli:
         deklarált szektorral.
       purchase_invoice_evidence_help: A beszerzési számlához tartozó bizonyíték kanonikus
         azonosítója.
+      recargo_amount_eur_help: Egyenértékűségi pótdíj euróban, más pénznemű mozgáshoz.
       recargo_amount_help: A recargo de equivalencia rendszerű kiskereskedőnek történő
         értékesítésre felszámított recargo-tétel (LIVA 161. cikk); a Modelo 303 recargo-tételébe
         IVA-kulcs szerint összesítve
@@ -3863,6 +3864,7 @@ cli:
       reason_help: Szabadszöveges indok, amelyet kézi besoroláskor a tranzakció jegyzeteibe
         és a besorolási döntés indokaként (az `aeat app ledger view` parancsban látható)
         is rögzít, vagy egy `--reject` döntéssel együtt rögzít.
+      recargo_amount_eur_help: Egyenértékűségi pótdíj euróban, más pénznemű mozgáshoz.
       recargo_amount_help: Az ezen a mozgáson felszámított recargo de equivalencia
         (LIVA 161. cikk). Vásárlásnál csak akkor fogadható el, ha a profil IVA-rendszere
         a recargo de equivalencia; az alappal és az IVA-összeggel együtt ki kell adnia
@@ -4311,6 +4313,7 @@ cli:
       notes_help: Az új megjegyzéseid.
       operation_date_help: Az áfa új esedékessége a LIVA 75. cikke szerint (ÉÉÉÉ-HH-NN).
         Előlegnél a beérkezés napja.
+      recargo_amount_eur_help: Egyenértékűségi pótdíj euróban, más pénznemű mozgáshoz.
       taxable_base_eur_help: Adóalap euróban, más pénznemű mozgáshoz.
       taxable_base_help: Új ÁFA-mentes alapösszeg.
       value_date_help: Új értékdátum (ÉÉÉÉ-HH-NN).

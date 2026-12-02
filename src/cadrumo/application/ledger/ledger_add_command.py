@@ -155,14 +155,15 @@ def prepare_ledger_add_command(
 
 
 def _stated_eur_figures(payload: LedgerAddRequest) -> EurTaxSubstrate | None:
-    """Return the euro base and cuota the person states for a foreign-currency row, if any."""
+    """Return the euro base, cuota and recargo the person states for a foreign-currency row, if any."""
     base = parse_ledger_add_decimal(payload.taxable_base_eur, label="taxable-base-eur")
     cuota = parse_ledger_add_decimal(payload.iva_amount_eur, label="iva-amount-eur")
-    if base is None and cuota is None:
+    recargo = parse_ledger_add_decimal(payload.recargo_amount_eur, label="recargo-amount-eur")
+    if base is None and cuota is None and recargo is None:
         return None
     if base is None or cuota is None:
         raise TransactionValidationError("the euro base and the euro cuota are stated together")
-    return stated_eur_tax_substrate(taxable_base_eur=base, iva_amount_eur=cuota)
+    return stated_eur_tax_substrate(taxable_base_eur=base, iva_amount_eur=cuota, recargo_amount_eur=recargo)
 
 
 def _resolve_ledger_add_dates(payload: LedgerAddRequest) -> tuple[date, date | None, Decimal]:

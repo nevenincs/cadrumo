@@ -2378,9 +2378,10 @@ errors:
         del tipus de referència del Banc Central Europeu ni d'un tipus que hagis declarat,
         així que no és el tipus que fixa l'article 79.Once de la Llei de l'IVA. Indica
         tu la base i la quota en euros.
-      recargo_not_converted: Aquest moviment porta recàrrec d'equivalència, l'import
-        en euros del qual encara no es pot indicar enlloc, així que no se'n poden
-        calcular els imports en euros.
+      recargo_rate_not_published: Aquest moviment porta un recàrrec d'equivalència
+        que no correspon al tipus que la llei publica per al seu tipus d'IVA en la
+        data de meritació, així que no se'n pot calcular el recàrrec en euros. Indica
+        tu la base, la quota i el recàrrec en euros.
     import_source_invalid: l'origen no és un extracte bancari vàlid
     ledger_import_failed: 'No es pot importar l''extracte bancari: {reason}'
     ledger_import_own_account_mismatch: L'extracte indica un compte diferent del compte

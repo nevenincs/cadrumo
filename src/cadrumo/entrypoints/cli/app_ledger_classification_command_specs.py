@@ -102,6 +102,9 @@ LEDGER_CLASSIFICATION_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 "taxable_base_eur", ("--taxable-base-eur",), "cli.ledger.classify.taxable_base_eur_help"
             ),
             optional_text_option("iva_amount_eur", ("--iva-amount-eur",), "cli.ledger.classify.iva_amount_eur_help"),
+            optional_text_option(
+                "recargo_amount_eur", ("--recargo-amount-eur",), "cli.ledger.classify.recargo_amount_eur_help"
+            ),
             irpf_category_option("cli.ledger.classify.irpf_category_help"),
             optional_text_option(
                 "m210_tipo_renta_code", ("--m210-tipo-renta-code",), "cli.ledger.classify.m210_tipo_renta_code_help"

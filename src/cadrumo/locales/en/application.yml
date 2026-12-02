@@ -1211,6 +1211,7 @@ application:
         prorrata_sector: Prorrata sector
         purchase_invoice_evidence_id: Purchase invoice evidence id
         recargo_amount: Equivalence surcharge amount
+        recargo_amount_eur: Recargo de equivalencia in euros
         source_jurisdiction: Source jurisdiction (country code)
         taxable_base: Taxable base
         taxable_base_eur: Tax base in euros

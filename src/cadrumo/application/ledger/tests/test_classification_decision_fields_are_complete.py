@@ -60,6 +60,7 @@ _REQUEST_ONLY_NAMES: dict[str, str] = {
     "classification": "the bulk table's column for business_classification",
     "taxable_base_eur": "the euro base of eur_tax_substrate, as a request states it",
     "iva_amount_eur": "the euro cuota of eur_tax_substrate, as a request states it",
+    "recargo_amount_eur": "the euro recargo of eur_tax_substrate, as a request states it",
     "derive_eur_figures": "asks for eur_tax_substrate to be derived from the stored rate",
 }
 """Members of a request model that name the row or carry a decision field under another name."""

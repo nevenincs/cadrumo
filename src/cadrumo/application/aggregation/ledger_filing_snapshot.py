@@ -215,6 +215,13 @@ FINGERPRINT_FIELDS_V10: tuple[tuple[str, str], ...] = (
     ("iva_amount_eur", "eur_tax_substrate.iva_amount_eur"),
 )
 
+# V11 adds the euro recargo de equivalencia a foreign-currency row declares with
+# its euro base and cuota, which moves nothing V10 watches.
+FINGERPRINT_FIELDS_V11: tuple[tuple[str, str], ...] = (
+    *FINGERPRINT_FIELDS_V10,
+    ("recargo_amount_eur", "eur_tax_substrate.recargo_amount_eur"),
+)
+
 _FINGERPRINT_FIELD_SETS: Final[Mapping[int, tuple[tuple[str, str], ...]]] = {
     1: FINGERPRINT_FIELDS_V1,
     2: FINGERPRINT_FIELDS_V2,
@@ -225,10 +232,11 @@ _FINGERPRINT_FIELD_SETS: Final[Mapping[int, tuple[tuple[str, str], ...]]] = {
     8: FINGERPRINT_FIELDS_V8,
     9: FINGERPRINT_FIELDS_V9,
     10: FINGERPRINT_FIELDS_V10,
+    11: FINGERPRINT_FIELDS_V11,
 }
 
 #: The version every NEW snapshot is sealed under.
-CURRENT_FINGERPRINT_FIELD_SET_VERSION: Final = 10
+CURRENT_FINGERPRINT_FIELD_SET_VERSION: Final = 11
 
 #: The first version whose hash sees a row's operation date.
 OPERATION_DATE_FIELD_SET_VERSION: Final = 5

@@ -31,6 +31,7 @@ LedgerClassifyPatchField = Literal[
     "recargo_amount",
     "taxable_base_eur",
     "iva_amount_eur",
+    "recargo_amount_eur",
     "irpf_category",
     "m210_income_classification",
     "iva_category",
@@ -59,6 +60,7 @@ CLASSIFY_FIELD_NAMES = frozenset(
         "recargo_amount",
         "taxable_base_eur",
         "iva_amount_eur",
+        "recargo_amount_eur",
         "irpf_category",
         "m210_income_classification",
         "iva_category",
@@ -115,6 +117,7 @@ class LedgerClassifyPatch(BaseModel):
     recargo_amount: LedgerClassifyDecimalText | None = None
     taxable_base_eur: LedgerClassifyDecimalText | None = None
     iva_amount_eur: LedgerClassifyDecimalText | None = None
+    recargo_amount_eur: LedgerClassifyDecimalText | None = None
     irpf_category: LedgerClassifyLongText | None = None
     iva_category: LedgerClassifyShortText | None = None
     exemption_article: LedgerClassifyShortText | None = None
@@ -144,7 +147,15 @@ class LedgerClassifyPatch(BaseModel):
         return classification.value
 
     @field_validator(
-        "business_pct", "taxable_base", "iva_rate", "iva_amount", "recargo_amount", "taxable_base_eur", "iva_amount_eur"
+        "business_pct",
+        "taxable_base",
+        "iva_rate",
+        "iva_amount",
+        "recargo_amount",
+        "taxable_base_eur",
+        "iva_amount_eur",
+        "recargo_amount_eur",
+        "recargo_amount_eur",
     )
     @classmethod
     def _canonical_decimal_text(cls, value: str | None, info: ValidationInfo) -> str | None:

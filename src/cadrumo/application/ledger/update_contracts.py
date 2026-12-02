@@ -41,6 +41,7 @@ LEDGER_UPDATE_FIELD_NAMES = frozenset(
         "iva_amount",
         "taxable_base_eur",
         "iva_amount_eur",
+        "recargo_amount_eur",
         "irpf_category",
         "notes",
         "group_label",
@@ -66,6 +67,7 @@ LedgerUpdatePatchField = Literal[
     "iva_amount",
     "taxable_base_eur",
     "iva_amount_eur",
+    "recargo_amount_eur",
     "irpf_category",
     "notes",
     "group_label",
@@ -105,6 +107,7 @@ class LedgerUpdatePatch(BaseModel):
     iva_amount: _DecimalText | None = None
     taxable_base_eur: _DecimalText | None = None
     iva_amount_eur: _DecimalText | None = None
+    recargo_amount_eur: _DecimalText | None = None
     irpf_category: _UpdateText | None = None
     notes: _UpdateText | None = None
     group_label: Annotated[str, Field(max_length=LEDGER_GROUP_LABEL_MAX)] | None = None
@@ -123,13 +126,15 @@ class LedgerUpdatePatch(BaseModel):
             raise ValueError("ledger update dates must use YYYY-MM-DD")
         return value
 
-    @field_validator("amount", "taxable_base", "iva_rate", "iva_amount", "taxable_base_eur", "iva_amount_eur")
+    @field_validator(
+        "amount", "taxable_base", "iva_rate", "iva_amount", "taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"
+    )
     @classmethod
     def _canonical_decimal_text(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value is None:
             return None
         field_name = info.field_name or ""
-        is_amount = field_name in {"amount", "taxable_base_eur", "iva_amount_eur"}
+        is_amount = field_name in {"amount", "taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"}
         # Only euro amounts are held to cents; a rate keeps the fraction digits it has (0.052).
         parsed = try_parse_canonical_decimal(
             value, signed=not is_amount, max_fraction_digits=None if field_name == "iva_rate" else CENT_FRACTION_DIGITS

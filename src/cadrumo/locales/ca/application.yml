@@ -1274,6 +1274,7 @@ application:
         prorrata_sector: Sector de prorrata
         purchase_invoice_evidence_id: Identificador del justificant de compra
         recargo_amount: Import del recàrrec d'equivalència
+        recargo_amount_eur: Recàrrec d'equivalència en euros
         source_jurisdiction: Jurisdicció d'origen (codi de país)
         taxable_base: Base imposable
         taxable_base_eur: Base imposable en euros

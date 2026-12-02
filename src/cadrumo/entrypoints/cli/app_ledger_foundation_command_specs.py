@@ -135,6 +135,9 @@ LEDGER_FOUNDATION_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             optional_text_option("iva_amount", ("--iva-amount",), "cli.ledger.add.iva_amount_help"),
             optional_text_option("taxable_base_eur", ("--taxable-base-eur",), "cli.ledger.add.taxable_base_eur_help"),
             optional_text_option("iva_amount_eur", ("--iva-amount-eur",), "cli.ledger.add.iva_amount_eur_help"),
+            optional_text_option(
+                "recargo_amount_eur", ("--recargo-amount-eur",), "cli.ledger.add.recargo_amount_eur_help"
+            ),
             option_from_application_contract(IVA_CATEGORY_INPUT, "cli.ledger.classify.iva_category_help"),
             option_from_application_contract(DEDUCTION_FACT_KIND_INPUT, "cli.ledger.classify.deduction_fact_kind_help"),
             optional_text_option(

@@ -104,6 +104,7 @@ def _resolve_manual_field_value(
         "recargo_amount",
         "taxable_base_eur",
         "iva_amount_eur",
+        "recargo_amount_eur",
     }:
         return _manual_decimal_value(field_name, value)
     return _resolve_manual_authority_value(field_name, value, current=current, operation=operation)

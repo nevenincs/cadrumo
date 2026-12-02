@@ -2361,9 +2361,10 @@ errors:
         no del tipo de referencia del Banco Central Europeo ni de un tipo que hayas
         declarado, así que no es el tipo que fija el artículo 79.Once de la Ley del
         IVA. Indica tú la base y la cuota en euros.
-      recargo_not_converted: Este movimiento lleva recargo de equivalencia, cuyo importe
-        en euros aún no tiene dónde indicarse, así que no se pueden calcular sus importes
-        en euros.
+      recargo_rate_not_published: Este movimiento lleva un recargo de equivalencia
+        que no corresponde al tipo que la ley publica para su tipo de IVA en la fecha
+        de devengo, así que no se puede calcular su recargo en euros. Indica tú la
+        base, la cuota y el recargo en euros.
     import_source_invalid: el origen no es un extracto bancario válido
     ledger_import_failed: 'No se puede importar el extracto bancario: {reason}'
     ledger_import_own_account_mismatch: El extracto indica una cuenta distinta de

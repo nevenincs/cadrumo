@@ -163,21 +163,27 @@ def lacks_eur_tax_substrate(transaction: Transaction) -> bool:
 
     ``value_in_eur`` converts the movement's gross, not its base and cuota. A
     Modelo 303 declares those in euros, so a converted row is declarable only
-    once it holds them (:attr:`Transaction.eur_tax_substrate`), and only while
-    it carries no recargo de equivalencia, whose euro figure has no field.
+    once it holds them (:attr:`Transaction.eur_tax_substrate`), and a row
+    carrying a recargo de equivalencia only once they include its euro recargo.
     """
     if transaction.raw.currency == DEFAULT_CURRENCY or transaction.value_in_eur is None:
         return False
-    return transaction.eur_tax_substrate is None or transaction.recargo_amount not in (None, Decimal(0))
+    figures = transaction.eur_tax_substrate
+    if figures is None:
+        return True
+    return transaction.recargo_amount not in (None, Decimal(0)) and figures.recargo_amount_eur is None
 
 
 def effective_eur_recargo_amount(transaction: Transaction) -> Decimal | None:
     """Return the EUR-equivalent ``recargo_amount``, or ``None`` if unset.
 
-    Same native-currency contract and ``fx_rate`` conversion as :func:`effective_eur_iva_amount`.
+    Same native-currency contract, declared euro figure and ``fx_rate``
+    conversion as :func:`effective_eur_iva_amount`.
     """
     if transaction.recargo_amount is None:
         return None
+    if transaction.eur_tax_substrate is not None and transaction.eur_tax_substrate.recargo_amount_eur is not None:
+        return transaction.eur_tax_substrate.recargo_amount_eur
     if is_non_eur_without_conversion(transaction):
         raise AggregationConfigError(
             translated_message=tr("aggregation.service.errors.currency_conversion_required"),

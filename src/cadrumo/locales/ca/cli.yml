@@ -3669,6 +3669,8 @@ cli:
       prorrata_sector_help: Identificador del sector diferenciat (arts. 9.1.c i 101
         LIVA) al qual pertany aquest input; ha de coincidir amb un sector ja declarat.
       purchase_invoice_evidence_help: Id de justificant de factura de compra
+      recargo_amount_eur_help: Recàrrec d'equivalència en euros, per a un moviment
+        en una altra divisa
       recargo_amount_help: Quota del recàrrec d'equivalència repercutida en aquesta
         venda a un minorista en recàrrec (art. 161 LIVA); s'agrega a la quota de recàrrec
         del Model 303 per tipus d'IVA
@@ -3894,6 +3896,8 @@ cli:
       reason_help: Motiu en text lliure que es registra com a notes del moviment i
         com a motiu de la decisió de classificació (visible a `aeat app ledger view`),
         o amb una decisió `--reject`.
+      recargo_amount_eur_help: Recàrrec d'equivalència en euros, per a un moviment
+        en una altra divisa
       recargo_amount_help: Recàrrec d'equivalència repercutit en aquest moviment (art.
         161 LIVA). En una compra només s'admet si el règim d'IVA del perfil és el
         recàrrec d'equivalència; amb la base i la quota d'IVA ha de sumar l'import
@@ -4335,6 +4339,8 @@ cli:
       notes_help: Les teves notes noves
       operation_date_help: Nova data de la meritació de l'IVA segons l'art. 75 LIVA
         (AAAA-MM-DD). En una bestreta, la data del cobrament.
+      recargo_amount_eur_help: Recàrrec d'equivalència en euros, per a un moviment
+        en una altra divisa
       taxable_base_eur_help: Base imposable en euros, per a un moviment en una altra
         divisa
       taxable_base_help: Nou import de base imposable
