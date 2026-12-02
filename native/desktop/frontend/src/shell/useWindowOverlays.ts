@@ -24,7 +24,23 @@ export function useWindowOverlays() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [installationOpen, setInstallationOpen] = useState(false);
+  const [installationOpen, showInstallation] = useState(false);
+  // Instalación opened from Settings goes back to Settings when it is left;
+  // opened from anywhere else, it simply closes. Settings is still shown at
+  // the moment its row opens Instalación, which is how the origin is read.
+  const settingsShown = useRef(false);
+  useEffect(() => {
+    settingsShown.current = settingsOpen;
+  }, [settingsOpen]);
+  const returnToSettings = useRef(false);
+  const setInstallationOpen = useCallback((open: boolean) => {
+    if (open) returnToSettings.current = settingsShown.current;
+    else if (returnToSettings.current) {
+      returnToSettings.current = false;
+      setSettingsOpen(true);
+    }
+    showInstallation(open);
+  }, []);
   const [menu, setMenu] = useState<ShownMenu | null>(null);
   // Menus: the shell draws every one, in the Cadrumo theme, whichever host it
   // runs in. The caller places it: at the pointer, or at what holds focus.

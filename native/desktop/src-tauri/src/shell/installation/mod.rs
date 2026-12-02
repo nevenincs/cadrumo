@@ -283,10 +283,62 @@ pub async fn installation_recovery_read_back(
     super::blocking(move || Ok(state.read_back(copy))).await?
 }
 
+/// A file the person chose for an act that reads one: its path, which the
+/// form carries to the command line, and its name, which the window shows.
+#[derive(Debug, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "InstallationPickedFile")
+)]
+pub struct PickedFile {
+    path: String,
+    name: String,
+}
+
+/// Opens the native dialog for one file of the kinds the served form names;
+/// null when it closes without a choice. Only the kinds an installation act
+/// reads are ever offered.
+#[tauri::command]
+pub async fn installation_pick_file<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
+    filter_label: String,
+    kinds: Option<Vec<String>>,
+) -> std::result::Result<Option<PickedFile>, wire::CommandFailure> {
+    if !super::picked_files::label_admitted(&filter_label) {
+        return Err(failure(ErrorCode::InvalidArguments).into());
+    }
+    let kinds =
+        super::picked_files::Kinds::narrowed(super::picked_files::Purpose::Installation, kinds)
+            .map_err(|_| failure(ErrorCode::InvalidArguments))?;
+    let chosen = super::picked_files::choose_kinds(
+        window,
+        super::picked_files::Pick::File,
+        kinds,
+        filter_label,
+    )
+    .await
+    .map_err(|_| failure(ErrorCode::DesktopUnavailable))?;
+    let Some(path) = chosen.into_iter().next() else {
+        return Ok(None);
+    };
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_owned)
+        .ok_or_else(|| failure(ErrorCode::InvalidArguments))?;
+    let path = path
+        .into_os_string()
+        .into_string()
+        .map_err(|_| failure(ErrorCode::InvalidArguments))?;
+    Ok(Some(PickedFile { path, name }))
+}
+
 pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
     crate::app::commands![
         installation_catalogue,
         installation_act,
-        installation_recovery_read_back
+        installation_recovery_read_back,
+        installation_pick_file
     ]
 }

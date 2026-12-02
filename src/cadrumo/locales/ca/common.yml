@@ -8298,7 +8298,12 @@ tui:
       retention_override_reason: Motiu per eliminar-los abans d'hora
       source_digest: Empremta de la còpia de seguretat
       trusted_key: Clau pública en què confies
+    file:
+      change: Canvia el fitxer
+      choose: Tria un fitxer
+      filter: Fitxers
     hint:
+      file: Tria el fitxer en aquest equip.
       json: Un valor JSON.
       optional: Opcional.
       path: Un camí d'aquest equip.
@@ -8311,15 +8316,150 @@ tui:
     passphrase:
       label: Contrasenya del perfil
       required: Introdueix la contrasenya del perfil.
-    profiles:
-      column:
-        active: Actiu
-        id: Identificador
-        label: Nom
+    result:
+      archive_import:
+        no_recovery: No té codi de recuperació; el pots configurar des d'aquesta pantalla.
+        recovery_enrolled: Conserva el seu codi de recuperació.
+        restored: S'ha restaurat el perfil «{label}».
+      archive_inspect:
+        summary: És una còpia de seguretat d'un perfil de Cadrumo creada el {date}.
+      archive_prepare:
+        read: S'ha llegit la còpia de seguretat. Ja la pots restaurar.
+      area:
+        all: Totes les àrees
+        cache: Còpies temporals
+        exports: Exportacions
+        logs: Registre d'activitat
+        state: Dades dels perfils
+      inventory:
+        column:
+          area: Àrea
+          entries: Elements
+          reclaimable: Es pot alliberar
+          size: Mida
+          state: Estat
+        total: En total, {entries} elements que ocupen {size}.
+      logs:
+        open: Obre la carpeta del registre
+        open_hint: Obre la carpeta per veure o compartir el registre.
+        where: Cadrumo desa el registre d'activitat a la carpeta de registres del
+          seu emmagatzematge en aquest equip.
+      occupancy:
+        absent: Encara no existeix
+        empty: Buida
+        populated: Amb contingut
+        unresolved: No s'ha pogut llegir
+      profile_create:
+        created: S'ha creat el perfil «{label}».
+        selected: Ara és el perfil en ús.
+        sign_in: Inicia la sessió per començar a fer-lo servir.
+      profile_health:
+        capsule_unreadable: No es pot llegir el magatzem protegit del perfil en ús.
+        dangling_pointer: El perfil en ús ja no existeix en aquest equip.
+        incomplete: El perfil en ús encara no està configurat del tot.
+        missing_profile_record: Falten les dades del perfil en ús.
+        none: No hi ha cap perfil en ús.
+        pointer_unreadable: No es pot llegir l'ajust que indica el perfil en ús.
+        profile_locked: El perfil en ús està bloquejat fins que iniciïs la sessió.
+        profile_record_unreadable: No es poden llegir les dades del perfil en ús.
+        ready: El perfil en ús està a punt.
+      profile_list:
+        column:
+          active: En ús
+          name: Nom
+        create: Crea el teu primer perfil.
+        empty: Encara no hi ha perfils en aquest equip.
+      recovery:
+        already_enrolled: Aquest perfil ja tenia un codi de recuperació; no ha canviat
+          res.
+        disabled: S'ha eliminat el codi de recuperació.
+        enrolled: El codi de recuperació està configurat.
+        none: Aquest perfil no tenia codi de recuperació; no ha canviat res.
+      repair_profile:
+        can_clear: Pots esborrar l'ajust de perfil en ús; no s'elimina cap perfil.
+        cleared: S'ha esborrat l'ajust de perfil en ús.
+        record_readable: Les dades de {name} es poden llegir.
+        record_unreadable: Les dades de {name} no es poden llegir.
+        unnamed: aquest perfil
+      report:
+        check:
+          auth_readiness: Inici de sessió a l'AEAT
+          other: Una altra comprovació
+          profile_readiness: Dades del perfil
+          profile_storage: Perfil en ús
+          secure_objects: Registres xifrats
+          secure_state: Dades desades
+        checks: Comprovacions
+        log_missing: La carpeta del registre d'activitat encara no existeix.
+        overall:
+          fail: Alguna cosa de la teva instal·lació no funciona.
+          not_checked: Algunes parts de la teva instal·lació no s'han pogut comprovar;
+            res no ha fallat.
+          ok: La teva instal·lació està en ordre.
+          warn: La teva instal·lació funciona, però convé revisar alguna cosa.
+        status:
+          fail: No funciona
+          not_checked: Sense comprovar
+          ok: En ordre
+          warn: Convé revisar-ho
+        version: Versió de Cadrumo
+      reset:
+        deleted: Eliminats
+        none: No hi ha cap reinici en curs.
+        pause:
+          pointer_changed: El perfil en ús ha canviat després de començar el reinici.
+          retention_unresolved: Alguns perfils encara són dins del termini legal de
+            conservació.
+          target_state_changed: Un perfil ha canviat després de començar el reinici.
+        profiles: Perfils
+        remaining: Pendents
+        resume: Porta el reinici fins al final.
+        status:
+          complete: El reinici ha acabat.
+          incomplete: El reinici encara no ha acabat.
+          paused: El reinici està en pausa.
+      size:
+        bytes: '{amount} bytes'
+        gb: '{amount} GB'
+        kb: '{amount} KB'
+        mb: '{amount} MB'
+        tb: '{amount} TB'
+      storage_check:
+        area_issue: '{area}: {issue}'
+        drifted: Les teves carpetes d'emmagatzematge no estan com haurien d'estar.
+        healthy: Les teves carpetes d'emmagatzematge estan en ordre.
+        issue:
+          missing_path: falta una carpeta.
+          path_type_mismatch: hi ha un fitxer on hauria d'haver-hi una carpeta.
+          permissions_drifted: els permisos d'accés de la carpeta han canviat.
+        remedy: Crea les carpetes que falten; no es toca res del que ja existeix.
+      storage_init:
+        already_present: Ja existien
+        created: Carpetes creades
+      storage_reclaim:
+        area: Àrea
+        refused: '{area} conté dades que no es poden tornar a generar, així que no
+          s''ha eliminat res; queden {entries} elements.'
+        removed: Elements eliminats
+        retained: Elements conservats
+        would_remove: Això eliminaria {entries} elements de {area}.
+      verify:
+        refused:
+          content: El contingut del PDF no coincideix amb el que Cadrumo va signar.
+          not_cadrumo: Aquest PDF no és un resum de càlcul de Cadrumo.
+          signature: La signatura d'aquest PDF no és vàlida.
+          store: Aquest PDF no coincideix amb els càlculs desats en aquest equip.
+          unreadable: No es pot llegir aquest PDF.
+        valid_unpinned: Aquest PDF és un resum de Cadrumo i no ha canviat des que
+          es va signar.
+        verified: Aquest PDF és el que Cadrumo va signar i no ha canviat.
+        verified_with_later_changes: Aquest PDF és el que Cadrumo va signar i no ha
+          canviat. Des d'aleshores, el càlcul desat ha avançat; per exemple, es va
+          presentar o es va substituir.
     status:
       completed: Fet.
-      effect_unknown: La connexió va acabar abans que arribés una resposta ({code}).
-        Pot ser que s'hagi executat; comprova-ho abans de tornar-ho a executar.
+      effect_unknown: La connexió va acabar abans que arribés una resposta. Pot ser
+        que s'hagi executat; comprova-ho abans de tornar-ho a executar.
       failed: El servei local s'ha aturat per una fallada ({act}). El detall és al
         seu registre.
       failed_unknown: El servei local s'ha aturat per una fallada ({act}). Pot ser
@@ -8329,11 +8469,9 @@ tui:
       progress: S'està consultant el servei local…
       recovery_declined: No has confirmat el codi de recuperació, així que no se n'ha
         configurat cap.
-      refused: Rebutjat ({code}).
-      unreachable: El servei local no ha acceptat la sol·licitud ({code}).
+      refused: No s'ha fet.
+      unreachable: El servei local no ha acceptat la sol·licitud.
     title: Instal·lació i reparació
-    verdict:
-      outcome: 'Resultat de la verificació: {outcome}'
   ledger:
     activity_asset:
       acquisition_candidates: Adquisicions candidates

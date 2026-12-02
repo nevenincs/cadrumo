@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  FIXTURE_PICKED_NAME,
+  FIXTURE_PICKED_PATH,
   FIXTURE_RECOVERY_CODE,
   servedInstallation,
 } from "../../src/dev/installationFixture";
@@ -170,4 +172,162 @@ test("Settings offers no Instalación where the host runs no installation act", 
     .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
     .click();
   await expect(page.locator("[data-settings-installation]")).toHaveCount(0);
+});
+
+const read = (act: string) => served.reads[act]!;
+const actButton = (dialog: ReturnType<Page["locator"]>, act: string) =>
+  dialog.locator(`[data-installation-act="${act}"]`);
+const back = (dialog: ReturnType<Page["locator"]>) =>
+  dialog.locator("[data-installation-back]");
+
+// Words no screen shows: raw members, vocabulary tokens and identifiers.
+const RAW = [
+  "storage_root",
+  "footprint_bytes",
+  "entry_count",
+  "disposition",
+  "package_name",
+  "log_file",
+  "cli_path",
+  "action_id",
+  "audience",
+  "valid_unpinned",
+  "text_layer_mismatch",
+  "aaaaaaaa-aaaa",
+];
+
+async function expectPlain(dialog: ReturnType<Page["locator"]>) {
+  const text = await dialog.innerText();
+  for (const raw of RAW) expect(text).not.toContain(raw);
+}
+
+test("the storage inventory renders its served table with worded areas and human sizes", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  await actButton(dialog, "storage_inventory").click();
+  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  const outcome = dialog.locator('[data-installation-outcome="settled"]');
+  const table = read("storage_inventory").sections[0]!.table!;
+  for (const column of table.columns)
+    await expect(outcome.locator("th", { hasText: column })).toBeVisible();
+  for (const row of table.rows)
+    for (const cell of row) await expect(outcome).toContainText(cell);
+  await expectPlain(dialog);
+});
+
+test("the diagnosis shows its verdict and rows, and its way out opens the act it names", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  await actButton(dialog, "repair_report").click();
+  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  const report = read("repair_report");
+  const outcome = dialog.locator('[data-installation-outcome="settled"]');
+  await expect(outcome.getByRole("status")).toHaveText(report.status);
+  for (const row of report.sections.flatMap((section) => section.rows))
+    await expect(outcome).toContainText(row.label);
+  await expectPlain(dialog);
+  await outcome.locator('[data-installation-door="profile_list"]').click();
+  await expect(
+    dialog.locator('[data-installation-chosen="profile_list"]'),
+  ).toBeVisible();
+  expect(await calls(page)).toContain("installation.act:profile_list");
+});
+
+test("the log task says where the log is kept and opens its folder, showing no lines", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  await actButton(dialog, "repair_logs").click();
+  await expect(dialog.locator("[data-installation-field]")).toHaveCount(0);
+  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  const outcome = dialog.locator('[data-installation-outcome="settled"]');
+  await expect(outcome).not.toContainText("synthetic log line");
+  await outcome.locator('[data-installation-door="reveal_logs"]').click();
+  expect(await calls(page)).toContain("installation.reveal_logs");
+});
+
+test("verifying a summary chooses the file in the system dialog, asks for no key, and says one verdict", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  await actButton(dialog, "report_verify_document").click();
+  const field = dialog.locator('[data-installation-field="path"]');
+  await expect(field.locator("input")).toHaveCount(0);
+  await expect(
+    dialog.locator('[data-installation-field="trusted_key"]'),
+  ).toHaveCount(0);
+  await field.getByRole("button").click();
+  await expect(field.locator("[data-installation-file-name]")).toHaveText(
+    FIXTURE_PICKED_NAME,
+  );
+  await expect(field).not.toContainText(FIXTURE_PICKED_PATH);
+  expect(await calls(page)).toContain("installation.pick_file:pdf");
+  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  const outcome = dialog.locator('[data-installation-outcome="settled"]');
+  await expect(outcome.getByRole("status")).toHaveText(
+    read("report_verify_document").status,
+  );
+  await expect(outcome.locator("[data-installation-section]")).toHaveCount(0);
+  await expectPlain(dialog);
+});
+
+test("an area choice offers worded areas, and an empty option only where it means every area", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  const field = (act: string) =>
+    offer((each) => each.act === act).fields.find(
+      (each) => each.name === "area",
+    )!;
+  await actButton(dialog, "storage_inventory").click();
+  const inventory = field("storage_inventory");
+  await expect(dialog.locator("option")).toHaveText([
+    inventory.empty_choice!,
+    ...inventory.choices.map((choice) => choice.label),
+  ]);
+  await back(dialog).click();
+  await actButton(dialog, "storage_reclaim").click();
+  await expect(dialog.locator("option")).toHaveText(
+    field("storage_reclaim").choices.map((choice) => choice.label),
+  );
+});
+
+test("reopening Instalación shows the task list, not the last task's result", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  await actButton(dialog, "profile_list").click();
+  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  await expect(
+    dialog.locator('[data-installation-outcome="settled"]'),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-settings-installation]").click();
+  await expect(dialog.locator("[data-installation-list]")).toBeVisible();
+  await expect(dialog.locator("[data-installation-outcome]")).toHaveCount(0);
+});
+
+test("after a task, Volver returns to the list and another task opens on its first click", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  await actButton(dialog, "profile_list").click();
+  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  await back(dialog).click();
+  await expect(dialog.locator("[data-installation-list]")).toBeVisible();
+  const next = actButton(dialog, "storage_check");
+  await expect(next).not.toHaveAttribute("aria-pressed");
+  await next.click();
+  await expect(
+    dialog.locator('[data-installation-chosen="storage_check"]'),
+  ).toBeVisible();
+});
+
+test("Volver from the task list returns to Settings", async ({ page }) => {
+  const dialog = await openInstallation(page);
+  await back(dialog).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("[data-settings-installation]")).toBeVisible();
 });

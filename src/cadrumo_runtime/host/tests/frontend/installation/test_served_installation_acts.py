@@ -13,12 +13,13 @@ from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.storage_taxonomy import StorageArea
+from cadrumo.entrypoints.installation.result_document import area_label, count_text
 from cadrumo.entrypoints.installation.served import (
     InstallationActInputV1,
     InstallationActOutcomeV1,
     perform_served_act,
 )
-from cadrumo.entrypoints.installation.texts import field_label
+from cadrumo.entrypoints.installation.texts import act_label, field_label
 from cadrumo_client.contracts.installation_requests import InstallationAct
 from cadrumo_runtime.host.tests.installation_runtime import FAULT_TEXT
 
@@ -45,22 +46,28 @@ async def _run(served: ServedRuntime, document: InstallationActInputV1) -> Insta
 
 
 @pytest.mark.asyncio
-async def test_a_read_act_settles_at_once_with_its_lines_and_table(tmp_path: Path) -> None:
+async def test_a_read_act_settles_at_once_with_its_worded_table(tmp_path: Path) -> None:
     with serving_test_acts(tmp_path) as served:
         outcome = await _run(served, InstallationActInputV1(act=InstallationAct.STORAGE_INVENTORY))
 
         assert served.acts.inventories == [None]
     assert outcome.stage == "settled" and outcome.tone == "success"
     assert outcome.status == tr("tui.installation.status.completed")
-    assert outcome.table is not None and len(outcome.table.rows) == 1
-    assert outcome.table.rows[0][0] == "cache" and outcome.table.rows[0][3] == str(RECLAIMABLE_ENTRIES)
+    table = next(section.table for section in outcome.sections if section.table is not None)
+    assert len(table.rows) == 1
+    assert table.rows[0][0] == area_label(StorageArea.CACHE) and table.rows[0][2] == count_text(RECLAIMABLE_ENTRIES)
     assert not outcome.may_have_changed_records
-    assert not any("request_id" in line or "connection_id" in line for line in outcome.lines)
+    assert "request_id" not in outcome.model_dump_json() and str(served.root) not in outcome.model_dump_json()
 
 
 @pytest.mark.asyncio
 async def test_a_changing_act_is_previewed_unconfirmed_and_runs_only_when_confirmed(tmp_path: Path) -> None:
     refusal = get_registered_error_code(StorageReclaimUnconfirmedError).code
+    would_remove = tr(
+        "tui.installation.result.storage_reclaim.would_remove",
+        area=area_label(StorageArea.CACHE),
+        entries=count_text(RECLAIMABLE_ENTRIES),
+    )
     with serving_test_acts(tmp_path) as served:
         preview = await _run(
             served, InstallationActInputV1(act=InstallationAct.STORAGE_RECLAIM, values={"area": "cache"})
@@ -72,13 +79,14 @@ async def test_a_changing_act_is_previewed_unconfirmed_and_runs_only_when_confir
         )
         assert served.acts.reclaims == [(StorageArea.CACHE, False), (StorageArea.CACHE, True)]
 
-    assert preview.stage == "preview" and preview.tone == "warning" and refusal in preview.status
+    assert preview.stage == "preview" and preview.tone == "warning"
+    assert preview.status == tr("tui.installation.status.refused") and refusal not in preview.model_dump_json()
+    assert [line for section in preview.sections for line in section.lines] == [would_remove]
     assert not preview.may_have_changed_records
     assert confirmed.stage == "settled" and confirmed.tone == "success"
     assert confirmed.may_have_changed_records
-    assert any(
-        line.startswith("removed_entries") and line.endswith(str(RECLAIMABLE_ENTRIES)) for line in confirmed.lines
-    )
+    rows = [(row.label, row.value) for section in confirmed.sections for row in section.rows]
+    assert (tr("tui.installation.result.storage_reclaim.removed"), count_text(RECLAIMABLE_ENTRIES)) in rows
 
 
 @pytest.mark.asyncio
@@ -137,7 +145,7 @@ async def test_a_refused_reset_a_fault_and_an_unserved_act_serve_what_the_runtim
         assert served.acts.resets == [False]
     assert reset.stage == "preview" and reset.tone == "warning"
     assert creating.stage == "settled" and creating.tone == "error" and creating.may_have_changed_records
-    assert creating.status == tr("tui.installation.status.failed_unknown", act="storage_init")
+    assert creating.status == tr("tui.installation.status.failed_unknown", act=act_label(InstallationAct.STORAGE_INIT))
     assert FAULT_TEXT not in creating.model_dump_json()
     assert report.tone == "error" and not report.may_have_changed_records
-    assert report.status == tr("tui.installation.status.unreachable", code="operation_unavailable")
+    assert report.status == tr("tui.installation.status.unreachable")

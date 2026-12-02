@@ -12,8 +12,8 @@ import type {
 // through the served layer, in every language. Regenerate with
 // dev.desktop_installation_fixture; never invent an act, field or word here.
 // The made-up runtime answers an act needing confirmation, sent unconfirmed,
-// with the served refusal that shows what it would do; any other act with the
-// served settled outcome of a read or of a change; an act handing out a code
+// with the served refusal that shows what it would do; a read with its own
+// served document, or the served settled outcome of a read or of a change; an act handing out a code
 // with a made-up synthetic code; and its read-back with the served change
 // when the copy matches, the served failure otherwise.
 
@@ -27,9 +27,16 @@ type Served = {
     "listed" | "enrolled" | "refused_preview" | "failed" | "invalid",
     InstallationOutcome
   >;
+  /** The settled document of each read the screen offers, by act. */
+  reads: Partial<Record<string, InstallationOutcome>>;
 };
 
 const SERVED = fixtures as unknown as Record<string, Served>;
+
+/** The synthetic file the made-up dialog answers with: its path, which the
+ * form carries, and its name, which the field shows. */
+export const FIXTURE_PICKED_PATH = "synthetic-folder/resumen-sintetico.pdf";
+export const FIXTURE_PICKED_NAME = "resumen-sintetico.pdf";
 
 /** The synthetic code the made-up runtime hands out. */
 export const FIXTURE_RECOVERY_CODE = "SYNTH-0000-0000-0000";
@@ -76,9 +83,22 @@ export function installationFixture({
         });
       return Promise.resolve(
         settled(
-          offer?.reads_only ? served.outcomes.listed : served.outcomes.enrolled,
+          offer?.reads_only
+            ? (served.reads[act] ?? served.outcomes.listed)
+            : served.outcomes.enrolled,
         ),
       );
+    },
+    pickFile(_filterLabel, kinds) {
+      say(`installation.pick_file:${(kinds ?? []).join(",")}`);
+      return Promise.resolve({
+        path: FIXTURE_PICKED_PATH,
+        name: FIXTURE_PICKED_NAME,
+      });
+    },
+    revealLogs() {
+      say("installation.reveal_logs");
+      return Promise.resolve(null);
     },
     readBack(copy) {
       say(`installation.read_back:${copy === null ? "declined" : "copy"}`);

@@ -8311,7 +8311,12 @@ tui:
       retention_override_reason: Motivo para eliminarlos antes de tiempo
       source_digest: Huella de la copia de seguridad
       trusted_key: Clave pública en la que confías
+    file:
+      change: Cambiar archivo
+      choose: Elegir archivo
+      filter: Archivos
     hint:
+      file: Elige el archivo en este equipo.
       json: Un valor JSON.
       optional: Opcional.
       path: Una ruta de este equipo.
@@ -8324,15 +8329,152 @@ tui:
     passphrase:
       label: Contraseña del perfil
       required: Introduce la contraseña del perfil.
-    profiles:
-      column:
-        active: Activo
-        id: Identificador
-        label: Nombre
+    result:
+      archive_import:
+        no_recovery: No tiene código de recuperación; puedes configurarlo desde esta
+          pantalla.
+        recovery_enrolled: Conserva su código de recuperación.
+        restored: Se ha restaurado el perfil «{label}».
+      archive_inspect:
+        summary: Es una copia de seguridad de un perfil de Cadrumo creada el {date}.
+      archive_prepare:
+        read: Se ha leído la copia de seguridad. Ya puedes restaurarla.
+      area:
+        all: Todas las áreas
+        cache: Copias temporales
+        exports: Exportaciones
+        logs: Registro de actividad
+        state: Datos de los perfiles
+      inventory:
+        column:
+          area: Área
+          entries: Elementos
+          reclaimable: Se puede liberar
+          size: Tamaño
+          state: Estado
+        total: En total, {entries} elementos que ocupan {size}.
+      logs:
+        open: Abrir la carpeta del registro
+        open_hint: Abre la carpeta para ver o compartir el registro.
+        where: Cadrumo guarda su registro de actividad en la carpeta de registros
+          de su almacenamiento en este equipo.
+      occupancy:
+        absent: Aún no existe
+        empty: Vacía
+        populated: Con contenido
+        unresolved: No se ha podido leer
+      profile_create:
+        created: Se ha creado el perfil «{label}».
+        selected: Ahora es el perfil en uso.
+        sign_in: Inicia sesión para empezar a usarlo.
+      profile_health:
+        capsule_unreadable: No se puede leer el almacén protegido del perfil en uso.
+        dangling_pointer: El perfil en uso ya no existe en este equipo.
+        incomplete: El perfil en uso todavía no está configurado del todo.
+        missing_profile_record: Faltan los datos del perfil en uso.
+        none: No hay ningún perfil en uso.
+        pointer_unreadable: No se puede leer el ajuste que indica el perfil en uso.
+        profile_locked: El perfil en uso está bloqueado hasta que inicies sesión.
+        profile_record_unreadable: No se pueden leer los datos del perfil en uso.
+        ready: El perfil en uso está listo.
+      profile_list:
+        column:
+          active: En uso
+          name: Nombre
+        create: Crea tu primer perfil.
+        empty: Todavía no hay perfiles en este equipo.
+      recovery:
+        already_enrolled: Este perfil ya tenía un código de recuperación; no ha cambiado
+          nada.
+        disabled: Se ha eliminado el código de recuperación.
+        enrolled: El código de recuperación está configurado.
+        none: Este perfil no tenía código de recuperación; no ha cambiado nada.
+      repair_profile:
+        can_clear: Puedes borrar el ajuste de perfil en uso; no se elimina ningún
+          perfil.
+        cleared: Se ha borrado el ajuste de perfil en uso.
+        record_readable: Los datos de {name} se pueden leer.
+        record_unreadable: Los datos de {name} no se pueden leer.
+        unnamed: este perfil
+      report:
+        check:
+          auth_readiness: Inicio de sesión en la AEAT
+          other: Otra comprobación
+          profile_readiness: Datos del perfil
+          profile_storage: Perfil en uso
+          secure_objects: Registros cifrados
+          secure_state: Datos guardados
+        checks: Comprobaciones
+        log_missing: La carpeta del registro de actividad todavía no existe.
+        overall:
+          fail: Algo de tu instalación no funciona.
+          not_checked: Algunas partes de tu instalación no se han podido comprobar;
+            nada ha fallado.
+          ok: Tu instalación está en orden.
+          warn: Tu instalación funciona, pero conviene revisar algo.
+        status:
+          fail: No funciona
+          not_checked: Sin comprobar
+          ok: En orden
+          warn: Conviene revisarlo
+        version: Versión de Cadrumo
+      reset:
+        deleted: Eliminados
+        none: No hay ningún reinicio en curso.
+        pause:
+          pointer_changed: El perfil en uso ha cambiado después de empezar el reinicio.
+          retention_unresolved: Algunos perfiles todavía están dentro de su plazo
+            legal de conservación.
+          target_state_changed: Un perfil ha cambiado después de empezar el reinicio.
+        profiles: Perfiles
+        remaining: Pendientes
+        resume: Lleva el reinicio hasta el final.
+        status:
+          complete: El reinicio ha terminado.
+          incomplete: El reinicio todavía no ha terminado.
+          paused: El reinicio está en pausa.
+      size:
+        bytes: '{amount} bytes'
+        gb: '{amount} GB'
+        kb: '{amount} KB'
+        mb: '{amount} MB'
+        tb: '{amount} TB'
+      storage_check:
+        area_issue: '{area}: {issue}'
+        drifted: Tus carpetas de almacenamiento no están como deberían.
+        healthy: Tus carpetas de almacenamiento están en orden.
+        issue:
+          missing_path: falta una carpeta.
+          path_type_mismatch: hay un archivo donde debería haber una carpeta.
+          permissions_drifted: los permisos de acceso de la carpeta han cambiado.
+        remedy: Crea las carpetas que faltan; no se toca nada de lo que ya existe.
+      storage_init:
+        already_present: Ya existían
+        created: Carpetas creadas
+      storage_reclaim:
+        area: Área
+        refused: '{area} contiene datos que no se pueden volver a generar, así que
+          no se ha eliminado nada; quedan {entries} elementos.'
+        removed: Elementos eliminados
+        retained: Elementos conservados
+        would_remove: Esto eliminaría {entries} elementos de {area}.
+      verify:
+        refused:
+          content: El contenido del PDF no coincide con lo que Cadrumo firmó.
+          not_cadrumo: Este PDF no es un resumen de cálculo de Cadrumo.
+          signature: La firma de este PDF no es válida.
+          store: Este PDF no coincide con los cálculos guardados en este equipo.
+          unreadable: No se puede leer este PDF.
+        valid_unpinned: Este PDF es un resumen de Cadrumo y no ha cambiado desde que
+          se firmó.
+        verified: Este PDF es el que Cadrumo firmó y no ha cambiado.
+        verified_with_later_changes: Este PDF es el que Cadrumo firmó y no ha cambiado.
+          Desde entonces, el cálculo guardado ha avanzado; por ejemplo, se presentó
+          o se sustituyó.
     status:
       completed: Hecho.
-      effect_unknown: La conexión terminó antes de que llegara una respuesta ({code}).
-        Puede que se haya ejecutado; compruébalo antes de volver a ejecutarlo.
+      effect_unknown: La conexión terminó antes de que llegara una respuesta. Puede
+        que se haya ejecutado; compruébalo antes de volver a ejecutarlo.
       failed: El servicio local se ha detenido por un fallo ({act}). El detalle está
         en su registro.
       failed_unknown: El servicio local se ha detenido por un fallo ({act}). Puede
@@ -8342,11 +8484,9 @@ tui:
       progress: Consultando al servicio local…
       recovery_declined: No has confirmado el código de recuperación, así que no se
         ha configurado ninguno.
-      refused: Rechazado ({code}).
-      unreachable: El servicio local no ha aceptado la solicitud ({code}).
+      refused: No se ha hecho.
+      unreachable: El servicio local no ha aceptado la solicitud.
     title: Instalación y reparación
-    verdict:
-      outcome: 'Resultado de la verificación: {outcome}'
   ledger:
     activity_asset:
       acquisition_candidates: Adquisiciones candidatas

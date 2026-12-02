@@ -1,46 +1,32 @@
 """Turn how an act settled into what the person reads.
 
-Every reply renders through one derived path: its members as labelled lines,
-the way the command line prints a result. A few replies also get a table or a
-verdict, which adds to the derived lines and never replaces the path.
+A completed reply becomes the sections :mod:`.result_document` words for it:
+sentences, labelled rows, tables and ways out in the language now in use,
+never the reply's raw members. A refusal, a fault and a lost answer are
+each one status sentence; a refusal's own sentence and ways out travel in its
+recorded detail.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
 from cadrumo_client.contracts.installation_requests import (
     InstallationAct,
     InstallationActContract,
-    InstallationCompleted,
     InstallationRefused,
-    ProfileListReply,
-    ReportVerifyDocumentReply,
-    StorageInventoryReply,
 )
 
-from ...application.modelo.value_presentation import format_casilla_value
 from ...application.operations.error_detail import OperationErrorDetailV1
 from ...application.operator_output.connection_remedies import connection_unavailable_remedy
-from ...core.external_constants import OutputLanguage
-from ...core.i18n.render import output_language, tr
+from ...core.i18n.render import tr
 from .door import ActCompleted, ActFailed, ActOutcome, ActRefused, ActSecretDeclined, ActUnreachable
+from .result_document import ResultSection, ResultTable, refusal_sections, reply_sections, reply_verdict
+from .texts import act_label
 
 type ActTone = Literal["success", "warning", "error"]
 """How a settled act reads: done, to look at, or failed."""
-
-#: Reply members that correlate the exchange and say nothing about the act.
-_COORDINATES = frozenset({"request_id", "runtime_boot_id", "connection_id", "kind"})
-
-
-@dataclass(frozen=True, slots=True)
-class ResultTable:
-    """Rows a reply is easier to read as a table."""
-
-    columns: tuple[str, ...]
-    rows: tuple[tuple[str, ...], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,148 +35,79 @@ class ActPresentation:
 
     tone: ActTone
     status: str
-    lines: tuple[str, ...]
-    table: ResultTable | None = None
+    sections: tuple[ResultSection, ...] = ()
     outcome_read_by: InstallationAct | None = None
     """The read that says how this act ended, when nobody was told."""
     refusal_detail: OperationErrorDetailV1 | None = None
     """The recorded detail of a refused act, which serves its sentence and its ways out."""
 
+    @property
+    def lines(self) -> tuple[str, ...]:
+        """The sections as plain lines, for a surface that shows text and one table."""
+        lines: list[str] = []
+        for section in self.sections:
+            if section.heading is not None:
+                lines.append(section.heading)
+            lines.extend(section.lines)
+            lines.extend(
+                f"{row.label}: {row.value}" + ("" if row.note is None else f" - {row.note}") for row in section.rows
+            )
+            lines.extend(remedy.words for remedy in section.remedies)
+        return tuple(lines)
 
-def _scalar_text(value: object) -> str:
-    if value is None:
-        return "-"
-    if isinstance(value, bool):
-        return format_casilla_value(value, data_type="boolean", language=OutputLanguage(output_language()))
-    return str(value)
-
-
-def _is_scalar(value: object) -> bool:
-    return not isinstance(value, Mapping | list)
-
-
-def _sequence_lines(key: str, values: Sequence[object], pad: str, width: int) -> Iterator[str]:
-    if not values:
-        yield f"{pad}{key:<{width}}  -"
-        return
-    yield f"{pad}{key}:"
-    for item in values:
-        if isinstance(item, Mapping):
-            nested = list(_mapping_lines(item, pad + "    "))
-            yield f"{pad}  - {nested[0].strip()}" if nested else f"{pad}  -"
-            yield from nested[1:]
-        else:
-            yield f"{pad}  {_scalar_text(item)}"
-
-
-def _mapping_lines(document: Mapping[str, object], pad: str) -> Iterator[str]:
-    width = max((len(key) for key, value in document.items() if _is_scalar(value)), default=0)
-    for key, value in document.items():
-        if isinstance(value, Mapping):
-            yield f"{pad}{key}:"
-            yield from _mapping_lines(value, pad + "  ")
-        elif isinstance(value, list):
-            yield from _sequence_lines(key, value, pad, width)
-        else:
-            yield f"{pad}{key:<{width}}  {_scalar_text(value)}"
-
-
-def reply_lines(reply: InstallationCompleted) -> tuple[str, ...]:
-    """Render every member of a reply as labelled lines, nested members indented."""
-    document = reply.model_dump(mode="json", exclude=set(_COORDINATES))
-    return tuple(_mapping_lines(document, ""))
-
-
-def _table(reply: InstallationCompleted) -> ResultTable | None:
-    language = OutputLanguage(output_language())
-    if isinstance(reply, StorageInventoryReply):
-        return ResultTable(
-            columns=(
-                tr("cli.config.storage.labels.area"),
-                tr("cli.config.storage.labels.lifecycle"),
-                tr("cli.config.storage.labels.occupancy"),
-                tr("cli.config.storage.labels.entries"),
-                tr("cli.config.storage.labels.footprint"),
-                tr("cli.config.storage.labels.reclaimable"),
-            ),
-            rows=tuple(
-                (
-                    row.area.value,
-                    row.disposition.value,
-                    row.occupancy.value,
-                    str(row.entry_count),
-                    f"{row.footprint_bytes} B",
-                    format_casilla_value(row.reclaimable, data_type="boolean", language=language),
-                )
-                for row in ([reply.area] if reply.area is not None else reply.areas or [])
-            ),
-        )
-    if isinstance(reply, ProfileListReply):
-        return ResultTable(
-            columns=(
-                tr("tui.installation.profiles.column.label"),
-                tr("tui.installation.profiles.column.id"),
-                tr("tui.installation.profiles.column.active"),
-            ),
-            rows=tuple(
-                (
-                    profile.name,
-                    profile.bucket_id,
-                    format_casilla_value(profile.active, data_type="boolean", language=language),
-                )
-                for profile in reply.profiles
-            ),
-        )
-    return None
+    @property
+    def table(self) -> ResultTable | None:
+        """The first table of the sections, when one holds a table."""
+        return next((section.table for section in self.sections if section.table is not None), None)
 
 
 def _completed(outcome: ActCompleted, *, preview: bool) -> ActPresentation:
     reply = outcome.reply
-    lines = list(reply_lines(reply))
-    tone: ActTone = "success"
+    verdict = reply_verdict(reply)
+    if verdict is not None:
+        return ActPresentation(tone=verdict[1], status=verdict[0], sections=reply_sections(reply))
     status = tr("tui.installation.status.preview") if preview else tr("tui.installation.status.completed")
-    if isinstance(reply, ReportVerifyDocumentReply):
-        status = tr("tui.installation.verdict.outcome", outcome=reply.outcome)
-    return ActPresentation(tone=tone, status=status, lines=tuple(lines), table=_table(reply))
+    return ActPresentation(tone="success", status=status, sections=reply_sections(reply))
 
 
 def _refused(reply: InstallationRefused, *, preview: bool) -> ActPresentation:
-    detail = reply.detail
-    code = detail.error_code or detail.kind.value
+    if reply.act is InstallationAct.REPORT_VERIFY_DOCUMENT:
+        # A summary the check could not open is told as the one verdict a person
+        # reads; the refusal's own sentence would name the file's path.
+        return ActPresentation(tone="warning", status=tr("tui.installation.result.verify.refused.unreadable"))
     return ActPresentation(
         tone="warning" if preview else "error",
-        status=tr("tui.installation.status.refused", code=code),
-        lines=tuple(_mapping_lines(detail.context_mapping(), "")),
-        refusal_detail=detail,
+        status=tr("tui.installation.status.refused"),
+        sections=refusal_sections(reply.detail.context_mapping(), preview=preview),
+        refusal_detail=reply.detail,
     )
 
 
 def _failed(outcome: ActFailed, contract: InstallationActContract) -> ActPresentation:
     key_status = (
-        tr("tui.installation.status.failed_unknown", act=outcome.reply.act.value)
+        tr("tui.installation.status.failed_unknown", act=act_label(outcome.reply.act))
         if outcome.may_have_changed_records
-        else tr("tui.installation.status.failed", act=outcome.reply.act.value)
+        else tr("tui.installation.status.failed", act=act_label(outcome.reply.act))
     )
     return ActPresentation(
         tone="error",
         status=key_status,
-        lines=(),
         outcome_read_by=contract.outcome_read_by if outcome.may_have_changed_records else None,
     )
 
 
 def _unreachable(outcome: ActUnreachable, contract: InstallationActContract) -> ActPresentation:
     status = (
-        tr("tui.installation.status.effect_unknown", code=outcome.code)
+        tr("tui.installation.status.effect_unknown")
         if outcome.effect_unknown
-        else tr("tui.installation.status.unreachable", code=outcome.code)
+        else tr("tui.installation.status.unreachable")
     )
     remedy = connection_unavailable_remedy(outcome.code)
     return ActPresentation(
         # An act that may have run has not failed: its outcome is unknown, and is shown as that.
         tone="warning" if outcome.effect_unknown else "error",
         status=status,
-        lines=() if remedy is None else (remedy,),
+        sections=() if remedy is None else (ResultSection(lines=(remedy,)),),
         outcome_read_by=contract.outcome_read_by if outcome.effect_unknown else None,
     )
 
@@ -213,8 +130,8 @@ def present_outcome(
     if isinstance(outcome, ActFailed):
         return _failed(outcome, contract)
     if isinstance(outcome, ActSecretDeclined):
-        return ActPresentation(tone="warning", status=tr("tui.installation.status.recovery_declined"), lines=())
+        return ActPresentation(tone="warning", status=tr("tui.installation.status.recovery_declined"))
     return _unreachable(outcome, contract)
 
 
-__all__ = ["ActPresentation", "ActTone", "ResultTable", "present_outcome", "reply_lines"]
+__all__ = ["ActPresentation", "ActTone", "present_outcome"]

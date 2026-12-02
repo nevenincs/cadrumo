@@ -8122,7 +8122,12 @@ tui:
       retention_override_reason: Reason for removing them early
       source_digest: Digest of the backup
       trusted_key: Public key you trust
+    file:
+      change: Change file
+      choose: Choose file
+      filter: Files
     hint:
+      file: Choose the file on this computer.
       json: A JSON value.
       optional: Optional.
       path: A path on this computer.
@@ -8135,15 +8140,149 @@ tui:
     passphrase:
       label: Profile password
       required: Enter the profile password.
-    profiles:
-      column:
-        active: Active
-        id: Identifier
-        label: Name
+    result:
+      archive_import:
+        no_recovery: It has no recovery code; you can set one up from this screen.
+        recovery_enrolled: It keeps its recovery code.
+        restored: The profile «{label}» has been restored.
+      archive_inspect:
+        summary: This is a Cadrumo profile backup made on {date}.
+      archive_prepare:
+        read: The backup has been read. You can restore it now.
+      area:
+        all: All areas
+        cache: Temporary copies
+        exports: Exports
+        logs: Activity log
+        state: Profile data
+      inventory:
+        column:
+          area: Area
+          entries: Items
+          reclaimable: Can be freed
+          size: Size
+          state: State
+        total: In total, {entries} items taking up {size}.
+      logs:
+        open: Open the log folder
+        open_hint: Open the folder to see or share the log.
+        where: Cadrumo keeps its activity log in the logs folder of its storage on
+          this computer.
+      occupancy:
+        absent: Not created yet
+        empty: Empty
+        populated: In use
+        unresolved: Could not be read
+      profile_create:
+        created: The profile «{label}» has been created.
+        selected: It is now the profile in use.
+        sign_in: Sign in to start using it.
+      profile_health:
+        capsule_unreadable: The locked store of the profile in use cannot be read.
+        dangling_pointer: The profile in use no longer exists on this computer.
+        incomplete: The profile in use is not fully set up yet.
+        missing_profile_record: The details of the profile in use are missing.
+        none: No profile is in use.
+        pointer_unreadable: The setting that names the profile in use cannot be read.
+        profile_locked: The profile in use is locked until you sign in.
+        profile_record_unreadable: The details of the profile in use cannot be read.
+        ready: The profile in use is ready.
+      profile_list:
+        column:
+          active: In use
+          name: Name
+        create: Create your first profile.
+        empty: There are no profiles on this computer yet.
+      recovery:
+        already_enrolled: This profile already had a recovery code; nothing changed.
+        disabled: The recovery code has been removed.
+        enrolled: The recovery code is set up.
+        none: This profile had no recovery code; nothing changed.
+      repair_profile:
+        can_clear: You can clear the profile-in-use setting; no profile is deleted.
+        cleared: The profile-in-use setting has been cleared.
+        record_readable: The details of {name} can be read.
+        record_unreadable: The details of {name} cannot be read.
+        unnamed: this profile
+      report:
+        check:
+          auth_readiness: AEAT sign-in
+          other: Other check
+          profile_readiness: Profile details
+          profile_storage: Profile in use
+          secure_objects: Encrypted records
+          secure_state: Saved data
+        checks: Checks
+        log_missing: The activity log folder does not exist yet.
+        overall:
+          fail: Something in your installation is not working.
+          not_checked: Some parts of your installation could not be checked; nothing
+            failed.
+          ok: Your installation is in order.
+          warn: Your installation works, but something is worth a look.
+        status:
+          fail: Not working
+          not_checked: Not checked
+          ok: In order
+          warn: Worth a look
+        version: Cadrumo version
+      reset:
+        deleted: Deleted
+        none: No reset is under way.
+        pause:
+          pointer_changed: The profile in use changed after the reset started.
+          retention_unresolved: Some profiles are still within their legal retention
+            period.
+          target_state_changed: A profile changed after the reset started.
+        profiles: Profiles
+        remaining: Still to delete
+        resume: Take the reset to the end.
+        status:
+          complete: The reset has finished.
+          incomplete: The reset has not finished yet.
+          paused: The reset is paused.
+      size:
+        bytes: '{amount} bytes'
+        gb: '{amount} GB'
+        kb: '{amount} KB'
+        mb: '{amount} MB'
+        tb: '{amount} TB'
+      storage_check:
+        area_issue: '{area}: {issue}'
+        drifted: Your storage folders are not as they should be.
+        healthy: Your storage folders are in order.
+        issue:
+          missing_path: a folder is missing.
+          path_type_mismatch: there is a file where a folder should be.
+          permissions_drifted: the folder's access permissions have changed.
+        remedy: Create the missing folders; nothing that already exists is touched.
+      storage_init:
+        already_present: Already there
+        created: Folders created
+      storage_reclaim:
+        area: Area
+        refused: '{area} holds data that cannot be recreated, so nothing was deleted;
+          {entries} items remain.'
+        removed: Items removed
+        retained: Items kept
+        would_remove: This would delete {entries} items from {area}.
+      verify:
+        refused:
+          content: The content of this PDF does not match what Cadrumo signed.
+          not_cadrumo: This PDF is not a Cadrumo calculation summary.
+          signature: The signature of this PDF is not valid.
+          store: This PDF does not match the calculations saved on this computer.
+          unreadable: This PDF cannot be read.
+        valid_unpinned: This PDF is a Cadrumo summary and it has not changed since
+          it was signed.
+        verified: This PDF is the one Cadrumo signed and it has not changed.
+        verified_with_later_changes: This PDF is the one Cadrumo signed and it has
+          not changed. The saved calculation has moved on since, for example it was
+          filed or replaced.
     status:
       completed: Done.
-      effect_unknown: The connection ended before an answer arrived ({code}). It may
-        still have run; check before you run it again.
+      effect_unknown: The connection ended before an answer arrived. It may still
+        have run; check before you run it again.
       failed: The local service stopped on a fault ({act}). Its log has the detail.
       failed_unknown: The local service stopped on a fault ({act}). Some records may
         already have changed; check before you run it again.
@@ -8151,11 +8290,9 @@ tui:
       preview: Nothing has changed yet. This is what would happen.
       progress: Asking the local service…
       recovery_declined: You did not confirm the recovery code, so none was set up.
-      refused: Refused ({code}).
-      unreachable: The local service did not accept the request ({code}).
+      refused: This was not done.
+      unreachable: The local service did not accept the request.
     title: Installation and repair
-    verdict:
-      outcome: 'Verification result: {outcome}'
   ledger:
     activity_asset:
       acquisition_candidates: Candidate acquisitions

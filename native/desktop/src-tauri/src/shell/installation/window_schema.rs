@@ -4,7 +4,7 @@
 //! send are the command line's served models, relayed unchanged: the schema
 //! names their generated window types rather than retyping them.
 
-use super::ActAnswer;
+use super::{ActAnswer, PickedFile};
 use crate::shell::host_schema::{HostSchema, assert_current, command, method, served};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
@@ -45,6 +45,9 @@ fn the_installation_schema_file_is_current() {
         ],
     );
     let answer = schema.of::<ActAnswer>();
+    let picked = schema.of::<Option<PickedFile>>();
+    let kinds = schema.of::<Option<Vec<String>>>();
+    let nothing = json!({"type": "null"});
     schema.port(
         "InstallationPort",
         "The Instalación port: the runtime's sessionless installation acts, as the \
@@ -56,7 +59,7 @@ fn the_installation_schema_file_is_current() {
             method(
                 "catalogue",
                 "Every act the runtime serves, worded in `language`.",
-                vec![("language", text)],
+                vec![("language", text.clone())],
                 catalogue.clone(),
             ),
             method(
@@ -70,6 +73,18 @@ fn the_installation_schema_file_is_current() {
                 "The person's copy of a handed-out code, or null to decline it.",
                 vec![("copy", copy)],
                 answer.clone(),
+            ),
+            method(
+                "pickFile",
+                "One file of the served kinds, chosen in the native dialog, or null.",
+                vec![("filterLabel", text.clone()), ("kinds", kinds.clone())],
+                picked.clone(),
+            ),
+            method(
+                "revealLogs",
+                "Opens the folder that holds the command line's activity log.",
+                vec![],
+                nothing,
             ),
         ],
     );
@@ -98,6 +113,12 @@ fn the_installation_schema_file_is_current() {
                  an empty body, and answers how the act settled.",
                 None,
                 answer,
+            ),
+            command(
+                "installation_pick_file",
+                "Opens the native dialog for one file of the kinds the served form names;                  null when it closes without a choice.",
+                Some(vec![("filterLabel", text), ("kinds", kinds)]),
+                picked,
             ),
         ],
     );

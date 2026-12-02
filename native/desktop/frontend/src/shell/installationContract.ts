@@ -63,8 +63,7 @@ export type InstallationActOutcomeV1 = {
   stage: "preview" | "settled" | "invalid";
   tone: ActTone;
   status: string;
-  lines: string[];
-  table: InstallationResultTableV1 | null;
+  sections: InstallationResultSectionV1[];
   refusal_words: string | null;
   outcome_read_by: InstallationNamedActV1 | null;
   invalid_fields: InstallationNamedFieldV1[];
@@ -92,6 +91,15 @@ export type InstallationCatalogueV1 = {
 };
 
 /**
+ * One option of a choice: the value the form sends and the words the person
+ * reads.
+ */
+export type InstallationChoiceV1 = {
+  value: string;
+  label: string;
+};
+
+/**
  * The groups the acts are listed under.
  */
 export type InstallationFamily =
@@ -108,6 +116,9 @@ export type InstallationFamilyV1 = {
 
 /**
  * One member of an act's form.
+ *
+ * `empty_choice` names what leaving an optional choice unset means, such as
+ * every area; a choice without it offers only its options.
  */
 export type InstallationFieldV1 = {
   name: string;
@@ -115,7 +126,9 @@ export type InstallationFieldV1 = {
   kind: ActFieldKind;
   required: boolean;
   default: FormValue;
-  choices: string[];
+  choices: InstallationChoiceV1[];
+  empty_choice: string | null;
+  file_kinds: string[];
   hint: string | null;
 };
 
@@ -133,6 +146,46 @@ export type InstallationNamedActV1 = {
 export type InstallationNamedFieldV1 = {
   name: string;
   label: string;
+};
+
+/**
+ * What a way out opens: `act` opens that act; `reveal_logs` opens the folder
+ * of the activity log.
+ */
+export type InstallationResultDoorV1 = {
+  kind: "act" | "reveal_logs";
+  label: string;
+  act: InstallationAct | null;
+};
+
+/**
+ * One way out: a sentence, and the door that takes it when there is one.
+ */
+export type InstallationResultRemedyV1 = {
+  words: string;
+  door: InstallationResultDoorV1 | null;
+};
+
+/**
+ * One labelled value, with a sentence beside it when the value needs one.
+ */
+export type InstallationResultRowV1 = {
+  label: string;
+  value: string;
+  note: string | null;
+  tone: ActTone | null;
+};
+
+/**
+ * One part of an outcome: a heading, sentences, rows, a table and ways out,
+ * each in plain words.
+ */
+export type InstallationResultSectionV1 = {
+  heading: string | null;
+  lines: string[];
+  rows: InstallationResultRowV1[];
+  table: InstallationResultTableV1 | null;
+  remedies: InstallationResultRemedyV1[];
 };
 
 /**
@@ -162,6 +215,9 @@ export type InstallationWordsV1 = {
   recovery_prompt: string;
   recovery_confirm: string;
   recovery_cancel: string;
+  choose_file: string;
+  change_file: string;
+  file_filter: string;
 };
 
 /**

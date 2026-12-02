@@ -20,14 +20,16 @@ import type {
   InstallationPort,
 } from "../../shell/installationHostContract";
 import type {
-  ActTone,
   FormValue,
   InstallationActOfferV1,
   InstallationCatalogue,
   InstallationFieldV1,
   InstallationOutcome,
+  InstallationResultDoorV1,
+  InstallationWordsV1,
 } from "../../shell/installationContract";
 import { useStrings } from "../../shell/strings";
+import { InstallationOutcomeView } from "./InstallationOutcome";
 
 /** Where one act stands in the dialog. */
 type Stage =
@@ -36,24 +38,12 @@ type Stage =
   | { kind: "preview"; outcome: InstallationOutcome }
   | { kind: "handover"; code: string }
   | { kind: "settled"; outcome: InstallationOutcome }
-  | { kind: "failed"; code: string | null };
+  | { kind: "failed" };
 
 type Catalogue =
   | { kind: "loading" }
   | { kind: "ready"; catalogue: InstallationCatalogue }
   | { kind: "failed" };
-
-const TONE: Record<ActTone, "success" | "warning" | "danger"> = {
-  success: "success",
-  warning: "warning",
-  error: "danger",
-};
-
-function failureCode(error: unknown): string | null {
-  return error && typeof error === "object" && "code" in error
-    ? String((error as { code: unknown }).code)
-    : null;
-}
 
 function initialValues(
   offer: InstallationActOfferV1,
@@ -67,6 +57,64 @@ function initialValues(
           ? ""
           : String(field.default),
     ]),
+  );
+}
+
+/** A file the person chose for a field that reads one: the path the form
+ * carries and the name the field shows. */
+type ChosenFile = { path: string; name: string };
+
+/** A field whose file the person chooses in the system's dialog; the field
+ * shows the chosen file's name, never its path. */
+function FileField({
+  field,
+  words,
+  chosen,
+  installation,
+  onChosen,
+}: {
+  field: InstallationFieldV1;
+  words: InstallationWordsV1;
+  chosen: ChosenFile | null;
+  installation: InstallationPort;
+  onChosen: (file: ChosenFile) => void;
+}) {
+  const t = useStrings();
+  const [failed, setFailed] = useState(false);
+  const choose = () => {
+    setFailed(false);
+    installation
+      .pickFile(
+        words.file_filter,
+        field.file_kinds.length > 0 ? field.file_kinds : null,
+      )
+      .then(
+        (picked) => picked && onChosen(picked),
+        () => setFailed(true),
+      );
+  };
+  return (
+    <Field data-installation-field={field.name}>
+      <FieldLabel>{field.label}</FieldLabel>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          data-installation-choose-file
+          aria-label={`${field.label}: ${chosen ? words.change_file : words.choose_file}`}
+          onClick={choose}
+        >
+          {chosen ? words.change_file : words.choose_file}
+        </Button>
+        {chosen && <span data-installation-file-name>{chosen.name}</span>}
+      </div>
+      {failed && (
+        <FieldDescription role="alert">
+          {t("desktop.host.failed")}
+        </FieldDescription>
+      )}
+    </Field>
   );
 }
 
@@ -97,14 +145,18 @@ function FormField({
     control = (
       <NativeSelect
         id={id}
-        value={text}
+        value={
+          text === "" && !field.empty_choice
+            ? (field.choices[0]?.value ?? "")
+            : text
+        }
         aria-invalid={invalid}
         onChange={(event) => onChange(event.target.value)}
       >
-        {!field.required && <option value="" />}
+        {field.empty_choice && <option value="">{field.empty_choice}</option>}
         {field.choices.map((choice) => (
-          <option key={choice} value={choice}>
-            {choice}
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
           </option>
         ))}
       </NativeSelect>
@@ -139,54 +191,24 @@ function FormField({
   );
 }
 
-/** How an act settled or what it would do, in the served words. */
-function Outcome({ outcome }: { outcome: InstallationOutcome }) {
-  return (
-    <div data-installation-outcome={outcome.stage} className="grid gap-2">
-      <Alert tone={TONE[outcome.tone]} role="status">
-        {outcome.status}
-      </Alert>
-      {outcome.refusal_words && (
-        <p className="text-sm text-foreground">{outcome.refusal_words}</p>
-      )}
-      {outcome.lines.length > 0 && (
-        <ul className="grid gap-1 text-sm">
-          {outcome.lines.map((line, index) => (
-            <li key={index}>{line}</li>
-          ))}
-        </ul>
-      )}
-      {outcome.table && (
-        <table className="text-sm">
-          <thead>
-            <tr>
-              {outcome.table.columns.map((column) => (
-                <th key={column} className="pr-3 text-left font-medium">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {outcome.table.rows.map((row, index) => (
-              <tr key={index}>
-                {row.map((cell, column) => (
-                  <td key={column} className="pr-3">
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
+/** A choice the person left at its first option sends that option: an
+ * optional choice offers its empty option only when the catalogue names what
+ * leaving it unset means. */
+function chosenValues(
+  offer: InstallationActOfferV1,
+  values: Record<string, FormValue>,
+): Record<string, FormValue> {
+  const sent = { ...values };
+  for (const field of offer.fields)
+    if (field.kind === "choice" && !field.empty_choice && !sent[field.name])
+      sent[field.name] = field.choices[0]?.value ?? "";
+  return sent;
 }
 
-/** The runtime's installation acts, as the command line serves them: every
- * act of its table, its form, its preview, its confirmation and how it
- * settled, all in the served words. */
+/** The runtime's installation acts, as the command line serves them: the
+ * list of acts, then one act at a time with its form, its preview, its
+ * confirmation and how it settled, all in the served words. "Volver" leads
+ * from an act back to the list, and from the list out of the dialog. */
 export function InstallationDialog({
   open,
   onOpenChange,
@@ -202,15 +224,22 @@ export function InstallationDialog({
   const [catalogue, setCatalogue] = useState<Catalogue>({ kind: "loading" });
   const [chosen, setChosen] = useState<InstallationActOfferV1 | null>(null);
   const [values, setValues] = useState<Record<string, FormValue>>({});
+  const [files, setFiles] = useState<Record<string, ChosenFile>>({});
   const [passphrase, setPassphrase] = useState("");
   const [copy, setCopy] = useState("");
   const [stage, setStage] = useState<Stage>({ kind: "form" });
   const passphraseId = useId();
   const copyId = useId();
 
+  // Each opening starts at the list: the last act and its outcome belong to
+  // the visit that ran it.
   useEffect(() => {
     if (!open) return;
     let current = true;
+    setChosen(null);
+    setStage({ kind: "form" });
+    setPassphrase("");
+    setCopy("");
     setCatalogue({ kind: "loading" });
     installation.catalogue(language).then(
       (served) => current && setCatalogue({ kind: "ready", catalogue: served }),
@@ -224,6 +253,7 @@ export function InstallationDialog({
   const choose = (offer: InstallationActOfferV1) => {
     setChosen(offer);
     setValues(initialValues(offer));
+    setFiles({});
     setPassphrase("");
     setCopy("");
     setStage({ kind: "form" });
@@ -244,23 +274,26 @@ export function InstallationDialog({
     );
   };
 
-  const run = (confirmed: boolean) => {
-    if (!chosen) return;
+  const run = (
+    offer: InstallationActOfferV1,
+    form: Record<string, FormValue>,
+    confirmed: boolean,
+  ) => {
     setStage({ kind: "running" });
     installation
       .run({
-        act: chosen.act,
+        act: offer.act,
         confirmed,
-        handsOver: chosen.delivers_secret,
+        handsOver: offer.delivers_secret,
         language,
         document: {
-          form: JSON.stringify(values),
-          passphrase: chosen.takes_passphrase ? passphrase : "",
+          form: JSON.stringify(chosenValues(offer, form)),
+          passphrase: offer.takes_passphrase ? passphrase : "",
         },
       })
-      .then(answered, (error: unknown) => {
+      .then(answered, () => {
         setPassphrase("");
-        setStage({ kind: "failed", code: failureCode(error) });
+        setStage({ kind: "failed" });
       });
   };
 
@@ -268,10 +301,29 @@ export function InstallationDialog({
     setStage({ kind: "running" });
     installation
       .readBack(accepted ? copy : null)
-      .then(answered, (error: unknown) =>
-        setStage({ kind: "failed", code: failureCode(error) }),
-      )
+      .then(answered, () => setStage({ kind: "failed" }))
       .finally(() => setCopy(""));
+  };
+
+  const offers =
+    catalogue.kind === "ready"
+      ? catalogue.catalogue.families.flatMap((family) => family.acts)
+      : [];
+  // A door opens the act it names; a read with nothing to fill in runs at once.
+  const openDoor = (door: InstallationResultDoorV1) => {
+    if (door.kind === "reveal_logs") {
+      void installation.revealLogs().catch(() => setStage({ kind: "failed" }));
+      return;
+    }
+    const offer = offers.find((each) => each.act === door.act);
+    if (!offer) return;
+    choose(offer);
+    if (
+      offer.reads_only &&
+      !offer.takes_passphrase &&
+      offer.fields.every((field) => !field.required)
+    )
+      run(offer, initialValues(offer), false);
   };
 
   const words = catalogue.kind === "ready" ? catalogue.catalogue.words : null;
@@ -283,6 +335,13 @@ export function InstallationDialog({
   const busy = stage.kind === "running";
   const missingPassphrase =
     chosen !== null && chosen.takes_passphrase && passphrase === "";
+  const back = () => {
+    if (chosen) {
+      setChosen(null);
+      setPassphrase("");
+      setStage({ kind: "form" });
+    } else onOpenChange(false);
+  };
 
   return (
     // A running act settles first, and a handed-out code is copied or
@@ -304,7 +363,7 @@ export function InstallationDialog({
           </DialogTitle>
           <DialogDescription>{words?.intro}</DialogDescription>
         </DialogHeader>
-        <div className="grid min-h-0 gap-4 overflow-y-auto pr-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="grid min-h-0 gap-4 overflow-y-auto pr-1">
           {catalogue.kind === "loading" && (
             <p role="status" aria-busy="true">
               <Spinner />
@@ -315,8 +374,8 @@ export function InstallationDialog({
               {t("desktop.host.failed")}
             </Alert>
           )}
-          {catalogue.kind === "ready" && (
-            <nav className="grid content-start gap-3">
+          {catalogue.kind === "ready" && !chosen && (
+            <nav data-installation-list className="grid content-start gap-3">
               {catalogue.catalogue.families.map((family) => (
                 <section key={family.family} className="grid gap-1">
                   <h3 className="text-sm font-medium text-muted-foreground">
@@ -326,14 +385,9 @@ export function InstallationDialog({
                     <Button
                       key={offer.act}
                       data-installation-act={offer.act}
-                      variant={
-                        chosen?.act === offer.act ? "secondary" : "ghost"
-                      }
+                      variant="ghost"
                       size="sm"
                       className="justify-start"
-                      aria-pressed={chosen?.act === offer.act}
-                      disabled={busy}
-                      title={offer.summary}
                       onClick={() => choose(offer)}
                     >
                       {offer.label}
@@ -344,24 +398,47 @@ export function InstallationDialog({
             </nav>
           )}
           {words && chosen && (
-            <section className="grid content-start gap-3">
+            <section
+              data-installation-chosen={chosen.act}
+              className="grid content-start gap-3"
+            >
               <h3 className="font-medium">{chosen.label}</h3>
               <p className="text-sm text-muted-foreground">{chosen.summary}</p>
               <p className="text-sm text-muted-foreground">{chosen.effect}</p>
-              {chosen.fields.map((field) => (
-                <FormField
-                  key={field.name}
-                  field={field}
-                  value={values[field.name] ?? ""}
-                  invalid={invalid.has(field.name)}
-                  onChange={(value) =>
-                    setValues((current) => ({
-                      ...current,
-                      [field.name]: value,
-                    }))
-                  }
-                />
-              ))}
+              {chosen.fields.map((field) =>
+                field.kind === "path" ? (
+                  <FileField
+                    key={field.name}
+                    field={field}
+                    words={words}
+                    chosen={files[field.name] ?? null}
+                    installation={installation}
+                    onChosen={(file) => {
+                      setFiles((current) => ({
+                        ...current,
+                        [field.name]: file,
+                      }));
+                      setValues((current) => ({
+                        ...current,
+                        [field.name]: file.path,
+                      }));
+                    }}
+                  />
+                ) : (
+                  <FormField
+                    key={field.name}
+                    field={field}
+                    value={values[field.name] ?? ""}
+                    invalid={invalid.has(field.name)}
+                    onChange={(value) =>
+                      setValues((current) => ({
+                        ...current,
+                        [field.name]: value,
+                      }))
+                    }
+                  />
+                ),
+              )}
               {chosen.takes_passphrase && (
                 <Field>
                   <FieldLabel htmlFor={passphraseId}>
@@ -390,15 +467,13 @@ export function InstallationDialog({
               {stage.kind === "failed" && (
                 <Alert tone="danger" role="alert">
                   {t("desktop.error.internal")}
-                  {stage.code && (
-                    <code data-installation-failure className="ml-2">
-                      {stage.code}
-                    </code>
-                  )}
                 </Alert>
               )}
               {(stage.kind === "preview" || stage.kind === "settled") && (
-                <Outcome outcome={stage.outcome} />
+                <InstallationOutcomeView
+                  outcome={stage.outcome}
+                  onDoor={openDoor}
+                />
               )}
               {stage.kind === "preview" && (
                 <div data-installation-confirm className="grid gap-2">
@@ -408,7 +483,7 @@ export function InstallationDialog({
                     <Button
                       size="sm"
                       variant="destructive"
-                      onClick={() => run(true)}
+                      onClick={() => run(chosen, values, true)}
                     >
                       {words.confirm_accept}
                     </Button>
@@ -479,16 +554,17 @@ export function InstallationDialog({
                 data-installation-run
                 size="sm"
                 disabled={busy || missingPassphrase}
-                onClick={() => run(false)}
+                onClick={() => run(chosen, values, false)}
               >
                 {words.run}
               </Button>
             )}
           <Button
+            data-installation-back
             variant="outline"
             size="sm"
             disabled={busy || stage.kind === "handover"}
-            onClick={() => onOpenChange(false)}
+            onClick={back}
           >
             {words?.close ?? t("desktop.about.close")}
           </Button>
