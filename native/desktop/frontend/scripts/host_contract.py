@@ -232,6 +232,9 @@ def commands_definition(catalogue: Mapping[str, Any], writer: HostWriter) -> str
         arguments = command["args"]
         if arguments is None:
             args = "Authorized"
+        elif not arguments:
+            # `{}` admits any non-null value; a command that takes nothing takes an empty record.
+            args = "Record<never, never>"
         else:
             args = "{ " + "; ".join(f"{item['name']}: {writer.type_of(item['schema'])}" for item in arguments) + " }"
         lines.extend(jsdoc(command.get("description"), indent="  "))

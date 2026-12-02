@@ -123,5 +123,8 @@ export interface InstallationCommands {
    * Opens the native dialog for one folder, for an act whose served form reads
    * a backup folder; null when it closes without a choice.
    */
-  installation_pick_folder: { args: {}; result: InstallationPickedFile | null };
+  installation_pick_folder: {
+    args: Record<never, never>;
+    result: InstallationPickedFile | null;
+  };
 }
