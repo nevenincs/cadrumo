@@ -148,7 +148,7 @@ def test_wallet_capture_decision_feeds_real_modelo_303_engine_from_prior_filing_
                 casilla_inputs={},
                 binding_values=modelo_303_engine_inputs(),
                 iva_compensation_decision=loaded_decision,
-                filing_period_date=date(2026, 6, 30),
+                filing_period_date=date(TARGET_YEAR, 6, 30),
                 ports=_calculation_ports_121,
                 clock=DECIDED_AT,
                 filing_instance_evidence=general_m303_filing_evidence(
@@ -207,7 +207,7 @@ def test_no_seed_303_calculate_with_prior_filed_history_stays_safely_blocked(
                 casilla_inputs={},
                 binding_values=modelo_303_engine_inputs(),
                 iva_compensation_decision=None,
-                filing_period_date=date(2026, 6, 30),
+                filing_period_date=date(TARGET_YEAR, 6, 30),
                 ports=_calculation_ports_173,
                 clock=DECIDED_AT,
                 filing_instance_evidence=general_m303_filing_evidence(
@@ -282,7 +282,7 @@ def test_missing_wallet_filed_history_decision_blocks_real_modelo_303_engine(
                 casilla_inputs={},
                 binding_values={},
                 iva_compensation_decision=report.decision,
-                filing_period_date=date(2026, 6, 30),
+                filing_period_date=date(TARGET_YEAR, 6, 30),
                 ports=_calculation_ports_237,
                 clock=DECIDED_AT,
                 filing_instance_evidence=general_m303_filing_evidence(
@@ -351,7 +351,7 @@ def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_p
                 casilla_inputs={},
                 binding_values={"modelo-303-profile-state-attribution-ratio": Decimal("100")},
                 iva_compensation_decision=None,
-                filing_period_date=date(2026, 6, 30),
+                filing_period_date=date(TARGET_YEAR, 6, 30),
                 ports=_calculation_ports_300,
                 clock=DECIDED_AT,
                 filing_instance_evidence=general_m303_filing_evidence(
@@ -389,7 +389,7 @@ def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_p
                 casilla_inputs={},
                 binding_values={"modelo-303-profile-state-attribution-ratio": Decimal("100")},
                 iva_compensation_decision=None,
-                filing_period_date=date(2026, 6, 30),
+                filing_period_date=date(TARGET_YEAR, 6, 30),
                 ports=_calculation_ports_327,
                 clock=DECIDED_AT,
                 filing_instance_evidence=general_m303_filing_evidence(
@@ -637,7 +637,7 @@ def test_refunded_filed_envelope_feeds_zero_to_wallet_and_never_reappears(
                 casilla_inputs={},
                 binding_values={"modelo-303-profile-state-attribution-ratio": Decimal("100")},
                 iva_compensation_decision=None,
-                filing_period_date=date(2026, 6, 30),
+                filing_period_date=date(TARGET_YEAR, 6, 30),
                 ports=_calculation_ports_525,
                 clock=DECIDED_AT,
                 filing_instance_evidence=general_m303_filing_evidence(
@@ -1042,7 +1042,7 @@ def _calculate_and_verify_2t(
             casilla_inputs={},
             binding_values=modelo_303_engine_inputs(),
             iva_compensation_decision=None,
-            filing_period_date=date(2026, 6, 30),
+            filing_period_date=date(TARGET_YEAR, 6, 30),
             ports=ports,
             clock=DECIDED_AT,
             filing_instance_evidence=general_m303_filing_evidence(

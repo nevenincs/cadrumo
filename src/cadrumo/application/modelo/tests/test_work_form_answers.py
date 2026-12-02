@@ -331,7 +331,9 @@ def test_a_form_without_an_untaken_override_has_no_answers_group(operation: Pinn
 
 
 def test_an_override_the_layout_already_places_is_not_answered_again(operation: PinnedAuthorityOperation) -> None:
-    revision_id = str(operation.revision_for_context("130", filing_year=2025, period="2T").id)
+    revision_id = str(
+        operation.revision_for_context("130", filing_year=operation.supported_filing_years().horizon, period="2T").id
+    )
     layout = operation.form_layout("130", revision_id)
     assert layout is not None
     first_page = layout.pages[0]
@@ -353,7 +355,7 @@ def test_an_override_the_layout_already_places_is_not_answered_again(operation: 
         }
     )
 
-    form, _snapshot = _form(operation, "130", 2025, "2T", layout=moved)
+    form, _snapshot = _form(operation, "130", operation.supported_filing_years().horizon, "2T", layout=moved)
 
     assert [field.address for field in form.answers] == [
         ModeloFormBindingAddressV1(binding_id=_EARLIER_NEGATIVE_RESULTS)

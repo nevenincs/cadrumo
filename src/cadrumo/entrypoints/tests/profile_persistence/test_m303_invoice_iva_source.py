@@ -577,7 +577,7 @@ def test_the_to_do_list_names_the_movement_calculation_would_refuse(
 #: A received invoice whose record states no IVA category: counted under no regime.
 _UNCATEGORISED = (
     "PRB-2025-069",
-    date(2025, 2, 16),
+    date(_YEAR, 2, 16),
     "Proveedor Prueba SL",
     "B00010058",
     "ES",
