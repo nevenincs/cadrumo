@@ -3,7 +3,8 @@
 A binding the registry sources from one profile fact has no value the filer
 states on the declaration: the calculation reads the fact from the profile and
 refuses while the profile does not state it. The facts a formula reads outside
-any branch are read by every calculation of the revision, so they are owed
+any branch are read by every calculation of the :class:`ModeloRevision` held in
+a :class:`RegistrySnapshot`, so they are owed
 before the first one runs. The workbench names them up front from here, and a
 refused calculation names them beside the facts its evaluation found missing,
 so the filer answers them in one go rather than one refusal at a time.
@@ -33,7 +34,10 @@ _BRANCHING_OPERATORS = frozenset({"if_then_else", "require_condition"})
 
 
 def profile_fact_path(revision: ModeloRevision, binding_id: BindingId, schema: ProfileSchemaDefinition) -> str | None:
-    """The one profile field ``binding_id`` reads, or ``None`` when it reads no single scalar fact."""
+    """The one profile field ``binding_id`` reads, or ``None`` when it reads no single scalar fact.
+
+    ``revision`` is the :class:`ModeloRevision` that declares the binding.
+    """
     binding = next((item for item in revision.bindings if item.id == binding_id), None)
     if binding is None:
         return None
@@ -60,7 +64,10 @@ def _always_read(expression: FormulaExpression) -> Iterator[BindingId]:
 
 
 def always_read_binding_ids(revision: ModeloRevision) -> tuple[BindingId, ...]:
-    """The bindings some formula of ``revision`` reads on every evaluation, in formula order, each once."""
+    """The bindings some formula of ``revision`` reads on every evaluation, in formula order, each once.
+
+    ``revision`` is the :class:`ModeloRevision` whose formulas are walked.
+    """
     return tuple(
         dict.fromkeys(binding for formula in revision.formulas for binding in _always_read(formula.expression))
     )
@@ -86,6 +93,8 @@ def unstated_profile_fact_paths(
     operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """The profile fields every calculation of ``snapshot`` reads whose bindings have no value in ``resolved``.
+
+    ``snapshot`` is the :class:`RegistrySnapshot` of the revision calculated.
 
     A binding the filer may state on the declaration for ``period`` is not
     owed by the profile and is left out.

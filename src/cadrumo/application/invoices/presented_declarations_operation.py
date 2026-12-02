@@ -1,7 +1,7 @@
 """Registered read naming the declarations registered as presented that an invoice's dates fall in.
 
 Which declarations a date touches is decided here, from the profile's filing
-records: a revision registered as presented (``PRESENTADO``, not superseded)
+records: a :class:`CalculationRevision` registered as presented (``PRESENTADO``, not superseded)
 whose invoice comparison scope holds the invoice's devengo date (LIVA art. 75:
 the operation date, else the issue date). That is the scope the sealed
 revision's invoice fingerprint is compared over, so a saved invoice the editor

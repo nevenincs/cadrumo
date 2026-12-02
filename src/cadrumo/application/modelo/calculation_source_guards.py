@@ -186,6 +186,8 @@ def stated_records_none_binding_ids(
 ) -> frozenset[BindingId]:
     """The bindings the filer stated their records hold nothing for, in this run's caller values.
 
+    ``revision`` is the :class:`ModeloRevision` that declares the records statements.
+
     Each is a binding the registry declares a records statement for, marked attested by the
     operator layer, with the zero that statement records. A value typed over a records source is
     none of these, so the source-ownership guard keeps refusing it.

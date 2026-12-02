@@ -1015,7 +1015,7 @@ def derive_calculation_revision_id_from_revision(revision: CalculationRevision) 
 
 
 def derive_export_input_digest_from_revision(revision: CalculationRevision) -> str:
-    """Digest the figures and rows an export of ``revision`` would render."""
+    """Digest the figures and rows an export of the :class:`CalculationRevision` would render."""
     return derive_export_input_digest(
         work_unit_id=revision.work_unit_id,
         casilla_values=revision.casilla_values,
