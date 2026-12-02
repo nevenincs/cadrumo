@@ -335,8 +335,12 @@ async def test_catalogue_language_refresh_keeps_held_catalogue_and_semantic_sele
                 assert screen._catalogue is not None
                 catalogue = screen._catalogue
                 chosen = catalogue.entries[0].definition_id
+                # Search reads the words a person sees, never the identity; this
+                # fragment is in the operation's words in both languages, so the
+                # reworded list still offers the chosen operation.
+                held = "an"
                 query = screen.query_one("#operations-search", Input)
-                query.value = chosen
+                query.value = held
                 await settle(pilot)
                 listed = screen.query_one("#operations-list", OptionList)
                 listed.highlighted = listed.get_option_index(chosen)
@@ -344,7 +348,7 @@ async def test_catalogue_language_refresh_keeps_held_catalogue_and_semantic_sele
                     await screen.refresh_language()
                     await settle(pilot)
                     assert screen.query_one("#operations-list", OptionList) is listed
-                    assert query.value == chosen
+                    assert query.value == held
                     assert listed.highlighted is not None
                     assert listed.get_option_at_index(listed.highlighted).id == chosen
                     assert screen._catalogue is catalogue

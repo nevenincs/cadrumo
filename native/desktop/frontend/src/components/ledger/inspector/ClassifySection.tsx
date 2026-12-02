@@ -281,6 +281,12 @@ export function ClassifySection({
   };
 
   const decided = KIND_OF[effective.business_classification ?? ""] ?? "";
+  // What the invoice the movement is linked to says about classifying it,
+  // as the ledger serves it; the classification it implies, if any, is
+  // applied through the same classify command as the choice below.
+  const linkedReading = row.linked_invoice_classification;
+  const offeredKind =
+    linkedReading?.offered != null ? KIND_OF[linkedReading.offered] : undefined;
   const stagedClass = changes?.business_classification;
   const earlier = (history?.events ?? []).filter(
     (event) =>
@@ -357,6 +363,38 @@ export function ClassifySection({
             ])}
           </span>
         </p>
+        {linkedReading && !stagedClass && (
+          <div
+            className="ledger-linked-invoice-classification grid gap-1.5 text-sm"
+            data-cause={linkedReading.cause}
+          >
+            <p>
+              {t(
+                `desktop.ledger.inspector.linked_invoice_classification.${linkedReading.cause}`,
+                { number: linkedReading.invoice_number },
+              )}
+            </p>
+            {offeredKind && (
+              <Button
+                variant="outline"
+                size="xs"
+                className="ledger-linked-invoice-classify w-fit"
+                disabled={lock !== null || classify === null}
+                onClick={() => classify?.(offeredKind, { ids: [id] })}
+              >
+                {t(
+                  "desktop.ledger.inspector.linked_invoice_classification.apply",
+                  {
+                    classification: classificationLabel(
+                      t,
+                      linkedReading.offered ?? "",
+                    ),
+                  },
+                )}
+              </Button>
+            )}
+          </div>
+        )}
         <SegmentedControl
           aria-label={t("desktop.ledger.inspector.classification")}
           data-field="business_classification"

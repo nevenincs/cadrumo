@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ....domain.calculations.registry.modelo_localization import binding_label_text
 from ....domain.calculations.registry.schema_form_layouts import (
     FormFieldBlock,
     FormFieldChoice,
@@ -101,7 +102,15 @@ class FormScalarBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTempl
             if len(owners) == 1:
                 self.field(owners[0].id)
                 return
-            raise CalcSheetsEngineError("form binding has no unambiguous human-labelled source cell")
+            if self.saved_form is None:
+                raise CalcSheetsEngineError("form binding has no unambiguous human-labelled source cell")
+            # A saved form has no input sheet: a statement no box carries, such as a
+            # declarant mark on the 390's first page, reads under its own label.
+            self.text(binding_label_text(self.modelo_id, binding_id, locale="es"))
+            self.span(2, 8, StyleRole.FORM_LABEL)
+            self.binding_value(binding_id, 9, 12)
+            self.row += 1
+            return
         label_address = SheetCellAddress.at(address.tab, address.row, 3)
         label_cell = self.address_sources[label_address.qualified()]
         if not isinstance(label_cell, SheetValueCell) or not isinstance(label_cell.value, str):

@@ -9,7 +9,7 @@ import { dateFormats } from "@/shared/dateFormats";
 import { closeUnknown, entryKey } from "@/shell/calendarEntries";
 import { useStrings } from "@/shell/strings";
 import type { FilingCalendarServed } from "@/shell/calendarContract";
-import { STATE_MARK, STATE_TONE, stateWords } from "./calendarMarks";
+import { STATE_MARK, STATE_TONE } from "./calendarMarks";
 
 // A row is drawn again only when it changes: choosing one obligation does
 // not redraw the others.
@@ -47,10 +47,11 @@ export const CalendarEntryRow = memo(function CalendarEntryRow({
       ? null
       : distance.format(said.value, said.unit);
   const name = t("desktop.calendar.modelo", { modelo: entry.modelo });
+  // Where the obligation stands is the product's one filing status, said
+  // once in the badge: the local record and the AEAT's evidence are already
+  // decided into it, and are not said again beside it.
   const notes = [
     earliest,
-    t(`desktop.calendar.local.${entry.filing_evidence.local_filing_state}`),
-    t(`desktop.calendar.aeat.${entry.filing_evidence.aeat_submission_state}`),
     !unknown && entry.adjusted_closes_on !== entry.closes_on
       ? t("desktop.calendar.moved", {
           date: short.format(day(entry.closes_on)),
@@ -118,8 +119,12 @@ export const CalendarEntryRow = memo(function CalendarEntryRow({
       </div>
       <div className="flex items-center gap-2">
         <span className="grid justify-items-end gap-0.5">
-          <Badge variant={STATE_TONE[entry.user_state]}>
-            {stateWords(t, entry)}
+          <Badge
+            variant={STATE_TONE[entry.user_state]}
+            lang={entry.filing_status_words_language}
+            className="calendar-status max-w-48 text-right whitespace-normal"
+          >
+            {entry.filing_status_words}
           </Badge>
           {relative && (
             <span className="calendar-distance text-xs text-muted-foreground @max-md:hidden">

@@ -55,7 +55,7 @@ def test_probe_has_fresh_identity_admission_and_balanced_actual_acknowledgements
         drive_files_endpoint() as endpoint,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=profile_id)
-        root_id = ensure_root_folder(endpoint.service, profile=str(profile_id), receipts=receipts)
+        root_id = ensure_root_folder(endpoint.service, name="Cadrumo", profile=str(profile_id), receipts=receipts)
         provider = google_drive.GoogleDriveProvider(
             credentials=unused_google_credentials(),
             root_folder_id=root_id,

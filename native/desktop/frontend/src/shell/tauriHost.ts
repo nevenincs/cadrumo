@@ -352,8 +352,8 @@ export function tauriHost(): Host {
       home: (language) => bound("profile_views_home", { language }),
       reference: (query, limit, language) =>
         bound("profile_views_reference", { query, limit, language }),
-      operations: (limit, after) =>
-        bound("profile_views_operations", { limit, after }),
+      operations: (limit, after, language) =>
+        bound("profile_views_operations", { limit, after, language }),
     },
     ledger: tauriLedger(token, call),
     backgroundTasks: {
@@ -760,7 +760,8 @@ function readable<T>(read: T | null): T {
 
 /** The plan of a read that lists models: its states are noted, not reported. */
 function listingModels(plan?: CallPlan): CallPlan {
-  return { ...plan, state: (code) => modelListState(code) !== null };
+  const listed = (code: string) => modelListState(code) !== null;
+  return { ...plan, state: listed, quiet: listed };
 }
 
 /** The agent session and views of the desktop host. */

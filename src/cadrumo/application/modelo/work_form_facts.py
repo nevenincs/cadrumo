@@ -118,7 +118,7 @@ class ModeloFormFieldSource[F: ModeloFormFieldFactsLike](Protocol):
         ...
 
     def detail_fields(self) -> tuple[F, ...]:
-        """The boxes no page shows, in reading order: working figures, unplaced, then answers."""
+        """The boxes no page shows, in reading order: working figures, other boxes, then answers."""
         ...
 
 
@@ -277,10 +277,11 @@ class ModeloFormPageFacts:
 
 @dataclass(frozen=True, slots=True)
 class ModeloFormDetailFacts:
-    """The boxes no page shows: working figures, unplaced casillas and answers, in reading order."""
+    """The boxes no page shows: working figures, other boxes and answers, in reading order."""
 
     working_figures: tuple[ModeloFormFieldFacts, ...] = ()
-    unplaced: tuple[ModeloFormFieldFacts, ...] = ()
+    #: The casillas no page positions, in the order of their numbers.
+    other_boxes: tuple[ModeloFormFieldFacts, ...] = ()
     answers: tuple[ModeloFormFieldFacts, ...] = ()
 
 
@@ -347,12 +348,12 @@ class ModeloWorkFormSummary:
         return tuple((page.id, page.fields) for page in self.pages)
 
     def detail_fields(self) -> tuple[ModeloFormFieldFacts, ...]:
-        """The boxes no page shows, in reading order: working figures, unplaced, then answers."""
+        """The boxes no page shows, in reading order: working figures, other boxes, then answers."""
         details = self.details
-        return (*details.working_figures, *details.unplaced, *details.answers)
+        return (*details.working_figures, *details.other_boxes, *details.answers)
 
     def fields(self) -> tuple[ModeloFormFieldFacts, ...]:
-        """Every box once, in reading order: pages, then working figures, unplaced, then answers."""
+        """Every box once, in reading order: pages, then working figures, other boxes, then answers."""
         return (*(field for page in self.pages for field in page.fields), *self.detail_fields())
 
     def record_casilla_ids(self) -> frozenset[str]:

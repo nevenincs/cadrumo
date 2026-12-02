@@ -92,6 +92,7 @@ _FAMILY_GROUPS: Final[Mapping[SourceFamily, ModeloFormSourceGroupKind]] = Mappin
         SourceFamily.AEAT_DRAFT: ModeloFormSourceGroupKind.AEAT_DATA,
         SourceFamily.YOUR_ENTRIES: ModeloFormSourceGroupKind.YOURS,
         SourceFamily.FIXED_BY_DESIGN: ModeloFormSourceGroupKind.SET_BY_FORM,
+        SourceFamily.THIS_DECLARATION: ModeloFormSourceGroupKind.INFORMATION,
     }
 )
 _ORIGIN_GROUPS: Final[Mapping[ModeloFormOrigin, ModeloFormSourceGroupKind]] = MappingProxyType(

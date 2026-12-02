@@ -14,9 +14,12 @@ from ...core.i18n.render import tr
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.form_codes import require_form_width
+from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.enums import BusinessClassification
 from ...domain.transactions.own_accounts import OwnAccountId
 from ..review.filter import LedgerReviewStatus
 from .entry_option_families import LEDGER_LINK_FIELDS, LedgerLinkFieldProjection, served_link_fields
+from .linked_invoice_classification import LinkedInvoiceClassification, LinkedInvoiceClassificationCause
 from .models import LedgerTransactionPayload
 
 type LedgerReasonSource = Literal["none", "stated", "command"]
@@ -192,6 +195,34 @@ class LedgerMovementWithholdingProjection(BaseModel):
         return self
 
 
+class LedgerLinkedInvoiceClassificationProjection(BaseModel):
+    """What the invoice an unclassified movement is linked to says about its classification.
+
+    ``offered`` is the classification the invoice implies, for the person to
+    apply as an explicit change; ``None`` when the invoice implies none and
+    ``cause`` says why the person classifies the movement.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    invoice_id: str
+    invoice_number: str
+    invoice_kind: InvoiceKind
+    cause: LinkedInvoiceClassificationCause
+    offered: BusinessClassification | None
+
+    @classmethod
+    def from_reading(cls, found: LinkedInvoiceClassification) -> LedgerLinkedInvoiceClassificationProjection:
+        """Copy the ledger's reading of the linked invoice."""
+        return cls(
+            invoice_id=found.invoice_id,
+            invoice_number=found.invoice_number,
+            invoice_kind=found.invoice_kind,
+            cause=found.cause,
+            offered=found.offered,
+        )
+
+
 class LedgerTransactionReviewProjection(BaseModel):
     """A reviewed transaction with the group used by canonical list ordering.
 
@@ -225,3 +256,6 @@ class LedgerTransactionReviewProjection(BaseModel):
     withholding: tuple[LedgerMovementWithholdingProjection, ...] = ()
     gasto_capital_inmobiliario_words: str | None = None
     gasto_capital_inmobiliario_words_language: OutputLanguage | None = None
+    #: What the linked invoice says about classifying a movement still waiting
+    #: for its classification; ``None`` for a classified or unlinked movement.
+    linked_invoice_classification: LedgerLinkedInvoiceClassificationProjection | None = None

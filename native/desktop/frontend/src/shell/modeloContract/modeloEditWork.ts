@@ -325,9 +325,11 @@ export type ModeloEditNonWritableBindingOverrideSurfaceEntryV1 = {
  * it adds up; `OVERRIDE_POLICY_UNDECIDED` is a binding whose source kind has
  * no grounded override policy yet. `NOT_READ_BY_CALCULATION` is a binding the
  * calculation does not read for this declaration's period, so an override of
- * it would change nothing the declaration shows. A binding a repeating group
- * fills row by row is `ROW_FIELD_TEMPLATE` as well: it stands for a column of
- * lines.
+ * it would change nothing the declaration shows; a carry that names no earlier
+ * period to read for this one, such as the first quarter's earlier-quarter
+ * carries, is one as well: the calculation reads its proven zero, never a
+ * stated figure. A binding a repeating group fills row by row is
+ * `ROW_FIELD_TEMPLATE` as well: it stands for a column of lines.
  */
 export type ModeloEditNonWritableReason =
   | "computed_by_formula"

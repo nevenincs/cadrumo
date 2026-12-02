@@ -15,6 +15,15 @@ import {
   fixtureMonth,
   fixtureYear,
 } from "../../src/dev/fixtureDates";
+import {
+  CLOSE_UNKNOWN_CALENDAR,
+  FIXTURE_CALENDAR,
+} from "../../src/dev/fixtures/calendar";
+
+/** The filing status the product served for an obligation, in its words. */
+const servedStatus = (calendar: typeof FIXTURE_CALENDAR, key: string): string =>
+  calendar.entries.find((entry) => `${entry.modelo}:${entry.period}` === key)!
+    .filing_status_words;
 
 // The calendar's months: filing windows across their days, week start, the list beside them and the legend.
 
@@ -83,9 +92,9 @@ test("the calendar's months draw each filing window across the days it is open",
     // Under the days it covers, not over them.
     expect(bar.top, from).toBeGreaterThan(first.top);
   }
-  // It is one deadline to see, to hear and to reach: the part that ends on
-  // its closing day says it, with its days and where it stands; the rest of
-  // it is a bare span for the eye.
+  // It is one deadline to hear and to reach: the part that ends on its
+  // closing day says it, with its days and the product's own filing status;
+  // the rest of it is for the eye.
   const short = new Intl.DateTimeFormat("en", {
     day: "numeric",
     month: "short",
@@ -97,7 +106,7 @@ test("the calendar's months draw each filing window across the days it is open",
         new Date(fixtureYear, 9, 1),
         new Date(fixtureYear, 9, 20),
       ),
-      label("desktop.calendar.state.due"),
+      servedStatus(FIXTURE_CALENDAR, `303:${fixtureYear}-3T`),
     ].join(", "),
   );
   await expect(
@@ -107,15 +116,16 @@ test("the calendar's months draw each filing window across the days it is open",
     await expect(window303.nth(index)).toHaveAttribute("aria-hidden", "true");
     await expect(window303.nth(index)).toHaveAttribute("tabindex", "-1");
   }
-  // It is named once, on its closing day; the weeks before carry no text,
-  // so the month never reads as several deadlines.
-  await expect(window303.getByText("303", { exact: true })).toHaveCount(1);
-  await expect(
-    window303.last().getByText("303", { exact: true }),
-  ).toBeVisible();
-  await expect(window303.last().getByText(`${fixtureYear}-3T`)).toBeVisible();
-  for (const index of continued)
-    await expect(window303.nth(index)).toHaveText("");
+  // Every part of it shows its name, so no week holds a bar nobody can
+  // read; read aloud it is still one deadline.
+  for (const index of spans.keys()) {
+    await expect(
+      window303.nth(index).getByText("303", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      window303.nth(index).getByText(`${fixtureYear}-3T`),
+    ).toBeAttached();
+  }
   // A window closes with a rounded pill end and has no border.
   const measures = await window303.last().evaluate((bar) => ({
     closing: getComputedStyle(bar).borderRightWidth,
@@ -229,6 +239,9 @@ test("the months begin the week on the day the language does", async ({
 test("a maximized calendar shows the months and the list together, and one marks what the other chose", async ({
   page: target,
 }) => {
+  // Short enough that the list beside the months cannot show all of its
+  // rows at once: opening it on today's mark is something it has to do.
+  await target.setViewportSize({ width: 1440, height: 640 });
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
@@ -463,7 +476,10 @@ test("a close the product does not know is listed and drawn as unknown, with its
     // Kept in the list, called by the product's own words for it.
     await expect(row).toBeVisible();
     await expect(row.locator("[data-slot=badge]")).toHaveText(
-      label("workspace.declarations.calendar.legal.unknown"),
+      servedStatus(
+        CLOSE_UNKNOWN_CALENDAR,
+        row === ahead ? `123:${fixtureYear}-3T` : `115:${fixtureYear}-2T`,
+      ),
     );
     // Its date is said only as the earliest close, never drawn as the day
     // a deadline falls on, and nothing is counted to or from it.
@@ -509,7 +525,7 @@ test("a close the product does not know is listed and drawn as unknown, with its
   );
   await expect(bar).toHaveAccessibleName(
     new RegExp(
-      `${earliest(new Date(fixtureYear, 9, 20))}.*${label("workspace.declarations.calendar.legal.unknown")}$`,
+      `${earliest(new Date(fixtureYear, 9, 20))}.*${servedStatus(CLOSE_UNKNOWN_CALENDAR, `123:${fixtureYear}-3T`)}$`,
     ),
   );
   await expect(

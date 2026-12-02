@@ -369,7 +369,7 @@ def with_pages(form: ModeloWorkForm, pages: tuple[ModeloFormPage, ...], **update
     """The form showing ``pages`` instead, its outline grouping their sections page by page."""
     paged = form.model_copy(update={**update, "pages": pages})
     outline = form_outline(
-        (), pages, form.language, filed=False, unplaced=paged.unplaced, working_figures=paged.working_figures
+        (), pages, form.language, filed=False, other_boxes=paged.other_boxes, working_figures=paged.working_figures
     )
     return paged.model_copy(update={"outline": outline})
 

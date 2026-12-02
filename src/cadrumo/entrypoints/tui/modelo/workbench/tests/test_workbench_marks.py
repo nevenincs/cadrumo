@@ -207,7 +207,7 @@ def _form_with(sections: tuple[ModeloFormSection, ...], fields: list[ModeloFormF
         update={
             "pages": (page,),
             "working_figures": (),
-            "unplaced": (),
+            "other_boxes": (),
             "result_addresses": (),
             "issues": (),
             "counts": page.counts,

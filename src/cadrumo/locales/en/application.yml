@@ -928,6 +928,8 @@ application:
       errors:
         elected_period_not_a_period: '''{period}'' is not a period. Write the year
           and the period code separated by a space, for example 2026 2T.'
+        iva_category_required: 'State the invoice''s IVA category: its lines do not
+          say which territory or regime the operation falls under.'
     bulk_import:
       errors:
         column_role_not_accepted: The invoice book import has no field for the role
@@ -1134,8 +1136,9 @@ application:
         here, not filed; its credit is carried at calculation grade until the AEAT
         wallet, the filed return or the amount you record for it confirms it.
       local_calculation_only: The credit carried from the previous Modelo 303 comes
-        only from your own calculation of it. To check, file or export, record in
-        the IVA balance the AEAT wallet, the filed return or the amount it declared.
+        only from your own calculation, because that return is not recorded as filed.
+        To check, file or export this one, record the previous return as filed, or
+        state in the IVA balance the amount it declared.
       local_calculation_redeme_unstated: The previous Modelo 303 is calculated but
         not filed, and whether you are in the monthly refund register (REDEME) is
         not stated, so it is not known whether its credit carries forward. State your
@@ -1152,8 +1155,9 @@ application:
         is produced.
       local_recurrence_zero: The local Modelo 303 recurrence establishes a zero compensación
         to carry forward.
-      no_usable_authority: There is no AEAT wallet observation and no usable local
-        recurrence for the previous Modelo 303 compensación.
+      no_usable_authority: 'There is no usable balance to offset from earlier Modelo
+        303 periods: no reading of your AEAT wallet, no earlier return and no opening
+        balance you recorded.'
       stale_wallet_local_recurrence_requires_override: The AEAT wallet observation
         is stale; the local recurrence requires an express taxpayer override before
         the automatic result is produced.
@@ -2575,7 +2579,6 @@ application:
       origin_computed: Calculated
       origin_fixed_by_design: Fixed by the official form
       origin_informational: For information
-      origin_input: Input
       origin_projection_only: Shown on the form only
       origin_result: Result of the return
       origin_subtotal: Settlement subtotal
@@ -2587,8 +2590,8 @@ application:
       resolutions_heading: Accepted source disagreements
       section_off_form: Other figures of the calculation
       section_unnamed: Boxes
-      signature_meaning: Cadrumo signed this PDF with your profile's key, so any later
-        change to it shows when it is checked.
+      signature_meaning: Cadrumo signed what this PDF shows and says with your profile's
+        key.
       sources_heading: What the calculation rests on
       sources_invoices: 'Invoices it rests on:'
       sources_invoices_missing: 'Invoices the calculation read that are no longer
@@ -2873,9 +2876,9 @@ application:
         boxes and cannot be overridden by an external value. Affected boxes: %{computed}.'
       cross_period_clean_state_incomplete: 'Cross-period clean-state proof is incomplete
         for modelo {modelo} {period} {filing_year}; open issues: {finding_count}.'
-      cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the declarations
-        of its year, and these are not filed yet: %{sources}. Once they are filed,
-        calculate it again.'
+      cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the filed declarations
+        of its year, and these are not recorded as filed yet: %{sources}. Once they
+        are, calculate it again.'
       deductible_iva_evidence_missing: 'Deductible IVA entries in your records require
         a linked purchase invoice. Link the invoice to the entry, then run aeat app
         modelo work verify again: the check refuses to complete while a deductible
@@ -3120,6 +3123,8 @@ application:
         match the Modelo 303 declaration.
       iva_wallet_unsupported_decision_type: 'Unsupported IVA wallet decision type:
         %{decision_type}.'
+      ledger_preflight_blocked_invoice: '%{period} cannot be calculated. Review %{invoice}
+        dated %{invoice_date}, %{invoice_amount}: %{need}. Nothing was saved.'
       ledger_preflight_blocked_movement: '%{period} cannot be calculated. The movement
         of %{movement_date}, “%{movement_description}”, %{movement_amount}: %{need}.
         Nothing was saved.'
@@ -3161,8 +3166,8 @@ application:
         invoice_deduction_family_unresolved: 'the received invoice it pays does not
           show which deduction applies: classify the movement, for example as a current
           expense or as a bien de inversión'
-        invoice_iva_category_unresolved: 'its invoice records no IVA category, so
-          it is counted under no regime: open the invoice and record its IVA category'
+        invoice_iva_category_unresolved: 'it records no IVA category, so it is counted
+          under no regime: open it and record its IVA category'
         invoice_recargo_not_declarable: 'an issued invoice records a recargo de equivalencia
           that is not its base times the art. 161 rate for its VAT rate and date:
           correct the invoice or issue a factura rectificativa'
@@ -3559,6 +3564,7 @@ application:
       casilla_line: 'Box {number} · {label}: {value}'
       casillas_heading: Boxes of the return
       casillas_none: This calculation recorded no values.
+      casillas_rest_zero: Every other box on the return is zero.
       evidence_heading: Movements it is based on, by date
       evidence_none: This return is not based on movements from your records.
       file_name: Summary.txt
@@ -3569,8 +3575,8 @@ application:
       invoices_heading: Invoices it is based on, by date
       invoices_missing: 'Invoices no longer in your catalogue: {count}'
       manual_heading: Values entered by hand
-      manual_line: 'Box {number}: {value}'
-      manual_line_note: 'Box {number}: {value} · {note}'
+      manual_line: 'Box {number} · {label}: {value}'
+      manual_line_note: 'Box {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notes: {notes}'
@@ -3583,6 +3589,8 @@ application:
       lead: This calculation states limits, and the export carries them as they are.
         Read them before you rely on it.
     finding_fact:
+      binding_box: box [%{box}]
+      binding_named: “%{label}”
       box_unnumbered: without a number
       date_unknown: a date not recorded
       modelo_unknown: not known
@@ -3616,6 +3624,9 @@ application:
         %{claims_added}, replaced or removed: %{claims_removed}, schedules changed:
         %{schedules_changed}, disposals changed: %{disposals_changed}). Calculate
         it again.'
+      advisory_boxes_disagree: 'Box [%{box}] holds %{casilla_value}, but checking
+        it against other boxes of this declaration gives %{computed_value}. Review
+        the values you gave in the boxes it comes from: one may be missing.'
       application_not_required_maximum: 'Box [%{box}] holds %{casilla_value}, but
         it must be %{computed_value}: the law requires applying the largest amount
         this year allows, no more and no less.'
@@ -3651,7 +3662,11 @@ application:
         are missing.'
       cross_period_activity_start_missing: Modelo %{target_modelo} for %{target_filing_year},
         period %{target_period}, needs the date your activity started.
-      cross_period_dependency_attestation_conflict: You stated %{value} for box [%{stated_binding}]
+      cross_period_declared_opening_balance: 'The balance to offset carried into this
+        declaration (modelo %{target_modelo} for %{target_filing_year}, period %{target_period})
+        is %{value}: the opening balance you declared for period %{source_period}
+        of %{source_filing_year}, not a filed return.'
+      cross_period_dependency_attestation_conflict: You stated %{value} for %{stated_binding}
         from modelo %{source_modelo} of %{source_filing_year}, period %{source_period},
         but a declaration for it now exists with another figure. This declaration
         (modelo %{target_modelo} for %{target_filing_year}, period %{target_period})
@@ -3659,14 +3674,14 @@ application:
       cross_period_dependency_operator_attested: The application holds no calculated
         declaration of modelo %{source_modelo} for %{source_filing_year}, period %{source_period},
         so the figure %{value} that this declaration (modelo %{target_modelo} for
-        %{target_filing_year}, period %{target_period}) takes from it for box [%{stated_binding}]
+        %{target_filing_year}, period %{target_period}) takes from it for %{stated_binding}
         is the one you stated. Keep that earlier declaration as your evidence.
       cross_period_dependency_operator_attested_set_aside: The boxes you marked on
         this declaration (modelo %{target_modelo} for %{target_filing_year}, period
         %{target_period}) set aside the declaration of modelo %{source_modelo} for
         %{source_filing_year}, period %{source_period}, so the figure %{value} it
-        takes for box [%{stated_binding}] is the one you stated. Keep the evidence
-        for that figure.
+        takes for %{stated_binding} is the one you stated. Keep the evidence for that
+        figure.
       cross_period_dependency_unclean: This declaration uses figures from modelo %{source_modelo}
         for %{source_filing_year}, period %{source_period}, and that declaration still
         has open issues. Resolve them there first.
@@ -3732,6 +3747,9 @@ application:
       invoice_source_document_missing: Received invoice %{invoice_number} deducts
         IVA, but your records do not hold its document. Open the invoice and attach
         its PDF or e-invoice.
+      issued_invoice_source_document_missing: Issued invoice %{invoice_number} of
+        %{invoice_date}, for %{invoice_total}, charges IVA, but your records do not
+        hold its copy. Open the invoice and attach its PDF or e-invoice.
       iva_compensation_annual_source_evidence_failure: Modelo 390 needs figures from
         your modelo 303 returns for the year, and issues with them are still open
         (%{source_issue_count}), so this declaration cannot be completed.
@@ -4157,9 +4175,14 @@ application:
           pagos_fraccionados: Instalments paid (Modelo 130 declarations)
           rendimiento_neto: Net income so far (Modelo 130 declarations)
       ledger_hold:
+        invoice: 'Before %{period} can be calculated, review %{invoice} dated %{invoice_date},
+          %{invoice_amount}: %{need}.'
         movement: 'Before %{period} can be calculated, review the movement of %{movement_date},
           “%{movement_description}”, %{movement_amount}: %{need}.'
         period: 'Before %{period} can be calculated: %{need}.'
+      ledger_hold_invoice:
+        issued: the issued invoice %{number} to %{counterparty}
+        received: the received invoice %{number} from %{counterparty}
       modelo_390_hold:
         period_open: This declaration's period (%{period}) has not ended yet. You
           can confirm the Modelo 390 section and calculate the declaration from %{date}.
@@ -4202,9 +4225,10 @@ application:
         with %{error_code}.'
     reconciliation_sources:
       standing:
-        missing: '%{modelo}, %{period}: not calculated'
-        unfiled: '%{modelo}, %{period}: checked, not filed'
-        unverified: '%{modelo}, %{period}: calculated, not checked'
+        missing: '%{modelo}, %{period}: still to calculate, check and record as filed'
+        unfiled: '%{modelo}, %{period}: checked, but still to record as filed'
+        unverified: '%{modelo}, %{period}: calculated, but still to check and record
+          as filed'
     replaced_head:
       statement:
         absence_attestation: Your statement that a carry from an earlier return holds
@@ -4364,6 +4388,7 @@ application:
         amend_filed_declaration: Check whether the profile change affects the filed
           return, and if it does, start an amendment of it.
         attach_document: Attach the document to the entry in your records.
+        attach_invoice_document: Open the invoice and attach its document.
         await_update: This cannot be resolved here yet. Update the application once
           a version that covers it is available.
         calculate_again: Calculate the declaration again.
@@ -4371,6 +4396,9 @@ application:
           If it did not, correct it there, then calculate again.
         check_condition: Check that the condition it names is met. If it is not, correct
           the box, then calculate again.
+        check_declared_opening_balance: Check the opening balance you declared in
+          the IVA compensation balance. If it is wrong, correct it there, then calculate
+          again.
         check_earlier_figures: Check its figures against the declaration you submitted
           to AEAT before you record this one as filed.
         check_possible_reduction: Check whether it applies to you. If it does, enter
@@ -4518,10 +4546,9 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: Modelo %{modelo} %{period} %{year} filed at AEAT
-        filing_record: Modelo %{modelo} %{period} %{year} filing record
-        live_justificante: Modelo %{modelo} %{period} %{year} justificante read at
-          AEAT
+        declaration_filed: Modelo %{modelo}, %{period}, filed at AEAT
+        filing_record: 'Modelo %{modelo}, %{period}: filing record'
+        live_justificante: 'Modelo %{modelo}, %{period}: justificante read at AEAT'
       holiday_coverage:
         calendar_unavailable: holiday calendar unavailable; the original deadline
           has not been checked
@@ -4829,9 +4856,6 @@ application:
           filing_status_supersedido: 'Superseded: historical'
           filing_status_vigente: Current
           finding: Note
-          finding_amount_attribution_unavailable: Some results do not say which movements
-            they come from; they are saved results, not totals inferred from nearby
-            rows.
           finding_captured_ledger_unavailable: This calculation did not keep the ledger
             movements behind it; today's movements were not put in their place.
           finding_count: Number of notes
@@ -4839,8 +4863,6 @@ application:
             does not keep the exact version of the rules it was made with; it is shown
             as saved.
           finding_other: A note on the saved review.
-          finding_saved_display_semantics_unavailable: Values keep their saved decimals;
-            currency, unit and rounding are not inferred.
           finding_saved_form_layout_unavailable: The saved calculation does not keep
             its original form layout; this review shows tables, not today's form.
           fx_rate: Exchange rate
@@ -4859,7 +4881,6 @@ application:
           linked_invoice_unnamed: Linked invoice with no number in your catalogue
           media_type: File type
           missing_data: Missing data
-          modelo: Modelo
           movement: Movement
           movements_notice: Ledger movements saved with the calculation. Amounts are
             magnitudes; the direction is shown separately.
@@ -4871,7 +4892,6 @@ application:
           not_ledger_source: Not from a movement
           overview: Review overview
           overview_hint: The Guía tab summarises this review.
-          period: Year and period
           recargo_amount: Recargo de equivalencia amount
           reference: Box, movement or document
           result_count: Saved result count

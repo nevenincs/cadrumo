@@ -1101,6 +1101,43 @@ test("where the review preset does not fit it gives up Group, and a cue names th
     .toBeGreaterThan(before);
 });
 
+test("a cell under the pinned columns is brought out from under them to take the pointer", async ({
+  page: target,
+}) => {
+  await target.setViewportSize({ width: 1100, height: 800 });
+  await openLedger(target);
+  await choosePeriod(target, scenarioYear, "4T");
+  // A new movement widens the pinned status column for its mark.
+  await target.locator(".ledger-add").click();
+  const rows = [dataRows(target).first(), dataRows(target).nth(1)];
+  await expect(rows[0]!.locator(".ledger-draft-status")).toBeVisible();
+  const scroller = grid(target);
+  for (const row of rows)
+    for (const column of ["counterparty", "direction"]) {
+      // Scrolled to the far end, the column is under the pinned start group.
+      await scroller.evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
+      await target.waitForTimeout(300);
+      const cell = row.locator(`[data-column=${column}]`);
+      // Brought into view, it stands clear of the pinned columns, so a
+      // click reaches it rather than the pinned cell over it.
+      await cell.evaluate((element) =>
+        element.scrollIntoView({ block: "nearest", inline: "nearest" }),
+      );
+      const reached = await cell.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return hit !== null && element.contains(hit);
+      });
+      expect(reached, column).toBe(true);
+      await cell.click({ timeout: 5_000 });
+    }
+});
+
 test("every row says its stored status to a screen reader with each cell", async ({
   page: target,
 }) => {

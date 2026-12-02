@@ -111,6 +111,21 @@ def binding_output_redirects(
     return {binding_id: tuple(casilla_ids) for binding_id, casilla_ids in redirected.items()}
 
 
+def snapshot_output_redirects(
+    snapshot: RegistrySnapshot, *, authority: GovernedFactSource | None
+) -> dict[BindingId, tuple[CasillaId, ...]]:
+    """Return the output redirects in force for ``snapshot``'s period, read through ``authority``.
+
+    The map a calculation of the snapshot hands the engine, so a casilla a
+    redirected binding writes is withheld whenever that binding is.
+
+    ``snapshot`` is the :class:`RegistrySnapshot`, the pinned registry snapshot.
+    """
+    return binding_output_redirects(
+        snapshot.revision, authority=authority, effective_date=snapshot_reach_date(snapshot)
+    )
+
+
 def capped_binding_reach(
     revision: ModeloRevision, *, authority: GovernedFactSource | None, effective_date: date
 ) -> Mapping[BindingId, CappedBindingReach]:
@@ -163,5 +178,6 @@ __all__ = [
     "capped_binding_reach",
     "capped_binding_reach_digest",
     "register_binding_output_redirect",
+    "snapshot_output_redirects",
     "snapshot_reach_date",
 ]

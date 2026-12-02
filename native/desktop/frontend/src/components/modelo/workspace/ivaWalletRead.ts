@@ -1,17 +1,73 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { ModeloPort } from "../../../shell/modelo";
 import type { ModeloIvaWalletBalanceProjection } from "../../../shell/modeloContract/modeloIvaWallet";
-import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContract/modeloWorkForm";
+import type {
+  ModeloWorkbenchFormProjectionV1,
+  OperationNextStepV1,
+} from "../../../shell/modeloContract/modeloWorkForm";
 import {
   walletWriteKey,
   type ModeloWriteHolds,
 } from "../../../shell/modeloWriteHolds";
 import { useModeloBlockingWriteHold } from "../WriteHoldNotice";
 import { runOperation } from "../dialogs/operationRun";
+import type { OpeningBalanceAsk } from "./IvaWallet";
 
 /** The backend offers the profile's IVA register and admits each action. */
 export const hasIvaWallet = (envelope: ModeloWorkbenchFormProjectionV1) =>
   envelope.form.form.offers_iva_wallet;
+
+/** The opening-balance entry the IVA balance is asked to open, and the door
+ * that shows the balance (`showBalance`) and asks it at a served period. It
+ * counts each ask, so the entry opens again each time rather than once. */
+export function useOpeningBalanceAsk(showBalance: () => void) {
+  const [ask, setAsk] = useState<OpeningBalanceAsk | null>(null);
+  const open = useCallback(
+    (year: number, code: string) => {
+      showBalance();
+      setAsk((asked) => ({
+        count: (asked?.count ?? 0) + 1,
+        period: { year, code },
+      }));
+    },
+    [showBalance],
+  );
+  return [ask, open] as const;
+}
+
+/** Where a served IVA balance step leads on the declaration shown: the
+ * opening-balance entry at the period it serves, or the balance view; null
+ * for a step naming another modelo or declaration, or one keeping no IVA
+ * balance. The window works out no period of its own. */
+export type WalletStepPlace =
+  { kind: "opening_balance"; year: number; code: string } | { kind: "balance" };
+export function walletStepPlace(
+  envelope: ModeloWorkbenchFormProjectionV1,
+  step: OperationNextStepV1,
+): WalletStepPlace | null {
+  if (!hasIvaWallet(envelope)) return null;
+  if (
+    step.kind === "open_iva_wallet_opening_balance" &&
+    step.modelo === envelope.form.form.modelo
+  )
+    return {
+      kind: "opening_balance",
+      year: step.filing_year,
+      code: step.period_code,
+    };
+  if (
+    step.kind === "open_iva_wallet" &&
+    step.work_unit_id === envelope.work_unit_id
+  )
+    return { kind: "balance" };
+  return null;
+}
 
 type BalanceRead =
   | { phase: "held" }

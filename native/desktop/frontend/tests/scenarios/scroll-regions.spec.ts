@@ -358,6 +358,13 @@ async function keysOver(
         el.scrollTop = 0;
         el.scrollLeft = 0;
       }
+      // A tab list chooses the tab its keys focus, which changes what the
+      // other scrollers hold; it goes back to the tab it started on so the
+      // scrollers measured with it are probed as they were measured.
+      if (el?.getAttribute("role") === "tablist")
+        el.querySelector<HTMLElement>("[data-guard-start]")?.focus({
+          preventScroll: true,
+        });
     }, index);
   let focused = false;
   for (const key of vertical ? ["PageDown", "End"] : ["End", "ArrowRight"]) {

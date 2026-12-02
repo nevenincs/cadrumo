@@ -33,7 +33,7 @@ import type {
 import { useStrings } from "../../../shell/strings";
 import { BoxNumber } from "../form/BoxNumber";
 import { ScopedWriteHoldNotice } from "../WriteScope";
-import { entryField, takesEntry } from "../form/entryField";
+import { entryField, newValueLabel, takesEntry } from "../form/entryField";
 
 /** The person's answer to a correction: the kind, the motive where it
  * applies, the reason, and each corrected box's text as typed, which the
@@ -279,10 +279,7 @@ export function CorrectionDialog({
                           describedBy={
                             refused ? `${ids}-${row.casilla_id}` : undefined
                           }
-                          aria-label={t(
-                            "workspace.modelo.editor.new_value_for_box",
-                            { box: row.box ?? row.label },
-                          )}
+                          aria-label={newValueLabel(t, row.box, row.label)}
                           value={values[row.casilla_id] ?? ""}
                           onChange={(text) => type(row.casilla_id, text)}
                         />

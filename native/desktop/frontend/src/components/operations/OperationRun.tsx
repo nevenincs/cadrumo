@@ -44,7 +44,8 @@ const OUTCOME_TONE: Record<OperationTerminalCondition, Tone> = {
 
 /** The page a run's records show on: the register's own label, as a link that
  * opens the page the way any link to it does. A page the window does not draw
- * is named by its label alone, with no way to open it. */
+ * is named by its label alone, with no way to open it, and a page the register
+ * no longer declares is said to be gone rather than shown by its id. */
 function PageLink({
   page,
   onOpen,
@@ -54,7 +55,12 @@ function PageLink({
 }) {
   const t = useStrings();
   const element = elementOf(NAVIGATION, page);
-  if (!element) return <code data-operation-page-token={page}>{page}</code>;
+  if (!element)
+    return (
+      <span data-operation-page-retired="">
+        {t("desktop.operations.page_retired")}
+      </span>
+    );
   const label = t(element.label);
   if (!element.surfaces.includes("gui"))
     return <span data-operation-page-label={page}>{label}</span>;
@@ -91,12 +97,13 @@ export function OperationRun({
       className="flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-sm"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <code
-          data-operation-definition=""
-          className="font-mono font-medium text-foreground [overflow-wrap:anywhere]"
+        <span
+          data-operation-name=""
+          data-unnamed={run.name === null ? "" : undefined}
+          className="font-medium text-foreground [overflow-wrap:anywhere]"
         >
-          {run.definition_id}
-        </code>
+          {run.name ?? t("desktop.operations.unnamed")}
+        </span>
         <Badge
           variant={LIFECYCLE_TONE[run.lifecycle]}
           data-operation-lifecycle=""
@@ -113,6 +120,11 @@ export function OperationRun({
           {t(`desktop.operations.effect.${run.effect}`)}
         </Badge>
       </div>
+      {run.description !== null && (
+        <p data-operation-description="" className="text-muted-foreground">
+          {run.description}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         <code className="font-mono [overflow-wrap:anywhere]">
           {run.operation_id}
@@ -129,11 +141,6 @@ export function OperationRun({
             time: formatTime(locale, run.updated_at),
           })}
         </span>
-        {run.phase_code !== null && (
-          <span data-operation-phase="">
-            {t("desktop.operations.phase", { phase: run.phase_code })}
-          </span>
-        )}
       </p>
       {run.register_page !== null && (
         <p className="flex flex-wrap items-center gap-1 text-muted-foreground">

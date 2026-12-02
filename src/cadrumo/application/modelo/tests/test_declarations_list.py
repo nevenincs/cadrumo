@@ -75,6 +75,11 @@ _NOW = datetime(_YEAR, 4, 30, 12, tzinfo=UTC)
 _PERIOD = Period.from_year_and_code(_YEAR, "1T")
 
 
+def _undated(_modelo: str, _period: Period) -> date | None:
+    """A registry dating no address, so only the calendar's rows carry deadlines."""
+    return None
+
+
 def worded_declaration_list(
     workspace: DeclarationsWorkspaceProjectionV1,
     calendar: DeclarationsCalendarProjectionV1 | None,
@@ -311,7 +316,9 @@ def test_the_list_counts_what_is_owed_apart_from_what_the_profile_leaves_undeter
         profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.ES
     )
 
-    projection = project_declarations_list(request, _workspace(recorded), _calendar(later, advised=advice))
+    projection = project_declarations_list(
+        request, _workspace(recorded), _calendar(later, advised=advice), dated_by_registry=_undated
+    )
 
     # The 303 2T due and the 100 owed without a window are pending; the recorded 1T is not.
     assert projection.pending_count == 2
@@ -336,7 +343,10 @@ def test_the_list_counts_its_overdue_and_open_deadlines_as_each_row_counts_its_d
     )
 
     projection = project_declarations_list(
-        request, _workspace(recorded), _calendar(soon, overdue, recorded_deadline, advised=advice)
+        request,
+        _workspace(recorded),
+        _calendar(soon, overdue, recorded_deadline, advised=advice),
+        dated_by_registry=_undated,
     )
 
     # Each count agrees with the days the rows themselves carry; a recorded return and an advised one have none.
@@ -353,7 +363,9 @@ def test_nothing_undetermined_says_no_undetermined_count() -> None:
         profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.EN
     )
 
-    projection = project_declarations_list(request, _workspace(), _calendar(_entry(external=False)))
+    projection = project_declarations_list(
+        request, _workspace(), _calendar(_entry(external=False)), dated_by_registry=_undated
+    )
 
     assert (projection.pending_count, projection.undetermined_count) == (1, 0)
     assert projection.undetermined_count_words is None
@@ -538,7 +550,9 @@ def test_the_new_declaration_dialog_offers_the_admitted_addresses_with_the_due_o
 
     targets = {
         (target.modelo, target.period_code): target
-        for target in worded_creation_targets(rows, admitted, OutputLanguage.EN, as_of=_AS_OF)
+        for target in worded_creation_targets(
+            rows, admitted, OutputLanguage.EN, as_of=_AS_OF, dated_by_registry=_undated
+        )
     }
 
     assert set(targets) == {("303", "1T"), ("303", "2T"), ("390", "0A")}
@@ -551,7 +565,8 @@ def test_the_new_declaration_dialog_offers_the_admitted_addresses_with_the_due_o
     assert [target.suggested for target in targets.values()].count(True) == len({modelo for modelo, _ in targets})
     # With nothing admitted, the returns due are what the dialog offers.
     offered = [
-        (item.modelo, item.period_code) for item in worded_creation_targets(rows, (), OutputLanguage.EN, as_of=_AS_OF)
+        (item.modelo, item.period_code)
+        for item in worded_creation_targets(rows, (), OutputLanguage.EN, as_of=_AS_OF, dated_by_registry=_undated)
     ]
     assert offered == [("303", "2T")]
 
@@ -571,7 +586,9 @@ def test_each_modelo_starts_on_its_return_due_else_its_latest_ended_period() -> 
 
     suggested = {
         (target.modelo, target.filing_year, target.period_code)
-        for target in worded_creation_targets(rows, admitted, OutputLanguage.EN, as_of=_AS_OF)
+        for target in worded_creation_targets(
+            rows, admitted, OutputLanguage.EN, as_of=_AS_OF, dated_by_registry=_undated
+        )
         if target.suggested
     }
 
@@ -608,7 +625,7 @@ def test_a_modelo_with_several_years_due_starts_on_the_newest() -> None:
     rows = declaration_list_rows(_workspace(), _calendar(older, newer))
     admitted = tuple(DeclarationTarget("390", entry.period) for entry in (older, newer))
 
-    targets = worded_creation_targets(rows, admitted, OutputLanguage.EN, as_of=_AS_OF)
+    targets = worded_creation_targets(rows, admitted, OutputLanguage.EN, as_of=_AS_OF, dated_by_registry=_undated)
 
     assert [(target.filing_year, target.suggested) for target in targets] == [(_YEAR - 2, False), (_YEAR - 1, True)]
 
@@ -627,7 +644,9 @@ def test_every_period_offered_carries_its_deadline_or_says_why_it_has_none(langu
 
     targets = {
         target.filing_year: target
-        for target in project_declarations_list(request, workspace, calendar).creation_targets
+        for target in project_declarations_list(
+            request, workspace, calendar, dated_by_registry=_undated
+        ).creation_targets
     }
     unread = calendar.model_copy(
         update={
@@ -641,7 +660,7 @@ def test_every_period_offered_carries_its_deadline_or_says_why_it_has_none(langu
     )
     unread_target = next(
         target
-        for target in project_declarations_list(request, workspace, unread).creation_targets
+        for target in project_declarations_list(request, workspace, unread, dated_by_registry=_undated).creation_targets
         if target.filing_year == _YEAR - 3
     )
 
@@ -659,6 +678,40 @@ def test_every_period_offered_carries_its_deadline_or_says_why_it_has_none(langu
     assert unread_target.deadline_missing_words == tr(
         "workspace.declarations.list.new.deadline_missing.calendar_unread", locale=language.value
     )
+
+
+def test_a_period_the_calendar_does_not_list_takes_the_deadline_its_registry_window_dates() -> None:
+    # The calendar lists only what the profile owes; an address it leaves out, such as a modelo the profile has
+    # not decided, still closes on the day the registry's own window dates, and says so rather than a range.
+    listed = _annual_390_due(_YEAR - 1)
+    unlisted = Period.from_year_and_code(_YEAR, "1T")
+    dated_close = date(_YEAR, 4, 20)
+    other_close = date(_YEAR - 1, 1, 1)
+    workspace = _workspace().model_copy(
+        update={"creation_targets": (DeclarationTarget("130", unlisted), DeclarationTarget("390", listed.period))}
+    )
+    request = ModeloDeclarationsListRequest(
+        profile_id=UUID("13000000-0000-4000-8000-000000000450"), output_language=OutputLanguage.EN
+    )
+    asked: list[tuple[str, Period]] = []
+
+    def registry(modelo: str, period: Period) -> date | None:
+        asked.append((modelo, period))
+        return dated_close if (modelo, period) == ("130", unlisted) else other_close
+
+    targets = {
+        target.modelo: target
+        for target in project_declarations_list(
+            request, workspace, _calendar(listed), dated_by_registry=registry
+        ).creation_targets
+    }
+
+    assert targets["130"].deadline == dated_close
+    assert targets["130"].deadline_text == date_text(dated_close, OutputLanguage.EN)
+    assert targets["130"].deadline_missing_words is None
+    # A listed period keeps the calendar's own deadline, and the registry is not asked for it.
+    assert targets["390"].deadline == listed.adjusted_closes_on
+    assert asked == [("130", unlisted)]
 
 
 def test_the_list_says_what_it_could_read_and_never_passes_a_partial_read_for_everything() -> None:
@@ -723,7 +776,7 @@ def test_the_public_list_carries_what_it_could_read_and_the_dialogs_addresses_an
     unverified = _entry(external=False).model_copy(
         update={"holiday_coverage": DeadlineHolidayCoverage.CALENDAR_UNAVAILABLE}
     )
-    projection = project_declarations_list(request, workspace, _calendar(unverified))
+    projection = project_declarations_list(request, workspace, _calendar(unverified), dated_by_registry=_undated)
 
     assert [zone.zone for zone in projection.zones] == list(DeclarationsWorkspaceZone)
     assert {source.source for source in projection.sources} == set(DeclarationsCalendarSource)
@@ -742,7 +795,10 @@ def test_a_return_the_aeat_holds_opens_its_notes_in_the_rows_language_and_no_oth
     later = _entry(external=False, period=Period.from_year_and_code(_YEAR, "2T"), close=date(_YEAR, 7, 21))
 
     projection = project_declarations_list(
-        request, _workspace(_local(DeclarationSummaryState.DRAFT)), _calendar(_entry(external=True), later)
+        request,
+        _workspace(_local(DeclarationSummaryState.DRAFT)),
+        _calendar(_entry(external=True), later),
+        dated_by_registry=_undated,
     )
 
     keys = ("confirmed", "no_refile", "unavailable")
@@ -791,9 +847,15 @@ def test_an_unanswered_alta_is_said_beside_the_rows_and_an_answered_one_is_not(l
     words = tr("workspace.declarations.notice.activity_start_unanswered", locale=language.value)
 
     unanswered = project_declarations_list(
-        request, _workspace(), _calendar(_entry(external=False)), activity_start_unanswered=True
+        request,
+        _workspace(),
+        _calendar(_entry(external=False)),
+        dated_by_registry=_undated,
+        activity_start_unanswered=True,
     )
-    answered = project_declarations_list(request, _workspace(), _calendar(_entry(external=False)))
+    answered = project_declarations_list(
+        request, _workspace(), _calendar(_entry(external=False)), dated_by_registry=_undated
+    )
 
     assert words in unanswered.notices
     assert words not in answered.notices

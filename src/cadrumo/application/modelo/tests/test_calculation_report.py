@@ -279,7 +279,9 @@ def test_every_row_carries_the_role_that_separates_a_result_from_an_input(
 
     csv_rows = _table_rows(_csv(report))
     for row in report.rows:
-        assert csv_rows[_shown(row)][4] == calculation_summary_row_origin(row, OutputLanguage.ES)
+        assert csv_rows[_shown(row)][4] == calculation_summary_row_origin(
+            row, OutputLanguage.ES, entered=row.casilla_id in report.entered_casilla_ids
+        )
         assert row.row_role.value not in csv_rows[_shown(row)]
 
 
@@ -494,7 +496,9 @@ def test_csv_shows_every_casilla_in_words_and_no_identifier_or_digest(operation:
             row.printed_number or "",
             row.label,
             row.value_text,
-            calculation_summary_row_origin(row, OutputLanguage.ES),
+            calculation_summary_row_origin(
+                row, OutputLanguage.ES, entered=row.casilla_id in report.entered_casilla_ids
+            ),
         ]
         # A working figure the form does not print shows no registry key in place of a box number.
         assert row.printed_number is not None or row.number not in cells
@@ -543,7 +547,7 @@ def test_a_figure_the_design_fixes_replaces_the_calculated_one(operation: Pinned
     assert row.value == fixed
     assert row.value_state is CalculationReportValueState.VALUE
     assert row.value_text != _row(plain, ZERO_CASILLA).value_text
-    assert calculation_summary_row_origin(row, OutputLanguage.ES) == report_catalogue_text(
-        FIXED_BY_DESIGN_LOCALE_KEY, OutputLanguage.ES
-    )
+    assert calculation_summary_row_origin(
+        row, OutputLanguage.ES, entered=row.casilla_id in report.entered_casilla_ids
+    ) == report_catalogue_text(FIXED_BY_DESIGN_LOCALE_KEY, OutputLanguage.ES)
     assert not _row(plain, ZERO_CASILLA).fixed_by_design

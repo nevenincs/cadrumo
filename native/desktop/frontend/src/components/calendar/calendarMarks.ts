@@ -1,6 +1,4 @@
 import type { IconName } from "@/components/ui/icon";
-import { closeUnknown } from "@/shell/calendarEntries";
-import type { Translate } from "@/shell/strings";
 import type { OverviewPeriodState } from "@/shell/calendarContract";
 import type { FilingCalendarServed } from "@/shell/calendarContract";
 
@@ -34,15 +32,11 @@ export const STATE_MARK: Record<OverviewPeriodState, IconName | null> = {
   unknown: "info",
 };
 
-/**
- * What an obligation's reading is called. A close the product does not know
- * is called that, in the product's own words for it, rather than by the
- * general reading it shares with what could not be placed at all.
- */
-export const stateWords = (
-  t: Translate,
-  entry: FilingCalendarServed["entries"][number],
-) =>
-  closeUnknown(entry)
-    ? t("workspace.declarations.calendar.legal.unknown")
-    : t(`desktop.calendar.state.${entry.user_state}`);
+/** The readings in the order the legend names them: what needs the person
+ * first. */
+export const STATE_ORDER: readonly OverviewPeriodState[] = [
+  "late",
+  "due",
+  "unknown",
+  "filed",
+];

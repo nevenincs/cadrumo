@@ -42,6 +42,8 @@ const line = (
   invoice_id: null,
   door: null,
   movement: null,
+  profile_step: null,
+  work: null,
 });
 
 const LIMIT = "Synthetic limit: one figure rests on a value you stated.";

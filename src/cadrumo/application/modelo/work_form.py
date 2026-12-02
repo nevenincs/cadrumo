@@ -38,7 +38,7 @@ Classification is decided once, here, so every frontend shows the same states:
   never asks for a value the filer has nowhere to give, and
 * the navigation outline: the layout's declared groups of sections, or one
   group per page, each with its headings, applicability and attention counts,
-  and a group each for the unplaced casillas, the working figures and the
+  and a group each for the other boxes, the working figures and the
   answers, so that the form's counts are the sum of the outline's.
 
 "Entered by the filer" is only ever claimed from the operator's own recorded
@@ -50,7 +50,7 @@ Either way the field says the value is unattributed, because a recalculation
 returns it to what the calculation gives.
 
 The form is total: every casilla of the revision appears exactly once, on a
-page, among the working figures, or in the unplaced list with its reason, and
+page, among the working figures, or among the other boxes no page positions, and
 every admitted binding override is taken by a field once. A
 layout that would drop or repeat a casilla is refused rather than rendered.
 
@@ -89,7 +89,7 @@ from .work_form_context import WorkFormContext
 from .work_form_credits import withholding_credits, withholding_credits_heading
 from .work_form_declaration_facts import ModeloFormDeadline, ModeloFormExport, year_projection
 from .work_form_facts import ModeloWorkFormSummary
-from .work_form_field_projection import facts_casilla_id, project_binding_field
+from .work_form_field_projection import project_binding_field
 from .work_form_field_vocabulary import ModeloFormScalar
 from .work_form_inspection import build_inspection_only_form, project_aeat_data
 from .work_form_layout import LayoutWalker
@@ -98,7 +98,6 @@ from .work_form_models import (
     ModeloFormField,
     ModeloFormLayoutProvenance,
     ModeloFormPage,
-    ModeloFormUnplacedField,
     ModeloWorkForm,
     section_fields,
 )
@@ -385,16 +384,16 @@ def _projected_work_form(
     profile_binding_values: Mapping[BindingId, ModeloFormScalar] | None,
     aeat_data_imported_at: datetime | None,
 ) -> ModeloWorkForm:
-    """Present the summary's pages, working figures, unplaced casillas and answers at the layout's placements."""
+    """Present the summary's pages, working figures, other boxes and answers at the layout's placements."""
     walk = LayoutWalker(
         layout, context, summary, producer_values=producer_values, profile_binding_values=profile_binding_values
     )
     pages = tuple(walk.page(page) for page in layout.pages)
-    working, unplaced, answers = _presented_details(summary, layout, context)
+    working, other_boxes, answers = _presented_details(summary, layout, context)
     every_field = (
         *(field for page in pages for section in page.sections for field in section_fields(section)),
         *working,
-        *(item.field for item in unplaced),
+        *other_boxes,
         *answers,
     )
     return _assemble_work_form(
@@ -403,7 +402,7 @@ def _projected_work_form(
         context=context,
         pages=pages,
         working=working,
-        unplaced=unplaced,
+        other_boxes=other_boxes,
         answers=answers,
         every_field=every_field,
         aeat_data_imported_at=aeat_data_imported_at,
@@ -412,17 +411,13 @@ def _projected_work_form(
 
 def _presented_details(
     summary: ModeloWorkFormSummary, layout: FormLayoutDefinition, context: WorkFormContext
-) -> tuple[tuple[ModeloFormField, ...], tuple[ModeloFormUnplacedField, ...], tuple[ModeloFormField, ...]]:
-    """The summary's working figures, unplaced casillas, each with why the design leaves it off, and answers."""
+) -> tuple[tuple[ModeloFormField, ...], tuple[ModeloFormField, ...], tuple[ModeloFormField, ...]]:
+    """The summary's working figures, its other boxes in the order of their numbers, and its answers."""
     present = layout_presenter(layout, context)
-    placements = {placement.casilla_id: placement for placement in layout.placements}
     details = summary.details
     working = tuple(present(facts) for facts in details.working_figures)
-    unplaced = tuple(
-        ModeloFormUnplacedField(field=present(facts), reason=placements[facts_casilla_id(facts)].unplaced_reason)
-        for facts in details.unplaced
-    )
-    return working, unplaced, tuple(project_binding_field(facts, context) for facts in details.answers)
+    other_boxes = tuple(present(facts) for facts in details.other_boxes)
+    return working, other_boxes, tuple(project_binding_field(facts, context) for facts in details.answers)
 
 
 def _assemble_work_form(
@@ -432,7 +427,7 @@ def _assemble_work_form(
     context: WorkFormContext,
     pages: tuple[ModeloFormPage, ...],
     working: tuple[ModeloFormField, ...],
-    unplaced: tuple[ModeloFormUnplacedField, ...],
+    other_boxes: tuple[ModeloFormField, ...],
     answers: tuple[ModeloFormField, ...],
     every_field: tuple[ModeloFormField, ...],
     aeat_data_imported_at: datetime | None,
@@ -463,12 +458,12 @@ def _assemble_work_form(
             pages,
             language,
             filed=context.filed,
-            unplaced=unplaced,
+            other_boxes=other_boxes,
             working_figures=working,
             answers=answers,
         ),
         working_figures=working,
-        unplaced=unplaced,
+        other_boxes=other_boxes,
         answers=answers,
         result_addresses=summary.result_addresses,
         withholding_credits=withholding_credits(every_field, context.snapshot.revision),

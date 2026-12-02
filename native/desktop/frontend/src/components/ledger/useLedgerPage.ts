@@ -206,6 +206,15 @@ export function useLedgerPage({
   // The invoice being added or corrected; it goes with the profile.
   const [invoiceEditor, setInvoiceEditor] = useState<EditorTarget | null>(null);
   useEffect(() => setInvoiceEditor(null), [reader]);
+  // A door that names an invoice, such as a declaration's ledger hold, opens
+  // its editor as the link selecting it arrives.
+  const askedInvoice = linkedInvoice.ask?.id ?? null;
+  useEffect(() => {
+    if (askedInvoice === null || memory.current.invoiceToOpen !== askedInvoice)
+      return;
+    memory.current.invoiceToOpen = undefined;
+    setInvoiceEditor({ kind: "open", invoiceId: askedInvoice });
+  }, [askedInvoice, memory]);
   const [transfer, setTransferNow] = useState<"import" | "export" | null>(null);
   // The dialogs mount only while open, so they have no trigger to hand the
   // focus back to: the page keeps what had it when one opened.
@@ -245,6 +254,11 @@ export function useLedgerPage({
   const openMatchQueue = () => {
     setSection("movements");
     openQueue();
+  };
+  /** Opens one movement among the movements, revealed and selected. */
+  const openMovement = (transactionId: string) => {
+    setSection("movements");
+    linkedMovement.open(transactionId);
   };
   // What an import brought in, as the person asked to see it.
   const [shownImport, setShownImport] = useState<ImportedBatches | null>(null);
@@ -600,6 +614,7 @@ export function useLedgerPage({
     readable,
     linkedMovement,
     linkedInvoice,
+    openMovement,
     periodShown,
     movements,
     periodWindow,

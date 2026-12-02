@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ...core.identity.bucket import BucketId
+from ...core.identity.hex_ids import InvoiceId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.invoice_link import LinkInconsistencyDirection
 from ...core.json_contract import OutputSchema
@@ -32,6 +33,9 @@ class LedgerPreflightIssuePayload(OutputSchema):
     transaction_id: TransactionId
     reason: str
     detail: IssueDetail
+    #: The invoice an invoice-side issue is about; ``None`` on a movement
+    #: issue and on an invoice-side issue about the whole period.
+    invoice_id: InvoiceId | None = None
     #: Stable field names the issue says the record lacks; empty for reasons
     #: that name none.
     missing_facts: list[str] = []

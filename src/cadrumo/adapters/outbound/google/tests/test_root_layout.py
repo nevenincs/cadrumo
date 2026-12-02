@@ -1,4 +1,4 @@
-"""Known-root relocation preserves identity and reconciles lost responses."""
+"""Moving a known loose root into the application folder preserves identity and reconciles lost responses."""
 
 from pathlib import Path
 from uuid import UUID
@@ -8,9 +8,9 @@ import pytest
 from ....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...storage.errors import OutboundStorageConflictError, OutboundStorageNetworkError
 from ..artifact_receipt_store import GoogleArtifactReceiptStore
-from ..root_folder import ensure_root_folder
 from ..root_layout import GoogleRootLayout, load_root_layout
 from .drive_files_server import drive_files_endpoint
+from .loose_root import loose_profile_root
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_outbound_adapter]
 _PROFILE = UUID("7548e900-7987-4251-8d55-861e2b7dc37c")
@@ -23,9 +23,8 @@ def test_move_preserves_root_children_and_creation_receipt(tmp_path: Path, lost_
         drive_files_endpoint() as drive,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=_PROFILE)
-        identifier = ensure_root_folder(drive.service, profile=str(_PROFILE), receipts=receipts)
-        receipt = receipts.load(identifier)
-        assert receipt is not None
+        receipt = loose_profile_root(drive, receipts, profile_id=_PROFILE, name="Cadrumo")
+        identifier = receipt.artifact_id
         child: dict[str, object] = {"id": "child", "parents": [identifier], "name": "retain-me"}
         drive.entries.append(child.copy())
         operation = GoogleRootLayout(
@@ -49,7 +48,7 @@ def test_move_preserves_root_children_and_creation_receipt(tmp_path: Path, lost_
         assert receipts.load(identifier) == receipt
         attempt = receipts.root_attempt()
         assert attempt is not None and attempt.receipt == receipt
-        assert len(drive.created_bodies) == 2
+        assert len(drive.created_bodies) == 1
         assert drive.calls.count("files.update") == 1
         assert operation.organize() == parent
         assert drive.calls.count("files.update") == 1

@@ -980,6 +980,8 @@ application:
       errors:
         elected_period_not_a_period: '''{period}'' no és un període. Escriu l''any
           i el codi del període separats per un espai, per exemple 2026 2T.'
+        iva_category_required: 'Indica la categoria d''IVA de la factura: les seves
+          línies no diuen en quin territori o règim s''enquadra l''operació.'
     bulk_import:
       errors:
         column_role_not_accepted: La importació del llibre de factures no té cap camp
@@ -1195,9 +1197,11 @@ application:
         aquí, no presentat; el seu saldo a compensar s'arrossega a nivell de càlcul
         fins que el confirmin la cartera de l'AEAT, la declaració presentada o l'import
         que registris.
-      local_calculation_only: El saldo a compensar del Model 303 anterior només prové
-        del teu propi càlcul. Per verificar, presentar o exportar, registra al Saldo
-        d'IVA la cartera de l'AEAT, la declaració presentada o l'import que va declarar.
+      local_calculation_only: El saldo a compensar que arriba del Model 303 anterior
+        només prové del teu propi càlcul, perquè aquesta declaració no consta com
+        a presentada. Per comprovar, presentar o exportar aquesta, registra com a
+        presentada la declaració anterior, o indica al Saldo d'IVA l'import que va
+        declarar.
       local_calculation_redeme_unstated: El Model 303 anterior està calculat però
         no presentat, i no consta si estàs inscrit al Registre de devolució mensual
         (REDEME), de manera que no se sap si el seu saldo es compensa. Indica la teva
@@ -1214,8 +1218,9 @@ application:
         de generar el resultat automàtic.
       local_recurrence_zero: La recurrència local del Model 303 estableix una compensació
         a traslladar de zero.
-      no_usable_authority: No hi ha cap observació de la cartera de l'AEAT ni recurrència
-        local utilitzable per a la compensació anterior del Model 303.
+      no_usable_authority: 'No hi ha cap saldo per compensar de períodes anteriors
+        del model 303 que es pugui fer servir: no hi ha cap lectura de la teva cartera
+        de l''AEAT, ni una declaració anterior, ni un saldo inicial que hagis registrat.'
       stale_wallet_local_recurrence_requires_override: L'observació de la cartera
         de l'AEAT està desactualitzada; la recurrència local requereix una anul·lació
         expressa del contribuent abans de generar el resultat automàtic.
@@ -2697,7 +2702,6 @@ application:
       origin_computed: Calculat
       origin_fixed_by_design: Fixat pel model oficial
       origin_informational: Informatiu
-      origin_input: Dada d'entrada
       origin_projection_only: Només figura al model
       origin_result: Resultat de la declaració
       origin_subtotal: Subtotal de la liquidació
@@ -2709,8 +2713,8 @@ application:
       resolutions_heading: Discrepàncies entre fonts acceptades
       section_off_form: Altres xifres del càlcul
       section_unnamed: Caselles
-      signature_meaning: Cadrumo ha signat aquest PDF amb la clau del teu perfil,
-        de manera que qualsevol canvi posterior es detecta en comprovar-lo.
+      signature_meaning: Cadrumo ha signat amb la clau del teu perfil el que aquest
+        PDF mostra i diu.
       sources_heading: En què es basa el càlcul
       sources_invoices: 'Factures en què es basa:'
       sources_invoices_missing: 'Factures que el càlcul va llegir i que ja no són
@@ -3007,8 +3011,8 @@ application:
         incompleta per al model {modelo} {period} {filing_year}; incidències pendents:
         {finding_count}.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma les declaracions
-        del seu exercici i encara li falten: %{sources}. Quan estiguin presentades,
-        torna a calcular-lo.'
+        presentades del seu exercici, i aquestes encara no consten com a presentades:
+        %{sources}. Quan ho estiguin, torna a calcular-lo.'
       deductible_iva_evidence_missing: 'Els apunts amb IVA deduïble dels teus registres
         requereixen una factura de compra vinculada. Vincula la factura a l''apunt
         i torna a executar aeat app modelo work verify: la comprovació no es completa
@@ -3269,6 +3273,8 @@ application:
         de compensació d'IVA no coincideix amb el de la declaració del Model 303.
       iva_wallet_unsupported_decision_type: 'Tipus de decisió de la cartera de compensació
         d''IVA no admès: %{decision_type}.'
+      ledger_preflight_blocked_invoice: 'No es pot calcular %{period}. Revisa %{invoice}
+        del %{invoice_date}, %{invoice_amount}: %{need}. No s''ha desat res.'
       ledger_preflight_blocked_movement: 'No es pot calcular %{period}. El moviment
         del %{movement_date}, «%{movement_description}», %{movement_amount}: %{need}.
         No s''ha desat res.'
@@ -3311,9 +3317,8 @@ application:
         invoice_deduction_family_unresolved: 'la factura rebuda que paga no indica
           quina deducció correspon: classifica el moviment, per exemple com a despesa
           corrent o com a bé d''inversió'
-        invoice_iva_category_unresolved: 'la seva factura no indica la categoria d''IVA,
-          així que no es compta en cap règim: obre la factura i indica''n la categoria
-          d''IVA'
+        invoice_iva_category_unresolved: 'no indica la categoria d''IVA, així que
+          no es compta en cap règim: obre-la i indica''n la categoria d''IVA'
         invoice_recargo_not_declarable: 'una factura emesa porta un recàrrec d''equivalència
           que no és la seva base pel tipus de l''art. 161 per al seu tipus d''IVA
           i data: corregeix la factura o emet una factura rectificativa'
@@ -3739,6 +3744,7 @@ application:
       casilla_line: 'Casella {number} · {label}: {value}'
       casillas_heading: Caselles de la declaració
       casillas_none: Aquest càlcul no va registrar cap valor.
+      casillas_rest_zero: Les altres caselles de la declaració valen zero.
       evidence_heading: Moviments en què es basa, per data
       evidence_none: Aquesta declaració no es basa en moviments dels teus registres.
       file_name: Resum.txt
@@ -3749,8 +3755,8 @@ application:
       invoices_heading: Factures en què es basa, per data
       invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
       manual_heading: Dades introduïdes a mà
-      manual_line: 'Casella {number}: {value}'
-      manual_line_note: 'Casella {number}: {value} · {note}'
+      manual_line: 'Casella {number} · {label}: {value}'
+      manual_line_note: 'Casella {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notes: {notes}'
@@ -3763,6 +3769,8 @@ application:
       lead: Aquest càlcul indica límits i l'exportació els porta tal qual. Llegeix-los
         abans de refiar-te'n.
     finding_fact:
+      binding_box: la casella [%{box}]
+      binding_named: «%{label}»
       box_unnumbered: sense número
       date_unknown: una data no registrada
       modelo_unknown: desconegut
@@ -3796,6 +3804,9 @@ application:
         afegides: %{claims_added}, substituïdes o retirades: %{claims_removed}, quadres
         d''amortització modificats: %{schedules_changed}, baixes modificades: %{disposals_changed}).
         Torna a calcular-lo.'
+      advisory_boxes_disagree: 'La casella [%{box}] té %{casilla_value}, però la comprovació
+        amb altres caselles d''aquesta declaració dona %{computed_value}. Revisa els
+        valors que has donat a les caselles de què surt: potser en falta algun.'
       application_not_required_maximum: 'La casella [%{box}] té %{casilla_value},
         però ha de ser %{computed_value}: la llei exigeix aplicar la quantia més gran
         que permet aquest exercici, ni més ni menys.'
@@ -3832,24 +3843,26 @@ application:
         declaració relacionada.'
       cross_period_activity_start_missing: El model %{target_modelo} de %{target_filing_year},
         període %{target_period}, necessita la data en què va començar la teva activitat.
-      cross_period_dependency_attestation_conflict: Vas indicar %{value} per a la
-        casella [%{stated_binding}] a partir del model %{source_modelo} de %{source_filing_year},
-        període %{source_period}, però ara n'existeix una declaració amb una altra
-        xifra. Aquesta declaració (model %{target_modelo} de %{target_filing_year},
-        període %{target_period}) ha de seguir aquella, així que indica la xifra de
-        nou o retira la teva indicació.
+      cross_period_declared_opening_balance: 'El saldo per compensar que passa a aquesta
+        declaració (model %{target_modelo} de %{target_filing_year}, període %{target_period})
+        és %{value}: el saldo inicial que vas declarar per al període %{source_period}
+        de %{source_filing_year}, no una declaració presentada.'
+      cross_period_dependency_attestation_conflict: Vas indicar %{value} per a %{stated_binding}
+        a partir del model %{source_modelo} de %{source_filing_year}, període %{source_period},
+        però ara n'existeix una declaració amb una altra xifra. Aquesta declaració
+        (model %{target_modelo} de %{target_filing_year}, període %{target_period})
+        ha de seguir aquella, així que indica la xifra de nou o retira la teva indicació.
       cross_period_dependency_operator_attested: L'aplicació no té cap declaració
         calculada del model %{source_modelo} de %{source_filing_year}, període %{source_period},
         així que la xifra %{value} que aquesta declaració (model %{target_modelo}
-        de %{target_filing_year}, període %{target_period}) en pren per a la casella
-        [%{stated_binding}] és la que vas indicar tu. Conserva aquella declaració
-        anterior com a justificant.
+        de %{target_filing_year}, període %{target_period}) en pren per a %{stated_binding}
+        és la que vas indicar tu. Conserva aquella declaració anterior com a justificant.
       cross_period_dependency_operator_attested_set_aside: Les caselles que vas marcar
         en aquesta declaració (model %{target_modelo} de %{target_filing_year}, període
         %{target_period}) deixen sense efecte aquí la declaració del model %{source_modelo}
         de %{source_filing_year}, període %{source_period}, així que la xifra %{value}
-        que pren per a la casella [%{stated_binding}] és la que vas indicar tu. Conserva
-        el justificant d'aquesta xifra.
+        que pren per a %{stated_binding} és la que vas indicar tu. Conserva el justificant
+        d'aquesta xifra.
       cross_period_dependency_unclean: Aquesta declaració fa servir dades del model
         %{source_modelo} de %{source_filing_year}, període %{source_period}, i aquella
         declaració encara té incidències pendents. Resol-les allà primer.
@@ -3918,6 +3931,9 @@ application:
       invoice_source_document_missing: La factura rebuda %{invoice_number} dedueix
         IVA, però els teus registres no en guarden el document. Obre la factura i
         adjunta'n el PDF o la factura electrònica.
+      issued_invoice_source_document_missing: La factura emesa %{invoice_number} del
+        %{invoice_date}, per %{invoice_total}, repercuteix IVA, però els teus registres
+        no en guarden la còpia. Obre la factura i adjunta'n el PDF o la factura electrònica.
       iva_compensation_annual_source_evidence_failure: El model 390 necessita les
         dades dels teus models 303 de l'any, i encara hi ha incidències pendents amb
         aquestes dades (%{source_issue_count}), així que aquesta declaració no es
@@ -4367,9 +4383,14 @@ application:
             130)
           rendimiento_neto: Rendiment net fins ara (declaracions del Modelo 130)
       ledger_hold:
+        invoice: 'Abans de calcular %{period}, revisa %{invoice} del %{invoice_date},
+          %{invoice_amount}: %{need}.'
         movement: 'Abans de calcular %{period}, revisa el moviment del %{movement_date},
           «%{movement_description}», %{movement_amount}: %{need}.'
         period: 'Abans de calcular %{period}: %{need}.'
+      ledger_hold_invoice:
+        issued: la factura emesa %{number} a %{counterparty}
+        received: la factura rebuda %{number} de %{counterparty}
       modelo_390_hold:
         period_open: El període d'aquesta declaració (%{period}) encara no ha acabat.
           Podràs confirmar l'apartat del model 390 i calcular la declaració a partir
@@ -4414,9 +4435,12 @@ application:
         rebutjat amb %{error_code}.'
     reconciliation_sources:
       standing:
-        missing: '%{modelo}, %{period}: sense calcular'
-        unfiled: '%{modelo}, %{period}: comprovada, sense presentar'
-        unverified: '%{modelo}, %{period}: calculada, sense comprovar'
+        missing: '%{modelo}, %{period}: falta calcular-la, comprovar-la i registrar-la
+          com a presentada'
+        unfiled: '%{modelo}, %{period}: està comprovada, però falta registrar-la com
+          a presentada'
+        unverified: '%{modelo}, %{period}: està calculada, però falta comprovar-la
+          i registrar-la com a presentada'
     replaced_head:
       statement:
         absence_attestation: La teva indicació que un saldo d'una declaració anterior
@@ -4588,6 +4612,7 @@ application:
         amend_filed_declaration: Comprova si el canvi del perfil afecta la declaració
           presentada i, si l'afecta, inicia una complementària o rectificació.
         attach_document: Adjunta el justificant a l'apunt dels teus registres.
+        attach_invoice_document: Obre la factura i adjunta'n el document.
         await_update: Encara no es pot resoldre aquí. Actualitza l'aplicació quan
           hi hagi una versió que ho cobreixi.
         calculate_again: Torna a calcular la declaració.
@@ -4595,6 +4620,9 @@ application:
           zero. Si no, corregeix-la allà i torna a calcular.
         check_condition: Comprova que es compleix la condició que indica. Si no, corregeix
           la casella i torna a calcular.
+        check_declared_opening_balance: Comprova el saldo inicial que vas declarar
+          al Saldo d'IVA per compensar. Si no és correcte, corregeix-lo allà i torna
+          a calcular.
         check_earlier_figures: Comprova'n les xifres amb la declaració que vas presentar
           a l'AEAT abans de registrar aquesta com a presentada.
         check_possible_reduction: Comprova si et correspon. Si és així, escriu-la
@@ -4744,10 +4772,9 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: Model %{modelo} %{period} %{year} presentat a l'AEAT
-        filing_record: Registre de presentació del Model %{modelo} %{period} %{year}
-        live_justificante: Justificant del Model %{modelo} %{period} %{year} llegit
-          a l'AEAT
+        declaration_filed: Model %{modelo}, %{period}, presentat a l'AEAT
+        filing_record: Registre de presentació del Model %{modelo}, %{period}
+        live_justificante: Justificant del Model %{modelo}, %{period}, llegit a l'AEAT
       holiday_coverage:
         calendar_unavailable: calendari de festius no disponible; el termini original
           no s'ha comprovat
@@ -5062,9 +5089,6 @@ application:
           filing_status_supersedido: 'Substituït: històric'
           filing_status_vigente: Vigent
           finding: Observació
-          finding_amount_attribution_unavailable: Alguns resultats no indiquen de
-            quins moviments procedeixen; són resultats desats, no totals deduïts de
-            files properes.
           finding_captured_ledger_unavailable: Aquest càlcul no va conservar els moviments
             del llibre que el van alimentar; no s'han substituït pels actuals.
           finding_count: Nombre d'observacions
@@ -5072,8 +5096,6 @@ application:
             conserva la versió exacta de les normes amb què es va fer; es mostra tal
             com es va desar.
           finding_other: Observació sobre la revisió desada.
-          finding_saved_display_semantics_unavailable: Els valors conserven els decimals
-            desats; la moneda, la unitat i l'arrodoniment no es dedueixen.
           finding_saved_form_layout_unavailable: El càlcul desat no conserva el disseny
             original del formulari; aquesta revisió mostra taules, no el formulari
             actual.
@@ -5093,7 +5115,6 @@ application:
           linked_invoice_unnamed: Factura vinculada sense número al teu catàleg
           media_type: Tipus de fitxer
           missing_data: Dades absents
-          modelo: Modelo
           movement: Moviment
           movements_notice: Moviments del llibre desats amb el càlcul. Els imports
             són magnituds; el sentit s'indica a part.
@@ -5105,7 +5126,6 @@ application:
           not_ledger_source: No prové d'un moviment
           overview: Resum de la revisió
           overview_hint: La pestanya Guía resumeix aquesta revisió.
-          period: Any i període
           recargo_amount: Quota de recàrrec d'equivalència
           reference: Casella, moviment o document
           result_count: Nombre de resultats desats

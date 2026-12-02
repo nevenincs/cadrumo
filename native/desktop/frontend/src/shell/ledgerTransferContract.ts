@@ -7,7 +7,11 @@ import type {
   TransactionId,
 } from "./ledgerClassificationContract";
 import type { OperationNextStepV1 } from "./ledgerDocumentContract";
-import type { ContentDigest, PublicPeriod } from "./ledgerInvoiceContract";
+import type {
+  ContentDigest,
+  PublicPeriod,
+  TransactionDirection,
+} from "./ledgerInvoiceContract";
 import type { PreconditionVerdictSnapshot } from "./ledgerInvoiceImportContract";
 import type { OwnAccountHolding } from "./ledgerOwnAccountContract";
 
@@ -298,16 +302,6 @@ export type LedgerImportValidationProjection = {
  */
 export type LedgerProviderID =
   "auto" | "csv" | "ofx" | "qfx" | "xlsx" | "xls" | "pdf";
-
-/**
- * Supported transaction directions.
- *
- * Attributes: INCOMING: Money credited to the autónomo's account. OUTGOING:
- * Money debited from the autónomo's account. INTERNAL_TRANSFER: Movement
- * between two of the autónomo's own accounts; never tax-relevant on its own.
- */
-export type TransactionDirection =
-  "INCOMING" | "OUTGOING" | "INTERNAL_TRANSFER";
 
 /** Each ledger definition's registered request and result, as the runtime's
  * contract names them; a request names the profile the host fills. */

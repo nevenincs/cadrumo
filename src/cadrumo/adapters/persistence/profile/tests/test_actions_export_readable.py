@@ -21,6 +21,7 @@ from cadrumo.application.ledger.models import (
     ManualLedgerTransactionCommand,
 )
 from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.currency.models import EurRateLookup, EurRateLookupStatus
 from cadrumo.domain.currency.service import CurrencyNormalizationService
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
@@ -106,6 +107,11 @@ def _export(
                 description="cobro cliente",
                 counterparty="Cliente Sintético SL",
                 business_classification=BusinessClassification.BUSINESS,
+                taxable_base=Decimal("206.61"),
+                iva_rate=Decimal("0.21"),
+                iva_amount=Decimal("43.39"),
+                iva_category=IvaCategory("domestic_general"),
+                counterparty_country="ES",
                 idempotency_key="readable-sale",
             ),
             ports=ports,
@@ -140,17 +146,19 @@ def _export(
                 occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
                 currency_normalizer=CurrencyNormalizationService(rate_provider=_HalfEuroRate()),
             )
-        result = export_ledger_transactions(
-            LedgerExportCommand(
-                bucket_id=BUCKET_ID,
-                export_format=export_format,
-                language=language,
-                include_inactive=include_inactive,
-            ),
-            transaction_repository=transaction_repository,
-            bucket_event_repository=event_repository,
-            invoices=ports.invoice_repository.load().invoices,
-        )
+        with validating_governed_facts(ports.operation):
+            result = export_ledger_transactions(
+                LedgerExportCommand(
+                    bucket_id=BUCKET_ID,
+                    export_format=export_format,
+                    language=language,
+                    include_inactive=include_inactive,
+                ),
+                transaction_repository=transaction_repository,
+                bucket_event_repository=event_repository,
+                invoices=ports.invoice_repository.load().invoices,
+                operation=ports.operation,
+            )
     return result, purchase, sale
 
 
@@ -190,12 +198,13 @@ def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
     assert sale["Sentido"] == "Entrada"
     assert purchase["Importe"] == "1.234,50"
     assert sale["Importe"] == "250,00"
-    assert purchase["Base imponible"] == "1.020,25"
-    assert purchase["Tipo de IVA"] == f"21{_NBSP}%"
-    assert purchase["Cuota de IVA"] == "214,25"
+    assert sale["Base imponible"] == "206,61"
+    assert sale["Tipo de IVA"] == f"21{_NBSP}%"
+    assert sale["Cuota de IVA"] == "43,39"
+    assert sale["Categoría de IVA"] == "Tipo general"
+    assert sale["País de la contraparte"] == "ES"
     assert purchase["Clasificación"] == "Empresarial"
     assert purchase["Categoría"] == "Gastos bancarios"
-    assert purchase["Categoría de IVA"] == "Tipo general"
     assert purchase["Moneda"] == "EUR"
 
 
@@ -212,6 +221,22 @@ def test_the_export_names_the_linked_invoice_by_number_with_its_counterparty_and
     assert sale["Factura"] == ""
     assert sale["NIF"] == ""
     assert sale["Contraparte"] == "Cliente Sintético SL"
+
+
+def test_a_movement_that_pays_an_invoice_states_the_invoices_iva_not_its_own(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects)
+
+    # The invoice is one 100.00 line at the 21 % slot with a 21.00 cuota, from a
+    # Spanish supplier, and declares no IVA category; the movement's own 1,020.25
+    # and 214.25 are what no calculation reads.
+    purchase, *_ = _csv_rows(result)
+    assert purchase["Base imponible"] == "100,00"
+    assert purchase["Tipo de IVA"] == f"21{_NBSP}%"
+    assert purchase["Cuota de IVA"] == "21,00"
+    assert purchase["País de la contraparte"] == "ES"
+    assert purchase["Categoría de IVA"] == ""
 
 
 def test_a_value_the_movement_does_not_state_is_a_blank_cell(secure_objects: SecureObjectRepository) -> None:
@@ -290,7 +315,8 @@ def test_the_exported_workbook_keeps_figures_as_numbers_and_dates_as_dates(
     assert cell("Importe").data_type == "n"
     assert Decimal(str(cell("Importe").value)) == Decimal("1234.5")
     assert cell("Importe").number_format == "[$-C0A]#,##0.00"
-    assert Decimal(str(cell("Cuota de IVA").value)) == Decimal("214.25")
+    # The purchase pays its invoice, so the cuota is the invoice's 21.00, not the movement's own 214.25.
+    assert Decimal(str(cell("Cuota de IVA").value)) == Decimal("21")
     assert cell("Fecha").is_date
     assert cell("Fecha").number_format == "dd/mm/yyyy"
     assert cell("Fecha").value.date() == latest_period_end() - timedelta(days=40)

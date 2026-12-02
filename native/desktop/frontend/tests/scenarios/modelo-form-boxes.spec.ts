@@ -7,7 +7,7 @@ import { MODELO_FIXTURES } from "../support/windowFixtures";
 // Every box the application served on a page of a Modelo 100 reaches the
 // screen with the value it served. The form draws the pages the read serves;
 // a section far from the view is drawn only once it is near, so a box placed
-// on a page, in a grid, among the working figures or the unplaced boxes is
+// on a page, in a grid, among the working figures or the other boxes is
 // found once its page is open and read to its end, and a reader that does not
 // read the page sees only the sections near the top. The filing years are the
 // ones the stored couple envelopes hold; none is named here.
@@ -120,13 +120,13 @@ async function servedPages(target: Page) {
     const answers = form.outline.find((group) => group.kind === "answers");
     return [
       ...pages,
-      ...(form.unplaced.length
+      ...(form.other_boxes.length
         ? [
             placed(
-              "unplaced",
-              "unplaced",
+              "other_boxes",
+              "other_boxes",
               true,
-              form.unplaced.map((entry) => entry.field as Field),
+              form.other_boxes as Field[],
             ),
           ]
         : []),

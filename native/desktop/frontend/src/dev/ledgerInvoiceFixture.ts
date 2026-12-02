@@ -485,6 +485,7 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
         request.retention_amount ? decimal(request.retention_amount)! : null,
       ),
       documents: [],
+      linked_payment: null,
     };
     if (!holds(invoice)) refuseAdd("invalid_invoice");
     // The identity is the kind, number, issue date, tax id, currency and

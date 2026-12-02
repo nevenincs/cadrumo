@@ -784,6 +784,7 @@ def test_a_new_draft_names_every_requirement_it_is_judged_against(operation: Pin
         "invoice_number",
         "issued_at",
         "currency",
+        "iva_category",
         "lines",
     )
     assert empty.required_fields == required
@@ -820,6 +821,7 @@ def test_an_accepted_draft_runs_the_add_path_to_the_same_id_and_persists_nothing
         issued_at=draft.issued_at or APRIL,
         operation_date=draft.operation_date,
         currency=str(draft.currency),
+        iva_category=draft.iva_category,
         recargo_amount=draft.recargo_amount,
         retention_rate=draft.retention_rate,
         retention_amount=draft.retention_amount,

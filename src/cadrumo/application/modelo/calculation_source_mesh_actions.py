@@ -379,6 +379,7 @@ def _periodic_settlement_apportionment(
         date_binding_values=date_binding_values,
         relation_values=relation_values,
         filing_period_date=filing_period_date,
+        operation=ports.operation,
     )
     if percentage is None:
         return None

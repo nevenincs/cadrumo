@@ -51,7 +51,6 @@ from .google_review_operation_contracts import (
     GoogleReviewResult,
 )
 from .google_review_operation_executor import GoogleReviewExecutor
-from .managed_artifact_ports import profile_root_folder_name
 from .terminal_result_validation import terminal_receipt_has_result_only
 
 
@@ -95,7 +94,7 @@ def project_google_review(value: BaseModel, interaction: OperationInteractionReq
         calculation_revision_id=proposal.request.calculation_revision_id,
         filing_record_id=proposal.request.filing_record_id,
         root_folder_id=proposal.publication.root.artifact_id,
-        root_folder_name=profile_root_folder_name(str(proposal.request.profile_id)),
+        root_folder_name=proposal.root_folder_name,
         snapshot_digest=proposal.snapshot_digest,
         payload_categories=proposal.payload_categories,
         reviewed_proposal_digest=proposal.digest,

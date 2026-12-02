@@ -3560,21 +3560,20 @@ cli:
       until_help: Fecha ISO (AAAA-MM-DD) superior inclusiva para los registros de
         ejecución del LLM.
     summary:
-      auth_no_session: El proveedor de autenticación %{provider} no tiene una sesión
-        lista
-      auth_none: La autenticación no está configurada
-      auth_session_ready: Sesión de autenticación lista para %{provider}
+      auth_no_session: 'Aún no has iniciado sesión en la AEAT. Método elegido: %{provider}.'
+      auth_none: Todavía no has elegido cómo iniciar sesión en la AEAT.
+      auth_session_ready: 'Has iniciado sesión en la AEAT. Método: %{provider}.'
       auth_state_unreadable: No se puede comprobar la autenticación hasta que los
         datos locales de sesión guardados sean legibles.
       profile_closed_to_check: 'Sin comprobar: esta comprobación no puede abrir los
         datos guardados del perfil. Inicia sesión en el perfil para incluirlos.'
-      profile_keys_set: '%{present}/%{total} claves de perfil configuradas.'
+      profile_keys_set: Has rellenado %{present} de %{total} datos del perfil.
       profile_missing_fields:
         one: 'Al perfil le falta %{count} campo obligatorio: %{fields}'
         other: 'Al perfil le faltan %{count} campos obligatorios: %{fields}'
       profile_none: No hay perfil configurado
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
-      profile_unreadable: 'No se puede leer el perfil: %{status}'
+      profile_unreadable: No se pueden leer los datos del perfil.
       registry_counts: '%{modelos} modelos y %{casillas} casillas en las definiciones
         de los modelos.'
       registry_integrity_failed: 'Comprobación de integridad de las definiciones de
@@ -3584,22 +3583,18 @@ cli:
       registry_integrity_skipped: 'Comprobación de integridad de las definiciones
         de los modelos: omitida.'
       registry_unavailable: Las definiciones de los modelos no están disponibles.
-      secure_objects_empty: El almacén de objetos seguros esta vacío.
-      secure_objects_probe_failed:
-        one: No se pudo comprobar la integridad de los objetos seguros en %{failed}
-          espacio de nombres. Esto no significa que esté vacío ni sano.
-        other: No se pudo comprobar la integridad de los objetos seguros en %{failed}
-          espacios de nombres. Esto no significa que estén vacíos ni sanos.
+      secure_objects_empty: Todavía no hay datos cifrados guardados.
+      secure_objects_probe_failed: Una parte de tus datos cifrados no se ha podido
+        comprobar. Esto no significa que esté vacía ni en buen estado.
       secure_objects_probe_failed_detail: 'sin comprobar: %{namespaces}'
-      secure_objects_readable: 'Objetos seguros legibles: %{readable}, en espacios
-        de nombres: %{namespaces}.'
-      secure_objects_unavailable: No se pudo comprobar la integridad de los objetos
-        seguros porque no se pudo leer el almacén cifrado. Esto no significa que el
-        almacén esté vacío ni sano.
-      secure_objects_unreadable: 'Filas ilegibles: %{unreadable}; filas legibles:
-        %{readable}'
-      state_backend_readable: El almacén de estado del flujo de trabajo es accesible.
-      state_backend_unreadable: El almacén de estado del flujo de trabajo no es accesible.
+      secure_objects_readable: Se pueden leer todos tus datos cifrados.
+      secure_objects_unavailable: No se han podido abrir tus datos cifrados para comprobarlos.
+        Esto no significa que estén vacíos ni en buen estado.
+      secure_objects_unreadable:
+        one: Hay %{unreadable} registro cifrado que no se puede leer.
+        other: Hay %{unreadable} registros cifrados que no se pueden leer.
+      state_backend_readable: Tus datos guardados se pueden abrir.
+      state_backend_unreadable: Tus datos guardados no se pueden abrir.
     version:
       no_revisions: No hay versiones disponibles de las definiciones de los modelos.
       registry_summary: '%{package} %{version}: %{modelos} modelos, %{casillas} casillas,

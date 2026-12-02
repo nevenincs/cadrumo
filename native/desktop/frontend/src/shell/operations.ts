@@ -100,8 +100,14 @@ export function useOperations(
   reader: string | null,
   shown: boolean,
   onRefused: () => void,
+  locale = "",
 ) {
-  const identity = useMemo(() => ({ reader, views }), [reader, views]);
+  // The runs are named in the window's language, so another language is
+  // another read.
+  const identity = useMemo(
+    () => ({ reader, views, locale }),
+    [reader, views, locale],
+  );
   const [stored, setStored] = useState<{
     identity: typeof identity;
     read: Read;
@@ -120,7 +126,7 @@ export function useOperations(
     // What is on screen stays up while the newer read is in flight.
     setRefreshing(true);
     views
-      .operations(OPERATIONS_PAGE_SIZE, null)
+      .operations(OPERATIONS_PAGE_SIZE, null, locale)
       .then(
         (served): Read =>
           recognised(served)
@@ -144,7 +150,7 @@ export function useOperations(
         setStored({ identity, read: next });
         if (next.kind === "failed") refused.current();
       });
-  }, [views, reader, identity]);
+  }, [views, reader, identity, locale]);
 
   const more = useCallback(() => {
     if (!views || reader === null) return;
@@ -159,7 +165,7 @@ export function useOperations(
       read: { kind: "ready", listing: before, more: { kind: "loading" } },
     });
     views
-      .operations(OPERATIONS_PAGE_SIZE, after)
+      .operations(OPERATIONS_PAGE_SIZE, after, locale)
       .then(
         (served): Read =>
           recognised(served)
@@ -186,7 +192,7 @@ export function useOperations(
         if (next.kind === "ready" && next.more.kind === "failed")
           refused.current();
       });
-  }, [views, reader, identity, stored]);
+  }, [views, reader, identity, stored, locale]);
 
   // Invalidate before the new profile is painted, including refusal callbacks.
   useLayoutEffect(() => {

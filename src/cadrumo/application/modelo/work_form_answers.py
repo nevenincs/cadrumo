@@ -5,7 +5,7 @@ operator may replace (:func:`~.edit_admission.permitted_binding_entry`). A
 declaration whose calculation reads such a binding without any field of the
 form taking it would ask for an answer nobody can give: the boxes it feeds read
 as not worked out, and no editor reaches the binding. So the form gathers each
-admitted binding that no page, working figure or unplaced casilla takes, and no
+admitted binding that no page, working figure or other box takes, and no
 repeating group of the layout fills row by row, as an answer of its own.
 
 A binding is taken by a field that is addressed to it, edits it, or is fed by

@@ -101,13 +101,18 @@ class _Context:
         self.operands = operation_secure_reference_repository()
 
 
+def _year(operation: PinnedAuthorityOperation) -> int:
+    """The newest filing year the registry envelope authors."""
+    return operation.supported_filing_years().horizon
+
+
 def _work_unit(operation: PinnedAuthorityOperation, *, modelo: str, period: Period) -> WorkUnit:
-    snapshot = operation.snapshot(modelo, filing_year=2025, period=period.registry_token)
+    snapshot = operation.snapshot(modelo, filing_year=period.filing_year, period=period.registry_token)
     ports = build_calculation_action_ports(bucket_id=_PROFILE_ID, operation=operation)
     return create_work_unit(
         bucket_id=_PROFILE_ID,
         modelo=modelo,
-        filing_year=2025,
+        filing_year=period.filing_year,
         period=period,
         revision_id=snapshot.revision.id,
         ports=ports.work_lifecycle_ports,
@@ -123,8 +128,8 @@ def _attestation(
         prepare_m303_exonerado_390_applicability_attestation(
             bucket_id=_PROFILE_ID,
             request=M303Exonerado390ApplicabilityAttestationRequest(
-                filing_year=2025,
-                period=Period.from_year_and_code(2025, "4T"),
+                filing_year=_year(operation),
+                period=Period.from_year_and_code(_year(operation), "4T"),
                 asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
                 observed_at=_OBSERVED_AT,
             ),
@@ -149,6 +154,7 @@ def _execute(
     store: AttachmentStore,
     inputs: ModeloCalculationInputFieldsV1 | None = None,
     context: _Context | None = None,
+    caller_context: ModeloWorkCalculateCallerContext = ModeloWorkCalculateCallerContext.EXPLICIT,
 ) -> tuple[ModeloWorkCalculatePublicResultV3, _Events]:
     context = context or _Context(operation)
     executor = ModeloWorkCalculateExecutor(
@@ -162,7 +168,7 @@ def _execute(
             work_unit_id=work_unit.work_unit_id,
             actor="operator",
             ordinary_m303_filing_evidence=evidence,
-            caller_context=ModeloWorkCalculateCallerContext.EXPLICIT,
+            caller_context=caller_context,
             inputs=inputs or ModeloCalculationInputFieldsV1(),
         ),
     )
@@ -185,7 +191,7 @@ def test_m303_calculation_persists_exact_authored_evidence(
     tmp_path: Path,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    period = Period.from_year_and_code(2025, period_code)
+    period = Period.from_year_and_code(_year(operation), period_code)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         # This synthetic taxpayer's declared activity begins in the selected
@@ -194,7 +200,8 @@ def test_m303_calculation_persists_exact_authored_evidence(
             _PROFILE_ID,
             (
                 UserProfileFact(
-                    path="censo.activity_start_date", value="2025-10-01" if period_code == "4T" else "2025-01-01"
+                    path="censo.activity_start_date",
+                    value=f"{_year(operation)}-10-01" if period_code == "4T" else f"{_year(operation)}-01-01",
                 ),
             ),
         )
@@ -223,6 +230,58 @@ def test_m303_calculation_persists_exact_authored_evidence(
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
 
 
+def test_a_recalculation_replays_the_recorded_filing_answers_without_asking_them(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The form asks the joint-return answer only until a calculation records it; recalculating replays it."""
+    period = Period.from_year_and_code(_year(operation), "1T")
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
+        upsert_test_profile_facts(
+            _PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value=f"{_year(operation)}-01-01"),)
+        )
+        with bound_test_profile_record(_PROFILE_ID):
+            work_unit = _work_unit(operation, modelo="303", period=period)
+            store = AttachmentStore()
+
+            def form() -> bool:
+                return read_modelo_workbench_form(
+                    work_unit.work_unit_id,
+                    bucket_id=_PROFILE_ID,
+                    ports=build_modelo_workbench_read_ports(_PROFILE_ID, operation),
+                    operation=operation,
+                    operation_contracts=production_operation_registry().public_contract_set,
+                    language=OutputLanguage.ES,
+                ).asks_m303_evidence
+
+            asked_before = form()
+            first, _events = _execute(
+                work_unit=work_unit,
+                evidence=ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=True),
+                operation=operation,
+                store=store,
+            )
+            asked_after = form()
+            again, _events = _execute(
+                work_unit=work_unit,
+                evidence=None,
+                operation=operation,
+                store=store,
+                caller_context=ModeloWorkCalculateCallerContext.REPLAY_HEAD,
+            )
+            revisions = (
+                CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID).load(operation=operation).revisions
+            )
+
+    assert asked_before is True
+    assert asked_after is False
+    replayed = cast(FilingInstanceEvidence, revisions[again.calculation_revision_id].filing_instance_evidence)
+    recorded = cast(FilingInstanceEvidence, revisions[first.calculation_revision_id].filing_instance_evidence)
+    assert replayed.m303.joint_return_elected is True
+    assert replayed == recorded
+
+
 def test_other_modelo_calculates_without_m303_evidence(
     tmp_path: Path,
     operation: PinnedAuthorityOperation,
@@ -230,7 +289,7 @@ def test_other_modelo_calculates_without_m303_evidence(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         with bound_test_profile_record(_PROFILE_ID):
-            work_unit = _work_unit(operation, modelo="130", period=Period.from_year_and_code(2025, "1T"))
+            work_unit = _work_unit(operation, modelo="130", period=Period.from_year_and_code(_year(operation), "1T"))
             # First-quarter prior-period answers are genuinely zero for this
             # new synthetic activity, and the registry requires them explicitly.
             inputs = ModeloCalculationInputFieldsV1(
@@ -274,7 +333,7 @@ def test_a_calculation_refused_before_any_write_reports_no_effect(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         with bound_test_profile_record(_PROFILE_ID):
-            work_unit = _work_unit(operation, modelo="390", period=Period.from_year_and_code(2025, "0A"))
+            work_unit = _work_unit(operation, modelo="390", period=Period.from_year_and_code(_year(operation), "0A"))
             inputs = ModeloCalculationInputFieldsV1(
                 binding_overrides=(
                     ModeloCalculationOverride(key="modelo-390-prorrata-regularizacion-anual", value="0"),
@@ -313,17 +372,19 @@ def test_a_refused_annual_summary_names_where_each_quarter_stands_and_offers_the
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
-        upsert_test_profile_facts(_PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value="2025-01-01"),))
+        upsert_test_profile_facts(
+            _PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value=f"{_year(operation)}-01-01"),)
+        )
         with bound_test_profile_record(_PROFILE_ID):
-            first = _work_unit(operation, modelo="303", period=Period.from_year_and_code(2025, "1T"))
+            first = _work_unit(operation, modelo="303", period=Period.from_year_and_code(_year(operation), "1T"))
             _execute(
                 work_unit=first,
                 evidence=ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=True),
                 operation=operation,
                 store=AttachmentStore(),
             )
-            second = _work_unit(operation, modelo="303", period=Period.from_year_and_code(2025, "2T"))
-            annual = _work_unit(operation, modelo="390", period=Period.from_year_and_code(2025, "0A"))
+            second = _work_unit(operation, modelo="303", period=Period.from_year_and_code(_year(operation), "2T"))
+            annual = _work_unit(operation, modelo="390", period=Period.from_year_and_code(_year(operation), "0A"))
             with pytest.raises(ModeloCrossPeriodCleanStateError) as refused:
                 _execute(
                     work_unit=annual,
@@ -356,7 +417,9 @@ def test_a_refused_annual_summary_names_where_each_quarter_stands_and_offers_the
     assert all(isinstance(step, OperationCreateWorkStepV1) for step in steps[2:])
     assert context["missing_303_period_standings"] == ("1T:unverified", "2T:missing", "3T:missing", "4T:missing")
     sources = str(context["sources"])
-    assert "calculada, sin comprobar" in sources and "sin calcular" in sources
+    # Each one says what it still needs, not only that it is missing.
+    assert "está calculada, pero falta comprobarla y registrarla como presentada" in sources
+    assert "falta calcularla, comprobarla y registrarla como presentada" in sources
     assert "{" not in sources
     step = refused.value.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationOpenWorkStepV1)

@@ -17,7 +17,11 @@ from ...domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
     ModeloVerificationFindingSeverity,
 )
-from .verification_finding_contracts import INVOICE_SOURCE_DOCUMENT_MISSING_KEY
+from .verification_finding_contracts import (
+    DECLARED_OPENING_BALANCE_CARRIED_KEY,
+    INVOICE_SOURCE_DOCUMENT_MISSING_KEY,
+    ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY,
+)
 
 
 class ModeloFormAttention(StrEnum):
@@ -46,6 +50,8 @@ EXPLANATORY_FINDING_MESSAGE_KEYS: Final[frozenset[str]] = frozenset(
         "application.modelo.findings.cross_period_first_year_fractional_suppression",
         # An earlier filing admitted because it carries zero into this one.
         "application.modelo.findings.cross_period_zero_value_previous_filing",
+        # A carry admitted because it is the opening balance the filer declared.
+        DECLARED_OPENING_BALANCE_CARRIED_KEY,
         # An earlier Modelo 111 admitted because it declares no withholdings.
         "application.modelo.findings.cross_period_m111_no_retenciones",
         # Source modelos this taxpayer does not file.
@@ -137,6 +143,9 @@ FINDING_MESSAGE_ACTION_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "application.modelo.findings.cross_period_zero_value_previous_filing": (
             "application.modelo.work_form.finding_action.check_carried_zero"
         ),
+        DECLARED_OPENING_BALANCE_CARRIED_KEY: (
+            "application.modelo.work_form.finding_action.check_declared_opening_balance"
+        ),
         "application.modelo.findings.cross_period_dependency_operator_attested": (
             "application.modelo.work_form.finding_action.check_stated_figure"
         ),
@@ -156,8 +165,9 @@ FINDING_MESSAGE_ACTION_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "application.modelo.findings.iva_deduction_withheld_without_invoice": (
             "application.modelo.work_form.finding_action.attach_document"
         ),
-        "application.modelo.findings.invoice_source_document_missing": (
-            "application.modelo.work_form.finding_action.attach_document"
+        INVOICE_SOURCE_DOCUMENT_MISSING_KEY: "application.modelo.work_form.finding_action.attach_invoice_document",
+        ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY: (
+            "application.modelo.work_form.finding_action.attach_invoice_document"
         ),
         "application.modelo.findings.iva_import_document_unrecordable": (
             "application.modelo.work_form.finding_action.file_another_way"
@@ -312,9 +322,15 @@ def _issue_action(data: dict[str, object]) -> str:
     return finding_action_locale_key(finding)
 
 
+_INVOICE_DOOR_MESSAGE_KEYS: Final[frozenset[str]] = frozenset(
+    {INVOICE_SOURCE_DOCUMENT_MISSING_KEY, ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY}
+)
+"""The findings whose ``invoice_id`` fact names the invoice the filer opens to attach its document."""
+
+
 def finding_invoice_to_open(finding: ModeloVerificationFinding) -> InvoiceId | None:
     """The invoice the filer opens to resolve ``finding``, when the finding names one."""
-    if finding.message_locale_key != INVOICE_SOURCE_DOCUMENT_MISSING_KEY:
+    if finding.message_locale_key not in _INVOICE_DOOR_MESSAGE_KEYS:
         return None
     invoice_id = finding.message_facts.get("invoice_id")
     return invoice_id if isinstance(invoice_id, str) else None

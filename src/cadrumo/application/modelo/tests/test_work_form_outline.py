@@ -186,7 +186,9 @@ def test_boxes_the_calculation_could_not_work_out_need_the_filer_until_the_decla
     assert any(group.counts.could_not_calculate for group in draft.outline)
     assert filed.counts.needs_you == 0
     assert all(group.counts.needs_you == 0 for group in filed.outline)
-    assert filed.counts.could_not_calculate == draft.counts.could_not_calculate
+    # The boxes that could not be worked out count among what needs the filer, which a filed declaration has none of.
+    assert filed.counts.could_not_calculate == 0
+    assert all(group.counts.could_not_calculate == 0 for group in filed.outline)
 
 
 def test_a_section_applies_as_its_page_does_unless_every_box_is_proven_not_to(
@@ -294,15 +296,15 @@ def test_every_tally_of_the_form_is_the_sum_of_its_outline_groups(
         kind
         for kind, listed in (
             (ModeloFormOutlineKind.WORKING_FIGURES, form.working_figures),
-            (ModeloFormOutlineKind.UNPLACED, form.unplaced),
+            (ModeloFormOutlineKind.OTHER_BOXES, form.other_boxes),
             (ModeloFormOutlineKind.ANSWERS, form.answers),
         )
         if listed
     }
     if form.working_figures:
         assert kept_apart[ModeloFormOutlineKind.WORKING_FIGURES].counts.total == len(form.working_figures)
-    if form.unplaced:
-        assert kept_apart[ModeloFormOutlineKind.UNPLACED].counts.total == len(form.unplaced)
+    if form.other_boxes:
+        assert kept_apart[ModeloFormOutlineKind.OTHER_BOXES].counts.total == len(form.other_boxes)
     if form.answers:
         assert kept_apart[ModeloFormOutlineKind.ANSWERS].counts.total == len(form.answers)
 
@@ -334,13 +336,13 @@ def test_a_failed_working_figure_is_counted_and_reached_through_the_working_figu
     assert form.counts.could_not_calculate == sum(item.counts.could_not_calculate for item in form.outline)
 
 
-def test_unplaced_casillas_that_ask_for_a_value_are_reached_through_the_unplaced_group(
+def test_other_boxes_that_ask_for_a_value_are_reached_through_their_group(
     operation: PinnedAuthorityOperation,
 ) -> None:
     form = built_form(operation, "182", 2025, "0A")
-    group = next(group for group in form.outline if group.kind is ModeloFormOutlineKind.UNPLACED)
+    group = next(group for group in form.outline if group.kind is ModeloFormOutlineKind.OTHER_BOXES)
 
-    asked = sum(1 for item in form.unplaced if item.field.origin is ModeloFormOrigin.NEEDS_INPUT)
+    asked = sum(1 for field in form.other_boxes if field.origin is ModeloFormOrigin.NEEDS_INPUT)
     assert asked >= 1
     assert group.counts.needs_input == asked
     assert form.counts.needs_input == asked + sum(item.counts.needs_input for item in _section_groups(form))
@@ -350,13 +352,20 @@ def test_a_group_of_a_list_kept_apart_names_no_section_and_the_form_holds_one_on
     operation: PinnedAuthorityOperation,
 ) -> None:
     form = built_form(operation, "182", 2025, "0A")
-    group = next(group for group in form.outline if group.kind is ModeloFormOutlineKind.UNPLACED)
+    group = next(group for group in form.outline if group.kind is ModeloFormOutlineKind.OTHER_BOXES)
 
     with pytest.raises(ValidationError):
         ModeloFormOutlineGroup.model_validate({**group.model_dump(), "section_ids": ["page.section"]})
     with pytest.raises(ValidationError):
-        ModeloWorkForm.model_validate({**form.model_dump(), "unplaced": []})
+        ModeloWorkForm.model_validate({**form.model_dump(), "other_boxes": []})
     with pytest.raises(ValidationError):
         ModeloWorkForm.model_validate(
             {**form.model_dump(), "outline": [item.model_dump() for item in _section_groups(form)]}
         )
+
+
+def test_no_form_can_serve_a_section_of_boxes_the_layout_left_unplaced() -> None:
+    """Leaving a casilla without a position is the registry's state; the form serves no such list or group kind."""
+    assert "unplaced" not in {kind.value for kind in ModeloFormOutlineKind}
+    assert not any("unplaced" in name for name in ModeloWorkForm.model_fields)
+    assert "other_boxes" in ModeloWorkForm.model_fields

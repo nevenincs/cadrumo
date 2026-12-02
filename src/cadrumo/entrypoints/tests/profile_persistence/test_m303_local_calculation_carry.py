@@ -25,6 +25,8 @@ from cadrumo.adapters.persistence.profile.calculation_observations import (
     IvaWalletDecisionRepository,
 )
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
+from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from cadrumo.application.calculations.observations_repository import CalculationObservationPorts
 from cadrumo.application.calculations.tests.filing_evidence import general_m303_filing_evidence
 from cadrumo.application.modelo.action_errors import ModeloProfileReadinessError
 from cadrumo.application.modelo.calculation_bucket_actions import (
@@ -32,12 +34,26 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
 )
 from cadrumo.application.modelo.iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
 from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
-from cadrumo.application.operations.next_step import OperationOpenIvaWalletStepV1, OperationOpenProfileFieldStepV1
+from cadrumo.application.modelo.iva_wallet_seed import (
+    ModeloIvaWalletOverrideSealedError,
+    record_iva_compensation_override_for_bucket,
+)
+from cadrumo.application.modelo.iva_wallet_seed_ports import ModeloIvaWalletSeedPorts
+from cadrumo.application.modelo.tests.work_form_fixture import built_form
+from cadrumo.application.modelo.verification_gate_findings import iva_wallet_error_verification_finding
+from cadrumo.application.modelo.work_form_issue_lines import form_issue_lines
+from cadrumo.application.operations.next_step import (
+    OperationOpenIvaWalletStepV1,
+    OperationOpenProfileFieldStepV1,
+    OperationOpenWorkStepV1,
+)
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.core.external_constants import PROVENANCE_SOURCE_MANUAL_CLI, OutputLanguage
+from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
-from cadrumo.domain.modelos.calculation_revision import CalculationRevision
+from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
+from cadrumo.domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import calculation_ports_for_test
@@ -288,3 +304,153 @@ def test_recalculating_the_prior_quarter_refreshes_the_carry(
     assert second_4t.casilla_values[M303_RESULTADO_CASILLA] == Decimal("399.00")
     assert decision is not None
     assert decision.selected_amount == Decimal("325.50")
+
+
+def _sealed(revision: CalculationRevision, state: CalculationRevisionState, at: datetime) -> None:
+    """Store ``revision`` as checked, or checked and filed, the way the lifecycle stamps it."""
+    stamps: dict[str, object] = {"state": state, "verified_at": at, "verified_by": "operator"}
+    if state is CalculationRevisionState.PRESENTADO:
+        stamps |= {"filed_at": at, "filed_by": "operator"}
+    repository = CalculationRevisionCatalogueRepository()
+    repository.save(upsert_calculation_revision(repository.load(), revision.model_copy(update=stamps)))
+
+
+def _wallet_ports() -> ModeloIvaWalletSeedPorts:
+    work_repo, calc_repo, event_repo = work_unit_repositories()
+    return ModeloIvaWalletSeedPorts(
+        work_unit_repository=work_repo,
+        calculation_repository=calc_repo,
+        bucket_event_repository=event_repo,
+        calculation_observation_ports=CalculationObservationPorts(
+            observation_repository=CalculationObservationRepository(),
+            iva_wallet_decision_repository=IvaWalletDecisionRepository(),
+        ),
+        iva_compensation_history_repository=IvaCompensationHistoryRepository(),
+    )
+
+
+def _check_carry(work_unit: WorkUnit, revision: CalculationRevision, operation: PinnedAuthorityOperation):
+    return require_persisted_iva_compensation_decision_matches_revision(
+        work_unit,
+        revision,
+        repository=IvaWalletDecisionRepository(),
+        observation_repository=CalculationObservationRepository(),
+        history_repository=IvaCompensationHistoryRepository(),
+        operation=operation,
+        subject_leaf_key="modelo.work.verify",
+        work_unit_repository=work_unit_repositories()[0],
+    )
+
+
+# 2T leaves 157.50 to pay: 21 % of 3250.00 sold against the 535.50 input cuota.
+_SECOND_QUARTER_REPERCUTIDO = Decimal("693.00")
+
+
+@pytest.mark.parametrize("filing_year", SUPPORTED_YEARS)
+def test_checking_a_quarter_after_a_calculated_zero_names_the_cause_and_both_ways_on(
+    tmp_path: Path, filing_year: int, *, operation: PinnedAuthorityOperation
+) -> None:
+    # 1T is calculated here and pays nothing, and is not filed: the carry into
+    # 2T rests on the taxpayer's calculation alone, and the excess LIVA art.
+    # 99.Cinco carries is the one an autoliquidación declared. The finding says
+    # so in words; its first door opens 1T to register it as presented, and its
+    # action states the declared amount for 2T.
+    with secure_backend(tmp_path):
+        _store_profile(filing_year)
+        quarters = _Quarters(operation=operation)
+        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
+        revision_2t = quarters.calculate(
+            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO
+        )
+        with pytest.raises(ModeloIvaWalletReconciliationBlocked) as refused:
+            _check_carry(quarters.work_unit(filing_year, "2T"), revision_2t, operation)
+        finding = iva_wallet_error_verification_finding(
+            refused.value, work_unit=quarters.work_unit(filing_year, "2T"), operation=operation
+        )
+        first_quarter = quarters.work_unit(filing_year, "1T")
+        form = built_form(operation, "303", filing_year, "2T", findings=(finding,), language=OutputLanguage.ES)
+        (line,) = (line for line in form_issue_lines(form, OutputLanguage.ES) if line.work is not None)
+
+    assert revision_2t.casilla_values[M303_RESULTADO_CASILLA] == Decimal("157.50")
+    step = refused.value.operation_next_step(OutputLanguage.ES)
+    assert isinstance(step, OperationOpenWorkStepV1)
+    assert step.work_unit_id == first_quarter.work_unit_id
+    assert finding.message_facts["source_work_unit_id"] == first_quarter.work_unit_id
+    assert line.work is not None
+    assert line.work.work_unit_id == first_quarter.work_unit_id
+    assert line.work.words == step.words
+    assert line.message == tr("application.iva_wallet.decision_reason.local_calculation_only", locale="es")
+    assert finding.message_locale_key == "application.iva_wallet.decision_reason.local_calculation_only"
+    assert finding.message_facts["scenario_id"] == "modelo.work.verify.iva_wallet.local_calculation_only"
+    verdict = refused.value.precondition_failure.verdict
+    assert verdict.action is not None
+    assert verdict.action.action_id == "operator.modelo.iva_wallet.override"
+    bound = {binding.argument_name: binding.value for binding in verdict.argument_bindings}
+    assert bound["filing_year"] == filing_year
+    assert bound["period"] == "2T"
+    assert Decimal(str(bound["amount"])) == Decimal("0")
+    assert set(verdict.missing_argument_names) == {"evidence_locator", "reason"}
+
+
+@pytest.mark.parametrize("filing_year", SUPPORTED_YEARS)
+def test_the_declared_amount_settles_a_carry_a_checked_unfiled_return_read(
+    tmp_path: Path, filing_year: int, *, operation: PinnedAuthorityOperation
+) -> None:
+    # A later 303 only checked, never filed, has no filed basis the override
+    # could change, so stating the amount 1T declared is not refused; filing
+    # or exporting that later return re-reads its carry.
+    with secure_backend(tmp_path):
+        _store_profile(filing_year)
+        quarters = _Quarters(operation=operation)
+        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO)
+        revision_3t = quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
+        _sealed(revision_3t, CalculationRevisionState.VERIFICADO_COMPLETO, datetime(filing_year, 10, 1, tzinfo=UTC))
+        decision = record_iva_compensation_override_for_bucket(
+            bucket_id=BUCKET_ID,
+            period=period(filing_year, "2T"),
+            amount=Decimal("0"),
+            reason="1T declared nothing to carry",
+            evidence_locator="1T justificante",
+            ports=_wallet_ports(),
+            operation=operation,
+        )
+        revision_2t = quarters.calculate(
+            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO
+        )
+        checked = _check_carry(quarters.work_unit(filing_year, "2T"), revision_2t, operation)
+
+    assert decision.selected_authority == "taxpayer_override"
+    assert checked is not None
+    assert checked.selected_authority == "taxpayer_override"
+    assert checked.selected_amount == Decimal("0")
+    assert revision_2t.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("0")
+
+
+@pytest.mark.parametrize("filing_year", SUPPORTED_YEARS)
+def test_the_declared_amount_is_refused_once_a_later_return_is_filed(
+    tmp_path: Path, filing_year: int, *, operation: PinnedAuthorityOperation
+) -> None:
+    with secure_backend(tmp_path):
+        _store_profile(filing_year)
+        quarters = _Quarters(operation=operation)
+        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO)
+        revision_3t = quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
+        _sealed(revision_3t, CalculationRevisionState.PRESENTADO, datetime(filing_year, 10, 1, tzinfo=UTC))
+        with pytest.raises(ModeloIvaWalletOverrideSealedError) as refused:
+            record_iva_compensation_override_for_bucket(
+                bucket_id=BUCKET_ID,
+                period=period(filing_year, "2T"),
+                amount=Decimal("0"),
+                reason="1T declared nothing to carry",
+                evidence_locator="1T justificante",
+                ports=_wallet_ports(),
+                operation=operation,
+            )
+        kept = IvaWalletDecisionRepository().load_decision(_TAXPAYER_NIF, period(filing_year, "2T"))
+
+    assert refused.value.context is not None
+    assert refused.value.context["blocking_period"] == "3T"
+    assert kept is not None
+    assert kept.selected_authority == "local_calculation"

@@ -91,6 +91,7 @@ _REPRESENTATIVE: Final[Mapping[FindingFactKind, tuple[str | int | Decimal, ...]]
     FindingFactKind.COUNT: (3,),
     FindingFactKind.OFFICIAL_CODE: ("FR",),
     FindingFactKind.DOCUMENT_NUMBER: ("A-2025/0017",),
+    FindingFactKind.CURRENCY: ("EUR", "USD"),
     FindingFactKind.PROFILE_FIELDS: ("identity.tax_id", "identity.tax_id,identity.legal_name"),
     FindingFactKind.TECHNICAL: ("modelo-303.page_1.sujeto-pasivo", "ab12" * 16),
 }

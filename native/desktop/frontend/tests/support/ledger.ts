@@ -90,6 +90,7 @@ export function movement(
     gasto_capital_inmobiliario_words: null,
     gasto_capital_inmobiliario_words_language: null,
     takes_expense_category: takesExpenseCategory(transaction),
+    linked_invoice_classification: null,
   };
 }
 
@@ -148,6 +149,7 @@ export function catalogueInvoice(
     referencia_catastral: null,
     settlement_amount: { decimal: "36.30" },
     documents: [],
+    linked_payment: null,
     ...facts,
   };
 }

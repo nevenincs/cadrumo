@@ -17,6 +17,7 @@ from typing import Final
 
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
+from ...core.identity.hex_ids import WorkUnitId
 from ...core.period import Period
 from ...domain.modelos.work_unit import WorkUnit
 from ..operations.next_step import (
@@ -89,14 +90,19 @@ def verify_work_step(unit: WorkUnit) -> OperationNextStepWording:
 
 def open_work_step(unit: WorkUnit) -> OperationNextStepWording:
     """Offer opening the declaration ``unit`` holds."""
+    return open_work_unit_step(unit.work_unit_id, modelo=str(unit.modelo), period=unit.period)
+
+
+def open_work_unit_step(work_unit_id: WorkUnitId, *, modelo: str, period: Period) -> OperationNextStepWording:
+    """Offer opening the declaration of ``modelo`` for ``period`` that ``work_unit_id`` holds."""
 
     def worded(language: OutputLanguage) -> OperationOpenWorkStepV1:
         return OperationOpenWorkStepV1(
-            work_unit_id=unit.work_unit_id,
+            work_unit_id=work_unit_id,
             words=tr(
                 _OPEN_WORK_LOCALE_KEY,
-                modelo=modelo_number(str(unit.modelo), language),
-                period=period_words(unit.period, language),
+                modelo=modelo_number(modelo, language),
+                period=period_words(period, language),
                 locale=language.value,
             ),
         )
@@ -104,4 +110,4 @@ def open_work_step(unit: WorkUnit) -> OperationNextStepWording:
     return worded
 
 
-__all__ = ["calculate_work_step", "create_work_step", "open_work_step", "verify_work_step"]
+__all__ = ["calculate_work_step", "create_work_step", "open_work_step", "open_work_unit_step", "verify_work_step"]

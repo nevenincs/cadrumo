@@ -26,6 +26,7 @@ from ....adapters.outbound.google.managed_artifacts import ManagedGoogleArtifact
 from ....adapters.outbound.google.root_folder import ensure_root_folder
 from ....adapters.outbound.google.tests.drive_files_server import drive_files_endpoint
 from ....adapters.outbound.google.tests.review_sheets_server import review_sheets_endpoint
+from ....adapters.persistence.profile.tests.modelo_export_support import isolated_backend
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.export.calculation_review_xlsx_operation import (
     CALCULATION_REVIEW_XLSX_OPERATION_DEFINITION_ID,
@@ -47,6 +48,8 @@ from ....application.modelo.calculation_summary_presentation import (
     COLUMN_CONCEPT_LOCALE_KEY,
     COLUMN_ORIGIN_LOCALE_KEY,
     COLUMN_SECTION_LOCALE_KEY,
+    FACT_MODELO_LOCALE_KEY,
+    FACT_PERIOD_LOCALE_KEY,
     FACT_REVISION_STATE_LOCALE_KEY,
     REVISION_STATE_LOCALE_KEYS,
 )
@@ -79,6 +82,7 @@ from .file_flow_test_support import (
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
+__all__ = ["isolated_backend"]
 
 _PRINTED_BOX = re.compile(r"\d{1,4}[A-Z]?")
 # A registry key a person cannot read: dotted or underscored identifiers, or "4pct" rates.
@@ -206,7 +210,8 @@ def test_new_calculation_retains_original_rendering_and_exports_its_saved_form(
         assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
         assert isinstance(operands.value, CalculationReviewXlsxExecutionResult)
         assert operands.value.result.snapshot_digest == baseline.snapshot_digest
-        assert "Modelo 130 · 2026 1T · Borrador" in operands.value.result.title
+        assert "Modelo 130 · " in operands.value.result.title
+        assert re.search(r" · 1\.er trimestre \d{4} · Borrador", operands.value.result.title)
         assert revision.calculation_revision_id[:12] not in operands.value.result.title
         workbook = load_workbook(BytesIO(Path(payload.output_path).read_bytes()), data_only=False)
         assert TabName.FORM.value in workbook.sheetnames
@@ -286,7 +291,7 @@ def test_real_saved_form_uses_same_native_transport_plan_and_preserves_notes(rep
         review_sheets_endpoint() as sheets,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=profile_id)
-        root_id = ensure_root_folder(drive.service, profile=str(profile_id), receipts=receipts)
+        root_id = ensure_root_folder(drive.service, name="Cadrumo", profile=str(profile_id), receipts=receipts)
         root = receipts.load(root_id)
         assert root is not None
         artifacts = ManagedGoogleArtifacts(
@@ -354,6 +359,15 @@ def test_saved_review_states_the_calculation_as_the_report_does(repos: Repos) ->
 
     assert guide[state_label] == report_catalogue_text(REVISION_STATE_LOCALE_KEYS[revision.state], OutputLanguage.ES)
     assert "Incompleto" not in {str(value) for value in guide.values()}
+    # The modelo and period read as the report reads them, never as a number and a token.
+    assert str(guide[report_catalogue_text(FACT_MODELO_LOCALE_KEY, OutputLanguage.ES)]).startswith("Modelo 130 · ")
+    assert re.fullmatch(
+        r"\S+ trimestre \d{4}", str(guide[report_catalogue_text(FACT_PERIOD_LOCALE_KEY, OutputLanguage.ES)])
+    )
+    # No internal caveat about how the review copy was put together reaches the guide.
+    shown = " ".join(str(value) for value in guide.values())
+    for fragment in ("decimales guardados", "filas cercanas", "no se deducen"):
+        assert fragment not in shown, fragment
 
 
 def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -> None:
@@ -361,17 +375,17 @@ def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -
     _revision, plan = _saved_review_plan(repos)
 
     header, *rows = _table(plan, TabName.CALCULOS)
-    assert header[:5] == [
+    # A return with no repeating rows has no row column, so no column stands empty.
+    assert header[:4] == [
         report_catalogue_text(key, OutputLanguage.ES)
         for key in (
             COLUMN_SECTION_LOCALE_KEY,
             COLUMN_CASILLA_LOCALE_KEY,
             COLUMN_CONCEPT_LOCALE_KEY,
-            "application.storage.calc_sheets.review.labels.row",
             COLUMN_AMOUNT_LOCALE_KEY,
         )
     ]
-    assert header[5] == report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES)
+    assert header[4] == report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES)
     assert rows
     printed = [row for row in rows if row[1]]
     assert printed and all(_PRINTED_BOX.fullmatch(str(row[1])) for row in printed)
@@ -417,3 +431,47 @@ def test_saved_review_speaks_plainly(repos: Repos) -> None:
 
     for fragment in ("capturad", "instantánea", "paquete", "Hallazgo", "Fuente histórica", "registrad"):
         assert not [text for text in shown if fragment in text], fragment
+
+
+def test_saved_review_workbook_writes_rates_as_percent_numbers(isolated_backend: None) -> None:
+    """Every figure of a 303 review's Cálculos sheet is a number in the materialized workbook; a rate is a percentage.
+
+    The rate cell holds the fraction and its format shows the same decimals the
+    report's words write, so ``21 %`` is the number 0.21 shown as a percentage.
+    """
+    from ....adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
+    from .modelo_303_export_support import build_verified_modelo_303_revision
+
+    with bundled_indexed_authority().operation() as operation:
+        _nif, bucket_id, verified, *_repositories = build_verified_modelo_303_revision(operation=operation)
+        baseline = load_calculation_review_snapshot(
+            verified.calculation_revision_id, profile_id=UUID(bucket_id), operation=operation
+        )
+    plan = build_review_workbook(
+        baseline,
+        publication_id=UUID(int=9),
+        exported_at=datetime(filing_year_envelope().horizon, 1, 1, tzinfo=UTC),
+        label=ReviewWorkbookLabels(OutputLanguage.ES),
+        language=OutputLanguage.ES,
+    )
+    book = load_workbook(BytesIO(materialize_export_plan(plan)))
+    sheet = book[TabName.CALCULOS.value]
+    header = [cell.value for cell in sheet[4]]
+    amount_column = header.index(report_catalogue_text(COLUMN_AMOUNT_LOCALE_KEY, OutputLanguage.ES)) + 1
+    assert None not in header[: header.index(report_catalogue_text(COLUMN_ORIGIN_LOCALE_KEY, OutputLanguage.ES))]
+    rows = {
+        str(sheet.cell(row=row, column=2).value): sheet.cell(row=row, column=amount_column)
+        for row in range(5, sheet.max_row + 1)
+    }
+    assert not [cell.value for cell in rows.values() if isinstance(cell.value, str)]
+    # The general, reduced and super-reduced tipos the 303 design prints beside their bases (boxes 08, 05, 02).
+    assert {box: (rows[box].value, rows[box].number_format) for box in ("02", "05", "08")} == {
+        "02": (0.04, '[$-C0A]0"\N{NO-BREAK SPACE}"%'),
+        "05": (0.1, '[$-C0A]0"\N{NO-BREAK SPACE}"%'),
+        "08": (0.21, '[$-C0A]0"\N{NO-BREAK SPACE}"%'),
+    }
+    # A rate with decimals keeps exactly the decimals the report writes, such as 1,75 %.
+    assert (rows["157"].value, rows["157"].number_format) == (0.0175, '[$-C0A]0.00"\N{NO-BREAK SPACE}"%')
+    # A zero rate reads one way whatever scale it was saved with.
+    zero_formats = {cell.number_format for cell in rows.values() if "%" in cell.number_format and cell.value == 0}
+    assert zero_formats == {'[$-C0A]0"\N{NO-BREAK SPACE}"%'}

@@ -88,7 +88,7 @@ def build_iva_wallet_mutation_definition(
     build: Callable[[], object],
     phase_codes: tuple[OperationEventCode, ...],
 ) -> OperationDefinition:
-    """Declare a durable, confidential, profile-bound local wallet mutation."""
+    """Declare a durable, confidential, profile-bound local wallet mutation that serves its refusal's words."""
     return OperationDefinition(
         definition_id=definition_id,
         request_type=request_type,
@@ -103,6 +103,9 @@ def build_iva_wallet_mutation_definition(
         interaction_kinds=frozenset(),
         capabilities=RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
+        # A refusal is worded from its catalogue key and its scrubbed context
+        # (period and the blocking declaration), never from the amount sent.
+        public_error_detail=True,
     )
 
 

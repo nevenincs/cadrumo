@@ -127,6 +127,27 @@ def _invoice_supplemental_rows(invoice: CatalogueInvoiceSnapshot) -> list[str]:
     return rows
 
 
+def _linked_payment_rows(invoice: CatalogueInvoiceSnapshot) -> list[str]:
+    """What the linked movements pay, and the status that supports, as the ledger serves them.
+
+    The stored status stays the person's; the offer is changed only through the
+    payment field of the correction form.
+    """
+    payment = invoice.linked_payment
+    if payment is None or payment.coverage == "none":
+        return []
+    rows = [
+        tr(
+            f"tui.ledger.invoice.summary.linked_payment.{payment.coverage}",
+            covered=entry_amount_words(payment.covered.decimal, invoice.currency),
+            settlement=entry_amount_words(invoice.settlement_amount.decimal, invoice.currency),
+        )
+    ]
+    if payment.offer is not None:
+        rows.append(tr("tui.ledger.invoice.summary.linked_payment.offer", status=_payment_label(payment.offer)))
+    return rows
+
+
 def _invoice_detail_rows(invoice: CatalogueInvoiceSnapshot) -> list[str]:
     linked_ids = ", ".join(invoice.linked_transaction_ids) or "-"
     source = (
@@ -142,6 +163,7 @@ def _invoice_detail_rows(invoice: CatalogueInvoiceSnapshot) -> list[str]:
             total=entry_amount_words(invoice.grand_total.decimal, invoice.currency),
         ),
         f"{tr('tui.ledger.records.field.payment_status')}: {_payment_label(invoice.payment_status)}",
+        *_linked_payment_rows(invoice),
         tr("tui.ledger.records.lines"),
         *(_line_row(index, line) for index, line in enumerate(invoice.lines, start=1)),
     ]

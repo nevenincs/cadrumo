@@ -1,3 +1,4 @@
+import { NAVIGATION } from "../../shell/navigation/projection";
 import type {
   OperationHistoryCursorV1,
   OperationHistoryRowV1,
@@ -5,10 +6,22 @@ import type {
 } from "../../shell/operationsContract";
 
 // What the operation history serves, in the shape the product serves it, for
-// the scenario host and the stories. SYNTHETIC: the operation ids, the
-// references and the error code are invented placeholders, and the window
-// draws exactly what is served. The first runs stand for each state the page
-// must keep apart; the rest only fill a second page.
+// the scenario host and the stories. SYNTHETIC: the operation ids, the words
+// that name each run, the references and the error code are invented
+// placeholders, and the window draws exactly what is served. The first runs
+// stand for each state the page must keep apart; the rest only fill a second
+// page. One run names an operation the product no longer words, so it is
+// served without a name, and records a page the window no longer draws: the
+// first id the navigation register retired.
+
+/** A page the window does not draw: the register's retired ids are
+ * append-only, so its first stays retired. */
+function undrawnPage(): string {
+  const page = NAVIGATION.retired[0];
+  if (page === undefined)
+    throw new Error("the navigation register retires no page");
+  return page;
+}
 
 const PROFILE = "0b4f6c2e-8f0a-4a8e-9a43-5b1a6e0d7c11";
 
@@ -27,12 +40,26 @@ const at = (index: number, seconds = 0): string =>
 const identity = (index: number) =>
   `synthetic-run-${String(index).padStart(2, "0")}`;
 
+/** The synthetic words a run is served with, in the language asked for:
+ * Spanish when asked, English otherwise. */
+const words = (index: number, language: string) =>
+  language === "es"
+    ? {
+        name: `Ejecución sintética ${index}`,
+        description: `Una ejecución inventada, la número ${index}.`,
+      }
+    : {
+        name: `Synthetic run ${index}`,
+        description: `An invented run, number ${index}.`,
+      };
+
 const run = (
   index: number,
   change: Partial<OperationHistoryRowV1>,
 ): OperationHistoryRowV1 => ({
   operation_id: identity(index),
   definition_id: "app.review.queue",
+  ...words(index, "en"),
   register_page: null,
   started_at: at(index),
   updated_at: at(index, 20),
@@ -139,7 +166,9 @@ export function operationsHistory(): OperationHistoryRowV1[] {
       {},
       {
         definition_id: "synthetic.installation.status",
-        register_page: "installation",
+        name: null,
+        description: null,
+        register_page: undrawnPage(),
       },
     ),
   ];
@@ -156,10 +185,12 @@ const cursorOf = (row: OperationHistoryRowV1): OperationHistoryCursorV1 => ({
 });
 
 /** What the scenario host answers: the page of at most `limit` runs after
- * `after`, the way the product pages its history, or an empty history. */
+ * `after`, each named in `language`, the way the product pages its history,
+ * or an empty history. */
 export function operationsFixture(
   limit: number,
   after: OperationHistoryCursorV1 | null,
+  language: string,
   options: {
     empty?: boolean;
     damaged?: boolean;
@@ -178,6 +209,11 @@ export function operationsFixture(
         );
   const runs = later
     .slice(0, limit)
+    .map((row) =>
+      row.name === null
+        ? row
+        : { ...row, ...words(Number(row.operation_id.slice(-2)), language) },
+    )
     .map((row, index) =>
       options.unrecognised && index === 0 && after === null
         ? ({ ...row, lifecycle: "synthetic_new" } as unknown as typeof row)
@@ -187,6 +223,7 @@ export function operationsFixture(
   return {
     result_version: 1,
     profile_id: PROFILE,
+    output_language: language as OperationsServed["output_language"],
     observed_at: instant(NEWEST + 5 * 60_000),
     runs,
     run_count: all.length,

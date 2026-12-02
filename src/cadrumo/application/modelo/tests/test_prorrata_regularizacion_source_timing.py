@@ -32,6 +32,7 @@ import pytest
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
 from ....core.resources.bundled_data import bundled_path
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
@@ -105,7 +106,9 @@ def _work_unit(*, revision_id: str) -> WorkUnit:
     )
 
 
-def test_prorrata_regularizacion_source_values_are_materialised_by_registry_engine() -> None:
+def test_prorrata_regularizacion_source_values_are_materialised_by_registry_engine(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """The seam exposes manual volume seeds and computed values from one engine pass."""
     snapshot = published_snapshot("303", filing_year=_FILING_YEAR, period="4T")
     assert snapshot.filing_period is not None
@@ -122,6 +125,7 @@ def test_prorrata_regularizacion_source_values_are_materialised_by_registry_engi
         backend_casilla_inputs=None,
         binding_values={"modelo-303-compensacion-pendiente-anteriores": Decimal("0.00")},
         filing_period_date=snapshot.filing_period.end_date,
+        operation=operation,
     )
     materialised = engine_values.select(PRORRATA_REGULARIZACION_CURRENT_YEAR_CASILLA_IDS)
     cuota_deducible = engine_values.select((_CUOTA_DEDUCIBLE_TOTAL_ID,))

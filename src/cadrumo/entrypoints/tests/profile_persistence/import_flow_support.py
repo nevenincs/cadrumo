@@ -66,12 +66,14 @@ IMPORT_INCOME_CASILLA: CasillaId = validated_casilla_id("01")
 IMPORT_EXPENSE_CASILLA: CasillaId = validated_casilla_id("02")
 #: What an imported Modelo 130 never records and a correction of box 01 reaches: the estimación directa modality
 #: (the RIRPF art. 30.2.4a provision on box 02), the expenses of the earlier quarters that box 02 accumulates, the
-#: earlier year's net income and the agrarian figures that boxes 03 to 19 read; the filer has no agrarian activity.
+#: earlier year's net income, the retenciones the routing writes to box 06 and the agrarian figures that boxes 03 to
+#: 19 read; the filer has no agrarian activity and suffered no retenciones.
 IMPORT_UNRECORDED_BINDINGS: Mapping[str, str] = {
     "modelo-130-estimacion-directa-modalidad": "directa_normal",
     "modelo-130-actividad-economica-gastos-cumulative": "300",
     "irpf.previous_year_economic_activity_net_income": "0",
     "modelo-130-retenciones-agrarias": "0",
+    "modelo-130-actividad-economica-retenciones-cumulative": "0",
     "modelo-130-volumen-ingresos-agrario": "0",
 }
 UNKNOWN_IMPORT_CASILLA: CasillaId = validated_casilla_id("9999")

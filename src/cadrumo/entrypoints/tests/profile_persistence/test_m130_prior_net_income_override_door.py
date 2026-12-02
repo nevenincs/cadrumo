@@ -27,7 +27,10 @@ from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
-    ModeloEditWritableBindingOverrideSurfaceEntryV1,
+    ModeloEditScalarAddressV1,
+    ModeloEditScalarIntentKind,
+    ModeloEditWritableScalarSurfaceEntryV1,
+    ModeloScalarEditIntentV1,
 )
 from ....application.modelo.edit_value_grammar import ModeloEditValueFamily
 from ....application.modelo.work_missing_input import ModeloWorkMissingInputError
@@ -138,19 +141,20 @@ def test_an_edit_of_another_input_settles_under_the_worded_unobserved_source_ref
         seeded_operator_work(tmp_path, modelo="130", filing_year=year, period_code="1T") as work,
     ):
         _save_unrelated_prior_m100(year)
+        # A first quarter takes no figure for its earlier-quarter carries (boxes 05 and 15 are a proven zero), so
+        # the other input is the first decimal box the filer types.
         other = next(
-            entry.binding_id
+            entry.casilla_id
             for entry in work.baseline().permitted_surface
-            if isinstance(entry, ModeloEditWritableBindingOverrideSurfaceEntryV1)
-            and entry.binding_id != _PRIOR_NET_INCOME
-            and ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE in entry.allowed_intents
+            if isinstance(entry, ModeloEditWritableScalarSurfaceEntryV1)
+            and ModeloEditScalarIntentKind.SET_TYPED_VALUE in entry.allowed_intents
             and entry.grammar.family is ModeloEditValueFamily.DECIMAL
         )
         refused = work.apply(
-            binding=(
-                ModeloBindingEditIntentV1(
-                    address=ModeloEditBindingAddressV1(binding_id=other),
-                    kind=ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE,
+            scalar=(
+                ModeloScalarEditIntentV1(
+                    address=ModeloEditScalarAddressV1(casilla_id=other),
+                    kind=ModeloEditScalarIntentKind.SET_TYPED_VALUE,
                     value=Decimal("0"),
                 ),
             )

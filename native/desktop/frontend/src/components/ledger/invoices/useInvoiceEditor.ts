@@ -184,6 +184,7 @@ export function useInvoiceEditor({
     edit,
     correct,
     close,
+    dirty,
     setTried,
     setWantsReview,
   };

@@ -3520,42 +3520,38 @@ cli:
         codex).
       until_help: Az LLM-futásnaplók felső (befogadó) ISO dátumhatára (ÉÉÉÉ-HH-NN).
     summary:
-      auth_no_session: A(z) %{provider} hitelesítési szolgáltatónak nincs kész munkamenete.
-      auth_none: A hitelesítés nincs konfigurálva.
-      auth_session_ready: 'A hitelesítési munkamenet kész: %{provider}.'
+      auth_no_session: 'Még nem jelentkeztél be az AEAT-hoz. Választott mód: %{provider}.'
+      auth_none: Még nem választottad ki, hogyan jelentkezz be az AEAT-hoz.
+      auth_session_ready: 'Bejelentkeztél az AEAT-hoz. Mód: %{provider}.'
       auth_state_unreadable: A hitelesítési készültség nem ellenőrizhető, amíg a mentett
         helyi munkamenetadatok nem olvashatók.
       profile_closed_to_check: 'Nincs ellenőrizve: ez az ellenőrzés nem tudja megnyitni
         a profil tárolt adatait. Jelentkezz be a profilba, hogy bekerüljenek.'
-      profile_keys_set: '%{present}/%{total} profilkulcs beállítva.'
+      profile_keys_set: A profil %{total} adatából %{present} van kitöltve.
       profile_missing_fields:
         one: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
         other: 'A profilból %{count} kötelező mező hiányzik: %{fields}'
       profile_none: Nincs beállított profil.
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
-      profile_unreadable: 'A profil nem olvasható: %{status}'
+      profile_unreadable: A profil adatai nem olvashatók.
       registry_counts: '%{modelos} nyomtatvány és %{casillas} rovat a nyomtatványdefiníciókban.'
       registry_integrity_failed: 'A nyomtatványdefiníciók integritásellenőrzése: SIKERTELEN.'
       registry_integrity_ok: 'A nyomtatványdefiníciók integritásellenőrzése: OK.'
       registry_integrity_skipped: 'A nyomtatványdefiníciók integritásellenőrzése:
         kihagyva.'
       registry_unavailable: A nyomtatványdefiníciók nem érhetők el.
-      secure_objects_empty: A biztonságos objektumtár üres.
-      secure_objects_probe_failed:
-        one: Nem sikerült ellenőrizni a biztonságos objektumok épségét %{failed} névtérben.
-          Ez nem jelenti azt, hogy üresek vagy épek.
-        other: Nem sikerült ellenőrizni a biztonságos objektumok épségét %{failed}
-          névtérben. Ez nem jelenti azt, hogy üresek vagy épek.
+      secure_objects_empty: Még nincsenek mentett titkosított adatok.
+      secure_objects_probe_failed: A titkosított adataid egy részét nem sikerült ellenőrizni.
+        Ez nem jelenti azt, hogy üres vagy rendben van.
       secure_objects_probe_failed_detail: 'nem ellenőrzött: %{namespaces}'
-      secure_objects_readable: '%{readable} olvasható biztonságos objektum-névtér:
-        %{namespaces}.'
-      secure_objects_unavailable: Nem sikerült ellenőrizni a biztonságos objektumok
-        épségét, mert a titkosított tárat nem lehetett beolvasni. Ez nem jelenti azt,
-        hogy a tár üres vagy ép.
-      secure_objects_unreadable: '%{unreadable} olvashatatlan sor, %{readable} olvasható
-        sor.'
-      state_backend_readable: Az állapot-tár olvasható.
-      state_backend_unreadable: Az állapot-tár nem olvasható.
+      secure_objects_readable: Minden titkosított adatod olvasható.
+      secure_objects_unavailable: A titkosított adataidat nem sikerült megnyitni az
+        ellenőrzéshez. Ez nem jelenti azt, hogy üresek vagy rendben vannak.
+      secure_objects_unreadable:
+        one: '%{unreadable} titkosított bejegyzés nem olvasható.'
+        other: '%{unreadable} titkosított bejegyzés nem olvasható.'
+      state_backend_readable: A mentett adataid megnyithatók.
+      state_backend_unreadable: A mentett adataid nem nyithatók meg.
     version:
       no_revisions: A nyomtatványdefinícióknak nincs elérhető változata.
       registry_summary: '%{package} %{version}: %{modelos} nyomtatvány, %{casillas}

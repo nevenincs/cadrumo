@@ -203,6 +203,9 @@ def _required_facts(request: InvoiceFiguresPreviewRequest) -> Mapping[str, objec
     """The draft-level facts the draft must state, by field, with what it states.
 
     A correction restates the facts its rules read; the stored record holds the rest.
+    A new draft states its IVA category: no line fact says which territory or
+    regime the operation falls under, and an invoice without one is counted
+    under none until the category is recorded, so the form asks for it now.
     """
     if request.stored is not None:
         return {
@@ -217,6 +220,7 @@ def _required_facts(request: InvoiceFiguresPreviewRequest) -> Mapping[str, objec
         "invoice_number": request.invoice_number,
         "issued_at": request.issued_at,
         "currency": request.currency,
+        "iva_category": request.iva_category,
     }
 
 

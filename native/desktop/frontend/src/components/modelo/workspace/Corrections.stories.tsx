@@ -10,6 +10,7 @@ import type { ModeloWorkAmendmentContextProjection } from "../../../shell/modelo
 import { translator } from "../../../shell/strings";
 import { WorkspaceScreen } from "./WorkspaceScreen";
 import { CorrectionDialog } from "./CorrectionDialog";
+import { newValueLabel } from "../form/entryField";
 
 const envelopes = wholeEnvelopes(
   byName(
@@ -118,9 +119,7 @@ async function submitCorrection(
   if (!row) throw new Error("The canonical correction entry is missing");
   await userEvent.type(
     within(dialog).getByRole("textbox", {
-      name: t("workspace.modelo.editor.new_value_for_box", {
-        box: row.box ?? row.label,
-      }),
+      name: newValueLabel(t, row.box, row.label),
     }),
     "10000",
   );
@@ -146,9 +145,7 @@ export const FiledAndProposed: Story = {
     const row = context.rows.find((entry) => entry.casilla_id === "01");
     if (!row) throw new Error("The canonical correction entry is missing");
     const input = within(dialog).getByRole("textbox", {
-      name: t("workspace.modelo.editor.new_value_for_box", {
-        box: row.box ?? row.label,
-      }),
+      name: newValueLabel(t, row.box, row.label),
     });
     expect(input.closest("li")).toHaveTextContent(row.filed_value_text);
     expect(input).toHaveValue("");

@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from ....core.external_constants import OutputLanguage
+from ....core.period import Period
 from ...export.review_snapshot import CalculationReviewSelection, ReviewCalculationLifecycle, ReviewSnapshot
+from ...modelo.calculation_report import report_catalogue_text
+from ...modelo.calculation_summary_presentation import FACT_MODELO_LOCALE_KEY, FACT_PERIOD_LOCALE_KEY
+from ...modelo.work_form_wording import modelo_title, period_words
 from .workbook_cells import SheetCellValue
 
 type ReviewLabelResolver = Callable[[str], str]
@@ -15,6 +20,7 @@ def append_calculation_overview(
     snapshot: ReviewSnapshot,
     selection: CalculationReviewSelection,
     label: ReviewLabelResolver,
+    language: OutputLanguage,
 ) -> None:
     """Append the captured lifecycle, then the modelo and period, in words and without identifiers."""
     lifecycle = snapshot.calculation_lifecycle
@@ -48,10 +54,15 @@ def append_calculation_overview(
     )
     overview.extend(
         (
-            (label("modelo"), selection.modelo),
-            (label("period"), f"{selection.filing_year} {selection.period}"),
+            (report_catalogue_text(FACT_MODELO_LOCALE_KEY, language), modelo_title(selection.modelo, language)),
+            (report_catalogue_text(FACT_PERIOD_LOCALE_KEY, language), review_period_words(selection, language)),
         )
     )
+
+
+def review_period_words(selection: CalculationReviewSelection, language: OutputLanguage) -> str:
+    """The reviewed period as the calculation report names it, such as ``2.º trimestre 2026``."""
+    return period_words(Period.from_year_and_code(selection.filing_year, selection.period), language)
 
 
 def _lifecycle_flag(value: bool | None, label: ReviewLabelResolver) -> str:

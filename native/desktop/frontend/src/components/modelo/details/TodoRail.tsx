@@ -12,12 +12,20 @@ import { useStrings } from "../../../shell/strings";
 import { BoxNumber } from "../form/BoxNumber";
 import { OutlineNavigator } from "../workspace/OutlineNavigator";
 import {
+  walletStepPlace,
+  type WalletStepPlace,
+} from "../workspace/ivaWalletRead";
+import {
   editKey,
   editsAdmitted,
   type FormSession,
   type PlacedField,
 } from "../form/session";
 import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkFormPart2";
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
+
+/** Opens what a ledger hold names in the Libro, on the period that shows it. */
+type OpenHeld = (id: string, period?: PublicPeriod | null) => void;
 
 // Beside the form: the boxes the read model says need the filer, and the
 // form's outline. A box leaves To do once the filer has staged a change for
@@ -53,38 +61,82 @@ function TodoList({
   onPicked,
   onOpenCheck,
   onOpenMovement,
+  onOpenInvoice,
   onSourceStep,
+  onWalletPlace,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
   session: FormSession;
   onPicked?: () => void;
   onOpenCheck?: () => void;
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenHeld;
+  onOpenInvoice?: OpenHeld;
   onSourceStep?: (step: OperationNextStepV1) => void;
+  onWalletPlace?: (place: WalletStepPlace) => void;
 }) {
   const t = useStrings();
   const [openFailed, setOpenFailed] = useState(false);
   const profileDoor = useProfileStepDoor();
   // What in the ledger calculating would be refused for, in the read model's
-  // words; its door is the movement it names, when it names one.
+  // words; its door is the movement or the invoice it names, when it names
+  // one.
   const hold = envelope.ledger_hold;
   const movement = hold?.transaction_id ?? null;
+  const invoice = hold?.invoice_id ?? null;
+  // The Libro opens on the period the backend served as showing it.
+  const period = hold?.period ?? null;
+  const openHeld =
+    movement && onOpenMovement
+      ? () => onOpenMovement(movement, period)
+      : invoice && onOpenInvoice
+        ? () => onOpenInvoice(invoice, period)
+        : undefined;
   const ledgerLine = hold && (
     <button
       type="button"
       data-todo-ledger=""
-      onClick={
-        movement && onOpenMovement ? () => onOpenMovement(movement) : undefined
-      }
-      disabled={!movement || !onOpenMovement}
+      onClick={openHeld}
+      disabled={!openHeld}
       className="flex w-full items-start gap-2 rounded-md border border-border px-2 py-2 text-left hover:bg-accent"
     >
       <Icon name="alert" size="xs" className="mt-0.5 text-warning" />
       <span className="text-sm">{hold.words}</span>
-      {movement && (
+      {openHeld && (
         <Icon name="forward" size="xs" className="mt-0.5 ml-auto text-faint" />
       )}
     </button>
+  );
+  // What the IVA balance holds calculating for, in the words the refused
+  // calculation would say, with the step that refusal serves; the step is
+  // taken where the declaration's IVA balance view can take it.
+  const wallet = envelope.iva_wallet_hold;
+  const walletStep = wallet?.next_step ?? null;
+  const walletPlace = walletStep && walletStepPlace(envelope, walletStep);
+  const walletLine = wallet && (
+    <div
+      data-todo-iva-wallet=""
+      className="flex flex-col gap-1 rounded-md border border-border px-2 py-2"
+    >
+      <span className="flex items-start gap-2 text-sm">
+        <Icon name="alert" size="xs" className="mt-0.5 text-warning" />
+        {wallet.words}
+      </span>
+      {walletStep && walletPlace && onWalletPlace && (
+        <button
+          type="button"
+          data-todo-iva-wallet-step={walletStep.kind}
+          onClick={() => onWalletPlace(walletPlace)}
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"
+        >
+          <span>{walletStep.words}</span>
+          <Icon
+            name="forward"
+            size="xs"
+            className="ml-auto shrink-0 text-faint"
+          />
+        </button>
+      )}
+    </div>
   );
   // The profile facts the read model says must be answered before the period
   // can be worked out, such as the one that decides its cadence. Each is a
@@ -171,6 +223,7 @@ function TodoList({
       <div className="flex flex-col gap-3 p-2">
         {profileLine}
         {ledgerLine}
+        {walletLine}
         {sourcesLine}
         <p className="flex gap-2 p-2 text-sm text-muted-foreground">
           <Icon name="lock" size="xs" className="mt-0.5" />
@@ -206,6 +259,7 @@ function TodoList({
     !elsewhereLine &&
     !profileLine &&
     !ledgerLine &&
+    !walletLine &&
     !sourcesLine
   )
     return (
@@ -234,6 +288,7 @@ function TodoList({
     <div className="flex flex-col gap-3 p-2">
       {profileLine}
       {ledgerLine}
+      {walletLine}
       {sourcesLine}
       {elsewhereLine}
       {todo.groups.map(([origin, list]) => {
@@ -295,7 +350,9 @@ export function TodoRail({
   onOpenProfile,
   onOpenCheck,
   onOpenMovement,
+  onOpenInvoice,
   onSourceStep,
+  onWalletPlace,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
   session: FormSession;
@@ -305,10 +362,15 @@ export function TodoRail({
   /** Opens the check, which names the missing values no box holds. */
   onOpenCheck?: () => void;
   /** Opens a ledger movement in the Libro, where the shell has one. */
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenHeld;
+  /** Opens an invoice in the Libro's invoices, where the shell has them. */
+  onOpenInvoice?: OpenHeld;
   /** Takes the step a declaration this one sums needs: creates it, or opens
    * it, where its own form says what is left. */
   onSourceStep?: (step: OperationNextStepV1) => void;
+  /** Opens where the IVA balance hold's served step leads, in the
+   * declaration's IVA balance view. */
+  onWalletPlace?: (place: WalletStepPlace) => void;
 }) {
   const t = useStrings();
   const [rail, setRail] = useState<Rail>("todo");
@@ -341,7 +403,9 @@ export function TodoRail({
             onPicked={onPicked}
             onOpenCheck={onOpenCheck}
             onOpenMovement={onOpenMovement}
+            onOpenInvoice={onOpenInvoice}
             onSourceStep={onSourceStep}
+            onWalletPlace={onWalletPlace}
           />
         ) : (
           <OutlineNavigator

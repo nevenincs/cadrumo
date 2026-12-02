@@ -29,6 +29,7 @@ from ..adapters.outbound.storage import errors as storage_errors
 from ..adapters.outbound.storage.errors import OutboundStorageError
 from ..adapters.outbound.storage.factory import build_google_credentials, get_storage_provider, google_credentials_for
 from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
+from ..application.export.profile_root_folder_title import profile_root_folder_title
 from ..application.operator_actions.models import PreconditionVerdict
 from ..application.operator_actions.projection import PreconditionVerdictSnapshot
 from ..application.user_profile.access_errors import ProfileAccessRefusedError
@@ -285,6 +286,7 @@ def _dispatch_google_login(
     root_folder_id = ensure_profile_root_folder(
         google_credentials_for(client, consent_token),
         profile=profile,
+        name=profile_root_folder_title(profile),
         commit=commit,
         before_handoff=before_handoff,
         acknowledged=acknowledged,

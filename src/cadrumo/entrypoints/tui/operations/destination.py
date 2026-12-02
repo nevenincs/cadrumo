@@ -103,18 +103,19 @@ class OperationsCatalogueScreen(AccountChromeScreen):
         shown = 0
         for family, entries in catalogue.grouped(query):
             listed.add_option(
-                Option(f"{family} ({len(entries)})", id=f"{_FAMILY_OPTION_PREFIX}{family}", disabled=True)
+                Option(
+                    f"{entries[0].family_name} ({len(entries)})", id=f"{_FAMILY_OPTION_PREFIX}{family}", disabled=True
+                )
             )
             for entry in entries:
-                text = entry.definition_id if not entry.summary else f"{entry.definition_id}  {entry.summary}"
-                listed.add_option(Option(f"  {text}", id=entry.definition_id))
+                listed.add_option(Option(f"  {entry.text}", id=entry.definition_id))
             shown += len(entries)
         self.query_one("#operations-status", Static).update(
             tr("tui.operations.status.count", shown=shown, total=len(catalogue.entries))
         )
 
     def on_input_changed(self, event: Input.Changed) -> None:
-        """Narrow the list to the operations whose identity or description matches."""
+        """Narrow the list to the operations whose name or description matches."""
         if event.input.id == "operations-search":
             self._show(event.value)
 

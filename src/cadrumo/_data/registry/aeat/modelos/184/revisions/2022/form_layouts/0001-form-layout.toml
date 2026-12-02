@@ -19,7 +19,7 @@ placements = [
     { casilla_id = "decl.entidad-extranjera.tipo-entidad", kind = "on_form", box_number = "147" },
     { casilla_id = "decl.importe-neto-cifra-negocios", kind = "unplaced", unplaced_reason = "no_official_anchor" },
     { casilla_id = "decl.numero-justificante", kind = "working_figure" },
-    { casilla_id = "decl.persona-relacion", kind = "unplaced", unplaced_reason = "no_official_anchor" },
+    { casilla_id = "decl.persona-relacion", kind = "working_figure" },
     { casilla_id = "decl.representante-nif", kind = "unplaced", unplaced_reason = "no_official_anchor" },
     { casilla_id = "decl.representante-nombre", kind = "unplaced", unplaced_reason = "no_official_anchor" },
     { casilla_id = "decl.tipo-declaracion", kind = "working_figure" },

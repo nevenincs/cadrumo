@@ -32,6 +32,9 @@ export type LedgerMemory = {
   /** What a way out elsewhere in the window asked of the counterparties; the
    * page opens Rules › Counterparties on it and forgets it once taken. */
   counterpartyAsk?: CounterpartyAsk;
+  /** The invoice a door elsewhere asked the page to open in its editor, as
+   * the link that selects it arrives; it is taken once. */
+  invoiceToOpen?: string;
 };
 
 /**

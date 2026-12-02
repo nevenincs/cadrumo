@@ -7,6 +7,7 @@ import {
   consoleSummary,
   errorEventSummary,
   isAutomationIpcEcho,
+  isReloadedCallbackNotice,
   isResizeObserverNotice,
   rejectionSummary,
 } from "./diagnosticSummary";
@@ -99,11 +100,13 @@ export function installDiagnostics(token: ShellToken | null): void {
       const echo =
         level === "ERROR" &&
         isAutomationIpcEcho(args, "__cadrumoAutomationNonce" in window);
+      // Answers to calls the page made before a reload are expected after one.
+      const stale = level === "WARNING" && isReloadedCallbackNotice(args);
       // The stack is taken here, so its first frame is this wrapper and its
       // second the caller.
       reportDiagnostic(token, {
         event: "console",
-        level: echo ? "WARNING" : level,
+        level: echo ? "WARNING" : stale ? "DEBUG" : level,
         command: null,
         code: null,
         ...consoleSummary(args, new Error().stack),
@@ -145,6 +148,10 @@ export type CallPlan = {
    * there yet), which the calling view shows with the step that moves it
    * on. Such a refusal is a state, not a fault: it is noted at INFO. */
   state?(code: string): boolean;
+  /** Whether a refusal with this code is a normal state of a read that lists
+   * models (the agent starting, reconnecting, signed out, its catalogue not
+   * there yet). Such a refusal is noted at DEBUG, below an ordinary state. */
+  quiet?(code: string): boolean;
   /** Whether the window learned that the signed-in session ended after the
    * call was made. Nothing is left that wants its answer, so its refusal is
    * noted like any refusal for an ended session. */
@@ -183,6 +190,7 @@ function rejectionLevel(
   plan: CallPlan | undefined,
 ): "DEBUG" | "INFO" | "WARNING" | "ERROR" {
   if (code === null || recorded === null) return "ERROR";
+  if (plan?.quiet?.(code) === true) return "DEBUG";
   const state = plan?.state?.(code) === true;
   if (plan?.retryable?.(code) && plan.scheduled?.())
     return plan.expected?.() ? "DEBUG" : state ? "INFO" : "WARNING";

@@ -495,6 +495,7 @@ function receivedInvoice(
       null,
     ),
     documents: [],
+    linked_payment: null,
   };
 }
 
@@ -768,6 +769,7 @@ export function fixtureLedger(
           decimal(retentionCents).decimal,
         ),
         documents: [],
+        linked_payment: null,
       });
     }
     // A client abroad pays in dollars every other month.
@@ -998,6 +1000,7 @@ export function fixtureLedger(
         decimal(4500).decimal,
       ),
       documents: [],
+      linked_payment: null,
     });
     movements.at(-1)!.withholding = [
       {

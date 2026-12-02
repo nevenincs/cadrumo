@@ -88,7 +88,7 @@ function asks(form: ModeloForm, staged: Staged) {
             for (const r of b.rows)
               for (const c of r.cells) if (c.field) onPage.add(c.field);
   for (const f of form.working_figures) onPage.add(f);
-  for (const u of form.unplaced) onPage.add(u.field);
+  for (const f of form.other_boxes) onPage.add(f);
   const all = fieldsOf(form).filter(
     (f) => !staged[editKey(f)] && onPage.has(f),
   );
@@ -1005,19 +1005,21 @@ export function ModeloWorkspace({
                     </div>
                   ),
                 )}
-                {form.unplaced.length > 0 && filter === "all" && !query && (
+                {form.other_boxes.length > 0 && filter === "all" && !query && (
                   <SectionView
                     section={{
-                      id: "unplaced",
+                      id: "other-boxes",
                       heading: {
-                        text: w("workspace.modelo.page.unplaced", locale),
+                        text:
+                          form.outline.find((g) => g.kind === "other_boxes")
+                            ?.heading.text ?? "",
                         disclosure: "localized",
                       },
                       official_heading: null,
-                      blocks: form.unplaced.map((u, i) => ({
+                      blocks: form.other_boxes.map((f, i) => ({
                         kind: "field" as const,
-                        id: `unplaced-${i}`,
-                        field: u.field,
+                        id: `other-boxes-${i}`,
+                        field: f,
                       })),
                       counts: { ...form.counts, needs_input: 0, blocked: 0 },
                     }}

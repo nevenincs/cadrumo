@@ -39,6 +39,7 @@ def _source(
     negative_carry: str = "0",
     imported: bool = False,
     operator_layer: CalculationOperatorLayer | None = None,
+    stated_carries: bool = True,
 ) -> CalculationRevision:
     inputs = {_box(key): Decimal("0") for key in ("06", "16", "18", "rendimiento-neto-reducible-art-32-1")}
     inputs.update({_box("01"): Decimal("8840"), _box("gastos-deducibles-previos"): Decimal("4982")})
@@ -51,6 +52,9 @@ def _source(
         "modelo-130-resultados-negativos-anteriores": Decimal(negative_carry),
         "irpf.previous_year_economic_activity_net_income": Decimal("0"),
     }
+    if not stated_carries:
+        del bindings["modelo-130-pagos-fraccionados-anteriores"]
+        del bindings["modelo-130-resultados-negativos-anteriores"]
     enum = {"modelo-130-estimacion-directa-modalidad": "directa_simplificada"}
     result = calculate_registry_snapshot(
         snapshot,
@@ -102,6 +106,7 @@ def test_changed_withholding_recomputes_dependent_outputs_and_provenance(
     source = _source(snapshot, imported=imported)
     saved = source.model_dump(mode="json")
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={_box("06"): Decimal("150")},
         prior_paid_values=amendment_prior_paid_values(
@@ -125,12 +130,37 @@ def test_changed_withholding_recomputes_dependent_outputs_and_provenance(
     assert source.model_dump(mode="json") == saved
 
 
+@pytest.mark.parametrize("imported", [False, True], ids=["calculated", "imported-scalar-replay"])
+def test_a_first_quarter_correction_leaves_its_earlier_quarter_carries_to_the_calculation(
+    operation: PinnedAuthorityOperation,
+    imported: bool,
+) -> None:
+    """A first quarter states no earlier-quarter carry; its filed zero is not replayed as a bare input."""
+    snapshot = operation.snapshot("130", filing_year=_YEAR, period="1T")
+    source = _source(snapshot, imported=imported, stated_carries=False)
+    assert source.casilla_values[_box("05")] == Decimal("0")
+    corrected = calculate_amendment(
+        operation=operation,
+        source_revision=source,
+        overrides={_box("06"): Decimal("150")},
+        prior_paid_values={},
+        snapshot=snapshot,
+    )
+    assert corrected.casilla_values[_box("05")] == Decimal("0")
+    assert corrected.casilla_values[_box("15")] == Decimal("0")
+    # 733.02 - 0 - 150 = 583.02, as in the correction that states the carries as zero.
+    assert corrected.casilla_values[_box("07")] == Decimal("583.02")
+    assert _box("05") not in corrected.input_values_by_casilla_id
+    assert "modelo-130-pagos-fraccionados-anteriores" not in corrected.binding_overrides
+
+
 def test_income_correction_recomputes_provision_and_keeps_prior_quarter_deductions(
     operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot = operation.snapshot("130", filing_year=_YEAR, period="2T")
     source = _source(snapshot, prior_quarters="200", negative_carry="50")
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={_box("01"): Decimal("10000")},
         prior_paid_values=amendment_prior_paid_values(
@@ -165,6 +195,7 @@ def test_a_saved_explicit_formula_override_remains_a_dependency_boundary(
     snapshot = operation.snapshot("130", filing_year=_YEAR, period="1T")
     source = _source(snapshot, operator_layer=CalculationOperatorLayer())
     first = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={_box("07"): Decimal("800"), _box("16"): Decimal("20")},
         prior_paid_values={},
@@ -180,6 +211,7 @@ def test_a_saved_explicit_formula_override_remains_a_dependency_boundary(
         }
     )
     second = calculate_amendment(
+        operation=operation,
         source_revision=saved,
         overrides={_box("01"): Decimal("10000")},
         prior_paid_values={},

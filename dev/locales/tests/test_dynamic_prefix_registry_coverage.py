@@ -532,6 +532,9 @@ _SANCTIONED_LANGUAGE_OVERRIDE_SITES: frozenset[tuple[str, str]] = frozenset(
         ("application/user_profile/record_groups.py", "read_profile_record_groups"),
         ("application/modelo/query_read_operation.py", "_read_requires"),
         ("application/modelo/query_read_operation.py", "read_modelo_readiness"),
+        # The declaration form words the IVA wallet refusal calculating it would meet inside
+        # one synchronous with-block and returns plain text; the language is restored before it returns.
+        ("application/modelo/workbench_read.py", "_iva_wallet_hold"),
         ("application/modelo/wizard_attempt_operation.py", "follow_up"),
         ("application/modelo/wizard_context_operation.py", "discover"),
         ("application/overview/pipeline_operation.py", "_capture_overview_pipeline"),
@@ -587,6 +590,9 @@ _PROJECTION_SCOPED_OVERRIDE_SITES: frozenset[tuple[str, str]] = frozenset(
         ("application/user_profile/record_groups.py", "read_profile_record_groups"),
         ("application/modelo/query_read_operation.py", "_read_requires"),
         ("application/modelo/query_read_operation.py", "read_modelo_readiness"),
+        # The declaration form words the IVA wallet refusal calculating it would meet inside
+        # one synchronous with-block and returns plain text; the language is restored before it returns.
+        ("application/modelo/workbench_read.py", "_iva_wallet_hold"),
         ("application/modelo/wizard_attempt_operation.py", "follow_up"),
         ("application/modelo/wizard_context_operation.py", "discover"),
         ("application/overview/pipeline_operation.py", "_capture_overview_pipeline"),

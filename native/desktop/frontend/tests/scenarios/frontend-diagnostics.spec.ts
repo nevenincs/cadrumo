@@ -26,7 +26,9 @@ type Act =
   | "detail-less-error"
   | "thrown-error"
   | "unknown-failure"
-  | "refusal";
+  | "refusal"
+  | "stale-callback"
+  | "non-ascii";
 
 async function relay(target: Page, act: Act): Promise<Report[]> {
   await target.goto("/scenarios.html?scenario=signed-out&bar=off");
@@ -69,6 +71,12 @@ async function relay(target: Page, act: Act): Promise<Report[]> {
         );
       if (act === "detail-less-error")
         window.dispatchEvent(new ErrorEvent("error"));
+      if (act === "stale-callback")
+        console.warn(
+          "[TAURI] Couldn't find callback id 4021. This might happen when the app is reloaded while Rust is running an asynchronous operation.",
+        );
+      if (act === "non-ascii")
+        console.warn(`saved draft: ${canary} pendiente\u2026 a\u00f1adida`);
       if (act === "thrown-error")
         setTimeout(() => {
           throw new TypeError(`Cannot read the holder ${canary}`);
@@ -95,6 +103,28 @@ test("a console error says what it was, with its values taken out", async ({
   // The authored shape survives; the values are gone.
   expect(consoled[0]!.template).toContain("Invalid prop");
   expect(consoled[0]!.template).not.toContain("Progress");
+  valueFree(reports);
+});
+
+test("an answer that reaches a reloaded page is noted below a warning", async ({
+  page: target,
+}) => {
+  const reports = await relay(target, "stale-callback");
+  const consoled = reports.filter((report) => report.event === "console");
+  expect(consoled).toHaveLength(1);
+  expect(consoled[0]!.level).toBe("DEBUG");
+  expect(consoled[0]!.template).toContain("find callback id");
+});
+
+test("a template keeps its ellipsis as one character, never mis-decoded bytes", async ({
+  page: target,
+}) => {
+  const reports = await relay(target, "non-ascii");
+  const consoled = reports.filter((report) => report.event === "console");
+  expect(consoled).toHaveLength(1);
+  // The values and the non-ASCII words are taken out and stand as U+2026.
+  expect(consoled[0]!.template).toBe("saved draft: \u2026");
+  expect(JSON.stringify(reports)).not.toContain("\u00e2\u20ac\u00a6");
   valueFree(reports);
 });
 

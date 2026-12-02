@@ -923,17 +923,29 @@ export function FilingCalendarView({
                     className="calendar-standing flex flex-wrap gap-1.5"
                     aria-label={t("desktop.calendar.standing")}
                   >
-                    {standing.map(([kind, words]) => (
-                      <li key={kind} className="flex" data-standing={kind}>
-                        <Badge variant={STATE_TONE[kind]}>
-                          {/* The same mark the reading has among the months. */}
-                          {STATE_MARK[kind] && (
-                            <Icon name={STATE_MARK[kind] ?? "info"} size="xs" />
-                          )}
-                          {words}
-                        </Badge>
-                      </li>
-                    ))}
+                    {standing.map(([kind, words]) => {
+                      // A count of modelos not yet known to apply says what
+                      // would settle them, to the pointer and read aloud.
+                      const why =
+                        kind === "unknown"
+                          ? t("desktop.calendar.standing_undetermined")
+                          : undefined;
+                      return (
+                        <li key={kind} className="flex" data-standing={kind}>
+                          <Badge variant={STATE_TONE[kind]} title={why}>
+                            {/* The same mark the reading has among the months. */}
+                            {STATE_MARK[kind] && (
+                              <Icon
+                                name={STATE_MARK[kind] ?? "info"}
+                                size="xs"
+                              />
+                            )}
+                            {words}
+                          </Badge>
+                          {why && <span className="sr-only">{why}</span>}
+                        </li>
+                      );
+                    })}
                   </ul>
                   {/* What the marks on the months' days are, where the months
                     are shown and have any. */}

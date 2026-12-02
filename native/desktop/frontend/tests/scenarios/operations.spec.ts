@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { buildPath } from "../../../scripts/build-paths.mjs";
+import type { NavigationRegister } from "../../src/shell/navigation/register";
 import { moreViewsButton, openRailView } from "../support/railViews";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
@@ -65,26 +69,31 @@ test("the page opens from the rail, reads once, and lists the runs newest first"
   );
   await expect(
     target.evaluate(() => window.__scenarioHostCalls ?? []),
-  ).resolves.toContain("operations 25 -");
+  ).resolves.toContain("operations 25 - en");
   // Nothing polls.
   await wait(target, 600);
   expect(await reads(target)).toBe(1);
 });
 
-test("a run shows its definition as the protocol token it is, with generic words for its states", async ({
+test("a run is named by the words the product served, with generic words for its states", async ({
   page: target,
 }) => {
   await seedLayout(target);
   await open(target, "signed-in");
   await openRailView(target, "desktop.operations.title");
   const succeeded = run(target, "synthetic-run-02");
-  await expect(succeeded.locator("[data-operation-definition]")).toHaveText(
-    "ledger.classify.bulk",
+  await expect(succeeded.locator("[data-operation-name]")).toHaveText(
+    "Synthetic run 2",
   );
-  await expect(succeeded.locator("[data-operation-definition]")).toHaveCSS(
-    "font-family",
-    /mono/i,
+  await expect(succeeded.locator("[data-operation-description]")).toHaveText(
+    "An invented run, number 2.",
   );
+  // A run of an operation the product no longer words says so, not its id.
+  const unnamed = run(target, "synthetic-run-08");
+  await expect(unnamed.locator("[data-operation-name]")).toHaveText(
+    label("desktop.operations.unnamed"),
+  );
+  await expect(unnamed.locator("[data-operation-description]")).toHaveCount(0);
   await expect(succeeded.locator("[data-operation-lifecycle]")).toHaveText(
     label("desktop.operations.lifecycle.terminal"),
   );
@@ -144,9 +153,6 @@ test("a settling run and an unknown effect are said as such, and a run still goi
   await expect(running.locator("[data-operation-lifecycle]")).toHaveText(
     label("desktop.operations.lifecycle.running"),
   );
-  await expect(running.locator("[data-operation-phase]")).toHaveText(
-    label("desktop.operations.phase", { phase: "overview.status" }),
-  );
   await expect(running.locator("[data-operation-receipt]")).toHaveCount(0);
   const cancelling = run(target, "synthetic-run-06");
   await expect(cancelling.locator("[data-operation-cancellation]")).toHaveText(
@@ -169,16 +175,30 @@ test("a run's page is the register's label and opens the page as a link does", a
   await expect(operationsPage(target)).toHaveCount(0);
 });
 
-test("a page the window does not draw is named by its label and cannot be opened", async ({
+// The register the build projected, read here rather than copied, so the
+// page the window does not draw is the one the register retired.
+const register = JSON.parse(
+  readFileSync(
+    resolve(buildPath("desktop_frontend_generated"), "navigation.json"),
+    "utf8",
+  ),
+) as NavigationRegister;
+
+test("a page the window no longer draws is said to be gone, never shown by its id, and cannot be opened", async ({
   page: target,
 }) => {
+  const retired = register.retired[0];
+  expect(retired).toBeDefined();
+  expect(register.elements.map((element) => element.id)).not.toContain(retired);
   await seedLayout(target);
   await open(target, "signed-in");
   await openRailView(target, "desktop.operations.title");
   const undrawn = run(target, "synthetic-run-08");
-  await expect(undrawn.locator("[data-operation-page-label]")).toHaveText(
-    label("navigation.view.installation.label"),
+  await expect(undrawn.locator("[data-operation-page-retired]")).toHaveText(
+    label("desktop.operations.page_retired"),
   );
+  await expect(undrawn).not.toContainText(retired ?? "");
+  await expect(undrawn.locator("[data-operation-page]")).toHaveCount(0);
   await expect(undrawn.getByRole("button")).toHaveCount(0);
   // A run with no page says nothing of one.
   await expect(
@@ -200,7 +220,7 @@ test("more runs are read only when asked, after the continuation the page served
   await expect(runs(target)).toHaveCount(30);
   await expect(
     target.evaluate(() => window.__scenarioHostCalls ?? []),
-  ).resolves.toContain("operations 25 synthetic-run-24");
+  ).resolves.toContain("operations 25 synthetic-run-24 en");
   await expect(
     operationsPage(target).locator("[data-operations-count]"),
   ).toHaveText(label("desktop.operations.count", { shown: 30, total: 30 }));
@@ -430,4 +450,43 @@ test("signing out drops the history and asks for a sign-in, reading nothing more
   await expect(runs(target)).toHaveCount(0);
   await expect(page.locator("[data-operations-orientation]")).toHaveCount(0);
   expect(await reads(target)).toBe(1);
+});
+
+test("no run shows an operation id, and the runs are named again in the language the window turns to", async ({
+  page: target,
+}) => {
+  await seedLayout(target);
+  await open(target, "signed-in");
+  await openRailView(target, "desktop.operations.title");
+  const page = operationsPage(target);
+  await expect(runs(target)).toHaveCount(25);
+  // Every served identity is dotted, and none reaches the page.
+  const dotted = /\b[a-z][a-z_-]*(\.[a-z0-9_-]+)+\b/;
+  expect(await page.innerText()).not.toMatch(dotted);
+  for (const id of [
+    "ledger.add",
+    "overview.status",
+    "ledger.classify.bulk",
+    "modelo.export",
+    "synthetic.installation.status",
+  ])
+    await expect(page).not.toContainText(id);
+  await target.evaluate(() =>
+    window.__scenarioLanguage!.publish({
+      language: "es",
+      persisted: true,
+      profile: "Demo profile",
+      revision: 10,
+    }),
+  );
+  await expect(
+    run(target, "synthetic-run-02").locator("[data-operation-name]"),
+  ).toHaveText("Ejecución sintética 2");
+  await expect(
+    run(target, "synthetic-run-08").locator("[data-operation-name]"),
+  ).toHaveText(label("desktop.operations.unnamed", {}, "es"));
+  await expect(
+    target.evaluate(() => window.__scenarioHostCalls ?? []),
+  ).resolves.toContain("operations 25 - es");
+  expect(await page.innerText()).not.toMatch(dotted);
 });

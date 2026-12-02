@@ -302,8 +302,10 @@ def test_sign_in_creates_the_root_folder_before_anything_is_stored(
         events.append("consent")
         return _consented(profile)
 
-    def create_folder(credentials: object, *, profile: str, commit, before_handoff, acknowledged) -> str:
+    def create_folder(credentials: object, *, profile: str, name: str, commit, before_handoff, acknowledged) -> str:
         assert isinstance(credentials, OAuthCredentials)
+        # The visible folder name is the profile's own label in plain words, never its identifier.
+        assert name == "Cadrumo - Ana"
         assert credentials.client_id == SYNTHETIC_CLIENT_ID and credentials.refresh_token == _REFRESH_CREDENTIAL
         assert load_token(profile) is None and load_metadata(profile) is None and load_drive_config(profile) is None
         before_handoff("drive.root-folder.ensure", writes=True)
@@ -319,7 +321,7 @@ def test_sign_in_creates_the_root_folder_before_anything_is_stored(
         events.append("commit")
         return result
 
-    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=str(_PROFILE)):
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=str(_PROFILE), label="Ana"):
         ports = composition.build_google_configuration_operation_ports(
             profile_id=_PROFILE, operation=authority_operation
         )

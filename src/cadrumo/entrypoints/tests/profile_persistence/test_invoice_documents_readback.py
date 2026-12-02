@@ -30,7 +30,7 @@ from ....application.invoices.catalogue_read_operation import (
     InvoiceViewResult,
     InvoiceViewSuccess,
 )
-from ....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentSnapshot
+from ....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
 from ....application.invoices.document_attach_operation import (
     INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,
     InvoiceDocumentAttachExecutionResult,
@@ -180,14 +180,19 @@ def test_list_and_view_serve_the_attached_document_by_its_file_name_alone(
     documented = _seed_invoice("F-0042", operation=operation)
     undocumented = _seed_invoice("F-0043", operation=operation)
     attachment_id = _attach(objects, tmp_path, invoice_id=documented, operation=operation)
-    expected = (InvoiceDocumentSnapshot(attachment_id=attachment_id, name=_FILE_NAME, media_type="application/pdf"),)
-
     listed = _listed(operation)
     viewed = _viewed(documented, operation)
 
-    assert listed[documented].documents == expected
+    (document,) = listed[documented].documents
+    assert (document.attachment_id, document.name, document.media_type, document.format) == (
+        attachment_id,
+        _FILE_NAME,
+        "application/pdf",
+        "pdf",
+    )
+    assert document.added_at.utcoffset() is not None
     assert listed[undocumented].documents == ()
-    assert viewed.documents == expected
+    assert viewed.documents == (document,)
     assert _viewed(undocumented, operation).documents == ()
     assert _FOLDER not in viewed.model_dump_json()
     assert all(_FOLDER not in invoice.model_dump_json() for invoice in listed.values())

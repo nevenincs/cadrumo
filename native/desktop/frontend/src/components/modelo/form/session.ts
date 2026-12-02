@@ -664,7 +664,7 @@ export type PlacedField = {
   sectionId: string;
 };
 
-export const UNPLACED_PAGE = "unplaced";
+export const OTHER_BOXES_PAGE = "other-boxes";
 export const WORKING_FIGURES_PAGE = "working-figures";
 export const ANSWERS_PAGE = "answers";
 
@@ -687,8 +687,8 @@ export function placedFields(form: PublicModeloWorkForm): PlacedField[] {
             for (const cell of row.cells)
               if (cell.field) add(cell.field, page.id, section.id);
       }
-  for (const unplaced of form.unplaced)
-    add(unplaced.field, UNPLACED_PAGE, UNPLACED_PAGE);
+  for (const field of form.other_boxes)
+    add(field, OTHER_BOXES_PAGE, OTHER_BOXES_PAGE);
   for (const field of form.working_figures)
     add(field, WORKING_FIGURES_PAGE, WORKING_FIGURES_PAGE);
   for (const field of form.answers) add(field, ANSWERS_PAGE, ANSWERS_PAGE);

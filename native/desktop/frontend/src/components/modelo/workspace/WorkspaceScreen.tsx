@@ -102,8 +102,7 @@ import {
   useDisagreements,
 } from "./disagreementRead";
 import { useEstimate } from "./estimateRead";
-import { hasIvaWallet } from "./ivaWalletRead";
-import type { OpeningBalanceAsk } from "./IvaWallet";
+import { hasIvaWallet, useOpeningBalanceAsk } from "./ivaWalletRead";
 import { HistoryView, type HistoryNotice } from "./HistoryView";
 import { RelatedFilingsDialog } from "../declarations/RelatedFilingsDialog";
 import {
@@ -119,6 +118,7 @@ import { WORKSPACE_PANE_IDS } from "./WorkspacePanes";
 import type { ModeloFormNextAction } from "../../../shell/modeloContract/modeloWork";
 
 type OpenMovement = (id: string, period?: PublicPeriod | null) => void;
+type OpenInvoice = (id: string, period?: PublicPeriod | null) => void;
 
 type Read =
   | { phase: "reading" }
@@ -179,7 +179,7 @@ function Ready({
   onOpenWork?: (workUnitId: string) => void;
   /** Opens one ledger movement in the Libro, where the shell has one. */
   onOpenMovement?: OpenMovement;
-  onOpenInvoice?: (invoiceId: string) => void;
+  onOpenInvoice?: OpenInvoice;
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;
   initialView: WorkspaceView;
   shownView?: WorkspaceView | null;
@@ -255,10 +255,9 @@ function Ready({
     setNotice(null);
     setCheckFinished(false);
   };
-  // Counts the times the opening-balance door was taken, so the IVA balance
-  // opens its entry again each time rather than once.
-  const [openingBalanceAsk, setOpeningBalanceAsk] =
-    useState<OpeningBalanceAsk | null>(null);
+  const [openingBalanceAsk, openOpeningBalance] = useOpeningBalanceAsk(() =>
+    setView("credits"),
+  );
   // What the last calculation could give no value for, as the application
   // said it. It belongs to the calculation it came with.
   const [unresolved, setUnresolved] = useState<CalculationUnresolved | null>(
@@ -779,16 +778,12 @@ function Ready({
                 variant="link"
                 className="min-h-control-xs"
                 data-refusal-step="open_iva_wallet_opening_balance"
-                onClick={() => {
-                  setView("credits");
-                  setOpeningBalanceAsk((asked) => ({
-                    count: (asked?.count ?? 0) + 1,
-                    period: {
-                      year: openingBalanceDoor.filingYear,
-                      code: openingBalanceDoor.periodCode,
-                    },
-                  }));
-                }}
+                onClick={() =>
+                  openOpeningBalance(
+                    openingBalanceDoor.filingYear,
+                    openingBalanceDoor.periodCode,
+                  )
+                }
               >
                 {openingBalanceDoor.words}
               </Button>
@@ -906,12 +901,18 @@ function Ready({
             onPicked={() => setView("form")}
             onOpenCheck={() => setView("check")}
             onOpenMovement={onOpenMovement}
+            onOpenInvoice={onOpenInvoice}
             onOpenProfile={
               canOpenSurface("profile")
                 ? () => onOpenSurface("profile")
                 : undefined
             }
             onSourceStep={takeSourceStep}
+            onWalletPlace={(place) =>
+              place.kind === "opening_balance"
+                ? openOpeningBalance(place.year, place.code)
+                : setView("credits")
+            }
           />
         ),
         details: (
@@ -958,6 +959,7 @@ function Ready({
             onAnswer={onAnswer}
             onOpenInvoice={onOpenInvoice ?? null}
             onOpenMovement={onOpenMovement ?? null}
+            onOpenWork={onOpenWork ?? null}
             onAmend={
               !held &&
               envelope.form.form.issues.some(
@@ -1284,7 +1286,7 @@ export function WorkspaceScreen({
    * refusal that names a movement offers it only with this. */
   onOpenMovement?: OpenMovement;
   /** The invoice a check line asks a document for; only a window with a Libro can open it. */
-  onOpenInvoice?: (invoiceId: string) => void;
+  onOpenInvoice?: OpenInvoice;
   /** The counterparty a calculation note asks a statement for; only a
    * window with a Libro can open it. */
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;

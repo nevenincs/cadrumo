@@ -141,7 +141,7 @@ def test_complementaria_editions_do_not_inherit_rectificativa_fields(position: i
     assert {source.source_ref for source in layout.design_sources} >= {"boe-modelo-303-2023-form-pdf"}
     amendment = layout.pages[2].sections[-1]
     assert amendment.id == "complementaria"
-    assert lookup_translation(amendment.heading_key, locale="es") == "Complementaria (5)"
+    assert lookup_translation(amendment.heading_key, locale="es") == "Complementaria"
     assert [block.id for block in amendment.blocks] == ["justificante"]
     assert not {p.casilla_id for p in layout.placements} & {
         "108",
@@ -329,3 +329,14 @@ def test_changed_activity_slot_invalidates_the_authored_source_digest() -> None:
 def test_changed_annual_activity_slot_invalidates_the_authored_source_digest() -> None:
     failures = _failures_after_moving_activity_slot("m303-exonerado-390", "m303-2026.dp30304.f006")
     assert any("stale" in failure for failure in failures)
+
+
+def test_no_edition_leaves_a_casilla_unplaced() -> None:
+    """Every authored edition gives each casilla a page or keeps it among the figures the form does not print."""
+    revisions = load_modelo_directory(Path("src/cadrumo/_data/registry/aeat/modelos/303")).revisions
+    assert revisions, "no authored edition was loaded, so this proves nothing"
+    unplaced = {
+        revision_id: sorted(p.casilla_id for p in revision.form_layouts[0].placements if p.kind == "unplaced")
+        for revision_id, revision in revisions.items()
+    }
+    assert {revision_id: ids for revision_id, ids in unplaced.items() if ids} == {}

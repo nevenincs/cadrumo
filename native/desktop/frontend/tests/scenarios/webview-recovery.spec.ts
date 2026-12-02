@@ -6,31 +6,40 @@ const open = "/scenarios.html?scenario=signed-in&latency=0&bar=off";
 const calls = (page: import("@playwright/test").Page) =>
   page.evaluate(() => window.__scenarioHostCalls ?? []);
 
-test("a window the host reloaded after its page process ended says once that it recovered", async ({
+test("a window the host reloaded after its page process ended says it recovered until dismissed", async ({
   page,
 }) => {
   await page.goto(`${open}&webview_recovery=reloaded`);
-  const toast = page.locator('[data-slot="toast"]');
+  const notice = page.locator('[data-slot="window-recovery"]');
   // Literal English, so a missing catalogue key (shown as the key) fails.
-  await expect(toast).toHaveText(
+  await expect(notice).toHaveText(
     "The window stopped working and was reloaded. Check your last change before you repeat it.",
   );
-  await expect(toast).toHaveText(label("desktop.toast.window_recovered"));
+  await expect(notice).toHaveText(label("desktop.toast.window_recovered"));
+  // It outlasts the transient toast, which another notice would replace.
+  await page.waitForTimeout(3000);
+  await expect(notice).toBeVisible();
+  await expect(page.locator('[data-slot="toast"]')).toHaveText("");
   // The host answers only once, so the window asks only once.
   expect(
     (await calls(page)).filter((call) => call === "webviewRecovery"),
   ).toEqual(["webviewRecovery"]);
+  await notice
+    .getByRole("button", { name: label("desktop.browser.notice.dismiss") })
+    .click();
+  await expect(notice).toHaveCount(0);
 });
 
 test("a window that failed again soon after a reload tells the person to restart Cadrumo", async ({
   page,
 }) => {
   await page.goto(`${open}&webview_recovery=failed`);
-  const toast = page.locator('[data-slot="toast"]');
-  await expect(toast).toHaveText(
+  const notice = page.locator('[data-slot="window-recovery"]');
+  await expect(notice).toHaveText(
     "The window stopped again soon after it was reloaded. Restart Cadrumo.",
   );
-  await expect(toast).toHaveText(label("desktop.toast.window_failed"));
+  await expect(notice).toHaveText(label("desktop.toast.window_failed"));
+  await expect(notice.getByRole("alert")).toBeVisible();
 });
 
 test("a window the host did not reload says nothing about recovery", async ({
@@ -46,5 +55,5 @@ test("a window the host did not reload says nothing about recovery", async ({
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.locator('[data-slot="toast"]')).toHaveText("");
+  await expect(page.locator('[data-slot="window-recovery"]')).toHaveCount(0);
 });

@@ -46,6 +46,9 @@ class SourceFamily(StrEnum):
     AEAT_DRAFT = "aeat_draft"
     YOUR_ENTRIES = "your_entries"
     FIXED_BY_DESIGN = "fixed_by_design"
+    #: The declaration itself: its own exercise and period, which the work is addressed to. No binding
+    #: source kind has this family; it names identification boxes the declaration fills from its address.
+    THIS_DECLARATION = "this_declaration"
 
 
 class SourceOverridePolicy(StrEnum):
@@ -146,6 +149,11 @@ _FAMILY_AND_SURFACE: Final[Mapping[BindingSourceKind, tuple[SourceFamily, Source
 )
 """The family and owning surface of every source kind; total over :class:`BindingSourceKind`."""
 
+BINDING_SOURCE_FAMILIES: Final[frozenset[SourceFamily]] = frozenset(
+    family for family, _ in _FAMILY_AND_SURFACE.values()
+)
+"""The families a binding's source can have: a value fed by a binding, replaced or awaited, names one of these."""
+
 _POLICY_OUTSIDE_THE_LADDER: Final[Mapping[BindingSourceKind, SourceOverridePolicy]] = MappingProxyType(
     {
         BindingSourceKind.MANUAL_INPUT: SourceOverridePolicy.ENTER,
@@ -193,6 +201,7 @@ def source_surface(kind: BindingSourceKind) -> SourceSurface:
 
 
 __all__ = [
+    "BINDING_SOURCE_FAMILIES",
     "SourceFamily",
     "SourceOverridePolicy",
     "SourcePolicyV1",

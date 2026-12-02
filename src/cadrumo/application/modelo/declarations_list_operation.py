@@ -45,6 +45,7 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..overview.calendar_models import OverviewCalendarRange
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .declaration_targets import registry_deadline
 from .declarations_calendar import DeclarationsCalendarProjectionV1, DeclarationsCalendarSource
 from .declarations_list import (
     DeclarationListInputs,
@@ -66,6 +67,7 @@ from .declarations_list import (
 from .declarations_list_projection import (
     ModeloDeclarationCreationTargetV1,
     ModeloDeclarationListRowV1,
+    RegistryDeadline,
     worded_creation_targets,
     worded_list_row,
 )
@@ -170,6 +172,7 @@ class ModeloDeclarationsListExecutor:
                     payload,
                     inputs.workspace,
                     inputs.calendar,
+                    dated_by_registry=lambda modelo, period: registry_deadline(modelo, period, operation=operation),
                     activity_start_unanswered=inputs.activity_start_unanswered,
                 )
 
@@ -183,9 +186,14 @@ def project_declarations_list(
     workspace: DeclarationsWorkspaceProjectionV1,
     calendar: DeclarationsCalendarProjectionV1,
     *,
+    dated_by_registry: RegistryDeadline,
     activity_start_unanswered: bool = False,
 ) -> ModeloDeclarationsListProjectionV1:
-    """Say one profile's list in the language asked for: its rows, what it could read, and what may be started."""
+    """Say one profile's list in the language asked for: its rows, what it could read, and what may be started.
+
+    ``dated_by_registry`` dates a period the dialog offers that the calendar does not list, from the
+    registry's own filing window for it.
+    """
     language = payload.output_language
     with _list_phase("rows") as measured:
         rows = declaration_list_rows(workspace, calendar)
@@ -208,7 +216,12 @@ def project_declarations_list(
             notices=source_notices(workspace, calendar, language, activity_start_unanswered=activity_start_unanswered),
             deadline_note_words=deadline_note_words(rows, language),
             creation_targets=worded_creation_targets(
-                rows, workspace.creation_targets, language, as_of=calendar.as_of, listed_range=_listed_range(calendar)
+                rows,
+                workspace.creation_targets,
+                language,
+                as_of=calendar.as_of,
+                dated_by_registry=dated_by_registry,
+                listed_range=_listed_range(calendar),
             ),
         )
 

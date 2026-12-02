@@ -39,10 +39,12 @@ from typing import Final
 from pydantic import BaseModel, Field
 
 from ...core.external_constants import OutputLanguage
+from ...core.hex import HEX_PATTERN_64
 from ...core.i18n.render import tr
 from ...core.identifier_grammar import NamespacedId
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.period import Period, PeriodError
 from ...core.precondition_action_invariants import ServedActionWords
 from ...domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ...domain.modelos.verification_report import (
@@ -50,7 +52,12 @@ from ...domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
     VerificationCompletenessStatus,
 )
-from ..operations.next_step import OperationOpenMovementStepV1
+from ..operations.next_step import (
+    PROFILE_FIELD_PATH_PATTERN,
+    OperationOpenMovementStepV1,
+    OperationOpenProfileFieldStepV1,
+    OperationOpenWorkStepV1,
+)
 from ..operator_actions.served_actions import served_action_fields
 from .calculation_notes import (
     DERIVED_GATE_REASONS,
@@ -64,6 +71,8 @@ from .calculation_preparation import open_movement_step
 from .disagreement_words import credit_resolution_lead_words
 from .export_content_findings import EXPORT_IDENTITY_MISSING_KEY
 from .finding_message_text import finding_message_text
+from .profile_readiness_gate import open_profile_path_step
+from .projection_next_steps import open_work_unit_step
 from .source_policy import SourceSurface, source_surface
 from .withholding_total_reconciliation import WITHHOLDING_TOTAL_MISMATCH_KEY
 from .work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormResolutionAnswer
@@ -255,6 +264,12 @@ class ModeloFormIssueLine(BaseModel):
     #: The ledger movement this line is about, to open in the Libro with the words served for it; ``None``
     #: when the line names no one movement.
     movement: OperationOpenMovementStepV1 | None = None
+    #: The profile detail this line waits on, to open the profile at with the words served for it; ``None``
+    #: when the line names no profile detail.
+    profile_step: OperationOpenProfileFieldStepV1 | None = None
+    #: Another declaration this line is settled in, to open with the words served for it; ``None`` when the
+    #: line names no other declaration.
+    work: OperationOpenWorkStepV1 | None = None
 
 
 class ModeloFormVerdict(BaseModel):
@@ -515,7 +530,40 @@ def _finding_line(issue: ModeloFormIssue, context: _Context) -> ModeloFormIssueL
         recalculates=finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION,
         invoice_id=issue.open_invoice_id,
         door=_issue_door(issue, context),
+        work=_finding_work(finding, context),
     )
+
+
+_EARLIER_DECLARATION_FINDINGS: Final[frozenset[str]] = frozenset(
+    {"application.iva_wallet.decision_reason.local_calculation_only"}
+)
+"""Findings about a carry read from an earlier Modelo 303 not yet recorded as presented, which that one settles."""
+
+
+def _finding_work(finding: ModeloVerificationFinding, context: _Context) -> OperationOpenWorkStepV1 | None:
+    """The door to the earlier declaration a finding is settled in, where the finding names one."""
+    if finding.message_locale_key not in _EARLIER_DECLARATION_FINDINGS:
+        return None
+    facts = finding.message_facts
+    work_unit_id = facts.get("source_work_unit_id")
+    modelo = facts.get("source_modelo")
+    filing_year = facts.get("source_filing_year")
+    period_code = facts.get("source_period")
+    if not (
+        isinstance(work_unit_id, str)
+        and re.fullmatch(HEX_PATTERN_64, work_unit_id) is not None
+        and isinstance(modelo, str)
+        and isinstance(filing_year, int)
+        and isinstance(period_code, str)
+    ):
+        return None
+    try:
+        period = Period.from_year_and_code(filing_year, period_code)
+    except PeriodError:
+        # A finding stored before its earlier declaration was named keeps no door.
+        return None
+    step = open_work_unit_step(work_unit_id, modelo=modelo, period=period)(context.language)
+    return step if isinstance(step, OperationOpenWorkStepV1) else None
 
 
 def _failed_result_line(field: ModeloFormField, context: _Context) -> ModeloFormIssueLine:
@@ -612,6 +660,7 @@ def _note_line(note: ModeloFormCalculationNote, context: _Context) -> ModeloForm
         recalculates=note.reason in DERIVED_GATE_REASONS,
         invoice_id=_note_invoice(note),
         movement=_note_movement(note, context),
+        profile_step=_note_profile_step(note, context),
     )
 
 
@@ -639,6 +688,18 @@ def _note_movement(note: ModeloFormCalculationNote, context: _Context) -> Operat
         return None
     step = open_movement_step(note.transaction_id)(context.language)
     return step if isinstance(step, OperationOpenMovementStepV1) else None
+
+
+def _note_profile_step(note: ModeloFormCalculationNote, context: _Context) -> OperationOpenProfileFieldStepV1 | None:
+    """The door to the profile detail a note waits on, worded as every refusal that names one words it."""
+    fact = note.fact
+    if fact is None or fact.sentence not in _PROFILE_FACT_SENTENCES:
+        return None
+    path = dict(fact.values).get("field")
+    # A note may name the binding's selector rather than a profile path; only a path has a field to open.
+    if path is None or re.fullmatch(PROFILE_FIELD_PATH_PATTERN, path) is None:
+        return None
+    return open_profile_path_step(path)(context.language)
 
 
 def _answer_lead(answer: ModeloFormResolutionAnswer, context: _Context) -> str:

@@ -57,6 +57,7 @@ export type CatalogueInvoiceSnapshot = {
   referencia_catastral: string | null;
   settlement_amount: PublicDecimal;
   documents: InvoiceDocumentSnapshot[];
+  linked_payment: InvoiceLinkedPaymentSnapshot | null;
 };
 
 export type ContentDigest = string;
@@ -233,14 +234,18 @@ export type InvoiceDocumentAttachRequest = {
   evidence_id?: string | null;
 };
 
+export type InvoiceDocumentFormat = "pdf" | "einvoice" | "image" | "other";
+
 /**
- * One stored document kept as an invoice's source, named by its file name
- * alone.
+ * One stored document kept as an invoice's source: its file name alone, what
+ * it is, and when it was stored.
  */
 export type InvoiceDocumentSnapshot = {
   attachment_id: string;
   name: string | null;
   media_type: string;
+  format: InvoiceDocumentFormat;
+  added_at: string;
 };
 
 /**
@@ -452,6 +457,36 @@ export type InvoiceLineSnapshot = {
   iva_amount: PublicDecimal;
   spending_category_id: string | null;
   oss_rate_kind: string | null;
+};
+
+/**
+ * One movement linked to an invoice: its day, concept and amount, and whether
+ * it counts as payment.
+ */
+export type InvoiceLinkedMovementSnapshot = {
+  transaction_id: TransactionId;
+  date: string;
+  description: string;
+  amount: PublicDecimal;
+  currency: string;
+  direction: TransactionDirection;
+  uncounted: UncountedCause | null;
+};
+
+/**
+ * What the movements linked to an invoice pay of it, beside the payment status
+ * the person stored.
+ *
+ * The stored status is never changed by a link. `offer` is the status the
+ * coverage supports when the stored one says less; a surface offers it as an
+ * explicit correction, written through the invoice update with its event.
+ */
+export type InvoiceLinkedPaymentSnapshot = {
+  covered: PublicDecimal;
+  coverage: PaymentCoverage;
+  offer: PaymentStatus | null;
+  movements: InvoiceLinkedMovementSnapshot[];
+  missing: TransactionId[];
 };
 
 /**
@@ -1127,6 +1162,8 @@ export type LinkInconsistencyDirection = "invoice-only" | "transaction-only";
  */
 export type OutputLanguage = "es" | "en" | "ca" | "hu";
 
+export type PaymentCoverage = "none" | "partial" | "whole" | "exceeds";
+
 /**
  * Lifecycle states for an invoice payment.
  *
@@ -1193,7 +1230,19 @@ export type StatedFigureVerdict =
 
 export type TaxIdIdentityToken = string;
 
+/**
+ * Supported transaction directions.
+ *
+ * Attributes: INCOMING: Money credited to the autónomo's account. OUTGOING:
+ * Money debited from the autónomo's account. INTERNAL_TRANSFER: Movement
+ * between two of the autónomo's own accounts; never tax-relevant on its own.
+ */
+export type TransactionDirection =
+  "INCOMING" | "OUTGOING" | "INTERNAL_TRANSFER";
+
 export type TransactionId = string;
+
+export type UncountedCause = "direction" | "currency" | "split";
 
 export type WorkUnitId = string;
 

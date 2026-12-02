@@ -10,6 +10,7 @@ Core types: :class:`~cadrumo.domain.invoices.catalogue.StoredInvoiceCatalogue`.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -34,7 +35,9 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.models import Transaction
 from ..ledger.read_access import resolve_ledger_read_access
+from ..ledger.transaction_repository import transaction_catalogue_repository
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
     OperationBaselinePolicy,
@@ -242,9 +245,13 @@ class InvoiceCatalogueReadExecutor:
             if any(bucket_id != profile for bucket_id in catalogue.attributed_bucket_ids()):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             documents = InvoiceDocumentIndex.read(ports.documents)
+            movements = transaction_catalogue_repository(bucket_id=profile)
+            if movements.bucket_id != profile:
+                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+            transactions = movements.load().transactions
             if isinstance(payload, InvoiceListRequest):
-                return _capture_invoice_list(payload, catalogue, documents)
-            return _capture_invoice_view(payload, catalogue, documents)
+                return _capture_invoice_list(payload, catalogue, documents, transactions)
+            return _capture_invoice_view(payload, catalogue, documents, transactions)
 
     async def execute(
         self, request: OperationRequest[InvoiceListRequest | InvoiceViewRequest], context: OperationExecutorContext
@@ -273,20 +280,26 @@ class InvoiceCatalogueReadExecutor:
 
 
 def _capture_invoice_list(
-    payload: InvoiceListRequest, catalogue: StoredInvoiceCatalogue, documents: InvoiceDocumentIndex
+    payload: InvoiceListRequest,
+    catalogue: StoredInvoiceCatalogue,
+    documents: InvoiceDocumentIndex,
+    transactions: Mapping[str, Transaction],
 ) -> InvoiceListResult:
     return InvoiceListResult(
         profile_id=payload.profile_id,
         kind=payload.kind,
         invoices=tuple(
-            CatalogueInvoiceSnapshot.from_invoice(row, documents=documents)
+            CatalogueInvoiceSnapshot.from_invoice(row, documents=documents, transactions=transactions)
             for row in catalogue.values(kind=payload.kind)
         ),
     )
 
 
 def _capture_invoice_view(
-    payload: InvoiceViewRequest, catalogue: StoredInvoiceCatalogue, documents: InvoiceDocumentIndex
+    payload: InvoiceViewRequest,
+    catalogue: StoredInvoiceCatalogue,
+    documents: InvoiceDocumentIndex,
+    transactions: Mapping[str, Transaction],
 ) -> InvoiceViewResult:
     try:
         invoice_id = select_catalogue_invoice_id(catalogue.invoice_ids(), payload.invoice_id)
@@ -294,7 +307,9 @@ def _capture_invoice_view(
         outcome: InvoiceViewOutcome = InvoiceViewRefusal(reason=exc.reason, candidate_ids=exc.candidate_ids)
     else:
         outcome = InvoiceViewSuccess(
-            invoice=CatalogueInvoiceSnapshot.from_invoice(catalogue.require(invoice_id), documents=documents)
+            invoice=CatalogueInvoiceSnapshot.from_invoice(
+                catalogue.require(invoice_id), documents=documents, transactions=transactions
+            )
         )
     return InvoiceViewResult(profile_id=payload.profile_id, invoice_id=payload.invoice_id, outcome=outcome)
 

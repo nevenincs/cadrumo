@@ -8,6 +8,17 @@ with the counterparty's NIF where that invoice states one. It carries no
 internal identifier: no profile, movement, invoice, attachment or evidence id,
 and nothing about which command or actor stored a row.
 
+A movement that pays invoices takes its IVA columns from them, because the
+invoice is the IVA source a 303 declares from and the movement is its payment
+evidence: the IVA category and the counterparty's country the invoices
+declare, the rate their lines carry at their devengo date, and the base and
+cuota in euros. A cell is filled only where it says one thing true of that
+movement: the category, country and rate where every invoice agrees, the base
+and cuota only where the movement alone pays each invoice and every line has
+the one rate, so summing the column never counts an invoice twice nor merges
+two rates. Otherwise the cell is blank. Such a movement's own figures are not
+written, since no calculation reads them.
+
 A token the catalogue has no word for is written as the token itself, never as
 a guess, so an unworded value stays visible rather than blank. A value the
 movement does not state, such as a counterparty its invoice does not name
@@ -24,16 +35,19 @@ Text files write them in the requested language's marks.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Final
 
 from ...core.external_constants import DEFAULT_CURRENCY, OutputLanguage
 from ...core.i18n.render import lookup_translation, tr
+from ...domain.invoices.enums import iva_rate_percentage
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.enums import takes_business_share
 from ...domain.transactions.models import Transaction
+from ..aggregation.invoice_devengo import resolve_invoice_devengo
 from ..export.tabular import TabularCell
 from ..modelo.edit_value_grammar import ModeloEditRatioUnit
 from ..modelo.value_presentation import date_words, format_casilla_value, money_figure
@@ -79,6 +93,7 @@ def readable_export_table(
     transactions: tuple[Transaction, ...],
     *,
     invoices: Mapping[str, Invoice],
+    paid_invoices: Mapping[str, Sequence[Invoice]],
     language: OutputLanguage,
     include_inactive: bool,
     typed: bool,
@@ -86,7 +101,9 @@ def readable_export_table(
     """Return the file's headings and one row per movement, keyed by heading.
 
     ``invoices`` is the profile's invoice catalogue by id; a movement linked to
-    an invoice the catalogue does not hold names none. ``typed`` keeps figures
+    an invoice the catalogue does not hold names none. ``paid_invoices`` maps
+    each movement that is an invoice's payment to the invoices it pays, each
+    with every movement that pays it. ``typed`` keeps figures
     as numbers and dates as dates, for a workbook; otherwise both are written
     in ``language``.
     """
@@ -100,7 +117,14 @@ def readable_export_table(
     rows = tuple(
         {heading: cells[column] for (column, _), heading in zip(columns, headings, strict=True)}
         for cells in (
-            _cells(transaction, invoices=invoices, language=language, typed=typed) for transaction in transactions
+            _cells(
+                transaction,
+                invoices=invoices,
+                paid=paid_invoices.get(transaction.transaction_id, ()),
+                language=language,
+                typed=typed,
+            )
+            for transaction in transactions
         )
     )
     return headings, rows
@@ -111,10 +135,70 @@ def readable_sheet_title(language: OutputLanguage) -> str:
     return tr(_SHEET_LOCALE_KEY, locale=language.value)
 
 
+@dataclass(frozen=True, slots=True)
+class _IvaFacts:
+    """A movement's IVA columns, each ``None`` where nothing true can be written."""
+
+    category: str | None
+    country: str | None
+    rate: Decimal | None
+    base: Decimal | None
+    cuota: Decimal | None
+
+
+def _own_iva_facts(transaction: Transaction) -> _IvaFacts:
+    return _IvaFacts(
+        category=transaction.iva_category.value if transaction.iva_category is not None else None,
+        country=transaction.counterparty_country,
+        rate=transaction.iva_rate,
+        base=transaction.taxable_base,
+        cuota=transaction.iva_amount,
+    )
+
+
+def _only[T](values: Sequence[T | None]) -> T | None:
+    """The one value every entry states, or ``None`` when one is missing or two differ."""
+    if not values or any(value is None for value in values):
+        return None
+    distinct = set(values)
+    return next(iter(distinct)) if len(distinct) == 1 else None
+
+
+def _paid_iva_facts(transaction_id: str, paid: Sequence[Invoice]) -> _IvaFacts:
+    """The IVA of the invoices a movement pays, as the 303 reads their lines."""
+    lines = tuple(
+        (invoice, line, resolve_invoice_devengo(invoice).devengo_date) for invoice in paid for line in invoice.lines
+    )
+    rate = _only([iva_rate_percentage(line.iva_rate, devengo) for _, line, devengo in lines])
+    bases = [invoice.line_amount_eur(line.subtotal) for invoice, line, _ in lines]
+    cuotas = [invoice.line_amount_eur(line.iva_amount) for invoice, line, _ in lines]
+    sole_payment = all(invoice.linked_transaction_ids == (transaction_id,) for invoice in paid)
+    sums = sole_payment and rate is not None
+    return _IvaFacts(
+        category=_only([invoice.iva_category.value if invoice.iva_category is not None else None for invoice in paid]),
+        country=_only([invoice.counterparty_country for invoice in paid]),
+        rate=rate,
+        base=_total(bases) if sums else None,
+        cuota=_total(cuotas) if sums else None,
+    )
+
+
+def _total(amounts: Sequence[Decimal | None]) -> Decimal | None:
+    if any(amount is None for amount in amounts):
+        return None
+    return sum((amount for amount in amounts if amount is not None), Decimal("0"))
+
+
 def _cells(
-    transaction: Transaction, *, invoices: Mapping[str, Invoice], language: OutputLanguage, typed: bool
+    transaction: Transaction,
+    *,
+    invoices: Mapping[str, Invoice],
+    paid: Sequence[Invoice],
+    language: OutputLanguage,
+    typed: bool,
 ) -> dict[str, TabularCell]:
     raw = transaction.raw
+    iva = _paid_iva_facts(transaction.transaction_id, paid) if paid else _own_iva_facts(transaction)
     invoice = invoices.get(transaction.invoice_id) if transaction.invoice_id is not None else None
     counterparty = raw.display_counterparty or (invoice.counterparty_name if invoice is not None else "")
 
@@ -133,7 +217,7 @@ def _cells(
         "description": raw.description,
         "counterparty": counterparty,
         "tax_id": (invoice.counterparty_tax_id or "") if invoice is not None else "",
-        "counterparty_country": transaction.counterparty_country or "",
+        "counterparty_country": iva.country or "",
         "source_jurisdiction": transaction.source_jurisdiction or "",
         "direction": _word("desktop.ledger.direction.", transaction.direction.value.lower(), language),
         "amount": money(raw.amount),
@@ -142,14 +226,10 @@ def _cells(
         "classification": _classification(transaction, language),
         "category": _word("desktop.ledger.category.", transaction.category_id, language),
         "irpf_category": _word("desktop.ledger.irpf_category.", transaction.irpf_category, language),
-        "iva_category": _word(
-            "desktop.ledger.iva_category.",
-            transaction.iva_category.value if transaction.iva_category is not None else None,
-            language,
-        ),
-        "taxable_base": money(transaction.taxable_base),
-        "iva_rate": _fraction_as_percent(transaction.iva_rate, language),
-        "iva_amount": money(transaction.iva_amount),
+        "iva_category": _word("desktop.ledger.iva_category.", iva.category, language),
+        "taxable_base": money(iva.base),
+        "iva_rate": _fraction_as_percent(iva.rate, language),
+        "iva_amount": money(iva.cuota),
         "invoice": _invoice_name(invoice),
         "operation_date": day(transaction.operation_date),
         "accrual_date": day(transaction.accrual_date),

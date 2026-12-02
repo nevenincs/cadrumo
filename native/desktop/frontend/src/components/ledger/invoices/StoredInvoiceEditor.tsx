@@ -39,6 +39,7 @@ import {
 } from "./InvoiceFields";
 import { InvoiceCounterpartyProvincia } from "./InvoiceCounterpartyProvincia";
 import { InvoiceDocument } from "./InvoiceDocument";
+import { LinkedMovements, LinkedPaymentFact } from "./InvoiceLinkedPayment";
 import { StoredLines } from "./InvoiceLines";
 import { TotalsList, Retention } from "./InvoiceTotals";
 import { isPaymentId, type CorrectionDraft } from "./invoiceModel";
@@ -49,6 +50,8 @@ import { classLabel, kindChoice, paymentLabel } from "./invoiceWords";
 
 export function StoredInvoice({
   port,
+  reader,
+  onDocumentAttached,
   invoice,
   preview,
   invoices,
@@ -58,8 +61,12 @@ export function StoredInvoice({
   touch,
   correct,
   say,
+  onOpenMovement,
 }: {
   port: LedgerPort;
+  reader: string | null;
+  /** Reads the catalogue again after a document was stored. */
+  onDocumentAttached(): void;
   invoice: CatalogueInvoiceSnapshot;
   preview: PreviewView;
   /** The catalogue, for what a field can offer. */
@@ -74,6 +81,8 @@ export function StoredInvoice({
   ): void;
   /** Confirms a write in a toast. */
   say(text: string): void;
+  /** Opens a linked movement among the movements. */
+  onOpenMovement?: (transactionId: string) => void;
 }) {
   const t = useStrings();
   const vocabulary = useVocabulary();
@@ -314,6 +323,15 @@ export function StoredInvoice({
               </NativeSelect>
             )}
           </FormField>
+          {invoice.linked_payment && (
+            <LinkedPaymentFact
+              invoice={invoice}
+              payment={invoice.linked_payment}
+              chosen={correction.paymentStatus}
+              locale={locale}
+              onTake={(status) => correct("paymentStatus", status)}
+            />
+          )}
           <FormField
             label={t("desktop.ledger.invoices.field.payment_id")}
             hint={t("desktop.ledger.invoices.hint.payment_id")}
@@ -338,19 +356,27 @@ export function StoredInvoice({
         onChange={(value) => correct("notes", value)}
       />
 
-      <InvoiceDocument port={port} invoiceId={invoice.invoice_id} say={say} />
+      <InvoiceDocument
+        port={port}
+        reader={reader}
+        invoiceId={invoice.invoice_id}
+        kind={invoice.kind}
+        documents={
+          // The editor holds the invoice as it was opened; a document stored
+          // since is in the catalogue as read again.
+          invoices.find((found) => found.invoice_id === invoice.invoice_id)
+            ?.documents ?? invoice.documents
+        }
+        locale={locale}
+        onAttached={onDocumentAttached}
+        say={say}
+      />
 
-      <EditorSection title={t("desktop.ledger.invoices.linked")}>
-        <p className="flex items-center gap-1.5 text-base">
-          <Icon name="link" size="xs" />
-          {t("desktop.ledger.invoices.linked_count", {
-            count: invoice.linked_transaction_ids.length,
-          })}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {t("desktop.ledger.invoices.links_removable")}
-        </p>
-      </EditorSection>
+      <LinkedMovements
+        invoice={invoice}
+        locale={locale}
+        {...(onOpenMovement ? { onOpenMovement } : {})}
+      />
     </>
   );
 }

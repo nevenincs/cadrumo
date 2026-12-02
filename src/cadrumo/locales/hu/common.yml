@@ -1622,11 +1622,6 @@ desktop:
       prompt_many: Az oldal egy vagy több fájlt kér.
     waiting: Az előző böngészőmunkamenet lezárása…
   calendar:
-    aeat:
-      accepted: Elfogadva
-      justificante_verified: Igazolás ellenőrizve
-      not_observed: Nincs megfigyelt igazolás
-      submitted_observed: Benyújtás megfigyelve
     as_of: A helyi adatok alapján, {date} állapot szerint. Itt semmit nem kérdeztünk
       le az AEAT-től.
     coverage:
@@ -1645,11 +1640,8 @@ desktop:
       filing: Bevallás
       message: Üzenet
     failed: A naptárt nem sikerült betölteni. Próbáld frissíteni.
+    legend: A határidők színei
     loading: A naptár betöltése…
-    local:
-      external_baseline_imported: Korábbi bevallásból importálva
-      not_ready_to_file: Nincs előkészítve
-      ready_to_file: Benyújtásra kész
     modelo: Modelo {modelo}
     more: még {count}
     moved: 'Áthelyezve erről: {date}'
@@ -1663,9 +1655,11 @@ desktop:
     show_fewer: Kevesebb megjelenítése
     signed_out: Jelentkezz be a bevallási naptárad megtekintéséhez.
     standing: Kötelezettségek állapot szerint
+    standing_undetermined: Modelók, amelyekről a profilod alapján még nem tudni, kell-e
+      benyújtanod őket. Egészítsd ki a profilodat a tisztázáshoz.
     state:
       due: Esedékes
-      filed: Benyújtva
+      filed: Benyújtottként rögzítve
       late: Lejárt
       unknown: Ismeretlen
     support_above_ceiling: 'Ez a tartomány nem támogatott adóévre esik (utolsó támogatott
@@ -2396,10 +2390,10 @@ desktop:
       undo_unread: 'Nincs a frissített könyvben, ezért nem lett visszavonva: {count}'
       unwritten: Mozgások, amelyek nem változnak
       written:
-        applied: 'Megváltozott: {count}'
-        conflict: 'Módosult, mióta megnézted: {count}'
-        refused: 'Elutasítva: {count}'
-        unchanged: 'Már így van: {count}'
+        applied: 'Megváltozott mozgások: {count}'
+        conflict: 'Mióta megnézted, módosult mozgások: {count}'
+        refused: 'Elutasított mozgások: {count}'
+        unchanged: 'Mozgások, amelyek már így voltak: {count}'
     capital:
       art108: A 108. cikk alá tartozik
       column:
@@ -3760,6 +3754,14 @@ desktop:
           változásokat.
         skipped: 'Nem alkalmazható, változatlan marad: {count}'
         title: '{action} · Tételek: {count}'
+      linked_invoice_classification:
+        apply: 'Besorolás: {classification}'
+        flow_differs: A(z) {number} számlával ellentétes irányú, mint egy visszatérítés.
+          Sorold be te.
+        issued_invoice_collected: 'A(z) {number} kiállított számlát egyenlíti ki:
+          ez a tevékenységed bevétele.'
+        received_invoice_share: 'A(z) {number} kapott számlát fizeti. Sorold be te:
+          csak te tudod, mekkora része szolgálja a tevékenységedet.'
       m210:
         applicable_rate: Alkalmazandó kulcs
         asset_or_right_id: Vagyon vagy jog
@@ -3969,6 +3971,7 @@ desktop:
       base: Adóalap
       cancel: Mégse
       check: Ellenőrzés
+      choose_iva_category: Válassz IVA-kategóriát
       class:
         ordinaria: Teljes számla
         rectificativa: Rectificativa (helyesbítő)
@@ -4004,6 +4007,18 @@ desktop:
       document: Bizonylat
       document_already: Ez a dokumentum már a számlával együtt volt tárolva.
       document_attached: A dokumentum a számlával együtt tárolva.
+      documents:
+        added: 'Hozzáadva: {date}'
+        close: Elrejtés
+        close_named: A(z) {name} dokumentum elrejtése
+        format:
+          einvoice: E-számla
+          image: Kép
+          other: Egyéb fájl
+          pdf: PDF
+        open: Megtekintés
+        open_named: A(z) {name} dokumentum megtekintése
+        unnamed: Fájlnév nélküli dokumentum
       duplicate: Már szerepel a katalógusban.
       empty: Még nincs számla. Adj hozzá egyet, vagy importálj számlakönyvet.
       empty_filtered: Nincs egyező számla.
@@ -4045,13 +4060,13 @@ desktop:
         megmaradt.
       figures_updating: A számok frissülnek…
       fixed: A számla azonosítójának része. Módosításhoz töröld, majd add hozzá újra.
-      from_lines: A tételsorok szerint
       gone: Ez a számla már nincs a katalógusban.
       gone_title: A számla nem található
       grid: Számlák
       hint:
         operation_date: Ha eltér a kiállítás dátumától
-        payment_id: A katalógus nem mutatja. Írj be egyet a cseréjéhez.
+        payment_id: A számlát kifizető tétel azonosítója. A mentett érték itt nem
+          látszik; ha beírsz egyet, a módosítások mentésekor felváltja a mentettet.
         printed_total: Nem kötelező. Ellenőrzi, hogy a tételsorok kiadják.
         tax_id_optional: Kiállított egyszerűsített számla esetén nem kötelező
       identity_fixed: A fajta, a szám, a kiállítás dátuma, az adószám, a pénznem,
@@ -4093,7 +4108,27 @@ desktop:
       lines_fixed: Rögzített
       linked: Kapcsolt tételek
       linked_count: 'Kapcsolt tételek: {count}'
-      links_removable: Kapcsolat eltávolításához nyisd meg a tétel Számla részét;
+      linked_payment:
+        cell: '{status} · kapcsolatok szerint: {offer}'
+        exceeds: A kapcsolt tételek összesen {covered} {currency}, ami több a számla
+          {settlement} összegénél.
+        missing: 'Már nem létező tételekre mutató kapcsolatok: {count}'
+        no_movements: Nincs kapcsolt tétel.
+        open: Megnyitás
+        open_named: 'A(z) {date} tétel megnyitása: {description}'
+        partial: A kapcsolt tételek {settlement} {currency} összegből {covered} összeget
+          fizetnek ki.
+        stored: 'Mentett fizetés: {status}. Egy kapcsolat nem változtat rajta.'
+        take:
+          paid: Megjelölés kifizetettként
+          partially_paid: Megjelölés részben kifizetettként
+        taken: A módosítás elő van készítve. Nézd át és mentsd, hogy rögzüljön.
+        uncounted:
+          currency: 'Nem számít fizetésnek: más pénznemben van.'
+          direction: 'Nem számít fizetésnek: ellenkező irányú.'
+          split: 'Nem számít fizetésnek: részekre bontották, és a részei számítanak.'
+        whole: 'A kapcsolt tételek a teljes számlát kifizetik: {covered} {currency}.'
+      links_removable: Kapcsolat eltávolításához nyisd meg a tételt és a Számla részét;
         az előzmények mindkettőt megőrzik.
       met: teljesül
       needs: Minden számlához kell
@@ -4164,6 +4199,7 @@ desktop:
         invoice_class: Számla típusa
         invoice_number: Számlaszám
         issued_at: Kiállítás dátuma
+        iva_category: IVA-kategória
         kind: Kiállított vagy befogadott
         lines: Legalább egy teljes tételsor
       retention: Retención, a végösszegen kívül
@@ -4180,8 +4216,11 @@ desktop:
         s3: Spanyolország, kataszteri hivatkozás nélkül
         s4: Külföldön
       source_document: A számla dokumentuma
-      source_document_hint: 'Csatold a PDF-et vagy az e-számlát: ez a dokumentum teszi
-        lehetővé az IVA levonását.'
+      source_document_hint:
+        issued: 'Csatold az elküldött PDF-et vagy e-számlát: ez a kiszámlázottak másolata,
+          amelyet meg kell őrizned.'
+        received: 'Csatold a PDF-et vagy az e-számlát: ez a dokumentum teszi lehetővé
+          az IVA levonását.'
       stored_note: '{kind} · {payment} · kapcsolva: {count}'
       this_is: Ez egy
       title: '{number} számla'
@@ -5375,7 +5414,7 @@ desktop:
       refused: Elutasítva
       succeeded: Sikeres
       timed_out: Időtúllépés
-    phase: 'Fázis: {phase}'
+    page_retired: egy már nem létező oldal
     read_again: Olvasd be újra
     refresh: Frissítés
     refusal_ref: 'Az elutasítás hivatkozása: {ref}'
@@ -5387,6 +5426,7 @@ desktop:
     signed_out: Jelentkezz be a műveleti előzmények megtekintéséhez.
     started: 'Indítva: {time}'
     title: Műveletek
+    unnamed: Olyan művelet, amelyet ez a verzió már nem kínál
     unreadable: 'Nem olvasható rekordok: {count}.'
     unverifiable: 'Nem igazolható, hogy ehhez a profilhoz tartoznak: {count}.'
     updated: 'Frissítve: {time}'
@@ -7322,6 +7362,1183 @@ navigation:
       keywords: levonások adóelőleg forrásadó retenciones irpf
       label: Levonások
 operation:
+  definition:
+    app:
+      review:
+        queue:
+          description: Sorban listázza mindazt, ami az ellenőrzésedre vár.
+          name: Ellenőrzési sor
+        view:
+          description: Megmutat egy tételt, amely az ellenőrzésedre vár.
+          name: Ellenőrizendő tétel megtekintése
+    auth:
+      apoderado:
+        check:
+          description: Megkérdezi az AEAT-ot, hogy a képviselet érvényes-e; még nem
+            érhető el.
+          name: Képviselet ellenőrzése az AEAT-nál
+        clear:
+          description: Törli a profilban mentett képviseleti beállításokat.
+          name: Képviseleti beállítások törlése
+        configure:
+          description: Elmenti a profilban, hogy kinek a nevében jársz el képviselőként.
+          name: Képviselet beállítása
+        status:
+          description: Megmutatja a profilban mentett képviseleti beállításokat.
+          name: Képviseleti beállítások
+      certificate:
+        secret:
+          remove:
+            description: Törli egy tanúsítvány mentett jelszavát.
+            name: Tanúsítványjelszó törlése
+          set:
+            description: Biztonságosan elmenti egy tanúsítvány jelszavát.
+            name: Tanúsítványjelszó mentése
+        source:
+          check:
+            description: Ellenőrzi, hogy minden mentett tanúsítvány használható-e.
+            name: Tanúsítványok ellenőrzése
+          list:
+            description: Listázza a profilban mentett tanúsítványokat.
+            name: Tanúsítványok
+          register:
+            description: Tanúsítványt ad a profilhoz, vagy módosítja, hol található.
+            name: Tanúsítvány hozzáadása
+          remove:
+            description: Eltávolít egy tanúsítványt a profilból.
+            name: Tanúsítvány eltávolítása
+          select:
+            description: Kiválasztja, melyik mentett tanúsítvánnyal jelentkezel be
+              az AEAT-hoz.
+            name: Használt tanúsítvány kiválasztása
+      credential:
+        save:
+          description: Biztonságosan elment egy jelszót az AEAT-bejelentkezéshez.
+          name: Bejelentkezési jelszó mentése
+      diagnostics:
+        phone-state-report:
+          description: Rögzíti, mit mutatott a telefonod a Cl@ve-bejelentkezés közben.
+          name: Telefonállapot jelentése (Cl@ve)
+      local-read:
+        description: Megmutatja a gépen mentett bejelentkezési adatokat.
+        name: Bejelentkezési adatok
+      profile:
+        passphrase-rotate:
+          description: Lecseréli a profilt feloldó jelmondatot.
+          name: Profiljelmondat módosítása
+      provider:
+        configure:
+          description: Tanúsítvány vagy Cl@ve választása az AEAT-bejelentkezéshez.
+          name: AEAT-bejelentkezés módjának kiválasztása
+      session:
+        acquire:
+          description: Munkamenetet nyit az AEAT-nál ehhez a profilhoz.
+          name: Bejelentkezés az AEAT-hoz
+        logout:
+          description: Lezárja a profil AEAT-munkamenetét.
+          name: Kijelentkezés az AEAT-ból
+        reset:
+          description: Elveti a mentett AEAT-munkamenetet, így a következő bejelentkezés
+            elölről indul.
+          name: AEAT-munkamenet visszaállítása
+    config:
+      google:
+        folder:
+          organize:
+            description: A profil Google Drive-mappáját a Cadrumo mappába helyezi.
+            name: Mappa áthelyezése a Cadrumo mappába
+          view:
+            description: Megmutatja a profil Google Drive-mappáját.
+            name: Google Drive-mappa
+        login:
+          description: Bejelentkezel a böngészőben, és létrejön a profil Google Drive-mappája.
+          name: Bejelentkezés a Google-fiókba
+        logout:
+          description: Lezárja a Google-munkamenetet; a mappabeállítások megmaradnak.
+          name: Kijelentkezés a Google-fiókból
+        probe:
+          description: Ellenőrzi, hogy a Cadrumo eléri-e a Google-fiókodat.
+          name: Google-kapcsolat tesztelése
+        status:
+          description: Megmutatja, be vagy-e jelentkezve a Google-fiókba, és mióta.
+          name: Google-munkamenet
+    diagnostics:
+      connectivity:
+        probe:
+          description: Egyszer megnyitja az AEAT nyilvános oldalát, és jelzi, hogy
+            válaszol-e.
+          name: AEAT-kapcsolat ellenőrzése
+      read:
+        description: Jelentéseket mutat a legutóbbi futásokról, hibákról és válaszidőkről.
+        name: Diagnosztikai jelentések
+      repair:
+        report:
+          description: A profil adataival együtt ellenőrzi a telepítést, és jelzi,
+            mit kell javítani.
+          name: Telepítés ellenőrzése
+      secure-objects:
+        check:
+          description: Megszámolja a profil olvasható és olvashatatlan tárolt rekordjait.
+          name: Tárolt rekordok ellenőrzése
+        quarantine:
+          description: Félreteszi a profil olvashatatlan rekordjait, hogy ne akadályozzák
+            a munkát.
+          name: Olvashatatlan rekordok félretétele
+      workflow-progress:
+        reset:
+          description: Elveti egy megszakadt, lépésenkénti feladat mentett állását.
+          name: Megszakított haladás elvetése
+    export:
+      calculation-review-xlsx:
+        description: Egy mentett számítás áttekintését Excel-fájlként menti az általad
+          választott helyre.
+        name: Számítási áttekintés exportálása Excelbe
+      google-review:
+        description: Egy mentett számítás áttekintését a profil Google Drive-mappájába
+          teszi.
+        name: Áttekintés közzététele a Google Drive-on
+      google-sheets:
+        description: Egy számítást Google Táblázatok-munkafüzetbe ír.
+        name: Exportálás a Google Táblázatokba
+    ledger:
+      actividad-asset:
+        acquisition-candidates:
+          description: Listázza azokat a kifizetéseket, amelyek egy eszköz beszerzései
+            lehetnek.
+          name: Eszköz beszerzésének keresése
+        claim:
+          description: Egy előre jelzett értékcsökkenést rögzített tétellé alakít.
+          name: Értékcsökkenés rögzítése
+        correct:
+          description: Javítja egy eszköz adatait és az érintett értékcsökkenéseket.
+          name: Eszköz javítása
+        create:
+          description: A tevékenységed egy eszközét felveszi a nyilvántartásba.
+          name: Eszköz hozzáadása
+        describe:
+          description: Leíró megjegyzéseket fűz egy eszközhöz; számítást nem módosít.
+          name: Eszköz leírása
+        disposal-calculate:
+          description: Kiszámítja egy eszköz kivezetésének összegeit a rögzítés előtt
+            vagy után.
+          name: Eszköz kivezetésének kiszámítása
+        dispose:
+          description: Rögzíti, hogy egy eszköz kikerült a tevékenységből, és igazítja
+            az értékcsökkenését.
+          name: Eszköz kivezetése
+        filing-handoff:
+          description: Megmutatja a 100-as és a 130-as Modelóba kerülő értékcsökkenést.
+          name: Értékcsökkenés a bevallásokhoz
+        forecast:
+          description: Előre jelzi egy eszköz értékcsökkenését egy adott napig.
+          name: Értékcsökkenés előrejelzése
+        form-options:
+          description: Megmutatja, mit lehet választani egy eszköztípushoz és adóévhez.
+          name: Eszközűrlap választási lehetőségei
+        inspect:
+          description: Megmutat egy eszközt az összes rajta végzett módosítással.
+          name: Eszköz részletei
+        list:
+          description: Listázza a tevékenységed eszközeit.
+          name: Eszközök
+        plan:
+          description: Kiszámítja egy eszköz értékcsökkenési tervét.
+          name: Értékcsökkenési terv
+        timeline:
+          description: Időrendben megmutatja, mi történt egy eszközzel.
+          name: Eszköz története
+      add:
+        description: Kézzel felvesz egy tételt a nyilvántartásodba.
+        name: Tétel hozzáadása
+      allocate:
+        description: Rögzíti, hogy egy tétel mekkora része tartozik a tevékenységhez.
+        name: Üzleti és magáncélú arány megadása
+      archive:
+        description: Archivál egy tételt a nyilvántartásodban.
+        name: Tétel archiválása
+      attach:
+        description: Egy már tárolt igazoló dokumentumot csatol egy tételhez.
+        name: Dokumentum csatolása egy tételhez
+      bienes_inversion:
+        declare:
+          description: Bejelent egy beruházási jószágot az áfa-kiigazításhoz.
+          name: Beruházási javak bejelentése
+        list:
+          description: Listázza a bejelentett beruházási javakat.
+          name: Beruházási javak
+      check:
+        description: Problémákat keres a nyilvántartásodban, és listázza őket.
+        name: Nyilvántartás ellenőrzése
+      classify:
+        bulk:
+          description: Besorolja az általad választott fájlban felsorolt tételeket.
+          name: Több tétel besorolása
+        iva-derive:
+          description: Megadja egy tétel áfakategóriáját, és ebből levezeti a többit.
+          name: Tétel áfakategóriájának megadása
+        job:
+          apply:
+            description: Alkalmazza az általad elfogadott besorolási javaslatokat.
+            name: Elfogadott javaslatok alkalmazása
+          authorise:
+            description: Engedélyezi, hogy egy besorolási feladat online modellnek
+              küldje a tételeit.
+            name: Online modell engedélyezése
+          cancel:
+            description: Leállít egy besorolási feladatot; a még nem kérdezett tételek
+              elmaradnak.
+            name: Besorolási feladat megszakítása
+          dismiss:
+            description: Elrejt egy befejezett feladatot; a javaslatai nem érvényesülnek.
+            name: Besorolási feladat elrejtése
+          enqueue:
+            description: Feladatot indít, amely kategóriákat javasol egy vagy több
+              tételhez.
+            name: Besorolási javaslatok kérése
+          list:
+            description: Listázza a profil legutóbbi besorolási feladatait.
+            name: Besorolási feladatok
+          read:
+            description: Megmutat egy besorolási feladatot és a javaslatait.
+            name: Besorolási feladat
+          retry:
+            description: Újra rákérdez minden sikertelen vagy megszakadt tételre.
+            name: Besorolási feladat újrapróbálása
+          revoke-consent:
+            description: Visszavonja az engedélyt, amellyel egy besorolási feladat
+              fut.
+            name: Online modell engedélyének visszavonása
+          run:
+            description: Feldolgozza egy feladat függő tételeit, amíg el nem fogynak.
+            name: Besorolási feladat futtatása
+        review:
+          description: Javasolt kategóriákat kér az áttekintendő tételekhez.
+          name: Besorolási javaslatok áttekintése
+        single:
+          description: Megadja egy tétel kategóriáját.
+          name: Tétel besorolása
+      counterparty:
+        description: Megtekinti, megerősíti vagy visszavonja, amit egy partnerről
+          megadtál.
+        name: Partnerek
+      detach:
+        description: Leválaszt egy dokumentumot egy tételről; a dokumentum megmarad.
+        name: Dokumentum leválasztása egy tételről
+      entry-options:
+        description: Megmutatja a tétel rögzítésekor választható listákat.
+        name: Tételűrlap választási lehetőségei
+      evidence:
+        add:
+          description: Egy igazoló dokumentumot tárol a profilban.
+          name: Dokumentum hozzáadása
+        attachment_queue:
+          description: Listázza a még feldolgozásra váró mellékleteket.
+          name: Függő mellékletek
+        attachment_view:
+          description: Megmutat egy mellékletet és azt, amihez kapcsolódik.
+          name: Melléklet megtekintése
+        batch:
+          description: Egyszerre több igazoló dokumentumot tárol.
+          name: Több dokumentum hozzáadása
+        confirm:
+          description: Megerősíti, mit tartalmaz egy átnézett dokumentum.
+          name: Dokumentum megerősítése
+        consent:
+          list:
+            description: Listázza az engedélyeket, amelyeket online modelles dokumentumolvasásra
+              adtál.
+            name: Dokumentumolvasási engedélyek
+        extract:
+          description: Kiolvassa egy tárolt dokumentum adatait, igény szerint online
+            modellel.
+          name: Dokumentum beolvasása
+        list:
+          description: Listázza a profilban tárolt igazoló dokumentumokat.
+          name: Dokumentumok
+        page:
+          description: Megmutatja egy tárolt dokumentum egy oldalát.
+          name: Dokumentumoldal
+        probe:
+          description: Ellenőrzi a kiválasztott fájlt, mielőtt eltárolnád.
+          name: Fájl ellenőrzése
+        query:
+          description: Tárolt dokumentumokat keres, vagy egyet a hivatkozása alapján.
+          name: Dokumentumok keresése
+        remove:
+          description: Eltávolít egy tárolt dokumentumot a profilból.
+          name: Dokumentum eltávolítása
+        review:
+          list:
+            description: Listázza a beolvasott, ellenőrzésedre váró dokumentumokat.
+            name: Ellenőrizendő dokumentumok
+          summary:
+            description: Összegez egy beolvasott, ellenőrzésedre váró dokumentumot.
+            name: Ellenőrizendő dokumentum összegzése
+          view:
+            description: Megmutat egy beolvasott dokumentumot minden ellenőrizendő
+              adattal.
+            name: Dokumentum ellenőrzése
+        update:
+          description: Módosítja egy tárolt dokumentum rögzített adatait.
+          name: Dokumentum adatainak szerkesztése
+        verify:
+          description: Ellenőrzi, hogy egy tárolt dokumentum sértetlen-e.
+          name: Dokumentum ellenőrzése sértetlenségre
+        view:
+          description: Megmutat egy tárolt dokumentumot és az adatait.
+          name: Dokumentum megtekintése
+      exclude:
+        description: Szándékosan kizártnak jelöl egy átnézett tételt a bevallásokból.
+        name: Tétel kizárása a bevallásokból
+      export:
+        description: Fájlba menti a nyilvántartásodat az általad választott helyre.
+        name: Nyilvántartás exportálása
+      history:
+        description: Megmutatja egy tétel összes módosítását.
+        name: Tétel módosításai
+        typed:
+          description: Mezőnként megmutatja egy tétel összes módosítását.
+          name: Tétel módosításai részletesen
+      import:
+        description: Bankszámlakivonatokat vagy könyvelési fájlokat importál a nyilvántartásodba.
+        name: Bankszámlakivonatok importálása
+      inventory:
+        closing-authority:
+          record:
+            description: Rögzíti, honnan származik egy készlet záró értéke.
+            name: Záró készlet forrásának rögzítése
+        closing-value:
+          record:
+            description: Rögzíti egy készletkönyv záró értékét.
+            name: Záró érték rögzítése
+        correct:
+          description: Javítja egy készlet nyitó értékét vagy értékelési módszerét.
+          name: Készlet javítása
+        create:
+          description: Készletet nyit az egyik tevékenységedhez.
+          name: Készlet hozzáadása
+        describe:
+          description: Módosítja egy készlet leíró megjegyzéseit; az értékelést nem
+            érinti.
+          name: Készlet leírása
+        evidence:
+          add:
+            description: Egy általad választott dokumentumot csatol egy készlethez.
+            name: Dokumentum hozzáadása a készlethez
+        inspect:
+          description: Megmutat egy készletet a mozgásaival és előzményeivel.
+          name: Készlet részletei
+        list:
+          description: Listázza a profil készleteit.
+          name: Készletek
+        movement:
+          add:
+            description: Beszerzést, eladást vagy más mozgást vesz fel egy készletbe.
+            name: Készletmozgás hozzáadása
+          claim:
+            description: Megadja, melyik tétel fizeti a készletbeszerzést, vagy hogy
+              egyik sem.
+            name: Beszerzés hozzárendelése egy tételhez
+          claim-candidates:
+            description: Listázza azokat a tételeket, amelyek egy készletbeszerzést
+              fizethettek.
+            name: Beszerzés kifizetésének keresése
+          correct:
+            description: Egy készletmozgást javított változatra cserél.
+            name: Készletmozgás javítása
+          reverse:
+            description: Kiveszi a mozgást az értékelésből; a nyilvántartásban megmarad.
+            name: Készletmozgás sztornózása
+        options:
+          description: Megmutatja a készleteknél választható listákat.
+          name: Készletűrlap választási lehetőségei
+        restore:
+          description: Újra használatba veszi a visszavont készletet.
+          name: Készlet visszaállítása
+        retire:
+          description: Használaton kívül helyez egy készletet; minden adata megmarad.
+          name: Készlet visszavonása
+        valuation:
+          preview:
+            description: Kiszámítja egy készlet értékét, és megmutatja, hogyan jött
+              ki.
+            name: Készletértékelés előnézete
+      invoice:
+        add:
+          description: Kézzel felvesz egy számlát a nyilvántartásodba.
+          name: Számla hozzáadása
+        attach_document:
+          description: Fájlt vagy tárolt dokumentumot csatol egy számlához.
+          name: Dokumentum csatolása egy számlához
+        duplicate:
+          description: Ellenőrzi, hogy egy dokumentum számlája szerepel-e már a nyilvántartásodban.
+          name: Számlaismétlődés keresése
+        import:
+          description: Számlákat importál elektronikus számlafájlból.
+          name: Számlák importálása
+        list:
+          description: Listázza a nyilvántartásodban lévő számlákat.
+          name: Számlák
+        match:
+          description: Javasolja, melyik számla melyik tételhez tartozik.
+          name: Számlakapcsolások javaslata
+        preview:
+          description: Megmutatja egy számlatervezet összegeit mentés előtt.
+          name: Számla előnézete
+        remove:
+          description: Eltávolít egy számlát a nyilvántartásodból.
+          name: Számla eltávolítása
+        update:
+          description: Módosítja egy számla adatait.
+          name: Számla szerkesztése
+        view:
+          description: Megmutat egy számlát és az adatait.
+          name: Számla megtekintése
+        wizard:
+          description: Irányított kérdésekkel rögzít egy számlát.
+          name: Számla rögzítése lépésenként
+      known-values:
+        description: Listázza a nyilvántartásodban már használt értékeket újrafelhasználásra.
+        name: Korábban használt értékek
+      link:
+        description: Összekapcsol egy tételt a nyilvántartásod egy számlájával.
+        name: Tétel összekapcsolása számlával
+      list:
+        description: Listázza a nyilvántartásod tételeit.
+        name: Tételek
+      llm-diagnostics:
+        description: Megmutatja, hogyan használták a nyelvi modelleket adott napok
+          között.
+        name: Modellhasználati jelentés
+      merge:
+        description: Egy felosztott tétel részeit újra egyetlen tétellé vonja össze.
+        name: Tételek összevonása
+      operaciones_vinculadas:
+        list:
+          description: Megmutat mindent, amit egy adóév kapcsolt ügyleteiről megadtál.
+          name: Kapcsolt felek ügyletei
+        state_none:
+          description: Megadja, hogy az adóévben nem volt kapcsolt vagy adóparadicsomi
+            ügylet.
+          name: Kapcsolt ügylet hiányának megadása
+        state_operation:
+          description: Megad egy kapcsolt vagy adóparadicsomi ügyletet az adóévre.
+          name: Kapcsolt ügylet megadása
+        state_turnover:
+          description: Megadja az adóév nettó árbevételét és annak forrását.
+          name: Nettó árbevétel megadása
+        withdraw_none:
+          description: Visszavonja azt a nyilatkozatodat, hogy nem volt kapcsolt ügylet.
+          name: Ügylethiány-nyilatkozat visszavonása
+        withdraw_operation:
+          description: Visszavon egy általad megadott kapcsolt ügyletet.
+          name: Kapcsolt ügylet visszavonása
+        withdraw_turnover:
+          description: Visszavonja az általad megadott nettó árbevételt.
+          name: Nettó árbevétel visszavonása
+      own_account:
+        description: Saját bankszámlák felvétele, módosítása, lezárása vagy eltávolítása.
+        name: Saját számlák
+      participation:
+        description: Megmutatja, mely számítások és beadások használtak fel egy tételt.
+        name: Tétel felhasználása
+        rebuild:
+          description: Újraépíti a számítások által felhasznált tételek indexét.
+          name: Felhasználási index újraépítése
+      preflight:
+        description: Számítás előtt ellenőrzi egy időszak tételeit.
+        name: Időszak ellenőrzése számítás előtt
+      prevision_social:
+        list:
+          description: Listázza egy adóév tárolt nyugdíj-előtakarékossági befizetéseit.
+          name: Nyugdíj-előtakarékossági befizetések
+        record:
+          description: Igazolt befizetést vesz fel, vagy javít egy tároltat.
+          name: Nyugdíj-előtakarékossági befizetés rögzítése
+        remove:
+          description: Eltávolít egy tárolt befizetést.
+          name: Nyugdíj-előtakarékossági befizetés törlése
+      prorrata:
+        declare_gross:
+          description: Megadja egy korábbi időszak levonható áfáját az arányosítás
+            előtt.
+          name: Időszak levonható adójának megadása
+        declare_sector:
+          description: Megadja, hogyan oszlik el a tevékenységed elkülönült ágazatokra.
+          name: Elkülönült ágazat megadása
+        elect_especial:
+          description: A különleges arányosítást választja egy adóévre.
+          name: Különleges arányosítás választása
+        elect_general:
+          description: Az általános arányosítást választja egy adóévre.
+          name: Általános arányosítás választása
+        list:
+          description: Megmutat mindent, amit az arányosításról rögzítettél.
+          name: Arányosítási nyilvántartás
+        remove_gross:
+          description: Törli a korábbi időszakra megadott levonható áfát.
+          name: Időszak levonható adójának törlése
+        revoke_especial:
+          description: Igazolással rögzíti a különleges arányosítás visszavonását.
+          name: Különleges arányosítás visszavonása
+        seed:
+          description: Átveszi a végleges arányt az előző évi 390-es vagy utolsó 303-as
+            Modelóból.
+          name: Előző évi arányosítás átvétele
+        seed_sector:
+          description: Átveszi egy elkülönült ágazat arányát a legutóbbi végleges
+            értékből.
+          name: Ágazati arányosítás átvétele
+        settle_sector:
+          description: Kiszámítja és rögzíti egy ágazat éves végleges arányát.
+          name: Ágazati végleges arány rögzítése
+      purchase_evidence:
+        release:
+          description: Leválasztja a tételhez kapcsolt beszerzési bizonylatot.
+          name: Beszerzési bizonylat leválasztása
+      ratios:
+        eligible:
+          description: Megmutatja, mely kategóriákhoz adható meg arányszám egy adóévben.
+          name: Arányszám-kategóriák
+        list:
+          description: Listázza az egy adóévre megadott arányszámaidat.
+          name: Saját arányszámok
+        set:
+          description: Saját arányszámot ad meg egy kategóriához.
+          name: Arányszám megadása
+        unset:
+          description: Törli egy kategória saját arányszámát.
+          name: Arányszám törlése
+        validate:
+          description: Ellenőrzi az általad megadott arányszámokat.
+          name: Arányszámok ellenőrzése
+      remove:
+        description: Eltávolít egy tételt a nyilvántartásodból.
+        name: Tétel eltávolítása
+      reset:
+        description: Előnézet vagy megerősítés a nyilvántartás tételeinek törléséhez.
+        name: Nyilvántartás alaphelyzetbe állítása
+      restore:
+        description: Visszaállít egy archivált vagy félretett tételt.
+        name: Tétel visszaállítása
+      retencion_soportada:
+        attest_absence:
+          description: Megadja, hogy egy jövedelemfajtánál egyetlen kifizető sem vont
+            le adót az adóévben.
+          name: Levonás hiányának megadása
+        list:
+          description: Listázza egy adóév tárolt levonási igazolásait.
+          name: Levont adóelőlegek
+        list_absences:
+          description: Listázza a levonás hiányáról tett nyilatkozataidat, élőket
+            és visszavontakat.
+          name: Levonás hiányáról szóló nyilatkozatok
+        record:
+          description: Felveszi vagy lecseréli egy kifizető levonási adatait egy adóévre.
+          name: Levonási igazolás rögzítése
+        remove:
+          description: Eltávolít egy tárolt levonási igazolást.
+          name: Levonási igazolás törlése
+        withdraw_absence:
+          description: Visszavonja a nyilatkozatodat, hogy nem volt levonás.
+          name: Levonáshiány-nyilatkozat visszavonása
+      review:
+        description: Listázza az ellenőrzésedre szoruló tételeket.
+        name: Ellenőrizendő tételek
+      rule:
+        add:
+          description: Szabályt ment, amely besorolja az egyező tételeket.
+          name: Besorolási szabály hozzáadása
+        apply:
+          description: Alkalmazza a szabályaidat a tételekre, vagy előre megmutatja
+            a változásokat.
+          name: Besorolási szabályok alkalmazása
+        list:
+          description: Listázza a besorolási szabályaidat.
+          name: Besorolási szabályok
+        remove:
+          description: Töröl egy besorolási szabályodat.
+          name: Besorolási szabály törlése
+        trial:
+          description: Kipróbál egy nem mentett szabályt néhány tételen.
+          name: Besorolási szabály kipróbálása
+      sealed:
+        read:
+          description: Megmutatja a kért tételeket.
+          name: Tételek beolvasása
+      search:
+        description: Szavakat vagy összegeket keres a nyilvántartásodban.
+        name: Keresés a nyilvántartásban
+      split:
+        check:
+          description: Mentés előtt ellenőrzi egy tétel felosztott részeit.
+          name: Felosztás ellenőrzése
+        manual:
+          description: Kézzel részekre oszt egy tételt.
+          name: Tétel felosztása
+        review:
+          description: Javasolt felosztásokat kér az áttekintendő tételekhez.
+          name: Felosztási javaslatok áttekintése
+      staged:
+        check:
+          description: A nyilvántartásodhoz méri a még nem mentett módosításokat.
+          name: Mentetlen módosítások ellenőrzése
+      stash:
+        description: Félretesz egy tételt anélkül, hogy törölné.
+        name: Tétel félretétele
+      status:
+        description: Összegzi a nyilvántartásodat és annak készültségét.
+        name: Nyilvántartás állapota
+      track:
+        description: Megmutatja egy tétel eseményeit.
+        name: Tétel eseményei
+      unlink:
+        description: Megszünteti a kapcsolatot egy tétel és egy számla között.
+        name: Tétel és számla szétkapcsolása
+      update:
+        batch:
+          description: Egy átnézett módosítást több tételre alkalmaz.
+          name: Több tétel szerkesztése
+          preview:
+            description: Megmutatja, mit változtatna több tétel szerkesztése.
+            name: Többtételes szerkesztés előnézete
+        description: Módosítja egy tétel adatait.
+        name: Tétel szerkesztése
+      view:
+        description: Megmutat egy tételt és az adatait.
+        name: Tétel megtekintése
+    live:
+      borrador:
+        '100':
+          compare:
+            description: Egy év Renta-adatait összeveti az AEAT tervezetével.
+            name: Összevetés a Renta-tervezettel
+          import:
+            description: Egy általad választott fájlból importálja a 100-as Modelo
+              tervezetét.
+            name: Renta-tervezet importálása
+          query:
+            description: A tárolt Renta-tervezeteket keresi, vagy egy év legutóbbiját.
+            name: Renta-tervezetek keresése
+          read:
+            description: Megmutatja a tárolt Renta-tervezeteket, vagy egy év legutóbbiját.
+            name: Renta-tervezetek
+      expedientes:
+        capture:
+          bulk:
+            description: Több év AEAT-ügyiratait olvassa be.
+            name: Ügyiratok beolvasása több évre
+          single:
+            description: Egy Modelo és év AEAT-ügyiratait olvassa be.
+            name: Ügyiratok beolvasása
+        latest:
+          description: Az AEAT megkeresése nélkül mutatja a legutóbb tárolt ügyiratokat.
+          name: Legutóbbi ügyiratok
+        list:
+          description: Listázza az AEAT-tól beolvasott és itt tárolt ügyiratokat.
+          name: Tárolt ügyiratok
+        show:
+          description: Megmutatja az ügyiratok egy tárolt beolvasását.
+          name: Tárolt ügyiratok megtekintése
+      filed-capture:
+        bulk:
+          description: Több év AEAT-nál beadott bevallásait olvassa be.
+          name: Beadott bevallások beolvasása több évre
+        single:
+          description: Beolvas egy AEAT-nál beadott bevallást.
+          name: Beadott bevallás beolvasása
+        source:
+          description: Beolvassa az AEAT-tól azokat a korábbi bevallásokat, amelyektől
+            egy beadás függ.
+          name: Szükséges korábbi bevallások beolvasása
+      filed-discover:
+        description: Kideríti, mely bevallások vannak az AEAT-nál, és melyeket kell
+          beadnod.
+        name: Beadott bevallások feltérképezése
+      filed-history:
+        pull:
+          description: Beolvassa az AEAT-tól a beadási előzményeidet ebbe a profilba.
+          name: Beadási előzmények átvétele
+      filed-list:
+        description: Listázza egy évtartomány tárolt beadott bevallásait.
+        name: Beadott bevallások
+      iva-wallet:
+        capture:
+          description: Beolvassa az AEAT-tól egy időszak továbbvihető áfaegyenlegét.
+          name: Áfaegyenleg beolvasása az AEAT-tól
+        evidence-capture:
+          description: Beolvassa az AEAT-tól az áfaegyenleget alátámasztó beadásokat.
+          name: Áfaegyenleg alátámasztásának beolvasása
+        history:
+          description: Megmutatja az áfaegyenleged tárolt előzményeit.
+          name: Áfaegyenleg előzményei
+        history-capture:
+          description: Több évre beolvassa az AEAT-tól az áfaegyenleged előzményeit.
+          name: Áfaegyenleg-előzmények beolvasása
+      justificante:
+        capture:
+          description: Beolvassa az AEAT-tól egy beadott bevallás igazolását.
+          name: Beadási igazolás beolvasása
+        list:
+          description: Listázza az itt tárolt beadási igazolásokat.
+          name: Beadási igazolások
+        show:
+          description: Megmutat egy tárolt beadási igazolást.
+          name: Beadási igazolás megtekintése
+      notifications:
+        capture:
+          description: Beolvassa az AEAT-értesítéseidet.
+          name: Értesítések beolvasása
+        document:
+          capture:
+            description: Beolvassa egy már megnyitott értesítés dokumentumát.
+            name: Értesítés dokumentumának beolvasása
+          history:
+            description: Listázza az eddig beolvasott értesítési dokumentumokat.
+            name: Értesítési dokumentumok
+          view:
+            description: Megmutat egy tárolt értesítési dokumentumot.
+            name: Értesítési dokumentum megtekintése
+        latest:
+          description: Megmutatja az értesítéseid legutóbb tárolt beolvasását.
+          name: Legutóbbi értesítések
+        list:
+          description: Listázza az értesítéseid tárolt beolvasásait.
+          name: Tárolt értesítések
+        show:
+          description: Megmutatja az értesítéseid egy tárolt beolvasását.
+          name: Tárolt értesítések megtekintése
+      sede:
+        view:
+          description: Megnyitja az AEAT Sede felületét ehhez a profilhoz.
+          name: Sede megnyitása
+      sync:
+        status:
+          description: Megmutatja, mennyire friss a profilban az egyes AEAT-területek
+            adata.
+          name: AEAT-szinkronizálás állapota
+      verify:
+        latest:
+          description: Megmutatja egy NIF legutóbb tárolt ellenőrzését.
+          name: Legutóbbi azonosító-ellenőrzés
+        list:
+          description: Listázza a NIF-számok tárolt ellenőrzéseit.
+          name: Azonosító-ellenőrzések
+        nif-iva:
+          description: Ellenőrzi az AEAT-nál, hogy egy közösségi adószám érvényes-e.
+          name: NIF-IVA ellenőrzése
+        tgvi:
+          description: Ellenőrzi az AEAT-nál, hogy egy NIF a vártak szerint szerepel-e.
+          name: NIF ellenőrzése a nyilvántartásban
+        view:
+          description: Megmutat egy tárolt NIF-ellenőrzést.
+          name: Azonosító-ellenőrzés megtekintése
+    modelo:
+      '036':
+        query:
+          description: Keresi az általad rögzített 036-os bevallásokat.
+          name: 036-os bejegyzések keresése
+        read:
+          description: Megmutatja az általad rögzített 036-os bevallásokat.
+          name: 036-os bejegyzések
+        record:
+          description: Rögzít egy máshol már beadott 036-os bevallást.
+          name: 036-os bevallás rögzítése
+      aggregate:
+        capture_received_invoice_retencion:
+          description: Rögzíti a kapott számlákon szereplő levonásokat.
+          name: Kapott számlák levonásainak rögzítése
+        description: A nyilvántartásodat a bevalláshoz szükséges összegekké összesíti.
+        name: Bevallás adatainak összesítése
+      bindings:
+        list:
+          description: Listázza, honnan veszi az értékét a bevallás egyes mezői.
+          name: Bevallási adatok forrásai
+        resolve:
+          description: Kiszámítja a bevallás mezőinek értékét ideiglenes módosításokkal.
+          name: Bevallási mezők kiszámítása
+          typed:
+            description: Mezőnként, forrással együtt számítja ki a bevallás értékeit.
+            name: Bevallási mezők részletes kiszámítása
+      compare:
+        description: Összeveti két év bevallási előzményeit.
+        name: Két év összevetése
+      declarations:
+        list:
+          description: Listázza a bevallásaidat és azok állapotát.
+          name: Bevallások
+        search:
+          description: Szavakat keres a bevallásaidban.
+          name: Bevallások keresése
+      edit:
+        apply:
+          description: Elmenti a bevallás értékein végzett módosításaidat.
+          name: Bevallás módosításának mentése
+        apply_prerequisite:
+          description: Megadja, ami egy bevallásmódosítás mentéséhez előbb szükséges.
+          name: Módosítás előfeltételének teljesítése
+        preflight:
+          description: Mentés előtt ellenőrzi a bevallás értékein végzett módosításokat.
+          name: Bevallásmódosítás ellenőrzése
+        renew:
+          description: Mentés előtt naprakésszé teszi a bevallás nyitott módosítását.
+          name: Módosítás frissítése
+      export:
+        description: Elmenti a bevallást abban a fájlban, amelyet feltöltesz az AEAT-hoz.
+        name: Bevallásfájl exportálása
+      export_archive:
+        build:
+          description: ZIP-archívumba menti a bevallást és a kapcsolódó fájlokat.
+          name: Bevallásarchívum exportálása
+      filing_record:
+        import:
+          description: Importálja egy Cadrumón kívül beadott bevallás bejegyzését.
+          name: Beadási bejegyzés importálása
+        list:
+          description: Listázza a rögzített beadásaidat, mindet vagy egy Modelóét.
+          name: Beadások
+        view:
+          description: Megmutat egy rögzített beadást és az igazolását.
+          name: Beadás megtekintése
+      history:
+        description: Megmutatja egy Modelo előzményeit.
+        name: Bevallás előzményei
+        timeline:
+          description: Idővonalon mutatja a bevallásaidat.
+          name: Bevallások idővonala
+      iva-wallet:
+        balance:
+          description: Megmutatja egy év továbbvihető áfaegyenlegét.
+          name: Továbbvihető áfaegyenleg
+        correct:
+          description: Javítja egy bevallási időszak áfaegyenlegét.
+          name: Áfaegyenleg javítása
+        override:
+          description: Saját áfaegyenleget ad meg egy időszakra.
+          name: Áfaegyenleg saját megadása
+        seed:
+          description: Megadja a kiinduló áfaegyenleget.
+          name: Nyitó áfaegyenleg megadása
+      m145:
+        create:
+          description: 145-ös közleményt hoz létre a kifizetődnek.
+          name: 145-ös Modelo létrehozása
+        export:
+          description: Fájlba menti a 145-ös közleményt.
+          name: 145-ös Modelo exportálása
+        mark_delivered_to_payer:
+          description: Átadottnak jelöli a 145-ös közleményt a kifizetőd felé.
+          name: 145-ös Modelo átadottnak jelölése
+        mark_locally_completed:
+          description: Lezártnak jelöl egy átadott 145-ös közleményt.
+          name: 145-ös Modelo lezártnak jelölése
+        validate:
+          description: Hibákat keres egy 145-ös közleményben.
+          name: 145-ös Modelo ellenőrzése
+      m360_solicitud:
+        description: Előkészít vagy kezel egy 360-as visszatérítési kérelmet.
+        name: 360-as Modelo kérelem
+      observation:
+        local:
+          description: Rögzít vagy töröl egy Cadrumón kívül látott értéket.
+          name: Megfigyelt érték rögzítése
+      project:
+        description: Megbecsül egy éves bevallást ideiglenes módosításokkal.
+        name: Éves bevallás becslése
+      quickfile:
+        description: Egy lépésben elkészíti egy időszak bevallásfájlját.
+        name: Gyors bevallásfájl
+      readiness:
+        description: Ellenőrzi, mi hiányzik még egy bevallás elkészítéséhez.
+        name: Bevallás készültsége
+        summary:
+          description: Összegzi, mi hiányzik még egy bevallásból.
+          name: Készültség összegzése
+      reconcile:
+        export-xlsx:
+          description: Excel-fájlba menti az AEAT-tal való egyeztetést.
+          name: Egyeztetés exportálása Excelbe
+        import:
+          description: AEAT-dokumentumot importál egy bevallás egyeztetéséhez.
+          name: Bizonyíték importálása egyeztetéshez
+        list:
+          description: Listázza a bevallásaid AEAT-tal való egyeztetéseit.
+          name: Egyeztetések
+        pull:
+          description: Egy bevallást az AEAT-tól beolvasott igazolással egyeztet.
+          name: Egyeztetés AEAT-igazolással
+      requires:
+        description: Listázza a bevalláshoz szükséges adatokat.
+        name: Mi kell egy bevalláshoz
+      spreadsheet:
+        export:
+          description: Táblázatként menti a bevallást az általad választott helyre.
+          name: Bevallás táblázatának exportálása
+      verification_report:
+        list:
+          description: Listázza a bevallásaid ellenőrzési jelentéseit.
+          name: Ellenőrzési jelentések
+        view:
+          description: Megmutat egy ellenőrzési jelentést.
+          name: Ellenőrzési jelentés megtekintése
+      work:
+        accept_disagreement:
+          description: Megtartja a számításban használt értéket, ha egy forrás eltér.
+          name: Eltérés elfogadása
+        amend:
+          description: Helyesbítést indít egy beadott bevalláshoz, indoklással.
+          name: Bevallás helyesbítése
+        amendment_context:
+          description: Megmutatja a beadott bevallást, amelyet egy helyesbítés javítana.
+          name: Helyesbítés kiindulópontja
+        calculate:
+          description: Kiszámít egy bevallást a jelenlegi nyilvántartásodból.
+          name: Bevallás kiszámítása
+        casilla_help:
+          description: Elmagyarázza a bevallási űrlap egy mezőjét.
+          name: Mező magyarázata
+        compare_taxation:
+          description: Összeveti az együttes és az egyéni adózás eredményét.
+          name: Együttes és egyéni adózás összevetése
+        create:
+          description: Elkezdi egy időszak bevallásának előkészítését.
+          name: Bevallás megkezdése
+        dependencies:
+          description: Listázza a többi bevallást, amelytől egy bevallás függ.
+          name: Mitől függ egy bevallás
+        disagreements:
+          description: Listázza egy bevallás eltéréseit és azok rendezését.
+          name: Eltérések
+        discard:
+          description: Elvet egy folyamatban lévő bevallást, indoklással.
+          name: Bevallás elvetése
+        file:
+          description: A Cadrumóban beadottnak jelöli a bevallást; az AEAT-nak még
+            meg kell erősítenie.
+          name: Bevallás beadottnak jelölése
+        filing_record:
+          description: Megmutatja egy bevallás beadási bejegyzését.
+          name: Bevallás beadása
+        filing_state:
+          description: Megmutatja, hogy egy bevallás be van-e adva és meg van-e erősítve.
+          name: Beadási állapot
+        form:
+          description: Megmutatja egy bevallás űrlapját az értékekkel.
+          name: Bevallási űrlap
+        history:
+          description: Időrendben megmutatja, mi történt egy bevallással.
+          name: Bevallás munkatörténete
+        list:
+          description: Listázza az előkészítés alatt álló bevallásaidat.
+          name: Folyamatban lévő bevallások
+        m303_attestation:
+          description: Megadja egy időszakhoz szükséges 303-as adatokat.
+          name: 303-as Modelo nyilatkozat
+        metadata:
+          description: Megmutatja egy folyamatban lévő bevallás adatait.
+          name: Bevallás adatai
+        preview_maritime_exemption:
+          description: Előnézetben mutatja a tengeri munkára vonatkozó mentességet.
+          name: Tengeri mentesség előnézete
+        rename:
+          description: Nevet ad egy folyamatban lévő bevallásnak.
+          name: Bevallás átnevezése
+        report_verify:
+          description: Ellenőrzi, hogy egy számítási jelentés fájlja hiteles és változatlan.
+          name: Számítási jelentés ellenőrzése
+        review:
+          description: Megmutatja, mit kell átnézni egy bevallásban.
+          name: Bevallás áttekintése
+        revision:
+          description: Megmutatja egy bevallás egy számítását.
+          name: Bevallás számítása
+        revision_snapshot:
+          description: Megmutatja egy számítás teljes mentett állapotát.
+          name: Számítás pillanatképe
+        revisions:
+          description: Listázza a bevallásaid mentett számításait.
+          name: Bevallások számításai
+        revoke_disagreement:
+          description: Visszavonja, ahogyan egy eltérést rendeztél.
+          name: Eltérési döntés visszavonása
+        verify:
+          description: Beadás előtt ellenőrzi a kiszámított bevallást.
+          name: Bevallás ellenőrzése
+        wizard_attempt:
+          description: Az irányított kérdések alapján számít ki egy bevallást.
+          name: Számítás az útmutatóval
+        wizard_context:
+          description: Megmutatja egy bevallás irányított kérdéseit.
+          name: Bevallási útmutató
+    operations:
+      history:
+        list:
+          description: Listázza a profil futtatásait, a legújabbal kezdve.
+          name: Futtatási előzmények
+    overview:
+      agenda:
+        description: Megmutatja, mi következik és mikor.
+        name: Napirend
+      backlog:
+        description: Megmutatja a még függő teendőket.
+        name: Függő teendők
+      calendar:
+        description: Naptárban mutatja a beadási határidőidet.
+        name: Adónaptár
+      explain:
+        description: Elmagyarázza, miért vonatkozik rád egy kötelezettség.
+        name: Kötelezettség magyarázata
+      pipeline:
+        description: Megmutatja, hol tart egy időszak minden bevallása.
+        name: Bevallások előrehaladása
+      prepare:
+        description: Megmutatja, mit kell legközelebb előkészíteni.
+        name: Mit kell előkészíteni
+      status:
+        description: Összegzi a profil állapotát.
+        name: Áttekintés
+    profile:
+      archive:
+        export:
+          description: Archívumot ment a profilról az általad választott helyre.
+          name: Profilarchívum exportálása
+        push:
+          description: A profil titkosított adatait a választott biztonsági mentésbe
+            másolja.
+          name: Profil másolása a biztonsági mentésbe
+        reconcile:
+          description: Befejezi vagy rendbe teszi a megszakadt archiválást.
+          name: Megszakadt archiválás befejezése
+      history:
+        description: Megmutatja a profilon végzett módosításokat.
+        name: Profil előzményei
+        timeline:
+          description: Idővonalon mutatja a profil módosításait.
+          name: Profil idővonala
+    reference:
+      corpus:
+        search:
+          description: Szavakat vagy hivatkozást keres a mellékelt adóügyi forrásokban.
+          name: Keresés a referenciatárban
+    user-profile:
+      ascendants:
+        description: Lecseréli a profilodban rögzített felmenőket.
+        name: Felmenők
+      automation-approve:
+        description: Jóváhagyja egy automatizálás kérését a profil használatára.
+        name: Automatizálás jóváhagyása
+      automation-decline:
+        description: Elutasítja egy automatizálás kérését a profil használatára.
+        name: Automatizálás elutasítása
+      automation-inventory:
+        description: Listázza a profilt használó automatizálásokat.
+        name: Automatizálások
+      automation-renew:
+        description: Meghosszabbítja egy automatizálás engedélyét a profil használatára.
+        name: Automatizálás megújítása
+      automation-request:
+        description: Engedélyt kér, hogy egy automatizálás használhassa a profilt.
+        name: Automatizálási hozzáférés kérése
+      automation-rotate:
+        description: Új hozzáférési kulcsot ad egy automatizálásnak.
+        name: Automatizálás kulcsának cseréje
+      automation-scope:
+        description: Módosítja, mit tehet egy automatizálás a profillal.
+        name: Automatizálás hozzáférésének módosítása
+      bundle-export:
+        description: Fájlba menti a profilt, amelyet máshol importálhatsz.
+        name: Profil exportálása
+      censo-certificate-import:
+        description: Beolvassa a cenzusi adataidat egy AEAT-igazolásfájlból.
+        name: Cenzusi igazolás importálása
+      censo-file-import:
+        description: Fájlból veszi fel a cenzusi adataidat.
+        name: Cenzusi adatok importálása fájlból
+      censo-prepare:
+        description: Előkészíti a cenzusi adataid beolvasását az AEAT-tól.
+        name: Cenzusolvasás előkészítése
+      censo-preview:
+        description: Beolvassa a cenzusi adataidat az AEAT-tól, és mentés előtt megmutatja.
+        name: Cenzusi adatok előnézete
+      censo-review:
+        description: Elfogadja vagy elveti az AEAT-tól beolvasott cenzusi adatokat.
+        name: Cenzusi adatok áttekintése
+      complete-setup:
+        description: Befejezettnek jelöli a profil beállítását.
+        name: Profilbeállítás befejezése
+      descendants:
+        description: Lecseréli a profilodban rögzített leszármazottakat.
+        name: Leszármazottak
+      field-mutation:
+        description: Módosítja a profilod egy mezőjét.
+        name: Profilmező szerkesztése
+      imputation-election:
+        read:
+          description: Megmutatja, mit választottál egy adóév jövedelem-hozzárendeléséről.
+          name: Jövedelem-hozzárendelési választás
+        set:
+          description: Megadja vagy törli egy adóév jövedelem-hozzárendelési választását.
+          name: Jövedelem-hozzárendelés megadása
+      patch:
+        description: Egyszerre több profilválaszt ment.
+        name: Profilválaszok mentése
+      plantilla-media:
+        description: Rögzíti egy év átlagos létszámát.
+        name: Átlagos létszám
+      record-groups:
+        description: Megmutatja a profilod egyfajta bejegyzéseinek egy oldalát.
+        name: Profilbejegyzések
+      recovery:
+        revoke:
+          description: Eltávolítja a profil helyreállítási kulcsát.
+          name: Helyreállítási kulcs eltávolítása
+        status:
+          description: Megmutatja, van-e a profilnak helyreállítási kulcsa.
+          name: Helyreállítási kulcs
+      repeatable-row-mutation:
+        description: Sort ad a profilod egy ismétlődő szakaszához.
+        name: Profilsor hozzáadása
+      repeatable-row-remove:
+        description: Eltávolít egy sort a profilod egy ismétlődő szakaszából.
+        name: Profilsor eltávolítása
+      repeatable-row-update:
+        description: Módosít egy sort a profilod egy ismétlődő szakaszában.
+        name: Profilsor szerkesztése
+      view:
+        description: Megmutatja a profilod egy oldalát.
+        name: Profilod
+    workbench:
+      generation:
+        description: Összegyűjti a profil adatait a munkaterülethez.
+        name: Munkaterület előkészítése
+    workflow:
+      resume:
+        context:
+          description: Megmutatja, hol állt meg egy megszakadt lépésenkénti feladat.
+          name: Lépésenkénti feladat folytatása
+      run:
+        list:
+          description: Listázza a profilban futtatott lépésenkénti feladatokat.
+          name: Lépésenkénti feladatok
+        read:
+          description: Megmutat egy lépésenkénti feladatot és a lépéseit.
+          name: Lépésenkénti feladat megtekintése
+  family:
+    app: Ellenőrzés
+    auth: AEAT-hozzáférés
+    config: Google-fiók
+    diagnostics: Diagnosztika
+    export: Exportálás
+    ledger: Nyilvántartás
+    live: AEAT-adatok
+    modelo: Bevallások
+    operations: Futtatások
+    overview: Áttekintés
+    profile: Profilarchívum
+    reference: Referenciatár
+    user-profile: Profilod
+    workbench: Munkaterület
+    workflow: Lépésenkénti feladatok
   modal:
     action:
       apply: Alkalmaz
@@ -9624,6 +10841,13 @@ tui:
         identity: '{kind} számla: {number}, kelte {date}'
         lease: 'Üzleti célú helyiség bérlete · ingatlan fekvése: {situacion} · kataszteri
           azonosító: {referencia}'
+        linked_payment:
+          exceeds: 'Kapcsolt tételek: összesen {covered}, több a számla {settlement}
+            összegénél'
+          offer: 'A kapcsolatok szerint a fizetés: „{status}”. Ha helyes, módosítsd
+            a Fizetés mezőben.'
+          partial: 'Kapcsolt tételek: {settlement} összegből {covered} kifizetve'
+          whole: 'Kapcsolt tételek: a teljes számlát kifizetik ({covered})'
         operation: '349-es ügyletkód: {code} · teljesítés dátuma: {date}'
         recargo: 'Kiegyenlítő pótlék: {amount}'
         rectifies: Helyesbíti a(z) {number} számlát
@@ -11008,7 +12232,7 @@ workspace:
       count:
         due: '{count} határidőn belül'
         overdue: '{count} lejárt határidejű'
-        undetermined: '{count} ellenőrizendő'
+        undetermined: 'Nem tudni, kötelező-e: {count}'
       empty: Még nincs bevallásod.
       filter:
         all: Mind
@@ -11251,6 +12475,8 @@ workspace:
           alóli mentesség alkalmazhatóságát. Ha nem tudod megerősíteni az állítást,
           szakítsd meg a műveletet, és ellenőrizd az adózási helyzetedet.
         'no': Nem
+        recorded_with_calculation: A válaszaidat a számítással együtt mentjük. Ha
+          a számítás nem végezhető el, semmi sem mentődik, és újra megkérdezzük őket.
         stale: A bevallás megváltozott, amíg ezek a kérdések nyitva voltak. Válaszd
           újra a Számítás gombot.
         title: A számításhoz szükséges adatok
@@ -11371,6 +12597,7 @@ workspace:
         text: Szabad szöveg.
         year: Négyjegyű évszám.
       new_value_for_box: '{box}. rovat: új érték'
+      new_value_for_named: '{label}: új érték'
       not_checked: Ezt az értéket most nem sikerült ellenőrizni, ezért nem maradt
         meg. Próbáld újra.
       open_area: '{area} megnyitása'
@@ -11478,7 +12705,7 @@ workspace:
           detail: Aláírt PDF, amely minden számot elmagyaráz. Nem igazolja a benyújtást.
         calculation_review_xlsx:
           action: Munkafüzet mentése
-          detail: Minden rovat a képletével, táblázatfájlban.
+          detail: Minden rovat összege és az alátámasztó tételek, táblázatfájlban.
         export_archive:
           action: Archívum létrehozása
           detail: ZIP fájl egy olvasható összefoglalóval és a bevallás hivatalos fájljával.
@@ -11752,12 +12979,12 @@ workspace:
           taxpayer_override: Adózó által megadott összeg
         divergence:
           override: Kifejezett adózói felülbírálat
-        not_reported: Nincs megadva
+        not_reported: Az AEAT-nál nincs ellenőrizve
         provenance:
-          operator_correction: Kezelő által javított nyitóegyenleg
-          operator_seed: Kezelő által megadott nyitóegyenleg
+          operator_correction: Az általad javított nyitóegyenleg
+          operator_seed: Az általad megadott nyitóegyenleg
         reconciliation_outcome: Egyeztetés eredménye
-        register_status: Nyilvántartási állapot
+        register_status: Állapot az AEAT-nál
         selected_source: Kiválasztott forrás
         source: Forrás
       recorded: Helyileg rögzítve. Ez a művelet nem számítja újra a bevallást.
@@ -11927,6 +13154,8 @@ workspace:
       not_imported_yet: Még nincs importálva
       optional_empty: Nem kötelező, üres
       overrides_source: Az értéked felülírja a forrást
+    origin_empty:
+      informational: Még nincs értéke
     origin_filed:
       default_to_confirm: Feltételezett, senki nem adta meg
       needs_input: Üres, senki nem töltötte ki
@@ -11962,6 +13191,7 @@ workspace:
         records: A tiéd, felülírja a nyilvántartásaidat
         registers: A tiéd, felülírja a vezetett nyilvántartásodat
         your_entries: A tiéd, felülírja a bejegyzésedet
+      this_declaration: Ebből a bevallásból
     outcome:
       failed: Nem sikerült. Próbáld újra.
       not_done: Nem történt meg; semmi sem változott.
@@ -11975,7 +13205,7 @@ workspace:
       calculation_details: A számítás részletei, a nyomtatványon nem szerepelnek
       does_not_apply: '{page}: ebben az időszakban nem alkalmazandó'
       only_if_it_applies: csak ha rád vonatkozik
-      unplaced: Ezen a nyomtatványon még el nem helyezett rovatok
+      other_boxes: A bevallás további rovatai
       working_figures: A számításhoz szükséges adatok, amelyeknek nincs saját rovatuk
     page_number: '{page}. oldal'
     page_position: '{current}/{total}. oldal'

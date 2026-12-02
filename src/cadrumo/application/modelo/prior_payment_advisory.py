@@ -9,7 +9,8 @@ it, with every casilla identity read from the dated
 
 * ``prior_payment_not_deducted``: a non-first trimestre with positive cumulative
   income still carries a zero prior payment although a prior trimestre was
-  filed, so the carry could not populate.
+  filed and paid something, so the carry could not populate. Presented
+  quarters that paid nothing carry a zero, which is right.
 * ``prior_payment_minoracion_not_captured``: a carried prior filing declares its
   positive part but no minoración entry. The carry treats the absence as zero;
   the advisory keeps that gap visible, while a filed zero stays silent.
@@ -160,6 +161,27 @@ def _casilla_legal_refs(revision: ModeloRevision, casilla_id: CasillaId) -> tupl
     return () if casilla is None else tuple(casilla.legal_refs)
 
 
+def _prior_filings_paid(
+    prior_filings: tuple[tuple[str, Mapping[CasillaId, Decimal]], ...], declaration: PriorPaymentDeclaration
+) -> bool:
+    """Whether the presented earlier quarters paid something the carry has to deduct.
+
+    The carry is the positive parts of their result minus their minoraciones
+    (RD 439/2007 art. 110.3; AEAT Modelo 130 instructions, casilla 05), so a
+    zero carry is right when they paid nothing. A filing that does not show its
+    result leaves what it paid unknown, which is not proof of nothing.
+    """
+    if any(declaration.prior_positive_part not in values for _period, values in prior_filings):
+        return True
+    paid = sum(
+        (max(Decimal(0), values[declaration.prior_positive_part]) for _period, values in prior_filings), Decimal(0)
+    )
+    minored = sum(
+        (values.get(declaration.prior_minoracion, Decimal(0)) for _period, values in prior_filings), Decimal(0)
+    )
+    return paid - minored > Decimal(0)
+
+
 def collect_prior_payment_not_deducted_diagnostics(
     revision: ModeloRevision,
     casilla_values: Mapping[CasillaId, Decimal],
@@ -209,7 +231,7 @@ def collect_prior_payment_not_deducted_diagnostics(
         prior_codes=prior_codes,
         operation=operation,
     )
-    if not prior_filings:
+    if not prior_filings or not _prior_filings_paid(prior_filings, declaration):
         return ()
     return (
         CalculationSourceDiagnostic(

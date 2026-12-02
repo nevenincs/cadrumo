@@ -12,7 +12,7 @@ def _composed_families(
     filing_copies: Callable[[], tuple[str, ...]],
 ) -> dict[str, tuple[str, ...]]:
     from cadrumo.application.modelo.declarations_list import DeclarationListGroup
-    from cadrumo.application.modelo.source_policy import SourceFamily
+    from cadrumo.application.modelo.source_policy import BINDING_SOURCE_FAMILIES, SourceFamily
     from cadrumo.application.modelo.work_form_field_vocabulary import ModeloFormOrigin
     from cadrumo.application.modelo.work_form_findings import ModeloFormAttention
     from cadrumo.application.modelo.work_form_models import ModeloFormSourceState
@@ -132,7 +132,9 @@ def _composed_families(
                 }
             )
         ),
-        "workspace.modelo.origin_source.imported.": values(SourceFamily),
+        "workspace.modelo.origin_source.imported.": values(
+            family for family in SourceFamily if family in BINDING_SOURCE_FAMILIES
+        ),
         "workspace.modelo.sources.": values(
             state for state in ModeloFormSourceState if state is not ModeloFormSourceState.PRODUCED
         ),
@@ -347,7 +349,6 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.declarations.calendar.aeat.justificante_verified",
         "workspace.declarations.calendar.evidence.disagrees",
         "workspace.declarations.calendar.legal.due_today",
-        "workspace.declarations.calendar.legal.unknown",
         "workspace.declarations.calendar.user.filed",
         "workspace.declarations.destination.overview",
         "workspace.declarations.due.days_late",
@@ -408,6 +409,7 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.attention.staged",
         "workspace.modelo.calculate.evidence.title",
         "workspace.modelo.calculate.evidence.description",
+        "workspace.modelo.calculate.evidence.recorded_with_calculation",
         "workspace.modelo.calculate.evidence.joint_return",
         "workspace.modelo.calculate.evidence.yes",
         "workspace.modelo.calculate.evidence.no",
@@ -472,6 +474,7 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.editor.cancel",
         "workspace.modelo.editor.confirm",
         "workspace.modelo.editor.new_value_for_box",
+        "workspace.modelo.editor.new_value_for_named",
         "workspace.modelo.editor.not_checked",
         "workspace.modelo.editor.reading",
         "workspace.modelo.editor.replace_here",
@@ -587,7 +590,6 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.page.calculation_details",
         "workspace.modelo.page.does_not_apply",
         "workspace.modelo.page.only_if_it_applies",
-        "workspace.modelo.page.unplaced",
         "workspace.modelo.page.working_figures",
         "workspace.modelo.period.annual",
         "workspace.modelo.rate.printed_by_form",

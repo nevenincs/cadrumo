@@ -149,13 +149,11 @@ export function InvoiceEditorFooter({
           {t("desktop.ledger.invoices.back")}
         </Button>
       )}
-      {stage !== "remove" && (
+      {/* A stored invoice closes by the sheet's own close button; a new
+          one is cancelled here, since nothing of it is kept. */}
+      {stage !== "remove" && isNew && (
         <Button size="sm" variant="ghost" onClick={close}>
-          {t(
-            isNew
-              ? "desktop.ledger.invoices.cancel"
-              : "desktop.ledger.invoices.close",
-          )}
+          {t("desktop.ledger.invoices.cancel")}
         </Button>
       )}
       {primary()}

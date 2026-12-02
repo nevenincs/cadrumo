@@ -617,3 +617,37 @@ test("a return the AEAT holds that nothing here is linked to opens to read only"
     expect([label("workspace.modelo.key.close"), ""]).toContain(name.trim());
   await expect(views(target)).toHaveCount(0);
 });
+
+test("a 303 names its own exercise and period before it is calculated, and keeps no boxes apart from its pages", async ({
+  page: target,
+}) => {
+  const read = form("303-1T").form.form;
+  expect(read.calculation_revision_id).toBeNull();
+  expect(read.other_boxes).toEqual([]);
+  expect(read.outline.map((group) => group.kind)).not.toContain("other_boxes");
+  // The identification boxes the declaration fills from its own address.
+  const own = fields(read.pages).filter(
+    (field) => field.source?.family === "this_declaration",
+  );
+  expect(own).toHaveLength(2);
+  for (const field of own) {
+    expect(field.value_text).toBeTruthy();
+    expect(field.origin_words).toBeTruthy();
+    expect(field.origin_words).not.toBe(
+      label("workspace.modelo.origin.informational"),
+    );
+  }
+  // The period box names the period in the words the declaration's title uses.
+  expect(own.map((field) => field.value_text)).toContain(read.period_words);
+
+  await openDeclaration(target, "303");
+  const panel = formPanel(target);
+  for (const field of own) {
+    await expect(
+      panel.getByText(field.value_text!, { exact: true }).first(),
+    ).toBeVisible();
+  }
+  await expect(
+    panel.getByText(own[0]!.origin_words!, { exact: true }).first(),
+  ).toBeVisible();
+});

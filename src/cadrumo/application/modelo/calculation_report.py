@@ -95,6 +95,7 @@ from .edit_value_grammar import ratio_unit
 from .refusal_door_verdicts import registry_defect_verdict
 from .settlement_casilla import DECLARATION_RESULT_SEMANTIC_ROLES, SETTLEMENT_SEMANTIC_ROLES
 from .value_presentation import format_casilla_value
+from .work_form_scalar_values import holds_zero
 from .work_review import ModeloWorkReviewCasilla
 
 if TYPE_CHECKING:
@@ -445,6 +446,11 @@ class ModeloCalculationReport(BaseModel):
     document and not the current state of the resolutions. The section is left
     out of the canonical payload when empty, so a report that applies none has
     the bytes and the digest it had before the section existed.
+
+    ``entered_casilla_ids`` are the boxes whose figure the filer typed for the
+    calculation, so a reader can tell a figure the filer gave from one the
+    calculation held without anyone entering it. Like the resolutions, it is
+    left out of the canonical payload when empty.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -452,6 +458,7 @@ class ModeloCalculationReport(BaseModel):
     header: ModeloCalculationReportHeader
     rows: tuple[ModeloCalculationReportRow, ...]
     credit_resolutions: tuple[ModeloCalculationReportResolution, ...] = ()
+    entered_casilla_ids: tuple[CasillaId, ...] = ()
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -476,6 +483,8 @@ class ModeloCalculationReport(BaseModel):
         }
         if self.credit_resolutions:
             payload["credit_resolutions"] = [item.model_dump(mode="json") for item in self.credit_resolutions]
+        if self.entered_casilla_ids:
+            payload["entered_casilla_ids"] = list(self.entered_casilla_ids)
         return payload
 
     def canonical_bytes(self) -> bytes:
@@ -779,6 +788,32 @@ def build_modelo_calculation_report(
         credit_resolutions=tuple(
             _report_resolution(record, rows, language=report_language) for record in credit_resolutions
         ),
+        entered_casilla_ids=entered_casilla_ids(revision, rows),
+    )
+
+
+def entered_casilla_ids(
+    revision: CalculationRevision, rows: tuple[ModeloCalculationReportRow, ...]
+) -> tuple[CasillaId, ...]:
+    """The reported boxes the filer typed a figure for, in report order; a blank entry states nothing.
+
+    The :class:`CalculationRevision`'s replay inputs also hold every figure a source fed a box,
+    such as an invoice's base, and the zeros the calculation was given for
+    boxes nobody filled. Only the operator layer records what the filer typed.
+    A calculation saved without that layer cannot say; of its replay inputs,
+    a box the registry feeds from a source was never typed by hand, and a zero
+    there is as likely the calculation's own fill as a figure anyone gave.
+    """
+    layer = revision.operator_layer
+    if layer is not None:
+        typed = {**layer.decimal_casilla_inputs, **layer.text_casilla_inputs}
+        entered = {casilla_id for casilla_id, value in typed.items() if value.strip()}
+        return tuple(row.casilla_id for row in rows if row.casilla_id in entered)
+    entered = {casilla_id for casilla_id, value in revision.input_values_by_casilla_id.items() if value.strip()}
+    return tuple(
+        row.casilla_id
+        for row in rows
+        if row.casilla_id in entered and row.declared_input_kind is not InputKind.BOUND and not holds_zero(row.value)
     )
 
 
@@ -846,6 +881,7 @@ __all__ = [
     "calculation_report_row_role",
     "calculation_report_rows",
     "casilla_value_words",
+    "entered_casilla_ids",
     "local_calculation_report_notice",
     "report_catalogue_text",
 ]

@@ -74,10 +74,12 @@ pub fn level(event: &Event) -> Level {
             ServiceFact::EnvironmentResolved { .. } | ServiceFact::OperationSettle { .. } => {
                 Level::Debug
             }
+            // Admission and read times are timing, logged at debug whatever their end.
+            ServiceFact::SetupAdmissionRead { .. } | ServiceFact::AgentAdmissionTiming { .. } => {
+                Level::Debug
+            }
             ServiceFact::AgentReady { .. }
             | ServiceFact::ManagerInstallationCompleted { .. }
-            | ServiceFact::SetupAdmissionRead { .. }
-            | ServiceFact::AgentAdmissionTiming { .. }
             | ServiceFact::PersonRestore { .. } => Level::Info,
             _ => Level::Debug,
         };

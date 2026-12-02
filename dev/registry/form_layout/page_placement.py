@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 
+from cadrumo.core.export_exemption_reason import ExportExemptionReason
 from cadrumo.domain.calculations.registry.schema_form_layouts import (
     FormAliasPosition,
     FormBlockDefinition,
@@ -78,6 +79,11 @@ def _placement_box(build: Build, casilla: CasillaDefinition, anchors: Sequence[i
     return build.positions[anchors[0]].box if box is None and anchors else box
 
 
+def _outside_the_design(casilla: CasillaDefinition) -> bool:
+    """Whether the registry declares the casilla absent from the edition's official design, which so prints no box."""
+    return casilla.export_exemption_reason is ExportExemptionReason.NOT_IN_RECORD_DESIGN
+
+
 def _placement_for_casilla(
     build: Build,
     casilla: CasillaDefinition,
@@ -97,7 +103,7 @@ def _placement_for_casilla(
             unplaced_reason=FormUnplacedReason.AMBIGUOUS_ANCHOR,
             box_number=box,
         )
-    if casilla.input_kind is not InputKind.MANUAL or casilla.internal_only:
+    if casilla.input_kind is not InputKind.MANUAL or casilla.internal_only or _outside_the_design(casilla):
         return FormPlacementDefinition(casilla_id=casilla_id, kind=FormPlacementKind.WORKING_FIGURE)
     return FormPlacementDefinition(
         casilla_id=casilla_id,

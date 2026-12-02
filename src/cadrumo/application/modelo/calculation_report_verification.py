@@ -90,7 +90,8 @@ if TYPE_CHECKING:
 
 _UTF_8: Final[str] = "utf-8"
 _REPORT_PAYLOAD_KEYS: Final[frozenset[str]] = frozenset({"content_version", "header", "rows"})
-_REPORT_PAYLOAD_KEYS_WITH_RESOLUTIONS: Final[frozenset[str]] = _REPORT_PAYLOAD_KEYS | {"credit_resolutions"}
+#: The sections a report leaves out of its payload when it has nothing to list in them.
+_OPTIONAL_REPORT_PAYLOAD_KEYS: Final[frozenset[str]] = frozenset({"credit_resolutions", "entered_casilla_ids"})
 
 
 class CalculationSummaryVerificationOutcome(StrEnum):
@@ -310,9 +311,8 @@ def _parse_report(report_bytes: bytes) -> ModeloCalculationReport | None:
         decoded = _strict_json(report_bytes)
     except (UnicodeDecodeError, ValueError):
         return None
-    if not is_str_keyed_dict(decoded) or frozenset(decoded) not in (
-        _REPORT_PAYLOAD_KEYS,
-        _REPORT_PAYLOAD_KEYS_WITH_RESOLUTIONS,
+    if not is_str_keyed_dict(decoded) or not (
+        _REPORT_PAYLOAD_KEYS <= frozenset(decoded) <= _REPORT_PAYLOAD_KEYS | _OPTIONAL_REPORT_PAYLOAD_KEYS
     ):
         return None
     if decoded["content_version"] != CALCULATION_REPORT_CONTENT_VERSION:

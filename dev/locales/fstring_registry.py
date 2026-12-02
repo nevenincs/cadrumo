@@ -216,6 +216,56 @@ def _build_registrations() -> tuple[FStringKeyRegistration, ...]:
         *_modelo_review_filter_registrations(),
         *_generated_docs_registrations(),
         *_runtime_registrations(descendant_relations, descendant_disability_grades),
+        *_operation_wording_registrations(),
+        _invoice_linked_payment_registration(),
+    )
+
+
+def _invoice_linked_payment_registration() -> FStringKeyRegistration:
+    """Word what an invoice's linked movements pay, by the coverage the catalogue read serves.
+
+    ``entrypoints.tui.ledger.invoice_detail`` words every coverage but ``none``,
+    which shows no row.
+    """
+    from typing import get_args
+
+    from cadrumo.domain.invoices.linked_payment import PaymentCoverage
+
+    return FStringKeyRegistration(
+        description="tui.ledger.invoice.summary.linked_payment.* (linked-payment coverage)",
+        key_factory=lambda v: f"tui.ledger.invoice.summary.linked_payment.{v}",
+        values=tuple(v for v in get_args(PaymentCoverage.__value__) if v != "none"),
+    )
+
+
+def _operation_wording_registrations() -> tuple[FStringKeyRegistration, ...]:
+    """Word every registered operation and family, read from the published operation-contract manifest.
+
+    ``application.operations.definition_wording`` builds these keys from an
+    operation's registered identity. The manifest is the registry's generated
+    public contract set, so it names every registered operation without
+    composing the registry.
+    """
+    from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
+    from cadrumo.application.operations.definition_wording import operation_family
+
+    definition_ids = tuple(entry.contract.definition_id for entry in load_operation_contract_manifest().operations)
+    return (
+        FStringKeyRegistration(
+            description="operation.definition.*.name (registered operation identities)",
+            key_factory=lambda v: f"operation.definition.{v}.name",
+            values=definition_ids,
+        ),
+        FStringKeyRegistration(
+            description="operation.definition.*.description (registered operation identities)",
+            key_factory=lambda v: f"operation.definition.{v}.description",
+            values=definition_ids,
+        ),
+        FStringKeyRegistration(
+            description="operation.family.* (leading segments of registered operation identities)",
+            key_factory=lambda v: f"operation.family.{v}",
+            values=tuple(sorted({operation_family(definition_id) for definition_id in definition_ids})),
+        ),
     )
 
 
@@ -519,7 +569,7 @@ def _modelo_workbench_registrations() -> tuple[FStringKeyRegistration, ...]:
     )
     from cadrumo.application.modelo.edit_models import ModeloEditParseReason
     from cadrumo.application.modelo.edit_review_wording import WORDED_FINDING_CODES
-    from cadrumo.application.modelo.source_policy import SourceFamily
+    from cadrumo.application.modelo.source_policy import BINDING_SOURCE_FAMILIES, SourceFamily
     from cadrumo.application.modelo.work_form_field_vocabulary import (
         ModeloFormEditability,
         ModeloFormOrigin,
@@ -550,7 +600,12 @@ def _modelo_workbench_registrations() -> tuple[FStringKeyRegistration, ...]:
         ("origin", _enum_values(ModeloFormOrigin)),
         (
             "origin_source",
-            tuple(f"{origin.value}.{family.value}" for origin in SOURCE_WORDED_ORIGINS for family in SourceFamily),
+            tuple(
+                f"{origin.value}.{family.value}"
+                for origin in SOURCE_WORDED_ORIGINS
+                for family in SourceFamily
+                if family in BINDING_SOURCE_FAMILIES
+            ),
         ),
         ("editability", _enum_values(ModeloFormEditability)),
         ("not_writable", NOT_WRITABLE_REASONS),

@@ -112,11 +112,13 @@ async function addNew(target: Page) {
   await expect(editor(target)).toBeVisible();
 }
 
-/** Fills an issued invoice to Norte Digital with two lines at 21%. */
+/** Fills an issued invoice to Norte Digital with two lines at 21%, a
+ * peninsula sale whose IVA category the person states. */
 async function fillIssued(
   target: Page,
   number = "F-2026-021",
   rate: string | null = "RATE_21",
+  category: string | null = "domestic_general",
 ) {
   await editor(target)
     .getByRole("radio", {
@@ -131,6 +133,7 @@ async function fillIssued(
   await field(target, "issued_at").focus();
   await field(target, "issued_at").fill("2026-10-23");
   await field(target, "currency").fill("eur");
+  if (category) await field(target, "iva_category").selectOption(category);
   await lineCell(target, 0, 0).fill("Diseño de marca");
   await lineCell(target, 0, 2).fill("550");
   if (rate) await lineCell(target, 0, 4).selectOption(rate);
@@ -279,6 +282,41 @@ test("an issued invoice with two lines at 21% and a 15% retención is added", as
   await expect(field(target, "retention_amount")).toHaveValue("165.00");
 });
 
+test("a new invoice asks for its IVA category up front and stores the one chosen", async ({
+  page: target,
+}) => {
+  await openInvoices(target);
+  await allPeriods(target);
+  const before = (await counted(target)).total;
+  await addNew(target);
+  // Nothing on a line says which territory or regime the sale falls under,
+  // so the category opens unchosen and the ledger holds the add back.
+  await expect(field(target, "iva_category")).toHaveValue("");
+  await fillIssued(target, "F-2026-021", "RATE_21", null);
+  await expect(
+    editor(target).locator("[data-invariant=iva_category]:not([data-met])"),
+  ).toHaveCount(1);
+  await button(target, "desktop.ledger.invoices.review").click();
+  await expect(field(target, "iva_category")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(editor(target).locator(".ledger-invoice-confirm")).toHaveCount(
+    0,
+  );
+
+  await field(target, "iva_category").selectOption("domestic_general");
+  await expect(
+    editor(target).locator("[data-invariant]:not([data-met])"),
+  ).toHaveCount(0);
+  await button(target, "desktop.ledger.invoices.review").click();
+  await button(target, "desktop.ledger.invoices.add").click();
+  await expect(editor(target)).toBeHidden();
+  await expect.poll(async () => (await counted(target)).total).toBe(before + 1);
+  await openStored(target, "F-2026-021");
+  await expect(field(target, "iva_category")).toHaveValue("domestic_general");
+});
+
 test("a saved invoice the period shown leaves out says which period holds it and goes there", async ({
   page: target,
 }) => {
@@ -318,6 +356,7 @@ test("each requirement and rule is refused on its own field", async ({
     "counterparty_name",
     "counterparty_country",
     "invoice_number",
+    "iva_category",
   ])
     await expect(field(target, key)).toHaveAttribute("aria-invalid", "true");
   await expect(editor(target).getByText(missing).first()).toBeVisible();

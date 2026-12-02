@@ -4,6 +4,7 @@ import re
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -338,7 +339,7 @@ def test_a_linked_invoice_reaches_the_google_review_by_its_name() -> None:
     assert "invoice-1" not in detail
 
 
-def test_the_google_review_title_says_the_copy_date_in_words_without_an_identifier() -> None:
+def test_the_google_review_title_says_the_copy_date_and_time_in_words_without_an_identifier() -> None:
     snapshot = review_snapshot()
     receipt = _publication(snapshot.snapshot_digest)
     with override_settings(cadrumo_output_language="es"):
@@ -353,8 +354,10 @@ def test_the_google_review_title_says_the_copy_date_in_words_without_an_identifi
             invoice_names={},
         )
         title = plan.metadata.document_title
-        copied = date_words(plan.metadata.exported_at.astimezone().date(), OutputLanguage.ES)
+        local = plan.metadata.exported_at.astimezone(ZoneInfo("Europe/Madrid"))
+        copied = f"{date_words(local.date(), OutputLanguage.ES)}, {local:%H:%M} (hora peninsular)"
 
+    # Two copies published on one day differ by their time of day.
     assert title == f"{plan.metadata.title} · {copied}"
     assert receipt.publication_id.hex[:8] not in title
     assert "UTC" not in title

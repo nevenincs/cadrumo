@@ -393,15 +393,25 @@ export function MainPane({
                       )
                   : undefined
               }
-              // The invoice a check line asks a document for.
+              // The invoice a check line asks a document for, or a ledger hold
+              // names: the Libro opens it in its editor, on the period the
+              // backend served as showing it, where it served one.
               onOpenInvoice={
                 host.ledger
-                  ? (invoiceId) =>
+                  ? (invoiceId, period) =>
                       guarded(() =>
                         openView(
                           "ledger/invoices",
                           { select: invoiceId },
                           null,
+                          {
+                            opened: () => {
+                              ledgerMemory.current.invoiceToOpen = invoiceId;
+                              if (period)
+                                ledgerMemory.current.period =
+                                  ledgerPeriod(period);
+                            },
+                          },
                         ),
                       )
                   : undefined

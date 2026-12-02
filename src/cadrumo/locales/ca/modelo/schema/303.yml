@@ -10,7 +10,7 @@ modelo:
               tipus
           dr303-02-tipo-operador:
             label: Tipus indicat per a la casella 02 quan les quotes al 4% i al 5%
-              són iguals (part de la casella oficial 02)
+              són iguals (part de la casella 02)
           dr303-03:
             label: IVA meritat, règim general tipus superreduït 4% - quota
           dr303-04:
@@ -219,7 +219,7 @@ modelo:
           dr303-75:
             label: Informació addicional - adquisicions de criteri de caixa - quota
           dr303-76:
-            label: Resultat - regularització de quotes art. 80 cinc 5a LIVA
+            label: Resultat - regularització de quotes de l'art. 80.cinc.5a LIVA
           dr303-77:
             label: Resultat - IVA a l'importació liquidat per la Duana pendent d'ingrés
           filing-period:
@@ -228,60 +228,57 @@ modelo:
             label: Exercici fiscal de l'autoliquidació
           iva-autoconsumo-promotor-base:
             label: Base imposable total de l'autoconsum del promotor immobiliari segons
-              el perfil, sense desglossament per tipus (cost de construcció, Art.
-              9 + Art. 79 LIVA)
+              el perfil, sense desglossament per tipus (cost de construcció)
           iva-autoconsumo-promotor-base-por-tipo:
             label: Suma de les bases de l'autoconsum del promotor immobiliari declarades
               per tipus
           iva-autoconsumo-promotor-general-base:
             label: Base imposable de l'autoconsum del promotor immobiliari al tipus
-              general (21%) (part de la casella oficial 07)
+              general (21%) (part de la casella 07)
           iva-autoconsumo-promotor-reducido-base:
             label: Base imposable de l'autoconsum del promotor immobiliari al tipus
-              reduït (10%) (part de la casella oficial 04)
+              reduït (10%) (part de la casella 04)
           iva-autoconsumo-promotor-super-reducido-base:
             label: Base imposable de l'autoconsum del promotor immobiliari al tipus
-              superreduït (4%) (part de la casella oficial 01)
+              superreduït (4%) (part de la casella 01)
           iva-base-autorepercutida-interior-devengado:
             label: Base imposable de l'IVA autorepercutit meritat en operacions interiors
-              (LIVA art. 84.Uno.2; casella oficial 12)
+              (casella 12)
           iva-base-autorepercutida-intracomunitaria-devengado:
             help: Suma la base imposable autorepercutida meritada en adquisicions
               intracomunitàries.
             label: Base imposable autorepercutida meritada en adquisicions intracomunitàries
-              (LIVA art. 13 + art. 15 + art. 84.Uno.2; caselles oficials 10/11)
+              (caselles 10 i 11)
           iva-base-imponible-autorepercutida-interior-deducible:
             label: Base imposable deduïble autorepercutida per inversió del subjecte
-              passiu en operacions interiors corrents (LIVA art. 84.Uno.2; part de
-              la casella oficial 28)
+              passiu en operacions interiors corrents (part de la casella 28)
           iva-base-imponible-autorepercutida-interior-deducible-bienes-inversion:
             label: Base imposable deduïble autorepercutida per inversió del subjecte
-              passiu en béns d'inversió interiors (LIVA art. 84.Uno.2; part de la
-              casella oficial 30)
+              passiu en béns d'inversió interiors (part de la casella 30)
           iva-base-imponible-soportada-interiores:
             label: Base imposable IVA suportat en operacions interiors corrents (part
-              de la casella oficial 28)
+              de la casella 28)
           iva-base-imponible-soportada-interiores-bienes-inversion:
             label: Base imposable IVA suportat en operacions interiors amb béns d'inversió
-              (part de la casella oficial 30)
+              (part de la casella 30)
           iva-base-modificacion-bases-cuotas:
             label: Base imposable de la modificació procedent de les factures rectificatives
-              del període (LIVA art. 80 i art. 89; casella oficial 14)
+              del període (casella 14)
           iva-base-modificacion-bases-cuotas-operador:
             label: Base imposable de la modificació que fas constar tu, per al que
-              no consta document al catàleg (casella oficial 14)
+              no consta document al catàleg (casella 14)
           iva-base-repercutida-general:
             label: Base imposable de l'IVA repercutit al tipus general (21%) (part
-              de la casella oficial 07)
+              de la casella 07)
           iva-base-repercutida-reducido:
             label: Base imposable de l'IVA repercutit al tipus reduït (10%) (part
-              de la casella oficial 04)
+              de la casella 04)
           iva-base-repercutida-reducido-5:
             label: Base imposable de l'IVA repercutit al tipus reduït del 5% en subministraments
-              d'electricitat (part de la casella oficial 01)
+              d'electricitat (part de la casella 01)
           iva-base-repercutida-super-reducido:
             label: Base imposable de l'IVA repercutit al tipus superreduït (4%) (part
-              de la casella oficial 01)
+              de la casella 01)
           iva-compensacion-aplicada-periodo:
             label: Compensacions de períodes anteriors aplicades en aquest període
           iva-compensacion-disponible-fin-periodo:
@@ -294,50 +291,45 @@ modelo:
             label: Compensacions de períodes anteriors pendents per a períodes posteriors
           iva-cuota-autorepercutida-interior-deducible:
             label: IVA autorepercutit deduïble per inversió del subjecte passiu en
-              operacions interiors corrents (LIVA art. 84.Uno.2 + art. 92; part de
-              la casella oficial 29)
+              operacions interiors corrents (part de la casella 29)
           iva-cuota-autorepercutida-interior-deducible-bienes-inversion:
             label: IVA autorepercutit deduïble per inversió del subjecte passiu en
-              béns d'inversió interiors (LIVA art. 84.Uno.2 + art. 92; part de la
-              casella oficial 31)
+              béns d'inversió interiors (part de la casella 31)
           iva-cuota-autorepercutida-interior-devengado:
-            label: IVA autorepercutit meritat en operacions interiors (LIVA art. 84.Uno.2;
-              casella oficial 13)
+            label: IVA autorepercutit meritat en operacions interiors (casella 13)
           iva-cuota-autorepercutida-intracomunitaria:
-            label: Quota d'IVA autorepercutit en adquisicions intracomunitàries (LIVA
-              art. 84.Uno.2)
+            label: Quota d'IVA autorepercutit en adquisicions intracomunitàries
           iva-cuota-autorepercutida-intracomunitaria-deducible:
-            label: IVA autorepercutit deduïble en adquisicions intracomunitàries (LIVA
-              art. 13 + art. 15 + art. 84.Uno.2 + art. 92; caselles oficials 36/37)
+            label: IVA autorepercutit deduïble en adquisicions intracomunitàries (caselles
+              36 i 37)
           iva-cuota-autorepercutida-intracomunitaria-devengado:
-            label: IVA autorepercutit meritat en adquisicions intracomunitàries (LIVA
-              art. 13 + art. 15 + art. 84.Uno.2; caselles oficials 10/11)
+            label: IVA autorepercutit meritat en adquisicions intracomunitàries (caselles
+              10 i 11)
           iva-cuota-deducible-total:
             label: Total quota d'IVA deduïble
           iva-cuota-devengada-general:
             label: Quota d'IVA meritada al tipus general (21%), inclòs l'autoconsum
-              del promotor (casella oficial 09)
+              del promotor (casella 09)
           iva-cuota-devengada-reducido:
             label: Quota d'IVA meritada al tipus reduït (10%), inclòs l'autoconsum
-              del promotor (casella oficial 06)
+              del promotor (casella 06)
           iva-cuota-devengada-super-reducido:
             label: Quota d'IVA meritada al tipus superreduït (4%), inclòs l'autoconsum
-              del promotor (casella oficial 03)
+              del promotor (casella 03)
           iva-cuota-devengada-total:
             label: Total quota d'IVA meritada
           iva-cuota-modificacion-bases-cuotas:
             label: Quota de la modificació procedent de les factures rectificatives
-              del període (LIVA art. 80 i art. 89; casella oficial 15)
+              del període (casella 15)
           iva-cuota-modificacion-bases-cuotas-operador:
             label: Quota de la modificació que fas constar tu, per al que no consta
-              document al catàleg (casella oficial 15)
+              document al catàleg (casella 15)
           iva-cuota-modificacion-recargo:
             label: Quota de la modificació del recàrrec d'equivalència procedent de
-              les factures rectificatives del període (LIVA art. 80 i art. 161; casella
-              oficial 26)
+              les factures rectificatives del període (casella 26)
           iva-cuota-modificacion-recargo-operador:
             label: Quota de la modificació del recàrrec d'equivalència que fas constar
-              tu, per al que no consta document al catàleg (casella oficial 26)
+              tu, per al que no consta document al catàleg (casella 26)
           iva-cuota-repercutida-general:
             help: Quota total d'IVA repercutit calculada al tipus general del 21%.
             label: Quota IVA repercutit al tipus general (21%)
@@ -345,7 +337,7 @@ modelo:
             label: Quota d'IVA repercutit al tipus reduït (10%)
           iva-cuota-repercutida-reducido-5:
             label: Quota de l'IVA repercutit al tipus reduït del 5% en subministraments
-              d'electricitat (part de la casella oficial 03)
+              d'electricitat (part de la casella 03)
           iva-cuota-repercutida-reducido-transitorio:
             help: Casella transitòria del RD-ley 4/2024 per al tipus reduït, que conviu
               amb el tipus reduït ordinari del 10%.
@@ -358,12 +350,12 @@ modelo:
             label: Quota d'IVA repercutit al tipus superreduït transitori (2%)
           iva-cuota-soportada-importaciones:
             label: Quota d'IVA suportat deduïble en importacions de béns corrents
-              (LIVA art. 17 + art. 92; casella oficial 33)
+              (casella 33)
           iva-cuota-soportada-interiores:
             label: Quota IVA suportat en operacions interiors corrents
           iva-cuota-soportada-interiores-bienes-inversion:
             label: IVA suportat en operacions interiors amb béns d'inversió (part
-              de la casella oficial 31)
+              de la casella 31)
           iva-importe-rectificacion:
             label: Rectificativa - import de la rectificació
           iva-prorrata-porcentaje:
@@ -379,26 +371,24 @@ modelo:
             label: Recàrrec d'equivalència sobre el tipus superreduït del 4% - quota
           iva-rectificacion-deducciones-importaciones-base:
             label: Rectificació de deduccions en importacions - Base (part de la casella
-              oficial 40)
+              40)
           iva-rectificacion-deducciones-importaciones-cuota:
             label: Rectificació de deduccions en importacions - Quota (part de la
-              casella oficial 41)
+              casella 41)
           iva-rectificacion-deducciones-interiores-base:
             label: Rectificació de deduccions en operacions interiors - Base (part
-              de la casella oficial 40)
+              de la casella 40)
           iva-rectificacion-deducciones-interiores-cuota:
             label: Rectificació de deduccions en operacions interiors - Quota (part
-              de la casella oficial 41)
+              de la casella 41)
           iva-rectificacion-deducciones-inversion-sujeto-pasivo-base:
             label: Rectificació de deduccions en operacions amb inversió del subjecte
-              passiu, interiors i intracomunitàries - Base (part de la casella oficial
-              40)
+              passiu, interiors i intracomunitàries - Base (part de la casella 40)
           iva-rectificacion-deducciones-inversion-sujeto-pasivo-cuota:
             label: Rectificació de deduccions en operacions amb inversió del subjecte
-              passiu, interiors i intracomunitàries - Quota (part de la casella oficial
-              41)
+              passiu, interiors i intracomunitàries - Quota (part de la casella 41)
           iva-regularizacion-inversiones:
-            label: Regularització de béns d'inversió (LIVA arts. 107-110)
+            label: Regularització de béns d'inversió
           iva-resultado-autoliquidacion:
             help: Dada declarada al model 303, presa del disseny de registre oficial.
           iva-resultado-final:

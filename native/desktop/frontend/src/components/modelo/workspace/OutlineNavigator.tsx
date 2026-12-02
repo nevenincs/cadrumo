@@ -20,7 +20,7 @@ import { useStrings, type Translate } from "../../../shell/strings";
 import { calm } from "../form/FieldRow";
 import {
   ANSWERS_PAGE,
-  UNPLACED_PAGE,
+  OTHER_BOXES_PAGE,
   WORKING_FIGURES_PAGE,
 } from "../form/session";
 import type { PublicModeloFormSection } from "../../../shell/modeloContract/modeloWorkForm";
@@ -57,8 +57,8 @@ type OutlineGroup = {
  * list kept apart from the pages. */
 function apartPage(group: ModeloFormOutlineGroup): string | null {
   switch (group.kind) {
-    case "unplaced":
-      return UNPLACED_PAGE;
+    case "other_boxes":
+      return OTHER_BOXES_PAGE;
     case "working_figures":
       return WORKING_FIGURES_PAGE;
     case "answers":

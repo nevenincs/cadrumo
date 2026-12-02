@@ -52,8 +52,6 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "exported_at": tr("application.storage.calc_sheets.review.labels.exported_at"),
     "evidence_scope": tr("application.storage.calc_sheets.review.labels.evidence_scope"),
     "missing_data": tr("application.storage.calc_sheets.review.labels.missing_data"),
-    "modelo": tr("application.storage.calc_sheets.review.labels.modelo"),
-    "period": tr("application.storage.calc_sheets.review.labels.period"),
     "scope": tr("application.storage.calc_sheets.review.labels.scope"),
     "finding": tr("application.storage.calc_sheets.review.labels.finding"),
     "ledger": tr("application.storage.calc_sheets.review.labels.ledger"),
@@ -124,17 +122,11 @@ REVIEW_LABEL_KEYS: Final[dict[str, tr]] = {
     "finding_original_authority_generation_unavailable": tr(
         "application.storage.calc_sheets.review.labels.finding_original_authority_generation_unavailable"
     ),
-    "finding_saved_display_semantics_unavailable": tr(
-        "application.storage.calc_sheets.review.labels.finding_saved_display_semantics_unavailable"
-    ),
     "finding_saved_form_layout_unavailable": tr(
         "application.storage.calc_sheets.review.labels.finding_saved_form_layout_unavailable"
     ),
     "finding_captured_ledger_unavailable": tr(
         "application.storage.calc_sheets.review.labels.finding_captured_ledger_unavailable"
-    ),
-    "finding_amount_attribution_unavailable": tr(
-        "application.storage.calc_sheets.review.labels.finding_amount_attribution_unavailable"
     ),
 }
 

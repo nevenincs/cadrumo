@@ -226,8 +226,9 @@ errors:
       vuelve a intentar la limpieza antes de continuar.
     error_cadrumo_core: Se produjo un error interno en la aplicación.
     error_cadrumo_core_not_found: No se encontró el recurso o registro solicitado.
-    error_calc_sheets_engine: El motor de exportación de hojas de cálculo encontró
-      un estado irresoluble al generar el plan de exportación.
+    error_calc_sheets_engine: No se ha podido preparar el libro de cálculo de esta
+      declaración y no se ha guardado ningún archivo. Es un fallo de la aplicación,
+      no de tus datos.
     error_calc_sheets_record: Una operación de registro de hoja de cálculo falló por
       un índice de columna inválido o una dirección A1 malformada.
     error_calculations_registry: Se produjo un error al cargar, resolver o validar

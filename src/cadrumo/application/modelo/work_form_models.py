@@ -3,7 +3,7 @@
 The form is the canonical work review arranged by the revision's declared form
 layout and classified for an editor: every casilla sits on a page and section
 the official form names, or among the working figures the form does not print,
-or in the unplaced list with its reason. Every field carries its official box
+or among the declaration's other boxes, which no page positions. Every field carries its official box
 number, its localized label and help, its value, one origin state and one
 editability classification, so a frontend renders the form and never decides
 what a value means or whether it may change.
@@ -55,7 +55,6 @@ from ...domain.calculations.registry.schema_form_layouts import (
     FormCellKind,
     FormLayoutSeedSource,
     FormPageCondition,
-    FormUnplacedReason,
 )
 from ...domain.calculations.registry.schema_surfaces import CasillaConstraints
 from ...domain.modelos.codes import ModeloCode
@@ -535,7 +534,7 @@ class ModeloFormCounts(ModeloFormBase):
     """How many fields stand in each origin, for a section, a page or the form.
 
     ``total`` counts the boxes counted: a section's, a page's, or for the form
-    every box on its pages plus its working figures and unplaced casillas. Every
+    every box on its pages plus its working figures and other boxes. Every
     tally of the form is the sum of its outline groups' tallies, so a navigator
     drawn from the outline reaches each box any tally counts, and none it
     does not.
@@ -729,8 +728,8 @@ class ModeloFormOutlineKind(StrEnum):
     SECTIONS = "sections"
     #: The working figures: boxes the calculation produces that the form does not print.
     WORKING_FIGURES = "working_figures"
-    #: The casillas the layout could not position.
-    UNPLACED = "unplaced"
+    #: The declaration's other boxes: casillas no page positions, listed by their numbers.
+    OTHER_BOXES = "other_boxes"
     #: The answers the calculation reads that no field of the pages takes.
     ANSWERS = "answers"
 
@@ -740,7 +739,7 @@ class ModeloFormOutlineGroup(ModeloFormBase):
 
     A ``sections`` group names :attr:`ModeloFormSection.id` values in
     ``section_ids``, every section of the form's pages in exactly one such
-    group. A ``working_figures``, ``unplaced`` or ``answers`` group gathers the
+    group. A ``working_figures``, ``other_boxes`` or ``answers`` group gathers the
     form's list of that name, has no section ids, and is present only when the
     list is not empty. ``counts`` roll up the boxes the group gathers; ``applies`` is
     ``True`` when any of its sections applies, ``False`` when none does, and
@@ -760,13 +759,6 @@ class ModeloFormOutlineGroup(ModeloFormBase):
         if self.kind is not ModeloFormOutlineKind.SECTIONS and self.section_ids:
             raise ValueError("a group of a list kept apart from the pages names no section")
         return self
-
-
-class ModeloFormUnplacedField(ModeloFormBase):
-    """A casilla the layout could not position, and why."""
-
-    field: ModeloFormField
-    reason: FormUnplacedReason | None
 
 
 class ModeloFormSourceGroupKind(StrEnum):
@@ -904,9 +896,10 @@ class ModeloWorkForm(ModeloFormBase):
     #: The navigation outline over :attr:`pages`: the layout's declared groups, or one group per page.
     outline: tuple[ModeloFormOutlineGroup, ...]
     working_figures: tuple[ModeloFormField, ...] = ()
-    unplaced: tuple[ModeloFormUnplacedField, ...] = ()
+    #: The casillas no page positions, in the order of their numbers, each editable as any box is.
+    other_boxes: tuple[ModeloFormField, ...] = ()
     #: The binding overrides the edit surface admits that no field of the pages, the working figures or the
-    #: unplaced list takes, each as a field of its own, so every answer the declaration can be given has a place.
+    #: other boxes takes, each as a field of its own, so every answer the declaration can be given has a place.
     answers: tuple[ModeloFormField, ...] = ()
     result_addresses: tuple[CasillaId, ...] = ()
     #: The boxes the withholding register supplies, in reading order, each with the boxes worked out from it.
@@ -1014,7 +1007,7 @@ class ModeloWorkForm(ModeloFormBase):
             raise ValueError("the outline must name every section of the form exactly once")
         kept_apart = {
             ModeloFormOutlineKind.WORKING_FIGURES: bool(self.working_figures),
-            ModeloFormOutlineKind.UNPLACED: bool(self.unplaced),
+            ModeloFormOutlineKind.OTHER_BOXES: bool(self.other_boxes),
             ModeloFormOutlineKind.ANSWERS: bool(self.answers),
         }
         for kind, present in kept_apart.items():
@@ -1049,11 +1042,11 @@ class ModeloWorkForm(ModeloFormBase):
         )
 
     def detail_fields(self) -> tuple[ModeloFormField, ...]:
-        """The fields no page shows, in reading order: working figures, unplaced, then answers."""
-        return (*self.working_figures, *(item.field for item in self.unplaced), *self.answers)
+        """The fields no page shows, in reading order: working figures, other boxes, then answers."""
+        return (*self.working_figures, *self.other_boxes, *self.answers)
 
     def fields(self) -> tuple[ModeloFormField, ...]:
-        """Return every field once, in reading order: pages, then working figures, unplaced, then answers."""
+        """Return every field once, in reading order: pages, then working figures, other boxes, then answers."""
         return (*(field for _, fields in self.page_fields() for field in fields), *self.detail_fields())
 
     def record_casilla_ids(self) -> frozenset[str]:
@@ -1147,7 +1140,7 @@ def map_section_fields(
 
 
 def map_form_fields(form: ModeloWorkForm, change: Callable[[ModeloFormField], ModeloFormField]) -> ModeloWorkForm:
-    """Return ``form`` with ``change`` applied to every field: on its pages, working figures, unplaced and answers."""
+    """Return ``form`` with ``change`` applied to every field: on its pages, working figures, other boxes, answers."""
     return form.model_copy(
         update={
             "pages": tuple(
@@ -1155,7 +1148,7 @@ def map_form_fields(form: ModeloWorkForm, change: Callable[[ModeloFormField], Mo
                 for page in form.pages
             ),
             "working_figures": tuple(change(field) for field in form.working_figures),
-            "unplaced": tuple(item.model_copy(update={"field": change(item.field)}) for item in form.unplaced),
+            "other_boxes": tuple(change(field) for field in form.other_boxes),
             "answers": tuple(change(field) for field in form.answers),
         }
     )
@@ -1198,7 +1191,6 @@ __all__ = [
     "ModeloFormSourceGroupKind",
     "ModeloFormSourceReading",
     "ModeloFormSourceState",
-    "ModeloFormUnplacedField",
     "ModeloWorkForm",
     "confirmable",
     "edit_address",

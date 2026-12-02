@@ -27,12 +27,11 @@ from .work_form_models import (
     ModeloFormOutlineKind,
     ModeloFormPage,
     ModeloFormSection,
-    ModeloFormUnplacedField,
     section_fields,
 )
 
 #: The headings of the lists kept apart from the pages, which the form's window also names its pages by.
-_UNPLACED_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.unplaced"
+_OTHER_BOXES_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.other_boxes"
 _WORKING_FIGURES_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.calculation_details"
 _ANSWERS_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.answers"
 
@@ -43,13 +42,13 @@ def form_outline(
     language: OutputLanguage,
     *,
     filed: bool,
-    unplaced: tuple[ModeloFormUnplacedField, ...] = (),
+    other_boxes: tuple[ModeloFormField, ...] = (),
     working_figures: tuple[ModeloFormField, ...] = (),
     answers: tuple[ModeloFormField, ...] = (),
 ) -> tuple[ModeloFormOutlineGroup, ...]:
     """Group ``pages``' sections by the ``declared`` outline, or by page when the layout declares none.
 
-    The ``unplaced`` casillas, the ``working_figures`` and the ``answers`` follow
+    The ``other_boxes``, the ``working_figures`` and the ``answers`` follow
     as a group each, in the order the form draws them, when they are not empty.
     """
     grouped = (
@@ -57,7 +56,7 @@ def form_outline(
         if declared
         else tuple(_group(page.id, page.heading, page.sections, filed=filed) for page in pages if page.sections)
     )
-    return grouped + _kept_apart_groups(unplaced, working_figures, answers, language, filed=filed)
+    return grouped + _kept_apart_groups(other_boxes, working_figures, answers, language, filed=filed)
 
 
 def _declared_groups(
@@ -76,7 +75,7 @@ def _declared_groups(
 
 
 def _kept_apart_groups(
-    unplaced: tuple[ModeloFormUnplacedField, ...],
+    other_boxes: tuple[ModeloFormField, ...],
     working_figures: tuple[ModeloFormField, ...],
     answers: tuple[ModeloFormField, ...],
     language: OutputLanguage,
@@ -84,7 +83,7 @@ def _kept_apart_groups(
     filed: bool,
 ) -> tuple[ModeloFormOutlineGroup, ...]:
     kept_apart = (
-        (ModeloFormOutlineKind.UNPLACED, _UNPLACED_HEADING_LOCALE_KEY, tuple(item.field for item in unplaced)),
+        (ModeloFormOutlineKind.OTHER_BOXES, _OTHER_BOXES_HEADING_LOCALE_KEY, other_boxes),
         (ModeloFormOutlineKind.WORKING_FIGURES, _WORKING_FIGURES_HEADING_LOCALE_KEY, working_figures),
         (ModeloFormOutlineKind.ANSWERS, _ANSWERS_HEADING_LOCALE_KEY, answers),
     )

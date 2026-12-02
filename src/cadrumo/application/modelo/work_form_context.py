@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from decimal import Decimal
 
 from ...core.absence_attestation_family import AbsenceAttestationFamily
 from ...core.casilla_id import CasillaId
@@ -26,6 +27,9 @@ from ...domain.modelos.calculation_revision_sources import (
     bound_binding_source_refs,
     bound_input_source_refs,
 )
+from ..calculations.cross_period_clean_state import declared_attestable_carry_requirements
+from ..calculations.cross_period_models import CrossPeriodDependencyRequirement
+from .binding_resolution import resolve_declaration_address_inputs
 from .calculation_note_gate import NO_SOURCE_DISAGREEMENT_RESOLUTIONS, SourceDisagreementResolutions
 from .calculation_required_inputs import calculation_required_inputs
 from .caller_context import caller_context_of
@@ -124,6 +128,17 @@ class WorkFormContext:
         return self._export_decimals.get(casilla_id)
 
     @property
+    def earlier_return_carries(self) -> Mapping[BindingId, tuple[CrossPeriodDependencyRequirement, ...]]:
+        """The earlier returns each scalar carry of this declaration reads, read once per form.
+
+        A carry absent here reads no earlier return for this period, such as an
+        earlier-quarter carry of a first quarter.
+        """
+        if self._earlier_return_carries is None:
+            self._earlier_return_carries = declared_attestable_carry_requirements(self.snapshot)
+        return self._earlier_return_carries
+
+    @property
     def box_locators(self) -> tuple[re.Pattern[str], ...]:
         """The modelo's box-locator help sentences, rendered once per form."""
         if self._box_locators is None:
@@ -167,6 +182,7 @@ class WorkFormContext:
         self.snapshot = snapshot
         self._export_decimals: dict[str, int] | None = None
         self._box_locators: tuple[re.Pattern[str], ...] | None = None
+        self._earlier_return_carries: Mapping[BindingId, tuple[CrossPeriodDependencyRequirement, ...]] | None = None
         self.required: frozenset[str] = filer_required_casilla_ids(snapshot.revision)
         self.calculation_required = calculation_required_inputs(
             snapshot.revision, registry_period=review.period.registry_token, known_truths=known_truths
@@ -188,6 +204,14 @@ class WorkFormContext:
         self.stated = _stated_absences(revision, self.bindings)
         self.placed_boxes: dict[str, str] = {}
         self.casillas_by_export_position = _export_position_index(snapshot, self.bindings)
+        # The identification boxes the declaration fills from its own address, with the values it gives them.
+        address = resolve_declaration_address_inputs(
+            snapshot.revision, filing_year=review.filing_year, period=review.period
+        )
+        self.address_values: Mapping[str, Decimal | str] = {
+            **{str(casilla_id): value for casilla_id, value in address.casilla_inputs.items()},
+            **{str(casilla_id): value for casilla_id, value in address.text_casilla_inputs.items()},
+        }
 
 
 def _stated_absences(

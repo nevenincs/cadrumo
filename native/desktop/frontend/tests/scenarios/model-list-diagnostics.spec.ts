@@ -67,11 +67,11 @@ for (const read of ["localModels", "localEngine", "providerCatalog"] as const)
     "agent_reconnecting",
     "agent_catalog_unavailable",
   ])
-    test(`${command[read]} answering ${code} is noted at INFO`, async ({
+    test(`${command[read]} answering ${code} is noted at DEBUG`, async ({
       page: target,
     }) => {
       expect(await rejected(target, read, { code })).toMatchObject([
-        { level: "INFO", command: command[read], code },
+        { level: "DEBUG", command: command[read], code },
       ]);
     });
 

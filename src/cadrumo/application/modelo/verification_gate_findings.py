@@ -18,6 +18,7 @@ from cadrumo.application.calculations.observations_repository import (
 
 from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
+from ...core.external_constants import OutputLanguage
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ...domain.calculations.registry.applicability import derive_taxpayer_files_economic_activity
 from ...domain.calculations.registry.applicability_modelo202 import derive_modelo_202_modality
@@ -81,10 +82,12 @@ from ..calculations.cross_period_models import (
     operator_value_attestations,
 )
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
+from ..operations.next_step import OperationOpenWorkStepV1
 from .imputation_filings import imputation_filings_from_repositories
 from .incn_periodo_anterior_finding import incn_periodo_anterior_disagreement_finding
 from .invoice_drift_gate import invoice_drift_findings
 from .iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
+from .iva_wallet_prior_period import prior_compensation_source_period
 from .iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
 from .ledger_drift_gate import (
     ledger_drift_findings,
@@ -437,17 +440,24 @@ def _received_invoice_document_finding(invoice: Invoice) -> ModeloVerificationFi
 
 
 def _issued_invoice_document_finding(invoice: Invoice) -> ModeloVerificationFinding:
-    """The advisory for an issued invoice charging a cuota whose copy is not stored."""
+    """The advisory for an issued invoice charging a cuota whose copy is not stored.
+
+    It names the invoice by number, date and total; the customer is left to the
+    invoice itself, which its ``invoice_id`` opens to attach the copy.
+    """
     return ModeloVerificationFinding(
         kind=ModeloVerificationFindingKind.ADVISORY,
         severity=ModeloVerificationFindingSeverity.WARNING,
-        message_locale_key="application.modelo.findings.transaction_evidence_missing_output",
+        message_locale_key="application.modelo.findings.issued_invoice_source_document_missing",
         message_facts={
             "diagnostic_reason_code": "missing_transaction_evidence",
             "source_kind_code": MISSING_OUTPUT_IVA_EVIDENCE_SOURCE_KIND,
             "binding_id": invoice.invoice_id,
             "invoice_id": invoice.invoice_id,
             "invoice_number": invoice.invoice_number,
+            "invoice_date": invoice.issued_at.isoformat(),
+            "invoice_total": invoice.grand_total,
+            "invoice_currency": invoice.currency,
         },
         legal_refs=MISSING_EVIDENCE_LEGAL_REFS,
     )
@@ -941,6 +951,7 @@ def collect_verification_gate_findings(
             operation=operation,
             subject_leaf_key="modelo.work.verify",
             evaluated_at=evaluated_at,
+            work_unit_repository=work_unit_repository,
         )
     except ModeloIvaWalletReconciliationBlocked as exc:
         finding = iva_wallet_error_verification_finding(exc, work_unit=work_unit, operation=operation)
@@ -1049,15 +1060,30 @@ def iva_wallet_error_verification_finding(
             no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
             record=ModeloValidatedRecord.REGISTRY_DECLARATION,
         )
+    facts: dict[str, str | int] = {
+        "condition_id": error.precondition_failure.verdict.failed_condition_id,
+        "scenario_id": error.precondition_failure.scenario_id,
+    }
+    # The earlier declaration the refusal opens first travels with the finding, so the check line opens it too.
+    earlier = error.operation_next_step(OutputLanguage.ES)
+    source_period = prior_compensation_source_period(snapshot.revision, work_unit.period)
+    if isinstance(earlier, OperationOpenWorkStepV1) and source_period is not None:
+        facts["source_work_unit_id"] = earlier.work_unit_id
+        facts["source_modelo"] = str(work_unit.modelo)
+        facts["source_filing_year"] = source_period.filing_year
+        facts["source_period"] = source_period.registry_token
     return ModeloVerificationFinding(
         kind=ModeloVerificationFindingKind.BLOCKING_RULE,
         severity=ModeloVerificationFindingSeverity.BLOCKING,
         casilla_id=M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA,
-        message_locale_key="application.modelo.findings.iva_wallet_precondition_failed",
-        message_facts={
-            "condition_id": error.precondition_failure.verdict.failed_condition_id,
-            "scenario_id": error.precondition_failure.scenario_id,
-        },
+        # An earlier 303 only calculated here is a cause the filer can act on, so the
+        # finding states it; its sentence needs no fact the finding lacks.
+        message_locale_key=(
+            "application.iva_wallet.decision_reason.local_calculation_only"
+            if error.translated_message == "application.iva_wallet.decision_reason.local_calculation_only"
+            else "application.modelo.findings.iva_wallet_precondition_failed"
+        ),
+        message_facts=facts,
         legal_refs=tuple(casilla_def.legal_refs),
         source_refs=tuple(casilla_def.source_refs),
     )

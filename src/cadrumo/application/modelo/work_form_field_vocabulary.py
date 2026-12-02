@@ -277,13 +277,15 @@ class ModeloFormValueSource(ModeloFormBase):
 
     ``family`` is the kind of place a filer thinks of: their records, a register
     they keep, their profile, an earlier filing, the AEAT tax data, a value they
-    type, or a value the official form fixes. A value the calculation took from
+    type, a value the official form fixes, or the declaration's own exercise or
+    period. A value the calculation took from
     an imported AEAT draft reads as AEAT data, whatever its binding would
     otherwise fetch. ``earlier_filings`` names the declarations a carried value
     is read from when the binding identifies them, and is empty otherwise; it
     never guesses one. ``binding_id`` is ``None`` for a value no binding feeds: one the
     declared layout fixes, or one a resolver supplied to the box directly, which
-    names that resolver's ``source_kind``. Both are ``None`` for the fixed value.
+    names that resolver's ``source_kind``. Both are ``None`` for the fixed value and for
+    the declaration's own address.
     """
 
     family: SourceFamily

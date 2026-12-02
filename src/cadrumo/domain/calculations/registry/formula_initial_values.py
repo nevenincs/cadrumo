@@ -151,6 +151,7 @@ def initial_values(
     unresolved_binding_ids: frozenset[BindingId] = frozenset(),
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
     boolean_binding_values: Mapping[BindingId, bool] | None = None,
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
 ) -> InitialCasillaValues:
     """Build initial numeric casilla values, absent-by-design and unresolved markers.
 
@@ -164,6 +165,9 @@ def initial_values(
     ``unresolved_observation_backed_casilla_ids`` by an amendment replay.
     ``boolean_binding_values`` answer a bound yes/no casilla in the record design's
     1/0 encoding; a profile fact nobody stated leaves the box absent rather than no.
+    ``redirected_binding_casillas`` names the casillas a binding no casilla binds
+    writes through a declared output redirect; such a casilla with no supplied
+    input whose binding is unresolved is left unresolved too, never read as zero.
     """
     casillas = casillas_by_id(revision)
     _reject_unknown_inputs(inputs, casillas)
@@ -195,6 +199,13 @@ def initial_values(
         unresolved_binding_ids=unresolved_binding_ids,
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
         boolean_binding_values=boolean_binding_values or {},
+        withheld_redirect_casilla_ids=frozenset(
+            casilla_id
+            for binding_id, casilla_ids in (redirected_binding_casillas or {}).items()
+            if binding_id in unresolved_binding_ids
+            for casilla_id in casilla_ids
+            if casilla_id not in inputs
+        ),
     )
 
 
@@ -451,6 +462,7 @@ def _initial_values_for_casillas(
     unresolved_binding_ids: frozenset[BindingId],
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId],
     boolean_binding_values: Mapping[BindingId, bool],
+    withheld_redirect_casilla_ids: frozenset[CasillaId],
 ) -> InitialCasillaValues:
     """Build initial values for non-computed registry casilla definitions."""
     values: dict[CasillaId, Decimal] = {}
@@ -460,7 +472,7 @@ def _initial_values_for_casillas(
     for casilla in casillas:
         if casilla.input_kind in {InputKind.COMPUTED, InputKind.PROJECTION_ONLY} or casilla.id in text_casilla_ids:
             continue
-        if _bound_casilla_is_unresolved(
+        if casilla.id in withheld_redirect_casilla_ids or _bound_casilla_is_unresolved(
             casilla,
             inputs=inputs,
             bindings_by_id=bindings_by_id,
@@ -573,6 +585,16 @@ def binding_is_absent_by_design(binding: BindingDefinition, *, target_period: st
     # resolver documents.
     if binding.source == BindingSourceKind.RELATION_PREFILL:
         return True
+    return previous_filing_has_no_source_period(binding, target_period=target_period)
+
+
+def previous_filing_has_no_source_period(binding: BindingDefinition, *, target_period: str) -> bool:
+    """Whether a period-anchored previous-filing carry names no earlier period to read for ``target_period``.
+
+    The carry then holds nothing by its own definition, a proven zero rather
+    than a missing figure: a same-ejercicio quarter span has no earlier quarter
+    before the first one, so nothing exists that a filer could state for it.
+    """
     if binding.source != BindingSourceKind.PREVIOUS_FILING:
         return False
     try:

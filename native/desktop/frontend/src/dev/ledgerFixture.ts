@@ -97,6 +97,7 @@ import { entryOperations } from "./ledgerEntryFixture";
 import { batchOperations } from "./ledgerBatchFixture";
 import { importOperations } from "./ledgerImportFixture";
 import { fixtureInstant } from "@/dev/fixtureDates";
+import { linkedPaymentOf } from "./ledgerLinkedPayment";
 
 /** The longest reply, in bytes of compact JSON, the host takes from the
  * relay; one longer is lost. */
@@ -761,9 +762,17 @@ export function ledgerFixture(options: Options): LedgerPort {
     "ledger.invoice.list": (request) => ({
       profile_id: LEDGER_FIXTURE_PROFILE_ID,
       kind: (request.kind as string | null | undefined) ?? null,
-      invoices: ledger.invoices.filter((invoice: CatalogueInvoiceSnapshot) =>
-        request.kind ? invoice.kind === request.kind : true,
-      ) as unknown as JsonValue,
+      invoices: ledger.invoices
+        .filter((invoice: CatalogueInvoiceSnapshot) =>
+          request.kind ? invoice.kind === request.kind : true,
+        )
+        .map((invoice: CatalogueInvoiceSnapshot) => ({
+          ...invoice,
+          linked_payment: linkedPaymentOf(
+            invoice,
+            ledger.movements.map((movement) => movement.transaction),
+          ),
+        })) as unknown as JsonValue,
     }),
     "ledger.status": status,
     "ledger.preflight": preflight,

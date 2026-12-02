@@ -31,7 +31,7 @@ from ...core.i18n.render import tr
 from ...domain.calculations.registry.modelo_localization import binding_label_text
 from ...domain.modelos.verification_report import ModeloVerificationFinding
 from ...domain.user_profile.labels import profile_field_label_key
-from .value_presentation import format_casilla_value, money_words
+from .value_presentation import amount_in_currency_words, format_casilla_value, money_words
 
 #: What a producer states for a list of periods that is empty.
 NO_PERIODS_FACT: Final = "none"
@@ -75,6 +75,8 @@ class FindingFactKind(StrEnum):
     OFFICIAL_CODE = "official_code"
     #: A number the filer reads printed on one of their own documents, such as an invoice number, kept as written.
     DOCUMENT_NUMBER = "document_number"
+    #: An ISO 4217 currency code, written as its code; an amount keyed to it is written in that currency.
+    CURRENCY = "currency"
     #: Canonical ``section.field`` profile addresses joined by ``,``, each written as the profile labels it.
     PROFILE_FIELDS = "profile_fields"
     #: An identifier with no meaning to the filer; kept for technical details, never in the sentence.
@@ -93,6 +95,7 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         # Dates.
         "activity_start_date": FindingFactKind.DATE,
         "transaction_date": FindingFactKind.DATE,
+        "invoice_date": FindingFactKind.DATE,
         # Boxes, by casilla id or printed number.
         "casilla_id": FindingFactKind.BOX,
         "open_casilla_id": FindingFactKind.BOX,
@@ -195,6 +198,9 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "expected": FindingFactKind.OFFICIAL_CODE,
         # Numbers printed on the filer's own documents.
         "invoice_number": FindingFactKind.DOCUMENT_NUMBER,
+        # An invoice's total, written in the currency its own fact names.
+        "invoice_total": FindingFactKind.MONEY,
+        "invoice_currency": FindingFactKind.CURRENCY,
         # Profile details, by the labels the profile shows them under.
         "profile_fields": FindingFactKind.PROFILE_FIELDS,
         # The filer's own sector names in their prorrata register, kept as written.
@@ -216,6 +222,8 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "fact_id": FindingFactKind.TECHNICAL,
         "group_code": FindingFactKind.TECHNICAL,
         "invoice_id": FindingFactKind.TECHNICAL,
+        # The earlier declaration a finding opens, served as the line's door and never written.
+        "source_work_unit_id": FindingFactKind.TECHNICAL,
         "iva_category_code": FindingFactKind.TECHNICAL,
         "mismatch_kind": FindingFactKind.TECHNICAL,
         "origin_code": FindingFactKind.TECHNICAL,
@@ -248,6 +256,9 @@ A verification report keeps the facts its run produced, so a sentence whose
 fact was added later reads that fact from the earlier one rather than show its
 placeholder.
 """
+
+_CURRENCY_OF_AMOUNT_FACTS: Final[Mapping[str, str]] = MappingProxyType({"invoice_total": "invoice_currency"})
+"""An amount fact keyed to the fact naming its currency, so the amount is written in that currency."""
 
 _PERIOD_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
     {
@@ -347,9 +358,11 @@ def _box(value: FindingFactValue, box_words: Mapping[str, str], language: Output
 def _binding(
     value: FindingFactValue, box_words: Mapping[str, str], modelo: str | None, language: OutputLanguage
 ) -> str:
-    """The box the form fills from a binding, else the label the binding declares, never its identifier.
+    """The box the form fills from a binding, else the words it shows it with or its label, never its identifier.
 
-    Several bindings joined by ``|`` are each written so, in turn.
+    The result is a whole phrase the sentence names it by: a numbered box as
+    that box, words as a quoted name, so no sentence puts a name where a box
+    number goes. Several bindings joined by ``|`` are each written so, in turn.
     """
     if BINDING_LIST_SEPARATOR in str(value):
         return ", ".join(
@@ -360,12 +373,20 @@ def _binding(
     text = str(value)
     words = box_words.get(text)
     if words is not None and words:
-        return words
+        return _box_phrase(words, language) if _BOX_NUMBER.fullmatch(words) else _named_phrase(words, language)
     if modelo is not None:
         label = binding_label_text(modelo, text, locale=language.value)
         if label != text:
-            return label
-    return _in_words(_UNNUMBERED_BOX_LOCALE_KEY, language)
+            return _named_phrase(label, language)
+    return _box_phrase(_in_words(_UNNUMBERED_BOX_LOCALE_KEY, language), language)
+
+
+def _box_phrase(box: str, language: OutputLanguage) -> str:
+    return tr("application.modelo.finding_fact.binding_box", locale=language.value, box=box)
+
+
+def _named_phrase(words: str, language: OutputLanguage) -> str:
+    return tr("application.modelo.finding_fact.binding_named", locale=language.value, label=words)
 
 
 def _boxes(value: FindingFactValue, box_words: Mapping[str, str], language: OutputLanguage) -> str:
@@ -430,6 +451,7 @@ _VALUE_WRITERS: Final[Mapping[FindingFactKind, Callable[[FindingFactValue, Outpu
         FindingFactKind.YEAR: _year,
         FindingFactKind.OFFICIAL_CODE: _official_code,
         FindingFactKind.DOCUMENT_NUMBER: _document_number,
+        FindingFactKind.CURRENCY: _official_code,
         FindingFactKind.PROFILE_FIELDS: _profile_fields,
         FindingFactKind.EUROS: _euros,
     }
@@ -506,6 +528,11 @@ def finding_message_text(
             stated[name] = stated[earlier]
     facts: dict[str, str] = {}
     for name, value in stated.items():
+        currency = stated.get(_CURRENCY_OF_AMOUNT_FACTS.get(name, ""))
+        amount = None if currency is None else _figure(value)
+        if currency is not None and amount is not None:
+            facts[name] = amount_in_currency_words(amount, str(currency), language)
+            continue
         text = fact_text(
             FINDING_FACT_KINDS.get(name, FindingFactKind.TECHNICAL),
             value,

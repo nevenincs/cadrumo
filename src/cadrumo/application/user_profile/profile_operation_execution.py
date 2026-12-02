@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from functools import partial
 from uuid import UUID
 
 from pydantic import BaseModel, SecretStr
@@ -29,7 +30,7 @@ from .bundle_export_contracts import (
 )
 from .capsule_record import ProfileRecordConflictError
 from .descendant_rows import replace_profile_descendants
-from .fact_write import apply_manager_profile_field_mutation
+from .fact_write import judge_manager_profile_field_mutation, publish_manager_profile_field_mutation
 from .plantilla_media_rows import PlantillaMediaWriteSurface, remove_plantilla_media_year, set_plantilla_media_year
 from .profile_operation_contracts import (
     PROFILE_ASCENDANTS_PHASES,
@@ -88,18 +89,35 @@ async def _profile_mutation_section(context: OperationExecutorContext) -> AsyncG
             yield
         except ProfileRecordConflictError as error:
             await context.events.effect(OperationEffect.NONE)
-            details = error.context or {}
-            _LOGGER.warning(
-                "profile edit conflict operation=%s definition=%s fields=%s "
-                "expected_revision=%s current_revision=%s digest_matches=%s",
-                context.identity.operation_id,
-                context.identity.definition_id,
-                details.get("field_paths", ()),
-                details.get("expected_revision"),
-                details.get("current_revision"),
-                details.get("digest_matches"),
-            )
+            _log_profile_edit_conflict(error, context)
             raise
+
+
+def _log_profile_edit_conflict(error: ProfileRecordConflictError, context: OperationExecutorContext) -> None:
+    details = error.context or {}
+    _LOGGER.warning(
+        "profile edit conflict operation=%s definition=%s fields=%s "
+        "expected_revision=%s current_revision=%s digest_matches=%s",
+        context.identity.operation_id,
+        context.identity.definition_id,
+        details.get("field_paths", ()),
+        details.get("expected_revision"),
+        details.get("current_revision"),
+        details.get("digest_matches"),
+    )
+
+
+async def _judged_before_effect[JudgedT](judge: Callable[[], JudgedT], context: OperationExecutorContext) -> JudgedT:
+    """Judge a profile change off the event loop before any effect is announced.
+
+    A refusal raised here wrote nothing and announced no effect, so it settles
+    as a refusal with no effect instead of an uncertain write.
+    """
+    try:
+        return await asyncio.to_thread(judge)
+    except ProfileRecordConflictError as error:
+        _log_profile_edit_conflict(error, context)
+        raise
 
 
 def _require_active_profile_subject[PayloadT: BaseModel](request: OperationRequest[PayloadT], profile_id: UUID) -> None:
@@ -149,18 +167,30 @@ class ProfileFieldMutationOperationExecutor:
         value = validate_profile_field_answer(
             build_setup_flow(context.authority_operation), path=payload.path, value=payload.value
         )
+        decode = context.authority_operation.profile_decode_context()
+        # The write door judges the change before the effect turns uncertain, so
+        # a refusal settles with nothing written rather than as a possible write.
+        judged = await _judged_before_effect(
+            partial(
+                judge_manager_profile_field_mutation,
+                profile_id=str(payload.profile_id),
+                path=payload.path,
+                value=value,
+                expected_revision=payload.expected_revision,
+                expected_content_digest=payload.expected_content_digest,
+                profile_decode_context=decode,
+            ),
+            context,
+        )
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_FIELD_MUTATION_PHASES[1])
         async with _profile_mutation_section(context):
             record = await await_cancellation_complete(
                 asyncio.to_thread(
-                    apply_manager_profile_field_mutation,
+                    publish_manager_profile_field_mutation,
+                    judged,
                     profile_id=str(payload.profile_id),
-                    path=payload.path,
-                    value=value,
-                    expected_revision=payload.expected_revision,
-                    expected_content_digest=payload.expected_content_digest,
-                    profile_decode_context=context.authority_operation.profile_decode_context(),
+                    profile_decode_context=decode,
                 ),
                 task_name="profile-field-mutation",
             )
@@ -186,24 +216,35 @@ class ProfilePatchOperationExecutor:
         context: OperationExecutorContext,
     ) -> str:
         from ..wizard.catalogue import build_setup_flow
-        from ..wizard.patch_edit import apply_profile_patch
+        from ..wizard.patch_edit import judge_profile_patch, publish_profile_patch
 
         payload = request.payload
         _require_active_profile_subject(request, payload.profile_id)
         await context.events.phase(PROFILE_PATCH_PHASES[0])
         flow = build_setup_flow(context.authority_operation)
+        # The patch is judged whole before the effect turns uncertain, so a
+        # refused patch settles with nothing written rather than as a possible write.
+        judged = await _judged_before_effect(
+            partial(
+                judge_profile_patch,
+                flow=flow,
+                profile_id=str(payload.profile_id),
+                expected_revision=payload.expected_revision,
+                expected_content_digest=payload.expected_content_digest,
+                supplied={item.question_id: item.value for item in payload.values},
+                colegio_concertado=payload.colegio_concertado,
+                operation=context.authority_operation,
+            ),
+            context,
+        )
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_PATCH_PHASES[1])
         async with _profile_mutation_section(context):
             record = await await_cancellation_complete(
                 asyncio.to_thread(
-                    apply_profile_patch,
-                    flow=flow,
+                    publish_profile_patch,
+                    judged,
                     profile_id=str(payload.profile_id),
-                    expected_revision=payload.expected_revision,
-                    expected_content_digest=payload.expected_content_digest,
-                    supplied={item.question_id: item.value for item in payload.values},
-                    colegio_concertado=payload.colegio_concertado,
                     operation=context.authority_operation,
                 ),
                 task_name="profile-atomic-patch",

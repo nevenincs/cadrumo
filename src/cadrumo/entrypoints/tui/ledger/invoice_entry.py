@@ -39,7 +39,7 @@ _TEXT_FIELDS: Final[tuple[tuple[str, bool], ...]] = (
     ("operation_date", False),
     ("taxable_base", False),
     ("iva_rate", False),
-    ("iva_category", False),
+    ("iva_category", True),
     ("currency", True),
     ("retention_rate", False),
     ("retention_amount", False),

@@ -29,7 +29,7 @@ def test_recorded_amount_is_not_recalculated_from_ledger() -> None:
         address.qualified(): value for block in plan_value_blocks(plan) for address, value in block.addressed_values()
     }
     assert cells["'Cálculos'!B5"] == "29"
-    assert cells["'Cálculos'!E5"] == Decimal("99.75")
+    assert cells["'Cálculos'!D5"] == Decimal("99.75")
     assert cells["'Procedencia'!A5"] == "Casilla 29"
     assert cells["'Detalle'!R5"] == Decimal("25.20")
     assert cells["'Evidencia'!E5"] == "Evidence missing"
@@ -125,5 +125,5 @@ def test_proven_zero_keeps_numeric_zero() -> None:
         language=OutputLanguage.ES,
     )
     cells = {cell.address.qualified(): cell.value for cell in plan.value_cells}
-    assert cells["'Cálculos'!E5"] == Decimal("0")
+    assert cells["'Cálculos'!D5"] == Decimal("0")
     assert "0.00" not in cells.values()

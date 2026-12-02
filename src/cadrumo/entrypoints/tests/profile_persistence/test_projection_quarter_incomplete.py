@@ -46,17 +46,17 @@ from .projection_m130_seeding_support import QuarterSeeding, run_projection
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _YEAR = 2025
-#: The answers about earlier filings the first quarter refuses without, by binding.
-_EARLIER_FILING_ANSWERS = (
-    ("irpf.previous_year_economic_activity_net_income", "13000"),
+#: The answer about an earlier filing the first quarter refuses without, by binding. Its earlier-quarter carries
+#: (boxes 05 and 15) are a proven zero, since no earlier quarter of the year exists, so they are never asked.
+_EARLIER_FILING_ANSWERS = (("irpf.previous_year_economic_activity_net_income", "13000"),)
+#: What the form asks the filer for in the bare quarter, by address: the previous year's net income, behind the
+#: reduction for net yields, which has no box of its own.
+_OPEN_ADDRESSES = (("binding", "irpf.previous_year_economic_activity_net_income"),)
+#: A later quarter's answers: the same income, and its earlier-quarter carries, which it does read.
+_LATER_QUARTER_ANSWERS = (
+    *_EARLIER_FILING_ANSWERS,
     ("modelo-130-resultados-negativos-anteriores", "0"),
     ("modelo-130-pagos-fraccionados-anteriores", "0"),
-)
-#: What the form asks the filer for in the bare quarter, by address: the negative results of earlier quarters, behind
-#: box 15, and the previous year's net income, behind the reduction for net yields, which has no box of its own.
-_OPEN_ADDRESSES = (
-    ("binding", "modelo-130-resultados-negativos-anteriores"),
-    ("binding", "irpf.previous_year_economic_activity_net_income"),
 )
 _FACTS = (
     UserProfileFact(path="taxpayer_type.irpf_income_categories", value="actividad_economica"),
@@ -126,7 +126,7 @@ def _open_fields(work: SeededOperatorWork, language: str) -> dict[tuple[str, str
     }
 
 
-def _answer(work: SeededOperatorWork) -> None:
+def _answer(work: SeededOperatorWork, answers: tuple[tuple[str, str], ...] = _EARLIER_FILING_ANSWERS) -> None:
     applied = work.apply(
         binding=tuple(
             ModeloBindingEditIntentV1(
@@ -134,7 +134,7 @@ def _answer(work: SeededOperatorWork) -> None:
                 kind=ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE,
                 value=value,
             )
-            for binding_id, value in _EARLIER_FILING_ANSWERS
+            for binding_id, value in answers
         )
     )
     assert applied.refusal is None
@@ -192,7 +192,7 @@ def test_the_refusal_serves_the_step_that_opens_the_quarter(tmp_path: Path) -> N
 def test_the_refusal_names_the_earliest_quarter_that_lacks_a_box(tmp_path: Path) -> None:
     with _bare_quarter(tmp_path) as first:
         second = first.sibling("2T")
-        _answer(second)
+        _answer(second, _LATER_QUARTER_ANSWERS)
         assert "19" in second.require_head().casilla_values
         detail = _refused_in(first, "en")
         step = detail.next_step

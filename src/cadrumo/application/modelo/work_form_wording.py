@@ -149,6 +149,10 @@ HELD_ZERO_LOCALE_KEYS: Final[Mapping[ModeloFormOrigin, str]] = MappingProxyType(
 )
 """Words for an origin that says nobody entered the box, when the box still holds a zero: never "empty"."""
 _AEAT_IMPORTED_ON_LOCALE_KEY: Final[str] = "workspace.modelo.origin_source.aeat_imported_on"
+_INFORMATIONAL_EMPTY_LOCALE_KEY: Final[str] = "workspace.modelo.origin_empty.informational"
+"""Words for an identification or reference box that holds nothing yet: it has no value, not a reference value."""
+_THIS_DECLARATION_WORDS_LOCALE_KEY: Final[str] = "workspace.modelo.origin_source.this_declaration"
+"""Words for a value the declaration takes from its own address, which is known before anything is calculated."""
 
 
 def holds_nothing(value: ModeloFormScalar) -> bool:
@@ -156,6 +160,12 @@ def holds_nothing(value: ModeloFormScalar) -> bool:
     if value is None or value is False:
         return True
     return isinstance(value, str) and not value.strip()
+
+
+def of_this_declaration(field: ModeloFormField) -> bool:
+    """Whether a field holds one of the declaration's own identification values: its exercise or its period."""
+    source = field.source
+    return source is not None and source.family is SourceFamily.THIS_DECLARATION
 
 
 def set_by_form(field: ModeloFormField) -> bool:
@@ -286,6 +296,8 @@ def _special_origin_words(
         return held
     if set_by_form(field):
         return tr(_FORM_SET_WORDS_LOCALE_KEY, locale=locale)
+    if of_this_declaration(field):
+        return tr(_THIS_DECLARATION_WORDS_LOCALE_KEY, locale=locale)
     if aeat_imported is not None and language is not None and _from_aeat_data(field):
         return tr(_AEAT_IMPORTED_ON_LOCALE_KEY, date=date_text(aeat_imported, language), locale=locale)
     if no_earlier_filing(field):
@@ -294,7 +306,7 @@ def _special_origin_words(
 
 
 def _held_origin_words(field: ModeloFormField, *, recorded: bool, locale: str) -> str | None:
-    """The words for a stated absence, a filed value or a held zero, which outrank every other origin."""
+    """The words for a stated absence, a filed value, a held zero or an empty reference box, which outrank the rest."""
     if field.stated_absent is not None:
         return tr(STATED_ABSENT_LOCALE_KEYS[field.stated_absent], locale=locale)
     if field.stated_prior_value is not None:
@@ -303,6 +315,8 @@ def _held_origin_words(field: ModeloFormField, *, recorded: bool, locale: str) -
         return tr(FILED_LOCALE_KEYS[field.origin], locale=locale)
     if field.origin in HELD_ZERO_LOCALE_KEYS and holds_zero(field.value):
         return tr(HELD_ZERO_LOCALE_KEYS[field.origin], locale=locale)
+    if field.origin is ModeloFormOrigin.INFORMATIONAL and holds_nothing(field.value) and not set_by_form(field):
+        return tr(_INFORMATIONAL_EMPTY_LOCALE_KEY, locale=locale)
     return None
 
 
@@ -457,10 +471,11 @@ def _without_trailing_zeros(value: Decimal) -> Decimal:
     return value.quantize(Decimal(1)) if value == value.to_integral_value() else value.normalize()
 
 
-def field_value_text(field: ModeloFormField, language: OutputLanguage) -> str | None:
+def field_value_text(field: ModeloFormField, language: OutputLanguage, *, period: Period | None = None) -> str | None:
     """The figure a box shows, as the filer's language writes it, or ``None`` when it shows none.
 
-    A rate box whose value is its row's rate shows that rate. A box that does
+    A box holding the declaration's own ``period`` names it in words, as the
+    declaration's title does. A rate box whose value is its row's rate shows that rate. A box that does
     not apply, waits on a calculation, could not be worked out, was cleared or
     waits on an import shows no figure, whatever it still holds; nor does an
     empty box, a box the design fixes and prints nothing for, or a rate whose
@@ -475,6 +490,8 @@ def field_value_text(field: ModeloFormField, language: OutputLanguage) -> str | 
     value = field.value
     if value is None or field.origin in _NO_FIGURE_ORIGINS or field.origin in _ABSENT_ORIGINS or bare_rate(field):
         return None
+    if period is not None and of_this_declaration(field) and value == period.registry_token:
+        return period_words(period, language)
     unit = own_ratio_unit(field)
     if unit in _RATE_READINGS and isinstance(value, Decimal):
         # A rate reads as the printed form writes one, "2 %" rather than "2.00 %"; dropping zeros rounds nothing.
@@ -554,7 +571,7 @@ def worded_form(form: ModeloWorkForm) -> ModeloWorkForm:
                 ),
                 "origin_explanation": origin_explanation(field, language),
                 "editability_words": editability_text(field, language),
-                "value_text": field_value_text(field, language),
+                "value_text": field_value_text(field, language, period=form.period),
             }
         )
 
@@ -606,6 +623,7 @@ __all__ = [
     "modelo_number",
     "modelo_title",
     "no_earlier_filing",
+    "of_this_declaration",
     "origin_explanation",
     "origin_source_words_key",
     "origin_words",

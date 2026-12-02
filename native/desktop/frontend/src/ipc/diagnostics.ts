@@ -201,6 +201,12 @@ export type WebviewFailure =
         reasonHresult?: number;
         exitCodeHresult?: number;
       };
+      /** What the shell did about it; absent when nothing was needed. */
+      recovery?:
+        | "reloaded"
+        | "reloaded_to_report_failure"
+        | "reload_failed"
+        | "not_reloaded";
     }
   | {
       event: "monitor_unavailable";

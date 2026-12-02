@@ -176,6 +176,8 @@ async function readMissing(
           read.get(id)?.gasto_capital_inmobiliario_words_language ?? null,
         // Nor whether it reads a spending category: the plan locks no cell.
         takes_expense_category: read.get(id)?.takes_expense_category ?? true,
+        linked_invoice_classification:
+          read.get(id)?.linked_invoice_classification ?? null,
       });
     } catch (error) {
       return readFailure(error);

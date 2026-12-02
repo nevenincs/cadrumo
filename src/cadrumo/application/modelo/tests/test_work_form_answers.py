@@ -31,7 +31,12 @@ from ....domain.calculations.registry.schema_form_layouts import (
 from ....domain.modelos.calculation_revision import CalculationRevisionState
 from ....domain.modelos.codes import ModeloCode
 from ..edit_admission import permitted_binding_entry
-from ..edit_models import ModeloEditWritableBindingOverrideSurfaceEntryV1
+from ..edit_models import (
+    ModeloEditNonWritableBindingOverrideSurfaceEntryV1,
+    ModeloEditNonWritableReason,
+    ModeloEditPermittedSurfaceEntryV1,
+    ModeloEditWritableBindingOverrideSurfaceEntryV1,
+)
 from ..row_filled_bindings import row_filled_binding_ids
 from ..work_form import build_modelo_work_form
 from ..work_form_field_vocabulary import (
@@ -52,11 +57,17 @@ from .work_form_fixture import built_form, uncalculated_review
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
-#: The first quarter's answers about earlier filings that no box of its layout takes.
+#: The answers about earlier filings that no box of the 130 layout takes: the previous year's income, asked
+#: in every quarter, and the earlier quarters' undeducted negative results, which the first quarter has none of.
 _PREVIOUS_YEAR_INCOME = "irpf.previous_year_economic_activity_net_income"
 _EARLIER_NEGATIVE_RESULTS = "modelo-130-resultados-negativos-anteriores"
 #: The earlier quarters' payments, which box 05 takes as its own carried value.
 _EARLIER_PAYMENTS = "modelo-130-pagos-fraccionados-anteriores"
+#: The carries the 130 instructions read from "autoliquidaciones anteriores [...] del mismo ejercicio" (boxes 05
+#: and 15): the first quarter has no earlier quarter of its ejercicio, so each is a proven zero there.
+_EARLIER_QUARTER_CARRIES = frozenset({_EARLIER_NEGATIVE_RESULTS, _EARLIER_PAYMENTS})
+_FIRST_QUARTER = "1T"
+_LATER_QUARTERS = ("2T", "3T", "4T")
 
 
 def _reachable(operation: PinnedAuthorityOperation) -> dict[tuple[str, str], tuple[int, str]]:
@@ -276,12 +287,10 @@ def test_the_first_quarter_serves_its_earlier_filing_answers_with_their_words(
 ) -> None:
     form, _snapshot = _form(operation, "130", 2025, "1T", language)
 
+    # No earlier quarter of the ejercicio exists, so its negative results are never asked for.
     assert [
         str(field.address.binding_id) for field in form.answers if isinstance(field.address, ModeloFormBindingAddressV1)
-    ] == [
-        _EARLIER_NEGATIVE_RESULTS,
-        _PREVIOUS_YEAR_INCOME,
-    ]
+    ] == [_PREVIOUS_YEAR_INCOME]
     income = _answer(form, _PREVIOUS_YEAR_INCOME)
     assert income.data_type == "money"
     assert income.edit_address == income.address
@@ -307,7 +316,7 @@ def test_the_answers_group_counts_what_the_answers_ask_and_the_outline_still_sum
     (group,) = groups
     assert group.section_ids == () and group.applies is True
     assert group.heading.disclosure is ModeloFormTextDisclosure.LOCALIZED and group.heading.text != group.id
-    assert group.counts.total == len(form.answers) == 2
+    assert group.counts.total == len(form.answers) == 1
     assert group.counts.needs_you == sum(1 for field in form.answers if field.standing is ModeloFormStanding.NEEDS_YOU)
     for tally in ("total", "needs_you", "could_not_calculate", "blocked"):
         assert getattr(form.counts, tally) == sum(getattr(each.counts, tally) for each in form.outline), tally
@@ -322,7 +331,9 @@ def test_a_form_without_an_untaken_override_has_no_answers_group(operation: Pinn
 
 
 def test_an_override_the_layout_already_places_is_not_answered_again(operation: PinnedAuthorityOperation) -> None:
-    revision_id = str(operation.revision_for_context("130", filing_year=2025, period="1T").id)
+    revision_id = str(
+        operation.revision_for_context("130", filing_year=operation.supported_filing_years().horizon, period="2T").id
+    )
     layout = operation.form_layout("130", revision_id)
     assert layout is not None
     first_page = layout.pages[0]
@@ -344,7 +355,7 @@ def test_an_override_the_layout_already_places_is_not_answered_again(operation: 
         }
     )
 
-    form, _snapshot = _form(operation, "130", 2025, "1T", layout=moved)
+    form, _snapshot = _form(operation, "130", operation.supported_filing_years().horizon, "2T", layout=moved)
 
     assert [field.address for field in form.answers] == [
         ModeloFormBindingAddressV1(binding_id=_EARLIER_NEGATIVE_RESULTS)
@@ -358,10 +369,7 @@ def test_a_filed_quarter_still_shows_its_answers_but_offers_none_for_editing(
 ) -> None:
     form = built_form(operation, "130", 2025, "1T", lifecycle=CalculationRevisionState.PRESENTADO, held={"19": "0.00"})
 
-    assert {field.address for field in form.answers} == {
-        ModeloFormBindingAddressV1(binding_id=_PREVIOUS_YEAR_INCOME),
-        ModeloFormBindingAddressV1(binding_id=_EARLIER_NEGATIVE_RESULTS),
-    }
+    assert {field.address for field in form.answers} == {ModeloFormBindingAddressV1(binding_id=_PREVIOUS_YEAR_INCOME)}
     assert all(field.editability is ModeloFormEditability.NO_ADMISSION for field in form.answers)
     assert all(field.standing is not ModeloFormStanding.NEEDS_YOU for field in form.answers)
 
@@ -381,7 +389,7 @@ def test_an_empty_answer_whose_box_could_not_be_worked_out_needs_the_filer(opera
 
     # Before any calculation nothing says the boxes they feed failed, so the answers read optional.
     assert {field.origin for field in before.answers} == {ModeloFormOrigin.OPTIONAL_EMPTY}
-    # Once boxes 13 and 15 could not be worked out, the empty answers feeding them are what is missing.
+    # Once box 13 could not be worked out, the empty answer feeding it is what is missing.
     assert {field.box: field.origin for field in after.fields() if field.box in {"13", "15"}} == {
         "13": ModeloFormOrigin.CALCULATION_FAILED,
         "15": ModeloFormOrigin.CALCULATION_FAILED,
@@ -390,3 +398,70 @@ def test_an_empty_answer_whose_box_could_not_be_worked_out_needs_the_filer(opera
     assert {field.standing for field in after.answers} == {ModeloFormStanding.NEEDS_YOU}
     answers_group = next(group for group in after.outline if group.kind is ModeloFormOutlineKind.ANSWERS)
     assert answers_group.counts.needs_input == len(after.answers)
+
+
+def _carry_entries(
+    operation: PinnedAuthorityOperation, year: int, code: str
+) -> dict[str, ModeloEditPermittedSurfaceEntryV1]:
+    """What the admission says of each earlier-quarter carry of the 130 revision filed for ``year`` and ``code``."""
+    period = Period.from_year_and_code(year, code)
+    revision_id = str(operation.revision_for_context("130", filing_year=year, period=code).id)
+    revision = modelo_form_snapshot(operation, ModeloCode("130"), year, period, revision_id).revision
+    row_filled = row_filled_binding_ids(revision, operation.form_layout("130", revision.id))
+    return {
+        str(binding.id): permitted_binding_entry(binding, revision=revision, period=code, row_filled=row_filled)
+        for binding in revision.bindings
+        if str(binding.id) in _EARLIER_QUARTER_CARRIES
+    }
+
+
+def _envelope_years_filing_the_130(operation: PinnedAuthorityOperation) -> tuple[int, ...]:
+    years: list[int] = []
+    for year in operation.supported_filing_years().years:
+        try:
+            for code in (_FIRST_QUARTER, *_LATER_QUARTERS):
+                operation.revision_for_context("130", filing_year=year, period=code)
+        except (NoRevisionForPeriodError, EjercicioOrdenNotYetPublishedError):
+            continue
+        years.append(year)
+    return tuple(years)
+
+
+def test_the_first_quarter_admits_no_earlier_quarter_figure_in_any_envelope_year(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    years = _envelope_years_filing_the_130(operation)
+    assert years, "the support envelope files no 130 quarter, so this proves nothing"
+
+    for year in years:
+        entries = _carry_entries(operation, year, _FIRST_QUARTER)
+        assert set(entries) == _EARLIER_QUARTER_CARRIES, year
+        for binding_id, entry in entries.items():
+            assert isinstance(entry, ModeloEditNonWritableBindingOverrideSurfaceEntryV1), (year, binding_id)
+            assert entry.reason is ModeloEditNonWritableReason.NOT_READ_BY_CALCULATION, (year, binding_id)
+
+
+def test_every_later_quarter_still_admits_its_earlier_quarter_figures_in_every_envelope_year(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    years = _envelope_years_filing_the_130(operation)
+    assert years, "the support envelope files no 130 quarter, so this proves nothing"
+
+    for year in years:
+        for code in _LATER_QUARTERS:
+            entries = _carry_entries(operation, year, code)
+            assert set(entries) == _EARLIER_QUARTER_CARRIES, (year, code)
+            for binding_id, entry in entries.items():
+                assert isinstance(entry, ModeloEditWritableBindingOverrideSurfaceEntryV1), (year, code, binding_id)
+
+
+def test_a_later_quarter_asks_for_the_earlier_quarters_negative_results_and_the_first_does_not(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    year = _envelope_years_filing_the_130(operation)[-1]
+    first, _snapshot = _form(operation, "130", year, _FIRST_QUARTER)
+    second, _snapshot = _form(operation, "130", year, _LATER_QUARTERS[0])
+
+    asked = ModeloFormBindingAddressV1(binding_id=_EARLIER_NEGATIVE_RESULTS)
+    assert asked not in {field.address for field in first.answers}
+    assert [field.address for field in second.answers if field.address == asked] == [asked]

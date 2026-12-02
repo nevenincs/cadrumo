@@ -26,6 +26,7 @@ from ...domain.iva_compensation.reconciliation import (
     IvaCompensationReconciliationDecision,
 )
 from ...domain.modelos.errors import ModeloError
+from ...domain.modelos.work_unit import WorkUnit
 from ..operations.next_step import (
     OperationNextStepErrorMixin,
     OperationNextStepWording,
@@ -36,12 +37,14 @@ from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from .action_errors import ModeloPreconditionErrorMixin
 from .iva_wallet_prior_period import prior_compensation_source_period
 from .iva_wallet_refusal_profiles import (
+    IVA_WALLET_DECLARED_CARRY_SCENARIOS,
     IVA_WALLET_OPENING_BALANCE_ACTION_ID,
     IVA_WALLET_OPENING_BALANCE_SCENARIOS,
     IVA_WALLET_OVERRIDE_ACTION_ID,
     IVA_WALLET_OVERRIDE_SCENARIOS,
 )
 from .preconditions import ModeloPreconditionFailure, build_modelo_precondition_failure
+from .projection_next_steps import open_work_step
 from .refusal_door_verdicts import caller_defect_verdict
 from .work_form_wording import modelo_number, period_words
 
@@ -254,6 +257,7 @@ def _wallet_action(
     carry_period: Period | None,
     carry_revision: ModeloRevision | None,
     local_amount: Decimal | None,
+    earlier_declaration: WorkUnit | None = None,
 ) -> tuple[
     str | None,
     Mapping[str, str | int | bool | Decimal] | None,
@@ -270,7 +274,7 @@ def _wallet_action(
             ("amount",),
             open_iva_wallet_opening_balance_step(modelo=form_for_role("iva.periodic"), period=balance_period),
         )
-    if reason_code in IVA_WALLET_OVERRIDE_SCENARIOS:
+    if reason_code in IVA_WALLET_OVERRIDE_SCENARIOS or reason_code in IVA_WALLET_DECLARED_CARRY_SCENARIOS:
         if carry_period is None:
             raise InternalInvariantError(
                 f"iva wallet refusal {reason_code} is settled by an override of a period it did not name",
@@ -280,10 +284,17 @@ def _wallet_action(
             "filing_year": carry_period.filing_year,
             "period": carry_period.registry_token,
         }
+        # A carry read from an earlier return only calculated here is first settled by registering
+        # that return as presented, so its declaration is the door; stating the declared amount is the action.
+        step = (
+            open_work_step(earlier_declaration)
+            if earlier_declaration is not None and reason_code in IVA_WALLET_DECLARED_CARRY_SCENARIOS
+            else None
+        )
         # A decision that records no amount from the taxpayer's records leaves it to them too.
         if local_amount is None:
-            return IVA_WALLET_OVERRIDE_ACTION_ID, known, ("amount", "evidence_locator", "reason"), None
-        return IVA_WALLET_OVERRIDE_ACTION_ID, {**known, "amount": local_amount}, ("evidence_locator", "reason"), None
+            return IVA_WALLET_OVERRIDE_ACTION_ID, known, ("amount", "evidence_locator", "reason"), step
+        return IVA_WALLET_OVERRIDE_ACTION_ID, {**known, "amount": local_amount}, ("evidence_locator", "reason"), step
     return None, None, (), None
 
 
@@ -299,6 +310,7 @@ def raise_iva_wallet_precondition(
     carry_period: Period | None = None,
     carry_revision: ModeloRevision | None = None,
     local_amount: Decimal | None = None,
+    earlier_declaration: WorkUnit | None = None,
 ) -> Never:
     """Raise one locale-neutral IVA-wallet readiness refusal, or ``error_type`` where it is no refusal.
 
@@ -311,13 +323,20 @@ def raise_iva_wallet_precondition(
     is one an explicit override settles, the action names the period and
     ``local_amount``, the carry the taxpayer's own records give, and leaves the
     reason and the evidence to the taxpayer, and the amount too where the decision
-    records none. A refusal for either kind of reason that does not name the
+    records none. Where the carry is read from an earlier return only calculated
+    here, ``earlier_declaration`` is that return's declaration, which the refusal
+    offers to open first, since registering it as presented settles the carry.
+    A refusal for either kind of reason that does not name the
     period is an invariant breach. Nothing is written either way.
 
     Parameter types: ``carry_revision`` (:class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`).
     """
     action_id, action_argument_values, missing_action_arguments, next_step = _wallet_action(
-        reason_code, carry_period=carry_period, carry_revision=carry_revision, local_amount=local_amount
+        reason_code,
+        carry_period=carry_period,
+        carry_revision=carry_revision,
+        local_amount=local_amount,
+        earlier_declaration=earlier_declaration,
     )
     error = error_type(
         translated_message=translated_message,

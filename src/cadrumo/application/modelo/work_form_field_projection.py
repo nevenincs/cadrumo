@@ -18,7 +18,6 @@ from ...domain.calculations.registry.schema_input_kind import InputKind
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...domain.filing.schema import ModeloValueKind
 from .printed_boxes import printed_box_number
-from .source_policy import source_policy
 from .work_form_binding_statement import with_binding_statements
 from .work_form_errors import ModeloWorkFormLayoutError
 from .work_form_facts import ModeloFormFieldFacts
@@ -30,6 +29,7 @@ from .work_form_field_state import (
     casilla_editability,
     casilla_field_role,
     casilla_origin,
+    form_binding_policy,
     held_value_origin,
     summarize_bindings,
 )
@@ -55,7 +55,7 @@ from .work_form_localization import (
 )
 from .work_form_models import ModeloFormField, revised_field
 from .work_form_rates import parse_form_number
-from .work_form_sources import FIXED_BY_THE_FORM, bound_value_source, resolver_value_source
+from .work_form_sources import FIXED_BY_THE_FORM, OF_THIS_DECLARATION, bound_value_source, resolver_value_source
 from .work_review import ModeloWorkReviewCasilla
 
 
@@ -66,7 +66,7 @@ def casilla_facts(
     row, casilla = _casilla_source(casilla_id, context)
     required = casilla_id in context.required
     origin = casilla_origin(row, context, required=required or casilla_id in context.calculation_required.casilla_ids)
-    origin, value = _unworked_origin(casilla_id, origin, row.value, context)
+    origin, value = _unworked_origin(casilla_id, origin, _address_value(casilla_id, row.value, context), context)
     blockers = tuple(ModeloFormBlocker(code=blocker.native_code) for blocker in row.blocked_by)
     return ModeloFormFieldFacts(
         address=ModeloFormCasillaAddressV1(casilla_id=row.casilla_id),
@@ -157,7 +157,7 @@ def _casilla_field(
         required=row.casilla_id in context.required,
         unattributed=_unattributed(origin, row),
         role=casilla_field_role(row),
-        bindings=summarize_bindings(row),
+        bindings=summarize_bindings(row, context),
         source=_value_source(row, context),
         formula_id=row.formula_id,
         formula_operands=() if row.concrete_formula is None else row.concrete_formula.operand_refs,
@@ -171,8 +171,21 @@ def _casilla_field(
     return with_binding_statements(field, context)
 
 
+def _address_value(casilla_id: str, value: ModeloFormScalar, context: WorkFormContext) -> ModeloFormScalar:
+    """A box's value, or for an identification box still empty, what the declaration's own address gives it.
+
+    The exercise and period are known from the work itself, so they are shown
+    before anything is calculated; a calculation puts the same values there.
+    """
+    if value is None:
+        return context.address_values.get(casilla_id)
+    return value
+
+
 def _value_source(row: ModeloWorkReviewCasilla, context: WorkFormContext) -> ModeloFormValueSource | None:
-    """Name where a box's value comes from: its bindings, else the resolver that supplied the box directly."""
+    """Name where a box's value comes from: the declaration's own address, its bindings, or its resolver."""
+    if row.casilla_id in context.address_values:
+        return OF_THIS_DECLARATION
     from_bindings = bound_value_source(
         tuple(origin.binding_id for origin in row.concrete_bindings),
         bindings=context.bindings,
@@ -394,7 +407,7 @@ def project_binding_field(facts: ModeloFormFieldFacts, context: WorkFormContext)
     casillas = _binding_casillas(binding, context)
     label, help_text, box = _binding_presentation(binding, binding_id, context, casillas)
     raw = None if context.revision is None else context.revision.binding_overrides.get(binding.id)
-    policy = source_policy(binding.source)
+    policy = form_binding_policy(binding.id, binding.source, context)
     editability, reason = binding_input_editability(binding_id, policy.override_policy, context)
     origin = facts.origin
     field = ModeloFormField(

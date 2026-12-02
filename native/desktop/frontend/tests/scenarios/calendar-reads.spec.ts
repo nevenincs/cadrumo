@@ -11,6 +11,7 @@ import {
 import { calendarButton, messagesButton } from "../support/scenarioRail";
 import { list } from "../support/scenarioModelo";
 import { calendarReads, FIXTURE_DAY } from "../support/scenarioCalendar";
+import { FIXTURE_CALENDAR } from "../../src/dev/fixtures/calendar";
 import {
   fixtureDay,
   fixtureMonth,
@@ -59,8 +60,11 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
   await expect(rows).toHaveCount(9);
   await expect(rows.filter({ hasText: `${fixtureYear}-3T` })).toHaveCount(4);
   const late = rows.filter({ hasText: `${fixtureYear}-2T` }).first();
-  await expect(late).toContainText(label("desktop.calendar.state.late"));
-  await expect(late).toContainText(label("desktop.calendar.aeat.not_observed"));
+  await expect(late.locator("[data-slot=badge]")).toHaveText(
+    FIXTURE_CALENDAR.entries.find(
+      (entry) => entry.modelo === "130" && entry.period === `${fixtureYear}-2T`,
+    )!.filing_status_words,
+  );
   // How the returns stand is the declarations list's to say, in its words,
   // the pressing ones first, never a count of the months on screen.
   const served = list();

@@ -4,16 +4,16 @@ import { expect, test } from "@playwright/test";
 // expects, is a debug note; one asked again past that wait is a warning; the
 // refusal that ends the asking, and any refusal that does not pass by
 // waiting, is an error. A read that lists models is the exception: what it
-// answers of the person's setup is a state, noted at INFO. The real Tauri
+// answers of the person's setup is a state, noted at DEBUG. The real Tauri
 // adapter runs against a recording invoke boundary.
 
 type Report = { level: string; command: string | null; code: string | null };
 
 // A catalogue read that answers busy reports where the agent's start stands:
-// it is noted at INFO, said as the agent starting, and read again on the
+// it is noted at DEBUG, said as the agent starting, and read again on the
 // next status the service publishes. Nothing asks again on a timer, so two
 // minutes of the page's clock bring no further read.
-test("Local AI catalog read busy: noted at INFO and read again on the next published status, not on a timer", async ({
+test("Local AI catalog read busy: noted at DEBUG and read again on the next published status, not on a timer", async ({
   page,
 }) => {
   await page.clock.install();
@@ -128,7 +128,7 @@ test("Local AI catalog read busy: noted at INFO and read again on the next publi
   }
   expect(await view()).toEqual({
     reads: 1,
-    levels: ["INFO"],
+    levels: ["DEBUG"],
     status: "failed",
     failure: "agent_service_busy",
   });
@@ -158,7 +158,7 @@ type BusyColumn = {
   publish: () => void;
 };
 
-test("an agent column whose service stays busy notes each refusal at INFO and asks again only when a status is published", async ({
+test("an agent column whose service stays busy notes each refusal at DEBUG and asks again only when a status is published", async ({
   page,
 }) => {
   await page.clock.install();
@@ -236,14 +236,14 @@ test("an agent column whose service stays busy notes each refusal at INFO and as
     await page.clock.fastForward(5_000);
     await page.waitForTimeout(20);
   }
-  expect(await column()).toEqual({ reads: 1, levels: ["INFO"] });
+  expect(await column()).toEqual({ reads: 1, levels: ["DEBUG"] });
   await page.evaluate(() =>
     (window as unknown as { __busyColumn: BusyColumn }).__busyColumn.publish(),
   );
   await expect.poll(async () => (await column()).reads).toBe(2);
   await expect
     .poll(async () => (await column()).levels)
-    .toEqual(["INFO", "INFO"]);
+    .toEqual(["DEBUG", "DEBUG"]);
 });
 
 // A send the agent refuses for a model this computer does not hold, or for a

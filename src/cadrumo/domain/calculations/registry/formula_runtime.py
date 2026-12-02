@@ -527,6 +527,7 @@ def _prepare_calculation_state(
     resolved: _ResolvedCalculationInputs,
     *,
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
 ) -> _CalculationState:
     """Build registry maps and mutable accumulators after channel validation."""
     _validate_external_value_ids(
@@ -548,6 +549,7 @@ def _prepare_calculation_state(
         # unsupplied-input reading.
         unresolved_binding_ids=resolved.resolved_unresolved_bindings.difference(resolved.settled_bindings),
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
+        redirected_binding_casillas=redirected_binding_casillas,
     )
     formulas = {formula.target_casilla_id: formula for formula in resolved.revision.formulas}
     parameters = {parameter.id: parameter for parameter in resolved.revision.parameters}
@@ -590,6 +592,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
     recalculate_from_casilla_ids: frozenset[CasillaId] = frozenset(),
     recalculate_from_binding_ids: frozenset[BindingId] = frozenset(),
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
 ) -> RegistryCalculationResult:
     """Evaluate all computed formulas for a registry snapshot.
 
@@ -684,6 +687,12 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         unresolved_observation_backed_casilla_ids: Bound observation casillas
             whose missing value may be carried as unresolved by a saved
             amendment replay. Ordinary calculation callers leave this empty.
+        redirected_binding_casillas: The declared output redirects of the
+            revision: each binding no casilla binds and the casillas a peer
+            domain writes its value to. A redirected casilla with no supplied
+            input whose binding is listed in ``unresolved_binding_ids`` (and
+            not settled) is omitted like an unresolved bound casilla, so every
+            formula reading it is omitted too, never fed a zero.
     """
     resolved = _resolve_calculation_inputs(
         snapshot,
@@ -704,6 +713,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         snapshot,
         resolved,
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
+        redirected_binding_casillas=redirected_binding_casillas,
     )
     retained, overrides = retained_formula_observations or {}, formula_overrides or {}
     _install_saved_formula_observations(resolved.revision, state, retained=retained, overrides=overrides)
@@ -716,6 +726,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
             overrides=overrides,
             recalculate_from_casilla_ids=recalculate_from_casilla_ids,
             recalculate_from_binding_ids=recalculate_from_binding_ids,
+            redirected_binding_casillas=redirected_binding_casillas or {},
         )
     else:
         _evaluate_formulas(snapshot, resolved, state, skipped_targets=frozenset(overrides))
@@ -802,6 +813,7 @@ def _evaluate_amendment_closure(
     overrides: Mapping[CasillaId, CasillaObservation],
     recalculate_from_casilla_ids: frozenset[CasillaId],
     recalculate_from_binding_ids: frozenset[BindingId],
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]],
 ) -> None:
     """Reevaluate an amendment's dependency closure over the retained observations."""
     formula_targets = {formula.target_casilla_id for formula in resolved.revision.formulas}
@@ -828,17 +840,21 @@ def _evaluate_amendment_closure(
     )
     unresolved = set(recalculated_targets).intersection(state.unresolved_casilla_ids)
     if unresolved:
-        _raise_unresolved_recalculation(resolved, state, unresolved)
+        _raise_unresolved_recalculation(resolved, state, unresolved, redirected_binding_casillas)
 
 
 def _raise_unresolved_recalculation(
     resolved: _ResolvedCalculationInputs,
     state: _CalculationState,
     unresolved: AbstractSet[CasillaId],
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]],
 ) -> NoReturn:
     """Refuse a recalculation that left required formulas unresolved, naming unrecorded bindings."""
     missing_bindings = _unrecorded_bindings_read_by(
-        resolved.revision, set(state.unresolved_casilla_ids), resolved.resolved_unresolved_bindings
+        resolved.revision,
+        set(state.unresolved_casilla_ids),
+        resolved.resolved_unresolved_bindings,
+        redirected_binding_casillas,
     )
     if missing_bindings:
         raise RegistryValidationError(
@@ -883,14 +899,22 @@ def _unrecorded_bindings_read_by(
     revision: ModeloRevision,
     targets: AbstractSet[CasillaId],
     unrecorded: AbstractSet[BindingId],
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]],
 ) -> frozenset[BindingId]:
-    """Name the unresolved bindings the formulas of ``targets`` read, directly or through a bound casilla."""
+    """Name the unresolved bindings the formulas of ``targets`` read, directly or through a bound casilla.
+
+    A casilla an output redirect writes counts as bound to the redirected binding too.
+    """
     formula_targets = {formula.target_casilla_id for formula in revision.formulas}
     bindings_by_casilla = {
         casilla.id: bound_casilla_binding_ids(casilla)
         for casilla in revision.casillas
         if casilla.id not in formula_targets
     }
+    for binding_id, casilla_ids in redirected_binding_casillas.items():
+        for casilla_id in casilla_ids:
+            if casilla_id not in formula_targets:
+                bindings_by_casilla[casilla_id] = (*bindings_by_casilla.get(casilla_id, ()), binding_id)
     named: set[BindingId] = set()
     for formula in revision.formulas:
         if formula.target_casilla_id in targets:

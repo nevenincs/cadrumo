@@ -974,6 +974,8 @@ application:
       errors:
         elected_period_not_a_period: A(z) '{period}' nem időszak. Írd az évet és az
           időszak kódját szóközzel elválasztva, például 2026 2T.
+        iva_category_required: 'Add meg a számla IVA-kategóriáját: a tételsorai nem
+          mondják meg, melyik területre vagy rendszerbe tartozik a művelet.'
     bulk_import:
       errors:
         column_role_not_accepted: A számlakönyv importálásában nincs mező a(z) {role}
@@ -1186,9 +1188,10 @@ application:
         AEAT tárca, a benyújtott bevallás vagy az általad rögzített összeg meg nem
         erősíti.
       local_calculation_only: Az előző Modelo 303-ból áthozott compensación csak a
-        saját számításodon alapul. Ellenőrzéshez, benyújtáshoz vagy exportáláshoz
-        rögzítsd az IVA-egyenlegben az AEAT tárcát, a benyújtott bevallást vagy az
-        abban bevallott összeget.
+        saját számításodon alapul, mert az a bevallás nincs benyújtottként rögzítve.
+        Ennek a bevallásnak az ellenőrzéséhez, benyújtásához vagy exportálásához rögzítsd
+        az előző bevallást benyújtottként, vagy add meg az IVA-egyenlegben az abban
+        bevallott összeget.
       local_calculation_redeme_unstated: Az előző Modelo 303 ki van számítva, de nincs
         benyújtva, és nincs megadva, hogy szerepelsz-e a havi visszatérítési nyilvántartásban
         (REDEME), így nem tudni, továbbvihető-e az összege. Add meg a REDEME-tagságodat,
@@ -1204,8 +1207,9 @@ application:
         előtt.
       local_recurrence_zero: A helyi Modelo 303 ismétlődés nulla továbbvihető compensación
         összeget állapít meg.
-      no_usable_authority: Nincs sem AEAT tárcamegfigyelés, sem használható helyi
-        ismétlődés a korábbi Modelo 303 compensación összeghez.
+      no_usable_authority: 'Nincs felhasználható, korábbi Modelo 303 időszakokból
+        áthozott kompenzálandó egyenleg: nincs beolvasott AEAT-tárcaadat, korábbi
+        bevallás, sem általad rögzített nyitóegyenleg.'
       stale_wallet_local_recurrence_requires_override: Az AEAT tárcamegfigyelés elavult;
         a helyi ismétlődéshez az adózó kifejezett felülbírálata szükséges az automatikus
         eredmény előállítása előtt.
@@ -2662,7 +2666,6 @@ application:
       origin_computed: Számított
       origin_fixed_by_design: A hivatalos nyomtatvány rögzíti
       origin_informational: Tájékoztató
-      origin_input: Bemenő adat
       origin_projection_only: Csak a nyomtatványon szerepel
       origin_result: A bevallás eredménye
       origin_subtotal: Elszámolási részösszeg
@@ -2674,8 +2677,8 @@ application:
       resolutions_heading: Elfogadott forrás-eltérések
       section_off_form: A számítás további adatai
       section_unnamed: Rovatok
-      signature_meaning: A Cadrumo a profilod kulcsával aláírta ezt a PDF-et, így
-        minden későbbi módosítás kiderül az ellenőrzéskor.
+      signature_meaning: A Cadrumo a profilod kulcsával aláírta azt, amit ez a PDF
+        mutat és állít.
       sources_heading: Mire épül a számítás
       sources_invoices: 'A számlák, amelyekre épül:'
       sources_invoices_missing: 'A számítás által olvasott, de a katalógusodban már
@@ -2964,9 +2967,9 @@ application:
       cross_period_clean_state_incomplete: A keresztidőszaki tiszta állapot igazolása
         hiányos a Modelo {modelo} ({period} {filing_year}) bevalláshoz; {finding_count}
         probléma maradt.
-      cross_period_sources_not_filed: 'A(z) %{modelo_words} (%{year}) az év bevallásait
-        összesíti, és ezek még nincsenek benyújtva: %{sources}. Ha benyújtottad őket,
-        számold újra.'
+      cross_period_sources_not_filed: 'A(z) %{modelo_words} (%{year}) az év benyújtott
+        bevallásait összesíti, de ezek még nincsenek benyújtottként rögzítve: %{sources}.
+        Ha már igen, számold újra.'
       deductible_iva_evidence_missing: 'A nyilvántartásaidban szereplő, levonható
         IVA-t tartalmazó tételekhez kapcsolt beszerzési számla szükséges. Kapcsold
         a számlát a tételhez, majd futtasd újra a aeat app modelo work verify parancsot:
@@ -3222,6 +3225,8 @@ application:
         a Modelo 303 bevallással.
       iva_wallet_unsupported_decision_type: 'Nem támogatott IVA-tárca döntéstípus:
         %{decision_type}.'
+      ledger_preflight_blocked_invoice: 'A(z) %{period} nem számítható ki. Számla
+        (%{invoice}, %{invoice_date}, %{invoice_amount}): %{need}. Semmi sem mentődött.'
       ledger_preflight_blocked_movement: 'A(z) %{period} nem számítható ki. A(z) %{movement_date}
         tétel („%{movement_description}”, %{movement_amount}): %{need}. Semmi sem
         mentődött.'
@@ -3265,8 +3270,8 @@ application:
         invoice_deduction_family_unresolved: 'a kifizetett bejövő számlából nem derül
           ki, melyik levonás illeti meg: sorold be a tételt, például folyó költségként
           vagy beruházási javakként'
-        invoice_iva_category_unresolved: 'a számlán nincs IVA-kategória, ezért egyik
-          rendszerben sem számít bele: nyisd meg a számlát, és add meg az IVA-kategóriáját'
+        invoice_iva_category_unresolved: 'nincs IVA-kategóriája, ezért egyik rendszerben
+          sem számít bele: nyisd meg, és add meg az IVA-kategóriáját'
         invoice_recargo_not_declarable: 'egy kiállított számla kiegyenlítő pótléka
           (recargo de equivalencia) nem egyezik az adóalap és az áfakulcsához és dátumához
           tartozó art. 161 szerinti kulcs szorzatával: javítsd a számlát, vagy állíts
@@ -3690,6 +3695,7 @@ application:
       casilla_line: 'Rovat {number} · {label}: {value}'
       casillas_heading: A bevallás rovatai
       casillas_none: Ez a számítás nem rögzített értéket.
+      casillas_rest_zero: A bevallás többi mezőjének értéke nulla.
       evidence_heading: A tételek, amelyeken alapul, dátum szerint
       evidence_none: Ez a bevallás nem a nyilvántartásod tételein alapul.
       file_name: Összefoglaló.txt
@@ -3700,8 +3706,8 @@ application:
       invoices_heading: A számlák, amelyeken alapul, dátum szerint
       invoices_missing: 'A katalógusodban már nem szereplő számlák: {count}'
       manual_heading: Kézzel megadott értékek
-      manual_line: 'Rovat {number}: {value}'
-      manual_line_note: 'Rovat {number}: {value} · {note}'
+      manual_line: 'Rovat {number} · {label}: {value}'
+      manual_line_note: 'Rovat {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Megjegyzés: {notes}'
@@ -3714,6 +3720,8 @@ application:
       lead: Ez a számítás korlátokat jelez, és az export változatlanul tartalmazza
         őket. Olvasd el őket, mielőtt támaszkodsz rá.
     finding_fact:
+      binding_box: a(z) [%{box}] rovat
+      binding_named: „%{label}”
       box_unnumbered: számozatlan
       date_unknown: nem rögzített
       modelo_unknown: ismeretlen
@@ -3747,6 +3755,9 @@ application:
         (hozzáadott értékcsökkenési leírások: %{claims_added}, felváltott vagy törölt:
         %{claims_removed}, módosult leírási ütemtervek: %{schedules_changed}, módosult
         kivezetések: %{disposals_changed}). Számítsd ki újra.'
+      advisory_boxes_disagree: 'A(z) [%{box}] mező értéke %{casilla_value}, de a bevallás
+        más mezőivel összevetve %{computed_value} adódik. Nézd át a mezőkben megadott
+        értékeket, amelyekből származik: lehet, hogy valamelyik hiányzik.'
       application_not_required_maximum: 'A(z) [%{box}] rovatban %{casilla_value} szerepel,
         de %{computed_value} kell, hogy legyen: a törvény előírja, hogy az adott évben
         megengedett legnagyobb összeget kell alkalmazni, se többet, se kevesebbet.'
@@ -3784,23 +3795,26 @@ application:
         érték hiányzik.'
       cross_period_activity_start_missing: A Modelo %{target_modelo} bevalláshoz (%{target_filing_year},
         %{target_period} időszak) meg kell adni, mikor kezdte meg a tevékenységét.
-      cross_period_dependency_attestation_conflict: A Modelo %{source_modelo} (%{source_filing_year},
-        %{source_period} időszak) alapján a(z) [%{stated_binding}] rovathoz %{value}
-        összeget adtál meg, de most már létezik hozzá bevallás más összeggel. Ennek
-        a bevallásnak (Modelo %{target_modelo}, %{target_filing_year}, %{target_period}
-        időszak) azt kell követnie, ezért add meg újra az összeget, vagy vond vissza
-        a megadásodat.
-      cross_period_dependency_operator_attested: Az alkalmazás nem tárol kiszámított
+      cross_period_declared_opening_balance: 'Az ebbe a bevallásba (Modelo %{target_modelo},
+        %{target_filing_year}, %{target_period} időszak) áthozott kompenzálandó egyenleg
+        %{value}: ez a(z) %{source_filing_year}. évi %{source_period} időszakra általad
+        megadott nyitóegyenleg, nem egy benyújtott bevallás.'
+      cross_period_dependency_attestation_conflict: 'A Modelo %{source_modelo} (%{source_filing_year},
+        %{source_period} időszak) alapján %{value} összeget adtál meg ehhez: %{stated_binding}.
+        Most azonban már létezik hozzá bevallás más összeggel. Ennek a bevallásnak
+        (Modelo %{target_modelo}, %{target_filing_year}, %{target_period} időszak)
+        azt kell követnie, ezért add meg újra az összeget, vagy vond vissza a megadásodat.'
+      cross_period_dependency_operator_attested: 'Az alkalmazás nem tárol kiszámított
         bevallást a Modelo %{source_modelo} (%{source_filing_year}, %{source_period}
-        időszak) számára, ezért a(z) %{value} összeg, amelyet ez a bevallás (Modelo
-        %{target_modelo}, %{target_filing_year}, %{target_period} időszak) belőle
-        a(z) [%{stated_binding}] rovatba átvesz, az általad megadott érték. Őrizd
-        meg a korábbi bevallást bizonyítékként.
-      cross_period_dependency_operator_attested_set_aside: Az ebben a bevallásban
+        időszak) számára, ezért ez a bevallás (Modelo %{target_modelo}, %{target_filing_year},
+        %{target_period} időszak) ehhez az általad megadott %{value} összeget veszi
+        át belőle: %{stated_binding}. Őrizd meg a korábbi bevallást bizonyítékként.'
+      cross_period_dependency_operator_attested_set_aside: 'Az ebben a bevallásban
         (Modelo %{target_modelo}, %{target_filing_year}, %{target_period} időszak)
         bejelölt rovataid félreteszik a Modelo %{source_modelo} (%{source_filing_year},
-        %{source_period} időszak) bevallását, ezért a(z) [%{stated_binding}] rovatba
-        átvett %{value} összeg az általad megadott érték. Őrizd meg az összeg bizonyítékát.
+        %{source_period} időszak) bevallását, ezért ez a bevallás ehhez az általad
+        megadott %{value} összeget veszi át: %{stated_binding}. Őrizd meg az összeg
+        bizonyítékát.'
       cross_period_dependency_unclean: Ez a bevallás a Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) adatait használja, és abban még megoldatlan problémák
         vannak. Előbb ott oldd meg őket.
@@ -3868,6 +3882,9 @@ application:
       invoice_source_document_missing: A(z) %{invoice_number} beérkezett számla IVA-t
         von le, de a nyilvántartásod nem őrzi a dokumentumát. Nyisd meg a számlát,
         és csatold a PDF-et vagy az e-számlát.
+      issued_invoice_source_document_missing: A(z) %{invoice_number} kiállított számla
+        (%{invoice_date}, %{invoice_total}) IVA-t számít fel, de a nyilvántartásod
+        nem őrzi a másolatát. Nyisd meg a számlát, és csatold a PDF-et vagy az e-számlát.
       iva_compensation_annual_source_evidence_failure: A Modelo 390-hez szükség van
         az év Modelo 303 bevallásainak adataira, és ezekkel kapcsolatban még %{source_issue_count}
         megoldatlan probléma van, ezért ez a bevallás nem fejezhető be.
@@ -4315,9 +4332,14 @@ application:
           pagos_fraccionados: Befizetett előlegfizetések (Modelo 130 bevallások)
           rendimiento_neto: Eddigi nettó jövedelem (Modelo 130 bevallások)
       ledger_hold:
+        invoice: 'A(z) %{period} kiszámítása előtt nézd át ezt a számlát (%{invoice},
+          %{invoice_date}, %{invoice_amount}): %{need}.'
         movement: 'A(z) %{period} kiszámítása előtt nézd át a(z) %{movement_date}
           tételt („%{movement_description}”, %{movement_amount}): %{need}.'
         period: 'A(z) %{period} kiszámítása előtt: %{need}.'
+      ledger_hold_invoice:
+        issued: 'kiállított számla, %{number}, vevő: %{counterparty}'
+        received: 'beérkezett számla, %{number}, kiállító: %{counterparty}'
       modelo_390_hold:
         period_open: A bevallás időszaka (%{period}) még nem zárult le. A Modelo 390-re
           vonatkozó szakaszt %{date} naptól erősítheted meg, és akkortól számíthatod
@@ -4363,9 +4385,12 @@ application:
         kóddal elutasították.'
     reconciliation_sources:
       standing:
-        missing: '%{modelo}, %{period}: nincs kiszámítva'
-        unfiled: '%{modelo}, %{period}: ellenőrizve, nincs benyújtva'
-        unverified: '%{modelo}, %{period}: kiszámítva, nincs ellenőrizve'
+        missing: '%{modelo}, %{period}: még ki kell számolni, ellenőrizni és benyújtottként
+          rögzíteni'
+        unfiled: '%{modelo}, %{period}: ellenőrizve, de még benyújtottként rögzíteni
+          kell'
+        unverified: '%{modelo}, %{period}: kiszámítva, de még ellenőrizni és benyújtottként
+          rögzíteni kell'
     replaced_head:
       statement:
         absence_attestation: A nyilatkozatod, hogy egy korábbi bevallásból áthozott
@@ -4530,6 +4555,7 @@ application:
         amend_filed_declaration: Ellenőrizd, hogy a profil módosítása érinti-e a benyújtott
           bevallást, és ha igen, indíts önellenőrzést.
         attach_document: Csatold a bizonylatot a nyilvántartásaid megfelelő tételéhez.
+        attach_invoice_document: Nyisd meg a számlát, és csatold a dokumentumát.
         await_update: Ezt itt még nem lehet megoldani. Frissítsd az alkalmazást, amikor
           elérhető olyan verzió, amely kezeli.
         calculate_again: Számítsd ki újra a bevallást.
@@ -4537,6 +4563,8 @@ application:
           Ha nem, javítsd ki ott, majd számolj újra.
         check_condition: Ellenőrizd, hogy teljesül-e a megnevezett feltétel. Ha nem,
           javítsd a rovatot, majd számolj újra.
+        check_declared_opening_balance: Ellenőrizd az általad megadott nyitóegyenleget
+          a Továbbvihető IVA-egyenlegnél. Ha hibás, javítsd ki ott, majd számolj újra.
         check_earlier_figures: Mielőtt ezt a bevallást benyújtottként rögzíted, vesd
           össze a számaidat az AEAT-nál benyújtott bevallással.
         check_possible_reduction: Ellenőrizd, hogy vonatkozik-e rád. Ha igen, írd
@@ -4689,10 +4717,9 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: 'Modelo %{modelo}, %{period} %{year}: benyújtva az AEAT-nál'
-        filing_record: 'Modelo %{modelo}, %{period} %{year}: benyújtási bejegyzés'
-        live_justificante: 'Modelo %{modelo}, %{period} %{year}: az AEAT-nál olvasott
-          igazolás'
+        declaration_filed: 'Modelo %{modelo}, %{period}: benyújtva az AEAT-nál'
+        filing_record: 'Modelo %{modelo}, %{period}: benyújtási bejegyzés'
+        live_justificante: 'Modelo %{modelo}, %{period}: az AEAT-nál olvasott igazolás'
       holiday_coverage:
         calendar_unavailable: az ünnepnapi naptár nem érhető el; az eredeti határidő
           nincs ellenőrizve
@@ -5004,9 +5031,6 @@ application:
           filing_status_supersedido: 'Felváltott: előzmény'
           filing_status_vigente: Aktuális
           finding: Megjegyzés
-          finding_amount_attribution_unavailable: Egyes eredményeknél nem látszik,
-            mely tételekből származnak; ezek mentett eredmények, nem a közeli sorokból
-            kikövetkeztetett összegek.
           finding_captured_ledger_unavailable: Ez a számítás nem őrizte meg a mögötte
             álló főkönyvi tételeket; a mai tételek nem kerültek a helyükre.
           finding_count: Megjegyzések száma
@@ -5014,9 +5038,6 @@ application:
             nem őrzi meg a szabályok pontos változatát, amellyel készült; mentett
             formájában látod.
           finding_other: Megjegyzés a mentett áttekintéshez.
-          finding_saved_display_semantics_unavailable: Az értékek megtartják a mentett
-            tizedesjegyeket; a pénznemet, a mértékegységet és a kerekítést nem következtetjük
-            ki.
           finding_saved_form_layout_unavailable: A mentett számítás nem őrzi meg az
             eredeti nyomtatványelrendezést; ez az áttekintés táblázatokat mutat, nem
             a mai nyomtatványt.
@@ -5036,7 +5057,6 @@ application:
           linked_invoice_unnamed: Kapcsolt számla, a katalógusodban nincs száma
           media_type: Fájltípus
           missing_data: Hiányzó adatok
-          modelo: Bevallási nyomtatvány
           movement: Tétel
           movements_notice: A számítással mentett főkönyvi tételek. Az összegek abszolút
             értékek; az irányt külön oszlop mutatja.
@@ -5048,7 +5068,6 @@ application:
           not_ledger_source: Nem tételből származik
           overview: Az áttekintés összefoglalója
           overview_hint: A Guía lap összefoglalja ezt az áttekintést.
-          period: Év és időszak
           recargo_amount: Recargo de equivalencia összege
           reference: Bevallási mező, tétel vagy dokumentum
           result_count: Mentett eredmények száma

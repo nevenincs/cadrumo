@@ -40,6 +40,7 @@ export type EditorTarget =
  */
 export type InvoiceEditorProps = {
   port: LedgerPort;
+  reader: string | null;
   locale: string;
   /** The catalogue as read, for the next number and the stored invoice. */
   invoices: readonly CatalogueInvoiceSnapshot[];
@@ -48,6 +49,10 @@ export type InvoiceEditorProps = {
   /** An invoice the ledger stored, or null with the id of one it removed. */
   onWritten(invoice: CatalogueInvoiceSnapshot | null, removed?: string): void;
   onOpenInvoice(invoiceId: string): void;
+  /** Reads the catalogue again, as after a document was stored. */
+  onReread(): void;
+  /** Opens a linked movement among the movements; the editor closes. */
+  onOpenMovement?: (transactionId: string) => void;
   /** Confirms a write in a toast. */
   say(text: string): void;
 };
@@ -58,8 +63,11 @@ export function InvoiceEditor({
   invoices,
   target,
   onClose,
+  reader,
   onWritten,
   onOpenInvoice,
+  onReread,
+  onOpenMovement,
   say,
 }: InvoiceEditorProps) {
   const t = useStrings();
@@ -132,6 +140,8 @@ export function InvoiceEditor({
     body = (
       <StoredInvoice
         port={port}
+        reader={reader}
+        onDocumentAttached={onReread}
         invoice={stored!}
         preview={preview}
         invoices={invoices}
@@ -141,6 +151,13 @@ export function InvoiceEditor({
         touch={touch}
         correct={correct}
         say={say}
+        {...(onOpenMovement
+          ? {
+              // A correction in progress is weighed first, as any close is.
+              onOpenMovement: (id: string) =>
+                editor.dirty ? editor.close() : onOpenMovement(id),
+            }
+          : {})}
       />
     );
 

@@ -111,6 +111,7 @@ def _header(screen: LedgerInvoiceEntryScreen) -> None:
         counterparty_nif="B00010157",
         invoice_number="LINES-001",
         invoice_date=date(_YEAR, 3, 15).isoformat(),
+        iva_category="domestic_general",
     )
 
 

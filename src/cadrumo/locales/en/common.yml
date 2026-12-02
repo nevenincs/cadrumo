@@ -1590,11 +1590,6 @@ desktop:
       prompt_many: The page asks for one or more files.
     waiting: Finishing the previous browser session…
   calendar:
-    aeat:
-      accepted: Accepted
-      justificante_verified: Receipt verified
-      not_observed: No agency receipt seen
-      submitted_observed: Submission seen
     as_of: From local records as of {date}. Nothing here was asked of the tax agency.
     coverage:
       applicability_undetermined: 'Whether you need to file is undetermined: {modelos}.
@@ -1611,11 +1606,8 @@ desktop:
       filing: Filing
       message: Message
     failed: The calendar couldn't be loaded. Try refreshing it.
+    legend: Deadline colours
     loading: Loading the calendar…
-    local:
-      external_baseline_imported: Imported from an earlier filing
-      not_ready_to_file: Not ready to file
-      ready_to_file: Ready to file
     modelo: Modelo {modelo}
     more: '{count} more'
     moved: Moved from {date}
@@ -1629,9 +1621,11 @@ desktop:
     show_fewer: Show fewer
     signed_out: Sign in to see your filing calendar.
     standing: Obligations by state
+    standing_undetermined: Modelos your profile does not yet show you must file. Complete
+      your profile to settle them.
     state:
       due: Due
-      filed: Filed
+      filed: Recorded as filed
       late: Late
       unknown: Unknown
     support_above_ceiling: Years after {ceiling} are not supported, so this range
@@ -2351,10 +2345,10 @@ desktop:
       undo_unread: 'Not in the refreshed ledger, so not undone: {count}'
       unwritten: Movements that will not change
       written:
-        applied: 'Changed: {count}'
-        conflict: 'Changed since you saw them: {count}'
-        refused: 'Refused: {count}'
-        unchanged: 'Already so: {count}'
+        applied: 'Movements changed: {count}'
+        conflict: 'Movements changed since you saw them: {count}'
+        refused: 'Movements refused: {count}'
+        unchanged: 'Movements already so: {count}'
     capital:
       art108: Eligible under art. 108
       column:
@@ -3703,6 +3697,14 @@ desktop:
         description: One reason for all. Nothing is saved until you review your changes.
         skipped: 'Cannot take it, left as is: {count}'
         title: '{action} · Movements: {count}'
+      linked_invoice_classification:
+        apply: Classify as {classification}
+        flow_differs: It flows against invoice {number}, like a refund. Classify it
+          yourself.
+        issued_invoice_collected: 'It collects issued invoice {number}: it is income
+          from your activity.'
+        received_invoice_share: 'It pays received invoice {number}. Classify it yourself:
+          only you know which share is for your activity.'
       m210:
         applicable_rate: Applicable rate
         asset_or_right_id: Asset or right
@@ -3910,6 +3912,7 @@ desktop:
       base: Taxable base
       cancel: Cancel
       check: Check
+      choose_iva_category: Choose an IVA category
       class:
         ordinaria: Full invoice
         rectificativa: Corrective invoice
@@ -3945,6 +3948,18 @@ desktop:
       document: Document
       document_already: That document was already stored with the invoice.
       document_attached: Document stored with the invoice.
+      documents:
+        added: Added on {date}
+        close: Hide
+        close_named: Hide the document {name}
+        format:
+          einvoice: E-invoice
+          image: Image
+          other: Other file
+          pdf: PDF
+        open: View
+        open_named: View the document {name}
+        unnamed: Document without a file name
       duplicate: Already in the catalogue.
       empty: No invoices yet. Add one or import an invoice book.
       empty_filtered: No invoices match.
@@ -3987,13 +4002,14 @@ desktop:
       figures_updating: Updating the figures…
       fixed: Part of the invoice's identity. Remove it and add it again to change
         it.
-      from_lines: From the lines
       gone: This invoice is no longer in the catalogue.
       gone_title: Invoice not found
       grid: Invoices
       hint:
         operation_date: If it differs from the issue date
-        payment_id: Not shown by the catalogue. Type one to replace it.
+        payment_id: The identifier of the movement that paid the invoice. The stored
+          one is not shown here; if you type one, it replaces the stored one when
+          you save the changes.
         printed_total: Optional. Checks that the lines add up.
         tax_id_optional: Optional on an issued simplified invoice
       identity_fixed: Kind, number, issue date, tax ID, currency, totals and lines
@@ -4035,8 +4051,27 @@ desktop:
       lines_fixed: Fixed
       linked: Linked movements
       linked_count: 'Linked movements: {count}'
-      links_removable: To remove a link, open the movement's Invoice section; the
-        history keeps both.
+      linked_payment:
+        cell: '{status} · by links: {offer}'
+        exceeds: The linked movements add up to {covered} {currency}, more than the
+          invoice's {settlement}.
+        missing: 'Links to movements no longer in the ledger: {count}'
+        no_movements: No linked movements.
+        open: Open
+        open_named: 'Open the movement of {date}: {description}'
+        partial: The linked movements pay {covered} of {settlement} {currency}.
+        stored: 'Stored payment: {status}. A link does not change it.'
+        take:
+          paid: Mark as paid
+          partially_paid: Mark as partly paid
+        taken: Change prepared. Review it and save it to record it.
+        uncounted:
+          currency: 'Not counted as payment: it is in another currency.'
+          direction: 'Not counted as payment: it flows the other way.'
+          split: 'Not counted as payment: it was split, and its parts are what count.'
+        whole: 'The linked movements pay the whole invoice: {covered} {currency}.'
+      links_removable: To remove a link, open the movement and its Invoice section;
+        the history keeps both.
       met: met
       needs: Every invoice needs
       new: New invoice
@@ -4106,6 +4141,7 @@ desktop:
         invoice_class: Invoice class
         invoice_number: Invoice number
         issued_at: Issue date
+        iva_category: IVA category
         kind: Issued or received
         lines: At least one complete line
       retention: Withholding tax, outside the total
@@ -4122,8 +4158,11 @@ desktop:
         s3: Spain without a cadastral reference
         s4: Abroad
       source_document: Invoice document
-      source_document_hint: 'Attach the PDF or e-invoice: it is the document that
-        lets you deduct its IVA.'
+      source_document_hint:
+        issued: 'Attach the PDF or e-invoice you sent: it is the copy of what you
+          billed, which you must keep.'
+        received: 'Attach the PDF or e-invoice: it is the document that lets you deduct
+          its IVA.'
       stored_note: '{kind} · {payment} · linked: {count}'
       this_is: This is
       title: Invoice {number}
@@ -5297,7 +5336,7 @@ desktop:
       refused: Refused
       succeeded: Succeeded
       timed_out: Timed out
-    phase: Phase {phase}
+    page_retired: a page that no longer exists
     read_again: Read again
     refresh: Refresh
     refusal_ref: Refusal reference {ref}
@@ -5309,6 +5348,7 @@ desktop:
     signed_out: Sign in to see the operation history.
     started: Started {time}
     title: Operations
+    unnamed: An operation this version no longer offers
     unreadable: 'Records that could not be read: {count}.'
     unverifiable: 'Records that could not be confirmed as this profile''s: {count}.'
     updated: Updated {time}
@@ -7186,6 +7226,1175 @@ navigation:
       keywords: withholding tax withheld retenciones irpf
       label: Withholding
 operation:
+  definition:
+    app:
+      review:
+        queue:
+          description: List everything waiting for your review, in order.
+          name: Review queue
+        view:
+          description: Show one item waiting for your review.
+          name: View a review item
+    auth:
+      apoderado:
+        check:
+          description: Ask AEAT whether the representation is in force; not available
+            yet.
+          name: Check the representation with AEAT
+        clear:
+          description: Delete this profile's saved apoderado settings.
+          name: Remove the representation settings
+        configure:
+          description: Save who you act for as apoderado in this profile.
+          name: Set up the representation
+        status:
+          description: Show the apoderado settings saved in this profile.
+          name: Representation settings
+      certificate:
+        secret:
+          remove:
+            description: Delete the saved password of one certificate.
+            name: Remove a certificate password
+          set:
+            description: Save the password of one certificate securely.
+            name: Save a certificate password
+        source:
+          check:
+            description: Check that every saved certificate can be used.
+            name: Check certificates
+          list:
+            description: List the certificates saved in this profile.
+            name: Certificates
+          register:
+            description: Add a certificate to this profile, or change where one is
+              found.
+            name: Add a certificate
+          remove:
+            description: Remove one certificate from this profile.
+            name: Remove a certificate
+          select:
+            description: Choose which saved certificate signs you in to AEAT.
+            name: Choose the certificate to use
+      credential:
+        save:
+          description: Save a password for signing in to AEAT securely.
+          name: Save a sign-in password
+      diagnostics:
+        phone-state-report:
+          description: Record what your phone showed during a Cl@ve sign-in.
+          name: Report the Cl@ve phone state
+      local-read:
+        description: Show the sign-in details saved on this computer.
+        name: Sign-in details
+      profile:
+        passphrase-rotate:
+          description: Replace the passphrase that unlocks this profile.
+          name: Change the profile passphrase
+      provider:
+        configure:
+          description: Choose certificate or Cl@ve for signing in to AEAT.
+          name: Choose how to sign in to AEAT
+      session:
+        acquire:
+          description: Open a session with AEAT for this profile.
+          name: Sign in to AEAT
+        logout:
+          description: Close this profile's AEAT session.
+          name: Sign out of AEAT
+        reset:
+          description: Discard this profile's saved AEAT session so the next sign-in
+            starts afresh.
+          name: Reset the AEAT session
+    config:
+      google:
+        folder:
+          organize:
+            description: Place this profile's Google Drive folder inside the Cadrumo
+              folder.
+            name: Move the folder into Cadrumo
+          view:
+            description: Show the Google Drive folder of this profile.
+            name: Google Drive folder
+        login:
+          description: Sign in through your browser and create this profile's Google
+            Drive folder.
+          name: Sign in to Google
+        logout:
+          description: End the Google session; the folder settings are kept.
+          name: Sign out of Google
+        probe:
+          description: Check that Cadrumo can reach your Google account.
+          name: Test the Google connection
+        status:
+          description: Show whether you are signed in to Google and since when.
+          name: Google session
+    diagnostics:
+      connectivity:
+        probe:
+          description: Open the AEAT public page once and report whether it answers.
+          name: Check the connection to AEAT
+      read:
+        description: Show reports on recent runs, errors and response times.
+        name: Diagnostic reports
+      repair:
+        report:
+          description: Check the installation with this profile's data open and report
+            what needs repair.
+          name: Check the installation
+      secure-objects:
+        check:
+          description: Count this profile's stored records that can and cannot be
+            read.
+          name: Check stored records
+        quarantine:
+          description: Move this profile's unreadable stored records aside so they
+            stop blocking work.
+          name: Set aside unreadable records
+      workflow-progress:
+        reset:
+          description: Discard the saved progress of an interrupted guided task.
+          name: Discard interrupted progress
+    export:
+      calculation-review-xlsx:
+        description: Save a calculation's review as an Excel file where you choose.
+        name: Export the calculation review to Excel
+      google-review:
+        description: Publish a calculation's review to this profile's Google Drive
+          folder.
+        name: Publish the review to Google Drive
+      google-sheets:
+        description: Write a calculation to a Google Sheets spreadsheet.
+        name: Export to Google Sheets
+    ledger:
+      actividad-asset:
+        acquisition-candidates:
+          description: List the ledger payments that could be the purchase of an asset.
+          name: Find the purchase of an asset
+        claim:
+          description: Turn a forecast depreciation charge into a recorded one.
+          name: Record a depreciation charge
+        correct:
+          description: Correct an asset's facts and the depreciation charges they
+            affect.
+          name: Correct an asset
+        create:
+          description: Add an asset of your activity to the register.
+          name: Add an asset
+        describe:
+          description: Add descriptive notes to an asset; no calculation changes.
+          name: Describe an asset
+        disposal-calculate:
+          description: Work out the figures of an asset's baja before or after recording
+            it.
+          name: Work out an asset's baja
+        dispose:
+          description: Record that an asset left the activity and adjust its depreciation.
+          name: Record an asset's baja
+        filing-handoff:
+          description: Show the depreciation that goes into Modelo 100 and Modelo
+            130.
+          name: Depreciation for the declarations
+        forecast:
+          description: Forecast an asset's depreciation charges up to a date.
+          name: Forecast depreciation
+        form-options:
+          description: Show the choices allowed for an asset kind and tax year.
+          name: Asset form choices
+        inspect:
+          description: Show an asset with every change made to it.
+          name: Asset details
+        list:
+          description: List the assets of your activity.
+          name: Assets
+        plan:
+          description: Work out an asset's depreciation plan.
+          name: Depreciation plan
+        timeline:
+          description: Show what happened to an asset, in order.
+          name: Asset history
+      add:
+        description: Add a movement to your records by hand.
+        name: Add a movement
+      allocate:
+        description: Record which share of a movement is for the business.
+        name: Split business and private use
+      archive:
+        description: Archive one movement in your records.
+        name: Archive a movement
+      attach:
+        description: Attach a supporting document you already keep to a movement.
+        name: Attach a document to a movement
+      bienes_inversion:
+        declare:
+          description: Declare a capital good for the IVA regularisation.
+          name: Declare a bien de inversión
+        list:
+          description: List the capital goods you declared.
+          name: Bienes de inversión
+      check:
+        description: Look for problems in your records and list them.
+        name: Check your records
+      classify:
+        bulk:
+          description: Classify the movements listed in a file you choose.
+          name: Classify many movements
+        iva-derive:
+          description: Set the IVA category of a movement and derive the rest.
+          name: Set a movement's IVA category
+        job:
+          apply:
+            description: Apply the classification suggestions you accepted.
+            name: Apply accepted suggestions
+          authorise:
+            description: Allow a classification job to send its movements to an online
+              model.
+            name: Allow a classification job to use an online model
+          cancel:
+            description: Stop a classification job; movements not yet asked are cancelled.
+            name: Cancel a classification job
+          dismiss:
+            description: Hide a finished job; its suggestions are not applied.
+            name: Put away a classification job
+          enqueue:
+            description: Start a job that suggests categories for one or more movements.
+            name: Ask for classification suggestions
+          list:
+            description: List this profile's latest classification jobs.
+            name: Classification jobs
+          read:
+            description: Show one classification job and its suggestions.
+            name: Classification job
+          retry:
+            description: Ask again for every movement that failed or was interrupted.
+            name: Retry a classification job
+          revoke-consent:
+            description: Withdraw the permission a classification job runs under.
+            name: Withdraw permission for an online model
+          run:
+            description: Work through a job's pending movements until none is left.
+            name: Run a classification job
+        review:
+          description: Get suggested categories for movements to review.
+          name: Review classification suggestions
+        single:
+          description: Set the category of one movement.
+          name: Classify a movement
+      counterparty:
+        description: View, confirm or withdraw what you stated about a counterparty.
+        name: Counterparties
+      detach:
+        description: Remove a document from a movement; the document is kept.
+        name: Detach a document from a movement
+      entry-options:
+        description: Show the lists of choices for entering a movement.
+        name: Movement form choices
+      evidence:
+        add:
+          description: Store a supporting document in this profile.
+          name: Add a document
+        attachment_queue:
+          description: List the attachments still waiting to be handled.
+          name: Pending attachments
+        attachment_view:
+          description: Show one attachment and what it is linked to.
+          name: View an attachment
+        batch:
+          description: Store several supporting documents at once.
+          name: Add several documents
+        confirm:
+          description: Confirm what a reviewed document states.
+          name: Confirm a document
+        consent:
+          list:
+            description: List the permissions you gave to read documents with an online
+              model.
+            name: Document reading permissions
+        extract:
+          description: Read the facts of a stored document, optionally with an online
+            model.
+          name: Read a document
+        list:
+          description: List the supporting documents stored in this profile.
+          name: Documents
+        page:
+          description: Show one page of a stored document.
+          name: Document page
+        probe:
+          description: Check a file you picked before storing it.
+          name: Check a file
+        query:
+          description: Find stored documents, or one by its reference.
+          name: Find documents
+        remove:
+          description: Remove a stored document from this profile.
+          name: Remove a document
+        review:
+          list:
+            description: List the read documents waiting for your review.
+            name: Documents to review
+          summary:
+            description: Summarise one read document waiting for your review.
+            name: Document review summary
+          view:
+            description: Show one read document with every fact to review.
+            name: Review a document
+        update:
+          description: Change the details recorded for a stored document.
+          name: Edit a document's details
+        verify:
+          description: Check that a stored document is intact.
+          name: Verify a document
+        view:
+          description: Show one stored document and its details.
+          name: View a document
+      exclude:
+        description: Mark a reviewed movement as deliberately left out of the declarations.
+        name: Exclude a movement from filing
+      export:
+        description: Save your records to a file where you choose.
+        name: Export your records
+      history:
+        description: Show every change made to one movement.
+        name: Movement changes
+        typed:
+          description: Show every change made to one movement, field by field.
+          name: Movement changes in detail
+      import:
+        description: Import bank statements or bookkeeping files into your records.
+        name: Import bank statements
+      inventory:
+        closing-authority:
+          record:
+            description: Record where the closing stock value of an inventory comes
+              from.
+            name: Record the closing stock source
+        closing-value:
+          record:
+            description: Record the closing value of one inventory book.
+            name: Record a closing value
+        correct:
+          description: Correct the opening value or the valuation method of an inventory.
+          name: Correct an inventory
+        create:
+          description: Start an inventory for one of your activities.
+          name: Add an inventory
+        describe:
+          description: Change an inventory's descriptive notes; valuation is not affected.
+          name: Describe an inventory
+        evidence:
+          add:
+            description: Attach a document you chose to an inventory.
+            name: Add an inventory document
+        inspect:
+          description: Show an inventory with its movements and history.
+          name: Inventory details
+        list:
+          description: List the inventories of this profile.
+          name: Inventories
+        movement:
+          add:
+            description: Add a purchase, sale or other movement to an inventory.
+            name: Add a stock movement
+          claim:
+            description: State which ledger movement pays a stock purchase, or that
+              none does.
+            name: Link a purchase to a movement
+          claim-candidates:
+            description: List the ledger movements that could pay a stock purchase.
+            name: Find the payment of a purchase
+          correct:
+            description: Replace a stock movement with a corrected one.
+            name: Correct a stock movement
+          reverse:
+            description: Take a stock movement out of the valuation; it stays on record.
+            name: Reverse a stock movement
+        options:
+          description: Show the lists of choices for inventories.
+          name: Inventory form choices
+        restore:
+          description: Bring a retired inventory back into use.
+          name: Restore an inventory
+        retire:
+          description: Take an inventory out of use; all its facts are kept.
+          name: Retire an inventory
+        valuation:
+          preview:
+            description: Work out an inventory's valuation and show how it was reached.
+            name: Preview an inventory valuation
+      invoice:
+        add:
+          description: Add an invoice to your records by hand.
+          name: Add an invoice
+        attach_document:
+          description: Attach a file or a stored document to an invoice.
+          name: Attach a document to an invoice
+        duplicate:
+          description: Check whether a document's invoice is already in your records.
+          name: Look for a duplicate invoice
+        import:
+          description: Import invoices from an electronic invoice file.
+          name: Import invoices
+        list:
+          description: List the invoices in your records.
+          name: Invoices
+        match:
+          description: Suggest which invoices belong to which movements.
+          name: Suggest invoice links
+        preview:
+          description: Show the figures of a draft invoice before saving it.
+          name: Preview an invoice
+        remove:
+          description: Remove an invoice from your records.
+          name: Remove an invoice
+        update:
+          description: Change the details of an invoice.
+          name: Edit an invoice
+        view:
+          description: Show one invoice and its details.
+          name: View an invoice
+        wizard:
+          description: Enter an invoice with guided questions.
+          name: Enter an invoice step by step
+      known-values:
+        description: List the values already used in your records, to reuse them.
+        name: Values already used
+      link:
+        description: Link a movement to an invoice in your records.
+        name: Link a movement to an invoice
+      list:
+        description: List the movements in your records.
+        name: Movements
+      llm-diagnostics:
+        description: Show how the language models were used over some dates.
+        name: Model use report
+      merge:
+        description: Merge split parts of a movement back into one.
+        name: Merge movements
+      operaciones_vinculadas:
+        list:
+          description: Show everything stated about related-party operations for an
+            ejercicio.
+          name: Operaciones vinculadas
+        state_none:
+          description: State that the ejercicio had no related-party or tax-haven
+            operations.
+          name: State no operaciones vinculadas
+        state_operation:
+          description: State one related-party or tax-haven operation of the ejercicio.
+          name: State an operación vinculada
+        state_turnover:
+          description: State the ejercicio's turnover and where it comes from.
+          name: State the cifra de negocios
+        withdraw_none:
+          description: Withdraw your statement that there were no operaciones vinculadas.
+          name: Withdraw the no-operations statement
+        withdraw_operation:
+          description: Withdraw one related-party operation you stated.
+          name: Withdraw an operación vinculada
+        withdraw_turnover:
+          description: Withdraw the turnover you stated.
+          name: Withdraw the cifra de negocios
+      own_account:
+        description: Add, change, close or remove your own bank accounts.
+        name: Own accounts
+      participation:
+        description: Show which calculations and filings used a movement.
+        name: Where a movement was used
+        rebuild:
+          description: Rebuild the index of which movements calculations used.
+          name: Rebuild the usage index
+      preflight:
+        description: Check a period's movements before a calculation.
+        name: Check a period before calculating
+      prevision_social:
+        list:
+          description: List the stored contributions to previsión social for an ejercicio.
+          name: Previsión social contributions
+        record:
+          description: Add a certified contribution, or correct a stored one.
+          name: Record a previsión social contribution
+        remove:
+          description: Remove one stored contribution.
+          name: Remove a previsión social contribution
+      prorrata:
+        declare_gross:
+          description: Declare an earlier period's deductible IVA before prorrata.
+          name: Declare a period's deductible cuota
+        declare_sector:
+          description: Declare how your activity splits into differentiated sectors.
+          name: Declare a differentiated sector
+        elect_especial:
+          description: Choose the special prorrata for an ejercicio.
+          name: Choose the prorrata especial
+        elect_general:
+          description: Choose the general prorrata for an ejercicio.
+          name: Choose the prorrata general
+        list:
+          description: Show everything recorded about the prorrata.
+          name: Prorrata register
+        remove_gross:
+          description: Remove the deductible IVA you declared for an earlier period.
+          name: Remove a period's deductible cuota
+        revoke_especial:
+          description: Record that the special prorrata was revoked, with its evidence.
+          name: Revoke the prorrata especial
+        seed:
+          description: Take the final prorrata from last year's Modelo 390 or last
+            303.
+          name: Carry over last year's prorrata
+        seed_sector:
+          description: Take a differentiated sector's prorrata from its latest final
+            value.
+          name: Carry over a sector's prorrata
+        settle_sector:
+          description: Work out and record a sector's final prorrata for the year.
+          name: Settle a sector's final prorrata
+      purchase_evidence:
+        release:
+          description: Unlink the purchase document linked to a movement.
+          name: Release a purchase document
+      ratios:
+        eligible:
+          description: Show the categories a ratio can be set for in a tax year.
+          name: Ratio categories
+        list:
+          description: List the ratios you set for a tax year.
+          name: Your ratios
+        set:
+          description: Set your own ratio for a category.
+          name: Set a ratio
+        unset:
+          description: Remove your own ratio for a category.
+          name: Clear a ratio
+        validate:
+          description: Check the ratios you set.
+          name: Check your ratios
+      remove:
+        description: Remove a movement from your records.
+        name: Remove a movement
+      reset:
+        description: Preview or confirm clearing the movements in your records.
+        name: Reset your records
+      restore:
+        description: Bring an archived or set-aside movement back.
+        name: Restore a movement
+      retencion_soportada:
+        attest_absence:
+          description: State that no payer withheld on an income class in the ejercicio.
+          name: State that nothing was withheld
+        list:
+          description: List the withholding certificates stored for an ejercicio.
+          name: Withholdings
+        list_absences:
+          description: List your statements that nothing was withheld, active or withdrawn.
+          name: No-withholding statements
+        record:
+          description: Add or replace a payer's withholding figures for an ejercicio.
+          name: Record a withholding certificate
+        remove:
+          description: Remove a stored withholding certificate.
+          name: Remove a withholding certificate
+        withdraw_absence:
+          description: Withdraw your statement that nothing was withheld.
+          name: Withdraw a no-withholding statement
+      review:
+        description: List the movements that need your review.
+        name: Movements to review
+      rule:
+        add:
+          description: Save a rule that classifies matching movements.
+          name: Add a classification rule
+        apply:
+          description: Apply your rules to the movements, or preview what they would
+            change.
+          name: Apply classification rules
+        list:
+          description: List your classification rules.
+          name: Classification rules
+        remove:
+          description: Remove one of your classification rules.
+          name: Remove a classification rule
+        trial:
+          description: Try an unsaved rule on some movements.
+          name: Try a classification rule
+      sealed:
+        read:
+          description: Show the movements you asked for.
+          name: Read movements
+      search:
+        description: Search your records for words or amounts.
+        name: Search your records
+      split:
+        check:
+          description: Check a movement's split parts before saving them.
+          name: Check a split
+        manual:
+          description: Split a movement into parts by hand.
+          name: Split a movement
+        review:
+          description: Get suggested splits for movements to review.
+          name: Review split suggestions
+      staged:
+        check:
+          description: Check changes you have not saved yet against your records.
+          name: Check unsaved changes
+      stash:
+        description: Set a movement aside without deleting it.
+        name: Set a movement aside
+      status:
+        description: Summarise your records and how ready they are.
+        name: Records status
+      track:
+        description: Show the events of one movement.
+        name: Movement events
+      unlink:
+        description: Remove the link between a movement and an invoice.
+        name: Unlink a movement from an invoice
+      update:
+        batch:
+          description: Apply a reviewed edit to several movements.
+          name: Edit many movements
+          preview:
+            description: Show what an edit of several movements would change.
+            name: Preview an edit of many movements
+        description: Change the details of a movement.
+        name: Edit a movement
+      view:
+        description: Show one movement and its details.
+        name: View a movement
+    live:
+      borrador:
+        '100':
+          compare:
+            description: Compare your Renta figures with the AEAT borrador for a year.
+            name: Compare with the Renta borrador
+          import:
+            description: Import the Modelo 100 borrador from a file you choose.
+            name: Import the Renta borrador
+          query:
+            description: Find the stored Renta borradores, or the latest one of a
+              year.
+            name: Find Renta borradores
+          read:
+            description: Show the stored Renta borradores, or the latest one of a
+              year.
+            name: Renta borradores
+      expedientes:
+        capture:
+          bulk:
+            description: Read your AEAT expedientes for a range of years.
+            name: Read expedientes for several years
+          single:
+            description: Read your AEAT expedientes for one modelo and year.
+            name: Read expedientes
+        latest:
+          description: Show the newest stored expedientes without contacting AEAT.
+          name: Latest expedientes
+        list:
+          description: List the expedientes read from AEAT and stored here.
+          name: Stored expedientes
+        show:
+          description: Show one stored reading of your expedientes.
+          name: View stored expedientes
+      filed-capture:
+        bulk:
+          description: Read declarations you filed with AEAT for a range of years.
+          name: Read filed declarations for several years
+        single:
+          description: Read one declaration you filed with AEAT.
+          name: Read a filed declaration
+        source:
+          description: Read from AEAT the earlier declarations one filing depends
+            on.
+          name: Read the declarations a filing needs
+      filed-discover:
+        description: Find which declarations AEAT has and which you are expected to
+          file.
+        name: Find filed declarations
+      filed-history:
+        pull:
+          description: Read your filing history from AEAT into this profile.
+          name: Bring in your filing history
+      filed-list:
+        description: List the filed declarations stored for a range of years.
+        name: Filed declarations
+      iva-wallet:
+        capture:
+          description: Read your IVA balance to carry forward from AEAT for a period.
+          name: Read the IVA balance from AEAT
+        evidence-capture:
+          description: Read from AEAT the filings behind an IVA balance.
+          name: Read the IVA balance evidence
+        history:
+          description: Show the stored history of your IVA balance.
+          name: IVA balance history
+        history-capture:
+          description: Read your IVA balance history from AEAT for a range of years.
+          name: Read the IVA balance history
+      justificante:
+        capture:
+          description: Read from AEAT the receipt of a filed declaration.
+          name: Read a filing receipt
+        list:
+          description: List the filing receipts stored here.
+          name: Filing receipts
+        show:
+          description: Show one stored filing receipt.
+          name: View a filing receipt
+      notifications:
+        capture:
+          description: Read your AEAT notifications.
+          name: Read notifications
+        document:
+          capture:
+            description: Read the document of a notification you have already opened.
+            name: Read a notification document
+          history:
+            description: List the notification documents read so far.
+            name: Notification documents
+          view:
+            description: Show one stored notification document.
+            name: View a notification document
+        latest:
+          description: Show the newest stored reading of your notifications.
+          name: Latest notifications
+        list:
+          description: List the stored readings of your notifications.
+          name: Stored notifications
+        show:
+          description: Show one stored reading of your notifications.
+          name: View stored notifications
+      sede:
+        view:
+          description: Open the AEAT Sede for this profile.
+          name: Open the Sede
+      sync:
+        status:
+          description: Show how up to date each AEAT area is in this profile.
+          name: AEAT sync status
+      verify:
+        latest:
+          description: Show the latest stored check of a NIF.
+          name: Latest identity check
+        list:
+          description: List the stored checks of NIF numbers.
+          name: Identity checks
+        nif-iva:
+          description: Check with AEAT whether a NIF-IVA is valid.
+          name: Check a NIF-IVA
+        tgvi:
+          description: Check with AEAT whether a NIF is registered as expected.
+          name: Check a NIF in the tax register
+        view:
+          description: Show one stored NIF check.
+          name: View an identity check
+    modelo:
+      '036':
+        query:
+          description: Find the Modelo 036 declarations you recorded.
+          name: Find Modelo 036 records
+        read:
+          description: Show the Modelo 036 declarations you recorded.
+          name: Modelo 036 records
+        record:
+          description: Record a Modelo 036 you already filed elsewhere.
+          name: Record a Modelo 036
+      aggregate:
+        capture_received_invoice_retencion:
+          description: Record the withholdings shown on invoices you received.
+          name: Record withholdings on received invoices
+        description: Add up your records into the figures a declaration needs.
+        name: Total the inputs of a declaration
+      bindings:
+        list:
+          description: List where each declaration box takes its value from.
+          name: Declaration data sources
+        resolve:
+          description: Work out the value of declaration boxes, with temporary changes.
+          name: Work out declaration boxes
+          typed:
+            description: Work out declaration box values with their sources, field
+              by field.
+            name: Work out declaration boxes in detail
+      compare:
+        description: Compare the declaration history of two years.
+        name: Compare two years
+      declarations:
+        list:
+          description: List your declarations and their state.
+          name: Declarations
+        search:
+          description: Search your declarations for words.
+          name: Search declarations
+      edit:
+        apply:
+          description: Save the changes you made to a declaration's values.
+          name: Apply an edit to a declaration
+        apply_prerequisite:
+          description: Supply what a declaration edit needs before it can be saved.
+          name: Complete what an edit needs first
+        preflight:
+          description: Check the changes to a declaration's values before saving them.
+          name: Check an edit to a declaration
+        renew:
+          description: Bring an open declaration edit up to date before saving.
+          name: Refresh an edit
+      export:
+        description: Save a declaration as the file you upload to AEAT.
+        name: Export a declaration file
+      export_archive:
+        build:
+          description: Save a declaration and its supporting files as a ZIP archive.
+          name: Export a declaration archive
+      filing_record:
+        import:
+          description: Import the record of a declaration filed outside Cadrumo.
+          name: Import a filing record
+        list:
+          description: List your recorded filings, all or for one modelo.
+          name: Filings
+        view:
+          description: Show one recorded filing and its receipt.
+          name: View a filing
+      history:
+        description: Show the history of one modelo.
+        name: Declaration history
+        timeline:
+          description: Show your declarations on a timeline.
+          name: Declarations timeline
+      iva-wallet:
+        balance:
+          description: Show your IVA balance to carry forward for a year.
+          name: IVA balance to carry forward
+        correct:
+          description: Correct the IVA balance of a filing period.
+          name: Correct the IVA balance
+        override:
+          description: Set your own IVA balance for a period.
+          name: Set the IVA balance yourself
+        seed:
+          description: Declare the IVA balance you start from.
+          name: Set the opening IVA balance
+      m145:
+        create:
+          description: Create a Modelo 145 communication to your payer.
+          name: Create a Modelo 145
+        export:
+          description: Save a Modelo 145 communication as a file.
+          name: Export a Modelo 145
+        mark_delivered_to_payer:
+          description: Mark a Modelo 145 as handed to your payer.
+          name: Mark a Modelo 145 as delivered
+        mark_locally_completed:
+          description: Mark a delivered Modelo 145 as completed.
+          name: Mark a Modelo 145 as completed
+        validate:
+          description: Check a Modelo 145 communication for errors.
+          name: Check a Modelo 145
+      m360_solicitud:
+        description: Prepare or manage a Modelo 360 refund request.
+        name: Modelo 360 request
+      observation:
+        local:
+          description: Record or clear a value you saw outside Cadrumo.
+          name: Record a value you observed
+      project:
+        description: Estimate an annual declaration, with temporary changes.
+        name: Project the annual declaration
+      quickfile:
+        description: Prepare a declaration file for a period in one step.
+        name: Quick declaration file
+      readiness:
+        description: Check what a declaration still needs before it can be prepared.
+        name: Declaration readiness
+        summary:
+          description: Summarise what a declaration still needs.
+          name: Declaration readiness summary
+      reconcile:
+        export-xlsx:
+          description: Save a reconciliation with AEAT as an Excel file.
+          name: Export the reconciliation to Excel
+        import:
+          description: Import an AEAT document to reconcile a declaration.
+          name: Import evidence for reconciliation
+        list:
+          description: List the reconciliations of your declarations with AEAT.
+          name: Reconciliations
+        pull:
+          description: Match a declaration with a receipt read from AEAT.
+          name: Reconcile with an AEAT receipt
+      requires:
+        description: List the data a declaration needs.
+        name: What a declaration needs
+      spreadsheet:
+        export:
+          description: Save a declaration as a spreadsheet where you choose.
+          name: Export a declaration spreadsheet
+      verification_report:
+        list:
+          description: List the verification reports of your declarations.
+          name: Verification reports
+        view:
+          description: Show one verification report.
+          name: View a verification report
+      work:
+        accept_disagreement:
+          description: Keep the value the calculation used where a source disagrees.
+          name: Accept a disagreement
+        amend:
+          description: Start a correction of a filed declaration and say why.
+          name: Amend a declaration
+        amendment_context:
+          description: Show the filed declaration an amendment would correct.
+          name: What an amendment starts from
+        calculate:
+          description: Calculate a declaration from your current records.
+          name: Calculate a declaration
+        casilla_help:
+          description: Explain one casilla of the declaration form.
+          name: Explain a casilla
+        compare_taxation:
+          description: Compare the result of joint and individual taxation.
+          name: Compare joint and individual taxation
+        create:
+          description: Start work on a declaration for a period.
+          name: Start a declaration
+        dependencies:
+          description: List the other declarations a declaration depends on.
+          name: What a declaration depends on
+        disagreements:
+          description: List the disagreements found in a declaration and how they
+            were resolved.
+          name: Disagreements
+        discard:
+          description: Discard a declaration in progress and record why.
+          name: Discard a declaration
+        file:
+          description: Record a declaration as filed in Cadrumo; AEAT still has to
+            confirm it.
+          name: Mark a declaration as filed
+        filing_record:
+          description: Show the filing record of one declaration.
+          name: Filing of a declaration
+        filing_state:
+          description: Show whether a declaration is filed and confirmed.
+          name: Filing state
+        form:
+          description: Show a declaration's form with its values.
+          name: Declaration form
+        history:
+          description: Show what happened to a declaration, in order.
+          name: Declaration work history
+        list:
+          description: List the declarations you are working on.
+          name: Declarations in progress
+        m303_attestation:
+          description: State the Modelo 303 facts a period needs.
+          name: Modelo 303 attestation
+        metadata:
+          description: Show the details of a declaration in progress.
+          name: Declaration details
+        preview_maritime_exemption:
+          description: Preview the exemption for maritime work.
+          name: Preview the maritime exemption
+        rename:
+          description: Give a declaration in progress a name.
+          name: Rename a declaration
+        report_verify:
+          description: Check that a calculation report file is genuine and unchanged.
+          name: Verify a calculation report
+        review:
+          description: Show what to review in a declaration.
+          name: Review a declaration
+        revision:
+          description: Show one calculation of a declaration.
+          name: Declaration calculation
+        revision_snapshot:
+          description: Show the full saved state of one calculation.
+          name: Calculation snapshot
+        revisions:
+          description: List the saved calculations of your declarations.
+          name: Declaration calculations
+        revoke_disagreement:
+          description: Undo how you resolved a disagreement.
+          name: Take back a disagreement decision
+        verify:
+          description: Check a calculated declaration before you file it.
+          name: Verify a declaration
+        wizard_attempt:
+          description: Calculate a declaration from the guided questions.
+          name: Calculate with the guide
+        wizard_context:
+          description: Show the guided questions for a declaration.
+          name: Guide for a declaration
+    operations:
+      history:
+        list:
+          description: List this profile's runs, newest first.
+          name: Run history
+    overview:
+      agenda:
+        description: Show what is coming up and when.
+        name: Agenda
+      backlog:
+        description: Show the work still pending.
+        name: Pending work
+      calendar:
+        description: Show your filing deadlines on a calendar.
+        name: Tax calendar
+      explain:
+        description: Explain why an obligation applies to you.
+        name: Explain an obligation
+      pipeline:
+        description: Show how far each declaration of a period has got.
+        name: Declarations pipeline
+      prepare:
+        description: Show what to prepare next.
+        name: What to prepare
+      status:
+        description: Summarise the state of this profile.
+        name: Overview
+    profile:
+      archive:
+        export:
+          description: Save an archive of this profile where you choose.
+          name: Export the profile archive
+        push:
+          description: Copy this profile's encrypted data to the chosen backup.
+          name: Copy the profile to the backup
+        reconcile:
+          description: Finish or clean up archive work that was interrupted.
+          name: Finish interrupted archive work
+      history:
+        description: Show the changes made to this profile.
+        name: Profile history
+        timeline:
+          description: Show this profile's changes on a timeline.
+          name: Profile timeline
+    reference:
+      corpus:
+        search:
+          description: Search the bundled tax sources for words or a citation.
+          name: Search the reference library
+    user-profile:
+      ascendants:
+        description: Replace the ascendants recorded in your profile.
+        name: Ascendants
+      automation-approve:
+        description: Approve an automation's request to use this profile.
+        name: Approve an automation
+      automation-decline:
+        description: Decline an automation's request to use this profile.
+        name: Decline an automation
+      automation-inventory:
+        description: List the automations that may use this profile.
+        name: Automations
+      automation-renew:
+        description: Extend an automation's permission to use this profile.
+        name: Renew an automation
+      automation-request:
+        description: Ask for permission for an automation to use this profile.
+        name: Request automation access
+      automation-rotate:
+        description: Give an automation a new access key.
+        name: Replace an automation's key
+      automation-scope:
+        description: Change what an automation may do with this profile.
+        name: Change an automation's access
+      bundle-export:
+        description: Save this profile as a file you can import elsewhere.
+        name: Export the profile
+      censo-certificate-import:
+        description: Read your census facts from an AEAT certificate file.
+        name: Import a census certificate
+      censo-file-import:
+        description: Add your census facts from a file.
+        name: Import census facts from a file
+      censo-prepare:
+        description: Prepare to read your census facts from AEAT.
+        name: Prepare a census read
+      censo-preview:
+        description: Read your census facts from AEAT and show them before saving.
+        name: Preview census facts
+      censo-review:
+        description: Accept or reject the census facts read from AEAT.
+        name: Review census facts
+      complete-setup:
+        description: Mark the profile setup as complete.
+        name: Finish profile setup
+      descendants:
+        description: Replace the descendants recorded in your profile.
+        name: Descendants
+      field-mutation:
+        description: Change one field of your profile.
+        name: Edit a profile field
+      imputation-election:
+        read:
+          description: Show what you chose about income imputation for an ejercicio.
+          name: Imputation election
+        set:
+          description: Choose or clear the income imputation election for an ejercicio.
+          name: Set the imputation election
+      patch:
+        description: Save several answers to your profile at once.
+        name: Save profile answers
+      plantilla-media:
+        description: Record the average workforce of a year.
+        name: Average workforce
+      record-groups:
+        description: Show a page of one kind of record in your profile.
+        name: Profile records
+      recovery:
+        revoke:
+          description: Remove this profile's recovery key.
+          name: Remove the recovery key
+        status:
+          description: Show whether this profile has a recovery key.
+          name: Recovery key
+      repeatable-row-mutation:
+        description: Add a row to a repeating section of your profile.
+        name: Add a profile row
+      repeatable-row-remove:
+        description: Remove a row from a repeating section of your profile.
+        name: Remove a profile row
+      repeatable-row-update:
+        description: Change a row in a repeating section of your profile.
+        name: Edit a profile row
+      view:
+        description: Show a page of your profile.
+        name: Your profile
+    workbench:
+      generation:
+        description: Gather this profile's data for the workbench.
+        name: Prepare the workbench
+    workflow:
+      resume:
+        context:
+          description: Show where an interrupted guided task stopped.
+          name: Resume a guided task
+      run:
+        list:
+          description: List the guided tasks run in this profile.
+          name: Guided tasks
+        read:
+          description: Show one guided task and its steps.
+          name: View a guided task
+  family:
+    app: Review
+    auth: AEAT access
+    config: Google account
+    diagnostics: Diagnostics
+    export: Exports
+    ledger: Records
+    live: AEAT data
+    modelo: Declarations
+    operations: Runs
+    overview: Overview
+    profile: Profile archive
+    reference: Reference library
+    user-profile: Your profile
+    workbench: Workbench
+    workflow: Guided tasks
   modal:
     action:
       apply: Apply
@@ -9454,6 +10663,13 @@ tui:
         identity: '{kind} invoice {number} dated {date}'
         lease: Business premises lease · property location {situacion} · cadastral
           reference {referencia}
+        linked_payment:
+          exceeds: 'Linked movements: they add up to {covered}, more than the invoice''s
+            {settlement}'
+          offer: By the links the payment would be "{status}". Change it under Payment
+            if that is right.
+          partial: 'Linked movements: they pay {covered} of {settlement}'
+          whole: 'Linked movements: they pay the whole invoice ({covered})'
         operation: Modelo 349 key {code} · operation date {date}
         recargo: Equivalence surcharge {amount}
         rectifies: Corrects invoice {number}
@@ -10821,7 +12037,7 @@ workspace:
       count:
         due: '{count} due'
         overdue: '{count} overdue'
-        undetermined: '{count} to check'
+        undetermined: 'Not known to apply: {count}'
       empty: You have no declarations yet.
       filter:
         all: All
@@ -11067,6 +12283,8 @@ workspace:
           390 exemption. If you cannot confirm the statement, cancel and review your
           tax situation.
         'no': 'No'
+        recorded_with_calculation: Your answers are kept with the calculation. If
+          it cannot be calculated, nothing is kept and you are asked again.
         stale: The declaration changed while these questions were open. Choose Calculate
           again.
         title: Calculation evidence
@@ -11185,6 +12403,7 @@ workspace:
         text: Free text.
         year: A four-digit year.
       new_value_for_box: 'Box {box}: new value'
+      new_value_for_named: '{label}: new value'
       not_checked: This value could not be checked just now, so it was not kept. Try
         again.
       open_area: Open {area}
@@ -11291,7 +12510,7 @@ workspace:
           detail: A signed PDF explaining every figure. It is not proof of filing.
         calculation_review_xlsx:
           action: Save workbook
-          detail: Every box with its formula, as a spreadsheet file.
+          detail: Each box's figure and the entries behind it, as a spreadsheet file.
         export_archive:
           action: Create archive
           detail: A ZIP with a summary to read and the official return file. It carries
@@ -11558,12 +12777,12 @@ workspace:
           taxpayer_override: Taxpayer-declared amount
         divergence:
           override: Explicit taxpayer override
-        not_reported: Not reported
+        not_reported: Not checked with the AEAT
         provenance:
-          operator_correction: Opening balance corrected by an operator
-          operator_seed: Opening balance declared by an operator
+          operator_correction: Opening balance you corrected
+          operator_seed: Opening balance you declared
         reconciliation_outcome: Reconciliation outcome
-        register_status: Register status
+        register_status: Status at the AEAT
         selected_source: Selected source
         source: Source
       recorded: Recorded locally. This action does not recalculate the declaration.
@@ -11731,6 +12950,8 @@ workspace:
       not_imported_yet: Not imported yet
       optional_empty: Optional, empty
       overrides_source: Your value replaces the source
+    origin_empty:
+      informational: No value yet
     origin_filed:
       default_to_confirm: Assumed, nobody entered it
       needs_input: Empty, nobody filled it in
@@ -11766,6 +12987,7 @@ workspace:
         records: Yours, replaces your records
         registers: Yours, replaces your register
         your_entries: Yours, replaces your entry
+      this_declaration: From this declaration
     outcome:
       failed: It could not be done. Try again.
       not_done: It was not done; nothing changed.
@@ -11779,7 +13001,7 @@ workspace:
       calculation_details: Calculation details, not printed on the form
       does_not_apply: '{page}: does not apply this period'
       only_if_it_applies: only if it applies to you
-      unplaced: Boxes not yet placed on this form
+      other_boxes: Other boxes of the declaration
       working_figures: Figures the calculation asks for that have no box of their
         own
     page_number: Page {page}

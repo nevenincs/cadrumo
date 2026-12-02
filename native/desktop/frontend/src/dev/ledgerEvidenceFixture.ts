@@ -1494,7 +1494,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       "ledger.attach": (request: JsonObject) => attach(request, false),
       "ledger.detach": (request: JsonObject) => attach(request, true),
       "ledger.invoice.attach_document": (request: JsonObject) =>
-        attachDocument(ledger, kept, profileId, request),
+        attachDocument(ledger, kept, profileId, request, tools),
     } satisfies Record<string, (request: JsonObject) => JsonObject>,
   };
 }

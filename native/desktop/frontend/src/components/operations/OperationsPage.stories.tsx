@@ -32,9 +32,9 @@ function Page({ state }: { state: OperationsState }) {
 
 const listing = (
   limit: number,
-  options: Parameters<typeof operationsFixture>[2] = {},
+  options: Parameters<typeof operationsFixture>[3] = {},
 ): OperationsListing => {
-  const served = operationsFixture(limit, null, options);
+  const served = operationsFixture(limit, null, "en", options);
   return {
     runs: served.runs,
     total: served.run_count,

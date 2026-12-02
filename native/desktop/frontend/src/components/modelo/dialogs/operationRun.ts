@@ -130,6 +130,8 @@ export async function runOperation<Result>(
         : {}),
     };
   }
+  // Whether the person's answer to the review was sent.
+  let answered = false;
   for (;;) {
     if (outcome.kind === "settled")
       return { kind: "settled", result: outcome.result };
@@ -146,12 +148,31 @@ export async function runOperation<Result>(
     const operation = outcome.operation_id;
     if (outcome.kind === "review") {
       // A write whose caller shows no review is not followed here, and what
-      // it did is not known.
-      if (!review) return { kind: "unknown", operationId: operation };
+      // it did is not known. A review seen again after an answer whose
+      // settlement was not seen is not shown twice: what it did is not known.
+      if (!review || answered)
+        return { kind: "unknown", operationId: operation };
       try {
         outcome = await review(operation);
       } catch (error) {
         const failure = ledgerFailure(error);
+        // The answer was sent and the host stopped waiting before the
+        // operation settled, as a long publication does: it is still this
+        // window's to follow, by looking at it until it settles.
+        if (
+          failure.code === "unknown" &&
+          failure.operation_id === operation &&
+          !failure.terminal_failure
+        ) {
+          answered = true;
+          outcome = {
+            kind: "running",
+            operation_id: operation,
+            revision: 0,
+            cancellable: false,
+          };
+          continue;
+        }
         return {
           kind: "unknown",
           operationId: operation,

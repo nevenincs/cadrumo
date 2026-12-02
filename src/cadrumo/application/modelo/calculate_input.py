@@ -116,6 +116,7 @@ from .calculation_input_refusal_doors import (
     semantic_role_ambiguous_verdict,
     semantic_role_missing_verdict,
 )
+from .ejercicio_stated_carries import ejercicio_stated_carries
 
 # Intra-package reuse of a sibling module's cap, permitted by the architecture
 # rule; only cross-package private reaches are barred, and that gate is separate.
@@ -353,6 +354,31 @@ class ModeloWorkCalculationServiceResult:
     unresolved_casillas: tuple[ModeloProjectionUnresolvedCasilla, ...] = ()
 
 
+def _with_ejercicio_statements(
+    work_unit_id: str, *, inputs: WorkCalculateInputBundle, ports: CalculationActionPorts
+) -> tuple[dict[BindingId, Decimal], dict[BindingId, ValueAttestation]]:
+    """The run's binding values and statements, with the figures stated on the ejercicio's other declarations.
+
+    Only a run that records the operator layer takes them, so they persist as
+    this declaration's statements; a carry the declaration states itself keeps
+    its own figure. See :mod:`.ejercicio_stated_carries`.
+    """
+    binding_values = dict(inputs.binding_values)
+    value_attestations = dict(inputs.value_attestations)
+    if not inputs.record_operator_layer:
+        return binding_values, value_attestations
+    work_unit = ports.work_unit_repository.load().work_units.get(work_unit_id)
+    if work_unit is None:
+        return binding_values, value_attestations
+    stated = frozenset(
+        (*binding_values, *inputs.enum_binding_values, *value_attestations, *inputs.attested_binding_ids)
+    )
+    for binding_id, carry in ejercicio_stated_carries(work_unit, ports=ports, stated_binding_ids=stated).items():
+        binding_values[binding_id] = carry.value
+        value_attestations[binding_id] = carry.attestation
+    return binding_values, value_attestations
+
+
 def calculate_modelo_work_revision(
     *,
     work_unit_id: str,
@@ -379,6 +405,7 @@ def calculate_modelo_work_revision(
     """
     from .calculation_bucket_actions import calculate_modelo_revision_from_bucket_aggregation_with_diagnostics
 
+    binding_values, value_attestations = _with_ejercicio_statements(work_unit_id, inputs=inputs, ports=ports)
     calculation = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         work_unit_id,
         ports=ports,
@@ -388,12 +415,12 @@ def calculate_modelo_work_revision(
         cleared_casilla_ids=inputs.cleared_casilla_ids,
         record_operator_layer=inputs.record_operator_layer,
         attested_binding_ids=inputs.attested_binding_ids,
-        value_attestations=inputs.value_attestations,
+        value_attestations=value_attestations,
         income_family_entry_digests=inputs.income_family_entry_digests,
         row_attestations=inputs.row_attestations,
         m210_official_tipo_renta_code=inputs.m210_official_tipo_renta_code,
         m210_gross_income_source_mode=inputs.m210_gross_income_source_mode,
-        binding_values=inputs.optional_binding_values(),
+        binding_values=binding_values or None,
         enum_binding_values=inputs.optional_enum_binding_values(),
         borrador_snapshot_id=inputs.borrador_snapshot_id,
         relation_values=inputs.optional_relation_values(),

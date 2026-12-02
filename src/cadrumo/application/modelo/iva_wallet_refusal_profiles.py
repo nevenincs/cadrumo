@@ -89,6 +89,17 @@ and the evidence for it. The amount those records give is known, so the action
 names it; the reason and the evidence are the taxpayer's to supply.
 """
 
+IVA_WALLET_DECLARED_CARRY_SCENARIOS: Final[frozenset[str]] = frozenset({"local_calculation_only"})
+"""The wallet refusals of a carry read from an earlier Modelo 303 only calculated here.
+
+Calculation carries it, and verifying, filing or exporting refuses it: the
+excess LIVA art. 99.Cinco carries is the one an autoliquidación declared. The
+taxpayer states the amount that return declared through the same explicit
+override, its evidence and reason theirs, unless the earlier return is
+recorded as filed first. The amount the calculation carries is known, so the
+action names it.
+"""
+
 IVA_WALLET_OVERRIDE_ACTION_ID: Final[str] = "operator.modelo.iva_wallet.override"
 """The catalogue action that records an explicit taxpayer override of a period's carry."""
 
@@ -97,7 +108,7 @@ def _iva_wallet_action_id(scenario_code: str) -> str | None:
     """Name the catalogue action that settles one wallet refusal, or None when none does."""
     if scenario_code in IVA_WALLET_OPENING_BALANCE_SCENARIOS:
         return IVA_WALLET_OPENING_BALANCE_ACTION_ID
-    if scenario_code in IVA_WALLET_OVERRIDE_SCENARIOS:
+    if scenario_code in IVA_WALLET_OVERRIDE_SCENARIOS or scenario_code in IVA_WALLET_DECLARED_CARRY_SCENARIOS:
         return IVA_WALLET_OVERRIDE_ACTION_ID
     return None
 
@@ -132,6 +143,7 @@ IVA_WALLET_REFUSAL_PROFILES: Final[tuple[ManifestActionProfile, ...]] = (
 
 
 __all__ = [
+    "IVA_WALLET_DECLARED_CARRY_SCENARIOS",
     "IVA_WALLET_OPENING_BALANCE_ACTION_ID",
     "IVA_WALLET_OPENING_BALANCE_SCENARIOS",
     "IVA_WALLET_OVERRIDE_ACTION_ID",

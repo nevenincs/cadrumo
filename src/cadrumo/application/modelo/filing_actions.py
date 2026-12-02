@@ -708,6 +708,7 @@ def _require_filing_preconditions(
         operation=operation,
         subject_leaf_key="modelo.work.file",
         evaluated_at=evaluated_at,
+        work_unit_repository=ports.work_unit_repository,
     )
     require_cross_period_clean_state(
         work_unit,

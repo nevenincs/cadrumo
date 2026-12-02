@@ -29,7 +29,8 @@ from ..fact_write import ProfileFactWriteDoor
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-_WRITER = "apply_profile_fact_changes"
+_WRITERS: frozenset[str] = frozenset({"apply_profile_fact_changes", "publish_profile_fact_changes"})
+"""The shared writer's two public entries: judge-and-publish, and publication of a change judged first."""
 _AEAT_ROOT = Path(__file__).resolve().parents[3]
 
 _PRODUCTION_ROOTS: tuple[Path, ...] = (
@@ -74,14 +75,14 @@ def _door_calls() -> tuple[tuple[Path, ast.Call], ...]:
     found: list[tuple[Path, ast.Call]] = []
     for path in _production_files():
         source = path.read_text(encoding="utf-8")
-        if _WRITER not in source:
+        if not any(writer in source for writer in _WRITERS):
             continue
         for node in ast.walk(ast.parse(source)):
             if not isinstance(node, ast.Call):
                 continue
             func = node.func
             name = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
-            if name == _WRITER:
+            if name in _WRITERS:
                 found.append((path, node))
     return tuple(found)
 
@@ -111,7 +112,7 @@ def test_the_writer_corpus_did_not_collapse() -> None:
     )
     calls = _door_calls()
     assert len(calls) >= len(_ENROLLED_DOOR_MODULES), (
-        f"found {len(calls)} calls to {_WRITER} across {len(_ENROLLED_DOOR_MODULES)} enrolled modules; "
+        f"found {len(calls)} calls to the shared writer across {len(_ENROLLED_DOOR_MODULES)} enrolled modules; "
         "every enrolled module must still contain at least one call"
     )
 
@@ -124,7 +125,7 @@ def test_every_profile_fact_write_names_a_closed_door() -> None:
         if _declared_door(call) is None
     ]
     assert untyped == [], (
-        f"these {_WRITER} calls do not pass door=ProfileFactWriteDoor.<MEMBER>: {untyped}. "
+        f"these the shared writer calls do not pass door=ProfileFactWriteDoor.<MEMBER>: {untyped}. "
         "The surface identity travels in the event payload; the event type is the data "
         "change and is not the caller's to choose."
     )

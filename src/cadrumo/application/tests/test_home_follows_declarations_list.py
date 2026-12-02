@@ -61,6 +61,11 @@ _NOW = datetime(_YEAR, 12, 1, 9, tzinfo=UTC)
 _AVAILABLE = HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=_NOW)
 
 
+def _undated(_modelo: str, _period: Period) -> date | None:
+    """A registry dating no address; Home and the list's rows never read the new-declaration choices."""
+    return None
+
+
 def _entry(modelo: str, code: str, close: date) -> DeclarationsCalendarEntryRefV1:
     overdue = close < _AS_OF
     return DeclarationsCalendarEntryRefV1(
@@ -187,6 +192,7 @@ def test_home_lists_every_filing_date_the_declarations_list_counts(
         ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=served_words_language()),
         workspace,
         calendar,
+        dated_by_registry=_undated,
     )
 
     dated = {
@@ -216,6 +222,7 @@ def test_home_says_each_declaration_as_the_declarations_list_says_it(
         ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=served_words_language()),
         workspace,
         calendar,
+        dated_by_registry=_undated,
     )
     by_unit = {row.work_unit_id: row for row in listed.rows if row.work_unit_id is not None}
 
@@ -237,7 +244,10 @@ def test_a_stale_calculation_is_offered_its_recalculation_naming_the_modelo_and_
     language = served_words_language()
     actions = home_declaration_actions(home_declaration_rows(workspace, calendar, units, language))
     listed = project_declarations_list(
-        ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=language), workspace, calendar
+        ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=language),
+        workspace,
+        calendar,
+        dated_by_registry=_undated,
     )
     stale = next(row for row in listed.rows if row.period_code == "1T")
 

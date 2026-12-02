@@ -230,8 +230,8 @@ def _page_fields(form: ModeloWorkForm) -> Iterator[tuple[ModeloFormField, bool]]
                 yield field, page.applies is not False
     for field in form.working_figures:
         yield field, True
-    for item in form.unplaced:
-        yield item.field, True
+    for field in form.other_boxes:
+        yield field, True
 
 
 def test_every_box_stands_where_its_origin_and_page_put_it(operation: PinnedAuthorityOperation) -> None:
@@ -652,6 +652,4 @@ def test_no_field_but_a_rate_box_carries_a_rate(operation: PinnedAuthorityOperat
 
     assert carrying
     assert all(field.data_type == "ratio" for field in carrying)
-    assert all(
-        field.grounded_rate is None for field in (*form.working_figures, *(item.field for item in form.unplaced))
-    )
+    assert all(field.grounded_rate is None for field in (*form.working_figures, *form.other_boxes))

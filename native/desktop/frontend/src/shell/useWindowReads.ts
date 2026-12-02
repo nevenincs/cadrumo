@@ -35,6 +35,7 @@ export function useWindowReads({
     reader,
     operationsVisible,
     recheckAccount,
+    locale,
   );
   const calendar = useFilingCalendar(
     views,

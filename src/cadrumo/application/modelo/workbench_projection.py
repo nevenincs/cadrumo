@@ -46,7 +46,6 @@ from ...domain.calculations.registry.schema_form_layouts import (
     FormCellKind,
     FormLayoutSeedSource,
     FormPageCondition,
-    FormUnplacedReason,
 )
 from ...domain.iva.refund_eligibility import RefundEligibilityBasis, RefundEligibilityOutcome
 from ...domain.modelos.codes import ModeloCode
@@ -133,6 +132,7 @@ from .workbench_projection_memory import (
     form_projection_is_immutable,
 )
 from .workbench_read import (
+    ModeloFormIvaWalletHold,
     ModeloFormLedgerHold,
     ModeloFormModelo390Hold,
     ModeloFormProfileRequirement,
@@ -414,15 +414,6 @@ class PublicModeloFormPage(BaseModel):
     applicability_words: str | None
 
 
-class PublicModeloFormUnplacedField(BaseModel):
-    """Typed local-human workbench view of ModeloFormUnplacedField."""
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    field: PublicModeloFormField
-    reason: FormUnplacedReason | None
-
-
 class PublicModeloFormIssue(BaseModel):
     """Typed local-human workbench view of ModeloFormIssue."""
 
@@ -455,7 +446,7 @@ class PublicModeloWorkForm(BaseModel):
     pages: tuple[PublicModeloFormPage, ...]
     outline: tuple[ModeloFormOutlineGroup, ...]
     working_figures: tuple[PublicModeloFormField, ...]
-    unplaced: tuple[PublicModeloFormUnplacedField, ...]
+    other_boxes: tuple[PublicModeloFormField, ...]
     answers: tuple[PublicModeloFormField, ...] = ()
     result_addresses: tuple[CasillaId, ...]
     withholding_credits: tuple[ModeloFormCredit, ...] = ()
@@ -608,6 +599,8 @@ class ModeloWorkbenchFormProjectionV1(BaseModel):
     receipt: ModeloFormReceipt | None = None
     #: What in the ledger holds calculating this declaration, in words, with the movement to open.
     ledger_hold: ModeloFormLedgerHold | None = None
+    #: Why the IVA wallet holds calculating this declaration, in the words its refusal says, with its step.
+    iva_wallet_hold: ModeloFormIvaWalletHold | None = None
     #: Why the Modelo 390 exemption the period asks cannot be confirmed now, in words; ``None`` when it can.
     modelo_390_hold: ModeloFormModelo390Hold | None = None
 
@@ -816,6 +809,7 @@ def _restore(
         receipt=projection.receipt,
         profile_requirements=projection.profile_requirements,
         ledger_hold=projection.ledger_hold,
+        iva_wallet_hold=projection.iva_wallet_hold,
         source_requirements=projection.source_requirements,
         modelo_390_hold=projection.modelo_390_hold,
     )
@@ -901,6 +895,7 @@ def project_modelo_workbench_form(
         receipt=read.receipt,
         profile_requirements=read.profile_requirements,
         ledger_hold=read.ledger_hold,
+        iva_wallet_hold=read.iva_wallet_hold,
         source_requirements=read.source_requirements,
         modelo_390_hold=read.modelo_390_hold,
     )
@@ -1025,11 +1020,11 @@ def _public_section_fields(section: PublicModeloFormSection) -> tuple[PublicMode
 
 
 def public_form_fields(form: PublicModeloWorkForm) -> tuple[PublicModeloFormField, ...]:
-    """Every field of ``form`` once, in reading order: pages, then working figures, unplaced, then answers."""
+    """Every field of ``form`` once, in reading order: pages, then working figures, other boxes, then answers."""
     placed = tuple(
         field for page in form.pages for section in page.sections for field in _public_section_fields(section)
     )
-    return (*placed, *form.working_figures, *(item.field for item in form.unplaced), *form.answers)
+    return (*placed, *form.working_figures, *form.other_boxes, *form.answers)
 
 
 __all__ = [
@@ -1055,7 +1050,6 @@ __all__ = [
     "PublicModeloFormRepeatingRow",
     "PublicModeloFormResult",
     "PublicModeloFormSection",
-    "PublicModeloFormUnplacedField",
     "PublicModeloFormValueSource",
     "PublicModeloWorkForm",
     "PublicModeloWorkFormLoadV1",

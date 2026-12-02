@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
@@ -19,6 +20,7 @@ from ....core.operations import (
     OperationTerminalCondition,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....tests.log_records import delivered_records
 from ...operations import profile_guard
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.interactions import (
@@ -40,6 +42,7 @@ from ..google_review_operation import (
 )
 from ..google_review_operation_contracts import (
     GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
+    GoogleReviewDeclinedError,
     GoogleReviewOperationPorts,
     GoogleReviewProjection,
     GoogleReviewProposal,
@@ -54,6 +57,7 @@ from .review_publication_fixture import PROFILE_ID, acceptance_publication, acce
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _NOW = datetime.now(UTC)
+_FOLDER_NAME = profile_root_folder_name("Ana")
 
 
 def _request(payload: BaseModel, definition_id: str) -> OperationRequest[BaseModel]:
@@ -124,6 +128,7 @@ def test_review_names_the_managed_folder_it_publishes_into(
             operation,
             lambda _: snapshot,
             lambda: publisher.root,
+            lambda: _FOLDER_NAME,
             cast(GoogleReviewPublish, publisher),
             lambda _: publisher.retained,
         )
@@ -133,9 +138,9 @@ def test_review_names_the_managed_folder_it_publishes_into(
     assert pending is not None
     review = project_google_review(operands.proposal, pending.request)
     assert isinstance(review, GoogleReviewProjection)
-    # The folder the root bootstrap creates for this profile, by its served name.
-    assert review.root_folder_name == f"Cadrumo {str(PROFILE_ID)[:8]}"
-    assert review.root_folder_name == profile_root_folder_name(str(PROFILE_ID))
+    # The folder is shown by the plain name the person gave the profile, never an identifier.
+    assert review.root_folder_name == "Cadrumo - Ana"
+    assert str(PROFILE_ID)[:8] not in review.root_folder_name
     assert review.root_folder_id == publisher.root.artifact_id
 
 
@@ -167,6 +172,7 @@ def test_exact_filing_selection_cannot_publish_unrelated_calculation_baseline(
             operation=operation,
             load_snapshot=unused,
             load_root=lambda: publication.root,
+            root_folder_name=lambda: _FOLDER_NAME,
             publish=unused,
             load_publication=lambda _: None,
             load_filing_snapshot=(lambda revision_id, filing_record_id: snapshot) if loader_present else None,
@@ -196,9 +202,10 @@ class _ReviewPublisher:
         self.calls: list[ReviewSnapshot] = []
         self.retained = None
 
-    def __call__(self, selected, receipt, authorization, *, commit, before_handoff, acknowledged):
+    def __call__(self, selected, receipt, authorization, *, root_folder_name, commit, before_handoff, acknowledged):
         failure = self.failure
         self.calls.append(selected)
+        assert root_folder_name == _FOLDER_NAME
         assert selected == self.snapshot
         assert authorization.snapshot_digest == self.snapshot.snapshot_digest
         assert authorization.root_folder_id == self.publication.root.artifact_id
@@ -365,6 +372,7 @@ def test_publication_requires_exact_review_and_preserves_effect_truth(
             operation,
             lambda _: snapshot,
             lambda: publisher.root,
+            lambda: _FOLDER_NAME,
             cast(GoogleReviewPublish, publisher),
             lambda _: publisher.retained,
         )
@@ -388,7 +396,11 @@ def test_publication_requires_exact_review_and_preserves_effect_truth(
         monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(uuid4()))
     elif failure == "changed_proposal":
         _corrupt_stored_proposal(operands, raw)
-    if failure in {"wrong_root", "foreign_profile", "changed_proposal", "rejected"}:
+    if failure == "rejected":
+        with pytest.raises(GoogleReviewDeclinedError):
+            asyncio.run(executor.resume(request, applied, context))
+        assert publisher.calls == [] and events.effects[-1] is OperationEffect.NONE
+    elif failure in {"wrong_root", "foreign_profile", "changed_proposal"}:
         with pytest.raises(ProfileAccessRefusedError):
             asyncio.run(executor.resume(request, applied, context))
         assert publisher.calls == []
@@ -399,3 +411,73 @@ def test_publication_requires_exact_review_and_preserves_effect_truth(
         assert events.effects[-1] is expected_effect
     else:
         _assert_published_result(executor, request, applied, context, events, operands, failure)
+
+
+_PUBLICATION_LOGGER = "cadrumo.application.export.google_review_operation_executor"
+
+
+@pytest.mark.parametrize("failure", [None, "unknown"])
+def test_publication_logs_each_remote_boundary_without_content(
+    authority_operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: str | None,
+) -> None:
+    monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
+    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    snapshot = acceptance_snapshot()
+    publication = acceptance_publication(snapshot)
+    payload = GoogleReviewRequest(
+        profile_id=PROFILE_ID, calculation_revision_id="c" * 64, publication_id=publication.publication_id
+    )
+    request = _request(payload, GOOGLE_REVIEW_OPERATION_DEFINITION_ID)
+    raw, context, _events, _operands, _fence, interactions = _context(request, authority_operation)
+    publisher = _ReviewPublisher(failure=failure, snapshot=snapshot, publication=publication, monkeypatch=monkeypatch)
+
+    def factory(*, profile_id, operation):
+        return GoogleReviewOperationPorts(
+            profile_id,
+            operation,
+            lambda _: snapshot,
+            lambda: publisher.root,
+            lambda: _FOLDER_NAME,
+            cast(GoogleReviewPublish, publisher),
+            lambda _: publisher.retained,
+        )
+
+    executor = GoogleReviewExecutor(factory)
+    assert asyncio.run(executor.execute(request, context)) is None
+    pending = interactions.pending
+    assert pending is not None
+    raw.revision = pending.request.revision
+    applied = _consume_review_response(pending, context, reject=False)
+    with caplog.at_level(logging.INFO, logger=_PUBLICATION_LOGGER):
+        if failure is None:
+            asyncio.run(executor.resume(request, applied, context))
+        else:
+            with pytest.raises(TimeoutError):
+                asyncio.run(executor.resume(request, applied, context))
+
+    records = delivered_records(caplog, _PUBLICATION_LOGGER)
+    messages = [record.getMessage() for record in records]
+    assert all(record.levelno >= logging.INFO for record in records)
+    assert messages[0] == "google publication started definition=export.google-review"
+    assert "google publication boundary admitted action=drive.files.create writes=True" in messages
+    if failure is None:
+        assert "google publication boundary completed action=drive.files.create writes=True" in messages
+        assert messages[-1] == "google publication settled definition=export.google-review effect=updated"
+    else:
+        assert messages[-1] == (
+            "google publication failed definition=export.google-review effect=unknown cause=TimeoutError"
+        )
+    private = (
+        str(PROFILE_ID),
+        str(publication.publication_id),
+        publication.root.artifact_id,
+        "native-sheet",
+        "docs.google.com",
+        _FOLDER_NAME,
+        snapshot.snapshot_digest,
+        context.identity.operation_id,
+    )
+    assert not [text for text in messages for value in private if value in text]

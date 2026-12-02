@@ -52,6 +52,19 @@ def numeric_format(data_type: str, *, currency: str | None = "EUR") -> tuple[Num
     return None
 
 
+def percent_format(places: int) -> str:
+    """The pattern a percentage cell shows with exactly ``places`` decimals, as the served words write it.
+
+    The cell keeps the fraction, so the spreadsheet's ``%`` shows it as the
+    percentage; the no-break space before the sign matches the words every
+    other export writes, such as ``21 %``.
+    """
+    if places < 0:
+        raise ValueError("a percentage cannot show a negative number of decimals")
+    figure = "0" if places == 0 else "0." + "0" * places
+    return f'{figure}"\N{NO-BREAK SPACE}"%'
+
+
 def date_format(language: OutputLanguage) -> str:
     """The date cell pattern for a workbook shown in ``language``."""
     return _DATE_FORMATS[language]

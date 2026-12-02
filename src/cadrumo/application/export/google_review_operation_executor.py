@@ -13,6 +13,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.hashing import content_hash_hex, sha256_hex
+from ...core.logging import get_logger
 from ...core.operations import EFFECTS_OF_A_SUCCEEDED_RECEIPT, OperationEffect, OperationInteractionKind
 from ...core.time.clock import now
 from ..operations.interactions import OperationConsumedInteraction, OperationPendingInteraction
@@ -33,6 +34,7 @@ from .google_review_operation_contracts import (
     GoogleReviewProposal,
     GoogleReviewRequest,
     GoogleReviewResult,
+    google_review_declined,
 )
 from .managed_artifact_ports import ArtifactCreationReceipt, ManagedArtifactKind
 from .publication_receipt import (
@@ -42,6 +44,8 @@ from .publication_receipt import (
     ReadablePayloadCategory,
 )
 from .review_snapshot import CalculationReviewSelection, ReviewSnapshot
+
+_LOGGER = get_logger(__name__)
 
 
 def require_review_request(
@@ -115,6 +119,7 @@ class _PublicationEffects:
     async def _handoff(self, action: str, writes: bool) -> None:
         async with self.context.cancellation.irreversible_section():
             self.admit()
+            _LOGGER.info("google publication boundary admitted action=%s writes=%s", action, writes)
             self.pending.append((action, writes))
             await self.context.events.effect(OperationEffect.UNKNOWN)
 
@@ -126,6 +131,7 @@ class _PublicationEffects:
             raise ValueError("publication acknowledgement has no matching boundary")
         self.pending.pop()
         self.changed |= writes
+        _LOGGER.info("google publication boundary completed action=%s writes=%s", action, writes)
         await self.context.events.effect(self.effect())
 
     def acknowledged(self, action: str, *, writes: bool = False) -> None:
@@ -269,6 +275,7 @@ class GoogleReviewExecutor:
             snapshot_ref=await context.operands.put(snapshot, written_at=now()),
             snapshot_digest=snapshot.snapshot_digest,
             publication=publication,
+            root_folder_name=await asyncio.to_thread(ports.root_folder_name),
             payload_categories=(ReadablePayloadCategory.CALCULATION, ReadablePayloadCategory.LEDGER)
             if snapshot.ledger_rows
             else (ReadablePayloadCategory.CALCULATION,),
@@ -306,6 +313,13 @@ class GoogleReviewExecutor:
         if type(checkpoint) is not OperationConsumedInteraction:
             raise ProfileAccessRefusedError(AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED)
         consumed = OperationConsumedInteraction.model_validate(checkpoint.model_dump(mode="python"), strict=True)
+        if consumed.response_action == "reject":
+            # The person cancelled at the review: nothing was sent, and the
+            # refusal says so rather than naming an access or custody fault.
+            if not _pending_review_belongs_to_owner(consumed.checkpoint, context):
+                raise ProfileAccessRefusedError(AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED)
+            await context.events.effect(OperationEffect.NONE)
+            raise google_review_declined()
         proposal = await context.operands.resolve(consumed.reviewed_proposal_digest, GoogleReviewProposal)
 
         def admit() -> None:
@@ -329,6 +343,7 @@ class GoogleReviewExecutor:
         )
         tracker = _PublicationEffects(context, admit)
         await context.events.phase(GOOGLE_REVIEW_OPERATION_DEFINITION_ID + ".publish")
+        _LOGGER.info("google publication started definition=%s", GOOGLE_REVIEW_OPERATION_DEFINITION_ID)
         try:
             receipt = await await_cancellation_complete(
                 asyncio.to_thread(
@@ -336,14 +351,30 @@ class GoogleReviewExecutor:
                     snapshot,
                     proposal.publication,
                     authorization,
+                    root_folder_name=proposal.root_folder_name,
                     commit=tracker.commit,
                     before_handoff=tracker.before_handoff,
                     acknowledged=tracker.acknowledged,
                 ),
                 task_name="google.review.publish",
             )
-            return await _settle_approved_publication(receipt, payload, proposal, root, tracker, admit, ports, context)
-        except BaseException:
+            settled = await _settle_approved_publication(
+                receipt, payload, proposal, root, tracker, admit, ports, context
+            )
+        except BaseException as error:
             effect = tracker.effect()
-            await context.events.effect(OperationEffect.PARTIAL if effect is OperationEffect.UPDATED else effect)
+            failed = OperationEffect.PARTIAL if effect is OperationEffect.UPDATED else effect
+            _LOGGER.warning(
+                "google publication failed definition=%s effect=%s cause=%s",
+                GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
+                failed.value,
+                type(error).__name__,
+            )
+            await context.events.effect(failed)
             raise
+        _LOGGER.info(
+            "google publication settled definition=%s effect=%s",
+            GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
+            tracker.effect().value,
+        )
+        return settled

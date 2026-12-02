@@ -57,6 +57,7 @@ import { useShellShortcuts } from "./shell/useShellShortcuts";
 import { useSignInFlow } from "./shell/useSignInFlow";
 import { useTerminalSessions } from "./shell/useTerminalSessions";
 import { useToastMessage } from "./shell/useToastMessage";
+import { useWebviewRecovery } from "./shell/useWebviewRecovery";
 import { useWindowAppearance } from "./shell/useWindowAppearance";
 import { useWindowLanguage } from "./shell/useWindowLanguage";
 import { useWindowNavigation } from "./shell/useWindowNavigation";
@@ -261,6 +262,7 @@ export function App({ host }: { host: Host }) {
       setMaximized((area) => (area === "docs" ? area : null));
       navigation.setPage("declarations");
     });
+  const webviewRecovery = useWebviewRecovery(host);
   useHostNotices({
     host,
     manager: account.manager,
@@ -836,6 +838,8 @@ export function App({ host }: { host: Host }) {
               copy={copy}
               say={say}
               toast={toast}
+              recovery={webviewRecovery.recovery}
+              dismissRecovery={webviewRecovery.dismiss}
               askSignIn={signIn.askSignIn}
               prompt={nav.prompt}
               setupOffered={setup.setupOffered}

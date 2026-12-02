@@ -14,8 +14,15 @@ from types import MappingProxyType
 
 from pydantic import BaseModel
 
+from ....application.operations.definition_wording import (
+    operation_description,
+    operation_family,
+    operation_family_name,
+    operation_name,
+)
 from ....application.operations.registry import OperationPublicDefinitionContractV1, OperationRegistry
 from ....core.hashing import sha256_hex
+from ..palette_matching import fold_accents
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +35,6 @@ class OperationCatalogueEntryV1:
     """
 
     contract: OperationPublicDefinitionContractV1
-    summary: str
     input_type: type[BaseModel]
     input_json_schema: Mapping[str, object]
     #: The model the registered public result schema binds, which a result
@@ -51,9 +57,29 @@ class OperationCatalogueEntryV1:
         return not self.typed_operator_input
 
     @property
+    def name(self) -> str:
+        """Return the action name a person reads, in the current language."""
+        return operation_name(self.definition_id)
+
+    @property
+    def description(self) -> str:
+        """Return the one-line description a person reads, in the current language."""
+        return operation_description(self.definition_id)
+
+    @property
     def family(self) -> str:
         """Return the leading segment the operation's identity is grouped under."""
-        return self.definition_id.split(".", 1)[0]
+        return operation_family(self.definition_id)
+
+    @property
+    def family_name(self) -> str:
+        """Return the name of the operation's family, in the current language."""
+        return operation_family_name(self.family)
+
+    @property
+    def text(self) -> str:
+        """Return the name and description a list or palette shows, without the identity."""
+        return f"{self.name}  {self.description}"
 
     @property
     def focus_token(self) -> str:
@@ -61,8 +87,8 @@ class OperationCatalogueEntryV1:
         return sha256_hex(self.definition_id.encode("utf-8"))
 
     def matches(self, terms: tuple[str, ...]) -> bool:
-        """Report whether every search term occurs in the identity or the description."""
-        haystack = f"{self.definition_id} {self.summary}".casefold()
+        """Report whether every accent-folded search term occurs in the name or the description."""
+        haystack = fold_accents(self.text).casefold()
         return all(term in haystack for term in terms)
 
 
@@ -91,21 +117,23 @@ class OperationCatalogueV1:
         return self._by_token.get(focus_token)
 
     def search(self, query: str) -> tuple[OperationCatalogueEntryV1, ...]:
-        """Return the operations whose identity or description holds every word of ``query``."""
-        terms = tuple(query.casefold().split())
+        """Return the operations whose name or description holds every word of ``query``, accents aside."""
+        terms = tuple(fold_accents(query).casefold().split())
         return tuple(entry for entry in self._entries if entry.matches(terms))
 
     def grouped(self, query: str = "") -> tuple[tuple[str, tuple[OperationCatalogueEntryV1, ...]], ...]:
-        """Return the matching operations under their families, in family order."""
+        """Return the matching operations under their families, both ordered by the words a person reads."""
         families: dict[str, list[OperationCatalogueEntryV1]] = {}
         for entry in self.search(query):
             families.setdefault(entry.family, []).append(entry)
-        return tuple((family, tuple(families[family])) for family in sorted(families))
+        return tuple(
+            (family, tuple(sorted(families[family], key=lambda entry: _reading_order(entry.name))))
+            for family in sorted(families, key=lambda family: _reading_order(operation_family_name(family)))
+        )
 
 
-def _summary(schema: Mapping[str, object]) -> str:
-    description = schema.get("description")
-    return " ".join(description.split()) if isinstance(description, str) else ""
+def _reading_order(words: str) -> str:
+    return fold_accents(words).casefold()
 
 
 def served_operation_entry(
@@ -122,7 +150,6 @@ def served_operation_entry(
     """
     return OperationCatalogueEntryV1(
         contract=contract,
-        summary=_summary(request_json_schema),
         input_type=request_type,
         input_json_schema=request_json_schema,
         result_type=result_type,
@@ -150,7 +177,6 @@ def build_operation_catalogue(registry: OperationRegistry) -> OperationCatalogue
         entries.append(
             OperationCatalogueEntryV1(
                 contract=contract,
-                summary=_summary(schema),
                 input_type=input_type,
                 input_json_schema=schema,
                 result_type=(

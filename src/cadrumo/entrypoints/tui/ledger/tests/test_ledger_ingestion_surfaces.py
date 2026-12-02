@@ -21,7 +21,7 @@ from .....core.config import override_settings
 from .....core.errors.error_codes import resolve_error_message
 from .....core.identity.transaction_ids import TransactionId
 from .....domain.invoices.errors import InvoiceValidationError
-from .....domain.iva.schema import InvoiceKind
+from .....domain.iva.schema import InvoiceKind, IvaCategory
 from .....domain.transactions.models import BucketTransactionRef
 from ...account import AccountSessionExpiredError
 from ...components.host import ScreenHostApp
@@ -133,6 +133,7 @@ async def test_invoice_entry_records_only_the_reviewed_entry() -> None:
                 invoice_date="2026-03-27",
                 taxable_base="1200.00",
                 iva_rate="21",
+                iva_category="domestic_general",
             )
             screen.query_one("#ledger-invoice-review", Button).press()
             await settle(pilot)
@@ -154,6 +155,7 @@ async def test_invoice_entry_records_only_the_reviewed_entry() -> None:
             invoice_date=date(2026, 3, 27),
             taxable_base=Decimal("1200.00"),
             iva_rate=Decimal(21),
+            iva_category=IvaCategory("domestic_general"),
             currency="EUR",
         )
     ]
@@ -200,7 +202,14 @@ async def test_invoice_writer_refusal_is_shown_as_the_application_says_it() -> N
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp[None](screen).run_test(size=(100, 80)) as pilot:
             await settle(pilot)
-            _fill(screen, counterparty_name="X SL", invoice_number="1", invoice_date="2026-01-01", taxable_base="10")
+            _fill(
+                screen,
+                counterparty_name="X SL",
+                invoice_number="1",
+                invoice_date="2026-01-01",
+                taxable_base="10",
+                iva_category="domestic_general",
+            )
             screen.query_one("#ledger-invoice-review", Button).press()
             await settle(pilot)
             screen.query_one("#ledger-invoice-confirm", Button).press()

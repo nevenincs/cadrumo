@@ -1048,6 +1048,7 @@ export function draftRow(draft: Draft): LedgerTransactionReviewProjection {
     gasto_capital_inmobiliario_words_language: null,
     // Read from the staged check's answer for the draft, never from here.
     takes_expense_category: true,
+    linked_invoice_classification: null,
   };
 }
 

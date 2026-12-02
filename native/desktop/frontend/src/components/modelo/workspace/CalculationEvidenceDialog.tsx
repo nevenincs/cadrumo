@@ -119,6 +119,9 @@ export function CalculationEvidenceDialog({
           onJoint={setJoint}
           onObservedAt={setObservedAt}
         />
+        <p className="text-xs text-muted-foreground">
+          {t("workspace.modelo.calculate.evidence.recorded_with_calculation")}
+        </p>
         <ScopedWriteHoldNotice />
         <DialogFooter>
           <Button variant="ghost" disabled={busy} onClick={onCancel}>

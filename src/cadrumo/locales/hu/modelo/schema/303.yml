@@ -11,7 +11,7 @@ modelo:
               - kulcs százaléka
           dr303-02-tipo-operador:
             label: A 02. rovatban feltüntetett kulcs, ha a 4%-os és az 5%-os adó egyenlő
-              (a hivatalos 02. rovat része)
+              (a 02. rovat része)
           dr303-03:
             label: Keletkezett ÁFA, általános rendszer szupercsökkentett 4%-os kulcs
               - adóösszeg
@@ -240,58 +240,57 @@ modelo:
             label: Az önbevallás adóéve
           iva-autoconsumo-promotor-base:
             label: Az ingatlanfejlesztő önfogyasztásának teljes adóalapja a profil
-              szerint, kulcsonkénti bontás nélkül (építési költség, LIVA 9. + 79.
-              cikk)
+              szerint, kulcsonkénti bontás nélkül (építési költség)
           iva-autoconsumo-promotor-base-por-tipo:
             label: Az ingatlanfejlesztő önfogyasztásának kulcsonként bevallott adóalapjai
               összesen
           iva-autoconsumo-promotor-general-base:
             label: Az ingatlanfejlesztő önfogyasztásának adóalapja általános kulccsal
-              (21%) (a hivatalos 07. rovat része)
+              (21%) (a 07. rovat része)
           iva-autoconsumo-promotor-reducido-base:
             label: Az ingatlanfejlesztő önfogyasztásának adóalapja csökkentett kulccsal
-              (10%) (a hivatalos 04. rovat része)
+              (10%) (a 04. rovat része)
           iva-autoconsumo-promotor-super-reducido-base:
             label: Az ingatlanfejlesztő önfogyasztásának adóalapja szupercsökkentett
-              kulccsal (4%) (a hivatalos 01. rovat része)
+              kulccsal (4%) (a 01. rovat része)
           iva-base-autorepercutida-interior-devengado:
             label: Keletkezett fordított adózású ÁFA adóalapja belföldi ügyleteknél
-              (LIVA 84. cikk Uno.2.; hivatalos 12. rovat)
+              (12. rovat)
           iva-base-autorepercutida-intracomunitaria-devengado:
             help: Adja össze a Közösségen belüli beszerzések után önszámlázással keletkezett
               adóalapot.
             label: Önszámlázott, Közösségen belüli beszerzéseknél keletkezett adóalap
-              (LIVA 13. cikk + 15. cikk + 84. cikk Uno.2; hivatalos 10/11. mező)
+              (10. és 11. rovat)
           iva-base-imponible-autorepercutida-interior-deducible:
-            label: Belföldi folyó ügyletek levonható fordított adózású adóalapja (LIVA
-              84. cikk Uno.2.; a hivatalos 28. rovat része)
+            label: Belföldi folyó ügyletek levonható fordított adózású adóalapja (a
+              28. rovat része)
           iva-base-imponible-autorepercutida-interior-deducible-bienes-inversion:
             label: Belföldi tárgyi eszközök levonható fordított adózású adóalapja
-              (LIVA 84. cikk Uno.2.; a hivatalos 30. rovat része)
+              (a 30. rovat része)
           iva-base-imponible-soportada-interiores:
             label: Belföldi folyó ügyletek előzetesen felszámított ÁFA-jának adóalapja
-              (a hivatalos 28. rovat része)
+              (a 28. rovat része)
           iva-base-imponible-soportada-interiores-bienes-inversion:
             label: Belföldi tárgyi eszköz ügyletek előzetesen felszámított ÁFA-jának
-              adóalapja (a hivatalos 30. rovat része)
+              adóalapja (a 30. rovat része)
           iva-base-modificacion-bases-cuotas:
-            label: Az időszak helyesbítő számláiból eredő módosítás adóalapja (LIVA
-              80. és 89. cikk; hivatalos 14. rovat)
+            label: Az időszak helyesbítő számláiból eredő módosítás adóalapja (14.
+              rovat)
           iva-base-modificacion-bases-cuotas-operador:
             label: Az általad megadott módosítás adóalapja, arra, amihez a katalógusban
-              nincs dokumentum (hivatalos 14. rovat)
+              nincs dokumentum (14. rovat)
           iva-base-repercutida-general:
-            label: Felszámított ÁFA adóalapja általános kulccsal (21%) (a hivatalos
-              07. rovat része)
+            label: Felszámított ÁFA adóalapja általános kulccsal (21%) (a 07. rovat
+              része)
           iva-base-repercutida-reducido:
-            label: Felszámított ÁFA adóalapja csökkentett kulccsal (10%) (a hivatalos
-              04. rovat része)
+            label: Felszámított ÁFA adóalapja csökkentett kulccsal (10%) (a 04. rovat
+              része)
           iva-base-repercutida-reducido-5:
             label: Felszámított ÁFA adóalapja 5%-os csökkentett kulccsal villamosenergia-szolgáltatásra
-              (a hivatalos 01. rovat része)
+              (a 01. rovat része)
           iva-base-repercutida-super-reducido:
-            label: Felszámított ÁFA adóalapja szupercsökkentett kulccsal (4%) (a hivatalos
-              01. rovat része)
+            label: Felszámított ÁFA adóalapja szupercsökkentett kulccsal (4%) (a 01.
+              rovat része)
           iva-compensacion-aplicada-periodo:
             label: Korábbi időszakokból fennmaradó ÁFA-összegek, amelyeket ebben az
               időszakban alkalmaznak
@@ -305,49 +304,45 @@ modelo:
             label: Korábbi időszaki ÁFA-beszámítások, amelyek későbbi időszakokra
               fennmaradnak
           iva-cuota-autorepercutida-interior-deducible:
-            label: Belföldi folyó ügyletek levonható fordított adózású ÁFA-ja (LIVA
-              84. cikk Uno.2. és 92. cikk; a hivatalos 29. rovat része)
+            label: Belföldi folyó ügyletek levonható fordított adózású ÁFA-ja (a 29.
+              rovat része)
           iva-cuota-autorepercutida-interior-deducible-bienes-inversion:
-            label: Belföldi tárgyi eszközök levonható fordított adózású ÁFA-ja (LIVA
-              84. cikk Uno.2. és 92. cikk; a hivatalos 31. rovat része)
+            label: Belföldi tárgyi eszközök levonható fordított adózású ÁFA-ja (a
+              31. rovat része)
           iva-cuota-autorepercutida-interior-devengado:
-            label: Keletkezett fordított adózású ÁFA belföldi ügyleteknél (LIVA 84.
-              cikk Uno.2.; hivatalos 13. rovat)
+            label: Keletkezett fordított adózású ÁFA belföldi ügyleteknél (13. rovat)
           iva-cuota-autorepercutida-intracomunitaria:
-            label: Fordított adózású ÁFA összeg Közösségen belüli beszerzéseknél (LIVA
-              84. cikk Uno.2.)
+            label: Fordított adózású ÁFA összeg Közösségen belüli beszerzéseknél
           iva-cuota-autorepercutida-intracomunitaria-deducible:
             label: Levonható fordított adózású ÁFA Közösségen belüli beszerzéseknél
-              (LIVA 13., 15. és 84. cikk Uno.2., valamint 92. cikk; hivatalos 36/37.
-              rovat)
+              (36. és 37. rovat)
           iva-cuota-autorepercutida-intracomunitaria-devengado:
             label: Keletkezett fordított adózású ÁFA Közösségen belüli beszerzéseknél
-              (LIVA 13., 15. és 84. cikk Uno.2.; hivatalos 10/11. rovat)
+              (10. és 11. rovat)
           iva-cuota-deducible-total:
             label: Összes levonható ÁFA összeg
           iva-cuota-devengada-general:
             label: Fizetendő ÁFA általános kulccsal (21%), az ingatlanfejlesztő önfogyasztásával
-              együtt (hivatalos 09. rovat)
+              együtt (09. rovat)
           iva-cuota-devengada-reducido:
             label: Fizetendő ÁFA csökkentett kulccsal (10%), az ingatlanfejlesztő
-              önfogyasztásával együtt (hivatalos 06. rovat)
+              önfogyasztásával együtt (06. rovat)
           iva-cuota-devengada-super-reducido:
             label: Fizetendő ÁFA szupercsökkentett kulccsal (4%), az ingatlanfejlesztő
-              önfogyasztásával együtt (hivatalos 03. rovat)
+              önfogyasztásával együtt (03. rovat)
           iva-cuota-devengada-total:
             label: Összes keletkezett ÁFA összeg
           iva-cuota-modificacion-bases-cuotas:
-            label: Az időszak helyesbítő számláiból eredő módosítás adója (LIVA 80.
-              és 89. cikk; hivatalos 15. rovat)
+            label: Az időszak helyesbítő számláiból eredő módosítás adója (15. rovat)
           iva-cuota-modificacion-bases-cuotas-operador:
             label: Az általad megadott módosítás adója, arra, amihez a katalógusban
-              nincs dokumentum (hivatalos 15. rovat)
+              nincs dokumentum (15. rovat)
           iva-cuota-modificacion-recargo:
             label: Az időszak helyesbítő számláiból eredő egyenértékűségi felár-módosítás
-              összege (LIVA 80. és 161. cikk; hivatalos 26. rovat)
+              összege (26. rovat)
           iva-cuota-modificacion-recargo-operador:
             label: Az általad megadott egyenértékűségi felár-módosítás összege, arra,
-              amihez a katalógusban nincs dokumentum (hivatalos 26. rovat)
+              amihez a katalógusban nincs dokumentum (26. rovat)
           iva-cuota-repercutida-general:
             help: A 21%-os általános kulccsal számított felszámított IVA teljes összege.
             label: Felszámított ÁFA összeg általános kulccsal (21%)
@@ -355,7 +350,7 @@ modelo:
             label: Felszámított ÁFA összeg csökkentett kulccsal (10%)
           iva-cuota-repercutida-reducido-5:
             label: Felszámított ÁFA 5%-os csökkentett kulccsal villamosenergia-szolgáltatásra
-              (a hivatalos 03. rovat része)
+              (a 03. rovat része)
           iva-cuota-repercutida-reducido-transitorio:
             help: A 4/2024. sz. spanyol királyi törvényerejű rendelet átmeneti tétele
               a csökkentett kulcshoz, amely a rendes 10%-os csökkentett kulccsal együtt
@@ -369,13 +364,13 @@ modelo:
               kulccsal együtt létezik.
             label: Felszámított ÁFA összeg átmeneti szupercsökkentett kulccsal (2%)
           iva-cuota-soportada-importaciones:
-            label: Levonható előzetesen felszámított ÁFA folyó áruk importján (LIVA
-              17. és 92. cikk; hivatalos 33. rovat)
+            label: Levonható előzetesen felszámított ÁFA folyó áruk importján (33.
+              rovat)
           iva-cuota-soportada-interiores:
             label: Levonható ÁFA összeg belföldi folyó ügyletek után
           iva-cuota-soportada-interiores-bienes-inversion:
             label: Belföldi tárgyi eszköz ügyletek előzetesen felszámított ÁFA-ja
-              (a hivatalos 31. rovat része)
+              (a 31. rovat része)
           iva-importe-rectificacion:
             label: Helyesbítő bevallás - helyesbítés összege
           iva-prorrata-porcentaje:
@@ -390,25 +385,23 @@ modelo:
           iva-recargo-equivalencia-super-reducido:
             label: Egyenértékűségi felár a szupercsökkentett 4%-os kulcs után - adóösszeg
           iva-rectificacion-deducciones-importaciones-base:
-            label: Importok levonásainak helyesbítése - Adóalap (a hivatalos 40. rovat
-              része)
+            label: Importok levonásainak helyesbítése - Adóalap (a 40. rovat része)
           iva-rectificacion-deducciones-importaciones-cuota:
-            label: Importok levonásainak helyesbítése - ÁFA összege (a hivatalos 41.
-              rovat része)
+            label: Importok levonásainak helyesbítése - ÁFA összege (a 41. rovat része)
           iva-rectificacion-deducciones-interiores-base:
-            label: Belföldi ügyletek levonásainak helyesbítése - Adóalap (a hivatalos
-              40. rovat része)
+            label: Belföldi ügyletek levonásainak helyesbítése - Adóalap (a 40. rovat
+              része)
           iva-rectificacion-deducciones-interiores-cuota:
-            label: Belföldi ügyletek levonásainak helyesbítése - ÁFA összege (a hivatalos
-              41. rovat része)
+            label: Belföldi ügyletek levonásainak helyesbítése - ÁFA összege (a 41.
+              rovat része)
           iva-rectificacion-deducciones-inversion-sujeto-pasivo-base:
             label: Fordított adózású belföldi és Közösségen belüli ügyletek levonásainak
-              helyesbítése - Adóalap (a hivatalos 40. rovat része)
+              helyesbítése - Adóalap (a 40. rovat része)
           iva-rectificacion-deducciones-inversion-sujeto-pasivo-cuota:
             label: Fordított adózású belföldi és Közösségen belüli ügyletek levonásainak
-              helyesbítése - ÁFA összege (a hivatalos 41. rovat része)
+              helyesbítése - ÁFA összege (a 41. rovat része)
           iva-regularizacion-inversiones:
-            label: Beruházási javak korrekciója (LIVA 107-110. cikk)
+            label: Beruházási javak korrekciója
           iva-resultado-autoliquidacion:
             help: A Modelo 303 nyomtatványon bevallott adat, a hivatalos nyomtatványtervből
               véve.

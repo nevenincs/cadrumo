@@ -71,7 +71,7 @@ def _publication_world(tmp_path: Path, failure_case: str) -> Generator[_Publicat
         review_sheets_endpoint() as sheets,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=profile_id)
-        root_id = ensure_root_folder(drive.service, profile=str(profile_id), receipts=receipts)
+        root_id = ensure_root_folder(drive.service, name="Cadrumo", profile=str(profile_id), receipts=receipts)
         root = receipts.load(root_id)
         assert root is not None
         artifacts = ManagedGoogleArtifacts(
@@ -146,7 +146,7 @@ def _assert_creation_failure_reconciles_without_repopulating(
     assert world.sheets.calls == []
     with pytest.raises(OutboundStorageConflictError):
         world.publish()
-    assert len(world.drive.created_bodies) == 2
+    assert len(world.drive.created_bodies) == 3
     assert world.sheets.calls == []
 
 
@@ -168,7 +168,7 @@ def test_a_failed_publication_is_retained_and_a_retry_never_repopulates_it(tmp_p
         with pytest.raises(OutboundStorageConflictError):
             world.publish()
         assert world.sheets.calls == []
-        assert len(world.drive.created_bodies) == 2  # root and one retained partial document
+        assert len(world.drive.created_bodies) == 3  # application folder, root and one retained partial document
         if failure_case == "creation":
             _assert_creation_failure_reconciles_without_repopulating(world, retained)
 

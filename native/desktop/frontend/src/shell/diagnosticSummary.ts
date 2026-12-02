@@ -257,6 +257,19 @@ export function isAutomationIpcEcho(
   );
 }
 
+/** Whether a console call is Tauri's notice that an answer arrived for a call
+ * the page made before it was loaded again. The reloaded page never asked
+ * for it, so nothing in it failed. */
+export function isReloadedCallbackNotice(args: readonly unknown[]): boolean {
+  return (
+    args.length === 1 &&
+    typeof args[0] === "string" &&
+    /^\[TAURI\] Couldn't find callback id \d+\. This might happen when the app is reloaded while Rust is running an asynchronous operation\.$/.test(
+      args[0],
+    )
+  );
+}
+
 /** Whether an uncaught error event is the browser's own notice that a
  * ResizeObserver could not deliver every resize in one frame: nothing
  * failed, and the next frame delivers the rest. */

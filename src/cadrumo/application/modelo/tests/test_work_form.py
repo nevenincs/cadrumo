@@ -246,7 +246,8 @@ def test_a_declared_layout_accounts_for_every_casilla_exactly_once(
         for field in form.working_figures
         if isinstance(field.address, ModeloFormCasillaAddressV1)
     ) == sorted([_WORKING, _ART_32_WORKING, _PRIOR_EXPENSES_WORKING, _PROVISION_WORKING])
-    assert [item.reason for item in form.unplaced] == [FormUnplacedReason.PENDING_REVIEW]
+    # A casilla the layout positions nowhere is one of the declaration's other boxes, editable as any box is.
+    assert [str(getattr(field.address, "casilla_id", "")) for field in form.other_boxes] == [_UNPLACED]
 
 
 def test_a_layout_that_forgets_a_casilla_is_refused(

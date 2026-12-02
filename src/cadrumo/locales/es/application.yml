@@ -986,6 +986,8 @@ application:
       errors:
         elected_period_not_a_period: '''{period}'' no es un periodo. Escribe el año
           y el código del periodo separados por un espacio, por ejemplo 2026 2T.'
+        iva_category_required: 'Indica la categoría de IVA de la factura: sus líneas
+          no dicen en qué territorio o régimen se encuadra la operación.'
     bulk_import:
       errors:
         column_role_not_accepted: La importación del libro de facturas no tiene ningún
@@ -1202,10 +1204,10 @@ application:
         aquí, no presentado; su saldo a compensar se arrastra a nivel de cálculo hasta
         que lo confirmen la cartera de la AEAT, la declaración presentada o el importe
         que registres.
-      local_calculation_only: El saldo a compensar del Modelo 303 anterior solo procede
-        de tu propio cálculo. Para verificar, presentar o exportar, registra en el
-        Saldo de IVA la cartera de la AEAT, la declaración presentada o el importe
-        que declaró.
+      local_calculation_only: El saldo a compensar que llega del Modelo 303 anterior
+        solo procede de tu propio cálculo, porque esa declaración no consta como presentada.
+        Para comprobar, presentar o exportar esta, registra como presentada la declaración
+        anterior, o indica en el Saldo de IVA el importe que declaró.
       local_calculation_redeme_unstated: El Modelo 303 anterior está calculado pero
         no presentado, y no consta si estás inscrito en el Registro de devolución
         mensual (REDEME), así que no se sabe si su saldo se compensa. Indica tu inscripción
@@ -1221,8 +1223,9 @@ application:
         de generar el resultado automático.
       local_recurrence_zero: La recurrencia local del Modelo 303 establece una compensación
         a trasladar de cero.
-      no_usable_authority: No hay ninguna observación de la cartera de la AEAT ni
-        recurrencia local utilizable para la compensación anterior del Modelo 303.
+      no_usable_authority: 'No hay saldo a compensar de periodos anteriores del modelo
+        303 que se pueda usar: no hay una lectura de tu cartera de la AEAT, ni una
+        declaración anterior, ni un saldo inicial que hayas registrado.'
       stale_wallet_local_recurrence_requires_override: La observación de la cartera
         de la AEAT está desactualizada; la recurrencia local requiere una anulación
         expresa del contribuyente antes de generar el resultado automático.
@@ -2701,7 +2704,6 @@ application:
       origin_computed: Calculado
       origin_fixed_by_design: Fijado por el modelo oficial
       origin_informational: Informativo
-      origin_input: Dato de entrada
       origin_projection_only: Solo figura en el modelo
       origin_result: Resultado de la declaración
       origin_subtotal: Subtotal de la liquidación
@@ -2713,8 +2715,8 @@ application:
       resolutions_heading: Discrepancias entre fuentes aceptadas
       section_off_form: Otras cifras del cálculo
       section_unnamed: Casillas
-      signature_meaning: Cadrumo firmó este PDF con la clave de tu perfil, así que
-        cualquier cambio posterior se detecta al comprobarlo.
+      signature_meaning: Cadrumo firmó con la clave de tu perfil lo que este PDF muestra
+        y dice.
       sources_heading: En qué se basa el cálculo
       sources_invoices: 'Facturas en las que se basa:'
       sources_invoices_missing: 'Facturas que el cálculo leyó y que ya no están en
@@ -3009,8 +3011,8 @@ application:
         está incompleta para el modelo {modelo} {period} {filing_year}; incidencias
         pendientes: {finding_count}.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma las declaraciones
-        de su ejercicio y aún le faltan: %{sources}. Cuando estén presentadas, vuelve
-        a calcularlo.'
+        presentadas de su ejercicio, y estas aún no constan como presentadas: %{sources}.
+        Cuando lo estén, vuelve a calcularlo.'
       deductible_iva_evidence_missing: 'Los apuntes con IVA deducible de tus registros
         requieren una factura de compra vinculada. Vincula la factura al apunte y
         vuelve a ejecutar aeat app modelo work verify: la comprobación no se completa
@@ -3273,6 +3275,8 @@ application:
         de IVA no coincide con la declaración del Modelo 303.
       iva_wallet_unsupported_decision_type: 'Tipo de decisión de cartera de IVA no
         admitido: %{decision_type}.'
+      ledger_preflight_blocked_invoice: 'No se puede calcular %{period}. Revisa %{invoice}
+        del %{invoice_date}, %{invoice_amount}: %{need}. No se ha guardado nada.'
       ledger_preflight_blocked_movement: 'No se puede calcular %{period}. El movimiento
         del %{movement_date}, «%{movement_description}», %{movement_amount}: %{need}.
         No se ha guardado nada.'
@@ -3314,9 +3318,8 @@ application:
         invoice_deduction_family_unresolved: 'la factura recibida que paga no indica
           qué deducción corresponde: clasifica el movimiento, por ejemplo como gasto
           corriente o como bien de inversión'
-        invoice_iva_category_unresolved: 'su factura no indica la categoría de IVA,
-          así que no se cuenta en ningún régimen: abre la factura e indica su categoría
-          de IVA'
+        invoice_iva_category_unresolved: 'no indica la categoría de IVA, así que no
+          se cuenta en ningún régimen: ábrela e indica su categoría de IVA'
         invoice_recargo_not_declarable: 'una factura emitida lleva un recargo de equivalencia
           que no es su base por el tipo del art. 161 para su tipo de IVA y fecha:
           corrige la factura o emite una factura rectificativa'
@@ -3745,6 +3748,7 @@ application:
       casilla_line: 'Casilla {number} · {label}: {value}'
       casillas_heading: Casillas de la declaración
       casillas_none: Este cálculo no registró ningún valor.
+      casillas_rest_zero: Las demás casillas de la declaración valen cero.
       evidence_heading: Movimientos en que se basa, por fecha
       evidence_none: Esta declaración no se basa en movimientos de tus registros.
       file_name: Resumen.txt
@@ -3755,8 +3759,8 @@ application:
       invoices_heading: Facturas en que se basa, por fecha
       invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
       manual_heading: Datos introducidos a mano
-      manual_line: 'Casilla {number}: {value}'
-      manual_line_note: 'Casilla {number}: {value} · {note}'
+      manual_line: 'Casilla {number} · {label}: {value}'
+      manual_line_note: 'Casilla {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notas: {notes}'
@@ -3769,6 +3773,8 @@ application:
       lead: Este cálculo indica límites y la exportación los lleva tal cual. Léelos
         antes de fiarte de ella.
     finding_fact:
+      binding_box: la casilla [%{box}]
+      binding_named: «%{label}»
       box_unnumbered: sin número
       date_unknown: una fecha no registrada
       modelo_unknown: desconocido
@@ -3802,6 +3808,10 @@ application:
         añadidas: %{claims_added}, sustituidas o retiradas: %{claims_removed}, cuadros
         de amortización modificados: %{schedules_changed}, bajas modificadas: %{disposals_changed}).
         Vuelve a calcularlo.'
+      advisory_boxes_disagree: 'La casilla [%{box}] tiene %{casilla_value}, pero la
+        comprobación con otras casillas de esta declaración da %{computed_value}.
+        Revisa los valores que has dado en las casillas de las que sale: puede que
+        falte alguno.'
       application_not_required_maximum: 'La casilla [%{box}] tiene %{casilla_value},
         pero debe ser %{computed_value}: la ley exige aplicar la mayor cuantía que
         permite este ejercicio, ni más ni menos.'
@@ -3838,24 +3848,26 @@ application:
         la declaración relacionada.'
       cross_period_activity_start_missing: El modelo %{target_modelo} de %{target_filing_year},
         periodo %{target_period}, necesita la fecha en que empezó tu actividad.
-      cross_period_dependency_attestation_conflict: Indicaste %{value} para la casilla
-        [%{stated_binding}] a partir del modelo %{source_modelo} de %{source_filing_year},
-        periodo %{source_period}, pero ahora existe una declaración suya con otra
-        cifra. Esta declaración (modelo %{target_modelo} de %{target_filing_year},
-        periodo %{target_period}) debe seguir a aquella, así que indica la cifra de
-        nuevo o retira tu indicación.
+      cross_period_declared_opening_balance: 'El saldo a compensar que pasa a esta
+        declaración (modelo %{target_modelo} de %{target_filing_year}, periodo %{target_period})
+        es %{value}: el saldo inicial que declaraste para el periodo %{source_period}
+        de %{source_filing_year}, no una declaración presentada.'
+      cross_period_dependency_attestation_conflict: Indicaste %{value} para %{stated_binding}
+        a partir del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},
+        pero ahora existe una declaración suya con otra cifra. Esta declaración (modelo
+        %{target_modelo} de %{target_filing_year}, periodo %{target_period}) debe
+        seguir a aquella, así que indica la cifra de nuevo o retira tu indicación.
       cross_period_dependency_operator_attested: La aplicación no tiene ninguna declaración
         calculada del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},
         así que la cifra %{value} que esta declaración (modelo %{target_modelo} de
-        %{target_filing_year}, periodo %{target_period}) toma de ella para la casilla
-        [%{stated_binding}] es la que indicaste tú. Conserva esa declaración anterior
-        como justificante.
+        %{target_filing_year}, periodo %{target_period}) toma de ella para %{stated_binding}
+        es la que indicaste tú. Conserva esa declaración anterior como justificante.
       cross_period_dependency_operator_attested_set_aside: Las casillas que marcaste
         en esta declaración (modelo %{target_modelo} de %{target_filing_year}, periodo
         %{target_period}) dejan sin efecto aquí la declaración del modelo %{source_modelo}
         de %{source_filing_year}, periodo %{source_period}, así que la cifra %{value}
-        que toma para la casilla [%{stated_binding}] es la que indicaste tú. Conserva
-        el justificante de esa cifra.
+        que toma para %{stated_binding} es la que indicaste tú. Conserva el justificante
+        de esa cifra.
       cross_period_dependency_unclean: Esta declaración usa datos del modelo %{source_modelo}
         de %{source_filing_year}, periodo %{source_period}, y esa declaración aún
         tiene incidencias pendientes. Resuélvelas allí primero.
@@ -3924,6 +3936,9 @@ application:
       invoice_source_document_missing: La factura recibida %{invoice_number} deduce
         IVA, pero tus registros no guardan su documento. Abre la factura y adjunta
         el PDF o la factura electrónica.
+      issued_invoice_source_document_missing: La factura emitida %{invoice_number}
+        del %{invoice_date}, por %{invoice_total}, repercute IVA, pero tus registros
+        no guardan su copia. Abre la factura y adjunta el PDF o la factura electrónica.
       iva_compensation_annual_source_evidence_failure: El modelo 390 necesita los
         datos de tus modelos 303 del año, y aún hay incidencias pendientes con ellos
         (%{source_issue_count}), así que esta declaración no se puede completar.
@@ -4374,9 +4389,14 @@ application:
           rendimiento_neto: Rendimiento neto hasta ahora (declaraciones del Modelo
             130)
       ledger_hold:
+        invoice: 'Antes de calcular %{period}, revisa %{invoice} del %{invoice_date},
+          %{invoice_amount}: %{need}.'
         movement: 'Antes de calcular %{period}, revisa el movimiento del %{movement_date},
           «%{movement_description}», %{movement_amount}: %{need}.'
         period: 'Antes de calcular %{period}: %{need}.'
+      ledger_hold_invoice:
+        issued: la factura emitida %{number} a %{counterparty}
+        received: la factura recibida %{number} de %{counterparty}
       modelo_390_hold:
         period_open: El periodo de esta declaración (%{period}) aún no ha terminado.
           Podrás confirmar el apartado del modelo 390 y calcular la declaración a
@@ -4420,9 +4440,12 @@ application:
         con %{error_code}.'
     reconciliation_sources:
       standing:
-        missing: '%{modelo}, %{period}: sin calcular'
-        unfiled: '%{modelo}, %{period}: comprobada, sin presentar'
-        unverified: '%{modelo}, %{period}: calculada, sin comprobar'
+        missing: '%{modelo}, %{period}: falta calcularla, comprobarla y registrarla
+          como presentada'
+        unfiled: '%{modelo}, %{period}: está comprobada, pero falta registrarla como
+          presentada'
+        unverified: '%{modelo}, %{period}: está calculada, pero falta comprobarla
+          y registrarla como presentada'
     replaced_head:
       statement:
         absence_attestation: Tu indicación de que un saldo de una declaración anterior
@@ -4597,6 +4620,7 @@ application:
         amend_filed_declaration: Comprueba si el cambio del perfil afecta a la declaración
           presentada y, si la afecta, inicia una complementaria o rectificación.
         attach_document: Adjunta el justificante al apunte de tus registros.
+        attach_invoice_document: Abre la factura y adjunta su documento.
         await_update: Todavía no se puede resolver aquí. Actualiza la aplicación cuando
           haya una versión que lo cubra.
         calculate_again: Vuelve a calcular la declaración.
@@ -4604,6 +4628,9 @@ application:
           cero. Si no, corrígela allí y vuelve a calcular.
         check_condition: Comprueba que se cumple la condición que indica. Si no, corrige
           la casilla y vuelve a calcular.
+        check_declared_opening_balance: Comprueba el saldo inicial que declaraste
+          en el Saldo de IVA a compensar. Si no es correcto, corrígelo allí y vuelve
+          a calcular.
         check_earlier_figures: Comprueba sus cifras con la declaración que presentaste
           en la AEAT antes de registrar esta como presentada.
         check_possible_reduction: Comprueba si te corresponde. Si es así, escríbela
@@ -4753,10 +4780,10 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: Modelo %{modelo} %{period} %{year} presentado en la AEAT
-        filing_record: Registro de presentación del Modelo %{modelo} %{period} %{year}
-        live_justificante: Justificante del Modelo %{modelo} %{period} %{year} leído
-          en la AEAT
+        declaration_filed: Modelo %{modelo}, %{period}, presentado en la AEAT
+        filing_record: Registro de presentación del Modelo %{modelo}, %{period}
+        live_justificante: Justificante del Modelo %{modelo}, %{period}, leído en
+          la AEAT
       holiday_coverage:
         calendar_unavailable: calendario de festivos no disponible; el plazo original
           no se ha comprobado
@@ -5073,9 +5100,6 @@ application:
           filing_status_supersedido: 'Sustituido: histórico'
           filing_status_vigente: Vigente
           finding: Observación
-          finding_amount_attribution_unavailable: Algunos resultados no indican de
-            qué movimientos proceden; son resultados guardados, no totales deducidos
-            de filas cercanas.
           finding_captured_ledger_unavailable: Este cálculo no conservó los movimientos
             del libro que lo alimentaron; no se han sustituido por los actuales.
           finding_count: Número de observaciones
@@ -5083,8 +5107,6 @@ application:
             no conserva la versión exacta de las normas con la que se hizo; se muestra
             tal como se guardó.
           finding_other: Observación sobre la revisión guardada.
-          finding_saved_display_semantics_unavailable: Los valores conservan los decimales
-            guardados; la moneda, la unidad y el redondeo no se deducen.
           finding_saved_form_layout_unavailable: El cálculo guardado no conserva el
             diseño original del formulario; esta revisión muestra tablas, no el formulario
             actual.
@@ -5104,7 +5126,6 @@ application:
           linked_invoice_unnamed: Factura vinculada sin número en tu catálogo
           media_type: Tipo de archivo
           missing_data: Datos ausentes
-          modelo: Modelo
           movement: Movimiento
           movements_notice: Movimientos del libro guardados con el cálculo. Los importes
             son magnitudes; el sentido se indica aparte.
@@ -5116,7 +5137,6 @@ application:
           not_ledger_source: No procede de un movimiento
           overview: Resumen de la revisión
           overview_hint: La pestaña Guía resume esta revisión.
-          period: Año y período
           recargo_amount: Cuota de recargo de equivalencia
           reference: Casilla, movimiento o documento
           result_count: Número de resultados guardados

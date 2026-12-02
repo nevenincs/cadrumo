@@ -3544,20 +3544,20 @@ cli:
       until_help: Data ISO (AAAA-MM-DD) superior inclusiva per als registres d'execució
         de l'LLM.
     summary:
-      auth_no_session: El proveïdor d'autenticació %{provider} no té cap sessió preparada
-      auth_none: L'autenticació no està configurada
-      auth_session_ready: Sessió d'autenticació preparada per a %{provider}
+      auth_no_session: 'Encara no has iniciat la sessió a l''AEAT. Mètode triat: %{provider}.'
+      auth_none: Encara no has triat com iniciar la sessió a l'AEAT.
+      auth_session_ready: 'Has iniciat la sessió a l''AEAT. Mètode: %{provider}.'
       auth_state_unreadable: No es pot comprovar l'autenticació fins que les dades
         locals de sessió desades siguin llegibles.
       profile_closed_to_check: 'Sense comprovar: aquesta comprovació no pot obrir
         les dades desades del perfil. Inicia la sessió al perfil per incloure-les.'
-      profile_keys_set: '%{present}/%{total} claus de perfil establertes.'
+      profile_keys_set: Has emplenat %{present} de %{total} dades del perfil.
       profile_missing_fields:
         one: 'Al perfil li falta %{count} camp obligatori: %{fields}'
         other: 'Al perfil li falten %{count} camps obligatoris: %{fields}'
       profile_none: No hi ha cap perfil configurat
       profile_storage: active_profile=%{active_profile} source=%{source} status=%{status}
-      profile_unreadable: 'No es pot llegir el perfil: %{status}'
+      profile_unreadable: No es poden llegir les dades del perfil.
       registry_counts: '%{modelos} models i %{casillas} caselles a les definicions
         dels models.'
       registry_integrity_failed: 'Comprovació d''integritat de les definicions dels
@@ -3567,23 +3567,18 @@ cli:
       registry_integrity_skipped: 'Comprovació d''integritat de les definicions dels
         models: omesa.'
       registry_unavailable: Les definicions dels models no estan disponibles.
-      secure_objects_empty: L'emmagatzematge d'objectes segurs està buit.
-      secure_objects_probe_failed:
-        one: No s'ha pogut comprovar la integritat dels objectes segurs en %{failed}
-          espai de noms. Això no vol dir que estigui buit ni sa.
-        other: No s'ha pogut comprovar la integritat dels objectes segurs en %{failed}
-          espais de noms. Això no vol dir que estiguin buits ni sans.
+      secure_objects_empty: Encara no hi ha dades xifrades desades.
+      secure_objects_probe_failed: Una part de les teves dades xifrades no s'ha pogut
+        comprovar. Això no vol dir que estigui buida ni en bon estat.
       secure_objects_probe_failed_detail: 'sense comprovar: %{namespaces}'
-      secure_objects_readable: 'Objectes segurs llegibles: %{readable}, en espais
-        de noms: %{namespaces}.'
-      secure_objects_unavailable: No s'ha pogut comprovar la integritat dels objectes
-        segurs perquè no s'ha pogut llegir l'emmagatzematge xifrat. Això no vol dir
-        que estigui buit ni sa.
-      secure_objects_unreadable: 'Files il·legibles: %{unreadable}; files llegibles:
-        %{readable}'
-      state_backend_readable: L'emmagatzematge d'estat del flux de treball és llegible.
-      state_backend_unreadable: L'emmagatzematge d'estat del flux de treball no és
-        llegible.
+      secure_objects_readable: Totes les teves dades xifrades es poden llegir.
+      secure_objects_unavailable: No s'han pogut obrir les teves dades xifrades per
+        comprovar-les. Això no vol dir que estiguin buides ni en bon estat.
+      secure_objects_unreadable:
+        one: Hi ha %{unreadable} registre xifrat que no es pot llegir.
+        other: Hi ha %{unreadable} registres xifrats que no es poden llegir.
+      state_backend_readable: Les teves dades desades es poden obrir.
+      state_backend_unreadable: Les teves dades desades no es poden obrir.
     version:
       no_revisions: No hi ha versions disponibles de les definicions dels models.
       registry_summary: '%{package} %{version}: %{modelos} models, %{casillas} caselles,

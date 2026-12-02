@@ -64,6 +64,15 @@ MISSING_EVIDENCE_LEGAL_REFS: tuple[str, ...] = (
 #: not hold; its ``invoice_id`` fact names the invoice to attach it to.
 INVOICE_SOURCE_DOCUMENT_MISSING_KEY = "application.modelo.findings.invoice_source_document_missing"
 
+#: A declared issued invoice charging a cuota whose copy the records do not
+#: hold; its ``invoice_id`` fact names the invoice to attach it to, and its
+#: number, customer, date and total name it in the sentence.
+ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY = "application.modelo.findings.issued_invoice_source_document_missing"
+
+#: The Modelo 303 compensation carried from an earlier period is the opening
+#: balance the person declared for it, not a value an earlier return passed.
+DECLARED_OPENING_BALANCE_CARRIED_KEY = "application.modelo.findings.cross_period_declared_opening_balance"
+
 
 #: Legal grounding for a cuota-less row that declares no base. LIVA art. 164.Uno.6
 #: obliges the taxpayer to declare the operations; the M303 base casillas are

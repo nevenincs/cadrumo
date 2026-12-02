@@ -42,7 +42,11 @@ from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState, iva_compensation_period_sort_key
 from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
-from ...domain.modelos.calculation_revision import SEALED_REVISION_STATES
+from ...domain.modelos.calculation_revision import (
+    FILED_REVISION_STATES,
+    SEALED_REVISION_STATES,
+    CalculationRevisionState,
+)
 from ...domain.modelos.errors import ModeloError
 from ..calculations.iva_compensation_history import correct_iva_compensation_period, seed_iva_compensation_period
 from ..operator_actions.models import PreconditionVerdict
@@ -137,8 +141,8 @@ class ModeloIvaWalletCorrectionSealedError(ModeloIvaWalletSeedError):
 class ModeloIvaWalletOverrideSealedError(ModeloIvaWalletSeedError):
     """Raised when an override targets a period a filed Modelo 303 already consumed.
 
-    A sealed (``VERIFICADO_COMPLETO`` / ``PRESENTADO`` / ``PRESENTADO_SUPERSEDIDO``)
-    Modelo 303 revision at or after the period carries that period's compensación
+    A filed (``PRESENTADO`` / ``PRESENTADO_SUPERSEDIDO``) Modelo 303 revision at
+    or after the period carries that period's compensación
     forward as its *compensación pendiente de periodos anteriores*. Recording an
     override would silently change the basis of a return the operator has already
     filed — the same filed-immutability risk the correction guard and the ledger
@@ -212,8 +216,9 @@ def _sealed_modelo_303_blocker_for_period(
     period: Period,
     ports: ModeloIvaWalletSeedPorts,
     operation: PinnedAuthorityOperation,
+    states: frozenset[CalculationRevisionState] = SEALED_REVISION_STATES,
 ) -> tuple[str, str, int, str] | None:
-    """Return the first sealed Modelo 303 revision at or after the seeded period.
+    """Return the first Modelo 303 revision in ``states`` at or after the seeded period.
 
     The seed for ``(filing_year, period)`` is the opening carry-forward lot the
     FIFO projection feeds into every later Modelo 303 period's prior-compensation
@@ -222,14 +227,14 @@ def _sealed_modelo_303_blocker_for_period(
     scan reuses the work-unit and calculation-revision catalogues — the same
     sources the ledger finalized-modelo guard reads — and returns
     ``(work_unit_id, calculation_revision_id, filing_year, period)`` of the
-    offending revision, or ``None`` when no sealed Modelo 303 consumed the seed.
+    offending revision, or ``None`` when no such Modelo 303 consumed the seed.
     """
     seeded_key = (period.filing_year, iva_compensation_period_sort_key(period))
     work_units = ports.work_unit_repository.load()
     revisions = ports.calculation_repository.load(operation=operation)
     candidates: list[tuple[tuple[int, tuple[int, str]], str, str, int, str]] = []
     for revision in revisions.values():
-        if revision.state not in SEALED_REVISION_STATES:
+        if revision.state not in states:
             continue
         work_unit = work_units.work_units.get(revision.work_unit_id)
         if work_unit is None or work_unit.bucket_id != bucket_id:
@@ -454,10 +459,14 @@ def record_iva_compensation_override_for_bucket(
     - resolves the bucket's taxpayer NIF (refusing when absent, like seed/correct);
     - refuses a negative amount (like seed/correct);
     - **guards the filed basis** (:class:`ModeloIvaWalletOverrideSealedError`):
-      refuses when a sealed (already-filed) Modelo 303 revision at or after the
-      period has already consumed that period's compensación basis — recording an
-      override would silently change a filed return, the filed-immutability risk the
-      correction guard and the ledger restore guard enforce;
+      refuses when a filed (``PRESENTADO`` or superseded) Modelo 303 revision at
+      or after the period has already consumed that period's compensación basis —
+      recording an override would silently change a filed return, the
+      filed-immutability risk the correction guard and the ledger restore guard
+      enforce. A revision only verified is not filed: the override is the remedy
+      its own verification offers for a carry resting on a calculation, and filing
+      or export re-reads the decision, so a verified revision whose carry the
+      override changes is refused there until it is recalculated;
     - **does not overrule fresh AEAT evidence**
       (:class:`ModeloIvaWalletOverrideFreshWalletError`): refuses when a non-blocked
       ``aeat_wallet`` decision already resolves the period;
@@ -498,7 +507,7 @@ def record_iva_compensation_override_for_bucket(
     taxpayer_nif = _require_override_inputs(bucket_id, amount, reason, evidence_locator)
 
     blocker = _sealed_modelo_303_blocker_for_period(
-        bucket_id=bucket_id, period=period, ports=ports, operation=operation
+        bucket_id=bucket_id, period=period, ports=ports, operation=operation, states=FILED_REVISION_STATES
     )
     if blocker is not None:
         work_unit_id, revision_id, blocker_year, blocker_period = blocker

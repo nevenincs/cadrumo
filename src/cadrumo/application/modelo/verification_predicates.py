@@ -646,14 +646,24 @@ _CAPITAL_MOBILIARIO_RETENCION_ADVISORY_SUFFIX = (
 )
 
 
-def advisory_predicate_finding(predicate: VerificationPredicateDefinition) -> ModeloVerificationFinding:
+def advisory_predicate_finding(
+    predicate: VerificationPredicateDefinition,
+    casilla_values: Mapping[CasillaId, Decimal] | None = None,
+) -> ModeloVerificationFinding:
     """Build the warning for a registry-authored advisory predicate.
 
     Each constructor carries its ``message_locale_key`` as a literal, so the
-    two suffered-retencion families dispatch to their own call sites.
+    two suffered-retencion families dispatch to their own call sites. Where
+    ``casilla_values`` are given, an advisory that compares two boxes, or a
+    total with the lines it adds, names the box and both figures, so the
+    filer reads what disagrees rather than that something was flagged.
     """
     legal_refs = tuple(predicate.legal_refs)
     message_facts = {"predicate_id": predicate.predicate_id}
+    if casilla_values is not None:
+        compared = _compared_figures_finding(predicate, casilla_values)
+        if compared is not None:
+            return compared
     casilla_id = _unique_predicate_casilla_id(predicate, route=_ADVISORY_ROUTE)
     if predicate.predicate_id.endswith(_TRABAJO_RETENCION_ADVISORY_SUFFIX):
         return ModeloVerificationFinding(
@@ -681,6 +691,42 @@ def advisory_predicate_finding(predicate: VerificationPredicateDefinition) -> Mo
         message_facts=message_facts,
         legal_refs=legal_refs,
     )
+
+
+def _compared_figures_finding(
+    predicate: VerificationPredicateDefinition,
+    casilla_values: Mapping[CasillaId, Decimal],
+) -> ModeloVerificationFinding | None:
+    """The advisory naming the box and the two figures an ``equals`` or ``equals_sum`` predicate compared."""
+    admitted = _required_parsed_predicate(predicate.expression, route=_ADVISORY_ROUTE)
+    operator = admitted.parsed.operator
+    legal_refs = tuple(predicate.legal_refs)
+    if operator is VerificationPredicateOperator.EQUALS:
+        box_id, compared_id = admitted.casilla_ids
+        return ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
+            casilla_id=box_id,
+            message_locale_key="application.modelo.findings.advisory_boxes_disagree",
+            message_facts={
+                "predicate_id": predicate.predicate_id,
+                "box": box_id,
+                "casilla_value": casilla_values.get(box_id, Decimal(0)),
+                "computed_value": casilla_values.get(compared_id, Decimal(0)),
+            },
+            legal_refs=legal_refs,
+        )
+    if operator is VerificationPredicateOperator.EQUALS_SUM:
+        total_id, _total, addend_sum = equals_sum_operands(admitted, casilla_values)
+        return ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
+            casilla_id=total_id,
+            message_locale_key="application.modelo.findings.printed_total_mismatch",
+            message_facts={"predicate_id": predicate.predicate_id, "box": total_id, "printed_sum": addend_sum},
+            legal_refs=legal_refs,
+        )
+    return None
 
 
 def _blocking_predicate_finding(
@@ -1011,7 +1057,7 @@ def _evaluate_selected_predicate_findings(
             if evaluate_advisory_predicate_fires(
                 predicate.expression, casilla_values, text_values, profile, fact_date=fact_date
             ):
-                findings.append(advisory_predicate_finding(predicate))
+                findings.append(advisory_predicate_finding(predicate, casilla_values))
         else:
             if not evaluate_predicate_expression(
                 predicate.expression, casilla_values, profile, text_values, fact_date=fact_date

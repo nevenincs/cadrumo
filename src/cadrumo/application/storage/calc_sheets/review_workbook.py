@@ -36,9 +36,10 @@ from ...export.review_snapshot_loader import CALCULATION_NOTE_FINDING_PREFIX
 from ...modelo.calculation_report_form import report_form_reading
 from ...modelo.calculation_summary_presentation import exported_at_words
 from ...modelo.edit_value_grammar import ratio_unit
-from ...modelo.value_presentation import ValuePresentationKind, format_casilla_value, value_presentation_kind
+from ...modelo.value_presentation import ValuePresentationKind, percentage_figure, value_presentation_kind
+from ...modelo.work_form_wording import modelo_title
 from .form_workbook import add_saved_review_form
-from .number_formats import date_format, numeric_format
+from .number_formats import NumericFormatKind, date_format, numeric_format, percent_format
 from .records import (
     SheetAutoFilter,
     SheetCellAddress,
@@ -53,7 +54,7 @@ from .records import (
     TabName,
 )
 from .review_labels import review_value_word_key
-from .review_workbook_overview import append_calculation_overview
+from .review_workbook_overview import append_calculation_overview, review_period_words
 from .theme import StyleRole
 from .workbook_cells import SheetCellValue
 
@@ -96,6 +97,7 @@ _LEDGER_HEADERS: Final[tuple[str, ...]] = (
     "lifecycle_state",
 )
 _LEDGER_COLUMN: Final[dict[str, int]] = {header: index for index, header in enumerate(_LEDGER_HEADERS, 1)}
+#: The Cálculos tab's columns; ``row`` appears only when a saved figure belongs to a row of a repeating group.
 _RESULT_HEADERS: Final[tuple[str, ...]] = (
     "section",
     "casilla",
@@ -105,7 +107,6 @@ _RESULT_HEADERS: Final[tuple[str, ...]] = (
     "source_kind",
     "calculation_note",
 )
-_RESULT_VALUE_COLUMN: Final = _RESULT_HEADERS.index("result_amount") + 1
 
 type ReviewLabelResolver = Callable[[str], str]
 
@@ -120,6 +121,13 @@ def _column_width(header: str) -> int:
     if header in {"section", "value", "result_amount", "results", "evidence", "reference"}:
         return 38
     return 26
+
+
+type _CellFormat = tuple[NumericFormatKind, str]
+
+
+def _cell_format(unit: str, currency: str | None) -> _CellFormat:
+    return numeric_format(unit, currency=currency) or ("decimal", "#,##0.############")
 
 
 def _serial_date(value: str | None) -> Decimal | None:
@@ -234,14 +242,13 @@ class _ReviewLayout:
         currency: str | None = None,
     ) -> None:
         if value is not None:
-            data_type, pattern = numeric_format(unit, currency=currency) or ("decimal", "#,##0.############")
-            self.formats.append(
-                SheetNumberFormat(
-                    address=SheetCellAddress.at(tab, row, column),
-                    data_type=data_type,
-                    pattern=pattern,
-                )
-            )
+            self.formatted(tab, row, column, _cell_format(unit, currency))
+
+    def formatted(self, tab: TabName, row: int, column: int, cell_format: _CellFormat) -> None:
+        data_type, pattern = cell_format
+        self.formats.append(
+            SheetNumberFormat(address=SheetCellAddress.at(tab, row, column), data_type=data_type, pattern=pattern)
+        )
 
     def date(self, tab: TabName, row: int, column: int, value: Decimal | None) -> None:
         if value is not None:
@@ -370,7 +377,9 @@ def build_review_workbook(
     Calculation rows retain snapshot order. A ledger review carries no calculation
     claim or casilla. A movement names the casillas it feeds only through the
     explicit contributions captured with the calculation, never by period
-    proximity. No live formulas or external acquisition are generated.
+    proximity. The workbook holds the saved figures, not formulas: a formula
+    would recompute a box rather than show the figure the calculation saved,
+    which can be the filer's own value or the one the official design fixes.
     ``invoice_names`` names each linked invoice by its number and counterparty,
     keyed by the invoice the movement links; an invoice it does not name is
     said to be linked without a number. ``language`` is the language ``label``
@@ -402,8 +411,8 @@ def build_review_workbook(
             title=(
                 _PART_SEPARATOR.join(
                     (
-                        f"{label('modelo')} {selection.modelo}",
-                        f"{selection.filing_year} {selection.period}",
+                        modelo_title(selection.modelo, language),
+                        review_period_words(selection, language),
                         label("calculation_state_" + snapshot.calculation_lifecycle.state.value)
                         if snapshot.calculation_lifecycle
                         else label("not_captured"),
@@ -437,7 +446,7 @@ def _render_overview(
         (label("missing_data"), label("not_captured_notice")),
     ]
     if isinstance(selection, CalculationReviewSelection):
-        append_calculation_overview(overview, snapshot, selection, label)
+        append_calculation_overview(overview, snapshot, selection, label, language)
     else:
         overview.append((label("scope"), label("ledger_scope_notice")))
     overview.extend((label("finding"), _finding_words(item, label, names)) for item in snapshot.findings)
@@ -495,31 +504,30 @@ def _source_kinds(snapshot: ReviewSnapshot, layout: _ReviewLayout, contribution_
 
 
 def _result_value(
-    value: Decimal | str, name: _CasillaName, language: OutputLanguage
-) -> tuple[SheetCellValue, str | None]:
-    """A saved figure as the report shows it, and the data type its number format follows.
+    value: Decimal | str, name: _CasillaName, currency: str | None
+) -> tuple[SheetCellValue, _CellFormat | None]:
+    """A saved figure as a number a reader can add up, and the format it shows in.
 
-    Money, counts and plain decimals stay numbers so a reader can add them up;
-    a rate reads as the report reads it, such as ``1,4 %``, and a text value as
-    stored. A box whose figure the official design fixes shows the design's
-    figure, as the report does.
+    Money, counts, plain decimals and rates are all numbers. A rate whose unit
+    the registry declares holds its fraction and shows the percentage the
+    report writes, with the same decimals, such as ``21 %`` or ``1,4 %``. A
+    text value stays as stored. A box whose figure the official design fixes
+    shows the design's figure, as the report does.
     """
     shown: Decimal | str = name.design_value if name.design_value is not None else value
     if isinstance(shown, str):
         return shown, None
     definition = name.definition
     if definition is None:
-        return shown, "decimal"
+        return shown, _cell_format("decimal", currency)
     if value_presentation_kind(definition.data_type) is ValuePresentationKind.RATIO:
         maximum = None if definition.constraints is None else definition.constraints.max_value
-        text = format_casilla_value(
-            shown,
-            data_type=definition.data_type,
-            language=language,
-            ratio_unit=ratio_unit(definition.data_type, maximum),
-        )
-        return text, None
-    return shown, definition.data_type
+        figure = percentage_figure(shown, ratio_unit(definition.data_type, maximum))
+        if figure is not None:
+            exponent = figure.as_tuple().exponent
+            places = -exponent if isinstance(exponent, int) and exponent < 0 else 0
+            return figure.scaleb(-2), ("percentage", percent_format(places))
+    return shown, _cell_format(definition.data_type, currency)
 
 
 def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Names, language: OutputLanguage) -> None:
@@ -527,45 +535,51 @@ def _render_results(snapshot: ReviewSnapshot, layout: _ReviewLayout, names: _Nam
     if not isinstance(snapshot.selection, CalculationReviewSelection):
         return
     notes = _calculation_notes_by_casilla(snapshot, label)
-    items: list[tuple[tuple[int, int, int], tuple[SheetCellValue, ...], str | None, str | None]] = []
-    for index, item in enumerate((*snapshot.amounts, *snapshot.text_values)):
+    entries = (*snapshot.amounts, *snapshot.text_values)
+    # A row number says which row of a repeating group a figure fills; a return without one has no such column.
+    headers = (
+        _RESULT_HEADERS
+        if any(isinstance(item, ReviewAmount) and item.row_id is not None for item in entries)
+        else tuple(header for header in _RESULT_HEADERS if header != "row")
+    )
+    value_column = headers.index("result_amount") + 1
+    items: list[tuple[tuple[int, int, int], tuple[SheetCellValue, ...], _CellFormat | None]] = []
+    for index, item in enumerate(entries):
         casilla_id = str(item.casilla_id)
         name = names.name(casilla_id)
-        cell, data_type = _result_value(item.value, name, language)
         amount = item if isinstance(item, ReviewAmount) else None
-        items.append(
-            (
-                (*name.order, index),
-                (
-                    name.section or "",
-                    name.number,
-                    name.concept or ("" if name.number else names.casilla(casilla_id)),
-                    (amount.row_id if amount is not None else None) or "",
-                    cell,
-                    _source_kinds(snapshot, layout, item.contribution_ids),
-                    notes.get(casilla_id, ""),
-                ),
-                data_type,
-                amount.currency if amount is not None else None,
-            )
-        )
+        cell, cell_format = _result_value(item.value, name, (amount.currency if amount is not None else None) or "EUR")
+        cells: dict[str, SheetCellValue] = {
+            "section": name.section or "",
+            "casilla": name.number,
+            "concept": name.concept or ("" if name.number else names.casilla(casilla_id)),
+            "row": _row_number(amount),
+            "result_amount": cell,
+            "source_kind": _source_kinds(snapshot, layout, item.contribution_ids),
+            "calculation_note": notes.get(casilla_id, ""),
+        }
+        items.append(((*name.order, index), tuple(cells[header] for header in headers), cell_format))
     items.sort(key=lambda entry: entry[0])
-    layout.table(TabName.CALCULOS, "results", "baseline_notice", _RESULT_HEADERS, [entry[1] for entry in items])
-    for row, (_order, cells, data_type, currency) in enumerate(items, _FIRST_ROW):
-        value = cells[_RESULT_VALUE_COLUMN - 1]
-        if isinstance(value, Decimal) and data_type is not None:
-            layout.numeric(
-                TabName.CALCULOS, row, _RESULT_VALUE_COLUMN, value, unit=data_type, currency=currency or "EUR"
-            )
+    layout.table(TabName.CALCULOS, "results", "baseline_notice", headers, [entry[1] for entry in items])
+    for row, (_order, cells_in_row, cell_format) in enumerate(items, _FIRST_ROW):
+        if isinstance(cells_in_row[value_column - 1], Decimal) and cell_format is not None:
+            layout.formatted(TabName.CALCULOS, row, value_column, cell_format)
     if items:
         layout.style(
             TabName.CALCULOS,
             _FIRST_ROW,
             _HEADER_ROW + len(items),
-            _RESULT_VALUE_COLUMN,
+            value_column,
             StyleRole.COMPUTED,
-            start_column=_RESULT_VALUE_COLUMN,
+            start_column=value_column,
         )
+
+
+def _row_number(amount: ReviewAmount | None) -> SheetCellValue:
+    """Which row of its repeating group a saved figure fills; the calculation counts rows from one, as the form does."""
+    if amount is None or amount.row_id is None:
+        return None
+    return Decimal(int(amount.row_id))
 
 
 def _results_by_movement(snapshot: ReviewSnapshot, names: _Names) -> dict[str, list[str]]:

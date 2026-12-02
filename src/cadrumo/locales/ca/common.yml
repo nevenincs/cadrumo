@@ -1644,11 +1644,6 @@ desktop:
       prompt_many: La pàgina demana un o diversos fitxers.
     waiting: Acabant la sessió anterior del navegador…
   calendar:
-    aeat:
-      accepted: Acceptada
-      justificante_verified: Justificant verificat
-      not_observed: Sense justificant observat
-      submitted_observed: Presentació observada
     as_of: Segons els registres locals a {date}. Aquí no s'ha consultat res a l'AEAT.
     coverage:
       applicability_undetermined: 'No s''ha pogut determinar si has de presentar:
@@ -1667,11 +1662,8 @@ desktop:
       filing: Presentació
       message: Missatge
     failed: No s'ha pogut carregar el calendari. Prova d'actualitzar-lo.
+    legend: Colors dels terminis
     loading: S'està carregant el calendari…
-    local:
-      external_baseline_imported: Importat d'una presentació anterior
-      not_ready_to_file: Sense preparar
-      ready_to_file: A punt per presentar
     modelo: Modelo {modelo}
     more: '{count} més'
     moved: Traslladat des del {date}
@@ -1685,9 +1677,11 @@ desktop:
     show_fewer: Mostra'n menys
     signed_out: Inicia la sessió per veure el teu calendari de presentacions.
     standing: Obligacions per estat
+    standing_undetermined: Models que el teu perfil encara no permet saber si has
+      de presentar. Completa el teu perfil per aclarir-ho.
     state:
       due: Pendent
-      filed: Presentat
+      filed: Registrada com a presentada
       late: Fora de termini
       unknown: Desconegut
     support_above_ceiling: Els anys posteriors a {ceiling} no són admesos, així que
@@ -2418,10 +2412,10 @@ desktop:
       undo_unread: 'No és al llibre actualitzat, així que no es desfà: {count}'
       unwritten: Moviments que no canviaran
       written:
-        applied: 'Canviats: {count}'
-        conflict: 'Canviats des que els vas veure: {count}'
-        refused: 'Rebutjats: {count}'
-        unchanged: 'Ja és així: {count}'
+        applied: 'Moviments canviats: {count}'
+        conflict: 'Moviments canviats des que els vas veure: {count}'
+        refused: 'Moviments rebutjats: {count}'
+        unchanged: 'Moviments que ja eren així: {count}'
     capital:
       art108: Acollit a l'art. 108
       column:
@@ -3779,6 +3773,14 @@ desktop:
         description: Un motiu per a tots. No es desa res fins que revisis els canvis.
         skipped: 'No ho admeten, es queden com estan: {count}'
         title: '{action} · Moviments: {count}'
+      linked_invoice_classification:
+        apply: Classifica com a {classification}
+        flow_differs: Va en sentit contrari a la factura {number}, com una devolució.
+          Classifica'l tu.
+        issued_invoice_collected: 'Cobra la factura emesa {number}: és un ingrés de
+          la teva activitat.'
+        received_invoice_share: 'Paga la factura rebuda {number}. Classifica''l tu:
+          només tu saps quina part és de la teva activitat.'
       m210:
         applicable_rate: Tipus aplicable
         asset_or_right_id: Bé o dret
@@ -3989,6 +3991,7 @@ desktop:
       base: Base imposable
       cancel: Cancel·la
       check: Comprova
+      choose_iva_category: Tria una categoria d'IVA
       class:
         ordinaria: Ordinària
         rectificativa: Rectificativa
@@ -4024,6 +4027,18 @@ desktop:
       document: Document
       document_already: Aquest document ja estava desat amb la factura.
       document_attached: Document desat amb la factura.
+      documents:
+        added: Afegit el {date}
+        close: Amaga
+        close_named: Amaga el document {name}
+        format:
+          einvoice: Factura electrònica
+          image: Imatge
+          other: Altre fitxer
+          pdf: PDF
+        open: Mostra
+        open_named: Mostra el document {name}
+        unnamed: Document sense nom de fitxer
       duplicate: Ja és al catàleg.
       empty: Encara no hi ha factures. Afegeix-ne una o importa un llibre de factures.
       empty_filtered: Cap factura no coincideix.
@@ -4066,13 +4081,13 @@ desktop:
       figures_updating: S'estan actualitzant les xifres…
       fixed: Forma part de la identitat de la factura. Per canviar-ho, elimina-la
         i torna-la a afegir.
-      from_lines: Segons les línies
       gone: Aquesta factura ja no és al catàleg.
       gone_title: Factura no trobada
       grid: Factures
       hint:
         operation_date: Si és diferent de la d'emissió
-        payment_id: El catàleg no el mostra. Escriu-ne un per substituir-lo.
+        payment_id: Identificador del moviment que va pagar la factura. El desat no
+          es mostra aquí; si n'escrius un, substitueix el desat quan desis els canvis.
         printed_total: Opcional. Comprova que les línies quadren.
         tax_id_optional: Opcional en una simplificada emesa
       identity_fixed: El tipus, el número, la data d'emissió, el NIF, la moneda, els
@@ -4114,7 +4129,27 @@ desktop:
       lines_fixed: Fixes
       linked: Moviments vinculats
       linked_count: 'Moviments vinculats: {count}'
-      links_removable: Per treure un vincle, obre la secció Factura del moviment;
+      linked_payment:
+        cell: '{status} · segons vincles: {offer}'
+        exceeds: Els moviments vinculats sumen {covered} {currency}, més que els {settlement}
+          de la factura.
+        missing: 'Vincles a moviments que ja no són al llibre: {count}'
+        no_movements: Cap moviment vinculat.
+        open: Obre
+        open_named: 'Obre el moviment del {date}: {description}'
+        partial: Els moviments vinculats paguen {covered} de {settlement} {currency}.
+        stored: 'Pagament desat: {status}. Un vincle no el canvia.'
+        take:
+          paid: Marca-la com a pagada
+          partially_paid: Marca-la com a pagada en part
+        taken: Canvi preparat. Revisa'l i desa'l perquè consti.
+        uncounted:
+          currency: 'No compta com a pagament: és en una altra moneda.'
+          direction: 'No compta com a pagament: va en sentit contrari.'
+          split: 'No compta com a pagament: es va dividir en parts, que són les que
+            compten.'
+        whole: 'Els moviments vinculats paguen tota la factura: {covered} {currency}.'
+      links_removable: Per treure un vincle, obre el moviment i la seva secció Factura;
         l'historial conserva tots dos.
       met: complert
       needs: Tota factura necessita
@@ -4186,6 +4221,7 @@ desktop:
         invoice_class: Classe de factura
         invoice_number: Número de factura
         issued_at: Data d'emissió
+        iva_category: Categoria d'IVA
         kind: Emesa o rebuda
         lines: Almenys una línia completa
       retention: Retenció, fora del total
@@ -4202,8 +4238,11 @@ desktop:
         s3: Espanya sense referència cadastral
         s4: A l'estranger
       source_document: Document de la factura
-      source_document_hint: 'Adjunta el PDF o la factura electrònica: és el document
-        que permet deduir-ne l''IVA.'
+      source_document_hint:
+        issued: 'Adjunta el PDF o la factura electrònica que vas enviar: és la còpia
+          del que vas facturar, que has de conservar.'
+        received: 'Adjunta el PDF o la factura electrònica: és el document que permet
+          deduir-ne l''IVA.'
       stored_note: '{kind} · {payment} · vinculada: {count}'
       this_is: És una
       title: Factura {number}
@@ -5401,7 +5440,7 @@ desktop:
       refused: Rebutjada
       succeeded: Correcta
       timed_out: Temps esgotat
-    phase: Fase {phase}
+    page_retired: una pàgina que ja no existeix
     read_again: Torna a llegir
     refresh: Actualitza
     refusal_ref: Referència del rebuig {ref}
@@ -5413,6 +5452,7 @@ desktop:
     signed_out: Inicia la sessió per veure l'historial d'operacions.
     started: Iniciada {time}
     title: Operacions
+    unnamed: Una operació que aquesta versió ja no ofereix
     unreadable: 'Registres que no s''han pogut llegir: {count}.'
     unverifiable: 'Registres que no s''han pogut confirmar com d''aquest perfil: {count}.'
     updated: Actualitzada {time}
@@ -7343,6 +7383,1199 @@ navigation:
       keywords: retencions ingressos a compte retenciones irpf
       label: Retencions
 operation:
+  definition:
+    app:
+      review:
+        queue:
+          description: Llista en ordre tot el que espera la teva revisió.
+          name: Cua de revisió
+        view:
+          description: Mostra un element que espera la teva revisió.
+          name: Veure un element per revisar
+    auth:
+      apoderado:
+        check:
+          description: Pregunta a l'AEAT si l'apoderament és vigent; encara no està
+            disponible.
+          name: Comprovar l'apoderament a l'AEAT
+        clear:
+          description: Esborra la configuració d'apoderat desada en aquest perfil.
+          name: Treure la configuració d'apoderat
+        configure:
+          description: Desa en aquest perfil per qui actues com a apoderat.
+          name: Configurar l'apoderament
+        status:
+          description: Mostra la configuració d'apoderat desada en aquest perfil.
+          name: Configuració d'apoderat
+      certificate:
+        secret:
+          remove:
+            description: Esborra la contrasenya desada d'un certificat.
+            name: Treure la contrasenya d'un certificat
+          set:
+            description: Desa de manera segura la contrasenya d'un certificat.
+            name: Desar la contrasenya d'un certificat
+        source:
+          check:
+            description: Comprova que cada certificat desat es pot fer servir.
+            name: Comprovar els certificats
+          list:
+            description: Llista els certificats desats en aquest perfil.
+            name: Certificats
+          register:
+            description: Afegeix un certificat a aquest perfil o canvia on es troba.
+            name: Afegir un certificat
+          remove:
+            description: Treu un certificat d'aquest perfil.
+            name: Treure un certificat
+          select:
+            description: Tria amb quin certificat desat inicies la sessió a l'AEAT.
+            name: Triar el certificat
+      credential:
+        save:
+          description: Desa de manera segura una contrasenya per entrar a l'AEAT.
+          name: Desar una contrasenya d'accés
+      diagnostics:
+        phone-state-report:
+          description: Anota el que va mostrar el mòbil durant l'accés amb Cl@ve.
+          name: Informar de l'estat del mòbil a Cl@ve
+      local-read:
+        description: Mostra les dades d'accés desades en aquest ordinador.
+        name: Dades d'accés
+      profile:
+        passphrase-rotate:
+          description: Substitueix la frase de pas que desbloqueja aquest perfil.
+          name: Canviar la frase de pas del perfil
+      provider:
+        configure:
+          description: Tria certificat o Cl@ve per entrar a l'AEAT.
+          name: Triar com entrar a l'AEAT
+      session:
+        acquire:
+          description: Obre una sessió a l'AEAT per a aquest perfil.
+          name: Iniciar la sessió a l'AEAT
+        logout:
+          description: Tanca la sessió d'aquest perfil a l'AEAT.
+          name: Tancar la sessió a l'AEAT
+        reset:
+          description: Descarta la sessió desada de l'AEAT perquè el pròxim accés
+            comenci de zero.
+          name: Restablir la sessió de l'AEAT
+    config:
+      google:
+        folder:
+          organize:
+            description: Col·loca la carpeta de Google Drive d'aquest perfil dins
+              de la carpeta Cadrumo.
+            name: Moure la carpeta dins de Cadrumo
+          view:
+            description: Mostra la carpeta de Google Drive d'aquest perfil.
+            name: Carpeta de Google Drive
+        login:
+          description: Inicia la sessió des del navegador i crea la carpeta de Google
+            Drive d'aquest perfil.
+          name: Iniciar la sessió a Google
+        logout:
+          description: Tanca la sessió de Google; es conserva la configuració de la
+            carpeta.
+          name: Tancar la sessió a Google
+        probe:
+          description: Comprova que Cadrumo arriba al teu compte de Google.
+          name: Provar la connexió amb Google
+        status:
+          description: Mostra si has iniciat la sessió a Google i des de quan.
+          name: Sessió de Google
+    diagnostics:
+      connectivity:
+        probe:
+          description: Obre una vegada la pàgina pública de l'AEAT i indica si respon.
+          name: Comprovar la connexió amb l'AEAT
+      read:
+        description: Mostra informes d'execucions, errors i temps de resposta recents.
+        name: Informes de diagnòstic
+      repair:
+        report:
+          description: Revisa la instal·lació amb les dades d'aquest perfil obertes
+            i indica què cal reparar.
+          name: Revisar la instal·lació
+      secure-objects:
+        check:
+          description: Compta els registres desats d'aquest perfil que es poden i
+            no es poden llegir.
+          name: Comprovar els registres desats
+        quarantine:
+          description: Aparta els registres il·legibles d'aquest perfil perquè no
+            bloquegin la feina.
+          name: Apartar els registres il·legibles
+      workflow-progress:
+        reset:
+          description: Descarta el progrés desat d'una tasca guiada interrompuda.
+          name: Descartar el progrés interromput
+    export:
+      calculation-review-xlsx:
+        description: Desa la revisió d'un càlcul com a fitxer d'Excel on triïs.
+        name: Exportar la revisió del càlcul a Excel
+      google-review:
+        description: Publica la revisió d'un càlcul a la carpeta de Google Drive d'aquest
+          perfil.
+        name: Publicar la revisió a Google Drive
+      google-sheets:
+        description: Escriu un càlcul en un full de Google Sheets.
+        name: Exportar a Google Sheets
+    ledger:
+      actividad-asset:
+        acquisition-candidates:
+          description: Llista els pagaments del llibre que podrien ser la compra d'un
+            element de l'immobilitzat.
+          name: Cercar la compra d'un element
+        claim:
+          description: Converteix una amortització prevista en una d'anotada.
+          name: Anotar una amortització
+        correct:
+          description: Corregeix les dades d'un element i les amortitzacions a què
+            afecten.
+          name: Corregir un element
+        create:
+          description: Afegeix un element de l'immobilitzat de la teva activitat al
+            registre.
+          name: Afegir un element
+        describe:
+          description: Afegeix notes descriptives a un element; no canvia cap càlcul.
+          name: Descriure un element
+        disposal-calculate:
+          description: Calcula les xifres de la baixa d'un element, abans o després
+            d'anotar-la.
+          name: Calcular la baixa d'un element
+        dispose:
+          description: Anota que un element surt de l'activitat i n'ajusta l'amortització.
+          name: Donar de baixa un element
+        filing-handoff:
+          description: Mostra les amortitzacions que passen al Model 100 i al Model
+            130.
+          name: Amortitzacions per a les declaracions
+        forecast:
+          description: Preveu les amortitzacions d'un element fins a una data.
+          name: Preveure l'amortització
+        form-options:
+          description: Mostra les opcions permeses per a un tipus d'element i un exercici.
+          name: Opcions del formulari d'elements
+        inspect:
+          description: Mostra un element amb tots els canvis que ha tingut.
+          name: Detall d'un element
+        list:
+          description: Llista els elements de l'immobilitzat de la teva activitat.
+          name: Elements de l'immobilitzat
+        plan:
+          description: Calcula el pla d'amortització d'un element.
+          name: Pla d'amortització
+        timeline:
+          description: Mostra en ordre el que ha passat amb un element.
+          name: Història d'un element
+      add:
+        description: Afegeix a mà un moviment als teus registres.
+        name: Afegir un moviment
+      allocate:
+        description: Anota quina part d'un moviment correspon a l'activitat.
+        name: Repartir ús professional i privat
+      archive:
+        description: Arxiva un moviment dels teus registres.
+        name: Arxivar un moviment
+      attach:
+        description: Adjunta a un moviment un justificant que ja tens desat.
+        name: Adjuntar un document a un moviment
+      bienes_inversion:
+        declare:
+          description: Declara un bé d'inversió per a la regularització de l'IVA.
+          name: Declarar un bé d'inversió
+        list:
+          description: Llista els béns d'inversió que has declarat.
+          name: Béns d'inversió
+      check:
+        description: Cerca problemes als teus registres i els llista.
+        name: Revisar els teus registres
+      classify:
+        bulk:
+          description: Classifica els moviments d'un fitxer que tries.
+          name: Classificar molts moviments
+        iva-derive:
+          description: Indica la categoria d'IVA d'un moviment i en dedueix la resta.
+          name: Indicar la categoria d'IVA d'un moviment
+        job:
+          apply:
+            description: Aplica els suggeriments de classificació que has acceptat.
+            name: Aplicar els suggeriments acceptats
+          authorise:
+            description: Permet que una tasca de classificació enviï els seus moviments
+              a un model en línia.
+            name: Autoritzar un model en línia
+          cancel:
+            description: Atura una tasca de classificació; es cancel·len els moviments
+              pendents.
+            name: Cancel·lar una tasca de classificació
+          dismiss:
+            description: Amaga una tasca acabada; els seus suggeriments no s'apliquen.
+            name: Retirar una tasca de classificació
+          enqueue:
+            description: Inicia una tasca que suggereix categories per a un o diversos
+              moviments.
+            name: Demanar suggeriments de classificació
+          list:
+            description: Llista les tasques de classificació més recents d'aquest
+              perfil.
+            name: Tasques de classificació
+          read:
+            description: Mostra una tasca de classificació i els seus suggeriments.
+            name: Tasca de classificació
+          retry:
+            description: Torna a preguntar per cada moviment que va fallar o es va
+              interrompre.
+            name: Reintentar una tasca de classificació
+          revoke-consent:
+            description: Retira el permís amb què funciona una tasca de classificació.
+            name: Retirar el permís del model en línia
+          run:
+            description: Processa els moviments pendents d'una tasca fins a acabar-los.
+            name: Executar una tasca de classificació
+        review:
+          description: Obté categories suggerides per a moviments que cal revisar.
+          name: Revisar suggeriments de classificació
+        single:
+          description: Indica la categoria d'un moviment.
+          name: Classificar un moviment
+      counterparty:
+        description: Consulta, confirma o retira el que vas indicar sobre una contrapart.
+        name: Contraparts
+      detach:
+        description: Treu un document d'un moviment; el document es conserva.
+        name: Separar un document d'un moviment
+      entry-options:
+        description: Mostra les llistes d'opcions per anotar un moviment.
+        name: Opcions per anotar moviments
+      evidence:
+        add:
+          description: Desa un justificant en aquest perfil.
+          name: Afegir un document
+        attachment_queue:
+          description: Llista els adjunts que encara esperen atenció.
+          name: Adjunts pendents
+        attachment_view:
+          description: Mostra un adjunt i a què està vinculat.
+          name: Veure un adjunt
+        batch:
+          description: Desa diversos justificants alhora.
+          name: Afegir diversos documents
+        confirm:
+          description: Confirma el que diu un document revisat.
+          name: Confirmar un document
+        consent:
+          list:
+            description: Llista els permisos que vas donar per llegir documents amb
+              un model en línia.
+            name: Permisos de lectura de documents
+        extract:
+          description: Llegeix les dades d'un document desat, si vols amb un model
+            en línia.
+          name: Llegir un document
+        list:
+          description: Llista els justificants desats en aquest perfil.
+          name: Documents
+        page:
+          description: Mostra una pàgina d'un document desat.
+          name: Pàgina d'un document
+        probe:
+          description: Comprova un fitxer que has triat abans de desar-lo.
+          name: Comprovar un fitxer
+        query:
+          description: Cerca documents desats, o un per la seva referència.
+          name: Cercar documents
+        remove:
+          description: Treu un document desat d'aquest perfil.
+          name: Treure un document
+        review:
+          list:
+            description: Llista els documents llegits que esperen la teva revisió.
+            name: Documents per revisar
+          summary:
+            description: Resumeix un document llegit que espera la teva revisió.
+            name: Resum d'un document per revisar
+          view:
+            description: Mostra un document llegit amb cada dada per revisar.
+            name: Revisar un document
+        update:
+          description: Canvia les dades anotades d'un document desat.
+          name: Editar les dades d'un document
+        verify:
+          description: Comprova que un document desat està íntegre.
+          name: Verificar un document
+        view:
+          description: Mostra un document desat i les seves dades.
+          name: Veure un document
+      exclude:
+        description: Marca un moviment revisat com a exclòs expressament de les declaracions.
+        name: Excloure un moviment de les declaracions
+      export:
+        description: Desa els teus registres en un fitxer on triïs.
+        name: Exportar els teus registres
+      history:
+        description: Mostra tots els canvis d'un moviment.
+        name: Canvis d'un moviment
+        typed:
+          description: Mostra camp a camp tots els canvis d'un moviment.
+          name: Canvis d'un moviment en detall
+      import:
+        description: Importa extractes bancaris o fitxers comptables als teus registres.
+        name: Importar extractes bancaris
+      inventory:
+        closing-authority:
+          record:
+            description: Anota d'on surt el valor de les existències finals d'un inventari.
+            name: Anotar l'origen de les existències finals
+        closing-value:
+          record:
+            description: Anota el valor final d'un llibre d'existències.
+            name: Anotar un valor final
+        correct:
+          description: Corregeix el valor inicial o el mètode de valoració d'un inventari.
+          name: Corregir un inventari
+        create:
+          description: Obre un inventari per a una de les teves activitats.
+          name: Afegir un inventari
+        describe:
+          description: Canvia les notes descriptives d'un inventari; no afecta la
+            valoració.
+          name: Descriure un inventari
+        evidence:
+          add:
+            description: Adjunta a un inventari un document que tries.
+            name: Afegir un document a l'inventari
+        inspect:
+          description: Mostra un inventari amb els seus moviments i la seva història.
+          name: Detall d'un inventari
+        list:
+          description: Llista els inventaris d'aquest perfil.
+          name: Inventaris
+        movement:
+          add:
+            description: Afegeix una compra, venda o un altre moviment a un inventari.
+            name: Afegir un moviment d'existències
+          claim:
+            description: Indica quin moviment del llibre paga una compra d'existències,
+              o que cap.
+            name: Vincular una compra a un moviment
+          claim-candidates:
+            description: Llista els moviments del llibre que podrien pagar una compra
+              d'existències.
+            name: Cercar el pagament d'una compra
+          correct:
+            description: Substitueix un moviment d'existències per un de corregit.
+            name: Corregir un moviment d'existències
+          reverse:
+            description: Treu un moviment de la valoració; en queda constància.
+            name: Anul·lar un moviment d'existències
+        options:
+          description: Mostra les llistes d'opcions per a inventaris.
+          name: Opcions d'inventari
+        restore:
+          description: Torna a posar en ús un inventari retirat.
+          name: Recuperar un inventari
+        retire:
+          description: Deixa d'usar un inventari; se'n conserven totes les dades.
+          name: Retirar un inventari
+        valuation:
+          preview:
+            description: Calcula la valoració d'un inventari i mostra com s'obté.
+            name: Previsualitzar la valoració
+      invoice:
+        add:
+          description: Afegeix a mà una factura als teus registres.
+          name: Afegir una factura
+        attach_document:
+          description: Adjunta a una factura un fitxer o un document desat.
+          name: Adjuntar un document a una factura
+        duplicate:
+          description: Comprova si la factura d'un document ja és als teus registres.
+          name: Cercar una factura duplicada
+        import:
+          description: Importa factures des d'un fitxer de factura electrònica.
+          name: Importar factures
+        list:
+          description: Llista les factures dels teus registres.
+          name: Factures
+        match:
+          description: Suggereix quines factures corresponen a quins moviments.
+          name: Suggerir vincles de factures
+        preview:
+          description: Mostra les xifres d'una factura en esborrany abans de desar-la.
+          name: Previsualitzar una factura
+        remove:
+          description: Treu una factura dels teus registres.
+          name: Treure una factura
+        update:
+          description: Canvia les dades d'una factura.
+          name: Editar una factura
+        view:
+          description: Mostra una factura i les seves dades.
+          name: Veure una factura
+        wizard:
+          description: Anota una factura amb preguntes guiades.
+          name: Anotar una factura pas a pas
+      known-values:
+        description: Llista els valors ja usats als teus registres per reutilitzar-los.
+        name: Valors ja usats
+      link:
+        description: Vincula un moviment amb una factura dels teus registres.
+        name: Vincular un moviment a una factura
+      list:
+        description: Llista els moviments dels teus registres.
+        name: Moviments
+      llm-diagnostics:
+        description: Mostra com es van fer servir els models de llenguatge entre unes
+          dates.
+        name: Informe d'ús de models
+      merge:
+        description: Torna a unir en un les parts d'un moviment dividit.
+        name: Unir moviments
+      operaciones_vinculadas:
+        list:
+          description: Mostra tot el que s'ha indicat sobre operacions vinculades
+            d'un exercici.
+          name: Operacions vinculades
+        state_none:
+          description: Indica que l'exercici no va tenir operacions vinculades ni
+            amb paradisos fiscals.
+          name: Indicar que no hi ha operacions vinculades
+        state_operation:
+          description: Indica una operació vinculada o amb un paradís fiscal de l'exercici.
+          name: Indicar una operació vinculada
+        state_turnover:
+          description: Indica la xifra de negocis de l'exercici i d'on surt.
+          name: Indicar la xifra de negocis
+        withdraw_none:
+          description: Retira la teva indicació que no hi va haver operacions vinculades.
+          name: Retirar la declaració que no hi ha operacions
+        withdraw_operation:
+          description: Retira una operació vinculada que vas indicar.
+          name: Retirar una operació vinculada
+        withdraw_turnover:
+          description: Retira la xifra de negocis que vas indicar.
+          name: Retirar la xifra de negocis
+      own_account:
+        description: Afegeix, canvia, tanca o treu els teus propis comptes bancaris.
+        name: Comptes propis
+      participation:
+        description: Mostra quins càlculs i presentacions van usar un moviment.
+        name: On s'ha usat un moviment
+        rebuild:
+          description: Reconstrueix l'índex de quins moviments van usar els càlculs.
+          name: Reconstruir l'índex d'ús
+      preflight:
+        description: Revisa els moviments d'un període abans d'un càlcul.
+        name: Revisar un període abans de calcular
+      prevision_social:
+        list:
+          description: Llista les aportacions a sistemes de previsió social desades
+            d'un exercici.
+          name: Aportacions a previsió social
+        record:
+          description: Afegeix una aportació certificada o en corregeix una de desada.
+          name: Anotar una aportació a previsió social
+        remove:
+          description: Treu una aportació desada.
+          name: Treure una aportació a previsió social
+      prorrata:
+        declare_gross:
+          description: Declara l'IVA deduïble d'un període anterior abans de la prorrata.
+          name: Declarar la quota deduïble d'un període
+        declare_sector:
+          description: Declara com es divideix la teva activitat en sectors diferenciats.
+          name: Declarar un sector diferenciat
+        elect_especial:
+          description: Opta per la prorrata especial per a un exercici.
+          name: Optar per la prorrata especial
+        elect_general:
+          description: Opta per la prorrata general per a un exercici.
+          name: Optar per la prorrata general
+        list:
+          description: Mostra tot el que s'ha anotat sobre la prorrata.
+          name: Registre de prorrata
+        remove_gross:
+          description: Treu l'IVA deduïble que vas declarar per a un període anterior.
+          name: Treure la quota deduïble d'un període
+        revoke_especial:
+          description: Anota la revocació de la prorrata especial amb el seu justificant.
+          name: Revocar la prorrata especial
+        seed:
+          description: Pren la prorrata definitiva del Model 390 o de l'últim 303
+            de l'any anterior.
+          name: Portar la prorrata de l'any anterior
+        seed_sector:
+          description: Pren la prorrata d'un sector diferenciat del seu últim valor
+            definitiu.
+          name: Portar la prorrata d'un sector
+        settle_sector:
+          description: Calcula i anota la prorrata definitiva de l'any d'un sector.
+          name: Fixar la prorrata definitiva d'un sector
+      purchase_evidence:
+        release:
+          description: Desvincula el justificant de compra vinculat a un moviment.
+          name: Alliberar un justificant de compra
+      ratios:
+        eligible:
+          description: Mostra les categories a què es pot fixar un percentatge en
+            un exercici.
+          name: Categories de percentatge
+        list:
+          description: Llista els percentatges que vas fixar per a un exercici.
+          name: Els teus percentatges
+        set:
+          description: Fixa el teu propi percentatge per a una categoria.
+          name: Fixar un percentatge
+        unset:
+          description: Treu el teu propi percentatge d'una categoria.
+          name: Treure un percentatge
+        validate:
+          description: Comprova els percentatges que vas fixar.
+          name: Comprovar els teus percentatges
+      remove:
+        description: Treu un moviment dels teus registres.
+        name: Treure un moviment
+      reset:
+        description: Previsualitza o confirma el buidatge dels moviments dels teus
+          registres.
+        name: Restablir els teus registres
+      restore:
+        description: Recupera un moviment arxivat o apartat.
+        name: Recuperar un moviment
+      retencion_soportada:
+        attest_absence:
+          description: Indica que cap pagador no va practicar retencions en una classe
+            de renda de l'exercici.
+          name: Indicar que no hi va haver retencions
+        list:
+          description: Llista els certificats de retencions desats d'un exercici.
+          name: Retencions suportades
+        list_absences:
+          description: Llista les teves indicacions que no hi va haver retencions,
+            vigents o retirades.
+          name: Declaracions d'absència de retencions
+        record:
+          description: Afegeix o substitueix les xifres de retencions d'un pagador
+            en un exercici.
+          name: Anotar un certificat de retencions
+        remove:
+          description: Treu un certificat de retencions desat.
+          name: Treure un certificat de retencions
+        withdraw_absence:
+          description: Retira la teva indicació que no hi va haver retencions.
+          name: Retirar la declaració d'absència de retencions
+      review:
+        description: Llista els moviments que necessiten la teva revisió.
+        name: Moviments per revisar
+      rule:
+        add:
+          description: Desa una regla que classifica els moviments que hi coincideixen.
+          name: Afegir una regla de classificació
+        apply:
+          description: Aplica les teves regles als moviments o mostra què canviarien.
+          name: Aplicar les regles de classificació
+        list:
+          description: Llista les teves regles de classificació.
+          name: Regles de classificació
+        remove:
+          description: Treu una de les teves regles de classificació.
+          name: Treure una regla de classificació
+        trial:
+          description: Prova una regla sense desar en alguns moviments.
+          name: Provar una regla de classificació
+      sealed:
+        read:
+          description: Mostra els moviments que has demanat.
+          name: Llegir moviments
+      search:
+        description: Cerca paraules o imports als teus registres.
+        name: Cercar als teus registres
+      split:
+        check:
+          description: Comprova les parts d'un moviment dividit abans de desar-les.
+          name: Comprovar una divisió
+        manual:
+          description: Divideix a mà un moviment en parts.
+          name: Dividir un moviment
+        review:
+          description: Obté divisions suggerides de moviments que cal revisar.
+          name: Revisar suggeriments de divisió
+      staged:
+        check:
+          description: Comprova els canvis que encara no has desat amb els teus registres.
+          name: Comprovar canvis sense desar
+      stash:
+        description: Aparta un moviment sense esborrar-lo.
+        name: Apartar un moviment
+      status:
+        description: Resumeix els teus registres i fins a quin punt estan a punt.
+        name: Estat dels teus registres
+      track:
+        description: Mostra els esdeveniments d'un moviment.
+        name: Esdeveniments d'un moviment
+      unlink:
+        description: Treu el vincle entre un moviment i una factura.
+        name: Desvincular un moviment d'una factura
+      update:
+        batch:
+          description: Aplica un canvi revisat a diversos moviments.
+          name: Editar molts moviments
+          preview:
+            description: Mostra què canviaria una edició de diversos moviments.
+            name: Previsualitzar una edició múltiple
+        description: Canvia les dades d'un moviment.
+        name: Editar un moviment
+      view:
+        description: Mostra un moviment i les seves dades.
+        name: Veure un moviment
+    live:
+      borrador:
+        '100':
+          compare:
+            description: Compara les teves xifres de la Renda amb l'esborrany de l'AEAT
+              d'un any.
+            name: Comparar amb l'esborrany de la Renda
+          import:
+            description: Importa l'esborrany del Model 100 des d'un fitxer que tries.
+            name: Importar l'esborrany de la Renda
+          query:
+            description: Cerca els esborranys de la Renda desats, o l'últim d'un any.
+            name: Cercar esborranys de la Renda
+          read:
+            description: Mostra els esborranys de la Renda desats, o l'últim d'un
+              any.
+            name: Esborranys de la Renda
+      expedientes:
+        capture:
+          bulk:
+            description: Llegeix els teus expedients de l'AEAT d'un interval d'anys.
+            name: Llegir expedients de diversos anys
+          single:
+            description: Llegeix els teus expedients de l'AEAT d'un model i un any.
+            name: Llegir expedients
+        latest:
+          description: Mostra els expedients desats més recents sense connectar amb
+            l'AEAT.
+          name: Últims expedients
+        list:
+          description: Llista els expedients llegits de l'AEAT i desats aquí.
+          name: Expedients desats
+        show:
+          description: Mostra una lectura desada dels teus expedients.
+          name: Veure expedients desats
+      filed-capture:
+        bulk:
+          description: Llegeix les declaracions que vas presentar a l'AEAT d'un interval
+            d'anys.
+          name: Llegir declaracions presentades de diversos anys
+        single:
+          description: Llegeix una declaració que vas presentar a l'AEAT.
+          name: Llegir una declaració presentada
+        source:
+          description: Llegeix de l'AEAT les declaracions anteriors de què depèn una
+            presentació.
+          name: Llegir les declaracions que necessita una presentació
+      filed-discover:
+        description: Esbrina quines declaracions té l'AEAT i quines s'esperen de tu.
+        name: Descobrir declaracions presentades
+      filed-history:
+        pull:
+          description: Llegeix el teu historial de presentacions de l'AEAT en aquest
+            perfil.
+          name: Portar el teu historial de presentacions
+      filed-list:
+        description: Llista les declaracions presentades desades d'un interval d'anys.
+        name: Declaracions presentades
+      iva-wallet:
+        capture:
+          description: Llegeix de l'AEAT el teu saldo d'IVA a compensar d'un període.
+          name: Llegir el saldo d'IVA de l'AEAT
+        evidence-capture:
+          description: Llegeix de l'AEAT les presentacions que avalen un saldo d'IVA.
+          name: Llegir els justificants del saldo d'IVA
+        history:
+          description: Mostra l'historial desat del teu saldo d'IVA.
+          name: Historial del saldo d'IVA
+        history-capture:
+          description: Llegeix de l'AEAT l'historial del teu saldo d'IVA d'un interval
+            d'anys.
+          name: Llegir l'historial del saldo d'IVA
+      justificante:
+        capture:
+          description: Llegeix de l'AEAT el justificant d'una declaració presentada.
+          name: Llegir un justificant de presentació
+        list:
+          description: Llista els justificants de presentació desats aquí.
+          name: Justificants de presentació
+        show:
+          description: Mostra un justificant de presentació desat.
+          name: Veure un justificant de presentació
+      notifications:
+        capture:
+          description: Llegeix les teves notificacions de l'AEAT.
+          name: Llegir notificacions
+        document:
+          capture:
+            description: Llegeix el document d'una notificació que ja has obert.
+            name: Llegir el document d'una notificació
+          history:
+            description: Llista els documents de notificacions llegits fins ara.
+            name: Documents de notificacions
+          view:
+            description: Mostra un document de notificació desat.
+            name: Veure un document de notificació
+        latest:
+          description: Mostra la lectura desada més recent de les teves notificacions.
+          name: Últimes notificacions
+        list:
+          description: Llista les lectures desades de les teves notificacions.
+          name: Notificacions desades
+        show:
+          description: Mostra una lectura desada de les teves notificacions.
+          name: Veure notificacions desades
+      sede:
+        view:
+          description: Obre la Seu de l'AEAT per a aquest perfil.
+          name: Obrir la Seu
+      sync:
+        status:
+          description: Mostra com d'actualitzada està cada àrea de l'AEAT en aquest
+            perfil.
+          name: Estat de sincronització amb l'AEAT
+      verify:
+        latest:
+          description: Mostra l'última comprovació desada d'un NIF.
+          name: Última comprovació d'identitat
+        list:
+          description: Llista les comprovacions de NIF desades.
+          name: Comprovacions d'identitat
+        nif-iva:
+          description: Comprova a l'AEAT si un NIF-IVA és vàlid.
+          name: Comprovar un NIF-IVA
+        tgvi:
+          description: Comprova a l'AEAT si un NIF està donat d'alta com s'espera.
+          name: Comprovar un NIF al cens
+        view:
+          description: Mostra una comprovació de NIF desada.
+          name: Veure una comprovació d'identitat
+    modelo:
+      '036':
+        query:
+          description: Cerca les declaracions del Model 036 que vas anotar.
+          name: Cercar registres del Model 036
+        read:
+          description: Mostra les declaracions del Model 036 que vas anotar.
+          name: Registres del Model 036
+        record:
+          description: Anota un Model 036 que ja vas presentar per una altra via.
+          name: Anotar un Model 036
+      aggregate:
+        capture_received_invoice_retencion:
+          description: Anota les retencions que figuren a les factures que vas rebre.
+          name: Anotar retencions de factures rebudes
+        description: Suma els teus registres en les xifres que necessita una declaració.
+        name: Sumar les dades d'una declaració
+      bindings:
+        list:
+          description: Llista d'on pren el valor cada casella d'una declaració.
+          name: Origen de les dades de les declaracions
+        resolve:
+          description: Calcula el valor de caselles d'una declaració, amb canvis temporals.
+          name: Calcular caselles d'una declaració
+          typed:
+            description: Calcula el valor de les caselles amb el seu origen, camp
+              a camp.
+            name: Calcular caselles en detall
+      compare:
+        description: Compara l'historial de declaracions de dos anys.
+        name: Comparar dos anys
+      declarations:
+        list:
+          description: Llista les teves declaracions i el seu estat.
+          name: Declaracions
+        search:
+          description: Cerca paraules a les teves declaracions.
+          name: Cercar declaracions
+      edit:
+        apply:
+          description: Desa els canvis que vas fer als valors d'una declaració.
+          name: Aplicar canvis a una declaració
+        apply_prerequisite:
+          description: Aporta el que necessita un canvi de la declaració abans de
+            desar-se.
+          name: Completar el que necessita un canvi
+        preflight:
+          description: Revisa els canvis als valors d'una declaració abans de desar-los.
+          name: Revisar canvis d'una declaració
+        renew:
+          description: Posa al dia un canvi obert d'una declaració abans de desar-lo.
+          name: Actualitzar un canvi
+      export:
+        description: Desa una declaració com el fitxer que puges a l'AEAT.
+        name: Exportar el fitxer d'una declaració
+      export_archive:
+        build:
+          description: Desa una declaració i els seus documents en un arxiu ZIP.
+          name: Exportar un arxiu de la declaració
+      filing_record:
+        import:
+          description: Importa el registre d'una declaració presentada fora de Cadrumo.
+          name: Importar una presentació
+        list:
+          description: Llista les teves presentacions anotades, totes o d'un model.
+          name: Presentacions
+        view:
+          description: Mostra una presentació anotada i el seu justificant.
+          name: Veure una presentació
+      history:
+        description: Mostra l'historial d'un model.
+        name: Historial d'una declaració
+        timeline:
+          description: Mostra les teves declaracions en una línia de temps.
+          name: Cronologia de declaracions
+      iva-wallet:
+        balance:
+          description: Mostra el teu saldo d'IVA a compensar d'un any.
+          name: Saldo d'IVA a compensar
+        correct:
+          description: Corregeix el saldo d'IVA d'un període de presentació.
+          name: Corregir el saldo d'IVA
+        override:
+          description: Fixa el teu propi saldo d'IVA per a un període.
+          name: Fixar tu el saldo d'IVA
+        seed:
+          description: Declara el saldo d'IVA del qual parteixes.
+          name: Indicar el saldo inicial d'IVA
+      m145:
+        create:
+          description: Crea una comunicació del Model 145 per al teu pagador.
+          name: Crear un Model 145
+        export:
+          description: Desa una comunicació del Model 145 com a fitxer.
+          name: Exportar un Model 145
+        mark_delivered_to_payer:
+          description: Marca un Model 145 com a lliurat al teu pagador.
+          name: Marcar un Model 145 com a lliurat
+        mark_locally_completed:
+          description: Marca com a completat un Model 145 lliurat.
+          name: Marcar un Model 145 com a completat
+        validate:
+          description: Comprova si una comunicació del Model 145 té errors.
+          name: Comprovar un Model 145
+      m360_solicitud:
+        description: Prepara o gestiona una sol·licitud de devolució del Model 360.
+        name: Sol·licitud del Model 360
+      observation:
+        local:
+          description: Anota o esborra un valor que vas veure fora de Cadrumo.
+          name: Anotar un valor observat
+      project:
+        description: Estima una declaració anual, amb canvis temporals.
+        name: Projectar la declaració anual
+      quickfile:
+        description: Prepara en un pas el fitxer d'una declaració d'un període.
+        name: Fitxer ràpid de declaració
+      readiness:
+        description: Comprova què li falta a una declaració per poder preparar-la.
+        name: Preparació d'una declaració
+        summary:
+          description: Resumeix què li falta a una declaració.
+          name: Resum de preparació
+      reconcile:
+        export-xlsx:
+          description: Desa una conciliació amb l'AEAT com a fitxer d'Excel.
+          name: Exportar la conciliació a Excel
+        import:
+          description: Importa un document de l'AEAT per conciliar una declaració.
+          name: Importar un justificant per conciliar
+        list:
+          description: Llista les conciliacions de les teves declaracions amb l'AEAT.
+          name: Conciliacions
+        pull:
+          description: Concilia una declaració amb un justificant llegit de l'AEAT.
+          name: Conciliar amb un justificant de l'AEAT
+      requires:
+        description: Llista les dades que necessita una declaració.
+        name: Què necessita una declaració
+      spreadsheet:
+        export:
+          description: Desa una declaració com a full de càlcul on triïs.
+          name: Exportar un full de càlcul
+      verification_report:
+        list:
+          description: Llista els informes de verificació de les teves declaracions.
+          name: Informes de verificació
+        view:
+          description: Mostra un informe de verificació.
+          name: Veure un informe de verificació
+      work:
+        accept_disagreement:
+          description: Manté el valor que va usar el càlcul quan una font discrepa.
+          name: Acceptar una discrepància
+        amend:
+          description: Inicia la rectificació d'una declaració presentada i n'indica
+            el motiu.
+          name: Rectificar una declaració
+        amendment_context:
+          description: Mostra la declaració presentada que corregiria una rectificació.
+          name: Punt de partida d'una rectificació
+        calculate:
+          description: Calcula una declaració a partir dels teus registres actuals.
+          name: Calcular una declaració
+        casilla_help:
+          description: Explica una casella del formulari de la declaració.
+          name: Explicar una casella
+        compare_taxation:
+          description: Compara el resultat de la tributació conjunta i la individual.
+          name: Comparar tributació conjunta i individual
+        create:
+          description: Comença a preparar una declaració d'un període.
+          name: Començar una declaració
+        dependencies:
+          description: Llista les altres declaracions de què depèn una declaració.
+          name: De què depèn una declaració
+        disagreements:
+          description: Llista les discrepàncies d'una declaració i com es van resoldre.
+          name: Discrepàncies
+        discard:
+          description: Descarta una declaració en preparació i n'anota el motiu.
+          name: Descartar una declaració
+        file:
+          description: Anota a Cadrumo una declaració com a presentada; l'AEAT encara
+            l'ha de confirmar.
+          name: Marcar una declaració com a presentada
+        filing_record:
+          description: Mostra el registre de presentació d'una declaració.
+          name: Presentació d'una declaració
+        filing_state:
+          description: Mostra si una declaració està presentada i confirmada.
+          name: Estat de presentació
+        form:
+          description: Mostra el formulari d'una declaració amb els seus valors.
+          name: Formulari de la declaració
+        history:
+          description: Mostra en ordre el que ha passat amb una declaració.
+          name: Historial d'una declaració en curs
+        list:
+          description: Llista les declaracions que estàs preparant.
+          name: Declaracions en curs
+        m303_attestation:
+          description: Indica les dades del Model 303 que necessita un període.
+          name: Declaració responsable del Model 303
+        metadata:
+          description: Mostra les dades d'una declaració en preparació.
+          name: Dades d'una declaració
+        preview_maritime_exemption:
+          description: Mostra una previsualització de l'exempció per treballs marítims.
+          name: Previsualitzar l'exempció marítima
+        rename:
+          description: Posa un nom a una declaració en preparació.
+          name: Canviar el nom d'una declaració
+        report_verify:
+          description: Comprova que el fitxer d'un informe de càlcul és autèntic i
+            no ha canviat.
+          name: Verificar un informe de càlcul
+        review:
+          description: Mostra què cal revisar en una declaració.
+          name: Revisar una declaració
+        revision:
+          description: Mostra un càlcul d'una declaració.
+          name: Càlcul d'una declaració
+        revision_snapshot:
+          description: Mostra l'estat desat complet d'un càlcul.
+          name: Instantània d'un càlcul
+        revisions:
+          description: Llista els càlculs desats de les teves declaracions.
+          name: Càlculs de declaracions
+        revoke_disagreement:
+          description: Desfà com vas resoldre una discrepància.
+          name: Desfer la decisió sobre una discrepància
+        verify:
+          description: Comprova una declaració calculada abans de presentar-la.
+          name: Verificar una declaració
+        wizard_attempt:
+          description: Calcula una declaració a partir de les preguntes guiades.
+          name: Calcular amb la guia
+        wizard_context:
+          description: Mostra les preguntes guiades d'una declaració.
+          name: Guia d'una declaració
+    operations:
+      history:
+        list:
+          description: Llista les execucions d'aquest perfil, de la més recent a la
+            més antiga.
+          name: Historial d'execucions
+    overview:
+      agenda:
+        description: Mostra el que ve i quan.
+        name: Agenda
+      backlog:
+        description: Mostra la feina que queda pendent.
+        name: Feina pendent
+      calendar:
+        description: Mostra els teus terminis de presentació en un calendari.
+        name: Calendari fiscal
+      explain:
+        description: Explica per què t'afecta una obligació.
+        name: Explicar una obligació
+      pipeline:
+        description: Mostra fins on ha arribat cada declaració d'un període.
+        name: Avanç de les declaracions
+      prepare:
+        description: Mostra què cal preparar a continuació.
+        name: Què preparar
+      status:
+        description: Resumeix l'estat d'aquest perfil.
+        name: Resum
+    profile:
+      archive:
+        export:
+          description: Desa un arxiu d'aquest perfil on triïs.
+          name: Exportar l'arxiu del perfil
+        push:
+          description: Copia les dades xifrades d'aquest perfil a la còpia de seguretat
+            triada.
+          name: Copiar el perfil a la còpia de seguretat
+        reconcile:
+          description: Acaba o neteja una feina d'arxiu que es va interrompre.
+          name: Acabar feina d'arxiu interrompuda
+      history:
+        description: Mostra els canvis fets en aquest perfil.
+        name: Historial del perfil
+        timeline:
+          description: Mostra els canvis d'aquest perfil en una línia de temps.
+          name: Cronologia del perfil
+    reference:
+      corpus:
+        search:
+          description: Cerca paraules o una cita a les fonts fiscals incloses.
+          name: Cercar a la biblioteca de referència
+    user-profile:
+      ascendants:
+        description: Substitueix els ascendents anotats al teu perfil.
+        name: Ascendents
+      automation-approve:
+        description: Aprova la sol·licitud d'una automatització per usar aquest perfil.
+        name: Aprovar una automatització
+      automation-decline:
+        description: Rebutja la sol·licitud d'una automatització per usar aquest perfil.
+        name: Rebutjar una automatització
+      automation-inventory:
+        description: Llista les automatitzacions que poden usar aquest perfil.
+        name: Automatitzacions
+      automation-renew:
+        description: Allarga el permís d'una automatització per usar aquest perfil.
+        name: Renovar una automatització
+      automation-request:
+        description: Demana permís perquè una automatització usi aquest perfil.
+        name: Sol·licitar accés per a una automatització
+      automation-rotate:
+        description: Dona una clau d'accés nova a una automatització.
+        name: Canviar la clau d'una automatització
+      automation-scope:
+        description: Canvia el que pot fer una automatització amb aquest perfil.
+        name: Canviar l'accés d'una automatització
+      bundle-export:
+        description: Desa aquest perfil com a fitxer que pots importar en un altre
+          lloc.
+        name: Exportar el perfil
+      censo-certificate-import:
+        description: Llegeix les teves dades censals d'un fitxer de certificat de
+          l'AEAT.
+        name: Importar un certificat censal
+      censo-file-import:
+        description: Afegeix les teves dades censals des d'un fitxer.
+        name: Importar dades censals d'un fitxer
+      censo-prepare:
+        description: Prepara la lectura de les teves dades censals de l'AEAT.
+        name: Preparar la lectura del cens
+      censo-preview:
+        description: Llegeix les teves dades censals de l'AEAT i les mostra abans
+          de desar-les.
+        name: Previsualitzar les dades censals
+      censo-review:
+        description: Accepta o rebutja les dades censals llegides de l'AEAT.
+        name: Revisar les dades censals
+      complete-setup:
+        description: Marca com a completa la configuració del perfil.
+        name: Acabar la configuració del perfil
+      descendants:
+        description: Substitueix els descendents anotats al teu perfil.
+        name: Descendents
+      field-mutation:
+        description: Canvia un camp del teu perfil.
+        name: Editar un camp del perfil
+      imputation-election:
+        read:
+          description: Mostra el que vas triar sobre la imputació de rendes d'un exercici.
+          name: Opció d'imputació
+        set:
+          description: Tria o esborra l'opció d'imputació de rendes d'un exercici.
+          name: Indicar l'opció d'imputació
+      patch:
+        description: Desa diverses respostes del teu perfil alhora.
+        name: Desar respostes del perfil
+      plantilla-media:
+        description: Anota la plantilla mitjana d'un any.
+        name: Plantilla mitjana
+      record-groups:
+        description: Mostra una pàgina d'un tipus de registre del teu perfil.
+        name: Registres del perfil
+      recovery:
+        revoke:
+          description: Treu la clau de recuperació d'aquest perfil.
+          name: Treure la clau de recuperació
+        status:
+          description: Mostra si aquest perfil té clau de recuperació.
+          name: Clau de recuperació
+      repeatable-row-mutation:
+        description: Afegeix una fila a una secció repetible del teu perfil.
+        name: Afegir una fila al perfil
+      repeatable-row-remove:
+        description: Treu una fila d'una secció repetible del teu perfil.
+        name: Treure una fila del perfil
+      repeatable-row-update:
+        description: Canvia una fila d'una secció repetible del teu perfil.
+        name: Editar una fila del perfil
+      view:
+        description: Mostra una pàgina del teu perfil.
+        name: El teu perfil
+    workbench:
+      generation:
+        description: Reuneix les dades d'aquest perfil per a l'àrea de treball.
+        name: Preparar l'àrea de treball
+    workflow:
+      resume:
+        context:
+          description: Mostra on es va aturar una tasca guiada interrompuda.
+          name: Reprendre una tasca guiada
+      run:
+        list:
+          description: Llista les tasques guiades executades en aquest perfil.
+          name: Tasques guiades
+        read:
+          description: Mostra una tasca guiada i els seus passos.
+          name: Veure una tasca guiada
+  family:
+    app: Revisió
+    auth: Accés a l'AEAT
+    config: Compte de Google
+    diagnostics: Diagnòstic
+    export: Exportacions
+    ledger: Registres
+    live: Dades de l'AEAT
+    modelo: Declaracions
+    operations: Execucions
+    overview: Resum
+    profile: Arxiu del perfil
+    reference: Biblioteca de referència
+    user-profile: El teu perfil
+    workbench: Àrea de treball
+    workflow: Tasques guiades
   modal:
     action:
       apply: Aplica
@@ -9655,6 +10888,13 @@ tui:
         identity: Factura {kind} {number} amb data {date}
         lease: Arrendament de local de negoci · situació {situacion} · referència
           cadastral {referencia}
+        linked_payment:
+          exceeds: 'Moviments vinculats: sumen {covered}, més que els {settlement}
+            de la factura'
+          offer: Segons els vincles el pagament seria «{status}». Canvia'l a Pagament
+            si és correcte.
+          partial: 'Moviments vinculats: paguen {covered} de {settlement}'
+          whole: 'Moviments vinculats: paguen tota la factura ({covered})'
         operation: Clau del model 349 {code} · data de l'operació {date}
         recargo: Recàrrec d'equivalència {amount}
         rectifies: Rectifica la factura {number}
@@ -11039,7 +12279,7 @@ workspace:
       count:
         due: '{count} dins de termini'
         overdue: '{count} fora de termini'
-        undetermined: '{count} per comprovar'
+        undetermined: 'Sense saber si et corresponen: {count}'
       empty: Encara no tens declaracions.
       filter:
         all: Totes
@@ -11286,6 +12526,8 @@ workspace:
           l’exoneració del model 390. Si no pots confirmar l’afirmació, cancel·la
           i revisa la teva situació fiscal.
         'no': 'No'
+        recorded_with_calculation: Les teves respostes es desen amb el càlcul. Si
+          no es pot calcular, no es desa res i se't tornaran a preguntar.
         stale: La declaració ha canviat mentre responies aquestes preguntes. Torna
           a triar Calcular.
         title: Dades per al càlcul
@@ -11407,6 +12649,7 @@ workspace:
         text: Text lliure.
         year: Un any de quatre xifres.
       new_value_for_box: 'Casella {box}: valor nou'
+      new_value_for_named: '{label}: valor nou'
       not_checked: Ara no s'ha pogut comprovar aquest valor, així que no s'ha desat.
         Torna-ho a provar.
       open_area: Obre {area}
@@ -11514,7 +12757,8 @@ workspace:
           detail: Un PDF signat que explica cada xifra. No prova la presentació.
         calculation_review_xlsx:
           action: Desar el llibre
-          detail: Cada casella amb la seva fórmula, en un full de càlcul.
+          detail: La xifra de cada casella i els moviments que la sostenen, en un
+            full de càlcul.
         export_archive:
           action: Crear l'arxiu
           detail: Un ZIP amb un resum per llegir i el fitxer oficial de la declaració.
@@ -11790,12 +13034,12 @@ workspace:
           taxpayer_override: Import declarat pel contribuent
         divergence:
           override: Substitució expressa de l'import pel contribuent
-        not_reported: No informat
+        not_reported: No consultat a l'AEAT
         provenance:
-          operator_correction: Saldo inicial corregit per un operador
-          operator_seed: Saldo inicial declarat per un operador
+          operator_correction: Saldo inicial que vas corregir
+          operator_seed: Saldo inicial que vas declarar
         reconciliation_outcome: Resultat de la conciliació
-        register_status: Estat del registre
+        register_status: Estat a l'AEAT
         selected_source: Origen seleccionat
         source: Origen
       recorded: Registrat localment. Aquesta acció no recalcula la declaració.
@@ -11965,6 +13209,8 @@ workspace:
       not_imported_yet: Encara sense importar
       optional_empty: Opcional, buida
       overrides_source: El teu valor substitueix l'origen
+    origin_empty:
+      informational: Encara sense valor
     origin_filed:
       default_to_confirm: Suposada, ningú no la va introduir
       needs_input: Buida, ningú no la va omplir
@@ -12000,6 +13246,7 @@ workspace:
         records: Teu, substitueix els teus registres
         registers: Teu, substitueix el teu registre
         your_entries: Teu, substitueix el que vas escriure
+      this_declaration: D'aquesta declaració
     outcome:
       failed: No s'ha pogut fer. Torna-ho a provar.
       not_done: No s'ha fet; no ha canviat res.
@@ -12014,7 +13261,7 @@ workspace:
       calculation_details: Detalls del càlcul, no impresos al model
       does_not_apply: '{page}: no s''aplica en aquest període'
       only_if_it_applies: només si se t'aplica
-      unplaced: Caselles encara sense col·locar en aquest model
+      other_boxes: Altres caselles de la declaració
       working_figures: Dades que demana el càlcul i que no tenen casella pròpia
     page_number: Pàgina {page}
     page_position: pàgina {current} de {total}

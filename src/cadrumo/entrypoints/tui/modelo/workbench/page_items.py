@@ -7,7 +7,7 @@ each row heading followed by its boxes in column order, labelled by their
 column, and carrying the row's place in its grid so the list can draw the
 paper form's table; the records of a repeating group become a read-only
 table. A value the official design fixes
-is never an editable field. The working figures and the unplaced casillas are
+is never an editable field. The working figures and the other boxes are
 one more page, so nothing the form holds is out of the filer's reach.
 
 Filters narrow a page without changing it: showing only what needs attention,
@@ -178,7 +178,7 @@ def workbench_pages(form: ModeloWorkForm) -> tuple[WorkbenchPage, ...]:
         )
         for page in form.pages
     ]
-    details = (*form.working_figures, *(item.field for item in form.unplaced))
+    details = (*form.working_figures, *form.other_boxes)
     if details:
         pages.append(
             WorkbenchPage(

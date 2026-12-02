@@ -173,10 +173,10 @@ class FormBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePre
         for section_index, section in enumerate(page.sections, 1):
             self._render_section(section, section_index)
 
-    def _render_unplaced(self) -> None:
+    def _render_off_page_boxes(self) -> None:
         for kind, title in (
             (FormPlacementKind.WORKING_FIGURE, "Datos auxiliares del cálculo"),
-            (FormPlacementKind.UNPLACED, "Datos pendientes de ubicación en el formulario"),
+            (FormPlacementKind.UNPLACED, "Otras casillas de la declaración"),
         ):
             placements = [
                 p
@@ -202,5 +202,5 @@ class FormBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePre
         self.line(tr(note, locale="es"))
         for page_index, page in enumerate(self.layout.pages, 1):
             self._render_page(page, page_index)
-        self._render_unplaced()
+        self._render_off_page_boxes()
         self.conditional_checks()

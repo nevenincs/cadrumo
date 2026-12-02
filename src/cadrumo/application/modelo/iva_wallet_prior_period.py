@@ -24,7 +24,11 @@ from ...domain.iva.refund_eligibility import (
     refund_eligibility_for_period,
 )
 from ...domain.iva_compensation.carry_forward import OPERATOR_DECLARED_PROVENANCES, IvaCompensationPeriodState
-from ...domain.iva_compensation.reconciliation import LOCAL_CALCULATION_SOURCE_KIND, IvaCompensationDecisionReason
+from ...domain.iva_compensation.reconciliation import (
+    LOCAL_CALCULATION_SOURCE_KIND,
+    IvaCompensationDecisionReason,
+    IvaCompensationReconciliationDecision,
+)
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, WorkUnitState
 from ..calculations.binding_prefill import LocalIvaCompensationRecurrence
@@ -40,6 +44,11 @@ if TYPE_CHECKING:
 
 _M303_PRIOR_COMPENSATION_BINDING_ID = "modelo-303-compensacion-pendiente-anteriores"
 _M303_AVAILABLE_COMPENSATION_CASILLA_ID = M303_COMPENSATION_AVAILABLE_CASILLA
+
+#: How a carry read from the IVA compensation history names its period. That
+#: history yields a carry only for an opening balance the person declared or
+#: corrected, so a source so named is that declared balance.
+_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX: Final = f"iva-compensation-history:{Modelo('303').value}:"
 
 
 class _PriorPeriodCarryEvidence(NamedTuple):
@@ -252,12 +261,32 @@ def _operator_declared_carry_evidence(
             source_registry_snapshot_refs=(state.registry_snapshot_ref,),
             resolved_at=state.presented_at,
             source_locator=(
-                f"iva-compensation-history:{Modelo('303').value}:"
-                f"{source_period.filing_year}:{source_period.registry_token}"
+                f"{_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX}{source_period.filing_year}:{source_period.registry_token}"
             ),
         ),
         prior_period_observation_found=True,
     )
+
+
+def declared_opening_balance_carried(
+    decision: IvaCompensationReconciliationDecision, *, source_period: Period
+) -> Decimal | None:
+    """The opening balance the person declared for ``source_period``, when ``decision`` carries it.
+
+    ``None`` when the carried amount comes from anything else: an AEAT wallet
+    reading, a filed or calculated earlier Modelo 303, or an override. Only a
+    decision that is not blocked and selected the local carry is read.
+    """
+    if decision.blocked or decision.selected_authority != "local_recurrence" or decision.selected_amount is None:
+        return None
+    declared = any(
+        source.source_kind == "local_recurrence"
+        and source.source_locator.startswith(_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX)
+        and source.source_periods == (source_period,)
+        and source.amount == decision.selected_amount
+        for source in decision.authority_sources
+    )
+    return decision.selected_amount if declared else None
 
 
 def _local_calculation_refusal(

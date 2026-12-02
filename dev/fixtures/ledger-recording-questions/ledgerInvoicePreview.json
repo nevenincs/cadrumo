@@ -11,6 +11,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -44,6 +45,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -83,6 +85,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -119,6 +122,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -158,6 +162,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -197,6 +202,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -233,6 +239,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -269,6 +276,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -305,6 +313,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -341,6 +350,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -377,6 +387,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -413,6 +424,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -449,6 +461,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -482,6 +495,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2023-03-01",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -505,6 +519,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2020-12-31",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -538,6 +553,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -571,6 +587,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "RECTIFICATIVA",
     "lines": [
       {
@@ -604,6 +621,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -713,6 +731,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -746,6 +765,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EU",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -779,6 +799,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -812,6 +833,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {
@@ -849,6 +871,7 @@
     "invoice_number": "F-2026-021",
     "issued_at": "2026-10-23",
     "currency": "EUR",
+    "iva_category": "domestic_general",
     "invoice_class": "ORDINARIA",
     "lines": [
       {

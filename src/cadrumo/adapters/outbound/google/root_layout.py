@@ -1,4 +1,9 @@
-"""Journaled placement of known profile roots beneath the application folder.
+"""Journaled placement of profile roots beneath the application folder.
+
+Every profile root lives in My Drive/Cadrumo. A new root is created directly
+inside the marked application folder, which is found by its markers or created
+first. A known root still loose in My Drive is moved there on its next use by
+the same journaled operation.
 
 :class:`SecureObjectRepository` stores the encrypted profile records.
 """
@@ -41,7 +46,8 @@ class RootLayoutState(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
     profile_id: UUID
-    root_id: str
+    root_id: str | None = None
+    """``None`` while the application folder is set up before the profile root exists."""
     parent_creation_id: UUID
     parent_id: str | None = None
     phase: Literal["parent_pending", "ready", "moving", "complete"] = "parent_pending"
@@ -69,23 +75,39 @@ def load_root_layout(repository: SecureObjectRepository, profile_id: UUID) -> Ro
 
 
 class GoogleRootLayout:
-    """One explicit layout operation; ordinary reads never arrange folders."""
+    """The one journaled placement of a profile root inside the application folder.
+
+    Sign-in and publication run it before content access; reads never arrange folders.
+    """
 
     def __init__(
         self,
         drive: DriveResource,
         repository: SecureObjectRepository,
         *,
-        root: ArtifactCreationReceipt,
+        root: ArtifactCreationReceipt | None,
         commit: GoogleConfigurationCommit,
         before_handoff: GoogleConfigurationHandoff,
         acknowledged: GoogleConfigurationAcknowledgement,
+        profile_id: UUID | None = None,
     ) -> None:
-        """Bind exact creation evidence and the supervisor's effect/custody callbacks."""
-        if root.kind is not ManagedArtifactKind.ROOT:
+        """Bind exact creation evidence and the supervisor's effect/custody callbacks.
+
+        Without ``root`` the layout only prepares the application folder for a
+        root about to be created, for the exact ``profile_id``.
+        """
+        if root is not None and root.kind is not ManagedArtifactKind.ROOT:
             raise managed_artifact_refusal("layout_requires_profile_root")
-        self.drive, self.repository, self.root = drive, repository, root
+        owner = root.profile_id if root is not None else profile_id
+        if owner is None or (profile_id is not None and profile_id != owner):
+            raise managed_artifact_refusal("layout_profile_mismatch")
+        self.drive, self.repository, self.root, self.profile_id = drive, repository, root, owner
         self.commit, self.before, self.ack = commit, before_handoff, acknowledged
+
+    def _root(self) -> ArtifactCreationReceipt:
+        if self.root is None:
+            raise managed_artifact_refusal("layout_requires_profile_root")
+        return self.root
 
     def _call[ResponseBodyT](
         self, request: ExecutableRequest[ResponseBodyT], action: str, *, writes: bool = False
@@ -100,7 +122,7 @@ class GoogleRootLayout:
 
     def _save(self, state: RootLayoutState, prior: RootLayoutState | None) -> None:
         definition = GOOGLE_ARTIFACT_RECEIPTS_NAMESPACE
-        key = f"{self.root.profile_id}:root-layout:root"
+        key = f"{self.profile_id}:root-layout:root"
         record = self.repository.load(
             definition.namespace,
             key,
@@ -167,12 +189,66 @@ class GoogleRootLayout:
             raise managed_artifact_refusal("layout_parent_identity_mismatch")
         _require_parent_markers(props, entry.get("id"), creation_id)
 
+    def prepare_parent(self) -> RootLayoutState:
+        """Find or create the marked application folder before a new root is created in it.
+
+        The folder is adopted only by its full marker set, never by name. Its
+        own single parent is My Drive, so it supplies the placement source the
+        ``drive.file`` scope cannot read directly.
+        """
+        if self.root is not None:
+            raise managed_artifact_refusal("layout_root_exists")
+        state = load_root_layout(self.repository, self.profile_id)
+        if state is not None and state.root_id is not None:
+            raise managed_artifact_refusal("layout_root_exists")
+        if state is None or state.parent_id is None:
+            candidates = self._find_parent()
+            if len(candidates) > 1:
+                raise managed_artifact_refusal("layout_parent_ambiguous")
+            if candidates:
+                state = self._adopt_application_parent(
+                    candidates[0], state, _layout_source_parent(None, candidates[0].get("parents"))
+                )
+            elif state is not None:
+                raise managed_artifact_refusal("layout_parent_creation_uncertain", uncertain=True)
+            else:
+                state = self._create_application_parent(None)
+        if state.parent_id is None:
+            raise managed_artifact_refusal("layout_parent_missing")
+        parent = self._get(state.parent_id)
+        my_drive = _layout_source_parent(state, parent.get("parents"))
+        self._validate_parent(parent, state.parent_creation_id, my_drive)
+        if state.phase != "ready" or state.source_parent != my_drive:
+            ready = state.model_copy(update={"phase": "ready", "source_parent": my_drive})
+            self._save(ready, state)
+            state = ready
+        return state
+
+    def record_created_root(self, state: RootLayoutState) -> str:
+        """Retain the placement of a root that was created directly in the prepared folder."""
+        root_receipt = self._root()
+        if state.root_id is not None or state.parent_id is None or state.source_parent is None:
+            raise managed_artifact_refusal("layout_root_mismatch")
+        self._validate_parent(self._get(state.parent_id), state.parent_creation_id, state.source_parent)
+        root = self._get(root_receipt.artifact_id)
+        validate_creation_metadata(root_receipt, root)
+        if root.get("parents") != [state.parent_id]:
+            raise managed_artifact_refusal("layout_root_outside_parent")
+        self._save(state.model_copy(update={"root_id": root_receipt.artifact_id, "phase": "complete"}), state)
+        return state.parent_id
+
     def organize(self) -> str:
-        """Move a known root once; uncertain moves reconcile by exact metadata."""
-        root = self._get(self.root.artifact_id)
-        validate_creation_metadata(self.root, root)
-        state = load_root_layout(self.repository, self.root.profile_id)
-        if state is not None and state.root_id != self.root.artifact_id:
+        """Place a known root once; uncertain moves reconcile by exact metadata."""
+        root_receipt = self._root()
+        root = self._get(root_receipt.artifact_id)
+        validate_creation_metadata(root_receipt, root)
+        state = load_root_layout(self.repository, self.profile_id)
+        if state is not None and state.root_id is None:
+            # The folder was prepared for this root before it was created.
+            bound = state.model_copy(update={"root_id": root_receipt.artifact_id})
+            self._save(bound, state)
+            state = bound
+        if state is not None and state.root_id != root_receipt.artifact_id:
             raise managed_artifact_refusal("layout_root_mismatch")
         # drive.file cannot read My Drive itself. Retain the known root's
         # source and verify it against the application folder created/listed
@@ -209,8 +285,8 @@ class GoogleRootLayout:
             raise managed_artifact_refusal("layout_parent_creation_uncertain", uncertain=True)
         self._validate_parent(parent, creation_id, my_drive)
         updated = RootLayoutState(
-            profile_id=self.root.profile_id,
-            root_id=self.root.artifact_id,
+            profile_id=self.profile_id,
+            root_id=self.root.artifact_id if self.root is not None else None,
             parent_creation_id=creation_id,
             parent_id=str(parent["id"]),
             phase="ready",
@@ -219,7 +295,7 @@ class GoogleRootLayout:
         self._save(updated, state)
         return updated
 
-    def _create_application_parent(self, my_drive: str) -> RootLayoutState:
+    def _create_application_parent(self, my_drive: str | None) -> RootLayoutState:
         """Record generated identity before the single folder-create handoff."""
         generated = self._call(
             self.drive.files().generateIds(count=1, space="drive", type="files"),
@@ -229,8 +305,8 @@ class GoogleRootLayout:
         if not isinstance(identifiers, list) or len(identifiers) != 1 or not isinstance(identifiers[0], str):
             raise managed_artifact_refusal("layout_parent_id_missing")
         state = RootLayoutState(
-            profile_id=self.root.profile_id,
-            root_id=self.root.artifact_id,
+            profile_id=self.profile_id,
+            root_id=self.root.artifact_id if self.root is not None else None,
             parent_creation_id=uuid4(),
             parent_id=identifiers[0],
             source_parent=my_drive,
@@ -265,11 +341,12 @@ class GoogleRootLayout:
 
     def _move_root(self, state: RootLayoutState, my_drive: str) -> str:
         """Reconcile or perform the one root move through retained intent and postchecks."""
+        root_receipt = self._root()
         if state.parent_id is None:
             raise managed_artifact_refusal("layout_parent_missing")
         self._validate_parent(self._get(state.parent_id), state.parent_creation_id, my_drive)
-        root = self._get(self.root.artifact_id)
-        validate_creation_metadata(self.root, root)
+        root = self._get(root_receipt.artifact_id)
+        validate_creation_metadata(root_receipt, root)
         if root.get("parents") == [state.parent_id]:
             if state.phase != "complete":
                 self._save(state.model_copy(update={"phase": "complete", "source_parent": my_drive}), state)
@@ -282,7 +359,7 @@ class GoogleRootLayout:
         self._save(moving, state)
         self._call(
             self.drive.files().update(
-                fileId=self.root.artifact_id,
+                fileId=root_receipt.artifact_id,
                 body={},
                 addParents=state.parent_id,
                 removeParents=my_drive,
@@ -291,8 +368,8 @@ class GoogleRootLayout:
             "drive.layout.move-root",
             writes=True,
         )
-        confirmed = self._get(self.root.artifact_id)
-        validate_creation_metadata(self.root, confirmed)
+        confirmed = self._get(root_receipt.artifact_id)
+        validate_creation_metadata(root_receipt, confirmed)
         if confirmed.get("parents") != [state.parent_id]:
             raise managed_artifact_refusal("layout_move_unconfirmed", uncertain=True)
         self._save(moving.model_copy(update={"phase": "complete"}), moving)

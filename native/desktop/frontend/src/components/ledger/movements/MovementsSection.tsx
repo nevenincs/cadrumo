@@ -42,7 +42,7 @@ import {
   sameInspectorContext,
   type SectionInspectorContext,
 } from "../inspector/inspectorContext";
-import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
+import { samePeriod, type LedgerPeriod } from "../../../shell/ledgerGrammar";
 import {
   servedDraftCurrency,
   useLedgerMembership,
@@ -509,7 +509,12 @@ export function MovementsSection({
           );
       };
     },
-    settled: periodWindow.phase === "ready" && !filtering,
+    // A window still holding another period's rows, as when the section
+    // opens again on a period chosen elsewhere, is not the read to wait for.
+    settled:
+      periodWindow.phase === "ready" &&
+      samePeriod(periodWindow.period, period) &&
+      !filtering,
     reveal: (id, focus) => {
       setSelection(new Set([id]));
       if (focus) grid.current?.focusCell(id);

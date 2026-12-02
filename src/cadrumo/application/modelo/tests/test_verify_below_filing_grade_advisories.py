@@ -283,7 +283,8 @@ def test_the_advisory_says_its_edition_is_not_filing_grade(
     advisory = _advisory_finding(findings, subject.advisory)
 
     notice = tr(BELOW_FILING_GRADE_NOTICE_LOCALE_KEY, locale=language.value)
-    own = tr(advisory.message_locale_key, locale=language.value)
+    # The advisory's own sentence, facts included, as it reads at filing grade.
+    own = finding_message_text(advisory.model_copy(update={"below_filing_grade": None}), language)
     assert notice != BELOW_FILING_GRADE_NOTICE_LOCALE_KEY
     assert finding_message_text(advisory, language) == f"{own} {notice}"
 
@@ -335,7 +336,11 @@ def test_a_filing_grade_edition_verifies_as_before(modelo: str, *, operation: Pi
     assert all(finding.message_locale_key != _GRADE_REFUSAL for finding in findings)
     assert all(finding.below_filing_grade is None for finding in findings)
     assert all("below_filing_grade" not in finding.model_dump(mode="json") for finding in findings)
-    assert advisory_predicate_finding(predicate) in findings
+    assert any(
+        finding.kind is advisory_predicate_finding(predicate).kind
+        and finding.message_facts.get("predicate_id") == predicate.predicate_id
+        for finding in findings
+    )
 
 
 def test_the_grade_survives_every_finding_projection(*, operation: PinnedAuthorityOperation) -> None:

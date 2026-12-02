@@ -36,10 +36,12 @@ from ...domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
     bundled_indexed_authority,
 )
-from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids
+from ...domain.calculations.registry.binding_grade_cap_reach import snapshot_output_redirects
+from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, revision_bindings_by_id
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ...domain.calculations.registry.bindings import CasillaObservation, resolve_available_bound_inputs_by_casilla_id
 from ...domain.calculations.registry.casilla_membership import casillas_by_id, text_family_casilla_ids
+from ...domain.calculations.registry.formula_initial_values import previous_filing_has_no_source_period
 from ...domain.calculations.registry.formula_runtime import (
     RegistryCalculationEntry,
     RegistryCalculationResult,
@@ -382,6 +384,7 @@ def calculate_amendment(
     overrides: Mapping[CasillaId, Decimal],
     prior_paid_values: Mapping[CasillaId, Decimal],
     snapshot: RegistrySnapshot,
+    operation: PinnedAuthorityOperation,
     binding_overrides: Mapping[BindingId, str] | None = None,
 ) -> AmendmentCalculation:
     """Re-evaluate affected saved formula outputs with the canonical expression runtime.
@@ -396,6 +399,9 @@ def calculate_amendment(
         overrides: Operator-authored casilla amounts replacing the filed ones.
         prior_paid_values: Confirmed prior payments carried into the correction.
         snapshot: The :class:`RegistrySnapshot` that supplies the formulas and bindings.
+        operation: The pinned authority the snapshot's output redirects are read
+            through, so a box a redirected binding the correction leaves unstated
+            writes stays without a value rather than reading zero.
         binding_overrides: Explicit binding values the corrected declaration states beside
             those the filing recorded, such as the estimación directa modality a figure
             reached by the correction depends on. A historical correction never reads
@@ -406,6 +412,7 @@ def calculate_amendment(
     formulas = {formula.target_casilla_id: formula for formula in snapshot.revision.formulas}
     authored = _amendment_authored_inputs(source_revision, formulas, overrides)
     bindings = _amendment_bindings(source_revision, snapshot, overrides, binding_overrides)
+    redirects = snapshot_output_redirects(snapshot, authority=operation)
     result, inputs, text_inputs = _recalculate_amendment(
         source_revision=source_revision,
         snapshot=snapshot,
@@ -413,8 +420,9 @@ def calculate_amendment(
         prior_paid_values=prior_paid_values,
         authored=authored,
         bindings=bindings,
-        stated_bound_inputs=_stated_bound_inputs(snapshot, binding_overrides or {}),
+        stated_bound_inputs=_stated_bound_inputs(snapshot, binding_overrides or {}, redirects),
         formulas=formulas,
+        redirects=redirects,
     )
     recalculated = {observation.casilla_id: observation for observation in result.observations}
     values = {
@@ -499,15 +507,24 @@ def _amendment_bindings(
 def _stated_bound_inputs(
     snapshot: RegistrySnapshot,
     binding_overrides: Mapping[BindingId, str],
+    redirects: Mapping[BindingId, tuple[CasillaId, ...]],
 ) -> dict[CasillaId, Decimal]:
     """Lift the numeric bindings the correction states onto their bound casillas, as calculation does.
 
     A bound casilla fed by a ledger or profile source reads its value from the
     input channel, so without this lift a stated binding would leave the filed
-    or replayed figure standing in its casilla.
+    or replayed figure standing in its casilla. A binding an output redirect
+    sends elsewhere is lifted onto the casillas the redirect names.
     """
     decimal_bindings, _enum, _dates, _boolean = _amendment_binding_channels(snapshot, binding_overrides)
-    return resolve_available_bound_inputs_by_casilla_id(snapshot.revision, decimal_bindings)
+    lifted = resolve_available_bound_inputs_by_casilla_id(
+        snapshot.revision,
+        {binding_id: value for binding_id, value in decimal_bindings.items() if binding_id not in redirects},
+    )
+    for binding_id, casilla_ids in redirects.items():
+        if binding_id in decimal_bindings:
+            lifted.update(dict.fromkeys(casilla_ids, decimal_bindings[binding_id]))
+    return lifted
 
 
 def _recalculate_amendment(
@@ -520,6 +537,7 @@ def _recalculate_amendment(
     bindings: Mapping[BindingId, str],
     stated_bound_inputs: Mapping[CasillaId, Decimal],
     formulas: Mapping[CasillaId, FormulaDefinition],
+    redirects: Mapping[BindingId, tuple[CasillaId, ...]],
 ) -> tuple[RegistryCalculationResult, dict[CasillaId, Decimal], dict[CasillaId, str]]:
     """Run the registry engine over the corrected inputs; return its result and the replayed inputs.
 
@@ -532,6 +550,8 @@ def _recalculate_amendment(
     inputs = _amendment_numeric_inputs(
         source_revision, formulas, text_ids, {**stated_bound_inputs, **overrides, **prior_paid_values}
     )
+    for casilla_id in _proven_zero_carry_casilla_ids(snapshot, decimal_bindings):
+        inputs.pop(casilla_id, None)
     text_inputs = {key: raw for key, raw in source_revision.input_values_by_casilla_id.items() if key in text_ids}
     resolved_binding_ids = {*decimal_bindings, *enum_bindings, *date_bindings, *boolean_bindings}
     missing_binding_ids = tuple(
@@ -560,8 +580,34 @@ def _recalculate_amendment(
         retained_formula_observations=_retained_formula_observations(source_revision, formulas, formula_overrides),
         recalculate_from_casilla_ids=frozenset({*stated_bound_inputs, *overrides, *prior_paid_values}),
         recalculate_from_binding_ids=_changed_binding_ids(bindings, source_revision.binding_overrides),
+        redirected_binding_casillas=redirects,
     )
     return result, inputs, text_inputs
+
+
+def _proven_zero_carry_casilla_ids(
+    snapshot: RegistrySnapshot,
+    decimal_bindings: Mapping[BindingId, Decimal],
+) -> frozenset[CasillaId]:
+    """Return the bound casillas whose carry names no earlier period to read for this declaration's period.
+
+    Such a casilla (the first quarter's earlier-quarter carries) holds the zero
+    the calculation supplies by definition; the filed figure replayed as an
+    input would enter the box without the binding value that is its source of
+    truth, so the correction leaves the calculation to supply it again.
+    """
+    bindings_by_id = revision_bindings_by_id(snapshot.revision)
+    proven_zero: set[CasillaId] = set()
+    for casilla in snapshot.revision.casillas:
+        binding_ids = bound_casilla_binding_ids(casilla)
+        if not binding_ids or any(binding_id in decimal_bindings for binding_id in binding_ids):
+            continue
+        bindings = [bindings_by_id[binding_id] for binding_id in binding_ids if binding_id in bindings_by_id]
+        if bindings and all(
+            previous_filing_has_no_source_period(binding, target_period=snapshot.period) for binding in bindings
+        ):
+            proven_zero.add(casilla.id)
+    return frozenset(proven_zero)
 
 
 def _amendment_numeric_inputs(

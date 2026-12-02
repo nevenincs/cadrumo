@@ -574,6 +574,96 @@ def test_the_to_do_list_names_the_movement_calculation_would_refuse(
     assert "application." not in hold.words
 
 
+#: A received invoice whose record states no IVA category: counted under no regime.
+_UNCATEGORISED = (
+    "PRB-2025-069",
+    date(_YEAR, 2, 16),
+    "Proveedor Prueba SL",
+    "B00010058",
+    "ES",
+    Decimal("100.00"),
+    Decimal("21"),
+    Decimal("0"),
+)
+
+
+def _without_category(invoice: Invoice) -> Invoice:
+    return invoice.model_copy(update={"iva_category": None})
+
+
+def _add_unlinked_uncategorised_invoice(quarter: _Quarter) -> Invoice:
+    """Store the uncategorised invoice with no movement paying it, and return it."""
+    invoice = _without_category(_invoice(_UNCATEGORISED, kind=InvoiceKind.RECEIVED))
+    stored = quarter.invoices.load()
+    quarter.invoices.save(
+        InvoiceCatalogue.model_validate({"invoices": {**stored.invoices, invoice.invoice_id: invoice}})
+    )
+    return invoice
+
+
+def test_the_to_do_list_names_and_opens_the_invoice_with_no_iva_category(
+    secure_objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """An unpaid invoice with no IVA category is named by its own words, and its door is that invoice."""
+    quarter = _seed_linked_quarter(secure_objects, operation=operation)
+    invoice = _add_unlinked_uncategorised_invoice(quarter)
+
+    hold = _workbench_ledger_hold(quarter, operation=operation)
+
+    assert hold is not None
+    assert hold.invoice_id == invoice.invoice_id
+    assert hold.transaction_id is None
+    # The door opens the Libro on the quarter its issue date falls in, February's.
+    assert hold.period == PublicPeriod(filing_year=_YEAR, code="1T")
+    assert "la factura recibida PRB-2025-069 de Proveedor Prueba SL" in hold.words
+    assert "121,00" in hold.words
+    assert "no indica la categoría de IVA" in hold.words
+    assert "su factura" not in hold.words
+    assert invoice.invoice_id not in hold.words
+    assert "application." not in hold.words
+
+
+def test_calculation_refuses_naming_the_invoice_with_no_iva_category(
+    secure_objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The refusal names the same invoice the to-do list names, and writes nothing."""
+    quarter = _seed_linked_quarter(secure_objects, operation=operation)
+    _add_unlinked_uncategorised_invoice(quarter)
+
+    with pytest.raises(ModeloLedgerPreflightBlockedError) as refused:
+        _calculate(quarter, operation=operation)
+
+    assert refused.value.translated_message == "application.modelo.errors.ledger_preflight_blocked_invoice"
+    assert (refused.value.context or {}).get("invoice") == "la factura recibida PRB-2025-069 de Proveedor Prueba SL"
+    assert not quarter.calculations.load(operation=operation).revisions
+
+
+def test_a_paid_invoice_with_no_iva_category_is_named_as_the_invoice_not_its_movement(
+    secure_objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The category is recorded on the invoice, so the hold opens the invoice even where a movement pays it."""
+    paid = ("GES-2025-069", *_UNCATEGORISED[1:])
+    quarter = _seed_linked_quarter(secure_objects, operation=operation, received=(*_RECEIVED, paid))
+    stored = quarter.invoices.load()
+    target = next(i for i in stored.invoices.values() if i.invoice_number == paid[0])
+    quarter.invoices.save(
+        InvoiceCatalogue.model_validate({"invoices": {**stored.invoices, target.invoice_id: _without_category(target)}})
+    )
+
+    hold = _workbench_ledger_hold(quarter, operation=operation)
+
+    assert hold is not None
+    assert hold.invoice_id == target.invoice_id
+    assert hold.transaction_id is None
+    assert "la factura recibida GES-2025-069 de Proveedor Prueba SL" in hold.words
+
+
 def test_a_ready_ledger_puts_nothing_on_the_to_do_list(
     secure_objects: SecureObjectRepository,
     *,
