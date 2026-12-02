@@ -3498,6 +3498,8 @@ desktop:
         file_limit: Más de 128 archivos a la vez.
         format_not_installed: 'No se ha leído: esta instalación no puede leer este
           formato.'
+        invalid_rows: 'No importado: algunas filas no son movimientos válidos. Corrígelas
+          y vuelve a importarlo.'
         other: No importado. Revisa el archivo y vuelve a intentarlo.
         own_account_mismatch: Sus filas indican otra cuenta.
         reader_unavailable: 'No se ha leído: la IA local, que lee este archivo, no
@@ -10864,6 +10866,8 @@ tui:
           importación, así que no se leyó ninguno; importa menos a la vez
         format_not_installed: esta instalación no puede leer el formato del archivo,
           así que no se importó nada
+        invalid_rows: algunas filas no son movimientos válidos, así que no se importó
+          nada
         own_account_mismatch: el extracto indica otra cuenta distinta de la que elegiste
         reader_unavailable: el modelo que elegiste no está disponible ahora mismo,
           así que no se leyó el fichero; vuelve a intentarlo cuando esté disponible

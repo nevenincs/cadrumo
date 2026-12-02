@@ -11,10 +11,11 @@ and ``.xls`` exports of the same statement read identically.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from .....application.ledger.import_ports import LedgerImportRowFinding
 from .....core.logging import get_logger
 from .base import (
     FinancialProvider,
@@ -24,14 +25,12 @@ from .base import (
     archive_cell_text,
 )
 from .csv import (
-    ParsedTabularTransactionRow,
-    StatementConventions,
-    build_provider_row,
     check_summary_totals,
     header_lookup,
     infer_statement_conventions,
     layout_score,
-    parse_tabular_transaction_row,
+    read_tabular_movement,
+    refuse_invalid_rows,
     row_is_blank,
     summary_row_positions,
 )
@@ -94,41 +93,6 @@ def _worksheet_text_fields(headers: Sequence[str], row: Sequence[object]) -> dic
     return {header: archive_cell_text(row[index]) if index < len(row) else "" for index, header in enumerate(headers)}
 
 
-def _parse_worksheet_transaction(
-    conventions: StatementConventions,
-    lookup: Mapping[str, str],
-    raw_fields: Mapping[str, str],
-    typed_fields: Mapping[str, object],
-    provider_name: str,
-    sheet_name: str,
-    source_sha256: str,
-    source_row_index: int,
-) -> ParsedTabularTransactionRow:
-    """Decode one worksheet movement and retain its row-specific refusal wording."""
-    try:
-        return parse_tabular_transaction_row(
-            conventions=conventions,
-            lookup=lookup,
-            raw_fields=raw_fields,
-            typed_fields=typed_fields,
-            synthetic_provider_name=f"{provider_name}-{sheet_name}",
-            source_sha256=source_sha256,
-            source_row_index=source_row_index,
-            required_field_context="worksheet row",
-        )
-    except (ValueError, FinancialValidationError) as exc:
-        _logger.warning(
-            "%s: parse error row=%d reason=%s",
-            provider_name,
-            source_row_index,
-            "financial_validation" if isinstance(exc, FinancialValidationError) else "invalid_value",
-        )
-        raise InvalidFinancialSourceError(
-            f"worksheet row {source_row_index} could not be parsed: "
-            f"{str(exc) if isinstance(exc, FinancialValidationError) else 'invalid field value'}",
-        ) from None
-
-
 def iter_worksheet_rows(
     *,
     provider: FinancialProvider,
@@ -146,7 +110,9 @@ def iter_worksheet_rows(
 
     Raises:
         InvalidFinancialSourceError: The worksheet prints dates in both
-            orders, or a data row cannot be parsed.
+            orders.
+        LedgerImportInvalidRowsError: Some data row is not a valid movement;
+            every such row is named.
     """
     headers = match.headers
     data_rows = rows[match.header_index + 1 :]
@@ -160,31 +126,27 @@ def iter_worksheet_rows(
     text_rows = [_worksheet_text_fields(headers, row) for row in data_rows]
     summary = summary_row_positions(text_rows, match.lookup)
     movements: list[ParsedLedgerRow] = []
+    findings: list[LedgerImportRowFinding] = []
     for position, (row, raw_fields) in enumerate(zip(data_rows, text_rows, strict=True)):
         source_row_index = match.header_index + 2 + position
         if row_is_blank(raw_fields) or position in summary:
             continue
-        typed_fields = _worksheet_typed_fields(headers, row)
-        parsed = _parse_worksheet_transaction(
-            conventions,
-            match.lookup,
-            raw_fields,
-            typed_fields,
-            provider.name,
-            sheet_name,
-            source_sha256,
-            source_row_index,
+        outcome = read_tabular_movement(
+            provider=provider,
+            path=path,
+            conventions=conventions,
+            lookup=match.lookup,
+            raw_fields=raw_fields,
+            typed_fields=_worksheet_typed_fields(headers, row),
+            synthetic_provider_name=f"{provider.name}-{sheet_name}",
+            source_sha256=source_sha256,
+            source_row_index=source_row_index,
         )
-        movements.append(
-            build_provider_row(
-                provider=provider,
-                path=path,
-                source_sha256=source_sha256,
-                source_row_index=source_row_index,
-                parsed=parsed,
-                raw_fields=raw_fields,
-            )
-        )
+        if isinstance(outcome, ParsedLedgerRow):
+            movements.append(outcome)
+        else:
+            findings.extend(outcome)
+    refuse_invalid_rows(findings, valid_row_count=len(movements), provider_name=provider.name)
     check_summary_totals(
         (text_rows[position] for position in sorted(summary)), match.lookup, conventions, movements, "worksheet"
     )

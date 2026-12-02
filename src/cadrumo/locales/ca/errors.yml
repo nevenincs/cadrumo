@@ -1957,6 +1957,8 @@ errors:
       en un format que aquesta ordre no ha pogut llegir, així que no s'ha pres res
       del document. No s'ha desat res; torna a executar l'ordre i, si continua passant,
       el que cal canviar és el model lector.
+    refused_ledger_import_rows_invalid: L'extracte té files que no són moviments vàlids,
+      així que no s'ha importat.
     refused_ledger_own_account_register_validation: Un compte bancari propi o la seva
       designació no ha superat la validació.
     refused_live_borrador_snapshot_not_found: No existeix cap instantània de l'esborrany

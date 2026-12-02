@@ -30,6 +30,12 @@ from typing import override
 
 from pydantic import BaseModel
 
+from .....application.ledger.import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+)
 from .....application.ledger.invoice_label_vocabulary import CURRENCY_CODES
 from .....core.decimal.grammar import DecimalSeparatorValue
 from .....core.errors.error_codes import resolve_error_message
@@ -387,37 +393,14 @@ class CsvProvider(FinancialProvider):
         mapped_rows = [_row_to_mapping(headers, row) for row in data_rows]
         summary = summary_row_positions(mapped_rows, lookup)
         movements: list[ParsedLedgerRow] = []
+        findings: list[LedgerImportRowFinding] = []
         for position, raw_fields in enumerate(mapped_rows):
             source_row_index = header_index + 2 + position
             if row_is_blank(raw_fields) or position in summary:
                 continue
-            parsed = self._parse_csv_transaction(conventions, lookup, raw_fields, source_sha256, source_row_index)
-            movements.append(
-                build_provider_row(
-                    provider=self,
-                    path=path,
-                    source_sha256=source_sha256,
-                    source_row_index=source_row_index,
-                    parsed=parsed,
-                    raw_fields=raw_fields,
-                )
-            )
-        check_summary_totals(
-            (mapped_rows[position] for position in sorted(summary)), lookup, conventions, movements, "CSV"
-        )
-        yield from movements
-
-    def _parse_csv_transaction(
-        self,
-        conventions: StatementConventions,
-        lookup: Mapping[str, str],
-        raw_fields: Mapping[str, str],
-        source_sha256: str,
-        source_row_index: int,
-    ) -> ParsedTabularTransactionRow:
-        """Decode one movement and retain the CSV-specific bounded refusal wording."""
-        try:
-            return parse_tabular_transaction_row(
+            outcome = read_tabular_movement(
+                provider=self,
+                path=path,
                 conventions=conventions,
                 lookup=lookup,
                 raw_fields=raw_fields,
@@ -425,18 +408,16 @@ class CsvProvider(FinancialProvider):
                 synthetic_provider_name=self.name,
                 source_sha256=source_sha256,
                 source_row_index=source_row_index,
-                required_field_context="CSV row",
             )
-        except (ValueError, FinancialValidationError) as exc:
-            _logger.warning(
-                "csv_provider: parse error row=%d reason=%s",
-                source_row_index,
-                "financial_validation" if isinstance(exc, FinancialValidationError) else "invalid_value",
-            )
-            raise InvalidFinancialSourceError(
-                f"CSV row {source_row_index} could not be parsed: "
-                f"{str(exc) if isinstance(exc, FinancialValidationError) else 'invalid field value'}",
-            ) from None
+            if isinstance(outcome, ParsedLedgerRow):
+                movements.append(outcome)
+            else:
+                findings.extend(outcome)
+        refuse_invalid_rows(findings, valid_row_count=len(movements), provider_name=self.name)
+        check_summary_totals(
+            (mapped_rows[position] for position in sorted(summary)), lookup, conventions, movements, "CSV"
+        )
+        yield from movements
 
     def _load_rows(
         self,
@@ -636,10 +617,31 @@ def parse_tabular_transaction_row(
     synthetic_provider_name: str,
     source_sha256: str,
     source_row_index: int,
-    required_field_context: str,
-) -> ParsedTabularTransactionRow:
-    """Project one statement row into typed transaction fields."""
+) -> ParsedTabularTransactionRow | tuple[LedgerImportRowFinding, ...]:
+    """Project one statement row into typed transaction fields, or name every field it cannot supply.
+
+    Every field is read even after one fails, so a row with two problems is
+    reported with both. A blank value date is no problem: the row keeps none,
+    and every ledger reader takes the booking date where a row has no value
+    date.
+    """
     columns = STATEMENT_COLUMNS
+    findings: list[LedgerImportRowFinding] = []
+
+    def finding(field: LedgerImportRowField, problem: LedgerImportRowProblem) -> None:
+        findings.append(LedgerImportRowFinding(row=source_row_index, field=field, problem=problem))
+
+    def optional_date(aliases: tuple[str, ...], field: LedgerImportRowField) -> date | None:
+        resolved = _typed_value_and_header_from_aliases(typed_fields, lookup, aliases)
+        if resolved is None:
+            return None
+        header, value = resolved
+        try:
+            return parse_date_value(value, day_first=conventions.day_first, label=header)
+        except (ValueError, FinancialValidationError):
+            finding(field, LedgerImportRowProblem.UNREADABLE)
+            return None
+
     statement_reference = _value_from_aliases(raw_fields, lookup, columns.external_id)
     transaction_id = statement_reference
     if transaction_id is None:
@@ -648,40 +650,44 @@ def parse_tabular_transaction_row(
             source_sha256=source_sha256,
             source_row_index=source_row_index,
         )
-    booked_date_header, booked_date_raw = _required_typed_value_and_header(
-        typed_fields,
-        lookup,
-        columns.booked_date,
-        "booked_date",
-        required_field_context,
-    )
-    booked_date = parse_date_value(
-        booked_date_raw,
-        day_first=conventions.day_first,
-        label=booked_date_header,
-    )
-    value_date_resolved = _typed_value_and_header_from_aliases(typed_fields, lookup, columns.value_date)
-    value_date: date | None = None
-    if value_date_resolved is not None:
-        value_date_header, value_raw = value_date_resolved
-        value_date = parse_date_value(value_raw, day_first=conventions.day_first, label=value_date_header)
-    operation_date_resolved = _typed_value_and_header_from_aliases(typed_fields, lookup, columns.operation_date)
-    operation_date: date | None = None
-    if operation_date_resolved is not None:
-        operation_date_header, operation_raw = operation_date_resolved
-        operation_date = parse_date_value(operation_raw, day_first=conventions.day_first, label=operation_date_header)
-    amount = parse_statement_amount(
-        _required_typed_value(typed_fields, lookup, columns.amount, "amount", required_field_context),
-        decimal_separator=conventions.decimal_separator,
-    )
-    direction = _direction_from_aliases(raw_fields, lookup, columns.direction)
-    currency = currency_from_aliases(
-        raw_fields,
-        lookup,
-        columns.currency,
-        required_field_context,
-    )
-    description = _required_value(raw_fields, lookup, columns.description, "description")
+    booked_date: date | None = None
+    if _typed_value_and_header_from_aliases(typed_fields, lookup, columns.booked_date) is None:
+        finding(LedgerImportRowField.BOOKED_DATE, LedgerImportRowProblem.MISSING)
+    else:
+        booked_date = optional_date(columns.booked_date, LedgerImportRowField.BOOKED_DATE)
+    value_date = optional_date(columns.value_date, LedgerImportRowField.VALUE_DATE)
+    operation_date = optional_date(columns.operation_date, LedgerImportRowField.OPERATION_DATE)
+    amount: Decimal | None = None
+    amount_value = _typed_value_from_aliases(typed_fields, lookup, columns.amount)
+    if amount_value is None:
+        finding(LedgerImportRowField.AMOUNT, LedgerImportRowProblem.MISSING)
+    else:
+        try:
+            amount = parse_statement_amount(amount_value, decimal_separator=conventions.decimal_separator)
+        except (ValueError, ArithmeticError, FinancialValidationError):
+            finding(LedgerImportRowField.AMOUNT, LedgerImportRowProblem.UNREADABLE)
+        else:
+            if amount == Decimal("0"):
+                finding(LedgerImportRowField.AMOUNT, LedgerImportRowProblem.ZERO_AMOUNT)
+    direction: TransactionDirection | None = None
+    try:
+        direction = _direction_from_aliases(raw_fields, lookup, columns.direction)
+    except FinancialValidationError:
+        blank = not archive_cell_text(raw_fields.get(find_column(lookup, columns.direction) or "", ""))
+        finding(
+            LedgerImportRowField.DIRECTION,
+            LedgerImportRowProblem.MISSING if blank else LedgerImportRowProblem.UNREADABLE,
+        )
+    currency: str | None = None
+    try:
+        currency = currency_from_aliases(raw_fields, lookup, columns.currency, "statement row")
+    except FinancialValidationError:
+        finding(LedgerImportRowField.CURRENCY, LedgerImportRowProblem.UNREADABLE)
+    description = _value_from_aliases(raw_fields, lookup, columns.description)
+    if description is None:
+        finding(LedgerImportRowField.DESCRIPTION, LedgerImportRowProblem.MISSING)
+    if findings or booked_date is None or amount is None or currency is None or description is None:
+        return tuple(findings)
     counterparty = _value_from_aliases(raw_fields, lookup, columns.counterparty)
     return ParsedTabularTransactionRow(
         provider_transaction_id=transaction_id,
@@ -694,6 +700,67 @@ def parse_tabular_transaction_row(
         description=description,
         counterparty=counterparty,
         statement_reference=statement_reference,
+    )
+
+
+def read_tabular_movement(
+    *,
+    provider: FinancialProvider,
+    path: Path,
+    conventions: StatementConventions,
+    lookup: Mapping[str, str],
+    raw_fields: Mapping[str, str],
+    typed_fields: Mapping[str, object],
+    synthetic_provider_name: str,
+    source_sha256: str,
+    source_row_index: int,
+) -> ParsedLedgerRow | tuple[LedgerImportRowFinding, ...]:
+    """Read one tabular statement row as a ledger movement, or name why it is not one.
+
+    The one row step the CSV and spreadsheet providers share, so both name a
+    refused row the same way.
+    """
+    parsed = parse_tabular_transaction_row(
+        conventions=conventions,
+        lookup=lookup,
+        raw_fields=raw_fields,
+        typed_fields=typed_fields,
+        synthetic_provider_name=synthetic_provider_name,
+        source_sha256=source_sha256,
+        source_row_index=source_row_index,
+    )
+    if isinstance(parsed, tuple):
+        return parsed
+    try:
+        return build_provider_row(
+            provider=provider,
+            path=path,
+            source_sha256=source_sha256,
+            source_row_index=source_row_index,
+            parsed=parsed,
+            raw_fields=raw_fields,
+        )
+    except (ValueError, FinancialValidationError, InvalidFinancialSourceError):
+        # The fields read, but together they are not a movement the ledger holds.
+        return (LedgerImportRowFinding(row=source_row_index, field=None, problem=LedgerImportRowProblem.INVALID),)
+
+
+def refuse_invalid_rows(
+    findings: Sequence[LedgerImportRowFinding], *, valid_row_count: int, provider_name: str
+) -> None:
+    """Refuse the statement when any row is not a valid movement, naming every such row.
+
+    Raises:
+        LedgerImportInvalidRowsError: When ``findings`` is not empty.
+    """
+    if not findings:
+        return
+    refused_rows = len({item.row for item in findings})
+    _logger.warning("%s: statement refused invalid_rows=%d valid_rows=%d", provider_name, refused_rows, valid_row_count)
+    raise LedgerImportInvalidRowsError(
+        f"{refused_rows} statement row(s) are not valid movements",
+        findings=tuple(findings),
+        valid_row_count=valid_row_count,
     )
 
 
@@ -824,44 +891,3 @@ def _direction_from_aliases(
     except ValueError:
         expected = ", ".join(direction.value for direction in TransactionDirection)
         raise FinancialValidationError(f"unsupported direction value; expected one of {expected}") from None
-
-
-def _required_value(
-    raw_fields: Mapping[str, str],
-    lookup: Mapping[str, str],
-    aliases: tuple[str, ...],
-    field_name: str,
-) -> str:
-    """Resolve a required logical column and reject missing values."""
-    value = _value_from_aliases(raw_fields, lookup, aliases)
-    if value is None:
-        raise InvalidFinancialSourceError(f"CSV row is missing required field {field_name!r}")
-    return value
-
-
-def _required_typed_value(
-    raw_fields: Mapping[str, object],
-    lookup: Mapping[str, str],
-    aliases: tuple[str, ...],
-    field_name: str,
-    context: str,
-) -> object:
-    """Resolve a required logical column from typed tabular cell values."""
-    value = _typed_value_from_aliases(raw_fields, lookup, aliases)
-    if value is None:
-        raise InvalidFinancialSourceError(f"{context} is missing required field {field_name!r}")
-    return value
-
-
-def _required_typed_value_and_header(
-    raw_fields: Mapping[str, object],
-    lookup: Mapping[str, str],
-    aliases: tuple[str, ...],
-    field_name: str,
-    context: str,
-) -> tuple[str, object]:
-    """Resolve a required logical column and retain the source header label."""
-    resolved = _typed_value_and_header_from_aliases(raw_fields, lookup, aliases)
-    if resolved is None:
-        raise InvalidFinancialSourceError(f"{context} is missing required field {field_name!r}")
-    return resolved

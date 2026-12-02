@@ -3765,12 +3765,17 @@ cli:
       file_help: Path to the bank statement file or directory
       file_reader_unavailable: 'Statement not read: the model you picked is not available
         right now to read {file}. Try again once it is available.'
+      file_reading_model_not_chosen: 'Statement not read: no model is picked yet to
+        read PDF statements, so {file} was not read. Pick one, then import it again.'
       file_refused: 'Statement refused and skipped: {file}. The rest of the folder
         was imported.'
       file_refused_account_mismatch: 'Statement refused and skipped: {file} names
         a different own account than the one you chose.'
       file_refused_format_not_installed: 'Statement not read: {file} is in a format
         whose reader is not part of this installation.'
+      file_refused_invalid_rows: 'Statement not imported: in {file}, {invalid} rows
+        are not valid movements and {valid} are. While any row is invalid nothing
+        from this statement is imported; correct those rows and import it again.'
       file_refused_statement_account_missing: 'Statement refused and skipped: {file}
         names no valid account to register as your own.'
       help: Import bank statements or bookkeeping files into your records
@@ -3789,8 +3794,25 @@ cli:
       period_help: 'Import only rows whose value date (or booking date) falls in this
         AEAT period: 1T-4T (quarters), 0A (annual), 01-12 (months). Requires --year.'
       provider_help: Statement format provider.
+      row_field:
+        amount: the amount
+        booked_date: the booking date
+        currency: the currency
+        description: the description
+        direction: the direction (debit or credit)
+        operation_date: the tax point date
+        value_date: the value date
+      row_finding:
+        invalid: 'row {row}: its values do not make a valid movement'
+        missing: 'row {row}: {field} is missing'
+        more: and {count} more invalid rows
+        unreadable: 'row {row}: {field} cannot be read'
+        zero_amount: 'row {row}: the amount is zero, so it is not a movement'
       statement_refused: 'Statement refused: {file} has an entry that is not a valid
         transaction, so nothing was imported.'
+      statement_rows_invalid: 'Statement refused: in {file}, {invalid} rows are not
+        valid movements, so nothing was imported. Correct these rows and import it
+        again: {rows}'
       verbose_help: Show detailed information during import
       verify_help: Check entries after import
       verify_source_help: Original file used to check imported rows.

@@ -4032,12 +4032,19 @@ cli:
       file_help: Ruta al archivo del extracto bancario o directorio
       file_reader_unavailable: 'Extracto no leído: el modelo que elegiste no está
         disponible ahora mismo para leer {file}. Vuelve a intentarlo cuando esté disponible.'
+      file_reading_model_not_chosen: 'Extracto no leído: aún no has elegido ningún
+        modelo para leer extractos en PDF, así que {file} no se ha leído. Elige uno
+        y vuelve a importarlo.'
       file_refused: 'Extracto rechazado y omitido: {file}. El resto de la carpeta
         se ha importado.'
       file_refused_account_mismatch: 'Extracto rechazado y omitido: {file} indica
         una cuenta propia distinta de la que elegiste.'
       file_refused_format_not_installed: 'Extracto no leído: {file} está en un formato
         cuyo lector no forma parte de esta instalación.'
+      file_refused_invalid_rows: 'Extracto no importado: en {file}, {invalid} filas
+        no son movimientos válidos y {valid} sí lo son. Mientras haya alguna fila
+        no válida, no se importa nada de este extracto; corrige esas filas y vuelve
+        a importarlo.'
       file_refused_statement_account_missing: 'Extracto rechazado y omitido: {file}
         no indica ninguna cuenta válida que registrar como tuya.'
       help: Importar extractos bancarios u otros ficheros contables a tus registros
@@ -4058,8 +4065,25 @@ cli:
         en este periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Requiere
         --year.'
       provider_help: Proveedor del formato del extracto.
+      row_field:
+        amount: el importe
+        booked_date: la fecha de operación
+        currency: la moneda
+        description: el concepto
+        direction: el sentido del movimiento (cargo o abono)
+        operation_date: la fecha de devengo
+        value_date: la fecha valor
+      row_finding:
+        invalid: 'fila {row}: sus valores no forman un movimiento válido'
+        missing: 'fila {row}: falta {field}'
+        more: y {count} filas no válidas más
+        unreadable: 'fila {row}: {field} no se puede leer'
+        zero_amount: 'fila {row}: el importe es cero, así que no es un movimiento'
       statement_refused: 'Extracto rechazado: {file} tiene un movimiento que no es
         una transacción válida, así que no se ha importado nada.'
+      statement_rows_invalid: 'Extracto rechazado: en {file}, {invalid} filas no son
+        movimientos válidos, así que no se ha importado nada. Corrige estas filas
+        y vuelve a importarlo: {rows}'
       verbose_help: Mostrar información detallada durante la importación
       verify_help: Comprobar los apuntes después de la importación
       verify_source_help: Fichero original usado para comprobar las filas importadas.

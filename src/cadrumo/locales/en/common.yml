@@ -3422,6 +3422,8 @@ desktop:
         empty_directory: The folder holds no statement.
         file_limit: More than 128 files at once.
         format_not_installed: 'Not read: this installation can''t read this format.'
+        invalid_rows: 'Not imported: some rows are not valid movements. Correct them
+          and import it again.'
         other: Not imported. Check the file and try again.
         own_account_mismatch: Its rows name a different account.
         reader_unavailable: 'Not read: Local AI, which reads this file, is not ready.'
@@ -10609,6 +10611,7 @@ tui:
           read; import fewer at a time
         format_not_installed: this installation cannot read the file's format, so
           nothing was imported
+        invalid_rows: some rows are not valid movements, so nothing was imported
         own_account_mismatch: the statement names a different account than the one
           you chose
         reader_unavailable: the model you picked is not available right now, so the

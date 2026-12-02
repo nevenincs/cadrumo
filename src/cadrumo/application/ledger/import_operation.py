@@ -60,7 +60,12 @@ from .actions_import import (
     plan_ledger_import_sources,
     prepare_ledger_source_import,
 )
-from .import_ports import LedgerImportPorts, LedgerImportReaderUnavailableError
+from .import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportPorts,
+    LedgerImportReaderUnavailableError,
+    LedgerImportRowFinding,
+)
 from .models import LedgerImportPreviewRow, LedgerSourceImportCommand, LedgerSourceImportResult
 from .own_account_operation import LEDGER_OWN_ACCOUNT_LABEL_MAX, LedgerOwnAccountRequest, apply_own_account_request
 from .own_account_ports import OwnAccountRepositoryProtocol
@@ -75,6 +80,8 @@ MAX_LEDGER_IMPORT_FILES = 128
 MAX_LEDGER_IMPORT_REFUSALS = 2 * MAX_LEDGER_IMPORT_FILES
 """Every requested entry and every planned file can each be refused once."""
 MAX_LEDGER_IMPORT_ROWS = 4_096
+MAX_LEDGER_IMPORT_ROW_FINDINGS = 200
+"""The invalid-row findings one refused file carries; its counts still state every invalid row."""
 MAX_LEDGER_IMPORT_DIAGNOSTICS = MAX_LEDGER_IMPORT_ROWS + (2 * MAX_LEDGER_IMPORT_FILES)
 MAX_LEDGER_IMPORT_EVENTS = 4 * MAX_LEDGER_IMPORT_ROWS
 
@@ -210,6 +217,7 @@ class LedgerImportFileRefusal(BaseModel):
         "reader_unavailable",
         "format_not_installed",
         "statement_account_missing",
+        "invalid_rows",
     ]
     """``empty_directory`` names a requested directory holding no importable file.
     ``file_limit`` names each requested entry of a request whose planned files
@@ -218,7 +226,8 @@ class LedgerImportFileRefusal(BaseModel):
     ``format_not_installed`` names a file of a format whose parser ships in an
     optional extra this installation lacks. ``statement_account_missing`` names
     a file whose statement names no valid account, when its account was to be
-    registered from it."""
+    registered from it. ``invalid_rows`` names a file some of whose rows are
+    not valid movements; the file is not imported while any row is invalid."""
     precondition_verdict: PreconditionVerdictSnapshot | None = None
     """Present exactly for ``reader_unavailable``: the reader probe's verdict,
     naming the local AI setup when setting it up lets the file be read. One
@@ -232,6 +241,12 @@ class LedgerImportFileRefusal(BaseModel):
     """Only for ``reader_unavailable``: the file is a table whose columns no
     built-in statement reader recognises, so only a model could name them. The
     file is said to be unrecognised first; the model is then a way to read it."""
+    row_findings: tuple[LedgerImportRowFinding, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROW_FINDINGS)
+    """Only for ``invalid_rows``: the first invalid rows in file order, each with its field and problem."""
+    invalid_row_count: NonNegativeInt = 0
+    """Only for ``invalid_rows``: how many rows are invalid, of which ``row_findings`` names the first."""
+    valid_row_count: NonNegativeInt = 0
+    """Only for ``invalid_rows``: how many rows were read as movements and import once every row is valid."""
 
     @model_validator(mode="after")
     def _verdict_only_for_reader(self) -> LedgerImportFileRefusal:
@@ -241,6 +256,12 @@ class LedgerImportFileRefusal(BaseModel):
             raise ValueError("a ledger import file refusal serves a step only when its reader was unavailable")
         if self.columns_unrecognised and self.reason_code != "reader_unavailable":
             raise ValueError("a ledger import file refusal names unread columns only when its reader was unavailable")
+        if (self.reason_code == "invalid_rows") != bool(self.row_findings):
+            raise ValueError("a ledger import file refusal names rows exactly when some row was invalid")
+        if self.reason_code != "invalid_rows" and (self.invalid_row_count or self.valid_row_count):
+            raise ValueError("a ledger import file refusal counts rows only when some row was invalid")
+        if self.invalid_row_count < len({finding.row for finding in self.row_findings}):
+            raise ValueError("a ledger import file refusal counts at least the invalid rows it names")
         return self
 
 
@@ -658,6 +679,14 @@ def _prepare_import_file(
         )
     except MissingOptionalExtraError:
         return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="format_not_installed")
+    except LedgerImportInvalidRowsError as exc:
+        return LedgerImportFileRefusal(
+            file_name=_safe_file_name(path),
+            reason_code="invalid_rows",
+            row_findings=exc.findings[:MAX_LEDGER_IMPORT_ROW_FINDINGS],
+            invalid_row_count=len({finding.row for finding in exc.findings}),
+            valid_row_count=exc.valid_row_count,
+        )
     except TransactionValidationError as exc:
         return LedgerImportFileRefusal(
             file_name=_safe_file_name(path),
@@ -704,7 +733,7 @@ def _plan_requested_files(
     for position, entry in enumerate(payload.files):
         expected = None if payload.expected_source_sha256 is None else payload.expected_source_sha256[position]
         try:
-            files = plan_ledger_import_sources(entry)
+            files = plan_ledger_import_sources(entry, payload.provider)
         except TransactionValidationError:
             refusals.append(LedgerImportFileRefusal(file_name=_safe_file_name(entry), reason_code="empty_directory"))
             continue

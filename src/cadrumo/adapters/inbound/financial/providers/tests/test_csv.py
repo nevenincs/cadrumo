@@ -13,6 +13,12 @@ from pathlib import Path
 
 import pytest
 
+from ......application.ledger.import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+)
 from ......core.config import override_settings
 from ......core.external_constants import CSV_ENCODING_FALLBACK_CHAIN
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -136,8 +142,16 @@ def test_a_row_without_a_date_between_movements_is_still_refused(tmp_path: Path)
         encoding="utf-8",
     )
 
-    with pytest.raises(InvalidFinancialSourceError, match="row 3 could not be parsed"):
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
         list(CsvProvider().ingest(source))
+
+    assert refused.value.findings == (
+        LedgerImportRowFinding(
+            row=3, field=LedgerImportRowField.BOOKED_DATE, problem=LedgerImportRowProblem.UNREADABLE
+        ),
+        LedgerImportRowFinding(row=3, field=LedgerImportRowField.DESCRIPTION, problem=LedgerImportRowProblem.MISSING),
+    )
+    assert refused.value.valid_row_count == 2
 
 
 @pytest.mark.parametrize("amount_header", ["amount_eur", "Amount (EUR)", "Importe EUR"])
@@ -181,8 +195,12 @@ def test_an_amount_no_printed_value_decides_is_refused(tmp_path: Path) -> None:
     source = tmp_path / "statement.csv"
     source.write_text("Fecha;Concepto;Importe\n02/01/2026;Compra;-1.234\n", encoding="utf-8")
 
-    with pytest.raises(InvalidFinancialSourceError, match="does not decide"):
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
         list(CsvProvider().ingest(source))
+
+    assert refused.value.findings == (
+        LedgerImportRowFinding(row=2, field=LedgerImportRowField.AMOUNT, problem=LedgerImportRowProblem.UNREADABLE),
+    )
 
 
 def test_csv_provider_explicit_direction_column_overrides_positive_amount_sign(tmp_path: Path) -> None:
@@ -212,10 +230,12 @@ def test_csv_provider_rejects_invalid_explicit_direction_value(tmp_path: Path) -
         encoding="utf-8",
     )
 
-    with pytest.raises(InvalidFinancialSourceError) as exc_info:
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
         tuple(CsvProvider().ingest(source))
 
-    assert "unsupported direction value" in str(exc_info.value)
+    assert refused.value.findings == (
+        LedgerImportRowFinding(row=2, field=LedgerImportRowField.DIRECTION, problem=LedgerImportRowProblem.UNREADABLE),
+    )
 
 
 def test_csv_provider_rejects_unknown_headers(tmp_path: Path) -> None:
@@ -261,14 +281,13 @@ def test_csv_provider_rejects_short_currency_cell_with_column_context(tmp_path: 
         encoding="utf-8",
     )
 
-    with pytest.raises(InvalidFinancialSourceError) as exc_info:
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
         tuple(CsvProvider().ingest(source))
 
-    message = str(exc_info.value)
-    assert "CSV row 2" in message
-    assert "currency field" in message
-    assert "three-letter ISO 4217 code" in message
-    assert "'EU'" not in message
+    assert refused.value.findings == (
+        LedgerImportRowFinding(row=2, field=LedgerImportRowField.CURRENCY, problem=LedgerImportRowProblem.UNREADABLE),
+    )
+    assert "EU" not in str(refused.value)
 
 
 def test_csv_provider_ignores_invalid_configured_encoding_name() -> None:
@@ -429,3 +448,41 @@ def test_the_printed_reference_column_is_read_trimmed_and_absent_when_blank(tmp_
     # A row without a printed reference keeps a synthesized provider id, never shown as a reference.
     assert with_column[1].raw.provider_transaction_id.startswith("csv-provider-")
     assert without_column[0].raw.statement_reference is None
+
+
+def test_every_invalid_row_is_named_with_its_field_and_the_valid_rows_are_counted(tmp_path: Path) -> None:
+    """One bad row no longer hides the others: each is named, with every field it cannot supply."""
+    source = tmp_path / "extracto.csv"
+    source.write_text(
+        "Fecha operación;Fecha valor;Concepto;Beneficiario;Importe;Moneda\n"
+        "08/04/2026;;Pago alquiler;;-800,00;EUR\n"
+        ";09/04/2026;;Proveedor SL;-10,00;EUR\n"
+        "10/04/2026;10/04/2026;Comision;Banco;0,00;EUR\n"
+        "11/04/2026;11/04/2026;Cobro;Cliente SL;100,00;EUR\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
+        list(CsvProvider().ingest(source))
+
+    assert refused.value.findings == (
+        LedgerImportRowFinding(row=3, field=LedgerImportRowField.BOOKED_DATE, problem=LedgerImportRowProblem.MISSING),
+        LedgerImportRowFinding(row=3, field=LedgerImportRowField.DESCRIPTION, problem=LedgerImportRowProblem.MISSING),
+        LedgerImportRowFinding(row=4, field=LedgerImportRowField.AMOUNT, problem=LedgerImportRowProblem.ZERO_AMOUNT),
+    )
+    assert refused.value.valid_row_count == 2
+
+
+def test_a_blank_value_date_and_counterparty_are_read_as_absent(tmp_path: Path) -> None:
+    """The value date and the counterparty are optional: blank, the row keeps neither and is read."""
+    source = tmp_path / "extracto.csv"
+    source.write_text(
+        "Fecha operación;Fecha valor;Concepto;Beneficiario;Importe;Moneda\n08/04/2026;;Pago alquiler;;-800,00;EUR\n",
+        encoding="utf-8",
+    )
+
+    (row,) = list(CsvProvider().ingest(source))
+
+    assert row.raw.value_date is None
+    assert row.raw.counterparty is None
+    assert row.raw.booked_date.isoformat() == "2026-04-08"

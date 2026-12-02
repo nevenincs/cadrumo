@@ -15,7 +15,14 @@ from ...application.ledger.import_operation import (
     LedgerImportSourceProjection,
     LedgerImportValidationProjection,
 )
-from ...application.ledger.import_ports import LedgerImportReaderUnavailableError
+from ...application.ledger.import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportReaderUnavailableError,
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+)
+from ...application.ledger.reading_model_refusal import model_run_refusal_code, reading_model_not_selected
 from ...application.operator_actions.models import PreconditionVerdict
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
@@ -59,10 +66,82 @@ def _refusal_message(refusal: LedgerImportFileRefusal) -> str:
         return tr("cli.ledger.import.file_refused_format_not_installed", file=refusal.file_name)
     if refusal.reason_code == "statement_account_missing":
         return tr("cli.ledger.import.file_refused_statement_account_missing", file=refusal.file_name)
+    if refusal.reason_code == "invalid_rows":
+        return tr(
+            "cli.ledger.import.file_refused_invalid_rows",
+            file=refusal.file_name,
+            invalid=refusal.invalid_row_count,
+            valid=refusal.valid_row_count,
+        )
     verdict = _reader_verdict(refusal)
     if verdict is not None:
+        if reading_model_not_selected(model_run_refusal_code(verdict)):
+            return tr("cli.ledger.import.file_reading_model_not_chosen", file=refusal.file_name)
         return tr("cli.ledger.import.file_reader_unavailable", file=refusal.file_name)
     return tr("cli.ledger.import.file_refused", file=refusal.file_name)
+
+
+def _reader_refusal_context(refusal: LedgerImportFileRefusal) -> dict[str, str]:
+    """The refused file and, where the refusal serves one, the step that lets it be read."""
+    return {"file": refusal.file_name} | _next_step_context(refusal)
+
+
+def _next_step_context(refusal: LedgerImportFileRefusal) -> dict[str, str]:
+    """The step a refused file serves, worded in this command's language; empty when it serves none.
+
+    The worker words the step in its own language; the one closed kind a
+    statement read serves is worded again here so it reads in the same
+    language as the refusal around it.
+    """
+    step = refusal.next_step
+    if step is None:
+        return {}
+    words = (
+        tr("application.ledger.evidence.next_step.choose_reading_model")
+        if step.kind == "choose_reading_model"
+        else step.words
+    )
+    return {"next_step": step.kind, "next_step_words": words}
+
+
+def _row_finding_words(finding: LedgerImportRowFinding) -> str:
+    """Say in words which row of the file is not a movement, which field, and why."""
+    if finding.field is None or finding.problem is LedgerImportRowProblem.INVALID:
+        return tr("cli.ledger.import.row_finding.invalid", row=finding.row)
+    field = _row_field_words(finding.field)
+    if finding.problem is LedgerImportRowProblem.MISSING:
+        return tr("cli.ledger.import.row_finding.missing", row=finding.row, field=field)
+    if finding.problem is LedgerImportRowProblem.UNREADABLE:
+        return tr("cli.ledger.import.row_finding.unreadable", row=finding.row, field=field)
+    return tr("cli.ledger.import.row_finding.zero_amount", row=finding.row, field=field)
+
+
+def _row_field_words(field: LedgerImportRowField) -> str:
+    """Name a statement field in words."""
+    match field:
+        case LedgerImportRowField.BOOKED_DATE:
+            return tr("cli.ledger.import.row_field.booked_date")
+        case LedgerImportRowField.VALUE_DATE:
+            return tr("cli.ledger.import.row_field.value_date")
+        case LedgerImportRowField.OPERATION_DATE:
+            return tr("cli.ledger.import.row_field.operation_date")
+        case LedgerImportRowField.AMOUNT:
+            return tr("cli.ledger.import.row_field.amount")
+        case LedgerImportRowField.DIRECTION:
+            return tr("cli.ledger.import.row_field.direction")
+        case LedgerImportRowField.CURRENCY:
+            return tr("cli.ledger.import.row_field.currency")
+        case LedgerImportRowField.DESCRIPTION:
+            return tr("cli.ledger.import.row_field.description")
+
+
+def _row_findings_words(refusal: LedgerImportFileRefusal) -> list[str]:
+    """Every named invalid row in words, then how many more invalid rows the refusal counts."""
+    words = [_row_finding_words(finding) for finding in refusal.row_findings]
+    named = len({finding.row for finding in refusal.row_findings})
+    if refusal.invalid_row_count > named:
+        words.append(tr("cli.ledger.import.row_finding.more", count=refusal.invalid_row_count - named))
+    return words
 
 
 def _reader_verdict(refusal: LedgerImportFileRefusal) -> PreconditionVerdict | None:
@@ -86,6 +165,15 @@ def _refused_file_report(refusals: Sequence[LedgerImportFileRefusal]) -> _Import
     for refusal in refusals:
         lines.append(f"  refused\t{refusal.file_name}\t{refusal.reason_code}")
         context = {"file": refusal.file_name, "reason_code": refusal.reason_code}
+        if refusal.reason_code == "invalid_rows":
+            findings = _row_findings_words(refusal)
+            lines.extend(f"    {words}" for words in findings)
+            context |= {
+                "invalid_rows": str(refusal.invalid_row_count),
+                "valid_rows": str(refusal.valid_row_count),
+                "rows": "; ".join(findings),
+            }
+        context |= _next_step_context(refusal)
         notices.append(
             Notice(
                 severity=NoticeSeverity.WARNING,
@@ -174,11 +262,33 @@ def ledger_import(
         verdict = _reader_verdict(refusal)
         if verdict is not None:
             # The one statement named needs a reader that could not be asked.
-            # The refusal carries the reader's verdict for the error boundary.
+            # The refusal carries the reader's verdict for the error boundary;
+            # a model never chosen is said as such.
+            if reading_model_not_selected(model_run_refusal_code(verdict)):
+                raise LedgerImportReaderUnavailableError(
+                    translated_message="cli.ledger.import.file_reading_model_not_chosen",
+                    context=_reader_refusal_context(refusal),
+                    precondition_verdict=verdict,
+                )
             raise LedgerImportReaderUnavailableError(
                 translated_message="cli.ledger.import.file_reader_unavailable",
-                context={"file": refusal.file_name},
+                context=_reader_refusal_context(refusal),
                 precondition_verdict=verdict,
+            )
+        if refusal.reason_code == "invalid_rows" and not dry_run:
+            # A real import refuses the statement while any row is invalid and names every one.
+            raise ledger_transaction_validation_no_recovery(
+                LedgerImportInvalidRowsError(
+                    translated_message="cli.ledger.import.statement_rows_invalid",
+                    context={
+                        "file": refusal.file_name,
+                        "invalid": refusal.invalid_row_count,
+                        "valid": refusal.valid_row_count,
+                        "rows": "; ".join(_row_findings_words(refusal)),
+                    },
+                    findings=refusal.row_findings,
+                    valid_row_count=refusal.valid_row_count,
+                )
             )
         if refusal.reason_code == "transaction_validation":
             # The one statement named was refused whole, so this import read
@@ -188,7 +298,8 @@ def ledger_import(
                     translated_message="cli.ledger.import.statement_refused", context={"file": refusal.file_name}
                 )
             )
-        raise bad(_whole_import_refusal_message(refusal, named=file))
+        if refusal.reason_code != "invalid_rows":
+            raise bad(_whole_import_refusal_message(refusal, named=file))
     report = _import_report(result, verbose=verbose, verify=verify)
     refused = _refused_file_report(result.refused_files)
     report.lines.extend(refused.lines)

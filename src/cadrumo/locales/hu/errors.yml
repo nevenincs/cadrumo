@@ -1830,6 +1830,8 @@ errors:
       válaszolt, amelyet ez a parancs nem tudott értelmezni, ezért semmi sem került
       átvételre a dokumentumból. Semmi sem lett mentve; futtasd újra a parancsot,
       és ha továbbra is előfordul, az olvasómodellt kell megváltoztatni.
+    refused_ledger_import_rows_invalid: A kivonatban vannak olyan sorok, amelyek nem
+      érvényes pénzmozgások, ezért nem lett importálva.
     refused_ledger_own_account_register_validation: Egy saját bankszámla vagy annak
       kijelölése nem ment át az ellenőrzésen.
     refused_live_borrador_snapshot_not_found: Nem létezik Modelo 100 tervezet-pillanatkép

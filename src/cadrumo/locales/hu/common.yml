@@ -3474,6 +3474,8 @@ desktop:
         file_limit: Egyszerre több mint 128 fájl.
         format_not_installed: 'Nincs beolvasva: ez a telepítés nem tudja beolvasni
           ezt a formátumot.'
+        invalid_rows: 'Nincs importálva: néhány sor nem érvényes pénzmozgás. Javítsd
+          ki őket, majd importáld újra.'
         other: Nincs importálva. Ellenőrizd a fájlt, és próbáld újra.
         own_account_mismatch: A sorai másik számlát neveznek meg.
         reader_unavailable: 'Nincs beolvasva: a helyi MI, amely ezt a fájlt olvassa,
@@ -10789,6 +10791,7 @@ tui:
           elfogad, ezért egyiket sem olvastuk be; importálj egyszerre kevesebbet
         format_not_installed: ez a telepítés nem tudja beolvasni a fájl formátumát,
           ezért semmi nem lett importálva
+        invalid_rows: néhány sor nem érvényes pénzmozgás, ezért semmi nem lett importálva
         own_account_mismatch: a kivonat más számlát nevez meg, mint amit választottál
         reader_unavailable: a kiválasztott modell jelenleg nem érhető el, ezért a
           fájl nem lett beolvasva; próbáld újra, amint elérhető

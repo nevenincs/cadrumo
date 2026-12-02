@@ -1114,14 +1114,30 @@ def aggregate_ledger_import_results(
 IMPORTABLE_SOURCE_EXTENSIONS: Final[frozenset[str]] = frozenset(
     {".csv", ".tsv", XLSX_EXTENSION, XLS_EXTENSION, OFX_EXTENSION, QFX_EXTENSION},
 )
+"""The extensions ``auto`` picks out of a folder: the tabular and OFX exports.
+
+A PDF beside them is left out because under ``auto`` it may be an invoice or a
+note rather than a statement; naming ``pdf`` reads a folder's PDFs.
+"""
 
 
-def plan_ledger_import_sources(path: Path) -> tuple[Path, ...]:
+def ledger_provider_reads(provider: LedgerProviderID, path: Path) -> bool:
+    """Whether ``provider`` reads the file at ``path``, judged by its extension.
+
+    The one admission a folder scan applies: a format token reads the
+    extensions its format declares, and ``auto`` reads the exports it picks
+    out of a folder.
+    """
+    accepted = _FORMAT_EXTENSIONS.get(provider, IMPORTABLE_SOURCE_EXTENSIONS)
+    return path.suffix.lower() in accepted
+
+
+def plan_ledger_import_sources(path: Path, provider: LedgerProviderID) -> tuple[Path, ...]:
     """Resolve one import target into the ordered files to read.
 
-    A file is itself; a directory is its importable children. The extension
-    filter is what keeps a stray note or an exported PDF in the same folder
-    from being handed to a statement parser, and refusing an empty directory
+    A file is itself; a directory is its children that ``provider`` reads, by
+    :func:`ledger_provider_reads`. The filter is what keeps a stray note from
+    being handed to a statement parser, and refusing an empty directory
     matters because the alternative is an import that reports success having
     read nothing.
 
@@ -1132,27 +1148,30 @@ def plan_ledger_import_sources(path: Path) -> tuple[Path, ...]:
 
     Args:
         path: The file or directory the operator named.
+        provider: The format the import reads.
 
     Returns:
         The files to import, in the order they will be read.
 
     Raises:
         TransactionValidationError: When ``path`` is a directory holding no
-            importable file.
+            file ``provider`` reads.
     """
     if not path.is_dir():
         return (path,)
     files = tuple(
         child
         for child in scan_directory(path, select=DirectoryEntryKind.FILES)
-        if child.suffix.lower() in IMPORTABLE_SOURCE_EXTENSIONS
+        if ledger_provider_reads(provider, child)
     )
     if not files:
         raise TransactionValidationError(
             f"no importable statement file in directory {str(path)!r}",
             context={
                 "path": str(path),
-                "accepted_extensions": ", ".join(sorted(IMPORTABLE_SOURCE_EXTENSIONS)),
+                "accepted_extensions": ", ".join(
+                    sorted(_FORMAT_EXTENSIONS.get(provider, IMPORTABLE_SOURCE_EXTENSIONS))
+                ),
             },
         )
     return files
@@ -1169,6 +1188,7 @@ __all__ = [
     "import_ledger_transactions",
     "installed_ledger_extensions",
     "installed_ledger_providers",
+    "ledger_provider_reads",
     "persist_prepared_ledger_source_import",
     "plan_ledger_import_sources",
     "prepare_ledger_source_import",

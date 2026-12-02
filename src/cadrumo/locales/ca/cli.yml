@@ -4014,12 +4014,19 @@ cli:
       file_help: Ruta a l'arxiu de l'extracte bancari o directori
       file_reader_unavailable: 'Extracte no llegit: el model que has triat no està
         disponible ara mateix per llegir {file}. Torna-ho a provar quan estigui disponible.'
+      file_reading_model_not_chosen: 'Extracte no llegit: encara no has triat cap
+        model per llegir extractes en PDF, així que {file} no s''ha llegit. Tria''n
+        un i torna''l a importar.'
       file_refused: 'Extracte rebutjat i omès: {file}. La resta de la carpeta s''ha
         importat.'
       file_refused_account_mismatch: 'Extracte rebutjat i omès: {file} indica un compte
         propi diferent del que has triat.'
       file_refused_format_not_installed: 'Extracte no llegit: {file} és en un format
         el lector del qual no forma part d''aquesta instal·lació.'
+      file_refused_invalid_rows: 'Extracte no importat: a {file}, {invalid} files
+        no són moviments vàlids i {valid} sí que ho són. Mentre hi hagi alguna fila
+        no vàlida, no s''importa res d''aquest extracte; corregeix aquestes files
+        i torna''l a importar.'
       file_refused_statement_account_missing: 'Extracte rebutjat i omès: {file} no
         indica cap compte vàlid per registrar com a teu.'
       help: Importar extractes bancaris o altres fitxers comptables als teus registres
@@ -4041,8 +4048,25 @@ cli:
         d''aquest període AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos). Requereix
         --year.'
       provider_help: Proveïdor del format de l'extracte.
+      row_field:
+        amount: l'import
+        booked_date: la data d'operació
+        currency: la moneda
+        description: el concepte
+        direction: el sentit del moviment (càrrec o abonament)
+        operation_date: la data de meritació
+        value_date: la data valor
+      row_finding:
+        invalid: 'fila {row}: els seus valors no formen un moviment vàlid'
+        missing: 'fila {row}: hi falta {field}'
+        more: i {count} files no vàlides més
+        unreadable: 'fila {row}: {field} no es pot llegir'
+        zero_amount: 'fila {row}: l''import és zero, així que no és cap moviment'
       statement_refused: 'Extracte rebutjat: {file} té un moviment que no és una transacció
         vàlida, així que no s''ha importat res.'
+      statement_rows_invalid: 'Extracte rebutjat: a {file}, {invalid} files no són
+        moviments vàlids, així que no s''ha importat res. Corregeix aquestes files
+        i torna''l a importar: {rows}'
       verbose_help: Mostrar informació detallada durant la importació
       verify_help: Comprovar els apunts després de la importació
       verify_source_help: Fitxer original usat per comprovar les files importades.

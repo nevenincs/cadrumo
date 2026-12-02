@@ -1787,6 +1787,8 @@ errors:
       in a form this command could not read, so nothing was taken from the document.
       Nothing was saved; run the command again, and if it keeps happening the reader
       model is the thing to change.
+    refused_ledger_import_rows_invalid: The statement has rows that are not valid
+      movements, so it was not imported.
     refused_ledger_own_account_register_validation: An own bank account or its designation
       failed validation.
     refused_live_borrador_snapshot_not_found: No Modelo 100 borrador snapshot exists

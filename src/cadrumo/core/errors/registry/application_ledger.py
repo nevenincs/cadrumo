@@ -919,6 +919,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.ledger.import_ports.LedgerImportInvalidRowsError",
+        ErrorCode(
+            code="REFUSED_LEDGER_IMPORT_ROWS_INVALID",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_ledger_import_rows_invalid",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.inventory.errors.InventoryServiceInputError",
         ErrorCode(
             code="REFUSED_INVENTORY_SERVICE_INPUT",

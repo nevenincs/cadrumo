@@ -113,7 +113,7 @@ def test_a_directory_submitted_directly_imports_the_rows_its_listed_files_import
 ) -> None:
     """The operation's plan is the plan a caller listing the files would have sent, file for file."""
     folder = _statement_folder(tmp_path)
-    listed = plan_ledger_import_sources(folder)
+    listed = plan_ledger_import_sources(folder, LedgerProviderID.AUTO)
     assert [path.name for path in listed] == ["a_not_a_statement.csv", "b_statement.csv", "c_later.csv"]
     with conformance.conformance_operation_runtime(
         tmp_path / "runtime", cleanup=conformance.OperationRuntimeCloseWitness()
