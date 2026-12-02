@@ -121,6 +121,10 @@ class _Host:
     def retire_replaced_binding(self, *, deadline: float) -> bool:
         return False
 
+    def retire_unheld_worker(self, *, deadline: float) -> bool | None:
+        # No signed-in worker outlives its access here: nothing to retire.
+        return False
+
     def settle_lost_owners(self, *, deadline: float) -> None:
         # No worker incarnation of this profile was ever lost.
         return None
