@@ -1158,22 +1158,28 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         if not keys:
             return dict[str, str | None]()
         key_by_digest = {secure_object_key_digest(key): key for key in keys}
+        digests = tuple(key_by_digest)
+        rows: list[tuple[Buffer, str | None]] = []
+        # One read transaction; the keys are bound in slices below SQLite's variable limit.
         with session_scope(self._engine) as session:
-            stmt = (
-                text(
-                    "SELECT object_key, revision_id "
-                    "FROM secure_objects WHERE namespace = :namespace AND object_key IN :object_keys",
+            for start in range(0, len(digests), OBJECT_KEY_SELECT_CHUNK):
+                stmt = (
+                    text(
+                        "SELECT object_key, revision_id "
+                        "FROM secure_objects WHERE namespace = :namespace AND object_key IN :object_keys",
+                    )
+                    .bindparams(
+                        bindparam("namespace", value=namespace),
+                        bindparam(
+                            "object_keys", value=digests[start : start + OBJECT_KEY_SELECT_CHUNK], expanding=True
+                        ),
+                    )
+                    .columns(
+                        object_key=secure_objects_table.c.object_key.type,
+                        revision_id=secure_objects_table.c.revision_id.type,
+                    )
                 )
-                .bindparams(
-                    bindparam("namespace", value=namespace),
-                    bindparam("object_keys", value=tuple(key_by_digest), expanding=True),
-                )
-                .columns(
-                    object_key=secure_objects_table.c.object_key.type,
-                    revision_id=secure_objects_table.c.revision_id.type,
-                )
-            )
-            rows = cast("Result[Buffer, str | None]", session.execute(stmt)).all()
+                rows.extend(cast("Result[Buffer, str | None]", session.execute(stmt)).all())
         return {
             key_by_digest[bytes(object_key)]: (None if revision_id is None else str(revision_id))
             for object_key, revision_id in rows

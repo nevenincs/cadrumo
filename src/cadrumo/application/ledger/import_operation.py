@@ -79,7 +79,17 @@ LEDGER_IMPORT_OPERATION_DEFINITION_ID = "ledger.import"
 MAX_LEDGER_IMPORT_FILES = 128
 MAX_LEDGER_IMPORT_REFUSALS = 2 * MAX_LEDGER_IMPORT_FILES
 """Every requested entry and every planned file can each be refused once."""
-MAX_LEDGER_IMPORT_ROWS = 4_096
+MAX_LEDGER_IMPORT_ROWS = 16_384
+"""The rows one import reads, across its files.
+
+The bound is the public result, not the write: each row can add a transaction
+reference, a likely-duplicate reference, a diagnostic, up to four event ids and,
+in a dry run, a preview row, about 730 bytes at most. At this bound that stays
+well inside ``PROJECTION_RESULT_MAX_BYTES``, and it holds a busy account's year
+of movements. Each file's rows commit in one transaction of the profile store,
+whose write funnel already splits its SQL statements below the SQLite variable
+limit. A file past the bound is refused whole with ``result_limit``; no row of it
+is imported."""
 MAX_LEDGER_IMPORT_ROW_FINDINGS = 200
 """The invalid-row findings one refused file carries; its counts still state every invalid row."""
 MAX_LEDGER_IMPORT_DIAGNOSTICS = MAX_LEDGER_IMPORT_ROWS + (2 * MAX_LEDGER_IMPORT_FILES)
