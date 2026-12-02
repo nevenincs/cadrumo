@@ -1,10 +1,11 @@
 """Registered operations for the repair work that needs one profile's stores.
 
-Checking and quarantining secure-object rows, resetting saved command
-progress and probing connectivity all run inside the worker of the profile
-they act for. Each executor calls the function the command line calls for the
-same work, and each result is the document that command prints, with the
-real identifiers the command line shows when they are revealed, so a frontend
+Diagnosing the installation with the profile's stores open, checking and
+quarantining secure-object rows, resetting saved command progress and probing
+connectivity all run inside the worker of the profile they act for. Each
+executor calls the function the command line calls for the same work, and
+each result is the document that command prints, with the real identifiers
+the command line shows when they are revealed, so a frontend
 shows the result and renders nothing of its own.
 
 A request that only measures binds no commit door. A request that moves rows
@@ -39,11 +40,13 @@ from .diagnostics_repair_documents import (
     RepairConnectivityDocument,
     RepairIntegrityObjectsDocument,
     RepairQuarantineDocument,
+    RepairReportDocument,
     RepairResetProgressDocument,
     connectivity_document,
     integrity_objects_document,
     printed,
     quarantine_document,
+    repair_report_document,
     reset_progress_document,
 )
 from .operations.access_resolution import (
@@ -66,6 +69,7 @@ from .operations.registry import OperationPublicDefinitionRegistrationV1
 from .operations.subject_reference import OperationSubjectReferenceV1
 from .user_profile.access_errors import ProfileAccessRefusedError
 
+REPAIR_REPORT_OPERATION_DEFINITION_ID = "diagnostics.repair.report"
 SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID = "diagnostics.secure-objects.check"
 SECURE_OBJECTS_QUARANTINE_OPERATION_DEFINITION_ID = "diagnostics.secure-objects.quarantine"
 WORKFLOW_PROGRESS_RESET_OPERATION_DEFINITION_ID = "diagnostics.workflow-progress.reset"
@@ -87,6 +91,10 @@ class _ProfileRepairRequest(CredentialFreeOperationRequest):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
+
+
+class RepairReportRequest(_ProfileRepairRequest):
+    """Diagnose the installation with this profile's stores open to the check."""
 
 
 class SecureObjectsCheckRequest(_ProfileRepairRequest):
@@ -118,6 +126,33 @@ class WorkflowProgressResetRequest(_ProfileRepairRequest):
 
 class ConnectivityProbeRequest(_ProfileRepairRequest):
     """Browse once to the tax agency's public landing page and classify its answer."""
+
+
+class RepairReportExecutor:
+    """Run the diagnosis ``config repair`` runs, inside the profile's worker, changing nothing.
+
+    The runtime's installation act diagnoses with no profile open, so the rows
+    that need the profile's stored data come back not checked there. Here the
+    worker holds the profile's session, so the same report reads those stores.
+    """
+
+    def __init__(self, factory: DiagnosticsPortsFactory) -> None:
+        """Keep the composition's factory; no store is opened until a request runs."""
+        self._factory = factory
+
+    async def execute(self, request: OperationRequest[RepairReportRequest], context: OperationExecutorContext) -> str:
+        """Build the report over the profile's own stores and retain its document."""
+        from .diagnostics import build_config_repair_report
+
+        payload = _admitted_payload(request, context, REPAIR_REPORT_OPERATION_DEFINITION_ID)
+        await context.events.phase(REPAIR_REPORT_OPERATION_DEFINITION_ID)
+        await context.events.effect(OperationEffect.NONE)
+
+        def report() -> RepairReportDocument:
+            built = build_config_repair_report(ports=self._factory(profile_id=payload.profile_id))
+            return printed(repair_report_document(built))
+
+        return await context.operands.put(await asyncio.to_thread(report), written_at=now())
 
 
 class SecureObjectsCheckExecutor:
@@ -270,6 +305,19 @@ def _resolve_profile_repair_access[PayloadT: _ProfileRepairRequest](
     return with_commit_action(resolved) if commits(payload) else resolved
 
 
+def resolve_repair_report_access(
+    request: OperationRequest[BaseModel], context: OperationAccessContext, /
+) -> ResolvedOperationAccess:
+    """Bind a read of the profile's own stores for the diagnosis; it opens no commit door."""
+    return _resolve_profile_repair_access(
+        request,
+        context,
+        definition_id=REPAIR_REPORT_OPERATION_DEFINITION_ID,
+        payload_type=RepairReportRequest,
+        commits=lambda _payload: False,
+    )
+
+
 def resolve_secure_objects_check_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
@@ -319,6 +367,19 @@ def resolve_connectivity_probe_access(
         definition_id=CONNECTIVITY_PROBE_OPERATION_DEFINITION_ID,
         payload_type=ConnectivityProbeRequest,
         commits=lambda _payload: False,
+    )
+
+
+def build_repair_report_definition(factory: DiagnosticsPortsFactory) -> OperationDefinition:
+    """Enroll the read-only diagnosis of the installation over one profile's open stores."""
+    return build_single_phase_definition(
+        definition_id=REPAIR_REPORT_OPERATION_DEFINITION_ID,
+        request_type=RepairReportRequest,
+        subject_reference=OperationSubjectReferenceV1.profile(),
+        result_type=RepairReportDocument,
+        executor_type=RepairReportExecutor,
+        build=lambda: RepairReportExecutor(factory),
+        capabilities=RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_READ_CAPABILITIES,
     )
 
 
@@ -373,6 +434,15 @@ def build_connectivity_probe_definition(probe: ConnectivityProbePort) -> Operati
         executor_type=ConnectivityProbeExecutor,
         build=lambda: ConnectivityProbeExecutor(probe),
         capabilities=RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_READ_CAPABILITIES,
+    )
+
+
+def build_repair_report_registration(definition: OperationDefinition) -> OperationPublicDefinitionRegistrationV1:
+    """Bind the diagnosis's request and result schemas and its access resolver."""
+    return OperationPublicDefinitionRegistrationV1.compose_request_result(
+        definition=definition,
+        public_result_type=RepairReportDocument,
+        access_resolver=resolve_repair_report_access,
     )
 
 

@@ -118,9 +118,11 @@ def _outcomes() -> dict[str, InstallationActOutcomeV1]:
 
 def _reads() -> dict[str, InstallationActOutcomeV1]:
     """Present the settled document of each read the screen offers, by act."""
+    from cadrumo.application.diagnostic_models import diagnostic_action_verdict
     from cadrumo.application.diagnostics_repair_documents import (
         RepairCheckDocument,
     )
+    from cadrumo.application.operator_actions.projection import PreconditionVerdictSnapshot
     from cadrumo.application.storage_management.documents import StorageAreaIssuePayload, StorageAreaPayload
     from cadrumo.application.storage_management.models import (
         StorageAreaDisposition,
@@ -215,10 +217,14 @@ def _reads() -> dict[str, InstallationActOutcomeV1]:
                     name="profile.storage",
                     status="warn",
                     summary=tr("cli.diagnostics.summary.profile_none"),
-                    precondition_action={
-                        "action": {"action_id": "operator.profile.list", "cli_path": ["config", "profile", "list"]},
-                        "action_words": tr("application.operator_actions.served.action.profile_list"),
-                    },
+                    precondition_action=PreconditionVerdictSnapshot.from_verdict(
+                        diagnostic_action_verdict(
+                            condition_id="diagnostics.profile.selected",
+                            evidence_id="diagnostics.profile.selection_observation",
+                            values={"status": "none"},
+                            action_id="operator.profile.list",
+                        )
+                    ),
                     audience="operator",
                     findings=(),
                 ),

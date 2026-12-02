@@ -19,6 +19,7 @@ from .tui_launcher import launch_tui
 
 if TYPE_CHECKING:
     from cadrumo.entrypoints.cli.profile_connection import ProfileConnectionActivator
+    from cadrumo_client.transport.frontend_client import FrontendClient
 
 
 def _load_connection_activator() -> ProfileConnectionActivator:
@@ -35,6 +36,13 @@ def _bind_optional_current_profile(ctx: typer.Context) -> None:
     bind_optional_current_profile(ctx)
 
 
+async def _open_signed_in_profile() -> FrontendClient | None:
+    """Admit a connection to the signed-in profile only when an act asks for one."""
+    from cadrumo_client.commands.optional_profile_connection import open_current_profile_client
+
+    return await open_current_profile_client()
+
+
 def _dispatch(
     graph: CommandSpecGraph,
     spec: CommandSpec,
@@ -46,7 +54,10 @@ def _dispatch(
     context = bound.arguments.get(spec.invocation.context_parameter or "")
     if context is not None and callable(getattr(context, "find_root", None)):
         bind_invocation_services(
-            cast(typer.Context, context), CliInvocationServices(launch_tui=launch_tui, delete_profile=delete_profile)
+            cast(typer.Context, context),
+            CliInvocationServices(
+                launch_tui=launch_tui, delete_profile=delete_profile, open_signed_in_profile=_open_signed_in_profile
+            ),
         )
     return dispatch_cli_behavior(
         graph,

@@ -35,9 +35,18 @@ from .acts import (
     offered_acts,
     supplied_member,
 )
-from .door import ActCompleted, ActFailed, ActOutcome, ActUnreachable, InstallationClientOpener, perform_act
+from .door import (
+    ActCompleted,
+    ActFailed,
+    ActOutcome,
+    ActUnreachable,
+    InstallationClientOpener,
+    ProfileClientOpener,
+    perform_act,
+    with_open_profile_rows,
+)
 from .presentation import ActPresentation, ActTone, present_outcome
-from .result_document import ResultDoor, ResultRemedy, ResultSection, action_remedy, area_label
+from .result_document import ResultDoor, ResultRemedy, ResultSection, area_label, worded_remedy
 from .texts import act_label, act_summary, family_label, field_label
 
 #: The most members one act's form may carry in a served request.
@@ -403,17 +412,12 @@ def _refusal_ways(detail: OperationErrorDetailV1 | None) -> tuple[InstallationRe
         return ()
     served = serve_precondition_verdict(verdict, served_words_language())
     remedies = [
-        action_remedy(
-            {
-                "action_words": served.action_words,
-                "no_recovery_words": served.no_recovery_words,
-                "action": None if served.action is None else {"action_id": served.action.action_id},
-            }
+        worded_remedy(
+            served.action_words or served.no_recovery_words,
+            None if served.action is None else served.action.action_id,
         ),
         *(
-            action_remedy(
-                {"action_words": alternative.action_words, "action": {"action_id": alternative.action.action_id}}
-            )
+            worded_remedy(alternative.action_words, alternative.action.action_id)
             for alternative in served.alternative_actions
         ),
     ]
@@ -486,8 +490,12 @@ async def perform_served_act(
     open_client: InstallationClientOpener,
     frontend: OperationFrontendProjection,
     hold_secret: InstallationSecretHolder | None,
+    open_profile: ProfileClientOpener | None = None,
 ) -> InstallationActOutcomeV1:
     """Run one act from a served form and serve how it settled.
+
+    A repair report fills the rows it could not check from the diagnosis of
+    the profile ``open_profile`` connects to, when a person is signed in.
 
     An act that asks for confirmation and is not confirmed is sent unconfirmed,
     which changes nothing; when the confirmed request would change records,
@@ -522,6 +530,7 @@ async def perform_served_act(
         passphrase=None if secret is None else bytearray(secret.get_secret_value().encode("utf-8")),
         hold_secret=hold_secret if offered.contract.delivers_secret else None,
     )
+    outcome = await with_open_profile_rows(outcome, open_profile)
     return served_outcome(
         present_outcome(outcome, offered.contract, preview=preview),
         document.act,

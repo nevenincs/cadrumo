@@ -19,13 +19,11 @@ from typing import TYPE_CHECKING
 
 from cadrumo.adapters.persistence.storage.profile_persistence_composition import composed_profile_persistence_ports
 from cadrumo.application.diagnostics_repair_documents import (
-    PreconditionActionResolver,
     printed,
     profile_pointer_repair_document,
     profile_record_document,
     repair_report_document,
 )
-from cadrumo.application.operator_surface.action_targets import resolve_recorded_precondition_action
 from cadrumo.core.bucket_pointer import corrupt_pointer_reads_as_unselected
 from cadrumo_client.contracts.installation_requests import (
     InstallationCompleted,
@@ -80,10 +78,7 @@ def _reply_with[ReplyT: InstallationCompleted](
 
 
 class _RepairActs:
-    """The three repair handlers, bound to the resolver of the actions their verdicts recommend."""
-
-    def __init__(self, resolve_action: PreconditionActionResolver) -> None:
-        self._resolve_action = resolve_action
+    """The three repair handlers."""
 
     def report(self, request: RepairReportRequest, exchange: InstallationActExchange, /) -> RepairReportReply:
         """Diagnose local configuration, profile, sign-in and log state, changing nothing."""
@@ -93,7 +88,7 @@ class _RepairActs:
         del request
         with _profile_stores(exchange):
             report = build_config_repair_report(ports=build_diagnostics_ports())
-            document = repair_report_document(report, resolve_action=self._resolve_action)
+            document = repair_report_document(report)
         return _reply_with(exchange, RepairReportReply, document)
 
     def logs(self, request: RepairLogsRequest, exchange: InstallationActExchange, /) -> RepairLogsReply:
@@ -126,7 +121,7 @@ class _RepairActs:
             pointer = None if request.profile is None else resolve_repair_profile(request.profile)
             if pointer is not None and not request.clear_active:
                 inspection = inspect_profile_record(pointer, read_profile_record=read_session_profile_record)
-                document = profile_record_document(inspection, resolve_action=self._resolve_action)
+                document = profile_record_document(inspection)
                 return _reply_with(exchange, RepairProfileReply, document)
             named = None if request.profile is None or pointer is None else (request.profile, pointer)
             refusal = pointer_repair_refusal(named, clear_active=request.clear_active, confirmed=request.confirmed)
@@ -139,22 +134,18 @@ class _RepairActs:
                 result = repair_active_profile_pointer(
                     clear_active=request.clear_active, confirmed=request.confirmed, operation=operation
                 )
-            document = profile_pointer_repair_document(result, resolve_action=self._resolve_action)
+            document = profile_pointer_repair_document(result)
         return _reply_with(exchange, RepairProfileReply, document)
 
 
-def register_repair_acts(
-    registry: InstallationActRegistry,
-    *,
-    resolve_action: PreconditionActionResolver = resolve_recorded_precondition_action,
-) -> None:
+def register_repair_acts(registry: InstallationActRegistry) -> None:
     """Serve the three repair acts from ``registry``.
 
-    ``resolve_action`` names the command a verdict's recovery action targets.
-    The runtime holds no command graph, so it resolves against the recorded
-    action targets, which name the command the command line names.
+    A verdict's recovery action is served with its words and the action it
+    targets; the runtime holds no command graph, so the command line resolves
+    the command it names where it prints.
     """
-    acts = _RepairActs(resolve_action)
+    acts = _RepairActs()
     registry.register(RepairReportRequest, acts.report)
     registry.register(RepairLogsRequest, acts.logs)
     registry.register(RepairProfileRequest, acts.profile)

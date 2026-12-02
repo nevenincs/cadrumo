@@ -8,6 +8,7 @@ version surface.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
 
@@ -68,6 +69,19 @@ DiagnosticStatusValue = Literal[
 A bare enum under strict validation refuses the plain token a serialised report
 carries, so those fields take this literal over the members above.
 """
+
+
+def worst_status(statuses: Iterable[str]) -> DiagnosticStatusValue:
+    """Return the worst of ``statuses``, each a status token.
+
+    Severity runs fail, warn, not checked, ok: a check that could not look
+    keeps the whole report from reading as healthy, and never makes it fail.
+    """
+    reported = {DiagnosticStatus(status) for status in statuses}
+    for status in (DiagnosticStatus.FAIL, DiagnosticStatus.WARN, DiagnosticStatus.NOT_CHECKED):
+        if status in reported:
+            return status
+    return DiagnosticStatus.OK
 
 
 class CliVersionReport(BaseModel):

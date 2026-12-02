@@ -1,4 +1,4 @@
-"""The four repair operations through their real executors and resolvers over a real encrypted profile."""
+"""The five repair operations through their real executors and resolvers over a real encrypted profile."""
 
 from __future__ import annotations
 
@@ -33,14 +33,17 @@ from ...application.diagnostics_repair_documents import (
     RepairConnectivityDocument,
     RepairIntegrityObjectsDocument,
     RepairQuarantineDocument,
+    RepairReportDocument,
     RepairResetProgressDocument,
 )
 from ...application.diagnostics_repair_operations import (
     CONNECTIVITY_PROBE_OPERATION_DEFINITION_ID,
+    REPAIR_REPORT_OPERATION_DEFINITION_ID,
     SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID,
     SECURE_OBJECTS_QUARANTINE_OPERATION_DEFINITION_ID,
     WORKFLOW_PROGRESS_RESET_OPERATION_DEFINITION_ID,
     ConnectivityProbeRequest,
+    RepairReportRequest,
     SecureObjectsCheckRequest,
     SecureObjectsQuarantineRequest,
     WorkflowProgressResetRequest,
@@ -206,6 +209,7 @@ def test_the_family_registers_closed_schemas_profile_subjects_and_the_effects_ea
 
     assert [item.definition_id for item in operations.definitions] == [
         CONNECTIVITY_PROBE_OPERATION_DEFINITION_ID,
+        REPAIR_REPORT_OPERATION_DEFINITION_ID,
         SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID,
         SECURE_OBJECTS_QUARANTINE_OPERATION_DEFINITION_ID,
         WORKFLOW_PROGRESS_RESET_OPERATION_DEFINITION_ID,
@@ -267,6 +271,41 @@ def test_the_check_counts_the_torn_row_judges_it_and_moves_nothing(
     assert run.events.effects == [OperationEffect.NONE]
     assert run.events.phases == [SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID]
     assert run.fence.entries == 0
+    assert stored == (2, 0)
+
+
+def test_the_report_reads_the_profiles_open_stores_that_the_installation_act_cannot(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """In the profile's worker the store rows are checked, not left not checked, and the torn row is found."""
+    definition = _definition(build_diagnostics_repair_operations(), REPAIR_REPORT_OPERATION_DEFINITION_ID)
+
+    with _profile(tmp_path) as profile:
+        _seed_rows(profile)
+        report, run = _execute(
+            definition, RepairReportRequest(profile_id=_PROFILE), authority_operation, RepairReportDocument
+        )
+        stored = _stored_rows(profile)
+
+    rows = {check.name: check for check in report.checks}
+    assert rows["secure_state.load"].status == "ok"
+    assert rows["auth.readiness"].status != "not_checked"
+    assert "not_checked" not in {check.status for check in report.checks}
+    assert report.secure_objects is not None
+    counted = {row.namespace: (row.readable, row.unreadable) for row in report.secure_objects.namespaces}
+    assert (counted[_SOUND_NAMESPACE], counted[_TORN_NAMESPACE]) == ((1, 0), (0, 1))
+    integrity = rows["secure_objects.integrity"]
+    assert integrity.status == "warn"
+    assert integrity.precondition_action is not None
+    assert integrity.precondition_action.action_id == "operator.diagnostics.secure_objects.quarantine"
+    assert "operator.diagnostics.workflow.reset_progress" not in {
+        check.precondition_action.action_id for check in report.checks if check.precondition_action is not None
+    }
+    assert (run.events.effects, run.events.phases, run.fence.entries) == (
+        [OperationEffect.NONE],
+        [REPAIR_REPORT_OPERATION_DEFINITION_ID],
+        0,
+    )
     assert stored == (2, 0)
 
 
@@ -404,6 +443,7 @@ def test_the_probe_reports_what_the_bound_browser_observed_and_leaves_no_effect(
 @pytest.mark.parametrize(
     ("definition_id", "payload"),
     [
+        (REPAIR_REPORT_OPERATION_DEFINITION_ID, RepairReportRequest(profile_id=uuid4())),
         (SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID, SecureObjectsCheckRequest(profile_id=uuid4())),
         (
             SECURE_OBJECTS_QUARANTINE_OPERATION_DEFINITION_ID,
@@ -439,6 +479,7 @@ def test_an_executor_refuses_a_request_for_a_profile_its_worker_does_not_hold(
 
 
 _RESOLVED_REQUESTS: tuple[tuple[str, BaseModel, bool], ...] = (
+    (REPAIR_REPORT_OPERATION_DEFINITION_ID, RepairReportRequest(profile_id=_PROFILE), False),
     (SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID, SecureObjectsCheckRequest(profile_id=_PROFILE), False),
     (
         SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID,

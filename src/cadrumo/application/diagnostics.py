@@ -59,6 +59,7 @@ from .diagnostic_models import (
     ensure_models_rebuilt,
     missing_verdict_binding,
     resolved_verdict_binding,
+    worst_status,
 )
 from .diagnostics_ports import DiagnosticSecureObjectNamespace, DiagnosticsPorts
 from .errors import DiagnosticModelError
@@ -960,18 +961,8 @@ def _compact_exception(exc: BaseException) -> str:
 
 
 def overall_status(checks: tuple[DiagnosticCheck, ...]) -> DiagnosticStatusValue:
-    """Return the worst status among diagnostic checks.
-
-    Severity runs fail, warn, not checked, ok: a check that could not look
-    keeps the whole report from reading as healthy, and never makes it fail.
-    """
-    if any(check.status == DiagnosticStatus.FAIL for check in checks):
-        return DiagnosticStatus.FAIL
-    if any(check.status == DiagnosticStatus.WARN for check in checks):
-        return DiagnosticStatus.WARN
-    if any(check.status == DiagnosticStatus.NOT_CHECKED for check in checks):
-        return DiagnosticStatus.NOT_CHECKED
-    return DiagnosticStatus.OK
+    """Return the worst status among diagnostic checks, ranked as :func:`worst_status` ranks."""
+    return worst_status(check.status for check in checks)
 
 
 def render_cli_version_text(report: CliVersionReport) -> str:

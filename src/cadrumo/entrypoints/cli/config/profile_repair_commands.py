@@ -13,7 +13,6 @@ import typer
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.output import precondition_action_lines
 
-from ....core.json_contract import strict_round_trip
 from ....core.redaction.rules import CLI_BUCKET_ID_PLACEHOLDER, CLI_PROFILE_ID_PLACEHOLDER
 from ..common import emit_envelope, resolve_cli_precondition_action
 
@@ -49,6 +48,7 @@ def _emit_pointer_repair(ctx: typer.Context, *, clear_active: bool, confirmed: b
     from ....application.diagnostics_repair_documents import (
         profile_health_reference,
         profile_pointer_repair_document,
+        resolved_payload,
     )
     from ....application.workflow.profile_health import repair_active_profile_pointer
     from ..state_projection_support import authority_operation
@@ -72,9 +72,8 @@ def _emit_pointer_repair(ctx: typer.Context, *, clear_active: bool, confirmed: b
     ]
     if health.profile_record_error:
         lines.append(f"profile_record_error\t{health.profile_record_error}")
-    repair_payload = strict_round_trip(
-        RepairProfileResult,
-        profile_pointer_repair_document(result, resolve_action=resolve_cli_precondition_action),
+    repair_payload = resolved_payload(
+        RepairProfileResult, profile_pointer_repair_document(result), resolve_action=resolve_cli_precondition_action
     )
     health_payload = repair_payload.after or repair_payload.before
     if health_payload is not None:
@@ -89,15 +88,14 @@ def _emit_profile_record_status(ctx: typer.Context, pointer: ProfileBucketPointe
     """
     from cadrumo_client.commands.payloads import RepairProfileResult
 
-    from ....application.diagnostics_repair_documents import profile_record_document
+    from ....application.diagnostics_repair_documents import profile_record_document, resolved_payload
     from ....application.workflow.profile_health import ProfileHealthStatus
     from ....application.workflow.profile_repair import inspect_profile_record
     from ...diagnostics_repair_composition import read_session_profile_record
 
     inspection = inspect_profile_record(pointer, read_profile_record=read_session_profile_record)
-    repair_payload = strict_round_trip(
-        RepairProfileResult,
-        profile_record_document(inspection, resolve_action=resolve_cli_precondition_action),
+    repair_payload = resolved_payload(
+        RepairProfileResult, profile_record_document(inspection), resolve_action=resolve_cli_precondition_action
     )
     identity_lines = (
         f"profile_id\t{CLI_PROFILE_ID_PLACEHOLDER}",

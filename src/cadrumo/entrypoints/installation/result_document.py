@@ -275,17 +275,19 @@ def act_door(act: InstallationAct) -> ResultDoor:
     return ResultDoor(kind="act", label=act_label(act), act=act)
 
 
+def worded_remedy(words: str | None, action_id: str | None) -> ResultRemedy | None:
+    """The way out served ``words`` name, with a door when the action they serve is one of the table's acts."""
+    if words is None or not words.strip():
+        return None
+    act = None if action_id is None else _ACT_OF_ACTION.get(action_id)
+    return ResultRemedy(words=words.strip(), door=None if act is None else act_door(act))
+
+
 def action_remedy(action: RepairActionDocument | None) -> ResultRemedy | None:
-    """The way out a resolved recovery action names, in its served words, never its command."""
+    """The way out a recovery verdict names, in its served words, never its command."""
     if action is None:
         return None
-    words = action.get("action_words") or action.get("no_recovery_words")
-    if not isinstance(words, str) or not words.strip():
-        return None
-    target = action.get("action")
-    action_id = target.get("action_id") if isinstance(target, Mapping) else None
-    act = _ACT_OF_ACTION.get(action_id) if isinstance(action_id, str) else None
-    return ResultRemedy(words=words.strip(), door=None if act is None else act_door(act))
+    return worded_remedy(action.action_words or action.no_recovery_words, action.action_id)
 
 
 def _inventory(reply: StorageInventoryReply) -> tuple[ResultSection, ...]:
@@ -634,4 +636,5 @@ __all__ = [
     "reply_verdict",
     "size_text",
     "verification_verdict",
+    "worded_remedy",
 ]

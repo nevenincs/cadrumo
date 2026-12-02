@@ -44,6 +44,7 @@ _LOCAL_READS: Final = (
     "config.google.folder.view",
     "config.google.status",
     "diagnostics.read",
+    "diagnostics.repair.report",
     "diagnostics.secure-objects.check",
     "ledger.actividad-asset.acquisition-candidates",
     "ledger.actividad-asset.disposal-calculate",

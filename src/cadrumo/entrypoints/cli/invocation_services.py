@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -11,6 +11,8 @@ import typer
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 
 if TYPE_CHECKING:
+    from cadrumo_client.transport.frontend_client import FrontendClient
+
     # Only the field annotation names it; the assessment's model graph loads with a deletion.
     from ...application.bucket_maintenance.contracts import BucketDeletionAssessment
 
@@ -23,6 +25,8 @@ class CliInvocationServices:
 
     launch_tui: Callable[[], None]
     delete_profile: Callable[[BucketDeletionAssessment], str]
+    open_signed_in_profile: Callable[[], Awaitable[FrontendClient | None]]
+    """Open an admitted connection to the profile a person is signed in to, or return ``None`` when no one is."""
 
 
 def bind_invocation_services(ctx: typer.Context, services: CliInvocationServices) -> None:

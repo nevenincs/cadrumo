@@ -1,6 +1,6 @@
 """Compose the repair and diagnostics operations and the adapters their work reaches.
 
-The four ``diagnostics`` repair operations run in a profile's worker. This
+The five ``diagnostics`` repair operations run in a profile's worker. This
 module binds each one's port to its outbound or persistence adapter: the
 profile's own secure-object store, the browser that probes connectivity, and
 the session host's caller reader. The profile-record reader the command line
@@ -17,6 +17,8 @@ from uuid import UUID
 from ..application.diagnostics_repair_operations import (
     build_connectivity_probe_definition,
     build_connectivity_probe_registration,
+    build_repair_report_definition,
+    build_repair_report_registration,
     build_secure_objects_check_definition,
     build_secure_objects_check_registration,
     build_secure_objects_quarantine_definition,
@@ -90,7 +92,7 @@ def build_diagnostics_repair_operations(
     execution_caller_reader: OperationExecutionCallerReader | None = None,
     connectivity_probe: ConnectivityProbePort = probe_aeat_sede_connectivity,
 ) -> DiagnosticsRepairOperations:
-    """Bind the adapters to the four repair operations that run in a profile's worker.
+    """Bind the adapters to the five repair operations that run in a profile's worker.
 
     ``execution_caller_reader`` is the session host's, so a progress reset an
     automation submits records the automation's session as its actor.
@@ -98,14 +100,16 @@ def build_diagnostics_repair_operations(
     start a browser binds its own.
     """
     connectivity = build_connectivity_probe_definition(connectivity_probe)
+    report = build_repair_report_definition(build_profile_diagnostics_ports)
     check = build_secure_objects_check_definition(build_profile_diagnostics_ports)
     quarantine = build_secure_objects_quarantine_definition(build_profile_diagnostics_ports)
     reset = build_workflow_progress_reset_definition(execution_caller_reader=execution_caller_reader)
     # Ordered by definition id, the order a registry requires of its public registrations.
     return DiagnosticsRepairOperations(
-        definitions=(connectivity, check, quarantine, reset),
+        definitions=(connectivity, report, check, quarantine, reset),
         registrations=(
             build_connectivity_probe_registration(connectivity),
+            build_repair_report_registration(report),
             build_secure_objects_check_registration(check),
             build_secure_objects_quarantine_registration(quarantine),
             build_workflow_progress_reset_registration(reset),

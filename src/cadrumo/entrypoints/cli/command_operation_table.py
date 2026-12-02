@@ -526,6 +526,7 @@ AUTHENTICATION_COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | 
 
 OPERATIONS_WITHOUT_COMMAND: Final[tuple[str, ...]] = (
     "diagnostics.connectivity.probe",
+    "diagnostics.repair.report",
     "diagnostics.secure-objects.check",
     "diagnostics.secure-objects.quarantine",
     "diagnostics.workflow-progress.reset",

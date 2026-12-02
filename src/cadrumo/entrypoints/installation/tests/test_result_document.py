@@ -17,7 +17,9 @@ from cadrumo_client.contracts.installation_requests import (
     StorageCheckReply,
 )
 
+from ....application.diagnostic_models import diagnostic_action_verdict
 from ....application.diagnostics_repair_documents import RepairCheckDocument
+from ....application.operator_actions.projection import PreconditionVerdictSnapshot
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ..door import ActCompleted
@@ -97,11 +99,15 @@ def test_a_failed_check_offers_its_way_out_in_words_and_a_door_never_a_command()
         name="profile.storage",
         status="fail",
         summary="active_profile=- source=none status=none",
-        precondition_action={
-            "action": {"action_id": "operator.storage.init", "cli_path": ["config", "storage", "init"]},
-            "action_words": "Prepare local storage",
-            "evidence": [{"evidence_id": "storage.observation"}],
-        },
+        precondition_action=PreconditionVerdictSnapshot.from_verdict(
+            diagnostic_action_verdict(
+                condition_id="diagnostics.storage.ready",
+                evidence_id="diagnostics.storage.observation",
+                values={"ready": False},
+                action_id="operator.storage.init",
+            ),
+            OutputLanguage.EN,
+        ),
         audience="operator",
         findings=(),
     )
@@ -110,7 +116,7 @@ def test_a_failed_check_offers_its_way_out_in_words_and_a_door_never_a_command()
 
     assert outcome.tone == "error"
     remedies = [remedy for section in outcome.sections for remedy in section.remedies]
-    assert [remedy.words for remedy in remedies] == ["Prepare local storage"]
+    assert [remedy.words for remedy in remedies] == ["Set up local storage"]
     assert remedies[0].door is not None and remedies[0].door.act is InstallationAct.STORAGE_INIT
     shown = outcome.model_dump_json()
     for raw in ("cli_path", "action_id", "evidence", "active_profile=", "config"):

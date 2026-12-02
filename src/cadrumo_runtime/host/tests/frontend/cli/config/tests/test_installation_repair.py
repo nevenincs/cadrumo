@@ -4,7 +4,9 @@ A reply is the document a frontend shows, with the real identifier of every
 profile it names. Apart from the door's own coordinates it must equal the JSON
 data its command prints for the same storage root when identifiers are
 revealed, and the command's default print must be that same document after
-the command line's own output redaction.
+the command line's own output redaction. A reply carries each recovery
+verdict with its served words; the command line resolves the command it
+names where it prints, so the two are compared with each verdict resolved.
 """
 
 from __future__ import annotations
@@ -15,7 +17,6 @@ import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
@@ -25,7 +26,11 @@ from click.testing import Result
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import publish_test_profile_capsule
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
-from cadrumo.application.diagnostics_repair_documents import RepairActionDocument, RepairCheckDocument
+from cadrumo.application.diagnostics_repair_documents import (
+    RepairActionDocument,
+    RepairCheckDocument,
+    resolved_members,
+)
 from cadrumo.core.bucket_pointer import BucketPointer, pointer_path, read_pointer, write_pointer
 from cadrumo.core.config import override_settings
 from cadrumo.core.errors.error_codes import get_registered_error_code
@@ -99,20 +104,14 @@ _DOOR_COORDINATES = frozenset({"request_id", "runtime_boot_id", "connection_id",
 
 
 @contextmanager
-def _installed(
-    tmp_path: Path, kind: _RootKind, *, as_installed: bool = False
-) -> Generator[tuple[WindowsRuntimeEndpoint, Path]]:
+def _installed(tmp_path: Path, kind: _RootKind) -> Generator[tuple[WindowsRuntimeEndpoint, Path]]:
     """Serve one storage root that the runtime and a command in this process both resolve.
 
     A healthy root holds one committed profile that is the active selection,
     with no session open for it in this process, as a runtime that hosts
     profiles in workers holds none. A torn root's pointer selects a profile
-    that has no committed capsule.
-
-    The acts resolve a verdict's recovery action through the command line's
-    own resolver, which reads the command graph. With ``as_installed`` they
-    are registered as the installed runtime registers them, and resolve
-    against the recorded action targets.
+    that has no committed capsule. The acts are registered as the installed
+    runtime registers them.
     """
     root = tmp_path / "cadrumo-storage"
     root.mkdir()
@@ -124,12 +123,7 @@ def _installed(
         if kind == "torn":
             write_pointer(root, BucketPointer.selected(bucket_id=str(uuid4()), transition_revision=1))
         endpoint = WindowsRuntimeEndpoint(storage_root=root)
-        register = (
-            register_repair_acts
-            if as_installed
-            else partial(register_repair_acts, resolve_action=resolve_cli_precondition_action)
-        )
-        with serving_registered_runtime(endpoint, root, InstallationLogin(owner=owner_id()), register):
+        with serving_registered_runtime(endpoint, root, InstallationLogin(owner=owner_id()), register_repair_acts):
             yield endpoint, root
 
 
@@ -224,10 +218,36 @@ def _same_refusal(refused: RuntimeInstallationRefused, printed: dict[str, object
 
 
 def _document(reply: RuntimeInstallationCompleted) -> dict[str, object]:
-    """Return the reply as a frontend shows it, without the door's own coordinates."""
-    shown = reply.model_dump(mode="json", exclude=set(_DOOR_COORDINATES))
+    """Return the reply as the command prints it: without the door's own coordinates, each verdict resolved."""
+    shown = resolved_members(
+        reply.model_dump(mode="json", exclude=set(_DOOR_COORDINATES)), resolve_cli_precondition_action
+    )
+    assert isinstance(shown, dict)
     members: dict[str, object] = {str(name): value for name, value in shown.items()}
     return members
+
+
+def _printed_actions(printed: dict[str, object]) -> list[tuple[object, object, object]]:
+    """Name the action id, words and command of every recovery verdict a printed report names.
+
+    A verdict with no way out names no action and no command.
+    """
+    checks = printed["checks"]
+    assert isinstance(checks, list)
+    named: list[tuple[object, object, object]] = []
+    for check in checks:
+        assert isinstance(check, dict)
+        action = check["precondition_action"]
+        if action is None:
+            continue
+        assert isinstance(action, dict)
+        reference = action["action"]
+        if reference is None:
+            named.append((None, action.get("action_words"), None))
+            continue
+        assert isinstance(reference, dict)
+        named.append((reference["action_id"], action["action_words"], reference["cli_path"]))
+    return named
 
 
 def _report(
@@ -267,16 +287,8 @@ def _profile(
 
 
 def _recommended(action: RepairActionDocument | None) -> str | None:
-    """Name the catalogue action one printed recovery action recommends."""
-    if action is None:
-        return None
-    reference = action["action"]
-    if reference is None:
-        return None
-    assert isinstance(reference, dict)
-    action_id = reference["action_id"]
-    assert isinstance(action_id, str)
-    return action_id
+    """Name the catalogue action one served recovery verdict recommends."""
+    return None if action is None else action.action_id
 
 
 def _check(reply: RuntimeRepairReportReply, name: str) -> RepairCheckDocument:
@@ -526,22 +538,25 @@ def test_a_corrupt_pointer_refuses_every_act_but_the_one_that_repairs_it(tmp_pat
 
 
 @pytest.mark.parametrize("kind", ["fresh", "healthy", "torn"])
-def test_the_installed_registration_names_the_recovery_commands_the_command_line_names(
+def test_the_installed_registration_serves_the_recovery_words_and_actions_the_command_line_names(
     tmp_path: Path, kind: _RootKind
 ) -> None:
-    with _installed(tmp_path, kind, as_installed=True) as (endpoint, _root), _client(endpoint) as client:
+    with _installed(tmp_path, kind) as (endpoint, _root), _client(endpoint) as client:
         report = _report(client)
         commanded_report = _command("config", "repair")
         profile = _profile(client)
         commanded_profile = _command("config", "repair", "profile")
 
-    paths = [
-        reference["cli_path"]
+    printed = _printed_actions(commanded_report.revealed)
+    served = [
+        (check.precondition_action.action_id, check.precondition_action.action_words)
         for check in report.checks
         if check.precondition_action is not None
-        for reference in (check.precondition_action["action"],)
-        if isinstance(reference, dict)
     ]
+    # The reply serves the words and the action the command prints, and names no command itself.
+    assert served == [(action_id, words) for action_id, words, _path in printed]
+    assert all(words for action_id, words in served if action_id is not None)
+    paths = [path for action_id, _words, path in printed if action_id is not None]
     # A healthy profile's store is closed to the act, so its rows are not checked and recommend nothing.
     assert bool(paths) == (kind != "healthy")
     assert all(paths)

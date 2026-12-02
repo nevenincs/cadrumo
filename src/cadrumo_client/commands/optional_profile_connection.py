@@ -20,7 +20,8 @@ from ..transport.transport_cleanup import TransportCleanup, close_transport_afte
 from .profile_binding import bind_profile_client
 
 
-async def _current_client() -> FrontendClient | None:
+async def open_current_profile_client() -> FrontendClient | None:
+    """Open an admitted connection to the profile a person is signed in to, or return ``None`` when no one is."""
     discovery = await open_installed_installation_client()
     owner = TransportCleanup(discovery)
     try:
@@ -49,7 +50,7 @@ async def _current_client() -> FrontendClient | None:
 def bind_optional_current_profile(ctx: typer.Context) -> None:
     """Bind only a proven current sign-in, preserving unavailable bootstrap repair."""
     try:
-        client = asyncio.run(_current_client())
+        client = asyncio.run(open_current_profile_client())
     except (RefusalError, FrontendRefusedError, ProfileReceiptRefusedError) as error:
         for field in ("async_cleanup_error", "cleanup_error"):
             cleanup = error.__dict__.get(field)

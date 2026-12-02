@@ -38,6 +38,7 @@ from ...installation.served import (
     perform_served_act,
 )
 from ..common import emit_envelope
+from ..invocation_services import invocation_services
 
 if TYPE_CHECKING:
     from cadrumo.core.external_constants import OutputLanguage
@@ -164,6 +165,9 @@ def config_installation_act(
                 open_client=open_installed_installation_client,
                 frontend=OperationFrontendProjection.CLI,
                 hold_secret=_recovery_holder(descriptors),
+                open_profile=(
+                    invocation_services(ctx).open_signed_in_profile if act is InstallationAct.REPAIR_REPORT else None
+                ),
             )
         )
     finally:

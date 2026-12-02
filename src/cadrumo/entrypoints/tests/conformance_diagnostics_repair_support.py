@@ -1,8 +1,8 @@
 """Registered-executor conformance scenarios for the repair operations that run in a profile's worker.
 
-The store the scenarios act on is the enrolled profile's own. The check and
-the quarantine are given one sound row and one row whose ciphertext no longer
-authenticates, and the reset is given saved progress to discard. The matrix
+The store the scenarios act on is the enrolled profile's own. The report, the
+check and the quarantine are given one sound row and one row whose ciphertext
+no longer authenticates, and the reset is given saved progress to discard. The matrix
 binds the connectivity probe's browser port to :data:`OBSERVED_SITE`, so that
 scenario judges the report against an observation it did not take.
 """
@@ -28,14 +28,17 @@ from ...application.diagnostics_repair_documents import (
     RepairConnectivityStatusDocument,
     RepairIntegrityObjectsDocument,
     RepairQuarantineDocument,
+    RepairReportDocument,
     RepairResetProgressDocument,
 )
 from ...application.diagnostics_repair_operations import (
     CONNECTIVITY_PROBE_OPERATION_DEFINITION_ID,
+    REPAIR_REPORT_OPERATION_DEFINITION_ID,
     SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID,
     SECURE_OBJECTS_QUARANTINE_OPERATION_DEFINITION_ID,
     WORKFLOW_PROGRESS_RESET_OPERATION_DEFINITION_ID,
     ConnectivityProbeRequest,
+    RepairReportRequest,
     SecureObjectsCheckRequest,
     SecureObjectsQuarantineRequest,
     WorkflowProgressResetRequest,
@@ -125,6 +128,26 @@ def _prepare_check(context: ConformanceFamilyContext) -> ConformancePreparation:
     )
 
 
+def _prepare_report(context: ConformanceFamilyContext) -> ConformancePreparation:
+    _seed_a_sound_and_a_torn_row(context.profile_id)
+
+    def verify(outcome: ConformanceOutcome) -> None:
+        document = outcome.resolve_result(RepairReportDocument)
+        assert document.secure_objects is not None
+        assert {
+            row.namespace: (row.readable, row.unreadable)
+            for row in document.secure_objects.namespaces
+            if row.namespace in {_SOUND_NAMESPACE, _TORN_NAMESPACE}
+        } == {_SOUND_NAMESPACE: (1, 0), _TORN_NAMESPACE: (0, 1)}
+        assert "not_checked" not in {check.status for check in document.checks}
+
+    return ConformancePreparation(
+        subject_ref=profile_operation_subject(str(context.profile_id)),
+        request=RepairReportRequest(profile_id=context.profile_id),
+        verify=verify,
+    )
+
+
 def _prepare_quarantine(context: ConformanceFamilyContext) -> ConformancePreparation:
     _seed_a_sound_and_a_torn_row(context.profile_id)
 
@@ -185,6 +208,7 @@ def _prepare_connectivity(context: ConformanceFamilyContext) -> ConformancePrepa
 
 
 _PREPARATIONS = {
+    REPAIR_REPORT_OPERATION_DEFINITION_ID: _prepare_report,
     SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID: _prepare_check,
     SECURE_OBJECTS_QUARANTINE_OPERATION_DEFINITION_ID: _prepare_quarantine,
     WORKFLOW_PROGRESS_RESET_OPERATION_DEFINITION_ID: _prepare_reset,
@@ -201,6 +225,12 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
 
 DIAGNOSTICS_REPAIR_CONFORMANCE_FAMILY = ConformanceFamily(
     cases=(
+        RegisteredExecutorConformanceCase(
+            REPAIR_REPORT_OPERATION_DEFINITION_ID,
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.NONE,
+            (REPAIR_REPORT_OPERATION_DEFINITION_ID,),
+        ),
         RegisteredExecutorConformanceCase(
             SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID,
             OperationTerminalCondition.SUCCEEDED,
