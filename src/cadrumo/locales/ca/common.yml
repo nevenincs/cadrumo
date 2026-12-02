@@ -5395,7 +5395,6 @@ desktop:
       refused: Rebutjada
       succeeded: Correcta
       timed_out: Temps esgotat
-    phase: Fase {phase}
     read_again: Torna a llegir
     refresh: Actualitza
     refusal_ref: Referència del rebuig {ref}
@@ -5407,6 +5406,7 @@ desktop:
     signed_out: Inicia la sessió per veure l'historial d'operacions.
     started: Iniciada {time}
     title: Operacions
+    unnamed: Una operació que aquesta versió ja no ofereix
     unreadable: 'Registres que no s''han pogut llegir: {count}.'
     unverifiable: 'Registres que no s''han pogut confirmar com d''aquest perfil: {count}.'
     updated: Actualitzada {time}

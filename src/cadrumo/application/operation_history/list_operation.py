@@ -31,6 +31,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.errors.hierarchy import pydantic_validation_boundary
+from ...core.external_constants import OutputLanguage
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
@@ -48,6 +49,7 @@ from ..operations.access_resolution import (
     bind_replayed_period_independent_access,
 )
 from ..operations.capabilities import EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIES
+from ..operations.definition_wording import served_operation_words
 from ..operations.events import OperationEventCode
 from ..operations.models import (
     CredentialFreeOperationRequest,
@@ -99,6 +101,7 @@ class OperationHistoryListRequest(CredentialFreeOperationRequest):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
+    output_language: OutputLanguage
     limit: Annotated[int, Field(ge=1, le=OPERATIONS_HISTORY_PAGE_SIZE_MAX)] = OPERATIONS_HISTORY_PAGE_SIZE_DEFAULT
     after: OperationHistoryCursorV1 | None = None
 
@@ -123,12 +126,19 @@ class OperationHistoryReceiptV1(BaseModel):
 
 
 class OperationHistoryRowV1(BaseModel):
-    """One run of the profile as the journal recorded it."""
+    """One run of the profile as the journal recorded it.
+
+    ``name`` and ``description`` say the operation in the page's language; a
+    run of an operation the catalogue no longer words has neither.
+    ``definition_id`` is the run's protocol key, not words for a person.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
     operation_id: OperationId
     definition_id: OperationDefinitionId
+    name: str | None
+    description: str | None
     register_page: str | None
     started_at: datetime
     updated_at: datetime
@@ -149,6 +159,8 @@ class OperationHistoryRowV1(BaseModel):
             raise ValueError("exactly a terminal run carries a receipt")
         if self.receipt is not None and self.receipt.effect is not self.effect:
             raise ValueError("a run's effect is its receipt's effect")
+        if (self.name is None) != (self.description is None):
+            raise ValueError("a run is worded by both its name and its description, or by neither")
         return self
 
     @property
@@ -164,6 +176,7 @@ class OperationHistoryResultV1(BaseModel):
 
     result_version: Literal[1] = 1
     profile_id: UUID
+    output_language: OutputLanguage
     observed_at: datetime
     runs: tuple[OperationHistoryRowV1, ...]
     run_count: NonNegativeInt
@@ -243,12 +256,15 @@ async def _attribute(
     return _Attribution.OWN
 
 
-def _row(snapshot: OperationPersistedSnapshot) -> OperationHistoryRowV1:
+def _row(snapshot: OperationPersistedSnapshot, *, language: OutputLanguage) -> OperationHistoryRowV1:
     """Project one journal snapshot onto its public row, reading no request, result or diagnostic."""
     receipt = snapshot.terminal_receipt
+    words = served_operation_words(snapshot.identity.definition_id, language=language)
     return OperationHistoryRowV1(
         operation_id=snapshot.operation_id,
         definition_id=snapshot.identity.definition_id,
+        name=None if words is None else words[0],
+        description=None if words is None else words[1],
         register_page=operation_destination(snapshot.identity.definition_id),
         started_at=snapshot.started_at,
         updated_at=snapshot.updated_at,
@@ -273,6 +289,7 @@ async def read_operation_history(
     ports: OperationHistoryPorts,
     *,
     profile_id: UUID,
+    language: OutputLanguage,
     limit: int,
     after: OperationHistoryCursorV1 | None,
     observed_at: datetime,
@@ -299,7 +316,7 @@ async def read_operation_history(
             continue
         attribution = await _attribute(ports, snapshot, profile_id=profile_id)
         if attribution is _Attribution.OWN:
-            own.append(_row(snapshot))
+            own.append(_row(snapshot, language=language))
         elif attribution is _Attribution.UNVERIFIABLE:
             unverifiable += 1
     own.sort(key=lambda row: (row.started_at, row.operation_id), reverse=True)
@@ -311,6 +328,7 @@ async def read_operation_history(
     page = tuple(later[:limit])
     return OperationHistoryResultV1(
         profile_id=profile_id,
+        output_language=language,
         observed_at=observed_at,
         runs=page,
         run_count=len(own),
@@ -340,7 +358,12 @@ class OperationHistoryListExecutor:
 
         async def capture() -> str:
             result = await read_operation_history(
-                ports, profile_id=payload.profile_id, limit=payload.limit, after=payload.after, observed_at=now()
+                ports,
+                profile_id=payload.profile_id,
+                language=payload.output_language,
+                limit=payload.limit,
+                after=payload.after,
+                observed_at=now(),
             )
             reference = await context.operands.put(result, written_at=now())
             await context.events.effect(OperationEffect.NONE)

@@ -5291,7 +5291,6 @@ desktop:
       refused: Refused
       succeeded: Succeeded
       timed_out: Timed out
-    phase: Phase {phase}
     read_again: Read again
     refresh: Refresh
     refusal_ref: Refusal reference {ref}
@@ -5303,6 +5302,7 @@ desktop:
     signed_out: Sign in to see the operation history.
     started: Started {time}
     title: Operations
+    unnamed: An operation this version no longer offers
     unreadable: 'Records that could not be read: {count}.'
     unverifiable: 'Records that could not be confirmed as this profile''s: {count}.'
     updated: Updated {time}

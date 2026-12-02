@@ -45,6 +45,7 @@ from cadrumo.application.operations.registry import OperationPublicDefinitionReg
 from cadrumo.application.persistence_errors import PersistenceDegradationError
 from cadrumo.application.user_profile.access_contracts import ProfileAccessBinding
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.hashing import content_hash_hex
 from cadrumo.core.operations import (
     OperationDurability,
@@ -253,12 +254,17 @@ def _journal(profile: SupervisedProfile) -> _Journal:
 
 
 def _read(
-    profile: SupervisedProfile, *, limit: int = 100, after: OperationHistoryCursorV1 | None = None
+    profile: SupervisedProfile,
+    *,
+    limit: int = 100,
+    after: OperationHistoryCursorV1 | None = None,
+    language: OutputLanguage = OutputLanguage.ES,
 ) -> OperationHistoryResultV1:
     return asyncio.run(
         read_operation_history(
             compose_operation_history_ports(str(profile.profile_id)),
             profile_id=profile.profile_id,
+            language=language,
             limit=limit,
             after=after,
             observed_at=_NOW,
@@ -309,6 +315,28 @@ def test_the_profile_runs_are_listed_newest_first_with_their_state_kept_verbatim
     assert by_number["5"].receipt is not None
     assert by_number["5"].receipt.refusal_ref == "REFUSED_PROFILE_ACCESS"
     assert by_number["5"].receipt.result_stored is False
+    assert listed.output_language is OutputLanguage.ES
+    assert (by_number["3"].name, by_number["3"].description) == (
+        "Añadir un movimiento",
+        "Añade a mano un movimiento a tus registros.",
+    )
+    assert by_number["4"].name == "Iniciar sesión en la AEAT"
+
+
+def test_each_run_is_named_in_the_language_asked_and_a_retired_operation_by_nothing(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        journal.admitted(1, definition_id="ledger.add", started_at=_T0, state="succeeded")
+        journal.admitted(2, definition_id="synthetic.retired.read", started_at=_T0 + timedelta(hours=1))
+        hungarian = _read(profile, language=OutputLanguage.HU)
+        english = _read(profile, language=OutputLanguage.EN)
+
+    by_number = {row.operation_id[-1]: row for row in hungarian.runs}
+    assert hungarian.output_language is OutputLanguage.HU
+    assert by_number["1"].name == "Tétel hozzáadása"
+    assert {row.operation_id[-1]: row.name for row in english.runs}["1"] == "Add a movement"
+    assert (by_number["2"].name, by_number["2"].description) == (None, None)
+    assert by_number["2"].definition_id == "synthetic.retired.read"
 
 
 def test_a_row_carries_no_request_result_or_private_reference(tmp_path: Path) -> None:
@@ -362,11 +390,20 @@ def test_a_worker_bound_to_another_profile_refuses_to_read_the_history(tmp_path:
     with supervised_profile(tmp_path / "profile", _composed()) as profile:
         ports = compose_operation_history_ports(str(profile.profile_id))
         with pytest.raises(ProfileAccessRefusedError) as refused:
-            asyncio.run(read_operation_history(ports, profile_id=uuid4(), limit=10, after=None, observed_at=_NOW))
+            asyncio.run(
+                read_operation_history(
+                    ports,
+                    profile_id=uuid4(),
+                    language=OutputLanguage.EN,
+                    limit=10,
+                    after=None,
+                    observed_at=_NOW,
+                )
+            )
         settled = profile.run(
             definition_id=OPERATIONS_HISTORY_LIST_DEFINITION_ID,
             subject_ref=profile_operation_subject(str(uuid4())),
-            payload=OperationHistoryListRequest(profile_id=uuid4()),
+            payload=OperationHistoryListRequest(profile_id=uuid4(), output_language=OutputLanguage.EN),
         )
 
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
@@ -457,13 +494,16 @@ def test_the_registered_read_settles_with_no_effect_and_projects_the_page(tmp_pa
         settled = profile.run(
             definition_id=OPERATIONS_HISTORY_LIST_DEFINITION_ID,
             subject_ref=profile_operation_subject(str(profile.profile_id)),
-            payload=OperationHistoryListRequest(profile_id=profile.profile_id, limit=1),
+            payload=OperationHistoryListRequest(
+                profile_id=profile.profile_id, output_language=OutputLanguage.CA, limit=1
+            ),
         )
         page = profile.result(settled, OperationHistoryResultV1)
 
     assert settled.receipt.condition is OperationTerminalCondition.SUCCEEDED
     assert settled.receipt.effect is OperationEffect.NONE
     assert page.profile_id == profile.profile_id
+    assert page.output_language is OutputLanguage.CA
     assert [row.operation_id[-1] for row in page.runs] == ["2"]
     assert page.run_count == 2
     assert page.next_cursor == page.runs[0].cursor
@@ -483,7 +523,7 @@ def test_access_is_the_signed_in_profile_own_period_independent_read(tmp_path: P
         request = OperationRequest(
             definition_id=OPERATIONS_HISTORY_LIST_DEFINITION_ID,
             subject_ref=profile_operation_subject(str(profile.profile_id)),
-            payload=OperationHistoryListRequest(profile_id=profile.profile_id),
+            payload=OperationHistoryListRequest(profile_id=profile.profile_id, output_language=OutputLanguage.EN),
         )
         context = OperationAccessContext(
             profile_id=profile.profile_id,
@@ -514,17 +554,21 @@ def test_access_is_the_signed_in_profile_own_period_independent_read(tmp_path: P
         {"after": {"started_at": _T0.replace(tzinfo=None).isoformat(), "operation_id": "a" * 64}},
         {"after": {"started_at": _T0.isoformat(), "operation_id": "short"}},
         {"include": "payloads"},
+        {"output_language": "xx"},
+        {"output_language": None},
     ),
 )
 def test_the_request_is_strict_and_bounded(fields: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
-        OperationHistoryListRequest.model_validate({"profile_id": uuid4(), **fields})
+        OperationHistoryListRequest.model_validate({"profile_id": uuid4(), "output_language": "es", **fields})
 
 
 def test_the_result_refuses_a_page_that_is_out_of_order_or_larger_than_the_profile_history() -> None:
     row = OperationHistoryRowV1(
         operation_id="a" * 64,
         definition_id="ledger.list",
+        name="Movimientos",
+        description="Lista los movimientos de tus registros.",
         register_page="ledger",
         started_at=_T0,
         updated_at=_T0,
@@ -537,6 +581,7 @@ def test_the_result_refuses_a_page_that_is_out_of_order_or_larger_than_the_profi
     older = row.model_copy(update={"operation_id": "b" * 64, "started_at": _T0 - timedelta(hours=1)})
     fields = {
         "profile_id": uuid4(),
+        "output_language": OutputLanguage.ES,
         "observed_at": _NOW,
         "next_cursor": None,
         "unreadable_records": 0,
@@ -550,3 +595,24 @@ def test_the_result_refuses_a_page_that_is_out_of_order_or_larger_than_the_profi
         OperationHistoryResultV1.model_validate({**fields, "runs": (row, older), "run_count": 1})
     with pytest.raises(ValidationError):
         OperationHistoryResultV1.model_validate({**fields, "runs": (row,), "run_count": 2, "next_cursor": older.cursor})
+
+
+def test_a_row_is_worded_by_both_its_name_and_its_description_or_by_neither() -> None:
+    row = {
+        "operation_id": "a" * 64,
+        "definition_id": "ledger.list",
+        "register_page": "ledger",
+        "started_at": _T0,
+        "updated_at": _T0,
+        "lifecycle": OperationLifecycle.RUNNING,
+        "effect": OperationEffect.NONE,
+        "phase_code": None,
+        "cancellation_requested": False,
+        "receipt": None,
+    }
+
+    OperationHistoryRowV1.model_validate({**row, "name": None, "description": None})
+    with pytest.raises(ValidationError):
+        OperationHistoryRowV1.model_validate({**row, "name": "Movimientos", "description": None})
+    with pytest.raises(ValidationError):
+        OperationHistoryRowV1.model_validate({**row, "name": None, "description": "Lista los movimientos."})

@@ -5404,7 +5404,6 @@ desktop:
       refused: Rechazada
       succeeded: Correcta
       timed_out: Tiempo agotado
-    phase: Fase {phase}
     read_again: Leer de nuevo
     refresh: Actualizar
     refusal_ref: Referencia del rechazo {ref}
@@ -5416,6 +5415,7 @@ desktop:
     signed_out: Inicia sesión para ver el historial de operaciones.
     started: Iniciada {time}
     title: Operaciones
+    unnamed: Una operación que esta versión ya no ofrece
     unreadable: 'Registros que no se pudieron leer: {count}.'
     unverifiable: 'Registros que no se pudieron confirmar como de este perfil: {count}.'
     updated: Actualizada {time}

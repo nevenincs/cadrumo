@@ -109,6 +109,7 @@ pub struct ReferenceAnswer(Value);
 #[derive(Deserialize)]
 struct HistoryPage {
     profile_id: String,
+    output_language: String,
     runs: Vec<Value>,
     next_cursor: Option<Value>,
 }
@@ -333,18 +334,26 @@ fn admit_operations_cursor(after: Option<Value>) -> Result<Option<Value>> {
 
 /// The history read for the held profile, the validated limit and the
 /// continuation, when there is one: nothing else is asked.
-fn operations_request(profile: &str, limit: u32, after: Option<&Value>) -> Value {
+fn operations_request(profile: &str, language: &str, limit: u32, after: Option<&Value>) -> Value {
     match after {
-        Some(cursor) => json!({"profile_id":profile, "limit":limit, "after":cursor}),
-        None => json!({"profile_id":profile, "limit":limit}),
+        Some(cursor) => {
+            json!({"profile_id":profile, "output_language":language, "limit":limit, "after":cursor})
+        }
+        None => json!({"profile_id":profile, "output_language":language, "limit":limit}),
     }
 }
 
-/// Passes on a history page only if it is the held profile's, lists runs, and
-/// holds no more of them than were asked for.
-fn operations_page(page: Value, profile: &str, limit: u32) -> Result<OperationsPage> {
+/// Passes on a history page only if it is the held profile's, in the language
+/// asked for, lists runs, and holds no more of them than were asked for.
+fn operations_page(
+    page: Value,
+    profile: &str,
+    language: &str,
+    limit: u32,
+) -> Result<OperationsPage> {
     let read: HistoryPage = serde_json::from_value(page.clone()).map_err(|_| protocol())?;
     if read.profile_id != profile
+        || read.output_language != language
         || read.runs.len() as u64 > u64::from(limit)
         || read
             .next_cursor
@@ -532,14 +541,18 @@ impl ProfileHost {
     }
     /// Lists the signed-in profile's operation history: one
     /// `operations.history.list` read of the validated limit and the opaque
-    /// continuation. The read is ephemeral and never enters the journal, and
-    /// the host runs, retries and cancels nothing: the page is passed on and
-    /// dropped, and none of it is logged.
+    /// continuation, each run named in `language`. The read is ephemeral and
+    /// never enters the journal, and the host runs, retries and cancels
+    /// nothing: the page is passed on and dropped, and none of it is logged.
     pub(super) async fn operations_history(
         &self,
         limit: u32,
         after: Option<Value>,
+        language: String,
     ) -> Result<OperationsPage> {
+        if !super::super::language::supported(&language) {
+            return Err(protocol());
+        }
         let limit = admit_operations_limit(limit)?;
         let after = admit_operations_cursor(after)?;
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
@@ -550,12 +563,12 @@ impl ProfileHost {
                 .run(
                     &person,
                     OPERATIONS_DEFINITION,
-                    operations_request(&profile, limit, after.as_ref()),
+                    operations_request(&profile, &language, limit, after.as_ref()),
                     false,
                 )
                 .await?;
             self.still_held(&person, &profile).await?;
-            operations_page(page, &profile, limit)
+            operations_page(page, &profile, &language, limit)
         })
         .await
         .unwrap_or_else(|_| Err(protocol()))
@@ -781,8 +794,10 @@ mod tests {
     }
 
     fn history_page(profile: &str, runs: usize, next: Value) -> Value {
-        json!({"result_version":1, "profile_id":profile, "observed_at":"2026-11-20T09:00:00Z",
+        json!({"result_version":1, "profile_id":profile, "output_language":"es",
+            "observed_at":"2026-11-20T09:00:00Z",
             "runs":vec![json!({"operation_id":"synthetic-run", "definition_id":"synthetic.read",
+                "name":"Lectura sintética", "description":"Una lectura de prueba.",
                 "register_page":null, "lifecycle":"settling", "effect":"unknown",
                 "cancellation_requested":false, "receipt":null}); runs],
             "run_count":runs, "next_cursor":next,
@@ -793,13 +808,13 @@ mod tests {
     fn the_history_asks_for_the_held_profile_the_limit_and_the_continuation_and_nothing_else() {
         assert_eq!(OPERATIONS_DEFINITION, "operations.history.list");
         assert_eq!(
-            operations_request(PROFILE, 25, None),
-            json!({"profile_id":PROFILE, "limit":25})
+            operations_request(PROFILE, "es", 25, None),
+            json!({"profile_id":PROFILE, "output_language":"es", "limit":25})
         );
         let cursor = json!({"started_at":"2026-11-20T09:00:00Z", "operation_id":"synthetic-run"});
         assert_eq!(
-            operations_request(PROFILE, 10, Some(&cursor)),
-            json!({"profile_id":PROFILE, "limit":10, "after":cursor})
+            operations_request(PROFILE, "hu", 10, Some(&cursor)),
+            json!({"profile_id":PROFILE, "output_language":"hu", "limit":10, "after":cursor})
         );
     }
 
@@ -842,23 +857,32 @@ mod tests {
             history_page(PROFILE, 0, json!(null)),
         ] {
             let sent =
-                serde_json::to_value(operations_page(served.clone(), PROFILE, 2).unwrap()).unwrap();
+                serde_json::to_value(operations_page(served.clone(), PROFILE, "es", 2).unwrap())
+                    .unwrap();
             assert_eq!(sent, served);
         }
     }
 
     #[test]
-    fn a_history_page_of_another_profile_or_of_too_many_runs_or_malformed_is_refused() {
-        assert!(operations_page(history_page("another", 1, json!(null)), PROFILE, 5).is_err());
-        assert!(operations_page(history_page(PROFILE, 3, json!(null)), PROFILE, 2).is_err());
-        assert!(operations_page(history_page(PROFILE, 1, json!("later")), PROFILE, 5).is_err());
+    fn a_history_page_of_another_profile_or_language_or_of_too_many_runs_or_malformed_is_refused() {
+        assert!(
+            operations_page(history_page("another", 1, json!(null)), PROFILE, "es", 5).is_err()
+        );
+        assert!(operations_page(history_page(PROFILE, 1, json!(null)), PROFILE, "en", 5).is_err());
+        assert!(operations_page(history_page(PROFILE, 3, json!(null)), PROFILE, "es", 2).is_err());
+        assert!(
+            operations_page(history_page(PROFILE, 1, json!("later")), PROFILE, "es", 5).is_err()
+        );
         let mut headless = history_page(PROFILE, 1, json!(null));
         headless.as_object_mut().unwrap().remove("profile_id");
-        assert!(operations_page(headless, PROFILE, 5).is_err());
+        assert!(operations_page(headless, PROFILE, "es", 5).is_err());
+        let mut unworded = history_page(PROFILE, 1, json!(null));
+        unworded.as_object_mut().unwrap().remove("output_language");
+        assert!(operations_page(unworded, PROFILE, "es", 5).is_err());
         let mut unlisted = history_page(PROFILE, 1, json!(null));
         unlisted.as_object_mut().unwrap().remove("runs");
-        assert!(operations_page(unlisted, PROFILE, 5).is_err());
-        assert!(operations_page(json!(null), PROFILE, 5).is_err());
+        assert!(operations_page(unlisted, PROFILE, "es", 5).is_err());
+        assert!(operations_page(json!(null), PROFILE, "es", 5).is_err());
     }
 
     #[test]

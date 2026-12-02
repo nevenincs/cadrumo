@@ -27,6 +27,7 @@ export type OperationHistoryCursorV1 = {
  */
 export type OperationHistoryListRequest = {
   profile_id: string;
+  output_language: OutputLanguage;
   limit?: number;
   after?: OperationHistoryCursorV1 | null;
 };
@@ -50,6 +51,7 @@ export type OperationHistoryReceiptV1 = {
 export type OperationHistoryResultV1 = {
   result_version: 1;
   profile_id: string;
+  output_language: OutputLanguage;
   observed_at: string;
   runs: OperationHistoryRowV1[];
   run_count: number;
@@ -60,10 +62,16 @@ export type OperationHistoryResultV1 = {
 
 /**
  * One run of the profile as the journal recorded it.
+ *
+ * `name` and `description` say the operation in the page's language; a run of
+ * an operation the catalogue no longer words has neither. `definition_id` is
+ * the run's protocol key, not words for a person.
  */
 export type OperationHistoryRowV1 = {
   operation_id: OperationId;
   definition_id: OperationDefinitionId;
+  name: string | null;
+  description: string | null;
   register_page: string | null;
   started_at: string;
   updated_at: string;
@@ -101,6 +109,16 @@ export type OperationTerminalCondition =
   | "cancelled"
   | "timed_out"
   | "interrupted";
+
+/**
+ * Closed enumeration of CLI / API output language BCP-47 tags.
+ *
+ * The four members match the locale catalogues committed under
+ * `src/cadrumo/locales/`. Adding a new operator-facing language requires
+ * landing the catalogue first and then extending this enum so the loader-side
+ * gates remain in sync.
+ */
+export type OutputLanguage = "es" | "en" | "ca" | "hu";
 
 /** The registered request of "operations.history.list"; the host fills the profile. */
 export type OperationsRequest = OperationHistoryListRequest;

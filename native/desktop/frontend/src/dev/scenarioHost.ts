@@ -696,8 +696,10 @@ export function scenarioHost(
         throw failure("timed_out", "cli");
       return referenceFixture(query);
     },
-    async operations(limit, after) {
-      say(`operations ${limit} ${after === null ? "-" : after.operation_id}`);
+    async operations(limit, after, language) {
+      say(
+        `operations ${limit} ${after === null ? "-" : after.operation_id} ${language}`,
+      );
       await wait(options.latencyMs);
       while (window.__scenarioOperationsHeld) await wait(20);
       if (
@@ -706,7 +708,7 @@ export function scenarioHost(
         (after !== null && window.__scenarioOperationsMoreRefused)
       )
         throw failure("timed_out", "cli");
-      return operationsFixture(limit, after, {
+      return operationsFixture(limit, after, language, {
         empty: scenario.views === "empty",
         damaged: window.__scenarioOperationsDamaged,
         unrecognised: window.__scenarioOperationsUnrecognised,

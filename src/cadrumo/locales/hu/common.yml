@@ -5369,7 +5369,6 @@ desktop:
       refused: Elutasítva
       succeeded: Sikeres
       timed_out: Időtúllépés
-    phase: 'Fázis: {phase}'
     read_again: Olvasd be újra
     refresh: Frissítés
     refusal_ref: 'Az elutasítás hivatkozása: {ref}'
@@ -5381,6 +5380,7 @@ desktop:
     signed_out: Jelentkezz be a műveleti előzmények megtekintéséhez.
     started: 'Indítva: {time}'
     title: Műveletek
+    unnamed: Olyan művelet, amelyet ez a verzió már nem kínál
     unreadable: 'Nem olvasható rekordok: {count}.'
     unverifiable: 'Nem igazolható, hogy ehhez a profilhoz tartoznak: {count}.'
     updated: 'Frissítve: {time}'
