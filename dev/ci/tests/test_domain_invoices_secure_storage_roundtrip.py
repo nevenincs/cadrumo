@@ -38,7 +38,6 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.adapters.outbound.fx.ecb_provider import ECB_RATE_SOURCE_ID
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from cadrumo.core.aggregation import IntracomOperationType, TravelAgencyMediationType
@@ -48,6 +47,7 @@ from cadrumo.domain.calculations.registry.iva_category_catalogue import require_
 from cadrumo.domain.calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.calculations.registry.travel_agency_mediation import require_travel_agency_mediation
+from cadrumo.domain.currency.service import ECB_RATE_SOURCE_ID
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.enums import (
     InvoiceClass,

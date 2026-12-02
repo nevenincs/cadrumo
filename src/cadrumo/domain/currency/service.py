@@ -29,6 +29,14 @@ from .models import (
 # without a publication); the bound adds margin so the walk cannot run unbounded.
 _MAX_DAYS_TO_NEXT_PUBLICATION = 7
 
+ECB_RATE_SOURCE_ID = "ecb_reference"
+"""The rate source stamped on a conversion read from the ECB euro reference series.
+
+Names the series specifically, not merely "an exchange-rate provider", because
+the stamp's job is to let a later reader re-fetch the same published
+observation and re-derive the stored euro figure (Ley 46/1998 art. 36).
+"""
+
 OPERATOR_DECLARED_RATE_SOURCE = "operator_declared"
 """The rate source stamped on a conversion whose rate the operator stated.
 

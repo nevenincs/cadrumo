@@ -7,7 +7,6 @@ from datetime import date
 from decimal import Decimal
 from typing import Final
 
-from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.render import tr as render_tr
 from ...core.period import Period
 from ...domain.bienes_inversion.register import (
@@ -602,11 +601,6 @@ def bien_inversion_threshold(*, operation_date: date, operation: PinnedAuthority
     if not isinstance(resolved, ResolvedScalarFact) or not isinstance(resolved.payload.value, Decimal):
         raise RegistryValidationError(f"{_BIEN_INVERSION_THRESHOLD_FACT_ID} must resolve to one decimal amount")
     return resolved.payload.value
-
-
-def has_converted_non_eur_amount(transaction: Transaction) -> bool:
-    """Report whether a foreign-currency amount has a EUR conversion."""
-    return transaction.raw.currency != DEFAULT_CURRENCY and transaction.value_in_eur is not None
 
 
 def missing_tax_fact_reason(transaction: Transaction) -> IvaLedgerAggregationIssueReason | None:

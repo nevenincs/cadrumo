@@ -1253,6 +1253,7 @@ application:
         investment_asset_id: Beruházási javak azonosítója
         irpf_category: IRPF-kategória
         iva_amount: IVA összege
+        iva_amount_eur: IVA összege euróban
         iva_category: IVA-kategória
         iva_rate: IVA-kulcs (például 0.21)
         notes: Megjegyzések
@@ -1264,6 +1265,7 @@ application:
         recargo_amount: Recargo de equivalencia összege
         source_jurisdiction: Forrás joghatóság (országkód)
         taxable_base: Adóalap
+        taxable_base_eur: Adóalap euróban
         usage_ratio_id: Használati arány azonosítója
         value_date: Értéknap (ÉÉÉÉ-HH-NN)
     confirmation_block:

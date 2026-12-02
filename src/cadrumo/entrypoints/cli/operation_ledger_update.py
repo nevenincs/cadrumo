@@ -98,7 +98,7 @@ def run_ledger_update(
     """Run one exact-profile update and correlate its full result and effect."""
     client = bound_profile_client(ctx)
     patch_fields: tuple[LedgerUpdatePatchField, ...] = tuple(
-        sorted(cast(LedgerUpdatePatchField, field) for field in patch.model_fields_set)
+        sorted(cast(LedgerUpdatePatchField, field) for field in patch.model_fields_set if field != "derive_eur_figures")
     )
     worker_patch = LedgerUpdatePatch.model_validate(
         {field: _wire_patch_value(getattr(patch, field)) for field in patch_fields},
@@ -109,6 +109,7 @@ def run_ledger_update(
         transaction_id=transaction_id,
         patch=worker_patch,
         patch_fields=patch_fields,
+        derive_eur_figures=patch.derive_eur_figures,
         actor=actor if (actor is not None and actor) else None,
     )
     completed = run_registered_operation(
@@ -189,6 +190,8 @@ def ledger_update_field_matches(
         "taxable_base",
         "iva_rate",
         "iva_amount",
+        "taxable_base_eur",
+        "iva_amount_eur",
         "irpf_category",
     }:
         return bool(getattr(transaction, field) == value)

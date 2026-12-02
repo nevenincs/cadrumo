@@ -2175,6 +2175,23 @@ errors:
       matches the expected schema - the data on disk has drifted from the current
       format. Run `aeat config repair` to diagnose and recover.
   transaction:
+    eur_figures_derivation:
+      native_figures_missing: This movement has no tax base or IVA rate of its own
+        yet, so there is nothing to convert. Classify it with its base and rate first.
+      not_foreign_currency: This movement is already in euros, so there are no euro
+        figures to work out.
+      rate_missing: This {currency} movement stores no exchange rate, so its euro
+        base and cuota cannot be worked out. State them yourself.
+      rate_not_at_devengo: The stored exchange rate is from {rate_date}, but the operation
+        accrued on {devengo_date}; article 79.Once of the IVA law takes the rate in
+        force at accrual. State the euro base and cuota yourself, or correct the rate.
+      rate_source_not_official: The stored exchange rate comes from {rate_source},
+        not from the European Central Bank reference rate or a rate you declared,
+        so it is not the rate article 79.Once of the IVA law names. State the euro
+        base and cuota yourself.
+      recargo_not_converted: This movement carries a recargo de equivalencia, whose
+        euro figure has no place to be stated yet, so its euro figures cannot be worked
+        out.
     import_source_invalid: the source is not a valid ledger document
     ledger_import_failed: 'The ledger file cannot be imported: {reason}'
     ledger_import_own_account_mismatch: The statement names a different account than

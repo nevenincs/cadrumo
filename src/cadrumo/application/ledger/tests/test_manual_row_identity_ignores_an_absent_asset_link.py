@@ -159,14 +159,14 @@ def test_a_keyed_retry_that_only_adds_an_asset_link_is_not_a_no_op() -> None:
     assert not command_matches_current(_keyed_command(investment_asset_id="bi-0001"), stored)
 
 
-def test_every_omitted_field_is_an_optional_command_field_defaulting_to_none() -> None:
-    """Omitting a field while ``None`` is lossless only when ``None`` is its default absence."""
+def test_every_omitted_field_is_an_optional_command_field_defaulting_to_absence() -> None:
+    """Omitting a field while absent is lossless only when ``None`` or ``()`` is its default absence."""
     fields = ManualLedgerTransactionCommand.model_fields
 
     assert set(fields) >= SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT, sorted(SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT)
     for name in SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT:
         assert not fields[name].is_required(), name
-        assert fields[name].default is None, name
+        assert fields[name].default in (None, ()), name
 
 
 def test_a_stated_vehicle_use_reaches_the_row_and_its_identity() -> None:

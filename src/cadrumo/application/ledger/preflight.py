@@ -62,6 +62,7 @@ from ...domain.transactions.irpf_categories import has_employment_irpf_category
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.usage_ratios.errors import CensoRatioMismatchError
+from ..aggregation.currency_predicates import lacks_eur_tax_substrate
 from ..aggregation.invoice_iva_source import (
     InvoiceIvaFinding,
     PeriodInvoiceIvaSide,
@@ -825,13 +826,18 @@ def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPrefligh
                 f"transaction currency {transaction.raw.currency!r} is not supported for modelo aggregation",
             ),
         )
+    if not lacks_eur_tax_substrate(transaction):
+        return ()
     return (
         _preflight_issue(
             transaction,
             LedgerPreflightIssueReason.MISSING_EUR_TAX_SUBSTRATE,
             (
                 f"transaction currency {transaction.raw.currency!r} has value_in_eur but taxable_base and "
-                "iva_amount remain native-currency facts; supply explicit EUR tax substrate or exclude the "
+                "iva_amount remain native-currency facts; supply explicit EUR tax substrate by stating the "
+                "euro base and cuota with "
+                "'aeat app ledger update <id> --taxable-base-eur <eur> --iva-amount-eur <eur>', derive them "
+                "from the stored rate with 'aeat app ledger update <id> --derive-eur-figures', or exclude the "
                 "row before modelo calculation"
             ),
         ),

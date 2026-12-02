@@ -39,6 +39,7 @@ CLASSIFICATION_DECISION_FIELDS: Final[frozenset[str]] = _MOVEMENT_FIELDS | {
     "taxable_base",
     "iva_amount",
     "recargo_amount",
+    "eur_tax_substrate",
     "irpf_category",
     "m210_income_classification",
     "deduction_fact_kind",

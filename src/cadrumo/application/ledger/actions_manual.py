@@ -94,13 +94,15 @@ _MANUAL_PROVIDER_NAME = "manual-ledger"
 #: identity. A field added to the command after rows were first written would
 #: otherwise enter the hash as ``null`` for every command that never uses it,
 #: re-addressing ordinary movements whose content had not changed. Each field
-#: listed here must default to ``None``, so omitting it when absent loses nothing
-#: a present value would say.
+#: listed here must default to ``None`` or ``()``, so omitting it when absent loses nothing
+#: a present value would say. An empty tuple is absent the same way.
 SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT = frozenset(
     {
         "accrual_date",
         "arrendamiento_ref",
         "concepto_capital_mobiliario",
+        "eur_tax_substrate",
+        "eur_tax_substrate_history",
         "exemption_article",
         "gasto_capital_inmobiliario",
         "inmueble_ref",
@@ -528,6 +530,8 @@ def transaction_from_command(
         "iva_rate": command.iva_rate,
         "iva_amount": command.iva_amount,
         "recargo_amount": command.recargo_amount,
+        "eur_tax_substrate": command.eur_tax_substrate,
+        "eur_tax_substrate_history": command.eur_tax_substrate_history,
         "irpf_category": command.irpf_category,
         "m210_income_classification": command.m210_income_classification,
         "usage_ratio_id": command.usage_ratio_id,
@@ -727,7 +731,7 @@ def source_sha256(command: ManualLedgerTransactionCommand, *, occurred_at: datet
     payload = {
         name: value
         for name, value in command.model_dump(mode="json").items()
-        if value is not None or name not in SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT
+        if name not in SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT or value not in (None, [])
     }
     payload["occurred_at"] = occurred_at.isoformat()
     return content_hash_hex(payload)

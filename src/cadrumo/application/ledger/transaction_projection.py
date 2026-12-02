@@ -152,6 +152,15 @@ class LedgerTransactionProjection(BaseModel):
     source_jurisdiction: str | None
     value_in_eur: str | None
     fx_rate: str | None
+    taxable_base_eur: str | None = None
+    """The euro base a foreign-currency row declares for IVA, stated or derived."""
+    iva_amount_eur: str | None = None
+    """The euro cuota a foreign-currency row declares for IVA, stated or derived."""
+    eur_figures_origin: str | None = None
+    """``stated`` or ``derived_from_stored_rate``; ``None`` when the row holds no euro figures."""
+    eur_figures_rate: str | None = None
+    eur_figures_rate_date: str | None = None
+    eur_figures_rate_source: str | None = None
     created_at: str
     modified_at: str
 

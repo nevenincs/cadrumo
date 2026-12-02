@@ -61,7 +61,12 @@ from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.models import Transaction
-from .currency_predicates import is_non_eur_without_conversion
+from .currency_predicates import (
+    effective_eur_iva_amount,
+    effective_eur_taxable_base,
+    is_non_eur_without_conversion,
+    lacks_eur_tax_substrate,
+)
 from .invoice_kind import invoice_kind_for_direction
 from .iva_cuota_disagreement import cuota_disagreement, eur_figure, percent_figure
 from .iva_ledger import (
@@ -72,7 +77,6 @@ from .iva_ledger import (
 )
 from .iva_ledger_classification import (
     business_proportionality_for,
-    has_converted_non_eur_amount,
     iva_category_deductible_proportion,
     iva_mixed_use_treatment_is_undetermined,
     iva_rate_kind_for,
@@ -201,14 +205,14 @@ def substrate_admission_issue(transaction: Transaction) -> IvaLedgerAggregationI
             reason=IvaLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY,
             detail=f"transaction currency {transaction.raw.currency!r} is not supported for IVA aggregation",
         )
-    if has_converted_non_eur_amount(transaction):
+    if lacks_eur_tax_substrate(transaction):
         return IvaLedgerAggregationIssue(
             transaction_id=transaction_id,
             reason=IvaLedgerAggregationIssueReason.MISSING_EUR_TAX_SUBSTRATE,
             detail=(
                 f"transaction currency {transaction.raw.currency!r} has a converted gross value_in_eur "
-                "but taxable_base/iva_amount remain native-currency facts; IVA aggregation requires "
-                "explicit EUR tax substrate"
+                "but taxable_base/iva_amount remain native-currency facts and it holds no euro base and "
+                "cuota of its own; IVA aggregation requires explicit EUR tax substrate"
             ),
         )
     return None
@@ -573,8 +577,10 @@ def _resolved_iva_transaction_amounts(
                 detail=missing_tax_fact_detail(missing_reason),
             ),
         )
-    taxable_base = transaction.taxable_base
-    iva_amount = transaction.iva_amount
+    # A foreign-currency row reaches here only holding its own euro figures
+    # (substrate_admission_issue), and those are what the declaration takes.
+    taxable_base = effective_eur_taxable_base(transaction)
+    iva_amount = effective_eur_iva_amount(transaction)
     iva_rate = transaction.iva_rate
     if taxable_base is None or iva_amount is None or iva_rate is None:
         msg = (

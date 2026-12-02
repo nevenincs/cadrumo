@@ -77,6 +77,7 @@ from .actions_manual import (
     transaction_from_command,
     written_origin,
 )
+from .eur_figures import EurFiguresRequest, EurFiguresWrite, eur_figures_after_write
 from .models import (
     LedgerRemovalBlocker,
     ManualLedgerTransactionCommand,
@@ -557,6 +558,7 @@ def prepare_manual_transaction_update(
 
 
 _EVIDENCE_PATCH_FIELDS = frozenset({"purchase_invoice_evidence_id", "attachment_ids"})
+_STATED_EUR_FIGURE_FIELDS = frozenset({"taxable_base_eur", "iva_amount_eur"})
 _RESTATEMENT_RECORD_FIELDS = (
     "classification_origin",
     "classified_by",
@@ -684,7 +686,10 @@ def update_manual_transaction_fields(
     # When ``reaffirm`` is True the operator explicitly requests re-application; skip the guard.
     # A person restating a classification another party decided is not a no-op: it makes the
     # row theirs, so it goes on to be written.
-    decides_classification = bool(_fields_set_to_a_value(patch) & CLASSIFICATION_DECISION_FIELDS)
+    # Stating the euro figures is a decision on the row's tax like any figure; deriving them is not.
+    decides_classification = bool(
+        _fields_set_to_a_value(patch) & (CLASSIFICATION_DECISION_FIELDS | _STATED_EUR_FIGURE_FIELDS)
+    )
     if (
         not reaffirm
         and "business_classification" in patch.model_fields_set
@@ -816,11 +821,30 @@ def command_from_patch(
     )
     input_classification = optional_patched(patch, patch_fields, "input_classification", current.input_classification)
     prorrata_sector_id = optional_patched(patch, patch_fields, "prorrata_sector_id", current.prorrata_sector_id)
+    value_date = patch.value_date if "value_date" in patch_fields else raw.value_date
+    operation_date = patch.operation_date if "operation_date" in patch_fields else current.operation_date
+    eur_tax_substrate, eur_tax_substrate_history = eur_figures_after_write(
+        current,
+        EurFiguresRequest(
+            stated=(patch.taxable_base_eur, patch.iva_amount_eur)
+            if {"taxable_base_eur", "iva_amount_eur"} & patch_fields
+            else None,
+            derive=patch.derive_eur_figures,
+        ),
+        EurFiguresWrite(
+            currency=currency,
+            taxable_base=taxable_base,
+            iva_rate=iva_rate,
+            iva_amount=iva_amount,
+            recargo_amount=recargo_amount,
+            devengo_date=operation_date or value_date or booked_date,
+        ),
+    )
     return ManualLedgerTransactionCommand(
         bucket_id=bucket_id,
         booked_date=booked_date,
-        value_date=patch.value_date if "value_date" in patch_fields else raw.value_date,
-        operation_date=patch.operation_date if "operation_date" in patch_fields else current.operation_date,
+        value_date=value_date,
+        operation_date=operation_date,
         accrual_date=patch.accrual_date if "accrual_date" in patch_fields else current.accrual_date,
         amount=amount,
         currency=currency,
@@ -834,6 +858,8 @@ def command_from_patch(
         iva_rate=iva_rate,
         iva_amount=iva_amount,
         recargo_amount=recargo_amount,
+        eur_tax_substrate=eur_tax_substrate,
+        eur_tax_substrate_history=eur_tax_substrate_history,
         irpf_category=irpf_category,
         m210_income_classification=m210_income_classification,
         usage_ratio_id=usage_ratio_id,

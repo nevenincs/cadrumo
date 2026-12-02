@@ -2345,6 +2345,25 @@ errors:
       ya no coincide con el esquema esperado - los datos en disco han divergido del
       formato actual. Ejecuta `aeat config repair` para diagnosticar y recuperar.
   transaction:
+    eur_figures_derivation:
+      native_figures_missing: Este movimiento aún no tiene base imponible ni tipo
+        de IVA propios, así que no hay nada que convertir. Clasifícalo primero con
+        su base y su tipo.
+      not_foreign_currency: Este movimiento ya está en euros, así que no hay importes
+        en euros que calcular.
+      rate_missing: Este movimiento en {currency} no guarda ningún tipo de cambio,
+        así que no se pueden calcular su base y su cuota en euros. Indícalas tú.
+      rate_not_at_devengo: El tipo de cambio guardado es del {rate_date}, pero la
+        operación se devengó el {devengo_date}; el artículo 79.Once de la Ley del
+        IVA toma el tipo vigente en el devengo. Indica tú la base y la cuota en euros,
+        o corrige el tipo.
+      rate_source_not_official: El tipo de cambio guardado procede de {rate_source},
+        no del tipo de referencia del Banco Central Europeo ni de un tipo que hayas
+        declarado, así que no es el tipo que fija el artículo 79.Once de la Ley del
+        IVA. Indica tú la base y la cuota en euros.
+      recargo_not_converted: Este movimiento lleva recargo de equivalencia, cuyo importe
+        en euros aún no tiene dónde indicarse, así que no se pueden calcular sus importes
+        en euros.
     import_source_invalid: el origen no es un extracto bancario válido
     ledger_import_failed: 'No se puede importar el extracto bancario: {reason}'
     ledger_import_own_account_mismatch: El extracto indica una cuenta distinta de

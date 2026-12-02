@@ -31,6 +31,7 @@ from ...domain.iva.schema import EUMemberState, IvaCategory
 from ...domain.iva.vehicle_use import require_iva_vehicle_use
 from ...domain.transactions.enums import MANUAL_ENTRY_CLASSIFICATIONS, BusinessClassification, TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.eur_tax_substrate import EurTaxSubstrate, stated_eur_tax_substrate
 from ...domain.transactions.irpf_categories import require_ledger_irpf_category
 from ...domain.transactions.model_validation import validate_figures_without_business
 from ..prorrata_register.ports import ProrrataRegisterRepositoryFactory
@@ -92,6 +93,7 @@ def prepare_ledger_add_command(
         effective_date=booked_date,
         operation=operation,
     )
+    eur_tax_substrate = _stated_eur_figures(payload)
     return ManualLedgerTransactionCommand(
         bucket_id=str(payload.profile_id),
         booked_date=booked_date,
@@ -109,6 +111,8 @@ def prepare_ledger_add_command(
         taxable_base=parse_ledger_add_decimal(payload.taxable_base, label="taxable-base"),
         iva_rate=parse_ledger_add_decimal(payload.iva_rate, label="iva-rate", max_fraction_digits=None),
         iva_amount=parse_ledger_add_decimal(payload.iva_amount, label="iva-amount"),
+        eur_tax_substrate=eur_tax_substrate,
+        eur_tax_substrate_history=() if eur_tax_substrate is None else (eur_tax_substrate,),
         iva_category=registry_facts.iva_category,
         deduction_fact_kind=registry_facts.deduction_kind,
         investment_asset_id=payload.investment_asset_id,
@@ -148,6 +152,17 @@ def prepare_ledger_add_command(
         source_jurisdiction=source_jurisdiction,
         own_account_id=payload.own_account_id,
     )
+
+
+def _stated_eur_figures(payload: LedgerAddRequest) -> EurTaxSubstrate | None:
+    """Return the euro base and cuota the person states for a foreign-currency row, if any."""
+    base = parse_ledger_add_decimal(payload.taxable_base_eur, label="taxable-base-eur")
+    cuota = parse_ledger_add_decimal(payload.iva_amount_eur, label="iva-amount-eur")
+    if base is None and cuota is None:
+        return None
+    if base is None or cuota is None:
+        raise TransactionValidationError("the euro base and the euro cuota are stated together")
+    return stated_eur_tax_substrate(taxable_base_eur=base, iva_amount_eur=cuota)
 
 
 def _resolve_ledger_add_dates(payload: LedgerAddRequest) -> tuple[date, date | None, Decimal]:

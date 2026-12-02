@@ -55,6 +55,9 @@ _DELIBERATE_EXCLUSIONS: dict[str, str] = {
     # The match key itself: the stored row was already resolved by the clock-free
     # provider id derived from it, so both sides are equal by construction.
     "idempotency_key": "the match key itself",
+    # Follows from the current euro figures, which are compared: a retry that
+    # changes the history changes the current pair it ends in.
+    "eur_tax_substrate_history": "follows from the compared current euro figures",
 }
 
 # The one command field whose projection key is deliberately renamed:

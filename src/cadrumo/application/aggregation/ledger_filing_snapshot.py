@@ -206,6 +206,15 @@ FINGERPRINT_FIELDS_V9: tuple[tuple[str, str], ...] = (
     ("concepto_capital_mobiliario", "concepto_capital_mobiliario"),
 )
 
+# V10 adds a foreign-currency row's own euro base and cuota (LIVA art. 79.Once):
+# a Modelo 303 declares them, and stating, deriving or replacing them moves no
+# native amount or rate V9 watches.
+FINGERPRINT_FIELDS_V10: tuple[tuple[str, str], ...] = (
+    *FINGERPRINT_FIELDS_V9,
+    ("taxable_base_eur", "eur_tax_substrate.taxable_base_eur"),
+    ("iva_amount_eur", "eur_tax_substrate.iva_amount_eur"),
+)
+
 _FINGERPRINT_FIELD_SETS: Final[Mapping[int, tuple[tuple[str, str], ...]]] = {
     1: FINGERPRINT_FIELDS_V1,
     2: FINGERPRINT_FIELDS_V2,
@@ -215,10 +224,11 @@ _FINGERPRINT_FIELD_SETS: Final[Mapping[int, tuple[tuple[str, str], ...]]] = {
     7: FINGERPRINT_FIELDS_V7,
     8: FINGERPRINT_FIELDS_V8,
     9: FINGERPRINT_FIELDS_V9,
+    10: FINGERPRINT_FIELDS_V10,
 }
 
 #: The version every NEW snapshot is sealed under.
-CURRENT_FINGERPRINT_FIELD_SET_VERSION: Final = 9
+CURRENT_FINGERPRINT_FIELD_SET_VERSION: Final = 10
 
 #: The first version whose hash sees a row's operation date.
 OPERATION_DATE_FIELD_SET_VERSION: Final = 5

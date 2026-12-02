@@ -1269,6 +1269,7 @@ application:
         investment_asset_id: Identificador del bien de inversión
         irpf_category: Categoría de IRPF
         iva_amount: Cuota de IVA
+        iva_amount_eur: Cuota de IVA en euros
         iva_category: Categoría de IVA
         iva_rate: Tipo de IVA (por ejemplo 0.21)
         notes: Notas
@@ -1280,6 +1281,7 @@ application:
         recargo_amount: Importe del recargo de equivalencia
         source_jurisdiction: Jurisdicción de origen (código de país)
         taxable_base: Base imponible
+        taxable_base_eur: Base imponible en euros
         usage_ratio_id: Identificador del porcentaje de uso
         value_date: Fecha valor (AAAA-MM-DD)
     confirmation_block:

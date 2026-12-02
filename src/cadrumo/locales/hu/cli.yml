@@ -3629,6 +3629,7 @@ cli:
         a bemenet az általános százalékkal vonható le. A besorolás csak érvényes prorrata
         especial választás mellett alkalmazható.'
       irpf_category_help: IRPF-specifikus kategóriakulcs.
+      iva_amount_eur_help: IVA-összeg euróban, más pénznemű mozgáshoz.
       iva_amount_help: Opcionális IVA-összeg a soron.
       iva_rate_help: Opcionális IVA-kulcs tizedes törtként.
       notes_help: A megjegyzéseid, a tranzakcióval együtt tárolva.
@@ -3660,6 +3661,7 @@ cli:
       system_state_not_assignable: 'A(z) ''%{value}'' besorolást a Cadrumo automatikusan
         állítja be, kézzel nem adható meg. Válassz egyet: BUSINESS, PERSONAL, MIXED,
         vagy hagyd ki a --classification kapcsolót, hogy a sor besorolatlan maradjon.'
+      taxable_base_eur_help: Adóalap euróban, más pénznemű mozgáshoz.
       taxable_base_help: ÁFA-mentes alapösszeg.
       usage_ratio_help: A beállított használati arány azonosítója, nem tetszőleges
         szöveg. Új arány létrehozása vagy hozzárendelése előtt ellenőrizd a beállított
@@ -3804,6 +3806,7 @@ cli:
         jövedelem, ha az adózó nem a szerző, és gazdasági tevékenységből származó
         jövedelem a LIRPF 27. cikke szerint, ha az, és folytatja a tevékenységet.
         Az összes azonosítóért tekintsd meg a nyilvántartásod kategóriakatalógusát.
+      iva_amount_eur_help: IVA-összeg euróban, más pénznemű mozgáshoz.
       iva_amount_help: IVA-összeg.
       iva_category_help: Explicit IVA-kategória felülbírálat erre a tranzakcióra (pl.
         intra_community_supply, export_third_country_zero_rated, export_assimilated_zero_rated,
@@ -3880,6 +3883,7 @@ cli:
         sort tartalmazhat.
       system_state_not_assignable: 'A(z) ''%{value}'' besorolást a Cadrumo automatikusan
         állítja be, kézzel nem adható meg. Válassz egyet: BUSINESS, PERSONAL, MIXED.'
+      taxable_base_eur_help: Adóalap euróban, más pénznemű mozgáshoz.
       taxable_base_help: Adóköteles alapösszeg.
     counterparty:
       errors:
@@ -4291,6 +4295,8 @@ cli:
       counterparty_help: Új szerződő fél leírása.
       currency_help: Új háromjegyű ISO 4217 pénznemkód.
       date_help: Új könyvelési dátum (ÉÉÉÉ-HH-NN).
+      derive_eur_figures_help: Az euróban vett adóalap és adó kiszámítása a tárolt,
+        teljesítéskori árfolyammal (IVA-törvény 79.Once cikk).
       description_help: Új narratíva.
       direction_help: Új tranzakciós irány.
       group_help: Szervezeti csoportcímke hozzárendelése (üres szöveg törli).
@@ -4299,11 +4305,13 @@ cli:
       id_help: A frissítendő tranzakció azonosítója (vagy egyértelmű hexadecimális
         előtag).
       irpf_category_help: Új IRPF-specifikus kategóriakulcs.
+      iva_amount_eur_help: IVA-összeg euróban, más pénznemű mozgáshoz.
       iva_amount_help: Új IVA-összeg.
       iva_rate_help: Új IVA-kulcs tizedes törtként.
       notes_help: Az új megjegyzéseid.
       operation_date_help: Az áfa új esedékessége a LIVA 75. cikke szerint (ÉÉÉÉ-HH-NN).
         Előlegnél a beérkezés napja.
+      taxable_base_eur_help: Adóalap euróban, más pénznemű mozgáshoz.
       taxable_base_help: Új ÁFA-mentes alapösszeg.
       value_date_help: Új értékdátum (ÉÉÉÉ-HH-NN).
     view:

@@ -3658,6 +3658,7 @@ cli:
         l''input es dedueix al percentatge general. La classificació només és operativa
         mentre s''aplica una elecció de prorrata especial.'
       irpf_category_help: Categoria d'IRPF per a càlculs de models
+      iva_amount_eur_help: Quota d'IVA en euros, per a un moviment en una altra divisa
       iva_amount_help: Import d'IVA de la transacció
       iva_rate_help: Tipus d'IVA com a decimal, per exemple 0.21
       notes_help: Les teves notes, desades amb el moviment
@@ -3689,6 +3690,8 @@ cli:
       system_state_not_assignable: 'La classificació ''%{value}'' l''assigna Cadrumo
         automàticament i no es pot establir a mà. Tria''n una: BUSINESS, PERSONAL,
         MIXED, o omet --classification per deixar la fila sense classificar.'
+      taxable_base_eur_help: Base imposable en euros, per a un moviment en una altra
+        divisa
       taxable_base_help: Import de base imposable
       usage_ratio_help: Identificador d'una proporció d'ús configurada, no text lliure.
         Consulta les proporcions i categories admeses abans de crear-la o assignar-la;
@@ -3830,6 +3833,7 @@ cli:
         25.4 LIRPF quan el contribuent no és l'autor, i activitat econòmica segons
         l'art. 27 LIRPF quan sí que ho és i exerceix l'activitat. Consulta el catàleg
         de categories dels teus registres per veure tots els identificadors.
+      iva_amount_eur_help: Quota d'IVA en euros, per a un moviment en una altra divisa
       iva_amount_help: Import d'IVA
       iva_category_help: Categoria d'IVA explícita per a aquesta transacció (p. ex.
         intra_community_supply, export_third_country_zero_rated, export_assimilated_zero_rated,
@@ -3909,6 +3913,8 @@ cli:
       system_state_not_assignable: 'La classificació ''%{value}'' l''assigna Cadrumo
         automàticament i no es pot establir a mà. Tria''n una: BUSINESS, PERSONAL,
         MIXED.'
+      taxable_base_eur_help: Base imposable en euros, per a un moviment en una altra
+        divisa
       taxable_base_help: Import de base imposable
     counterparty:
       errors:
@@ -4314,6 +4320,8 @@ cli:
       counterparty_help: Nova descripció de la contrapart
       currency_help: Nou codi de moneda ISO 4217
       date_help: Nova data comptable (AAAA-MM-DD)
+      derive_eur_figures_help: Calcula la base i la quota en euros amb el tipus de
+        canvi desat en la meritació (art. 79.Once de la Llei de l'IVA)
       description_help: Nova descripció de la transacció
       direction_help: Nou sentit de la transacció
       group_help: Assigna una etiqueta de grup organitzativa (cadena buida per esborrar-la).
@@ -4321,11 +4329,14 @@ cli:
         completament el valor desat
       id_help: Id (o prefix hexadecimal no ambigu) del moviment que vols actualitzar
       irpf_category_help: Nova categoria d'IRPF per a càlculs de models
+      iva_amount_eur_help: Quota d'IVA en euros, per a un moviment en una altra divisa
       iva_amount_help: Nou import d'IVA
       iva_rate_help: Nou tipus d'IVA com a decimal
       notes_help: Les teves notes noves
       operation_date_help: Nova data de la meritació de l'IVA segons l'art. 75 LIVA
         (AAAA-MM-DD). En una bestreta, la data del cobrament.
+      taxable_base_eur_help: Base imposable en euros, per a un moviment en una altra
+        divisa
       taxable_base_help: Nou import de base imposable
       value_date_help: Nova data valor (AAAA-MM-DD)
     view:

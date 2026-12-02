@@ -2362,6 +2362,25 @@ errors:
       ja no coincideix amb l'esquema esperat - les dades al disc han divergit del
       format actual. Executa `aeat config repair` per diagnosticar i recuperar.
   transaction:
+    eur_figures_derivation:
+      native_figures_missing: Aquest moviment encara no té base imposable ni tipus
+        d'IVA propis, així que no hi ha res a convertir. Classifica'l primer amb la
+        base i el tipus.
+      not_foreign_currency: Aquest moviment ja és en euros, així que no hi ha imports
+        en euros per calcular.
+      rate_missing: Aquest moviment en {currency} no desa cap tipus de canvi, així
+        que no se'n poden calcular la base i la quota en euros. Indica-les tu.
+      rate_not_at_devengo: El tipus de canvi desat és del {rate_date}, però l'operació
+        es va meritar el {devengo_date}; l'article 79.Once de la Llei de l'IVA pren
+        el tipus vigent en la meritació. Indica tu la base i la quota en euros, o
+        corregeix el tipus.
+      rate_source_not_official: El tipus de canvi desat prové de {rate_source}, no
+        del tipus de referència del Banc Central Europeu ni d'un tipus que hagis declarat,
+        així que no és el tipus que fixa l'article 79.Once de la Llei de l'IVA. Indica
+        tu la base i la quota en euros.
+      recargo_not_converted: Aquest moviment porta recàrrec d'equivalència, l'import
+        en euros del qual encara no es pot indicar enlloc, així que no se'n poden
+        calcular els imports en euros.
     import_source_invalid: l'origen no és un extracte bancari vàlid
     ledger_import_failed: 'No es pot importar l''extracte bancari: {reason}'
     ledger_import_own_account_mismatch: L'extracte indica un compte diferent del compte

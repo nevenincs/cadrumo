@@ -2227,6 +2227,22 @@ errors:
       nem egyezik a várt sémával; a lemezen lévő adatok eltértek a jelenlegi formátumtól.
       Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.
   transaction:
+    eur_figures_derivation:
+      native_figures_missing: Ennek a mozgásnak még nincs saját adóalapja vagy IVA-kulcsa,
+        így nincs mit átváltani. Előbb sorold be az adóalappal és a kulccsal.
+      not_foreign_currency: Ez a mozgás már euróban van, így nincs kiszámítandó euróösszeg.
+      rate_missing: Ez a(z) {currency} pénznemű mozgás nem tárol árfolyamot, így az
+        euróban vett adóalap és adó nem számítható ki. Add meg őket te.
+      rate_not_at_devengo: A tárolt árfolyam {rate_date} napi, de a művelet {devengo_date}
+        napján teljesült; az IVA-törvény 79.Once cikke a teljesítéskor érvényes árfolyamot
+        veszi. Add meg te az euróban vett adóalapot és adót, vagy javítsd az árfolyamot.
+      rate_source_not_official: A tárolt árfolyam forrása {rate_source}, nem az Európai
+        Központi Bank referencia-árfolyama és nem általad megadott árfolyam, ezért
+        nem az IVA-törvény 79.Once cikke szerinti árfolyam. Add meg te az euróban
+        vett adóalapot és adót.
+      recargo_not_converted: Ez a mozgás kiegyenlítő pótlékot (recargo de equivalencia)
+        tartalmaz, amelynek euróösszegét még nem lehet sehol megadni, ezért az euróösszegek
+        nem számíthatók ki.
     import_source_invalid: A forrás nem érvényes főkönyvi dokumentum
     ledger_import_failed: 'A főkönyvi fájl nem importálható: {reason}'
     ledger_import_own_account_mismatch: A kivonat más számlát nevez meg, mint a(z)

@@ -1201,6 +1201,7 @@ application:
         investment_asset_id: Capital good id
         irpf_category: IRPF category
         iva_amount: IVA amount
+        iva_amount_eur: IVA amount in euros
         iva_category: IVA category
         iva_rate: IVA rate (for example 0.21)
         notes: Notes
@@ -1212,6 +1213,7 @@ application:
         recargo_amount: Equivalence surcharge amount
         source_jurisdiction: Source jurisdiction (country code)
         taxable_base: Taxable base
+        taxable_base_eur: Tax base in euros
         usage_ratio_id: Usage ratio id
         value_date: Value date (YYYY-MM-DD)
     confirmation_block:

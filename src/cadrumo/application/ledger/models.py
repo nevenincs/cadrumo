@@ -53,6 +53,7 @@ from ...domain.iva.schema import EUMemberState, IvaCategory, IvaExemptionArticle
 from ...domain.iva.vehicle_use import IvaVehicleUse
 from ...domain.transactions.enums import TRANSFER_ALLOWED_STATES, BusinessClassification, TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.eur_tax_substrate import EurTaxSubstrate
 from ...domain.transactions.lineage_models import (
     TransactionEditLineageEntry,
     TransactionEvidenceProvenanceEntry,
@@ -229,6 +230,11 @@ class ManualLedgerTransactionCommand(ManualLedgerTransactionInput):
     iva_rate: Decimal | None = None
     iva_amount: Decimal | None = None
     recargo_amount: Decimal | None = None
+    #: The euro base and cuota a foreign-currency row declares for IVA, and every
+    #: pair the row has carried (LIVA art. 79.Once). Built by the write path from
+    #: what the person states or asks to derive; never inferred.
+    eur_tax_substrate: EurTaxSubstrate | None = None
+    eur_tax_substrate_history: tuple[EurTaxSubstrate, ...] = ()
     irpf_category: _LedgerOptionalText = None
     m210_income_classification: M210IncomeClassification | None = None
     usage_ratio_id: _LedgerOptionalText = None
@@ -414,6 +420,13 @@ class ManualLedgerTransactionPatch(ManualLedgerTransactionInput):
     iva_rate: Decimal | None = None
     iva_amount: Decimal | None = None
     recargo_amount: Decimal | None = None
+    #: The euro base and cuota the person states for a foreign-currency row. Set
+    #: together; both cleared together withdraws the stated pair.
+    taxable_base_eur: Decimal | None = None
+    iva_amount_eur: Decimal | None = None
+    #: Work the euro base and cuota out from the row's stored rate at the devengo
+    #: (LIVA art. 79.Once) instead of stating them.
+    derive_eur_figures: bool = False
     irpf_category: _LedgerOptionalText = None
     m210_income_classification: M210IncomeClassification | None = None
     usage_ratio_id: _LedgerOptionalText = None
@@ -450,6 +463,19 @@ class ManualLedgerTransactionPatch(ManualLedgerTransactionInput):
     def _require_change(self) -> Self:
         if not self.model_fields_set:
             raise TransactionValidationError("manual ledger patch must carry at least one field")
+        return self
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _euro_figures_are_one_answer(self) -> Self:
+        """State both euro figures or neither, and either state them or derive them."""
+        stated = {"taxable_base_eur", "iva_amount_eur"} & self.model_fields_set
+        if stated and len(stated) != 2:
+            raise TransactionValidationError("the euro base and the euro cuota are stated together")
+        if stated and (self.taxable_base_eur is None) != (self.iva_amount_eur is None):
+            raise TransactionValidationError("the euro base and the euro cuota are stated together")
+        if stated and self.derive_eur_figures:
+            raise TransactionValidationError("euro figures are either stated or derived from the stored rate, not both")
         return self
 
 
@@ -545,6 +571,14 @@ class LedgerTransactionPayload(_LedgerCountryCodeModel):
     # the converted value rather than only the native amount. None for EUR rows.
     value_in_eur: str | None = None
     fx_rate: str | None = None
+    # The euro base and cuota a foreign-currency row declares for IVA (LIVA art.
+    # 79.Once), how they came to be, and the conversion a derived pair names.
+    taxable_base_eur: str | None = None
+    iva_amount_eur: str | None = None
+    eur_figures_origin: str | None = None
+    eur_figures_rate: str | None = None
+    eur_figures_rate_date: str | None = None
+    eur_figures_rate_source: str | None = None
     # Persistence-record lifecycle timestamps (ledger-interface-contract D6),
     # rendered as ISO-8601 strings.
     created_at: str

@@ -3675,6 +3675,7 @@ cli:
         por lo que el IVA soportado se deduce al porcentaje general. La clasificación
         solo es operativa mientras se aplica una elección de prorrata especial.'
       irpf_category_help: Categoría de IRPF para cálculos de modelos
+      iva_amount_eur_help: Cuota de IVA en euros, para un movimiento en otra divisa
       iva_amount_help: Importe de IVA de la transacción
       iva_rate_help: Tipo de IVA como decimal, por ejemplo 0.21
       notes_help: Tus notas, guardadas con el movimiento
@@ -3709,6 +3710,7 @@ cli:
       system_state_not_assignable: 'La clasificación ''%{value}'' la asigna Cadrumo
         automáticamente y no puede establecerse a mano. Elige una de: BUSINESS, PERSONAL,
         MIXED, u omite --classification para dejar la fila sin clasificar.'
+      taxable_base_eur_help: Base imponible en euros, para un movimiento en otra divisa
       taxable_base_help: Importe de base imponible
       usage_ratio_help: Identificador de una proporción de uso configurada, no texto
         libre. Consulta las proporciones y categorías admitidas antes de crearla o
@@ -3849,6 +3851,7 @@ cli:
         LIRPF cuando el contribuyente no es el autor, y rendimientos de actividades
         económicas según el art. 27 LIRPF cuando sí lo es y ejerce la actividad. Consulta
         el catálogo de categorías de tus registros para ver todos los identificadores.
+      iva_amount_eur_help: Cuota de IVA en euros, para un movimiento en otra divisa
       iva_amount_help: Importe de IVA
       iva_category_help: Categoría de IVA explícita para esta transacción (p. ej.
         intra_community_supply, export_third_country_zero_rated, export_assimilated_zero_rated,
@@ -3927,6 +3930,7 @@ cli:
       system_state_not_assignable: 'La clasificación ''%{value}'' la asigna Cadrumo
         automáticamente y no puede establecerse a mano. Elige una de: BUSINESS, PERSONAL,
         MIXED.'
+      taxable_base_eur_help: Base imponible en euros, para un movimiento en otra divisa
       taxable_base_help: Importe de base imponible
     counterparty:
       errors:
@@ -4331,6 +4335,8 @@ cli:
       counterparty_help: Nueva descripción de la contraparte
       currency_help: Nuevo código de moneda ISO 4217
       date_help: Nueva fecha contable (AAAA-MM-DD)
+      derive_eur_figures_help: Calcula la base y la cuota en euros con el tipo de
+        cambio guardado en el devengo (art. 79.Once de la Ley del IVA)
       description_help: Nueva descripción de la transacción
       direction_help: Nuevo sentido de la transacción
       group_help: Asignar una etiqueta de grupo organizativa (cadena vacía para borrarla).
@@ -4338,11 +4344,13 @@ cli:
         por completo el valor guardado
       id_help: Id (o prefijo hexadecimal no ambiguo) del movimiento que quieres actualizar
       irpf_category_help: Nueva categoría de IRPF para cálculos de modelos
+      iva_amount_eur_help: Cuota de IVA en euros, para un movimiento en otra divisa
       iva_amount_help: Nuevo importe de IVA
       iva_rate_help: Nuevo tipo de IVA como decimal
       notes_help: Tus notas nuevas
       operation_date_help: Nueva fecha del devengo del IVA según el art. 75 LIVA (AAAA-MM-DD).
         En un anticipo, la fecha del cobro.
+      taxable_base_eur_help: Base imponible en euros, para un movimiento en otra divisa
       taxable_base_help: Nuevo importe de base imponible
       value_date_help: Nueva fecha valor (AAAA-MM-DD)
     view:
