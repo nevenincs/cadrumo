@@ -61,6 +61,7 @@ from ..calculations.cross_period_models import (
     CrossPeriodDependencyRequirement,
     CrossPeriodExpectedMemberSet,
     OperatorAttestedValue,
+    OperatorStatementDrift,
     StatedFigureGround,
     operator_value_attestations,
 )
@@ -739,6 +740,28 @@ def _cross_period_attestation_conflict_findings(
     )
 
 
+def _statement_drift_facts(
+    verdict: CrossPeriodCleanStateVerdict,
+    requirement: CrossPeriodDependencyRequirement,
+    drift: OperatorStatementDrift,
+) -> dict[str, str | int]:
+    """The facts of one stale figure: those of the stated figure, the declaration it came from and its figure now."""
+    stated = drift.stated
+    return {
+        "source_modelo": requirement.source_modelo,
+        "source_filing_year": requirement.filing_year,
+        "source_period": requirement.period.registry_token,
+        "binding_id": stated.binding_id,
+        "stated_binding": stated.binding_id,
+        "value": stated.value,
+        "target_modelo": verdict.target_modelo,
+        "target_filing_year": verdict.target_filing_year,
+        "target_period": verdict.target_period.registry_token,
+        "stated_on_period": drift.stated_on_period,
+        "current_value": drift.current_value,
+    }
+
+
 def _cross_period_statement_drift_findings(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
@@ -755,11 +778,7 @@ def _cross_period_statement_drift_findings(
             kind=ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN,
             severity=ModeloVerificationFindingSeverity.BLOCKING,
             message_locale_key="application.modelo.findings.cross_period_dependency_statement_drift",
-            message_facts={
-                **_stated_figure_facts(verdict, requirement, drift.stated),
-                "stated_on_period": drift.stated_on_period,
-                "current_value": drift.current_value,
-            },
+            message_facts=_statement_drift_facts(verdict, requirement, drift),
             legal_refs=_cross_period_requirement_legal_refs(requirement),
             source_refs=_cross_period_requirement_source_refs(requirement),
         )
