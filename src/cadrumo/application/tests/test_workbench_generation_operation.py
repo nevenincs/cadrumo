@@ -19,6 +19,15 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from cadrumo.application import workbench_generation_operation as generation_operation_module
+from cadrumo.application.ledger.workspace import (
+    LedgerAffectedDeclarationRefV1,
+    LedgerWorkspaceArea,
+    LedgerWorkspaceAreaStateV1,
+    LedgerWorkspaceAvailability,
+    LedgerWorkspaceProjectionV1,
+    LedgerWorkspaceSource,
+    LedgerWorkspaceStatus,
+)
 from cadrumo.application.modelo.declarations_calendar import (
     DeclarationsCalendarEntryRefV1,
     DeclarationsCalendarProjectionV1,
@@ -117,6 +126,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.deadlines.festivos import DeadlineHolidayCoverage
 from cadrumo.domain.deadlines.models import ObligationStatus
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
+from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.filing_record import (
     AeatConfirmationState,
     FilingDeclarationKind,
@@ -124,6 +134,7 @@ from cadrumo.domain.modelos.filing_record import (
     ModeloRecordCatalogue,
     ModeloRecordStatus,
 )
+from cadrumo.domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from cadrumo.domain.modelos.protocols import (
     CalculationRevisionCatalogueRepositoryProtocol,
     ModeloRecordCatalogueRepositoryProtocol,
@@ -172,6 +183,7 @@ def _generation(
     calendar: DeclarationsCalendarProjectionV1 | None = None,
     *,
     empty_modelo: bool = False,
+    ledger: LedgerWorkspaceProjectionV1 | None = None,
 ) -> WorkbenchGenerationV1:
     if declarations is not None and calendar is None:
         calendar = _empty_calendar()
@@ -202,7 +214,7 @@ def _generation(
         WorkbenchGenerationInputsV1(
             assembled_at=_NOW,
             home=WorkbenchGenerationSourceResultV1.available(home, observed_at=_NOW),
-            ledger=missing,
+            ledger=WorkbenchGenerationSourceResultV1.available(ledger, observed_at=_NOW) if ledger else missing,
             declarations=(
                 WorkbenchGenerationSourceResultV1.available(declarations, observed_at=_NOW)
                 if declarations is not None
@@ -215,7 +227,14 @@ def _generation(
             ),
             aeat_sync=missing,
             modelo=(WorkbenchGenerationSourceResultV1.available((), observed_at=_NOW) if empty_modelo else missing),
-            ledger_admission=admission("workbench.ledger"),
+            ledger_admission=(
+                WorkbenchDestinationAdmission(
+                    destination="workbench.ledger",
+                    state=WorkbenchDestinationAdmissionState.AVAILABLE,
+                )
+                if ledger is not None
+                else admission("workbench.ledger")
+            ),
             declarations_admission=(
                 WorkbenchDestinationAdmission(
                     destination="workbench.declarations",
@@ -539,6 +558,66 @@ def test_local_human_projection_preserves_reviewed_declaration_join_fields() -> 
     assert restored == generation
     assert restored.declarations.projection is not None
     assert restored.declarations.projection.filings[0].amends_prior_entry
+
+
+def _ledger_with_stale_filings(profile_id: UUID) -> LedgerWorkspaceProjectionV1:
+    period = Period.from_year_and_code(_NOW.year, "1T")
+    return LedgerWorkspaceProjectionV1(
+        bucket_id=str(profile_id),
+        areas=tuple(
+            LedgerWorkspaceAreaStateV1(
+                area=area,
+                sources=(LedgerWorkspaceSource.LOCAL_LEDGER,),
+                availability=LedgerWorkspaceAvailability.AVAILABLE,
+                status=LedgerWorkspaceStatus.READY,
+                item_count=0,
+            )
+            for area in LedgerWorkspaceArea
+        ),
+        entries=(),
+        review_transaction_ids=(),
+        invoice_reconciliations=(),
+        link_inconsistencies=(),
+        affected_declarations=(
+            LedgerAffectedDeclarationRefV1(
+                modelo=ModeloCode("130"),
+                filing_year=_NOW.year,
+                period=period,
+                calculation_revision_id="e" * 64,
+                changed_count=1,
+                removed_count=0,
+            ),
+            LedgerAffectedDeclarationRefV1(
+                modelo=ModeloCode("303"),
+                filing_year=_NOW.year,
+                period=period,
+                calculation_revision_id="f" * 64,
+                changed_count=0,
+                removed_count=0,
+                register_state=FiledRegisterState.UNAVAILABLE,
+                invoice_state=FiledRegisterState.CHANGED,
+                invoice_change_count=2,
+            ),
+        ),
+    )
+
+
+def test_a_ledger_with_stale_filings_survives_the_public_projection_and_its_restoration() -> None:
+    """Filings whose Ledger, register or invoices changed keep their typed states through the frontend's copy."""
+    profile_id = uuid4()
+    generation = _generation(ledger=_ledger_with_stale_filings(profile_id))
+    public = project_workbench_generation(profile_id, generation)
+
+    restored = restore_workbench_generation(
+        WorkbenchGenerationOperationProjection.model_validate_json(public.model_dump_json())
+    )
+
+    assert restored == generation
+    assert restored.ledger.projection is not None
+    assert [(row.register_state, row.invoice_state) for row in restored.ledger.projection.affected_declarations] == [
+        (FiledRegisterState.CURRENT, FiledRegisterState.CURRENT),
+        (FiledRegisterState.UNAVAILABLE, FiledRegisterState.CHANGED),
+    ]
 
 
 def test_envelope_profile_must_match_nested_declaration_binding() -> None:
