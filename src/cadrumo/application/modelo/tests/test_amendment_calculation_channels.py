@@ -36,12 +36,14 @@ def test_an_override_contradicting_a_confirmed_prior_payment_is_refused(
     key, paid = next(iter(prior_paid.items()))
     with pytest.raises(ValueError, match="conflicts with confirmed prior-paid value"):
         calculate_amendment(
+            operation=operation,
             source_revision=source,
             overrides={key: paid + Decimal("1")},
             prior_paid_values=prior_paid,
             snapshot=snapshot,
         )
     agreeing = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={key: paid},
         prior_paid_values=prior_paid,
@@ -56,6 +58,7 @@ def test_a_stated_binding_is_saved_and_recalculates_its_dependants(
     snapshot = _snapshot(operation, "1T")
     source = _source(snapshot)
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={},
         prior_paid_values={},
@@ -79,6 +82,7 @@ def test_a_stated_binding_reaches_its_bound_casilla_over_the_saved_figure(
     source = _source(snapshot, imported=imported)
     assert source.casilla_values[_box("gastos-deducibles-previos")] == Decimal("4982")
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={},
         prior_paid_values={},
@@ -122,6 +126,7 @@ def test_a_legacy_amendment_without_operator_layer_recovers_changed_formula_valu
         }
     )
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=legacy,
         overrides={_box("01"): Decimal("9000")},
         prior_paid_values={},

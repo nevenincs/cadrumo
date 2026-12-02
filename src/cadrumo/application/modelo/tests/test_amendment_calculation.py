@@ -106,6 +106,7 @@ def test_changed_withholding_recomputes_dependent_outputs_and_provenance(
     source = _source(snapshot, imported=imported)
     saved = source.model_dump(mode="json")
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={_box("06"): Decimal("150")},
         prior_paid_values=amendment_prior_paid_values(
@@ -139,6 +140,7 @@ def test_a_first_quarter_correction_leaves_its_earlier_quarter_carries_to_the_ca
     source = _source(snapshot, imported=imported, stated_carries=False)
     assert source.casilla_values[_box("05")] == Decimal("0")
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={_box("06"): Decimal("150")},
         prior_paid_values={},
@@ -158,6 +160,7 @@ def test_income_correction_recomputes_provision_and_keeps_prior_quarter_deductio
     snapshot = operation.snapshot("130", filing_year=_YEAR, period="2T")
     source = _source(snapshot, prior_quarters="200", negative_carry="50")
     corrected = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={_box("01"): Decimal("10000")},
         prior_paid_values=amendment_prior_paid_values(
@@ -192,6 +195,7 @@ def test_a_saved_explicit_formula_override_remains_a_dependency_boundary(
     snapshot = operation.snapshot("130", filing_year=_YEAR, period="1T")
     source = _source(snapshot, operator_layer=CalculationOperatorLayer())
     first = calculate_amendment(
+        operation=operation,
         source_revision=source,
         overrides={_box("07"): Decimal("800"), _box("16"): Decimal("20")},
         prior_paid_values={},
@@ -207,6 +211,7 @@ def test_a_saved_explicit_formula_override_remains_a_dependency_boundary(
         }
     )
     second = calculate_amendment(
+        operation=operation,
         source_revision=saved,
         overrides={_box("01"): Decimal("10000")},
         prior_paid_values={},

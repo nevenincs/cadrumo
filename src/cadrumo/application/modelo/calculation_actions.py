@@ -58,7 +58,7 @@ from ...core.casilla_id import CasillaId
 from ...core.irnr import M210GrossIncomeSourceMode
 from ...core.time.clock import now
 from ...domain.calculations.record_row_membership import ClosedRecordRowSet
-from ...domain.calculations.registry.binding_grade_cap_reach import binding_output_redirects, snapshot_reach_date
+from ...domain.calculations.registry.binding_grade_cap_reach import snapshot_output_redirects
 from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.casilla_membership import reject_row_field_template_scalar_inputs
 from ...domain.calculations.registry.errors import RegistryValidationError
@@ -810,9 +810,7 @@ def _calculate_prepared_registry_snapshot(
         date_binding_values=date_binding_values or None,
         boolean_binding_values=boolean_binding_values or None,
         closed_record_row_sets=closed_record_row_sets,
-        redirected_binding_casillas=binding_output_redirects(
-            snapshot.revision, authority=operation, effective_date=snapshot_reach_date(snapshot)
-        ),
+        redirected_binding_casillas=snapshot_output_redirects(snapshot, authority=operation),
     )
 
 

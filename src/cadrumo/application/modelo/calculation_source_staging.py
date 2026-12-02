@@ -36,6 +36,7 @@ from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
 from ...domain.bienes_inversion.register import BienesInversionIvaRegister
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.binding_grade_cap_reach import snapshot_output_redirects
 from ...domain.calculations.registry.binding_targets import revision_bindings_by_id
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.formula_initial_values import initial_value_casilla_ids
@@ -202,6 +203,7 @@ def resolve_prorrata_regularizacion_sources(
             relation_values=relation_values,
         ),
         filing_period_date=filing_period_date,
+        operation=operation,
     )
     prorrata_resolver = ProrrataRegularizacionSourceResolver(
         current_year_values=materialised.values,
@@ -271,6 +273,7 @@ def stage_prorrata_definitive_percentage(
     date_binding_values: Mapping[BindingId, date] | None,
     relation_values: Mapping[RelationId, Decimal] | None,
     filing_period_date: date | None,
+    operation: PinnedAuthorityOperation,
 ) -> Decimal | None:
     """Return the current calculation's definitive prorrata percentage, when declared.
 
@@ -305,6 +308,7 @@ def stage_prorrata_definitive_percentage(
             relation_values=relation_values,
         ),
         filing_period_date=filing_period_date,
+        operation=operation,
     )
     if definitive_id in materialised.unresolved_casilla_ids:
         return None
@@ -318,6 +322,7 @@ def _materialise_prorrata_regularizacion_source_values(
     source_resolution: CalculationSourceResolution,
     input_channels: _ProrrataRegularizacionInputChannels,
     filing_period_date: date | None,
+    operation: PinnedAuthorityOperation,
 ) -> SourceResolutionRegistryValues:
     """Materialise the current-year registry inputs for both staged resolvers."""
     snapshot_revision = registry_snapshot.revision
@@ -358,6 +363,7 @@ def _materialise_prorrata_regularizacion_source_values(
             effective_binding_values=effective_binding_values,
         ),
         filing_period_date=filing_period_date,
+        operation=operation,
     ).select(PRORRATA_REGULARIZACION_CURRENT_YEAR_CASILLA_IDS)
 
 
@@ -451,6 +457,7 @@ def _calculate_staged_registry_values(
     effective_unresolved_binding_ids: tuple[BindingId, ...],
     settled_binding_ids: tuple[BindingId, ...],
     filing_period_date: date | None,
+    operation: PinnedAuthorityOperation,
 ) -> SourceResolutionRegistryValues:
     """Run the registry engine and retain its staged values and diagnostics."""
     channel_inputs = resolve_calculation_inputs(
@@ -475,6 +482,7 @@ def _calculate_staged_registry_values(
         unresolved_binding_ids=effective_unresolved_binding_ids,
         settled_binding_ids=settled_binding_ids,
         date_binding_values=date_binding_values or None,
+        redirected_binding_casillas=snapshot_output_redirects(registry_snapshot, authority=operation),
     )
     return SourceResolutionRegistryValues(
         values=MappingProxyType(dict(engine_result.values)),
@@ -499,11 +507,13 @@ def materialise_registry_values_for_source_resolution(
     settled_binding_ids: tuple[BindingId, ...] = (),
     staging_binding_defaults: Mapping[BindingId, Decimal] | None = None,
     filing_period_date: date | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> SourceResolutionRegistryValues:
     """Run the registry engine without persistence so staged resolvers can read current values.
 
     ``registry_snapshot`` is the compiled :class:`RegistrySnapshot` the engine
-    evaluates the staged current-year values against.
+    evaluates the staged current-year values against; ``operation`` is the
+    pinned authority its output redirects are read through, as calculation reads them.
     """
     revision = registry_snapshot.revision
     effective_binding_values, effective_unresolved_binding_ids = _effective_staged_binding_inputs(
@@ -532,6 +542,7 @@ def materialise_registry_values_for_source_resolution(
         effective_unresolved_binding_ids=effective_unresolved_binding_ids,
         settled_binding_ids=settled_binding_ids,
         filing_period_date=filing_period_date,
+        operation=operation,
     )
 
 

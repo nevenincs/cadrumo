@@ -567,6 +567,7 @@ def amend_modelo_revision[CasillaKey](
             amendment_kind=amendment_kind,
         ),
         snapshot=registry_snapshot,
+        operation=operation,
         binding_overrides=_stated_amendment_bindings(binding_overrides, registry_snapshot, work_unit),
     )
     corrected_values = calculation.casilla_values
