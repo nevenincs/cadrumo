@@ -527,6 +527,7 @@ def _prepare_calculation_state(
     resolved: _ResolvedCalculationInputs,
     *,
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
 ) -> _CalculationState:
     """Build registry maps and mutable accumulators after channel validation."""
     _validate_external_value_ids(
@@ -548,6 +549,7 @@ def _prepare_calculation_state(
         # unsupplied-input reading.
         unresolved_binding_ids=resolved.resolved_unresolved_bindings.difference(resolved.settled_bindings),
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
+        redirected_binding_casillas=redirected_binding_casillas,
     )
     formulas = {formula.target_casilla_id: formula for formula in resolved.revision.formulas}
     parameters = {parameter.id: parameter for parameter in resolved.revision.parameters}
@@ -590,6 +592,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
     recalculate_from_casilla_ids: frozenset[CasillaId] = frozenset(),
     recalculate_from_binding_ids: frozenset[BindingId] = frozenset(),
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
+    redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
 ) -> RegistryCalculationResult:
     """Evaluate all computed formulas for a registry snapshot.
 
@@ -684,6 +687,12 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         unresolved_observation_backed_casilla_ids: Bound observation casillas
             whose missing value may be carried as unresolved by a saved
             amendment replay. Ordinary calculation callers leave this empty.
+        redirected_binding_casillas: The declared output redirects of the
+            revision: each binding no casilla binds and the casillas a peer
+            domain writes its value to. A redirected casilla with no supplied
+            input whose binding is listed in ``unresolved_binding_ids`` (and
+            not settled) is omitted like an unresolved bound casilla, so every
+            formula reading it is omitted too, never fed a zero.
     """
     resolved = _resolve_calculation_inputs(
         snapshot,
@@ -704,6 +713,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         snapshot,
         resolved,
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
+        redirected_binding_casillas=redirected_binding_casillas,
     )
     retained, overrides = retained_formula_observations or {}, formula_overrides or {}
     _install_saved_formula_observations(resolved.revision, state, retained=retained, overrides=overrides)

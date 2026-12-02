@@ -58,6 +58,7 @@ from ...core.casilla_id import CasillaId
 from ...core.irnr import M210GrossIncomeSourceMode
 from ...core.time.clock import now
 from ...domain.calculations.record_row_membership import ClosedRecordRowSet
+from ...domain.calculations.registry.binding_grade_cap_reach import binding_output_redirects, snapshot_reach_date
 from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.casilla_membership import reject_row_field_template_scalar_inputs
 from ...domain.calculations.registry.errors import RegistryValidationError
@@ -786,10 +787,15 @@ def _calculate_prepared_registry_snapshot(
     unresolved_binding_ids: tuple[BindingId, ...],
     date_binding_values: Mapping[BindingId, date],
     boolean_binding_values: Mapping[BindingId, bool],
+    operation: PinnedAuthorityOperation,
     closed_record_row_sets: tuple[ClosedRecordRowSet, ...] = (),
     settled_binding_ids: tuple[BindingId, ...] = (),
 ) -> RegistryCalculationResult:
-    """Evaluate the registry after application channels have been resolved."""
+    """Evaluate the registry after application channels have been resolved.
+
+    The output redirects in force for the snapshot's period are read through
+    ``operation``, so a box a redirected binding writes is withheld with it.
+    """
     return calculate_registry_snapshot(
         snapshot,
         inputs=resolved_inputs,
@@ -804,6 +810,9 @@ def _calculate_prepared_registry_snapshot(
         date_binding_values=date_binding_values or None,
         boolean_binding_values=boolean_binding_values or None,
         closed_record_row_sets=closed_record_row_sets,
+        redirected_binding_casillas=binding_output_redirects(
+            snapshot.revision, authority=operation, effective_date=snapshot_reach_date(snapshot)
+        ),
     )
 
 
@@ -1079,6 +1088,7 @@ def _evaluate_prepared_calculation(
             date_binding_values=prepared.channels.date_bindings,
             boolean_binding_values=prepared.channels.boolean_bindings,
             closed_record_row_sets=closed_record_row_sets,
+            operation=ports.operation,
         )
     except RegistryValidationError as error:
         missing = ModeloWorkMissingInputError.from_registry_error(
