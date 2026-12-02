@@ -4034,6 +4034,18 @@ desktop:
       document: Documento
       document_already: Ese documento ya estaba guardado con la factura.
       document_attached: Documento guardado con la factura.
+      documents:
+        added: Añadido el {date}
+        close: Ocultar
+        close_named: Ocultar el documento {name}
+        format:
+          einvoice: Factura electrónica
+          image: Imagen
+          other: Otro archivo
+          pdf: PDF
+        open: Ver
+        open_named: Ver el documento {name}
+        unnamed: Documento sin nombre de archivo
       duplicate: Ya está en el catálogo.
       empty: Aún no hay facturas. Añade una o importa un libro de facturas.
       empty_filtered: Ninguna factura coincide.

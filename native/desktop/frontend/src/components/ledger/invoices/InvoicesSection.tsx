@@ -730,6 +730,8 @@ export function InvoicesSection({
         <InvoiceEditor
           key={editor.kind === "open" ? editor.invoiceId : "new"}
           port={port}
+          reader={reader}
+          onReread={reread}
           locale={locale}
           invoices={invoices}
           target={editor}

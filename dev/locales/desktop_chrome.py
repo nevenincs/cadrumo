@@ -547,6 +547,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
         "desktop.ledger.invoices.linked_payment.uncounted.": ("direction", "currency", "split"),
         "desktop.ledger.invoices.payment.": ("paid", "pending", "partially_paid", "overdue", "cancelled"),
         "desktop.ledger.invoices.source_document_hint.": ("issued", "received"),
+        "desktop.ledger.invoices.documents.format.": ("pdf", "einvoice", "image", "other"),
         "desktop.ledger.inspector.linked_invoice_classification.": (
             "issued_invoice_collected",
             "received_invoice_share",

@@ -50,6 +50,8 @@ import { classLabel, kindChoice, paymentLabel } from "./invoiceWords";
 
 export function StoredInvoice({
   port,
+  reader,
+  onDocumentAttached,
   invoice,
   preview,
   invoices,
@@ -62,6 +64,9 @@ export function StoredInvoice({
   onOpenMovement,
 }: {
   port: LedgerPort;
+  reader: string | null;
+  /** Reads the catalogue again after a document was stored. */
+  onDocumentAttached(): void;
   invoice: CatalogueInvoiceSnapshot;
   preview: PreviewView;
   /** The catalogue, for what a field can offer. */
@@ -353,8 +358,12 @@ export function StoredInvoice({
 
       <InvoiceDocument
         port={port}
+        reader={reader}
         invoiceId={invoice.invoice_id}
         kind={invoice.kind}
+        documents={invoice.documents}
+        locale={locale}
+        onAttached={onDocumentAttached}
         say={say}
       />
 

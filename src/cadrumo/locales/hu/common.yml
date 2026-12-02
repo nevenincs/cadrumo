@@ -4007,6 +4007,18 @@ desktop:
       document: Bizonylat
       document_already: Ez a dokumentum már a számlával együtt volt tárolva.
       document_attached: A dokumentum a számlával együtt tárolva.
+      documents:
+        added: 'Hozzáadva: {date}'
+        close: Elrejtés
+        close_named: A(z) {name} dokumentum elrejtése
+        format:
+          einvoice: E-számla
+          image: Kép
+          other: Egyéb fájl
+          pdf: PDF
+        open: Megtekintés
+        open_named: A(z) {name} dokumentum megtekintése
+        unnamed: Fájlnév nélküli dokumentum
       duplicate: Már szerepel a katalógusban.
       empty: Még nincs számla. Adj hozzá egyet, vagy importálj számlakönyvet.
       empty_filtered: Nincs egyező számla.

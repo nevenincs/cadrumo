@@ -3948,6 +3948,18 @@ desktop:
       document: Document
       document_already: That document was already stored with the invoice.
       document_attached: Document stored with the invoice.
+      documents:
+        added: Added on {date}
+        close: Hide
+        close_named: Hide the document {name}
+        format:
+          einvoice: E-invoice
+          image: Image
+          other: Other file
+          pdf: PDF
+        open: View
+        open_named: View the document {name}
+        unnamed: Document without a file name
       duplicate: Already in the catalogue.
       empty: No invoices yet. Add one or import an invoice book.
       empty_filtered: No invoices match.

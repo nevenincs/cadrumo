@@ -4027,6 +4027,18 @@ desktop:
       document: Document
       document_already: Aquest document ja estava desat amb la factura.
       document_attached: Document desat amb la factura.
+      documents:
+        added: Afegit el {date}
+        close: Amaga
+        close_named: Amaga el document {name}
+        format:
+          einvoice: Factura electrònica
+          image: Imatge
+          other: Altre fitxer
+          pdf: PDF
+        open: Mostra
+        open_named: Mostra el document {name}
+        unnamed: Document sense nom de fitxer
       duplicate: Ja és al catàleg.
       empty: Encara no hi ha factures. Afegeix-ne una o importa un llibre de factures.
       empty_filtered: Cap factura no coincideix.

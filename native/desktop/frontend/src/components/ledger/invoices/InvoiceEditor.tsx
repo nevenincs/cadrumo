@@ -40,6 +40,7 @@ export type EditorTarget =
  */
 export type InvoiceEditorProps = {
   port: LedgerPort;
+  reader: string | null;
   locale: string;
   /** The catalogue as read, for the next number and the stored invoice. */
   invoices: readonly CatalogueInvoiceSnapshot[];
@@ -48,6 +49,8 @@ export type InvoiceEditorProps = {
   /** An invoice the ledger stored, or null with the id of one it removed. */
   onWritten(invoice: CatalogueInvoiceSnapshot | null, removed?: string): void;
   onOpenInvoice(invoiceId: string): void;
+  /** Reads the catalogue again, as after a document was stored. */
+  onReread(): void;
   /** Opens a linked movement among the movements; the editor closes. */
   onOpenMovement?: (transactionId: string) => void;
   /** Confirms a write in a toast. */
@@ -60,8 +63,10 @@ export function InvoiceEditor({
   invoices,
   target,
   onClose,
+  reader,
   onWritten,
   onOpenInvoice,
+  onReread,
   onOpenMovement,
   say,
 }: InvoiceEditorProps) {
@@ -135,6 +140,8 @@ export function InvoiceEditor({
     body = (
       <StoredInvoice
         port={port}
+        reader={reader}
+        onDocumentAttached={onReread}
         invoice={stored!}
         preview={preview}
         invoices={invoices}
