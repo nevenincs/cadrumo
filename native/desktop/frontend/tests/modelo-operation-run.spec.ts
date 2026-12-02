@@ -192,6 +192,92 @@ test("a review whose answer is not seen is unknown, never answered again", async
   expect(calls.observe).toBe(0);
 });
 
+test("an answered review the host stopped waiting on is followed until it settles", async () => {
+  const { port, calls } = observing([
+    () => running("op-7"),
+    () => settled("op-7"),
+  ]);
+  let answers = 0;
+  const run = await runOperation(
+    port,
+    () =>
+      Promise.resolve({
+        kind: "review",
+        operation_id: "op-7",
+        revision: 2,
+        cancellable: false,
+      } as LedgerOutcome),
+    () => true,
+    () => {
+      answers += 1;
+      return Promise.reject(rejection("unknown", "op-7"));
+    },
+  );
+  expect(run).toEqual({ kind: "settled", result: { ok: true } });
+  expect(answers).toBe(1);
+  expect(calls.operationIds).toEqual(["op-7", "op-7"]);
+});
+
+test("an answered review the host stopped waiting on that settles as a refusal says so", async () => {
+  const { port } = observing([
+    () => ({
+      kind: "refused",
+      operation_id: "op-8",
+      revision: 4,
+      reason: "REFUSED_GOOGLE_REVIEW_DECLINED",
+      detail: null,
+    }),
+  ]);
+  const run = await runOperation(
+    port,
+    () =>
+      Promise.resolve({
+        kind: "review",
+        operation_id: "op-8",
+        revision: 2,
+        cancellable: false,
+      } as LedgerOutcome),
+    () => true,
+    () => Promise.reject(rejection("unknown", "op-8")),
+  );
+  expect(run).toMatchObject({
+    kind: "refused",
+    operationId: "op-8",
+    reason: "REFUSED_GOOGLE_REVIEW_DECLINED",
+  });
+});
+
+test("a review still waiting after an unseen answer is unknown, never shown again", async () => {
+  const { port, calls } = observing([
+    () =>
+      ({
+        kind: "review",
+        operation_id: "op-9",
+        revision: 2,
+        cancellable: false,
+      }) as LedgerOutcome,
+  ]);
+  let answers = 0;
+  const run = await runOperation(
+    port,
+    () =>
+      Promise.resolve({
+        kind: "review",
+        operation_id: "op-9",
+        revision: 2,
+        cancellable: false,
+      } as LedgerOutcome),
+    () => true,
+    () => {
+      answers += 1;
+      return Promise.reject(rejection("unknown", "op-9"));
+    },
+  );
+  expect(run).toEqual({ kind: "unknown", operationId: "op-9" });
+  expect(answers).toBe(1);
+  expect(calls.observe).toBe(1);
+});
+
 test("a Google publication refused for want of a Google account serves the sign-in step", async () => {
   const { port } = observing([]);
   const run = await runOperation(
