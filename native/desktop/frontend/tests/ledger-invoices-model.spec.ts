@@ -409,11 +409,14 @@ test("nothing is assumed: the ledger names what a bare draft lacks", () => {
   // No line fact places the operation: the category is asked for, never assumed.
   expect(check.problems.iva_category).toEqual({ kind: "missing" });
   expect(check.problems.lines).toEqual({ kind: "rule", rule: "no_line" });
-  // The checklist is the ledger's own requirement set, none of it met.
+  // The checklist is the ledger's own requirement set, by name.
   expect(check.requirements.map(({ name }) => name)).toEqual(
     answer("bare_2026").required_fields,
   );
-  expect(check.requirements.some(({ met }) => met)).toBe(false);
+  // Only what the question stated is met; every other requirement stays open.
+  expect(check.requirements.filter(({ met }) => met)).toEqual([
+    { name: "issued_at", met: true },
+  ]);
   expect(check.totals).toBe(false);
 });
 
