@@ -41,7 +41,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
 )
 from cadrumo.domain.invoices.service import link_transaction
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
-from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import TransactionCatalogue
@@ -144,6 +144,8 @@ def _seed_ledger_and_wallet(bucket_id: str, *, purchase_deduction_fact_kind: str
         issued_at=date(_EXERCISE, 2, 15),
         taxable_base=Decimal("50.00"),
         iva_rate=Decimal("21"),
+        # An invoice without its IVA category counts under no regime and holds the period.
+        iva_category=IvaCategory("domestic_general"),
         currency="EUR",
         rate_provider=recorded_ecb_rate_provider(),
     )
