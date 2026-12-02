@@ -47,12 +47,12 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from ...core.casilla_id import CasillaId
 from ...core.irnr import M210GrossIncomeSourceMode
@@ -112,6 +112,7 @@ from .calculation_modelo_adjustments import (
     require_detail_rows_declared_for_their_owning_modelo,
 )
 from .calculation_preparation import PreparedCalculation, prepare_calculation
+from .calculation_profile_facts import profile_fact_path, unstated_profile_fact_paths
 from .calculation_publication import CalculationRevisionPublication
 from .calculation_resolution import (
     build_calculation_replay_payloads,
@@ -805,11 +806,14 @@ def _calculate_prepared_registry_snapshot(
     operation: PinnedAuthorityOperation,
     closed_record_row_sets: tuple[ClosedRecordRowSet, ...] = (),
     settled_binding_ids: tuple[BindingId, ...] = (),
+    deferred_binding_ids: frozenset[BindingId] = frozenset(),
 ) -> RegistryCalculationResult:
     """Evaluate the registry after application channels have been resolved.
 
     The output redirects in force for the snapshot's period are read through
     ``operation``, so a box a redirected binding writes is withheld with it.
+    ``deferred_binding_ids`` are inputs already known to be missing that the
+    evaluation looks past to find the next one it lacks.
     """
     return calculate_registry_snapshot(
         snapshot,
@@ -826,6 +830,7 @@ def _calculate_prepared_registry_snapshot(
         boolean_binding_values=boolean_binding_values or None,
         closed_record_row_sets=closed_record_row_sets,
         redirected_binding_casillas=snapshot_output_redirects(snapshot, authority=operation),
+        deferred_binding_ids=deferred_binding_ids,
     )
 
 
@@ -898,6 +903,8 @@ def _refused_missing_input(
     ports: CalculationActionPorts,
     unresolved_binding_ids: frozenset[BindingId],
     current_values: Mapping[CasillaId, Decimal],
+    look_past: Callable[[frozenset[BindingId]], RegistryValidationError | None],
+    resolved_binding_ids: frozenset[BindingId],
 ) -> ModeloWorkMissingInputError:
     """The refusal a binding without a value is served as, with the door to the input it needs.
 
@@ -941,16 +948,26 @@ def _refused_missing_input(
     unstated_row_fact = _household_row_fact_refusal(missing, work_unit=work_unit, snapshot=snapshot, ports=ports)
     if unstated_row_fact is not None:
         return unstated_row_fact
-    # A profile fact the operator may not state on the declaration is stated in the profile.
-    unstated_profile_fact = (
-        None
-        if overridable
-        else profile_fact_input_required(
-            missing, work_unit=work_unit, snapshot=snapshot, schema=ports.operation.profile_schema()
+    # A profile fact the operator may not state on the declaration is stated in the profile,
+    # with every other profile fact the calculation lacks, so the filer answers them in one go.
+    schema = ports.operation.profile_schema()
+    first_path = None if overridable else profile_fact_path(snapshot.revision, missing.binding_id, schema)
+    if first_path is not None:
+        found = _further_unstated_profile_fact_paths(
+            missing.binding_id,
+            look_past=look_past,
+            path_of=lambda binding_id: (
+                None
+                if _override_admitted_for(binding_id, work_unit=work_unit, snapshot=snapshot, ports=ports)
+                else profile_fact_path(snapshot.revision, binding_id, schema)
+            ),
         )
-    )
-    if unstated_profile_fact is not None:
-        return unstated_profile_fact
+        owed = unstated_profile_fact_paths(
+            snapshot, resolved_binding_ids, period=work_unit.period.registry_token, operation=ports.operation
+        )
+        return profile_fact_input_required(
+            missing, work_unit=work_unit, paths=tuple(dict.fromkeys((first_path, *found, *owed)))
+        )
     return input_required(
         missing,
         work_unit=work_unit,
@@ -996,12 +1013,58 @@ def _override_admitted(
     ports: CalculationActionPorts,
 ) -> bool:
     """Whether the edit admission lets the operator state the value ``missing`` names on this work unit."""
+    return _override_admitted_for(missing.binding_id, work_unit=work_unit, snapshot=snapshot, ports=ports)
+
+
+def _override_admitted_for(
+    binding_id: BindingId,
+    *,
+    work_unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    ports: CalculationActionPorts,
+) -> bool:
+    """Whether the edit admission lets the operator state ``binding_id``'s value on this work unit."""
     return override_admitted(
         snapshot,
-        missing.binding_id,
+        binding_id,
         period=work_unit.period.registry_token,
         layout=ports.operation.form_layout(str(work_unit.modelo), snapshot.revision.id),
     )
+
+
+#: How many missing inputs a refusal looks past to name the profile facts the calculation also lacks.
+_MAX_LOOKED_PAST_INPUTS: Final[int] = 64
+
+
+def _further_unstated_profile_fact_paths(
+    first: BindingId,
+    *,
+    look_past: Callable[[frozenset[BindingId]], RegistryValidationError | None],
+    path_of: Callable[[BindingId], str | None],
+) -> tuple[str, ...]:
+    """The profile facts the calculation lacks besides ``first``'s, in the order the evaluation meets them.
+
+    The evaluation stops at the first input it lacks. It is run again looking
+    past each input found missing, so every formula naming one is left
+    unresolved and the evaluation goes on to the next input it lacks, until it
+    finishes or stops for another reason. An input the filer states on the
+    declaration, or one that is no single profile fact, is looked past and not
+    named; it keeps its own refusal once the profile facts are answered. A fact
+    read only where a missing one decides the branch is not met, and is asked
+    when that one is answered.
+    """
+    deferred: set[BindingId] = {first}
+    paths: list[str] = []
+    while len(deferred) <= _MAX_LOOKED_PAST_INPUTS:
+        error = look_past(frozenset(deferred))
+        found = None if error is None else ModeloWorkMissingInputError.from_registry_error(error)
+        if found is None or found.binding_id in deferred:
+            break
+        deferred.add(found.binding_id)
+        path = path_of(found.binding_id)
+        if path is not None and path not in paths:
+            paths.append(path)
+    return tuple(paths)
 
 
 def _resolve_prepared_casilla_inputs(
@@ -1111,6 +1174,30 @@ def _evaluate_prepared_calculation(
             raise
         # This boundary precedes revision publication. Earlier migrations may
         # already have written state; later advisory failures never enter it.
+
+        def look_past(deferred: frozenset[BindingId]) -> RegistryValidationError | None:
+            try:
+                _calculate_prepared_registry_snapshot(
+                    snapshot,
+                    resolved_inputs=resolved_inputs,
+                    resolved_text_inputs=resolved_text_inputs,
+                    period_date=prepared.period_date,
+                    binding_values=prepared.channels.bindings,
+                    enum_binding_values=prepared.channels.enum_bindings,
+                    relation_values=resolved_relations,
+                    unresolved_relation_ids=unresolved_relation_ids,
+                    unresolved_binding_ids=unresolved_binding_ids,
+                    settled_binding_ids=settled_binding_ids,
+                    date_binding_values=prepared.channels.date_bindings,
+                    boolean_binding_values=prepared.channels.boolean_bindings,
+                    closed_record_row_sets=closed_record_row_sets,
+                    operation=ports.operation,
+                    deferred_binding_ids=deferred,
+                )
+            except RegistryValidationError as further:
+                return further
+            return None
+
         raise _refused_missing_input(
             missing,
             work_unit=work_unit,
@@ -1118,6 +1205,15 @@ def _evaluate_prepared_calculation(
             ports=ports,
             unresolved_binding_ids=frozenset(unresolved_binding_ids).difference(prepared.channels.bindings),
             current_values=resolved_inputs,
+            look_past=look_past,
+            resolved_binding_ids=frozenset(
+                (
+                    *prepared.channels.bindings,
+                    *prepared.channels.enum_bindings,
+                    *prepared.channels.date_bindings,
+                    *prepared.channels.boolean_bindings,
+                )
+            ),
         ) from error
 
     replay_payloads = build_calculation_replay_payloads(

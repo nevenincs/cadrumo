@@ -68,11 +68,13 @@ class ModeloWorkMissingInputError(OperationNextStepErrorMixin, RegistryValidatio
         context: Mapping[str, object] | None = None,
         precondition_verdict: object | None = None,
         next_step: OperationNextStepWording | None = None,
+        further_steps: tuple[OperationNextStepWording, ...] = (),
     ) -> None:
         """Retain the original refusal and its renderer-facing metadata.
 
         A subclass that words the refusal itself passes its own message key,
-        context and verdict; otherwise the engine's are kept.
+        context and verdict; otherwise the engine's are kept. ``further_steps``
+        are the doors after ``next_step``, one for each further input named.
         """
         self._binding_id = binding_id
         super().__init__(
@@ -84,6 +86,7 @@ class ModeloWorkMissingInputError(OperationNextStepErrorMixin, RegistryValidatio
                 source.terminal_precondition_verdict if precondition_verdict is None else precondition_verdict
             ),
             next_step=next_step,
+            further_steps=further_steps,
         )
         self.args = source.args
         self.__cause__ = source

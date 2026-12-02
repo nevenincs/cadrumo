@@ -5,6 +5,7 @@ import type {
   ModeloWriteOwner,
 } from "../../../shell/modeloWriteHolds";
 import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContract/modeloWorkForm";
+import type { KeptStagedEdits } from "../form/session";
 import type { useHistoryRead } from "./historyRead";
 
 /** The last form read of the open declaration, and the History view's
@@ -18,6 +19,9 @@ export type KeptWorkspaceRead = Parameters<
     language: OutputLanguage;
     envelope: ModeloWorkbenchFormProjectionV1;
   };
+  /** The edits staged on a declaration when a profile step it served took
+   * the person to the profile, staged again when they come back to it. */
+  staged?: KeptStagedEdits & { workUnitId: string };
 };
 
 /** The read to draw at once: the kept one of the same declaration in the

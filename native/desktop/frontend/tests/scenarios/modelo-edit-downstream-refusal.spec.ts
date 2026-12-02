@@ -108,6 +108,63 @@ test("an apply a later stage refused routes its served door, which names the arg
   ).toBeVisible();
 });
 
+test("an apply refused for profile facts opens the profile and keeps the staged edits for the way back", async ({
+  page: target,
+}) => {
+  const words =
+    "Fixture: state your date of birth and your region in your profile.";
+  const door = "Fixture: fill in your date of birth";
+  const further = "Fixture: fill in your region";
+  await openDeclaration(target, "130", { shape: "edit" });
+  const refused = refusedApply(words, {
+    action: null,
+    argument_bindings: [],
+    missing_argument_names: [],
+    conditionality: "not_applicable",
+    target_operation_ids: [],
+    action_words: null,
+    action_words_language: null,
+    no_recovery_outcome: null,
+    no_recovery_words: null,
+  });
+  await refuseApplies(target, {
+    ...refused,
+    detail: {
+      ...refused.detail,
+      next_step: {
+        kind: "open_profile_field",
+        path: "renta_taxpayer.birth_date",
+        words: door,
+      },
+      further_steps: [
+        {
+          kind: "open_profile_field",
+          path: "tax_residence.ccaa",
+          words: further,
+        },
+      ],
+    },
+  });
+  await stage(target, "06", TYPED_06);
+  const dialog = await review(target);
+  await applyButton(dialog).click();
+  const notice = dialog.getByRole("alert").filter({ hasText: words });
+  await expect(notice).toBeVisible();
+  // The served door is live from the form, not refused as unavailable here.
+  const way = notice.getByRole("button", { name: door, exact: true });
+  await expect(way).toBeEnabled();
+  await way.click();
+  // Leaving for the profile asks nothing: the staged edits go with the step.
+  await expect(target.locator(".user-profile-page")).toBeVisible();
+  await expect(target.getByRole("alertdialog")).toHaveCount(0);
+
+  // Back at the declaration, the edit is still staged, ready to apply again.
+  await target.locator("[data-rail=declarations]").click();
+  await expect(boxRow(target, "06")).toContainText(
+    label("workspace.modelo.attention.staged"),
+  );
+});
+
 test("an apply a later stage refused with no way out says so and offers no door", async ({
   page: target,
 }) => {

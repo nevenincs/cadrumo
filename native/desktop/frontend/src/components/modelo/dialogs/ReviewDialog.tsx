@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { LedgerProfileStep } from "../../../shell/ledger";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +23,11 @@ import type {
 } from "../../../shell/modeloContract/modeloWorkForm";
 import type { RefusalIntent, WindowPlace } from "../../../shell/refusal";
 import { useStrings, type Translate } from "../../../shell/strings";
+import {
+  ProfileStepContext,
+  useProfileStepDoor,
+  type ProfileStepDoor,
+} from "../../../shell/profileStepDoor";
 import { RefusalNotice } from "../../RefusalNotice";
 import { BoxNumber } from "../form/BoxNumber";
 import {
@@ -260,10 +266,14 @@ function PhaseNotice({
   phase,
   onRefusalAction,
   opensRefusalPlace,
+  profileDoor,
 }: {
   phase: ReviewPhase;
   onRefusalAction?: (intent: RefusalIntent) => void;
   opensRefusalPlace?: (place: WindowPlace) => boolean;
+  /** The door to the profile a served profile step opens, or null where the
+   * window offers none. */
+  profileDoor: ProfileStepDoor | null;
 }) {
   const t = useStrings();
   switch (phase.kind) {
@@ -293,14 +303,18 @@ function PhaseNotice({
       );
     case "not_applied":
       // A served refusal, with its ways out or its no-way-out sentence,
-      // through the window's one refusal notice.
+      // through the window's one refusal notice; the step it served, such as
+      // the profile detail it names, is its first way out.
       if (phase.refusal && phase.words !== null)
         return (
-          <RefusalNotice
-            refusal={phase.refusal}
-            onAction={onRefusalAction}
-            opens={opensRefusalPlace}
-          />
+          <ProfileStepContext.Provider value={profileDoor}>
+            <RefusalNotice
+              refusal={phase.refusal}
+              onAction={onRefusalAction}
+              opens={opensRefusalPlace}
+              step={phase.step}
+            />
+          </ProfileStepContext.Provider>
         );
       return (
         <Alert tone="warning" icon={<Icon name="alert" />}>
@@ -389,6 +403,25 @@ export function ReviewDialog({
     onReread,
     onPrerequisiteHeld,
   });
+  // A profile step served by a refused apply leaves for the profile once this
+  // dialog has closed, since an open dialog holds the window; the session's
+  // door keeps the staged edits for the way back.
+  const windowDoor = useProfileStepDoor();
+  const outerDoor = session.keeping?.door ?? windowDoor;
+  const leavingFor = useRef<LedgerProfileStep | null>(null);
+  useEffect(() => {
+    const step = leavingFor.current;
+    if (open || step === null || outerDoor === null) return;
+    leavingFor.current = null;
+    outerDoor(step);
+  }, [open, outerDoor]);
+  const profileDoor: ProfileStepDoor | null =
+    outerDoor === null
+      ? null
+      : (step) => {
+          leavingFor.current = step;
+          onOpenChange(false);
+        };
   const form = envelope.form.form;
   const effects = new Map(
     envelope.typing_effects.map((effect) => [
@@ -598,6 +631,7 @@ export function ReviewDialog({
           phase={phase}
           onRefusalAction={onRefusalAction}
           opensRefusalPlace={opensRefusalPlace}
+          profileDoor={profileDoor}
         />
         <ScopedWriteHoldNotice />
         {mustAcknowledge && phase.kind === "checked" && !blocked && (

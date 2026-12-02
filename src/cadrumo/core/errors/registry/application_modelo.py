@@ -369,6 +369,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.modelo.edit_downstream_refusal._RecordedRefusalWithStepsError",
+        ErrorCode(
+            code="ERROR_RECORDED_REGISTERED_WITH_STEPS",
+            category=ErrorCategory.ERROR,
+            message_key="errors.error.error_cadrumo_core",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.modelo.action_errors.StoredRowFieldScalarInputError",
         ErrorCode(
             code="REFUSED_MODELO_STORED_ROW_FIELD_INPUT",

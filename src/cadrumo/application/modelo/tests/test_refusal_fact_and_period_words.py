@@ -24,6 +24,7 @@ from ....domain.calculations.registry.tests.authored_editions import newest_auth
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema, published_snapshot
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
+from ..calculation_profile_facts import profile_fact_path
 from ..edit_downstream_refusal import downstream_refusal, downstream_refusal_error
 from ..profile_fact_input import PROFILE_FACT_INPUT_REQUIRED_MESSAGE_LOCALE_KEY, profile_fact_input_required
 from ..work_missing_input import ModeloWorkMissingInputError
@@ -72,9 +73,9 @@ def _refusal(binding_id: str, engine_key: str) -> ModeloWorkMissingInputError:
         )
     )
     assert missing is not None
-    refusal = profile_fact_input_required(missing, work_unit=unit, snapshot=snapshot, schema=published_profile_schema())
-    assert refusal is not None
-    return refusal
+    path = profile_fact_path(snapshot.revision, missing.binding_id, published_profile_schema())
+    assert path is not None
+    return profile_fact_input_required(missing, work_unit=unit, paths=(path,))
 
 
 def _assert_plain(words: str, *, binding_id: str, path: str, year: int, language: OutputLanguage) -> None:

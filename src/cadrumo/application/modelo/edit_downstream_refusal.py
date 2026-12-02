@@ -34,6 +34,7 @@ from ...domain.calculations.registry.modelo_localization import binding_label_te
 from ...domain.user_profile.field_path_labels import PROFILE_FIELD_PATH_LIST_SEPARATOR, profile_field_paths_label
 from ..cli_exception_preconditions import nested_terminal_precondition_verdict
 from ..operations.error_detail import UNWORDED_REGISTERED_ERROR_LOCALE_KEY, served_words_language
+from ..operations.next_step import OperationNextStepErrorMixin, OperationNextStepWording
 from ..operator_actions.models import ActionArgumentBinding, ActionReference, ConditionEvidence, PreconditionVerdict
 from .edit_downstream_models import (
     MODELO_EDIT_MESSAGE_KEY_PATTERN,
@@ -228,12 +229,28 @@ def _door(refusal: ModeloEditDownstreamRefusalV1) -> PreconditionVerdict | None:
     )
 
 
+class _RecordedRefusalWithStepsError(OperationNextStepErrorMixin, RecordedRegisteredError):
+    """A recorded downstream refusal that serves the doors its public coordinates name."""
+
+
+def _profile_steps(coordinates: Mapping[str, str]) -> tuple[OperationNextStepWording, ...]:
+    """The profile door for each profile field the refusal names, in the order it names them."""
+    # The readiness gate's module reaches this one through the modelo errors, so it is read here.
+    from .profile_readiness_gate import open_profile_path_step
+
+    listed = coordinates.get("profile_fields")
+    if listed is None or listed == "":
+        return ()
+    return tuple(open_profile_path_step(path) for path in listed.split(PROFILE_FIELD_PATH_LIST_SEPARATOR))
+
+
 def downstream_refusal_error(refusal: ModeloEditDownstreamRefusalV1) -> RecordedRegisteredError:
     """The registered error an edit settles under when a stage after value admission refused it.
 
     Its key is completed by the public coordinates it carries and the words
     derived from them, worded in the language served; without a key, the
-    sentence names the refusal's code.
+    sentence names the refusal's code. A refusal naming profile facts serves
+    the door to each, as the stage that refused served them.
     """
     if refusal.message_key is None:
         return RecordedRegisteredError(
@@ -250,11 +267,14 @@ def downstream_refusal_error(refusal: ModeloEditDownstreamRefusalV1) -> Recorded
         for name, derivation in _DERIVED_WORDS.items()
         if name in names and all(source in coordinates for source in derivation.coordinates)
     }
-    return RecordedRegisteredError(
+    first, *further = _profile_steps(coordinates) or (None,)
+    return _RecordedRefusalWithStepsError(
         refusal.error_code,
         translated_message=refusal.message_key,
         context={**coordinates, **derived} or None,
         precondition_verdict=_door(refusal),
+        next_step=first,
+        further_steps=tuple(step for step in further if step is not None),
     )
 
 

@@ -56,6 +56,7 @@ from ..operations.public_period import PublicPeriod
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..user_profile.projections import record_to_path_values
 from .calculation_preparation import ledger_hold_period, ledger_hold_words, ledger_preflight_hold
+from .calculation_profile_facts import resolved_binding_ids, unstated_profile_fact_paths
 from .casilla_help import ModeloCasillaHelpCardV1, build_casilla_help_card
 from .credit_resolution_repository import CreditResolutionReader
 from .edit_admission import admit_modelo_edit_baseline, modelo_edit_ground
@@ -68,6 +69,8 @@ from .m303_exonerado_390_applicability_attestation import (
     modelo_390_attestation_observable_at,
     modelo_390_question_asked,
 )
+from .profile_binding import resolve_profile_sourced_bindings
+from .profile_derived_facts import ProfileBindingResolutionError
 from .profile_readiness_gate import modelo_work_profile_preflight_report, open_profile_field_step
 from .reconciliation_sources import (
     ReconciliationSourceNeed,
@@ -597,7 +600,9 @@ def read_modelo_workbench_form(
         tax_id_format=runtime_tax_id_format(authority=operation),
         export_offer=facts.export_offer,
         receipt=facts.receipt,
-        profile_requirements=_profile_requirements(unit, profile, operation=operation, language=language),
+        profile_requirements=_profile_requirements(
+            unit, profile, facts.snapshot, operation=operation, language=language
+        ),
         ledger_hold=_ledger_hold(
             unit, form.registry_revision_id, profile, ports=ports, operation=operation, language=language
         ),
@@ -804,14 +809,18 @@ def _iva_wallet_hold(
 def _profile_requirements(
     unit: WorkUnit,
     profile: ModeloWorkProfile | None,
+    snapshot: RegistrySnapshot,
     *,
     operation: PinnedAuthorityOperation,
     language: OutputLanguage,
 ) -> tuple[ModeloFormProfileRequirement, ...]:
-    """The profile details the readiness gate refuses this declaration's work without, each with its door.
+    """The profile details this declaration's work is refused without, each with its door.
 
-    Read from the same report the gate enforces, so the to-do list asks exactly what
-    calculating or filing would be refused for, such as the fact deciding the period.
+    Read from the same report the readiness gate enforces, such as the fact
+    deciding the period, then from the facts every calculation of the revision
+    reads and the profile leaves unstated, which calculating refuses without.
+    So the to-do list asks exactly what calculating or filing would be refused
+    for, all at once.
     """
     if profile is None:
         return ()
@@ -826,15 +835,19 @@ def _profile_requirements(
     )
     schema = profile.profile_decode_context.schema
     requirements: list[ModeloFormProfileRequirement] = []
-    for requirement in report.missing:
-        section = next((item for item in schema.sections if item.key == requirement.section_key), None)
-        field = None if section is None else next((f for f in section.fields if f.key == requirement.field_key), None)
-        label = (
-            requirement.label
-            if field is None
-            else profile_field_label(requirement.section_key, field, locale=language.value)
-        )
-        path = f"{requirement.section_key}.{requirement.field_key}"
+    gated = tuple(
+        (f"{requirement.section_key}.{requirement.field_key}", requirement.label) for requirement in report.missing
+    )
+    owed = tuple(
+        (path, path)
+        for path in _unstated_calculation_profile_facts(unit, profile, snapshot, operation=operation)
+        if path not in {gated_path for gated_path, _label in gated}
+    )
+    for path, fallback_label in (*gated, *owed):
+        section_key, _, field_key = path.partition(".")
+        section = next((item for item in schema.sections if item.key == section_key), None)
+        field = None if section is None else next((f for f in section.fields if f.key == field_key), None)
+        label = fallback_label if field is None else profile_field_label(section_key, field, locale=language.value)
         requirements.append(
             ModeloFormProfileRequirement(
                 label=label,
@@ -845,6 +858,25 @@ def _profile_requirements(
             )
         )
     return tuple(requirements)
+
+
+def _unstated_calculation_profile_facts(
+    unit: WorkUnit, profile: ModeloWorkProfile, snapshot: RegistrySnapshot, *, operation: PinnedAuthorityOperation
+) -> tuple[str, ...]:
+    """The profile fields every calculation of the declaration reads and the profile leaves unstated.
+
+    A profile whose facts cannot be resolved names none here; calculating
+    refuses it with its own cause.
+    """
+    try:
+        resolution = resolve_profile_sourced_bindings(
+            snapshot, bucket_id=unit.bucket_id, profile_record=profile.record, operation=operation
+        )
+    except ProfileBindingResolutionError:
+        return ()
+    return unstated_profile_fact_paths(
+        snapshot, resolved_binding_ids(resolution), period=unit.period.registry_token, operation=operation
+    )
 
 
 def _receipt(

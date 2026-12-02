@@ -110,6 +110,7 @@ import {
   type ProfileCompanionKit,
 } from "./ProfileCompanions";
 import { useHistoryRead } from "./historyRead";
+import { useEditKeeping } from "./keptStagedEdits";
 import { SourcesView } from "./SourcesView";
 import { BoxName } from "./BoxName";
 import { languageName, UnresolvedFindings } from "./UnresolvedFindings";
@@ -199,6 +200,7 @@ function Ready({
     port,
     language,
     locked: held,
+    keeping: useEditKeeping(historyMemory, envelope.work_unit_id),
   });
   const [ownView, setOwnView] = useState<WorkspaceView>(initialView);
   // Where the window holds the view, as its back and forward do, the view
@@ -278,8 +280,8 @@ function Ready({
   } | null>(null);
   const workUnit = envelope.work_unit_id;
 
-  // Staged edits live only in this window: leaving asks before dropping
-  // them, and asks nothing while none are staged.
+  // Staged edits live only in this window: leaving asks before dropping them,
+  // and asks nothing while none are staged or a profile step keeps them.
   const [leaving, setLeaving] = useState<{
     proceed: () => void;
     stay?: () => void;
@@ -287,7 +289,7 @@ function Ready({
   const staged = session.stagedCount;
   const guard = useRef<LeaveGuard>(() => false);
   guard.current = (proceed, stay) => {
-    if (!staged) return false;
+    if (!staged || session.keeping?.leaving()) return false;
     setLeaving({ proceed, stay });
     return true;
   };
