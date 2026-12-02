@@ -30,7 +30,10 @@ from cadrumo.application.export.calculation_review_xlsx_operation import (
     CalculationReviewXlsxRequest,
     build_calculation_review_xlsx_definition,
 )
+from cadrumo.application.modelo.calculation_report import calculation_report_rows, entered_casilla_ids
+from cadrumo.application.modelo.calculation_report_form import report_form_reading
 from cadrumo.application.modelo.tests.filed_observation_fixture import persist_filed_revision_observation
+from cadrumo.application.modelo.work_review import build_modelo_work_review_casillas
 from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.storage.calc_sheets.errors import CalcSheetsEngineError
@@ -45,6 +48,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.modelo_localization import binding_label_text
 from cadrumo.domain.calculations.registry.schema_base import CasillaDataType
 from cadrumo.domain.calculations.registry.schema_form_layouts import FormFieldBlock
+from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.entrypoints.calculation_review_snapshot_composition import load_calculation_review_snapshot
@@ -189,3 +193,23 @@ def test_a_review_workbook_that_cannot_be_built_says_why() -> None:
     assert "internal reason" not in detail.refusal_words
     for jargon in ("motor", "plan de exportación", "irresoluble"):
         assert jargon not in detail.refusal_words, jargon
+
+
+def test_m390_boxes_fed_by_invoices_are_not_entered_by_hand(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    """The 390's invoice-fed boxes reach the calculation as inputs, yet nobody typed them."""
+    store_profile(secure_objects)
+    annual = _calculated_m390(secure_objects, year=YEAR, operation=operation)
+    assert annual.rendering_snapshot is not None
+    snapshot = annual.rendering_snapshot.registry_snapshot
+    with bundled_indexed_authority().operation() as current:
+        casillas = build_modelo_work_review_casillas(snapshot=snapshot, revision=annual, operation=current)
+        form = report_form_reading(
+            snapshot, current.form_layout("390", snapshot.revision.id), language=OutputLanguage.ES, ejercicio=YEAR
+        )
+    rows = calculation_report_rows(casillas, form=form, language=OutputLanguage.ES)
+    bound = {row.casilla_id for row in rows if row.declared_input_kind is InputKind.BOUND}
+    fed = bound & {key for key, value in annual.input_values_by_casilla_id.items() if value not in {"", "0"}}
+    assert fed
+    assert not fed & set(entered_casilla_ids(annual, rows))

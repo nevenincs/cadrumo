@@ -787,16 +787,30 @@ def build_modelo_calculation_report(
         credit_resolutions=tuple(
             _report_resolution(record, rows, language=report_language) for record in credit_resolutions
         ),
-        entered_casilla_ids=_entered_casilla_ids(revision, rows),
+        entered_casilla_ids=entered_casilla_ids(revision, rows),
     )
 
 
-def _entered_casilla_ids(
+def entered_casilla_ids(
     revision: CalculationRevision, rows: tuple[ModeloCalculationReportRow, ...]
 ) -> tuple[CasillaId, ...]:
-    """The reported boxes the filer typed a figure for, in report order; a blank entry states nothing."""
+    """The reported boxes the filer typed a figure for, in report order; a blank entry states nothing.
+
+    The revision's replay inputs also hold every figure a source fed a box,
+    such as an invoice's base, and the zeros the calculation was given for
+    boxes nobody filled. Only the operator layer records what the filer typed.
+    A calculation saved without that layer cannot say; of its replay inputs,
+    a box the registry feeds from a source was never typed by hand.
+    """
+    layer = revision.operator_layer
+    if layer is not None:
+        typed = {**layer.decimal_casilla_inputs, **layer.text_casilla_inputs}
+        entered = {casilla_id for casilla_id, value in typed.items() if value.strip()}
+        return tuple(row.casilla_id for row in rows if row.casilla_id in entered)
     entered = {casilla_id for casilla_id, value in revision.input_values_by_casilla_id.items() if value.strip()}
-    return tuple(row.casilla_id for row in rows if row.casilla_id in entered)
+    return tuple(
+        row.casilla_id for row in rows if row.casilla_id in entered and row.declared_input_kind is not InputKind.BOUND
+    )
 
 
 def _report_resolution(
@@ -863,6 +877,7 @@ __all__ = [
     "calculation_report_row_role",
     "calculation_report_rows",
     "casilla_value_words",
+    "entered_casilla_ids",
     "local_calculation_report_notice",
     "report_catalogue_text",
 ]
