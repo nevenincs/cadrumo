@@ -281,6 +281,8 @@ test("the period steps across a year's end and its dropdown moves between years"
 test("every period reads in full in each language, at any window width", async ({
   page: target,
 }) => {
+  // Each language is a window opened afresh, not one that kept the Ledger open.
+  await target.addInitScript(() => localStorage.clear());
   for (const width of [1280, 280]) {
     await target.setViewportSize({ width, height: 720 });
     for (const language of ["en", "es", "ca", "hu"]) {
@@ -335,11 +337,13 @@ test("the years with movements come from the ledger and jump the dropdown", asyn
   await expect(menu(target)).toBeVisible();
   await periods
     .getByRole("button", {
-      name: servedYearName(scenarioYear - 1),
+      name: servedYearName(Number(MOVEMENT_YEARS[0])),
       exact: true,
     })
     .click();
-  await expect(trigger(target)).toHaveText(MOVEMENT_YEARS[0]!);
+  await expect(trigger(target)).toHaveText(
+    servedPeriodLabel(Number(MOVEMENT_YEARS[0]), "0A"),
+  );
   await expect(page(target).locator(".ledger-movements")).toContainText(
     label("desktop.ledger.movements_count", { count: 1 }),
   );
@@ -646,7 +650,10 @@ test("the years with movements are read with the page, so the period list does n
     .getByRole("group", {
       name: label("desktop.ledger.period.of_year", { year: scenarioYear }),
     })
-    .getByRole("button", { name: "3T", exact: true })
+    .getByRole("button", {
+      name: servedPeriodName(scenarioYear, "3T"),
+      exact: true,
+    })
     .click();
   await expect(periods).toBeHidden();
   await expect(trigger(target)).toBeFocused();
