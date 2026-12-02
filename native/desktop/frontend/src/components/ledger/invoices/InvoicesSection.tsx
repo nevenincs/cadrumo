@@ -236,7 +236,14 @@ function catalogueColumns(
           {invoice.payment_status === "OVERDUE" && (
             <Icon name="alert" size="xs" className="shrink-0 text-warning" />
           )}
-          <DataGridText>{paymentLabel(t, invoice.payment_status)}</DataGridText>
+          <DataGridText>
+            {invoice.linked_payment?.offer
+              ? t("desktop.ledger.invoices.linked_payment.cell", {
+                  status: paymentLabel(t, invoice.payment_status),
+                  offer: paymentLabel(t, invoice.linked_payment.offer),
+                })
+              : paymentLabel(t, invoice.payment_status)}
+          </DataGridText>
         </span>
       ),
     },
@@ -267,6 +274,7 @@ export function InvoicesSection({
   linked,
   onCatalogueChange,
   onLink,
+  onOpenMovement,
 }: {
   port: LedgerPort;
   reader: string | null;
@@ -285,6 +293,8 @@ export function InvoicesSection({
   onCatalogueChange?: () => void;
   /** Opens the movements' To match queue, where an invoice is linked. */
   onLink?: () => void;
+  /** Opens one movement among the movements, selected. */
+  onOpenMovement?: (transactionId: string) => void;
 }) {
   const t = useStrings();
   const vocabulary = useVocabulary();
@@ -731,6 +741,14 @@ export function InvoicesSection({
             void noteOutside(invoice);
           }}
           onOpenInvoice={(invoiceId) => onEditor({ kind: "open", invoiceId })}
+          {...(onOpenMovement
+            ? {
+                onOpenMovement: (transactionId: string) => {
+                  onEditor(null);
+                  onOpenMovement(transactionId);
+                },
+              }
+            : {})}
           say={setToast}
         />
       )}

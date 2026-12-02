@@ -244,6 +244,7 @@ export function exampleInvoices(
         example.retention ? example.retention[1] : null,
       ),
       documents: [],
+      linked_payment: null,
     };
   });
 }

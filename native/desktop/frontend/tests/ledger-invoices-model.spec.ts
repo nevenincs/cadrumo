@@ -112,6 +112,7 @@ function invoice(
     referencia_catastral: null,
     settlement_amount: { decimal: "1210.00" },
     documents: [],
+    linked_payment: null,
     ...facts,
   };
 }

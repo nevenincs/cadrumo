@@ -24,9 +24,13 @@ from ...core.text_bounds import NonEmptyStr
 from ...domain.attachments.enums import AttachmentSource
 from ...domain.attachments.models import Attachment, normalize_media_type
 from ...domain.invoices.enums import PaymentStatus
+from ...domain.invoices.linked_payment import LinkedPayment, PaymentCoverage, UncountedCause, linked_payment
 from ...domain.invoices.models import Invoice, InvoiceLine
+from ...domain.invoices.payment_matching import payment_date
 from ...domain.invoices.service import invoice_settlement
 from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.enums import TransactionDirection
+from ...domain.transactions.models import Transaction
 from ..operations.host_path_name import host_path_file_name
 from ..operations.public_scalar import PublicDecimal
 from .catalogue_reads_ports import InvoiceDocumentManifestReader
@@ -168,6 +172,65 @@ class InvoiceDocumentIndex:
         return self._documents.get(invoice_id, ())
 
 
+class InvoiceLinkedMovementSnapshot(BaseModel):
+    """One movement linked to an invoice: its day, concept and amount, and whether it counts as payment."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    transaction_id: TransactionId
+    #: The day the movement counts for: its value date, else the day it was booked.
+    date: date
+    description: str
+    #: The movement's amount, a magnitude; its flow is ``direction``.
+    amount: PublicDecimal
+    currency: str
+    direction: TransactionDirection
+    #: Why the movement adds nothing to what the links pay; ``None`` when it counts.
+    uncounted: UncountedCause | None
+
+
+class InvoiceLinkedPaymentSnapshot(BaseModel):
+    """What the movements linked to an invoice pay of it, beside the payment status the person stored.
+
+    The stored status is never changed by a link. ``offer`` is the status the
+    coverage supports when the stored one says less; a surface offers it as an
+    explicit correction, written through the invoice update with its event.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    #: The sum of the counted movements, in the invoice's currency.
+    covered: PublicDecimal
+    coverage: PaymentCoverage
+    offer: PaymentStatus | None
+    #: Every linked movement found, oldest first.
+    movements: tuple[InvoiceLinkedMovementSnapshot, ...]
+    #: Linked ids no stored movement carries.
+    missing: tuple[TransactionId, ...]
+
+    @classmethod
+    def from_linked_payment(cls, found: LinkedPayment) -> Self:
+        """Copy the domain reading, each movement by its day, concept and amount."""
+        return cls(
+            covered=_decimal(found.covered),
+            coverage=found.coverage,
+            offer=found.offer,
+            movements=tuple(
+                InvoiceLinkedMovementSnapshot(
+                    transaction_id=each.transaction.transaction_id,
+                    date=payment_date(each.transaction),
+                    description=each.transaction.raw.description,
+                    amount=_decimal(each.transaction.raw.amount),
+                    currency=each.transaction.raw.currency,
+                    direction=each.transaction.direction,
+                    uncounted=each.uncounted,
+                )
+                for each in found.movements
+            ),
+            missing=found.missing,
+        )
+
+
 class CatalogueInvoiceSnapshot(BaseModel):
     """The existing catalogue readback fields, excluding full source paths."""
 
@@ -230,6 +293,9 @@ class CatalogueInvoiceSnapshot(BaseModel):
     settlement_amount: PublicDecimal
     #: The stored documents kept as this invoice's source, ordered by attachment id.
     documents: tuple[InvoiceDocumentSnapshot, ...]
+    #: What the linked movements pay. Served by the catalogue reads, which read
+    #: the movements; ``None`` on a write's readback, which does not.
+    linked_payment: InvoiceLinkedPaymentSnapshot | None = None
 
     @model_validator(mode="after")
     def _bounds(self) -> Self:
@@ -238,11 +304,19 @@ class CatalogueInvoiceSnapshot(BaseModel):
         return self
 
     @classmethod
-    def from_invoice(cls, invoice: Invoice, *, documents: InvoiceDocumentIndex) -> Self:
+    def from_invoice(
+        cls,
+        invoice: Invoice,
+        *,
+        documents: InvoiceDocumentIndex,
+        transactions: Mapping[str, Transaction] | None = None,
+    ) -> Self:
         """Copy the existing list/view surface and the invoice's stored documents without forwarding the aggregate.
 
         ``documents`` is required so that no reader serves an invoice as having
-        no document merely because it did not look.
+        no document merely because it did not look. ``transactions`` is the
+        profile's movement catalogue; given, the snapshot says what the linked
+        movements pay, and omitted it says nothing about payment by links.
         """
         provenance = invoice.provenance
         return cls(
@@ -308,6 +382,11 @@ class CatalogueInvoiceSnapshot(BaseModel):
             ),
             settlement_amount=_decimal(invoice_settlement(invoice)),
             documents=documents.of(invoice.invoice_id),
+            linked_payment=(
+                None
+                if transactions is None
+                else InvoiceLinkedPaymentSnapshot.from_linked_payment(linked_payment(invoice, transactions))
+            ),
         )
 
 
@@ -340,4 +419,11 @@ def _require_snapshot_classification_and_source(snapshot: CatalogueInvoiceSnapsh
         raise ValueError("invoice snapshot has invalid disclosed values")
 
 
-__all__ = ["CatalogueInvoiceSnapshot", "InvoiceDocumentIndex", "InvoiceDocumentSnapshot", "InvoiceLineSnapshot"]
+__all__ = [
+    "CatalogueInvoiceSnapshot",
+    "InvoiceDocumentIndex",
+    "InvoiceDocumentSnapshot",
+    "InvoiceLineSnapshot",
+    "InvoiceLinkedMovementSnapshot",
+    "InvoiceLinkedPaymentSnapshot",
+]

@@ -18,6 +18,7 @@ import {
   LEDGER_FIXTURE_PROFILE_ID,
 } from "./fixtures/ledger";
 import { invalid } from "./ledgerRequestFixture";
+import { linkedInvoiceClassificationOf } from "./ledgerLinkedPayment";
 import { fixtureDay } from "@/dev/fixtureDates";
 import type { LedgerReviewStatus } from "../shell/ledgerInvoiceContract";
 import type {
@@ -117,6 +118,7 @@ export const row = (
   gasto_capital_inmobiliario_words: null,
   gasto_capital_inmobiliario_words_language: null,
   takes_expense_category: takesExpenseCategory(movement.transaction),
+  linked_invoice_classification: null,
 });
 
 /** The days of a period, from the recording of what the backend serves; null
@@ -368,9 +370,17 @@ export function list(ledger: FixtureLedger, request: JsonObject): JsonObject {
     limit === null ? total : Math.min(offset + (limit as number), total);
   return {
     profile_id: LEDGER_FIXTURE_PROFILE_ID,
-    rows: rows
-      .slice(offset, end)
-      .map((movement) => row(movement, language)) as unknown as JsonValue,
+    rows: rows.slice(offset, end).map((movement) => {
+      const shown = row(movement, language);
+      return {
+        ...shown,
+        linked_invoice_classification: linkedInvoiceClassificationOf(
+          movement.transaction,
+          ledger.invoices,
+          shown.review_status === "pending",
+        ),
+      };
+    }) as unknown as JsonValue,
     total,
     truncated: offset > 0 || end < total,
     offset,

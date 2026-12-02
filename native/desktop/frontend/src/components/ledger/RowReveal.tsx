@@ -47,13 +47,17 @@ export type LinkedRow = {
  * is empty or failed to read draws no grid, and the page must still say
  * the row is not here. Each navigation replaces it.
  */
-export function useLinkedRow(view: string): LinkedRow {
+export function useLinkedRow(
+  view: string,
+): LinkedRow & { open(id: string): void } {
   const [ask, setAsk] = useState<{ readonly id: string } | null>(null);
   useViewParams(view, (params) =>
     setAsk(params.select ? { id: params.select } : null),
   );
   const done = useCallback(() => setAsk(null), []);
-  return { ask, done };
+  /** Asks for a row from inside the page, as a navigation's select does. */
+  const open = useCallback((id: string) => setAsk({ id }), []);
+  return { ask, done, open };
 }
 
 /**

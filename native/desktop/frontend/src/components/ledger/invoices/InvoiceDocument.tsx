@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import type { FileToken, LedgerPort } from "../../../shell/ledger";
+import type { InvoiceKind } from "../../../shell/ledgerInvoiceContract";
 import { useStrings } from "../../../shell/strings";
 import { landingSettle, useWritePause, WriteHold } from "../WritePause";
 import { EditorSection } from "./InvoiceFields";
@@ -12,16 +13,20 @@ import { write } from "./invoiceWrites";
 /**
  * Stores the invoice's own document, its PDF or e-invoice, with the invoice.
  * The deduction a received invoice declares rests on that document, so the
- * check sends the person here when it is missing. Sending the same file again
+ * check sends the person here when it is missing; an issued invoice's
+ * document is the copy of what was billed. Sending the same file again
  * changes nothing: the document is kept by its content.
  */
 export function InvoiceDocument({
   port,
   invoiceId,
+  kind,
   say,
 }: {
   port: LedgerPort;
   invoiceId: string;
+  /** Whether the invoice was issued or received: what its document is for. */
+  kind: InvoiceKind;
   say(text: string): void;
 }) {
   const t = useStrings();
@@ -81,7 +86,7 @@ export function InvoiceDocument({
   return (
     <EditorSection title={t("desktop.ledger.invoices.source_document")}>
       <p className="text-xs text-muted-foreground">
-        {t("desktop.ledger.invoices.source_document_hint")}
+        {t(`desktop.ledger.invoices.source_document_hint.${kind}`)}
       </p>
       <WriteHold>
         <Button

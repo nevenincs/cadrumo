@@ -48,6 +48,8 @@ export type InvoiceEditorProps = {
   /** An invoice the ledger stored, or null with the id of one it removed. */
   onWritten(invoice: CatalogueInvoiceSnapshot | null, removed?: string): void;
   onOpenInvoice(invoiceId: string): void;
+  /** Opens a linked movement among the movements; the editor closes. */
+  onOpenMovement?: (transactionId: string) => void;
   /** Confirms a write in a toast. */
   say(text: string): void;
 };
@@ -60,6 +62,7 @@ export function InvoiceEditor({
   onClose,
   onWritten,
   onOpenInvoice,
+  onOpenMovement,
   say,
 }: InvoiceEditorProps) {
   const t = useStrings();
@@ -141,6 +144,13 @@ export function InvoiceEditor({
         touch={touch}
         correct={correct}
         say={say}
+        {...(onOpenMovement
+          ? {
+              // A correction in progress is weighed first, as any close is.
+              onOpenMovement: (id: string) =>
+                editor.dirty ? editor.close() : onOpenMovement(id),
+            }
+          : {})}
       />
     );
 

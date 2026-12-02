@@ -255,6 +255,11 @@ export function useLedgerPage({
     setSection("movements");
     openQueue();
   };
+  /** Opens one movement among the movements, revealed and selected. */
+  const openMovement = (transactionId: string) => {
+    setSection("movements");
+    linkedMovement.open(transactionId);
+  };
   // What an import brought in, as the person asked to see it.
   const [shownImport, setShownImport] = useState<ImportedBatches | null>(null);
   // Read with the page, so the period list never grows under the pointer.
@@ -609,6 +614,7 @@ export function useLedgerPage({
     readable,
     linkedMovement,
     linkedInvoice,
+    openMovement,
     periodShown,
     movements,
     periodWindow,

@@ -191,8 +191,9 @@ export type LedgerPeriodKind = "annual" | "quarterly" | "monthly";
 /**
  * One selectable period: its code, cadence, days, neighbours and words.
  *
- * `name_words` is the period on its own in words (the whole year, a quarter, a month);
- * `label_words` is it with its year, as a heading or a chosen value writes it.
+ * `name_words` is the period on its own in words (the whole year, a quarter, a
+ * month); `label_words` is it with its year, as a heading or a chosen value
+ * writes it.
  */
 export type LedgerPeriodProjection = {
   period: PublicPeriod;

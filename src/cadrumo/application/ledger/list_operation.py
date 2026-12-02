@@ -37,6 +37,7 @@ from ..review.filter import LedgerReviewFilterSpec
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_common import display_decimal
 from .entry_options_operation import ENTRY_OPTION_LABEL_PREFIX
+from .linked_invoice_classification import linked_invoice_classification
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from .manual_read import ledger_transaction_payload
@@ -44,6 +45,7 @@ from .read_access import resolve_ledger_read_access
 from .read_ports import LedgerReadPorts, LedgerReadPortsFactory
 from .review_projection import ledger_transaction_review_status
 from .transaction_projection import (
+    LedgerLinkedInvoiceClassificationProjection,
     LedgerMovementWithholdingProjection,
     LedgerTransactionProjection,
     LedgerTransactionReviewProjection,
@@ -90,14 +92,14 @@ def ledger_list_row(
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)
     concept_words = rental_expense_concept_words(transaction.gasto_capital_inmobiliario, language)
+    lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
+    classification = linked_invoice_classification(transaction, lookup)
     return LedgerTransactionReviewProjection(
         transaction=LedgerTransactionProjection.from_payload(
             ledger_transaction_payload(transaction), language=language
         ),
         review_status=ledger_transaction_review_status(transaction),
-        takes_expense_category=movement_takes_expense_category(
-            transaction, invoices if invoices is not None else dict[str, Invoice]()
-        ),
+        takes_expense_category=movement_takes_expense_category(transaction, lookup),
         group_label=transaction.group_label,
         own_account_id=transaction.own_account_id,
         classification_reason_source=source,
@@ -106,6 +108,9 @@ def ledger_list_row(
         withholding=tuple(_withholding_projection(item) for item in withholding),
         gasto_capital_inmobiliario_words=concept_words,
         gasto_capital_inmobiliario_words_language=None if concept_words is None else language,
+        linked_invoice_classification=(
+            None if classification is None else LedgerLinkedInvoiceClassificationProjection.from_reading(classification)
+        ),
     )
 
 
