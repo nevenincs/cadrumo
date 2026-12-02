@@ -79,6 +79,7 @@ from cadrumo.core.operations import (
     OperationLifecycle,
     OperationTerminalCondition,
 )
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.entrypoints.cli.operation_modelo_verification import run_modelo_work_filing, run_modelo_work_verification
 from cadrumo_client.commands.errors import (
     CliOperationStillRunningError,
@@ -131,12 +132,15 @@ _DIAGNOSTIC = "sha256:" + "d" * 64
 def test_profile_requirement_explanation_survives_recorded_detail(message_key: str) -> None:
     """Public labels survive native transport while wizard internals stay suppressed."""
     explanation = "Activity description (Ley 37/1992, art. 164)"
-    period_words = period_coordinate_words("1T", 2024, served_words_language())
+    support = published_supported_filing_years()
+    assert support is not None
+    filing_year = max(support.years)
+    period_words = period_coordinate_words("1T", filing_year, served_words_language())
     error = ModeloProfileReadinessError(
         translated_message=message_key,
         context={
             "modelo": "303",
-            "filing_year": 2024,
+            "filing_year": filing_year,
             "period": "1T",
             "period_words": period_words,
             "profile_requirements": explanation,

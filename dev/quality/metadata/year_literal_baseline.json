@@ -8408,7 +8408,6 @@
     "src/cadrumo/entrypoints/cli/tests/test_operation_notifications_capture.py: year date: datetime(2025, 3, 6, 7, 9, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_operation_notifications_read.py: year date: date(2025, 3, 6)",
     "src/cadrumo/entrypoints/cli/tests/test_operation_notifications_read.py: year date: datetime(2025, 3, 6, 7, 8, tzinfo=UTC)",
-    "src/cadrumo/entrypoints/cli/tests/test_operation_operation_error_detail.py: year bound: filing_year=2024",
     "src/cadrumo/entrypoints/cli/tests/test_operation_operation_error_detail.py: year date: datetime(2026, 10, 2, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_operation_overview_pipeline.py: year argument: Period.from_year_and_code(2025, '1T')",
     "src/cadrumo/entrypoints/cli/tests/test_operation_overview_pipeline.py: year argument: Period.from_year_and_code(2025, '2T')",
