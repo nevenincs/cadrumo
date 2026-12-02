@@ -534,13 +534,13 @@ def _input_words(
             _INPUT_REQUIRED_MESSAGE_LOCALE_KEY if box is not None else _INPUT_REQUIRED_UNPRINTED_MESSAGE_LOCALE_KEY
         ), context
     source = cause.context or {}
-    source_filing_year = str(source.get("source_filing_year", ""))
+    source_filing_year = source.get("source_filing_year", "")
     source_period = str(source.get("source_period", ""))
     context |= {
         "source_modelo": source.get("source_modelo", ""),
         "source_filing_year": source_filing_year,
         "source_period": source_period,
-        "source_period_words": period_coordinate_words(source_period, source_filing_year, language),
+        "source_period_words": period_coordinate_words(source_period, str(source_filing_year), language),
         "source_boxes": str(source.get("casilla_ids", "")).replace(",", ", "),
     }
     return (_UNOBSERVED_MESSAGE_LOCALE_KEY if box is not None else _UNOBSERVED_UNPRINTED_MESSAGE_LOCALE_KEY), context

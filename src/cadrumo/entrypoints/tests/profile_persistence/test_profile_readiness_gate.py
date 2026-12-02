@@ -367,6 +367,7 @@ def test_create_work_unit_service_refuses_profile_missing_activity(tmp_path: Pat
             "modelo": Modelo("130").value,
             "filing_year": 2025,
             "period": "1T",
+            "period_words": "1.er trimestre 2025",
             "profile_requirements": expected_label,
         }
         assert len(repository.load()) == 0
@@ -763,6 +764,7 @@ def test_create_work_unit_service_refuses_pre_activity_m303_and_persists_no_work
             "modelo": "303",
             "filing_year": 2026,
             "period": "1T",
+            "period_words": "1.er trimestre 2026",
             "activity_start_date": "2026-05-01",
             "period_end_date": "2026-03-31",
         }
@@ -799,6 +801,7 @@ def test_create_work_unit_service_refuses_pre_activity_m130_and_persists_no_work
             "modelo": Modelo("130").value,
             "filing_year": 2026,
             "period": "2T",
+            "period_words": "2.º trimestre 2026",
             "activity_start_date": "2026-07-15",
             "period_end_date": "2026-06-30",
         }

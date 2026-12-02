@@ -389,7 +389,14 @@ def test_a_second_quarter_with_no_first_quarter_offers_to_create_it(
     assert refused.unfiled_period == Period.from_year_and_code(year, "1T")
     assert [(need.period.registry_token, need.unit) for need in refused.source_needs] == [("1T", None)]
     assert refused.translated_message == "application.modelo.errors.prior_period_unfiled"
-    assert dict(refused.context or {}) == {"modelo": "130", "filing_year": year, "period": "2T", "unfiled_period": "1T"}
+    assert dict(refused.context or {}) == {
+        "modelo": "130",
+        "filing_year": year,
+        "period": "2T",
+        "period_words": f"2.º trimestre {year}",
+        "unfiled_period": "1T",
+        "unfiled_period_words": f"1.er trimestre {year}",
+    }
     assert _door(refused) == ("operator.modelo.work.create", {"modelo": "130", "period": "1T", "year": year})
     step = refused.operation_next_step(_WORDS)
     assert step is not None
