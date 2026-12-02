@@ -47,13 +47,15 @@ def main(
     Once the session ends in order, the process-shared registry authority is
     released, closing its database before the process exits.
     """
-    from cadrumo.core.logging import configure_logging, register_first_party_logger
+    from cadrumo.core.logging import configure_logging, keep_diagnostics_off_terminal, register_first_party_logger
     from cadrumo.domain.calculations.registry.authority import release_bundled_indexed_authority
     from cadrumo_client.logging import register_client_logging_namespace
 
     with diagnostic_process("tui"), diagnostic_scope():
         register_first_party_logger("cadrumo")
         register_client_logging_namespace()
+        # The full-screen session draws the whole terminal; a record written there lands among its widgets.
+        keep_diagnostics_off_terminal()
         configure_logging()
         diagnostic_event(_LOGGER, "tui_process_started", fields={"headless": headless}, level=DEBUG)
         try:
