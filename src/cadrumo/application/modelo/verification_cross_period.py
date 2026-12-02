@@ -359,9 +359,25 @@ def _conditional_source_applicability(
             return _ConditionalSourceApplicability(not_applicable=None, undecided_profile_fields={})
         if applicability.verdict is ApplicabilityVerdict.NOT_APPLICABLE:
             not_applicable.add(modelo)
-        elif applicability.verdict is ApplicabilityVerdict.INCOMPLETE and applicability.undetermined_profile_fields:
-            undecided[modelo] = applicability.undetermined_profile_fields
+        elif applicability.verdict is ApplicabilityVerdict.INCOMPLETE:
+            paths = _profile_paths_for_selectors(applicability.undetermined_profile_selectors, operation=operation)
+            if paths:
+                undecided[modelo] = paths
     return _ConditionalSourceApplicability(not_applicable=frozenset(not_applicable), undecided_profile_fields=undecided)
+
+
+def _profile_paths_for_selectors(
+    selectors: tuple[str, ...],
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[str, ...]:
+    """The profile fields the schema declares for ``selectors``; a token no one field declares names nothing."""
+    if not selectors:
+        return ()
+    schema = operation.profile_schema()
+    return tuple(
+        dict.fromkeys(path for path in map(schema.path_for_model_selector, selectors) if path is not None),
+    )
 
 
 def zero_value_previous_filing_binding_ids(target: CalculationRevision | None) -> frozenset[str]:

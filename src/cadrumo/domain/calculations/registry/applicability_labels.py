@@ -35,8 +35,8 @@ def payer_fact_incomplete_label(fact: PayerFactValue) -> str:
 
 ESTIMATION_REGIME_PROFILE_SECTION = "irpf"
 ESTIMATION_REGIME_PROFILE_KEY = "estimation_regime"
-ESTIMATION_REGIME_PROFILE_FIELD = f"{ESTIMATION_REGIME_PROFILE_SECTION}.{ESTIMATION_REGIME_PROFILE_KEY}"
-"""The canonical profile address of the IRPF estimation regime."""
+ESTIMATION_REGIME_PROFILE_SELECTOR = f"{ESTIMATION_REGIME_PROFILE_SECTION}.{ESTIMATION_REGIME_PROFILE_KEY}"
+"""The ``model_selectors`` token the profile schema declares for the IRPF estimation regime."""
 
 
 def estimation_regime_incomplete_label() -> str:

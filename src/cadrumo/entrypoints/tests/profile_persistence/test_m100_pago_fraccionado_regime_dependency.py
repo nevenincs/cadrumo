@@ -9,7 +9,8 @@ one the profile positively excludes, and, while the profile states no regime,
 keeps both blocking and names the regime as the profile detail that decides it.
 
 A directa filer whose Modelo 130 still waits on the art. 109 answer is the case
-that let a Modelo 131 block: its exclusion is decided on its own verdict.
+that let a Modelo 131 block: its exclusion is decided on its own verdict, and
+the Modelo 130 blockers name the art. 109 answer as the detail that decides it.
 
 Real behaviour throughout: an isolated encrypted profile seeded from a persona,
 the bundled authority, the production work-unit door, the production dependency
@@ -174,7 +175,15 @@ def test_a_directa_filer_waits_on_the_modelo_130_only(tmp_path: Path) -> None:
         blocking = _blocking_sources(verdict)
         assert _OBJETIVA not in blocking, filing_year
         assert _DIRECTA in blocking, filing_year
-        assert _UNDECIDED_KEY not in blocking[_DIRECTA], filing_year
+        # The Modelo 130 itself still waits on the art. 109 answer, and its blockers name that detail.
+        assert blocking[_DIRECTA] == {_UNDECIDED_KEY}, filing_year
+        assert verdict.undecided_source_profile_fields == {_DIRECTA: (_ART109_PATH,)}, filing_year
+        named = {
+            finding.message_facts["profile_fields"]
+            for finding in cross_period_clean_state_findings(verdict)
+            if finding.message_locale_key == _UNDECIDED_KEY
+        }
+        assert named == {_ART109_PATH}, filing_year
         keys = {finding.message_locale_key for finding in cross_period_clean_state_findings(verdict)}
         assert _NOT_APPLICABLE_KEY in keys, filing_year
 
@@ -192,6 +201,8 @@ def test_an_objetiva_filer_waits_on_the_modelo_131_only(tmp_path: Path) -> None:
         blocking = _blocking_sources(verdict)
         assert _DIRECTA not in blocking, filing_year
         assert _OBJETIVA in blocking, filing_year
+        assert _UNDECIDED_KEY not in blocking[_OBJETIVA], filing_year
+        assert verdict.undecided_source_profile_fields == {}, filing_year
 
 
 def test_an_unstated_regime_keeps_both_blocking_and_names_the_regime(tmp_path: Path) -> None:
