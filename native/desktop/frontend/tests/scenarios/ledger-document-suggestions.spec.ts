@@ -195,7 +195,7 @@ test("an evidence record offers the catalogue's suppliers and this supplier's nu
   await expect(options(target).first()).toContainText("GT-2026-0917");
 });
 
-test("a stored invoice's pick fills nothing else, and its payment id offers its linked movements", async ({
+test("a stored invoice's pick fills nothing else, and no movement id is shown", async ({
   page: target,
 }) => {
   await openDocuments(target);
