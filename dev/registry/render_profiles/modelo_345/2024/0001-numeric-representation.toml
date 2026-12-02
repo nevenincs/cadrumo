@@ -707,3 +707,59 @@ sheet = "Tipo 2 - Registro De Declarados"
 source_row = 1087
 ordinal_absent = true
 record_identity = "Tipo 2 - Registro De Declarados"
+
+[[singleton_rules]]
+rule_kind = "singleton_numeric"
+aeat_type = "Num"
+semantic_kind = "mistyped_alphanumeric_text"
+value_policy = "mistyped-alphanumeric-text"
+integer_digits = 0
+decimal_digits = 0
+sign_policy = "unsigned"
+allowed_values = []
+
+[singleton_rules.anchor]
+sheet = "Tipo 2 - Registro De Declarados"
+source_row = 993
+ordinal_absent = true
+record_identity = "Tipo 2 - Registro De Declarados"
+
+[singleton_rules.evidence]
+authority_kind = "reviewed_policy"
+decision_id = "m345-2024-row-993-mistyped-alphanumeric-text"
+decision_statement = "The PEPP name is forty characters of text."
+justification = "The official positions 190-229 are DENOMINACIÓN DEL PEPP, campo alfanumérico de 40 posiciones; naturaleza is absent on the child row."
+
+[singleton_rules.evidence.governed_anchor]
+sheet = "Tipo 2 - Registro De Declarados"
+source_row = 993
+ordinal_absent = true
+record_identity = "Tipo 2 - Registro De Declarados"
+
+[[singleton_rules]]
+rule_kind = "singleton_numeric"
+aeat_type = "Num"
+semantic_kind = "mistyped_alphanumeric_text"
+value_policy = "mistyped-alphanumeric-text"
+integer_digits = 0
+decimal_digits = 0
+sign_policy = "unsigned"
+allowed_values = []
+
+[singleton_rules.anchor]
+sheet = "Tipo 2 - Registro De Declarados"
+source_row = 998
+ordinal_absent = true
+record_identity = "Tipo 2 - Registro De Declarados"
+
+[singleton_rules.evidence]
+authority_kind = "reviewed_policy"
+decision_id = "m345-2024-row-998-mistyped-alphanumeric-text"
+decision_statement = "The PEPP registration number is forty characters of text."
+justification = "The official positions 230-269 are NÚMERO DE INSCRIPCIÓN DEL PEPP, campo alfanumérico de 40 posiciones; naturaleza is absent on the child row."
+
+[singleton_rules.evidence.governed_anchor]
+sheet = "Tipo 2 - Registro De Declarados"
+source_row = 998
+ordinal_absent = true
+record_identity = "Tipo 2 - Registro De Declarados"

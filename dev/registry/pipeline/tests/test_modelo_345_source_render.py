@@ -8,6 +8,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.export_value_policy import ExportValuePolicy
+from cadrumo.domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
 from cadrumo.domain.calculations.registry.tests.authored_editions import revision_covering
 
 from ...compiler.authority import compiled_bundled_authority
@@ -102,7 +103,7 @@ def test_modelo_345_source_complete_nested_render(
         render_profile_source_evidence=inputs.render_profile_source_evidence,
     )
 
-    assert len(inputs.joined.fields) == len(rendered.field_derivations) == 41
+    assert len(inputs.joined.fields) == len(rendered.field_derivations) == 43
     assert len(rendered.layout.records) == 2
     assert all(sum(field.length or 0 for field in record.fields) == 500 for record in rendered.layout.records)
     assert len(rendered.output_files) == 3
@@ -123,3 +124,55 @@ def test_modelo_345_source_complete_nested_render(
         (record.record_type, field.offset): field for record in rendered.layout.records for field in record.fields
     }
     assert by_offset[("declarado", 271)].casilla_id == position_271_casilla
+
+
+@pytest.mark.parametrize(("source_ref", "source_sha256", "position_271_casilla"), _DESIGNS)
+def test_modelo_345_pepp_values_reach_their_official_subfield_bytes(
+    tmp_path: Path, source_ref: str, source_sha256: str, position_271_casilla: str
+) -> None:
+    # Each design subdivides 190-270 DATOS ADICIONALES PARA LA CLAVE M into 190-229 DENOMINACIÓN DEL
+    # PEPP, 230-269 NÚMERO DE INSCRIPCIÓN DEL PEPP and 270 CUENTA/SUBCUENTA; the parent is no slot.
+    del position_271_casilla
+    exercise = source_first_exercise(source_reference(source_ref))
+    revision = str(revision_covering("345", exercise).id)
+    inputs = revision_render_inputs(
+        compiled_bundled_authority(),
+        modelo="345",
+        revision=revision,
+        source_ref=source_ref,
+        bootstrap_transport=GeneratedExportBootstrapTransport(
+            layout_id=f"generated-modelo-345-{revision}-fichero",
+            line_ending="none",
+            source_ref=source_ref,
+            source_sha256=source_sha256,
+        ),
+        filing_year=exercise,
+        period="0A",
+    )
+    rendered = render_complete_export_tree(
+        tmp_path / "export",
+        revision_id=inputs.revision_id,
+        joined=inputs.joined,
+        semantic_map=inputs.semantic_map,
+        transport_profile=inputs.transport_profile,
+        render_profile=inputs.render_profile,
+        render_profile_source_evidence=inputs.render_profile_source_evidence,
+    )
+    declarado = next(record for record in rendered.layout.records if record.record_type == "declarado")
+    assert "datos-adicionales-clave-m" not in {str(field.casilla_id) for field in declarado.fields}
+    entered = {
+        "pepp-denominacion": "Pepp ahorro Europa",
+        "pepp-numero-inscripcion": "ES000123PEPP",
+        "pepp-cuenta-subcuenta": "S",
+    }
+    record = bytearray(b" " * 500)
+    for field in declarado.fields:
+        if str(field.casilla_id) not in entered:
+            continue
+        assert field.offset is not None
+        assert field.length is not None
+        text = render_fixed_width_export_field(field, entered[str(field.casilla_id)], record=declarado)
+        record[field.offset - 1 : field.offset - 1 + field.length] = text.encode("latin-1")
+    assert record[189:229] == b"PEPP AHORRO EUROPA".ljust(40)
+    assert record[229:269] == b"ES000123PEPP".ljust(40)
+    assert record[269:270] == b"S"

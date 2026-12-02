@@ -7,7 +7,7 @@ revision_id = "2022"
 seed_source = "authored"
 review = { state = "generated", notes = "Authored from the ANEXO of Orden HFP/823/2022 (BOE-A-2022-14168) as approved: registro de tipo 1 and registro de tipo 2 in the anexo's own position order. No AEAT diseno de registro exists for ejercicio 2022 and the bundled anexo is provenance only, so no export target seeds a generated layout. Parent campos 107-160 and 170-189 are placed at their campo row, their sub-campos after them." }
 generator_version = 1
-source_state_digest = "680234ea1f641f523bb8d2cf88646c0d679143a61d75c245acc03aecafe83660"
+source_state_digest = "7bc2a028dd9975e5e2859a22be36ab95458f3ba0f67f6c85fb9d8fa21ef7d4df"
 design_sources = [
     { source_ref = "boe-dr-345-2022", sha256 = "75975d86406df229cd5eaebc7ba26dc06359f753faf4553d50ee9e7743a61825" },
 ]

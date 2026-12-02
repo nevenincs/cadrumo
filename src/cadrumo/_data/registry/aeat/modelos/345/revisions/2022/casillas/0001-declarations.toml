@@ -20,6 +20,7 @@ number = "tipo1.9-17"
 section = ["registro_declarante", "identificacion"]
 data_type = "nif"
 semantic_role = "m345_declarante_nif"
+input_kind = "informational"
 legal_refs = ["orden-hfp-823-2022:art-1", "orden-hfp-823-2022:art-2"]
 
 [[revisions."2022".casillas]]
@@ -29,6 +30,7 @@ number = "tipo1.5-8"
 section = ["registro_declarante", "identificacion"]
 data_type = "year"
 semantic_role = "m345_ejercicio_declaracion"
+input_kind = "informational"
 legal_refs = ["orden-hfp-823-2022:art-1", "orden-hfp-823-2022:art-4"]
 
 [[revisions."2022".casillas]]
@@ -239,6 +241,7 @@ number = "tipo1.59-107"
 section = ["registro_declarante", "identificacion"]
 data_type = "text"
 semantic_role = "m345_persona_relacion"
+input_kind = "informational"
 legal_refs = ["orden-hfp-823-2022:art-1"]
 
 # Registro de tipo 1, campo 8. Positions 108-120, numérico de 13 posiciones.

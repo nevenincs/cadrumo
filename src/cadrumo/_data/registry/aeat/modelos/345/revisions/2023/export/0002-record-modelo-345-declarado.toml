@@ -397,11 +397,47 @@ source_refs = [
 ]
 
 [[revisions.2023.export_layouts.records.fields]]
-id = "modelo-345-t2-datos-adicionales-m"
+id = "modelo-345-t2-pepp-denominacion"
 offset = 190
-length = 81
+length = 40
 kind = "casilla"
-casilla_id = "datos-adicionales-clave-m"
+casilla_id = "pepp-denominacion"
+data_type = "text"
+required = false
+padding = "right_space"
+justification = "left"
+signed = false
+value_policy = "mistyped-alphanumeric-text"
+legal_refs = ["orden-hfp-528-2023:art-unico"]
+source_refs = [
+    "aeat-dr-345-2023",
+    "boe-modelo-345-2023-amendment-hfp-528",
+]
+
+[[revisions.2023.export_layouts.records.fields]]
+id = "modelo-345-t2-pepp-numero-inscripcion"
+offset = 230
+length = 40
+kind = "casilla"
+casilla_id = "pepp-numero-inscripcion"
+data_type = "text"
+required = false
+padding = "right_space"
+justification = "left"
+signed = false
+value_policy = "mistyped-alphanumeric-text"
+legal_refs = ["orden-hfp-528-2023:art-unico"]
+source_refs = [
+    "aeat-dr-345-2023",
+    "boe-modelo-345-2023-amendment-hfp-528",
+]
+
+[[revisions.2023.export_layouts.records.fields]]
+id = "modelo-345-t2-pepp-cuenta-subcuenta"
+offset = 270
+length = 1
+kind = "casilla"
+casilla_id = "pepp-cuenta-subcuenta"
 data_type = "text"
 required = false
 padding = "right_space"

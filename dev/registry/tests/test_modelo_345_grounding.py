@@ -84,7 +84,14 @@ def test_modelo_345_current_registry_uses_current_edition_sources_without_fake_c
     assert set(revision.legal_refs) == _M345_LEGAL_REFS
     assert set(revision.source_refs) == _M345_SOURCE_REFS
     assert revision.casillas
-    assert {casilla.input_kind for casilla in revision.casillas} == {"manual"}
+    # The declarante identity (ejercicio, NIF, persona con quien relacionarse) is informational,
+    # like every modelo's filing-year box; every other casilla is entered by hand.
+    assert {str(casilla.id) for casilla in revision.casillas if casilla.input_kind == "informational"} == {
+        "ejercicio-declaracion",
+        "declarante-nif",
+        "persona-relacion",
+    }
+    assert {casilla.input_kind for casilla in revision.casillas} == {"manual", "informational"}
     assert not revision.formulas
     assert revision.completeness_manifest is None
     assert_deadline_window_for_filing_year(revision, _CURRENT_EDITION, f"modelo-345-{_CURRENT_EDITION}-0a")

@@ -636,9 +636,9 @@ record_identity = 'Tipo 2 - Registro De Declarados'
 ordinal_absent = true
 
 [[entries]]
-export_field_id = 'modelo-345-t2-datos-adicionales-m'
+export_field_id = 'modelo-345-t2-pepp-denominacion'
 kind = 'casilla'
-casilla_id = 'datos-adicionales-clave-m'
+casilla_id = 'pepp-denominacion'
 legal_refs = ['orden-hfp-528-2023:art-unico']
 source_refs = [
     'aeat-dr-345-2025',
@@ -647,9 +647,41 @@ source_refs = [
 
 [entries.anchor]
 sheet = 'Tipo 2 - Registro De Declarados'
-source_row = 958
+source_row = 962
 record_identity = 'Tipo 2 - Registro De Declarados'
-ordinal = '17'
+ordinal_absent = true
+
+[[entries]]
+export_field_id = 'modelo-345-t2-pepp-numero-inscripcion'
+kind = 'casilla'
+casilla_id = 'pepp-numero-inscripcion'
+legal_refs = ['orden-hfp-528-2023:art-unico']
+source_refs = [
+    'aeat-dr-345-2025',
+    'boe-modelo-345-2023-amendment-hfp-528',
+]
+
+[entries.anchor]
+sheet = 'Tipo 2 - Registro De Declarados'
+source_row = 967
+record_identity = 'Tipo 2 - Registro De Declarados'
+ordinal_absent = true
+
+[[entries]]
+export_field_id = 'modelo-345-t2-pepp-cuenta-subcuenta'
+kind = 'casilla'
+casilla_id = 'pepp-cuenta-subcuenta'
+legal_refs = ['orden-hfp-528-2023:art-unico']
+source_refs = [
+    'aeat-dr-345-2025',
+    'boe-modelo-345-2023-amendment-hfp-528',
+]
+
+[entries.anchor]
+sheet = 'Tipo 2 - Registro De Declarados'
+source_row = 984
+record_identity = 'Tipo 2 - Registro De Declarados'
+ordinal_absent = true
 
 [[entries]]
 export_field_id = 'modelo-345-t2-rendimientos-superiores-60000'

@@ -1,0 +1,15 @@
+{
+  "corrections": [
+    {
+      "kind": "single_position",
+      "sheet": "Tipo 2 - Registro De Declarados",
+      "position": 270,
+      "corrected_type": "Alfanumérico",
+      "description": "CUENTA/SUBCUENTA",
+      "reason": "AEAT printed this sub-field of '190-270 Alfanumérico DATOS ADICIONALES PARA LA CLAVE M' without a naturaleza column and without a position range: the published line reads '270 CUENTA/SUBCUENTA:', where its two siblings carry ranges ('190-229 DENOMINACIÓN DEL PEPP:', '230-269 NÚMERO DE INSCRIPCIÓN DEL PEPP:'). The parent states 'Este campo se subdivide en tres:', and the two ranged siblings cover 190-269, so position 270 is the only byte of the declared 190-270 span no sub-field covers. The row follows a page break, and its own description lists the sole admissible values 'C' (cuenta) and 'S' (subcuenta). The naturaleza is the parent row's own, Alfanumérico, because the design declares the sub-field as one byte of that alfanumérico span and prints no narrower one. Declared rather than inferred because the parser must keep refusing a single position with no naturaleza on sight: it is indistinguishable from a numbered prose sentence.",
+      "editions_read": [
+        "DR_Modelo_345_2025.pdf (Modelo 345, ejercicio 2025), 'Tipo 2 - Registro de declarados', datos adicionales para la clave M"
+      ]
+    }
+  ]
+}
