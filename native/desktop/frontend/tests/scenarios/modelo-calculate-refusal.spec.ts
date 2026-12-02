@@ -147,6 +147,10 @@ test("a refused calculation shows the served sentence and door after the filing 
     name: label("workspace.modelo.calculate.evidence.title"),
   });
   await expect(answers).toBeVisible();
+  // The dialog says the answers are kept only with a calculation.
+  await expect(answers).toContainText(
+    label("workspace.modelo.calculate.evidence.recorded_with_calculation"),
+  );
   await answers
     .getByRole("radio", {
       name: label("workspace.modelo.calculate.evidence.no"),
