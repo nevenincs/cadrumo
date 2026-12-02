@@ -85,7 +85,10 @@ async function openForm(page: Page) {
   await page.goto(
     "/scenarios.html?scenario=ledger&latency=0&bar=off&lang=en&modelo=wallet",
   );
-  await page.locator("[data-rail=declarations]").click();
+  // The rail buttons toggle, and a reloaded window keeps the layout it was left in.
+  const rail = page.locator("[data-rail=declarations]");
+  await expect(rail).toBeVisible();
+  if ((await rail.getAttribute("aria-pressed")) !== "true") await rail.click();
   const grid = page.getByRole("grid", {
     name: label("workspace.declarations.destination.overview"),
   });
