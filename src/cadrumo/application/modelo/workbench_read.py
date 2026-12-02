@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.casilla_id import CasillaId
+from ...core.config import override_settings
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.identity.documents import SpanishTaxIdFormat
@@ -44,7 +45,13 @@ from ...domain.modelos.work_unit import WorkUnit
 from ...domain.period import calculation_filing_date
 from ...domain.user_profile.labels import profile_field_label
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
-from ..operations.next_step import OperationOpenProfileFieldStepV1, is_profile_field_path
+from ..operations.error_detail import operation_refusal_words
+from ..operations.next_step import (
+    OperationNextStepV1,
+    OperationOpenProfileFieldStepV1,
+    error_next_step,
+    is_profile_field_path,
+)
 from ..operations.public_period import PublicPeriod
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..user_profile.projections import record_to_path_values
@@ -117,6 +124,7 @@ if TYPE_CHECKING:
     from ..live.borrador_100 import Borrador100SnapshotRepository
     from ..operations.registry import OperationPublicContractSetV1
     from .export_ports import OwnAccountRegisterReaderProtocol
+    from .iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
     from .work_profile import ModeloWorkProfile
 
 
@@ -153,6 +161,21 @@ class ModeloFormLedgerHold(BaseModel):
     transaction_id: str | None
     invoice_id: str | None = None
     period: PublicPeriod | None = None
+
+
+class ModeloFormIvaWalletHold(BaseModel):
+    """Why the IVA wallet holds the declaration's calculation, in the form's language.
+
+    ``words`` is the sentence calculating would be refused with and
+    ``next_step`` the step that refusal serves to put it right, such as
+    recording the opening balance of the period the carry reads; ``None`` when
+    it serves none.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    words: str = Field(min_length=1)
+    next_step: OperationNextStepV1 | None = None
 
 
 class ModeloFormModelo390Hold(BaseModel):
@@ -210,6 +233,9 @@ class ModeloWorkbenchReadPorts:
     ledger: ModeloWorkbenchLedgerPorts | None = None
     reconciliation_sources: Callable[[WorkUnit, RegistrySnapshot], tuple[ReconciliationSourceNeed, ...]] | None = None
     observations: CalculationObservationRepositoryProtocol | None = None
+    iva_wallet_refusal: (
+        Callable[[WorkUnit, ModeloWorkProfile], ModeloIvaWalletReconciliationBlockedError | None] | None
+    ) = None
     store_epoch: Callable[[], str] | None = None
     """A digest of every row of the profile store all the ports above read, changing on any write to it."""
 
@@ -248,6 +274,9 @@ class ModeloWorkbenchFormReadV1:
     profile_requirements: tuple[ModeloFormProfileRequirement, ...] = ()
     #: What in the ledger holds calculating this declaration; ``None`` when its ledger is ready.
     ledger_hold: ModeloFormLedgerHold | None = None
+    #: Why the IVA wallet holds calculating this declaration, as its calculation would be refused;
+    #: ``None`` when the wallet would let it be worked out.
+    iva_wallet_hold: ModeloFormIvaWalletHold | None = None
     #: The declarations an annual summary sums whose filed figures are not there yet, each worded in the
     #: form's language with its step; the same answer its calculation's refusal names them from.
     source_requirements: tuple[ReconciliationSourceRequirementV1, ...] = ()
@@ -573,6 +602,7 @@ def read_modelo_workbench_form(
             unit, form.registry_revision_id, profile, ports=ports, operation=operation, language=language
         ),
         source_requirements=_source_requirements(unit, facts.snapshot, ports=ports, language=language),
+        iva_wallet_hold=_iva_wallet_hold(unit, profile, ports=ports, language=language),
         modelo_390_hold=(
             modelo_390_confirmation_hold(unit.period, language=language)
             if asks_m303_evidence and asks_modelo_390
@@ -745,6 +775,30 @@ def _ledger_hold(
         invoice_id=None if hold.invoice is None else hold.invoice.invoice_id,
         period=ledger_hold_period(hold),
     )
+
+
+def _iva_wallet_hold(
+    unit: WorkUnit,
+    profile: ModeloWorkProfile | None,
+    *,
+    ports: ModeloWorkbenchReadPorts,
+    language: OutputLanguage,
+) -> ModeloFormIvaWalletHold | None:
+    """The IVA wallet refusal calculating this declaration would meet, worded as that refusal is.
+
+    A recorded filing is not calculated again, so it is never held.
+    """
+    probe = ports.iva_wallet_refusal
+    if probe is None or profile is None or unit.filed_calculation_revision_id is not None:
+        return None
+    refusal = probe(unit, profile)
+    if refusal is None:
+        return None
+    with override_settings(cadrumo_output_language=language.value):
+        worded = operation_refusal_words(refusal)
+    if worded is None:
+        return None
+    return ModeloFormIvaWalletHold(words=worded[0], next_step=error_next_step(refusal, language))
 
 
 def _profile_requirements(

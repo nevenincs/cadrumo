@@ -132,6 +132,7 @@ from .workbench_projection_memory import (
     form_projection_is_immutable,
 )
 from .workbench_read import (
+    ModeloFormIvaWalletHold,
     ModeloFormLedgerHold,
     ModeloFormModelo390Hold,
     ModeloFormProfileRequirement,
@@ -598,6 +599,8 @@ class ModeloWorkbenchFormProjectionV1(BaseModel):
     receipt: ModeloFormReceipt | None = None
     #: What in the ledger holds calculating this declaration, in words, with the movement to open.
     ledger_hold: ModeloFormLedgerHold | None = None
+    #: Why the IVA wallet holds calculating this declaration, in the words its refusal says, with its step.
+    iva_wallet_hold: ModeloFormIvaWalletHold | None = None
     #: Why the Modelo 390 exemption the period asks cannot be confirmed now, in words; ``None`` when it can.
     modelo_390_hold: ModeloFormModelo390Hold | None = None
 
@@ -806,6 +809,7 @@ def _restore(
         receipt=projection.receipt,
         profile_requirements=projection.profile_requirements,
         ledger_hold=projection.ledger_hold,
+        iva_wallet_hold=projection.iva_wallet_hold,
         source_requirements=projection.source_requirements,
         modelo_390_hold=projection.modelo_390_hold,
     )
@@ -891,6 +895,7 @@ def project_modelo_workbench_form(
         receipt=read.receipt,
         profile_requirements=read.profile_requirements,
         ledger_hold=read.ledger_hold,
+        iva_wallet_hold=read.iva_wallet_hold,
         source_requirements=read.source_requirements,
         modelo_390_hold=read.modelo_390_hold,
     )

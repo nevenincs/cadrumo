@@ -102,8 +102,7 @@ import {
   useDisagreements,
 } from "./disagreementRead";
 import { useEstimate } from "./estimateRead";
-import { hasIvaWallet } from "./ivaWalletRead";
-import type { OpeningBalanceAsk } from "./IvaWallet";
+import { hasIvaWallet, useOpeningBalanceAsk } from "./ivaWalletRead";
 import { HistoryView, type HistoryNotice } from "./HistoryView";
 import { RelatedFilingsDialog } from "../declarations/RelatedFilingsDialog";
 import {
@@ -256,10 +255,9 @@ function Ready({
     setNotice(null);
     setCheckFinished(false);
   };
-  // Counts the times the opening-balance door was taken, so the IVA balance
-  // opens its entry again each time rather than once.
-  const [openingBalanceAsk, setOpeningBalanceAsk] =
-    useState<OpeningBalanceAsk | null>(null);
+  const [openingBalanceAsk, openOpeningBalance] = useOpeningBalanceAsk(() =>
+    setView("credits"),
+  );
   // What the last calculation could give no value for, as the application
   // said it. It belongs to the calculation it came with.
   const [unresolved, setUnresolved] = useState<CalculationUnresolved | null>(
@@ -780,16 +778,12 @@ function Ready({
                 variant="link"
                 className="min-h-control-xs"
                 data-refusal-step="open_iva_wallet_opening_balance"
-                onClick={() => {
-                  setView("credits");
-                  setOpeningBalanceAsk((asked) => ({
-                    count: (asked?.count ?? 0) + 1,
-                    period: {
-                      year: openingBalanceDoor.filingYear,
-                      code: openingBalanceDoor.periodCode,
-                    },
-                  }));
-                }}
+                onClick={() =>
+                  openOpeningBalance(
+                    openingBalanceDoor.filingYear,
+                    openingBalanceDoor.periodCode,
+                  )
+                }
               >
                 {openingBalanceDoor.words}
               </Button>
@@ -914,6 +908,11 @@ function Ready({
                 : undefined
             }
             onSourceStep={takeSourceStep}
+            onWalletPlace={(place) =>
+              place.kind === "opening_balance"
+                ? openOpeningBalance(place.year, place.code)
+                : setView("credits")
+            }
           />
         ),
         details: (

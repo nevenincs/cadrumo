@@ -121,8 +121,10 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
     from ..adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
     from ..application.modelo.calculation_actions import calculation_reconciliation_source_needs
     from ..application.modelo.export_ports import M303ArrivalPorts
+    from ..application.modelo.iva_wallet_hold import iva_wallet_calculation_refusal
     from ..application.modelo.profile_readiness_gate import load_modelo_work_profile
     from ..application.modelo.workbench_read import ModeloWorkbenchLedgerPorts, ModeloWorkbenchReadPorts
+    from ..core.time.clock import now
     from .adapter_composition_ports import build_borrador_100_snapshot_repository
     from .adapter_composition_work_ports import build_calculation_action_ports
     from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
@@ -165,6 +167,9 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
             unit, snapshot, ports=ports
         ),
         observations=ports.observation_repository,
+        iva_wallet_refusal=lambda unit, profile: iva_wallet_calculation_refusal(
+            unit, profile=profile, ports=ports, evaluated_at=now()
+        ),
         store_epoch=partial(objects.content_epoch, excluding=unread),
     )
 

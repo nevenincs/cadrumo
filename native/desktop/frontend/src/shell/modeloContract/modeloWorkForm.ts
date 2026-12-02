@@ -133,15 +133,6 @@ export type FormPageCondition =
   | "requires_positive_casilla"
   | "period_restricted";
 
-/**
- * Why a casilla has no position on the form.
- */
-export type FormUnplacedReason =
-  | "no_official_anchor"
-  | "ambiguous_anchor"
-  | "anchor_conflicts_with_section"
-  | "pending_review";
-
 export type InvoiceId = string;
 
 /**
@@ -280,10 +271,9 @@ export type ModeloFormCarryAttestation = {
  * How many fields stand in each origin, for a section, a page or the form.
  *
  * `total` counts the boxes counted: a section's, a page's, or for the form
- * every box on its pages plus its working figures and unplaced casillas. Every
- * tally of the form is the sum of its outline groups' tallies, so a navigator
- * drawn from the outline reaches each box any tally counts, and none it does
- * not.
+ * every box on its pages plus its working figures and other boxes. Every tally
+ * of the form is the sum of its outline groups' tallies, so a navigator drawn
+ * from the outline reaches each box any tally counts, and none it does not.
  *
  * `needs_input` and `default_to_confirm` count what is still to do, so a
  * declaration recorded as filed counts none of either: nothing on it can be
@@ -463,6 +453,19 @@ export type ModeloFormIssueLine = {
 };
 
 /**
+ * Why the IVA wallet holds the declaration's calculation, in the form's
+ * language.
+ *
+ * `words` is the sentence calculating would be refused with and `next_step`
+ * the step that refusal serves to put it right, such as recording the opening
+ * balance of the period the carry reads; `None` when it serves none.
+ */
+export type ModeloFormIvaWalletHold = {
+  words: string;
+  next_step: OperationNextStepV1 | null;
+};
+
+/**
  * Where the form's arrangement comes from.
  */
 export type ModeloFormLayoutProvenance =
@@ -529,8 +532,8 @@ export type ModeloFormOrigin =
  * in order.
  *
  * A `sections` group names `id` values in `section_ids`, every section of the
- * form's pages in exactly one such group. A `working_figures`, `unplaced` or
- * `answers` group gathers the form's list of that name, has no section ids,
+ * form's pages in exactly one such group. A `working_figures`, `other_boxes`
+ * or `answers` group gathers the form's list of that name, has no section ids,
  * and is present only when the list is not empty. `counts` roll up the boxes
  * the group gathers; `applies` is `True` when any of its sections applies,
  * `False` when none does, and `None` otherwise. A list kept apart from the
@@ -550,7 +553,7 @@ export type ModeloFormOutlineGroup = {
  * lists kept apart from them.
  */
 export type ModeloFormOutlineKind =
-  "sections" | "working_figures" | "unplaced" | "answers";
+  "sections" | "working_figures" | "other_boxes" | "answers";
 
 /**
  * Why the form does not admit a figure stated for a carry's earlier returns.
@@ -802,6 +805,7 @@ export type ModeloWorkbenchFormProjectionV1 = {
   source_requirements: ReconciliationSourceRequirementV1[];
   receipt: ModeloFormReceipt | null;
   ledger_hold: ModeloFormLedgerHold | null;
+  iva_wallet_hold: ModeloFormIvaWalletHold | null;
   modelo_390_hold: ModeloFormModelo390Hold | null;
 };
 
@@ -1234,14 +1238,6 @@ export type PublicModeloFormSection = {
   counts: ModeloFormCounts;
   applies: boolean | null;
   record_attention: ModeloFormRecordAttention[];
-};
-
-/**
- * Typed local-human workbench view of ModeloFormUnplacedField.
- */
-export type PublicModeloFormUnplacedField = {
-  field: PublicModeloFormField;
-  reason: FormUnplacedReason | null;
 };
 
 /**

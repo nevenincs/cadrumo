@@ -12,6 +12,10 @@ import { useStrings } from "../../../shell/strings";
 import { BoxNumber } from "../form/BoxNumber";
 import { OutlineNavigator } from "../workspace/OutlineNavigator";
 import {
+  walletStepPlace,
+  type WalletStepPlace,
+} from "../workspace/ivaWalletRead";
+import {
   editKey,
   editsAdmitted,
   type FormSession,
@@ -59,6 +63,7 @@ function TodoList({
   onOpenMovement,
   onOpenInvoice,
   onSourceStep,
+  onWalletPlace,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
   session: FormSession;
@@ -67,6 +72,7 @@ function TodoList({
   onOpenMovement?: OpenHeld;
   onOpenInvoice?: OpenHeld;
   onSourceStep?: (step: OperationNextStepV1) => void;
+  onWalletPlace?: (place: WalletStepPlace) => void;
 }) {
   const t = useStrings();
   const [openFailed, setOpenFailed] = useState(false);
@@ -99,6 +105,38 @@ function TodoList({
         <Icon name="forward" size="xs" className="mt-0.5 ml-auto text-faint" />
       )}
     </button>
+  );
+  // What the IVA balance holds calculating for, in the words the refused
+  // calculation would say, with the step that refusal serves; the step is
+  // taken where the declaration's IVA balance view can take it.
+  const wallet = envelope.iva_wallet_hold;
+  const walletStep = wallet?.next_step ?? null;
+  const walletPlace = walletStep && walletStepPlace(envelope, walletStep);
+  const walletLine = wallet && (
+    <div
+      data-todo-iva-wallet=""
+      className="flex flex-col gap-1 rounded-md border border-border px-2 py-2"
+    >
+      <span className="flex items-start gap-2 text-sm">
+        <Icon name="alert" size="xs" className="mt-0.5 text-warning" />
+        {wallet.words}
+      </span>
+      {walletStep && walletPlace && onWalletPlace && (
+        <button
+          type="button"
+          data-todo-iva-wallet-step={walletStep.kind}
+          onClick={() => onWalletPlace(walletPlace)}
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"
+        >
+          <span>{walletStep.words}</span>
+          <Icon
+            name="forward"
+            size="xs"
+            className="ml-auto shrink-0 text-faint"
+          />
+        </button>
+      )}
+    </div>
   );
   // The profile facts the read model says must be answered before the period
   // can be worked out, such as the one that decides its cadence. Each is a
@@ -185,6 +223,7 @@ function TodoList({
       <div className="flex flex-col gap-3 p-2">
         {profileLine}
         {ledgerLine}
+        {walletLine}
         {sourcesLine}
         <p className="flex gap-2 p-2 text-sm text-muted-foreground">
           <Icon name="lock" size="xs" className="mt-0.5" />
@@ -220,6 +259,7 @@ function TodoList({
     !elsewhereLine &&
     !profileLine &&
     !ledgerLine &&
+    !walletLine &&
     !sourcesLine
   )
     return (
@@ -248,6 +288,7 @@ function TodoList({
     <div className="flex flex-col gap-3 p-2">
       {profileLine}
       {ledgerLine}
+      {walletLine}
       {sourcesLine}
       {elsewhereLine}
       {todo.groups.map(([origin, list]) => {
@@ -311,6 +352,7 @@ export function TodoRail({
   onOpenMovement,
   onOpenInvoice,
   onSourceStep,
+  onWalletPlace,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
   session: FormSession;
@@ -326,6 +368,9 @@ export function TodoRail({
   /** Takes the step a declaration this one sums needs: creates it, or opens
    * it, where its own form says what is left. */
   onSourceStep?: (step: OperationNextStepV1) => void;
+  /** Opens where the IVA balance hold's served step leads, in the
+   * declaration's IVA balance view. */
+  onWalletPlace?: (place: WalletStepPlace) => void;
 }) {
   const t = useStrings();
   const [rail, setRail] = useState<Rail>("todo");
@@ -360,6 +405,7 @@ export function TodoRail({
             onOpenMovement={onOpenMovement}
             onOpenInvoice={onOpenInvoice}
             onSourceStep={onSourceStep}
+            onWalletPlace={onWalletPlace}
           />
         ) : (
           <OutlineNavigator

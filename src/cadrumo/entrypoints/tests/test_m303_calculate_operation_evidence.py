@@ -149,6 +149,7 @@ def _execute(
     store: AttachmentStore,
     inputs: ModeloCalculationInputFieldsV1 | None = None,
     context: _Context | None = None,
+    caller_context: ModeloWorkCalculateCallerContext = ModeloWorkCalculateCallerContext.EXPLICIT,
 ) -> tuple[ModeloWorkCalculatePublicResultV3, _Events]:
     context = context or _Context(operation)
     executor = ModeloWorkCalculateExecutor(
@@ -162,7 +163,7 @@ def _execute(
             work_unit_id=work_unit.work_unit_id,
             actor="operator",
             ordinary_m303_filing_evidence=evidence,
-            caller_context=ModeloWorkCalculateCallerContext.EXPLICIT,
+            caller_context=caller_context,
             inputs=inputs or ModeloCalculationInputFieldsV1(),
         ),
     )
@@ -221,6 +222,56 @@ def test_m303_calculation_persists_exact_authored_evidence(
     assert result.work_unit_id == work_unit.work_unit_id
     assert result.revision_published is True
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
+
+
+def test_a_recalculation_replays_the_recorded_filing_answers_without_asking_them(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The form asks the joint-return answer only until a calculation records it; recalculating replays it."""
+    period = Period.from_year_and_code(2025, "1T")
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
+        upsert_test_profile_facts(_PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value="2025-01-01"),))
+        with bound_test_profile_record(_PROFILE_ID):
+            work_unit = _work_unit(operation, modelo="303", period=period)
+            store = AttachmentStore()
+
+            def form() -> bool:
+                return read_modelo_workbench_form(
+                    work_unit.work_unit_id,
+                    bucket_id=_PROFILE_ID,
+                    ports=build_modelo_workbench_read_ports(_PROFILE_ID, operation),
+                    operation=operation,
+                    operation_contracts=production_operation_registry().public_contract_set,
+                    language=OutputLanguage.ES,
+                ).asks_m303_evidence
+
+            asked_before = form()
+            first, _events = _execute(
+                work_unit=work_unit,
+                evidence=ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=True),
+                operation=operation,
+                store=store,
+            )
+            asked_after = form()
+            again, _events = _execute(
+                work_unit=work_unit,
+                evidence=None,
+                operation=operation,
+                store=store,
+                caller_context=ModeloWorkCalculateCallerContext.REPLAY_HEAD,
+            )
+            revisions = (
+                CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID).load(operation=operation).revisions
+            )
+
+    assert asked_before is True
+    assert asked_after is False
+    replayed = cast(FilingInstanceEvidence, revisions[again.calculation_revision_id].filing_instance_evidence)
+    recorded = cast(FilingInstanceEvidence, revisions[first.calculation_revision_id].filing_instance_evidence)
+    assert replayed.m303.joint_return_elected is True
+    assert replayed == recorded
 
 
 def test_other_modelo_calculates_without_m303_evidence(

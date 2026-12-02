@@ -43,7 +43,6 @@ import type {
   PublicModeloFormPage,
   PublicModeloFormPriorValueAttestation,
   PublicModeloFormResult,
-  PublicModeloFormUnplacedField,
 } from "./modeloWorkForm";
 
 /**
@@ -64,7 +63,7 @@ export type PublicModeloWorkForm = {
   pages: PublicModeloFormPage[];
   outline: ModeloFormOutlineGroup[];
   working_figures: PublicModeloFormField[];
-  unplaced: PublicModeloFormUnplacedField[];
+  other_boxes: PublicModeloFormField[];
   answers: PublicModeloFormField[];
   result_addresses: CasillaId[];
   withholding_credits: ModeloFormCredit[];
