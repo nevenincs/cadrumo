@@ -39,13 +39,13 @@ from typing import Final
 from pydantic import BaseModel, Field
 
 from ...core.external_constants import OutputLanguage
+from ...core.hex import HEX_PATTERN_64
 from ...core.i18n.render import tr
 from ...core.identifier_grammar import NamespacedId
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.period import Period
+from ...core.period import Period, PeriodError
 from ...core.precondition_action_invariants import ServedActionWords
-from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ...domain.modelos.verification_report import (
     ModeloVerificationFinding,
@@ -546,15 +546,23 @@ def _finding_work(finding: ModeloVerificationFinding, context: _Context) -> Oper
         return None
     facts = finding.message_facts
     work_unit_id = facts.get("source_work_unit_id")
+    modelo = facts.get("source_modelo")
     filing_year = facts.get("source_filing_year")
     period_code = facts.get("source_period")
-    if not (isinstance(work_unit_id, str) and isinstance(filing_year, int) and isinstance(period_code, str)):
+    if not (
+        isinstance(work_unit_id, str)
+        and re.fullmatch(HEX_PATTERN_64, work_unit_id) is not None
+        and isinstance(modelo, str)
+        and isinstance(filing_year, int)
+        and isinstance(period_code, str)
+    ):
         return None
-    step = open_work_unit_step(
-        work_unit_id,
-        modelo=form_for_role("iva.periodic"),
-        period=Period.from_year_and_code(filing_year, period_code),
-    )(context.language)
+    try:
+        period = Period.from_year_and_code(filing_year, period_code)
+    except PeriodError:
+        # A finding stored before its earlier declaration was named keeps no door.
+        return None
+    step = open_work_unit_step(work_unit_id, modelo=modelo, period=period)(context.language)
     return step if isinstance(step, OperationOpenWorkStepV1) else None
 
 

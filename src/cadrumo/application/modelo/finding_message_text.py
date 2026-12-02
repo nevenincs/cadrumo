@@ -75,6 +75,8 @@ class FindingFactKind(StrEnum):
     OFFICIAL_CODE = "official_code"
     #: A number the filer reads printed on one of their own documents, such as an invoice number, kept as written.
     DOCUMENT_NUMBER = "document_number"
+    #: An ISO 4217 currency code, written as its code; an amount keyed to it is written in that currency.
+    CURRENCY = "currency"
     #: Canonical ``section.field`` profile addresses joined by ``,``, each written as the profile labels it.
     PROFILE_FIELDS = "profile_fields"
     #: An identifier with no meaning to the filer; kept for technical details, never in the sentence.
@@ -198,7 +200,7 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "invoice_number": FindingFactKind.DOCUMENT_NUMBER,
         # An invoice's total, written in the currency its own fact names.
         "invoice_total": FindingFactKind.MONEY,
-        "invoice_currency": FindingFactKind.TECHNICAL,
+        "invoice_currency": FindingFactKind.CURRENCY,
         # Profile details, by the labels the profile shows them under.
         "profile_fields": FindingFactKind.PROFILE_FIELDS,
         # The filer's own sector names in their prorrata register, kept as written.
@@ -220,6 +222,8 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "fact_id": FindingFactKind.TECHNICAL,
         "group_code": FindingFactKind.TECHNICAL,
         "invoice_id": FindingFactKind.TECHNICAL,
+        # The earlier declaration a finding opens, served as the line's door and never written.
+        "source_work_unit_id": FindingFactKind.TECHNICAL,
         "iva_category_code": FindingFactKind.TECHNICAL,
         "mismatch_kind": FindingFactKind.TECHNICAL,
         "origin_code": FindingFactKind.TECHNICAL,
@@ -447,6 +451,7 @@ _VALUE_WRITERS: Final[Mapping[FindingFactKind, Callable[[FindingFactValue, Outpu
         FindingFactKind.YEAR: _year,
         FindingFactKind.OFFICIAL_CODE: _official_code,
         FindingFactKind.DOCUMENT_NUMBER: _document_number,
+        FindingFactKind.CURRENCY: _official_code,
         FindingFactKind.PROFILE_FIELDS: _profile_fields,
         FindingFactKind.EUROS: _euros,
     }

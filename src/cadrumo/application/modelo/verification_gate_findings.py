@@ -1069,6 +1069,7 @@ def iva_wallet_error_verification_finding(
     source_period = prior_compensation_source_period(snapshot.revision, work_unit.period)
     if isinstance(earlier, OperationOpenWorkStepV1) and source_period is not None:
         facts["source_work_unit_id"] = earlier.work_unit_id
+        facts["source_modelo"] = str(work_unit.modelo)
         facts["source_filing_year"] = source_period.filing_year
         facts["source_period"] = source_period.registry_token
     return ModeloVerificationFinding(
