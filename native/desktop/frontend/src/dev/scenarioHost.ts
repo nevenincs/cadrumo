@@ -1214,6 +1214,17 @@ export function scenarioHost(
       return Promise.resolve(interrupted ? 1 : 0);
     },
 
+    // `?webview_recovery=reloaded|failed`: why the host reloaded the window.
+    webviewRecovery() {
+      say("webviewRecovery");
+      const recovery = new URLSearchParams(window.location.search).get(
+        "webview_recovery",
+      );
+      return Promise.resolve(
+        recovery === "reloaded" || recovery === "failed" ? recovery : null,
+      );
+    },
+
     about() {
       say("about");
       return scenario.services === "refused"

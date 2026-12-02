@@ -6160,6 +6160,10 @@ desktop:
     paste_too_large: Ez túl sok szöveg egyszerre a beillesztéshez.
     previous_close_interrupted: A Cadrumo egy módosítás közben zárult be; az eredménye
       ismeretlen. Ellenőrizd, mielőtt megismétled.
+    window_failed: Az ablak az újratöltés után hamarosan ismét leállt. Indítsd újra
+      a Cadrumót.
+    window_recovered: Az ablak leállt, és újra betöltődött. Ellenőrizd az utolsó módosításodat,
+      mielőtt megismétled.
   withholding:
     absences:
       empty: Nincs érvényes jelzés arról, hogy a(z) {ejercicio} évben nem volt levonás.

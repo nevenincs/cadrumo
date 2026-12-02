@@ -6066,6 +6066,9 @@ desktop:
     paste_too_large: That is too much text to paste at once.
     previous_close_interrupted: Cadrumo closed during a change; its outcome is unknown.
       Check it before you repeat it.
+    window_failed: The window stopped again soon after it was reloaded. Restart Cadrumo.
+    window_recovered: The window stopped working and was reloaded. Check your last
+      change before you repeat it.
   withholding:
     absences:
       empty: No statements of no withholding in force for {ejercicio}.

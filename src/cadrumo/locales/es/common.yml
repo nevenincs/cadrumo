@@ -6200,6 +6200,10 @@ desktop:
     paste_too_large: Es demasiado texto para pegar de una vez.
     previous_close_interrupted: Cadrumo se cerró durante un cambio; su resultado es
       desconocido. Compruébalo antes de repetirlo.
+    window_failed: La ventana volvió a detenerse poco después de recargarse. Reinicia
+      Cadrumo.
+    window_recovered: La ventana dejó de funcionar y se ha vuelto a cargar. Comprueba
+      tu último cambio antes de repetirlo.
   withholding:
     absences:
       empty: No hay indicaciones vigentes de que no hubo retenciones en {ejercicio}.

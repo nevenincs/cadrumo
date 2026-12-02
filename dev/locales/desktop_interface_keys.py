@@ -1625,5 +1625,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.toast.paste_failed",
         "desktop.toast.paste_too_large",
         "desktop.toast.previous_close_interrupted",
+        "desktop.toast.window_failed",
+        "desktop.toast.window_recovered",
     }
 )

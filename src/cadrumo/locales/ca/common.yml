@@ -6189,6 +6189,10 @@ desktop:
     paste_too_large: És massa text per enganxar d'una vegada.
     previous_close_interrupted: Cadrumo es va tancar durant un canvi; el resultat
       és desconegut. Comprova'l abans de repetir-lo.
+    window_failed: La finestra s'ha tornat a aturar poc després de recarregar-se.
+      Reinicia Cadrumo.
+    window_recovered: La finestra ha deixat de funcionar i s'ha tornat a carregar.
+      Comprova el teu últim canvi abans de repetir-lo.
   withholding:
     absences:
       empty: No hi ha cap indicació vigent que no hi hagués retencions a {ejercicio}.
