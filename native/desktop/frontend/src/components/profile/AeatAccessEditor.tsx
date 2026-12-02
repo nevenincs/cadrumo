@@ -341,9 +341,13 @@ export function AeatAccessEditor({
     }
   };
 
+  // A save the page tells the end of, in the application's own words where it
+  // served them, is not told again in the editor's generic ones.
   const said =
     outcome?.kind === "failed"
-      ? t("desktop.profile.aeat.failed", { item: outcome.item })
+      ? error
+        ? null
+        : t("desktop.profile.aeat.failed", { item: outcome.item })
       : outcome?.kind === "credential"
         ? t(CREDENTIAL_WORDS[outcome.result], { item: outcome.item })
         : outcome?.kind === "picker"

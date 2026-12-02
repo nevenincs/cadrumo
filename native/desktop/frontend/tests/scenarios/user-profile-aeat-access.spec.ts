@@ -502,3 +502,27 @@ test("the support number's own detail says the format it takes", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("a refused support number is told in the application's words, not a generic failure", async ({
+  page,
+}) => {
+  const served = `Support number was not saved. ${SUPPORT_FORMAT}`;
+  await open(page, "censo-nie");
+  await band(page)
+    .getByRole("button", {
+      name: label("desktop.profile.censo.setup"),
+      exact: true,
+    })
+    .click();
+  const editor = aeatEditor(page);
+  await page.evaluate(
+    (words) => window.__scenarioProfile!.refuse(words),
+    served,
+  );
+  await editor.getByLabel("Support number", { exact: true }).fill("E235566");
+  await save(editor).click();
+  const alerts = editor.getByRole("alert");
+  await expect(alerts).toHaveCount(1);
+  await expect(alerts).toHaveText(served);
+  await expect(editor).toHaveCount(1);
+});

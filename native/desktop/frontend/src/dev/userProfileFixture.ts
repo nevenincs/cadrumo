@@ -13,7 +13,9 @@ declare global {
   interface Window {
     __scenarioProfile?: {
       update(value: string): void;
-      refuse(): void;
+      /** The next save is refused, with the sentence the application
+       * served for it where `words` is given. */
+      refuse(words?: string): void;
       uncertain(): void;
       conflict(): void;
       deferRead(): void;
@@ -100,6 +102,7 @@ export function userProfileFixture(
   let reads = 0,
     writes = 0;
   let refuse: "refused" | "unknown" | "conflict" | null = null;
+  let refusalWords: string | null = null;
   let deferred = false;
   let release: (() => void) | undefined;
   let reject: ((code: string) => void) | undefined;
@@ -209,8 +212,9 @@ export function userProfileFixture(
         .find((field) => field.path === "identity.name")!.value = value;
       changed();
     },
-    refuse() {
+    refuse(words?: string) {
       refuse = "refused";
+      refusalWords = words ?? null;
     },
     uncertain() {
       refuse = "unknown";
@@ -298,8 +302,10 @@ export function userProfileFixture(
       writes++;
       if (refuse) {
         const code = refuse;
+        const words = refusalWords;
         refuse = null;
-        throw { code };
+        refusalWords = null;
+        throw words === null ? { code } : { code, refusal_words: words };
       }
       if (
         change.expected_revision !== data.record_revision ||
