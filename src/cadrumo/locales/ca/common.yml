@@ -402,6 +402,11 @@ aggregation:
         així que Cadrumo no la situa. Introdueix tu la casella com a valor de l'operador.
       validation: 'Un valor del registre no és vàlid: comprova els NIF de l''emissor
         i del pla, i que l''import no sigui negatiu i tingui com a màxim dos decimals.'
+  renta_gasto_ledger:
+    missing_taxable_base: Aquesta despesa de l'activitat no indica la seva base imposable.
+      Si porta IVA, anota'n la base imposable; si no està subjecta a l'IVA, com la
+      quota d'autònoms a la Seguretat Social, indica a la seva categoria d'IVA que
+      no hi està subjecta i el pagament sencer comptarà com a despesa.
   renta_ledger:
     errors:
       annual_period_required: Es requereix un període anual per als totals de Renda

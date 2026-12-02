@@ -6,8 +6,9 @@ outside the IVA taxable event (LIVA art. 7) and an insurance premium is exempt
 (LIVA art. 20.Uno.16); neither bore a cuota, so LIVA art. 92.Uno grants no
 deduction on either and none needs classifying.
 
-What readiness still owes the operator is the other three answers: the IVA
-substrate is asked for rather than inferred from the gross, a deduction claimed on
+What readiness still owes the operator is the other three answers: an exempt
+row's IVA substrate is asked for rather than inferred from the gross (the RETA
+quota, outside the taxable event, owes none), a deduction claimed on
 a cuota-less row is reported, and an ordinary taxable purchase still needs its
 classification supplied at the ledger write.
 """
@@ -114,16 +115,39 @@ def test_the_quarter_is_ready_with_both_zero_cuota_inputs(*, operation: PinnedAu
 
 
 def test_the_iva_substrate_is_still_asked_for_rather_than_inferred(*, operation: PinnedAuthorityOperation) -> None:
-    """A row carrying no base, tipo or cuota is reported, not filled from the gross.
+    """An exempt row carrying no base, tipo or cuota is reported, not filled from the gross.
 
-    The remedy is the operator declaring the three facts, which for these
-    categories means the amount with a zero tipo and a zero cuota. Deriving them
+    The remedy is the operator declaring the three facts, which for an exempt
+    premium means the amount with a zero tipo and a zero cuota. Deriving them
     from the movement would put an undeclared base on a return.
     """
-    assert _reasons(_reta_quota(declare_substrate=False), operation=operation) == [
+    assert _reasons(_exempt_premium(declare_substrate=False), operation=operation) == [
         LedgerPreflightIssueReason.MISSING_TAXABLE_BASE,
         LedgerPreflightIssueReason.MISSING_IVA_AMOUNT,
         LedgerPreflightIssueReason.MISSING_IVA_RATE,
+    ]
+
+
+def test_a_payment_outside_the_iva_taxable_event_owes_no_iva_substrate(*, operation: PinnedAuthorityOperation) -> None:
+    """The RETA cuota recorded as outside the IVA taxable event is ready with no base, tipo or cuota.
+
+    No IVA soportado arises on it and the registry's received-outside-scope
+    projection gives its base no box on Modelo 303 or 390, so there is nothing
+    to ask for: asking would make the person type the payment as a base
+    imponible it is not.
+    """
+    assert _reasons(_reta_quota(declare_substrate=False), operation=operation) == []
+
+
+def test_a_payment_outside_the_iva_taxable_event_still_reports_a_stated_partial_substrate(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    """A row that states one IVA figure is read by what it states, so the rest is still asked for."""
+    row = _reta_quota(declare_substrate=False, iva_rate=Decimal("0"))
+
+    assert _reasons(row, operation=operation) == [
+        LedgerPreflightIssueReason.MISSING_TAXABLE_BASE,
+        LedgerPreflightIssueReason.MISSING_IVA_AMOUNT,
     ]
 
 

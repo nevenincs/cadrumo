@@ -878,6 +878,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                     }
                 ),
                 source_ref=lambda issue: f"transaction:{issue.transaction_id}",
+                message_language=lambda issue: issue.detail_language,
                 suppressed_reasons=frozenset({RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED}),
             )
             + _expense_imputation_diagnostics(

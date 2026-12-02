@@ -406,6 +406,11 @@ aggregation:
         operador.
       validation: 'Un valor del registro no es válido: comprueba los NIF del emisor
         y del plan, y que el importe no sea negativo y tenga como máximo dos decimales.'
+  renta_gasto_ledger:
+    missing_taxable_base: Este gasto de la actividad no indica su base imponible.
+      Si lleva IVA, anota su base imponible; si no está sujeto al IVA, como la cuota
+      de autónomos a la Seguridad Social, indica en su categoría de IVA que no está
+      sujeto y el pago entero contará como gasto.
   renta_ledger:
     errors:
       annual_period_required: Se requiere un periodo anual para los totales de Renta

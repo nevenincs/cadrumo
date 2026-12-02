@@ -402,6 +402,12 @@ aggregation:
       validation: 'A rekord egyik értéke érvénytelen: ellenőrizd a kibocsátó és a
         terv adóazonosító számát (NIF), valamint hogy az összeg ne legyen negatív,
         és legfeljebb két tizedesjegyet tartalmazzon.'
+  renta_gasto_ledger:
+    missing_taxable_base: Ennél a tevékenységi költségnél nincs megadva az adóalap
+      (base imponible). Ha IVA terheli, add meg az adóalapját; ha nem tartozik az
+      IVA hatálya alá, mint az önálló vállalkozói társadalombiztosítási járulék (cuota
+      de autónomos), állítsd az IVA-kategóriáját nem adókötelesre, és a teljes kifizetés
+      költségként számít.
   renta_ledger:
     errors:
       annual_period_required: A Renta összesítéséhez a nyilvántartásaidból éves időszak

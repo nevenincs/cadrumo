@@ -63,6 +63,7 @@ from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.models import Transaction
 from .currency_predicates import (
     effective_eur_iva_amount,
+    effective_eur_recargo_amount,
     effective_eur_taxable_base,
     is_non_eur_without_conversion,
     lacks_eur_tax_substrate,
@@ -77,6 +78,7 @@ from .iva_ledger import (
 )
 from .iva_ledger_classification import (
     business_proportionality_for,
+    is_payment_outside_iva_scope,
     iva_category_deductible_proportion,
     iva_mixed_use_treatment_is_undetermined,
     iva_rate_kind_for,
@@ -616,7 +618,7 @@ def _resolved_iva_transaction_amounts(
         rate_kind=rate_kind,
         base_amount=taxable_base * sign,
         iva_amount=iva_amount * proportionality * sign,
-        recargo_amount=(transaction.recargo_amount or Decimal("0")) * proportionality * sign,
+        recargo_amount=(effective_eur_recargo_amount(transaction) or Decimal("0")) * proportionality * sign,
     )
 
 
@@ -1091,6 +1093,9 @@ def _admit_iva_transaction(
 ) -> _IvaTransactionAdmission | _IvaTransactionOutcome:
     """Run every pre-observation gate, yielding the facts projection needs."""
     _resolve_iva_registry_declarations(effective_date=resolved_period.end_date, operation=operation)
+    if is_payment_outside_iva_scope(transaction):
+        # No IVA soportado arises and no box takes the payment: nothing to observe or report.
+        return _IvaTransactionOutcome()
     context = _resolve_iva_transaction_context(transaction, resolved_period=resolved_period, operation=operation)
     if isinstance(context, _IvaTransactionOutcome):
         return context

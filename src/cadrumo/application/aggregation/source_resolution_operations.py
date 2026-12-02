@@ -145,11 +145,14 @@ def source_issue_diagnostics[T: _SourceIssue](
     suppressed_reasons: frozenset[object] = frozenset(),
     held_back_reasons: frozenset[object] = frozenset(),
     source_ref: Callable[[T], str | None] = _no_source_text,
+    message_language: Callable[[T], OutputLanguage | None] = _no_source_text,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Project typed aggregation issues, optionally excluding known non-advisories.
 
     A row dated outside the period is left out of it rather than missing, so it
     keeps that meaning; it and a held-back row name the row they are about.
+    ``message_language`` names the language an issue's detail was worded in for
+    the filer, when it was; a technical detail stays ``None``.
     """
     return tuple(
         CalculationSourceDiagnostic(
@@ -157,6 +160,7 @@ def source_issue_diagnostics[T: _SourceIssue](
             source_kind=source_kind,
             resolver_id=resolver_id,
             message=issue.detail,
+            message_language=message_language(issue),
             source_ref=(
                 source_ref(issue) if issue.reason in held_back_reasons or issue.reason == OUTSIDE_PERIOD else None
             ),

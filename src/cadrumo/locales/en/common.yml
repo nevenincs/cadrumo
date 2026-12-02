@@ -379,6 +379,11 @@ aggregation:
       validation: 'A value of the record is not valid: check the tax IDs (NIF) of
         the issuer and the plan, and that the amount is not negative and has at most
         two decimals.'
+  renta_gasto_ledger:
+    missing_taxable_base: This business expense states no base imponible. If it bears
+      IVA, enter its base imponible; if it is not subject to IVA, like the Seguridad
+      Social cuota de autónomos, set its IVA category to not subject and the whole
+      payment counts as the expense.
   renta_ledger:
     errors:
       annual_period_required: An annual period is required for Renta totals from your

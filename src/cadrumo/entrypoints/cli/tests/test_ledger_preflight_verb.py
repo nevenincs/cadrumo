@@ -253,3 +253,35 @@ def test_preflight_json_parses_with_foreign_movements_and_unlinked_invoices() ->
     assert check.exit_code == 0, check.output
     checked = json.loads(check.stdout)["result"]
     assert "__period__" in {issue["transaction_id"] for issue in checked["issues"]}, checked
+
+
+def test_preflight_takes_a_reta_cuota_outside_the_iva_taxable_event_without_a_base() -> None:
+    """A RETA cuota added with its IVA situation alone is ready: no base imponible is asked for.
+
+    The same row added with no IVA situation is still held, so the person is
+    asked for one of the two answers rather than for a base the payment lacks.
+    """
+    year = filing_year_envelope().horizon
+    for key, situation in (("fs251-reta-outside", ["--iva-category", "operacion_no_sujeta"]), ("fs251-reta-bare", [])):
+        added = _invoke(
+            [
+                "app", "ledger", "add",
+                "--date", date(year, 1, 30).isoformat(),
+                "--amount", "294.00",
+                "--direction", "OUTGOING",
+                "--description", f"cuota RETA {key}",
+                "--classification", "BUSINESS",
+                "--category-id", "cuotas_autonomos_ss",
+                *situation,
+                "--idempotency-key", key,
+            ]
+        )  # fmt: skip
+        assert added.exit_code == 0, added.output
+
+    result = _invoke(["--format", "json", "app", "ledger", "preflight", "--period", "1T", "--year", str(year)])
+
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)["result"]
+    assert report["checked_transaction_count"] == 2, report
+    held = {issue["transaction_id"] for issue in report["issues"] if issue["reason"] == "missing_taxable_base"}
+    assert len(held) == 1, report

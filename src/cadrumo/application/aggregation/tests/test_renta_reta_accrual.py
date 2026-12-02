@@ -16,12 +16,26 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo.domain.calculations.registry.tests.published_authority import published_revision
+from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.iva_category_catalogue import registry_category_projection
+from ....domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
+    resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values,
+)
+from ....domain.calculations.registry.schema import ModeloRevision
+from ....domain.calculations.registry.temporal import select_revision
 from ....domain.categories.spending_category import SpendingCategory
+from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ..renta_gasto_ledger import RentaGastoLedgerAggregation, aggregate_renta_gasto_ledger
+from ..renta_gasto_ledger import (
+    RentaGastoLedgerAggregation,
+    RentaGastoLedgerAggregationIssueReason,
+    aggregate_renta_gasto_ledger,
+)
 from ..renta_imputation import ActivityImputationCriterion
 from ..renta_ledger import aggregate_renta_ledger_expenses
 from .renta_income_aggregation_support import renta_income_aggregation_period
@@ -33,6 +47,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 _CUOTA = Decimal("294.00")
 _RETA = SpendingCategory.from_registry("cuotas_autonomos_ss")
 _ASESORIA = SpendingCategory.from_registry("asesoria_contable")
+_ENVELOPE_YEARS = tuple(range(filing_year_envelope().floor, filing_year_envelope().horizon + 1))
 
 
 def _row(name: str, category: SpendingCategory, charged: date, amount: Decimal = _CUOTA) -> Transaction:
@@ -94,3 +109,78 @@ def test_a_december_cuota_belongs_to_its_ejercicio_and_a_january_one_to_the_next
 
     assert [o.transaction_id for o in annual.observations] == [december.transaction_id]
     assert sum((o.deductible_amount for o in annual.observations), Decimal("0.00")) == _CUOTA
+
+
+def _outside_iva_cuota(year: int, *, iva_category: str | None) -> Transaction:
+    """A RETA cuota recorded by its IVA situation alone: no base, tipo or cuota typed."""
+    row = ledger_expense_transaction(
+        f"reta-outside-iva-{year}",
+        amount=_CUOTA,
+        category=_RETA,
+        booked_date=date(year, 2, 28),
+        value_date=date(year, 2, 28),
+    )
+    if iva_category is None:
+        return row
+    return Transaction.model_validate(row.model_dump() | {"iva_category": IvaCategory(iva_category)})
+
+
+def _m130_first_quarter_revision(year: int) -> ModeloRevision:
+    modelos, _catalogues = bundled_registry_tree()
+    modelo = next(candidate for candidate in modelos if candidate.id == "130")
+    return published_revision("130", str(select_revision(modelo, filing_year=year, period="1T").id))
+
+
+@pytest.mark.parametrize("year", _ENVELOPE_YEARS)
+def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_its_payment(year: int) -> None:
+    """A cuota recorded as outside the IVA taxable event needs no base imponible to reach box 02.
+
+    LIRPF art. 28.1 and the Manual práctico Renta ("Las cotizaciones del titular
+    de la actividad al Régimen Especial de Trabajadores Autónomos (RETA)") make
+    the whole cuota a gasto of the activity; it bears no IVA, so the payment is
+    the deductible amount. Hand figure: one cuota of 294,00 in the first quarter.
+    """
+    revision = _m130_first_quarter_revision(year)
+    prior_expenses = next(c for c in revision.casillas if c.id == validated_casilla_id("gastos-deducibles-previos"))
+    assert prior_expenses.binding is not None
+    outside = registry_category_projection("received_outside_iva_scope", effective_date=date(year, 2, 28))
+    assert outside, "the registry names no category outside the IVA taxable event"
+
+    for iva_category in sorted(outside):
+        result = aggregate_renta_gasto_ledger(
+            TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=iva_category),)),
+            bucket_id=BUCKET,
+            period=renta_income_aggregation_period(year, "1T"),
+            modelo="130",
+            target_casilla_id=prior_expenses.id,
+            accept_activity_marker=True,
+        )
+
+        assert result.issues == (), iva_category
+        resolved = resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values(
+            revision, result.observations
+        )
+        assert resolved[prior_expenses.binding] == Decimal("294.00"), iva_category
+
+
+@pytest.mark.parametrize("year", _ENVELOPE_YEARS)
+def test_a_cuota_with_no_iva_situation_asks_for_its_base_or_its_iva_situation_in_words(year: int) -> None:
+    """With neither a base nor an IVA situation the row is held, and the words name both ways out."""
+    result = aggregate_renta_gasto_ledger(
+        TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),)),
+        bucket_id=BUCKET,
+        period=renta_income_aggregation_period(year, "1T"),
+        modelo="130",
+        target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
+        accept_activity_marker=True,
+    )
+
+    assert result.observations == ()
+    (issue,) = result.issues
+    assert issue.reason is RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE
+    assert issue.detail_language is not None
+    # Worded from the catalogue: it names the IVA situation as the way out and
+    # carries no field name or command flag.
+    assert "IVA" in issue.detail
+    assert "taxable_base" not in issue.detail
+    assert "--" not in issue.detail
