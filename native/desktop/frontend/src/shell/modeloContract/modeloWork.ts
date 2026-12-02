@@ -139,6 +139,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "household_rows_incomplete"
     | "household_row_fact_unstated"
     | "ascendant_disability_minimum_not_computed"
+    | "descendant_minimum_not_computed"
     | "income_family_not_computed";
   source_kind: string;
   binding_source: BindingSourceKind | null;

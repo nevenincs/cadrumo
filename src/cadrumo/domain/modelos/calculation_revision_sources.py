@@ -538,6 +538,10 @@ class CalculationSourceIssue(BaseModel):
     ascendientes reaches whose grade reaches the disability threshold: the
     disability minimum for that ascendant is not computed, so it withholds checking,
     exporting and filing rather than leave the minimum silently out.
+    ``descendant_minimum_not_computed`` is a profile that neither records a
+    descendant nor states that there are none: the mínimo por descendientes is
+    left unworked rather than read as zero, the result does not include it, and
+    it withholds nothing.
     ``income_family_not_computed`` is an income family the taxpayer has, by
     classified ledger rows or a profile declaration, and the application has no
     calculator for: it withholds checking, exporting and filing until the
@@ -584,6 +588,7 @@ class CalculationSourceIssue(BaseModel):
         "household_rows_incomplete",
         "household_row_fact_unstated",
         "ascendant_disability_minimum_not_computed",
+        "descendant_minimum_not_computed",
         "income_family_not_computed",
         "advisory_binding_value",
         "credit_source_disagreement",

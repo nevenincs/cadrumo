@@ -159,6 +159,9 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "missing_transaction_evidence": _M,
         "unclassified_declarant_role_fact": _M,
         "household_rows_incomplete": _M,
+        # The mínimo por descendientes of a household the profile never stated: left out of the
+        # result, disclosed, and never a refusal, since leaving a minimum out cannot lower the tax.
+        "descendant_minimum_not_computed": _M,
         "unconverted_foreign_currency": _M,
         "aggregation_activity_undeclared": _M,
         "m347_declarado_provincia_unrecorded": _M,
@@ -275,7 +278,12 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
 """Reasons whose cause is an entry in the filer's records, where the note sits and is put right."""
 
 PROFILE_REASONS: Final[frozenset[str]] = frozenset(
-    {"household_rows_incomplete", "household_row_fact_unstated", "ascendant_disability_minimum_not_computed"}
+    {
+        "household_rows_incomplete",
+        "household_row_fact_unstated",
+        "ascendant_disability_minimum_not_computed",
+        "descendant_minimum_not_computed",
+    }
 )
 """Reasons whose cause is a fact the filer keeps in their profile, where the note is put right."""
 

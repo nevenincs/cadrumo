@@ -1910,6 +1910,12 @@ application:
         what: A Cadrumo a nyilatkozat egy értékét még nem tölti ki automatikusan.
         what_to_do: Nincs teendőd, hacsak az az érték nem vonatkozik rád. Ha igen,
           írd be te magad.
+      descendant_minimum_not_computed:
+        what: A profilod nem rögzít leszármazottat, és azt sem jelzi, hogy nincs leszármazottad,
+          ezért a leszármazottak utáni minimum nincs kiszámítva, és az eredmény nem
+          tartalmazza.
+        what_to_do: Rögzítsd a leszármazottaidat a profilodban, vagy jelezd, hogy
+          nincs leszármazottad, majd számolj újra.
       devengo_date_proxy_attribution:
         what: Egyes számlákon nincs megadva a művelet teljesítésének napja, ezért
           a kiállítás napja döntötte el az időszakot.
@@ -3878,6 +3884,11 @@ application:
         hogy a nulla helyes-e.
       cuota_less_ledger_row_base_missing: A nyilvántartásaidban egy tétel nem tartalmaz
         bevallható adóalapot (base imponible).
+      descendant_minimum_not_computed: 'Az eredmény nem tartalmazza a leszármazottak
+        utáni minimumot, mert a profilod nem rögzít leszármazottat, és azt sem jelzi,
+        hogy nincs leszármazottad. Ha van leszármazottad, a bevallás túlzott adót
+        mutat: rögzítsd őket a profilodban, vagy jelezd, hogy nincs leszármazottad,
+        majd számolj újra.'
       dt12a_reduccion_antiquity_possible: A(z) [%{reduccion_id}] rovat %{reduccion_value}
         EUR összegű, a DT 12.ª szerinti csökkentést tartalmaz. Ellenőrizd, hogy teljesül-e
         az ehhez szükséges időtartamra vonatkozó feltétel.

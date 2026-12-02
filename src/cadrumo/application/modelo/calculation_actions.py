@@ -1138,6 +1138,8 @@ def _evaluate_prepared_calculation(
     require_detail_rows_declared_for_their_owning_modelo(work_unit=work_unit, detail_rows=detail_rows)
     validate_m210_agrupacion_renta_detail_rows(work_unit, detail_rows, m210_official_tipo_renta_code)
     resolved_relations = _optional_mapping_as_dict(relation_values)
+    # What the profile leaves unworked stays absent from the engine, never a zero the filer did not give.
+    unresolved_binding_ids = tuple(dict.fromkeys((*unresolved_binding_ids, *prepared.channels.withheld_binding_ids)))
     resolved_inputs, resolved_text_inputs = _resolve_prepared_casilla_inputs(
         prepared, ports, text_casilla_inputs=text_casilla_inputs
     )

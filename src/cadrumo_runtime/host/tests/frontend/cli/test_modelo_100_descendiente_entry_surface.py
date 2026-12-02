@@ -179,11 +179,6 @@ def test_descendiente_add_then_calculate_computes_the_registry_tranche(
     advisories = [n for n in notices if n["code"] == "modelo.work.calculate.source_advisory"]
     kinds = {(n.get("context") or {}).get("source_kind") for n in advisories}
 
-    # The declared descendant is exactly what this advisory exists NOT to fire on.
-    assert "minimo_descendientes_undeclared" not in kinds, (
-        f"declared descendientes must not trigger the undeclared-facts advisory; got {advisories}"
-    )
-
     # And the end-to-end proof that an advisory reaches an operator at all: this
     # descendant was entered with no RENTAS figure, so the Art. 58.1 / Art. 61
     # norma 2a disclosure must arrive through the real CLI envelope rather than
@@ -194,11 +189,23 @@ def test_descendiente_add_then_calculate_computes_the_registry_tranche(
 
 
 # ---------------------------------------------------------------------------
-# Advisory: no-silent-under-declaration when 0513 = 0 and nothing is declared.
+# An unstated household is never a childless filer's zero.
 # ---------------------------------------------------------------------------
 
 
-def test_undeclared_descendientes_advisory_fires_when_0513_is_zero(
+def _descendants_unstated_notices(notices: list[dict[str, object]]) -> list[dict[str, object]]:
+    """The notices naming the descendants as the profile fact 0513 waits on."""
+    wanted = {"reason": "descendant_minimum_not_computed", "source_kind": "profile", "casilla_id": _ESTATAL_CASILLA_ID}
+    return [
+        n
+        for n in notices
+        if n["code"] == "modelo.work.calculate.source_advisory"
+        and isinstance(context := n.get("context"), dict)
+        and all(context.get(key) == value for key, value in wanted.items())
+    ]
+
+
+def test_an_unstated_household_leaves_0513_unworked_and_names_the_descendants(
     runtime_profile: NativeCliProfileFixture,
 ) -> None:
     _seed_natural_person_profile(runtime_profile)
@@ -206,30 +213,16 @@ def test_undeclared_descendientes_advisory_fires_when_0513_is_zero(
 
     calc_result = _calculate_with(runtime_profile, work_unit_id, *_REQUIRED_2024_BINDING_FLAGS)
     calc_payload = unwrap_schema_envelope(calc_result.output)
-    assert Decimal(str(calc_payload["casilla_values"][_ESTATAL_CASILLA_ID])) == Decimal("0")
+    assert calc_payload["casilla_values"].get(_ESTATAL_CASILLA_ID) is None
 
-    notices = unwrap_envelope_notices(calc_result.output)
-    fired = [
-        n
-        for n in notices
-        if n["code"] == "modelo.work.calculate.source_advisory"
-        and (n.get("context") or {}).get("source_kind") == "minimo_descendientes_undeclared"
-    ]
-    assert len(fired) == 1, f"expected exactly one undeclared-descendientes advisory; got notices={notices}"
-    # The entry command rides on the notice context's `remedy`, which is where
-    # non-command remediation is projected; Notice.action stays reserved for
-    # executable command identity. Asserted on that field specifically: it keeps
-    # the remedy out of the message's length budget, so a regression that folds
-    # it back into the prose must fail here.
-    assert "descendiente add" in (fired[0].get("context", {}).get("remedy") or "")
+    fired = _descendants_unstated_notices(unwrap_envelope_notices(calc_result.output))
+    assert len(fired) == 1, f"expected the descendants named as the fact 0513 waits on; got {fired}"
 
 
-def test_declared_but_ineligible_descendant_does_not_fire_the_advisory(
+def test_declared_but_ineligible_descendant_resolves_0513_to_zero(
     runtime_profile: NativeCliProfileFixture,
 ) -> None:
-    """A profile that declared a descendant who happens to be ineligible (age 30,
-    no discapacidad) still resolves 0513 to zero -- but the declaration itself
-    means this is not a silent gap, so the advisory must not fire."""
+    """A declared descendant who is ineligible (age 30, no discapacidad) states the household: 0513 is zero."""
     _seed_natural_person_profile(runtime_profile)
 
     _add_descendiente(runtime_profile, "NACIMIENTO=1990-01-01")
@@ -238,15 +231,7 @@ def test_declared_but_ineligible_descendant_does_not_fire_the_advisory(
     calc_result = _calculate_with(runtime_profile, work_unit_id, *_REQUIRED_2024_BINDING_FLAGS)
     calc_payload = unwrap_schema_envelope(calc_result.output)
     assert Decimal(str(calc_payload["casilla_values"][_ESTATAL_CASILLA_ID])) == Decimal("0")
-
-    notices = unwrap_envelope_notices(calc_result.output)
-    fired = [
-        n
-        for n in notices
-        if n["code"] == "modelo.work.calculate.source_advisory"
-        and (n.get("context") or {}).get("source_kind") == "minimo_descendientes_undeclared"
-    ]
-    assert fired == [], f"a declared (even if ineligible) descendant must not fire the advisory; got {fired}"
+    assert _descendants_unstated_notices(unwrap_envelope_notices(calc_result.output)) == []
 
 
 # ---------------------------------------------------------------------------
@@ -289,9 +274,9 @@ def test_descendiente_remove_drops_the_row_and_recomputes_to_zero(
 
     ``remove`` rewrites the profile's ``renta_family.descendientes_count`` fact to
     ``"0"`` (never leaves a stale higher-index row behind), which is itself an
-    EXPLICIT declaration of zero descendants -- so the undeclared-facts advisory
-    must NOT fire here, unlike the never-touched-the-surface case covered by
-    ``test_undeclared_descendientes_advisory_fires_when_0513_is_zero``.
+    EXPLICIT declaration of zero descendants -- so 0513 is a zero and nothing
+    names the descendants as missing, unlike the never-touched-the-surface case
+    covered by ``test_an_unstated_household_leaves_0513_unworked_and_names_the_descendants``.
     """
     _seed_natural_person_profile(runtime_profile)
 
@@ -307,14 +292,7 @@ def test_descendiente_remove_drops_the_row_and_recomputes_to_zero(
     calc_payload = unwrap_schema_envelope(calc_result.output)
     assert Decimal(str(calc_payload["casilla_values"][_ESTATAL_CASILLA_ID])) == Decimal("0")
 
-    notices = unwrap_envelope_notices(calc_result.output)
-    fired = [
-        n
-        for n in notices
-        if n["code"] == "modelo.work.calculate.source_advisory"
-        and (n.get("context") or {}).get("source_kind") == "minimo_descendientes_undeclared"
-    ]
-    assert fired == [], f"an explicit descendientes_count=0 (written by remove) must not fire the advisory; got {fired}"
+    assert _descendants_unstated_notices(unwrap_envelope_notices(calc_result.output)) == []
 
 
 # ---------------------------------------------------------------------------

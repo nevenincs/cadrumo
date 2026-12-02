@@ -1949,6 +1949,11 @@ application:
         what: Cadrumo todavía no rellena automáticamente una cifra de esta declaración.
         what_to_do: No tienes que hacer nada, salvo que esa cifra te afecte. Si te
           afecta, escríbela tú.
+      descendant_minimum_not_computed:
+        what: Tu perfil no registra ningún descendiente ni indica que no tienes ninguno,
+          así que el mínimo por descendientes no se calcula y el resultado no lo incluye.
+        what_to_do: Registra tus descendientes en tu perfil, o indica que no tienes
+          ninguno, y vuelve a calcular.
       devengo_date_proxy_attribution:
         what: Algunas facturas no tienen la fecha en que se hizo la operación, así
           que se ha usado la de emisión para elegir el periodo.
@@ -3927,6 +3932,10 @@ application:
         es correcto.
       cuota_less_ledger_row_base_missing: Un apunte de tus registros no tiene base
         imponible que declarar.
+      descendant_minimum_not_computed: 'El resultado no incluye el mínimo por descendientes,
+        porque tu perfil no registra ningún descendiente ni indica que no tienes ninguno.
+        Si tienes descendientes, la declaración exagera tu cuota: regístralos en tu
+        perfil, o indica que no tienes ninguno, y vuelve a calcular.'
       dt12a_reduccion_antiquity_possible: La casilla [%{reduccion_id}] recoge %{reduccion_value}
         EUR de reducción de la DT 12ª. Comprueba que cumples la condición de antigüedad
         que exige.

@@ -109,16 +109,20 @@ import type {
  * ascendientes reaches whose grade reaches the disability threshold: the
  * disability minimum for that ascendant is not computed, so it withholds
  * checking, exporting and filing rather than leave the minimum silently out.
- * `income_family_not_computed` is an income family the taxpayer has, by
- * classified ledger rows or a profile declaration, and the application has no
- * calculator for: it withholds checking, exporting and filing until the
- * family's casillas are entered by hand. `fact` states such a note's own row,
- * element, interval and amount. `binding_source` is `None` only where the
- * condition names no binding source kind. `precedence_tier_divergence` is a
- * filed figure for which a higher source tier replaced a different value a
- * lower tier held; `disagreement` states every tier's value and which one the
- * calculation used, and it withholds filing until the sources agree.
- * `disagreement` is carried by exactly the reasons in `DISAGREEMENT_REASONS`.
+ * `descendant_minimum_not_computed` is a profile that neither records a
+ * descendant nor states that there are none: the mínimo por descendientes is
+ * left unworked rather than read as zero, the result does not include it, and
+ * it withholds nothing. `income_family_not_computed` is an income family the
+ * taxpayer has, by classified ledger rows or a profile declaration, and the
+ * application has no calculator for: it withholds checking, exporting and
+ * filing until the family's casillas are entered by hand. `fact` states such a
+ * note's own row, element, interval and amount. `binding_source` is `None`
+ * only where the condition names no binding source kind.
+ * `precedence_tier_divergence` is a filed figure for which a higher source
+ * tier replaced a different value a lower tier held; `disagreement` states
+ * every tier's value and which one the calculation used, and it withholds
+ * filing until the sources agree. `disagreement` is carried by exactly the
+ * reasons in `DISAGREEMENT_REASONS`.
  */
 export type CalculationSourceIssue = {
   reason:
@@ -152,6 +156,7 @@ export type CalculationSourceIssue = {
     | "household_rows_incomplete"
     | "household_row_fact_unstated"
     | "ascendant_disability_minimum_not_computed"
+    | "descendant_minimum_not_computed"
     | "income_family_not_computed"
     | "advisory_binding_value"
     | "credit_source_disagreement"

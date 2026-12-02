@@ -1938,6 +1938,11 @@ application:
         what: Cadrumo encara no emplena automàticament una xifra d'aquesta declaració.
         what_to_do: No has de fer res, tret que aquesta xifra t'afecti. Si t'afecta,
           escriu-la tu.
+      descendant_minimum_not_computed:
+        what: El teu perfil no registra cap descendent ni indica que no en tens cap,
+          així que el mínim per descendents no es calcula i el resultat no l'inclou.
+        what_to_do: Registra els teus descendents al teu perfil, o indica que no en
+          tens cap, i torna a calcular.
       devengo_date_proxy_attribution:
         what: Algunes factures no tenen la data en què es va fer l'operació, així
           que s'ha fet servir la d'emissió per triar el període.
@@ -3923,6 +3928,10 @@ application:
         que el zero és correcte.
       cuota_less_ledger_row_base_missing: Un apunt dels teus registres no té base
         imposable per declarar.
+      descendant_minimum_not_computed: 'El resultat no inclou el mínim per descendents,
+        perquè el teu perfil no registra cap descendent ni indica que no en tens cap.
+        Si tens descendents, la declaració exagera la teva quota: registra''ls al
+        teu perfil, o indica que no en tens cap, i torna a calcular.'
       dt12a_reduccion_antiquity_possible: La casella [%{reduccion_id}] recull %{reduccion_value}
         EUR de reducció de la DT 12a. Comprova que compleixes la condició d'antiguitat
         que exigeix.

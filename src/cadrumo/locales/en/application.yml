@@ -1843,6 +1843,12 @@ application:
           yet.
         what_to_do: No action is needed unless that figure applies to you. If it does,
           enter it yourself.
+      descendant_minimum_not_computed:
+        what: Your profile neither records a descendant nor states that you have none,
+          so the minimum for descendants is not calculated and the result does not
+          include it.
+        what_to_do: Record your descendants in your profile, or state that you have
+          none, then calculate again.
       devengo_date_proxy_attribution:
         what: Some invoices have no date for when the operation took place, so their
           issue date chose the period.
@@ -3740,6 +3746,10 @@ application:
         right.
       cuota_less_ledger_row_base_missing: An entry in your records has no taxable
         amount (base imponible) to declare.
+      descendant_minimum_not_computed: 'The result does not include the minimum for
+        descendants, because your profile neither records a descendant nor states
+        that you have none. If you have descendants, the return overstates your tax:
+        record them in your profile, or state that you have none, and calculate again.'
       dt12a_reduccion_antiquity_possible: Box [%{reduccion_id}] shows a DT 12ª reduction
         of %{reduccion_value} EUR. Check that you meet the seniority condition it
         requires.
