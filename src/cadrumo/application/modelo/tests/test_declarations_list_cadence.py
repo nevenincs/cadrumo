@@ -24,7 +24,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.user_profile.labels import profile_field_label_key
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...tests.workbench_generation_support import PROFILE_ID, Repository, plain_generation_door
-from ..declaration_targets import declaration_targets
+from ..declaration_targets import declaration_targets, registry_deadline
 from ..declarations_list_operation import (
     ModeloDeclarationsListProjectionV1,
     ModeloDeclarationsListRequest,
@@ -67,7 +67,12 @@ def _list(operation: PinnedAuthorityOperation, **answers: object) -> ModeloDecla
     inputs = door.read_declaration_list_inputs()
     assert inputs.workspace is not None
     request = ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=OutputLanguage.EN)
-    return project_declarations_list(request, inputs.workspace, inputs.calendar)
+    return project_declarations_list(
+        request,
+        inputs.workspace,
+        inputs.calendar,
+        dated_by_registry=lambda modelo, period: registry_deadline(modelo, period, operation=operation),
+    )
 
 
 def _periods_by_kind(operation: PinnedAuthorityOperation, modelo: str) -> dict[str, frozenset[str]]:

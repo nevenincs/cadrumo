@@ -11,6 +11,7 @@ step it cannot perform is simply not offered there.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime
 
 from pydantic import BaseModel, Field
@@ -51,6 +52,9 @@ from .filing_projection import ModeloRelatedFilingProjection
 from .profile_readiness_gate import open_profile_path_step
 from .work_form_header import ModeloFormDeadlineTone, deadline_tone, deadline_words
 from .work_form_wording import date_text, modelo_number, modelo_title, period_words
+
+#: The effective close the registry's own filing window dates for a modelo and period, ``None`` when none does.
+type RegistryDeadline = Callable[[str, Period], date | None]
 
 
 class ModeloDeclarationAeatFilingV1(BaseModel):
@@ -272,11 +276,12 @@ class ModeloDeclarationCreationTargetV1(BaseModel):
     filing_year: int
     period_code: str
     period_words: str
-    #: The effective last day to file, when the calendar lists this address.
+    #: The effective last day to file: the calendar's when it lists this address, else the one the registry's
+    #: own filing window dates, which a modelo the profile has not decided still has.
     deadline: date | None = None
     deadline_text: str | None = None
-    #: Why no deadline is shown, when ``deadline`` is ``None``: the profile's calendar could not be read, or it
-    #: lists no deadline for this period between the dates it covers.
+    #: Why no deadline is shown, when ``deadline`` is ``None``: no single registry window dates the address and
+    #: the profile's calendar could not be read, or lists no deadline for it between the dates it covers.
     deadline_missing_words: str | None = None
     #: Whether the list shows the filer this modelo, so the dialog offers it before being asked to show every one.
     expected: bool
@@ -300,6 +305,7 @@ def _worded_creation_target(
     deadlines: dict[tuple[str, Period], date],
     listed_range: OverviewCalendarRange | None,
     language: OutputLanguage,
+    dated_by_registry: RegistryDeadline,
 ) -> ModeloDeclarationCreationTargetV1:
     existing = next(
         (
@@ -309,7 +315,8 @@ def _worded_creation_target(
         ),
         None,
     )
-    deadline = deadlines.get((target.modelo, target.period))
+    listed = deadlines.get((target.modelo, target.period))
+    deadline = listed if listed is not None else dated_by_registry(target.modelo, target.period)
     requirements = tuple(_profile_question(path, language) for path in target.profile_requirements)
     return ModeloDeclarationCreationTargetV1(
         modelo=target.modelo,
@@ -357,12 +364,15 @@ def worded_creation_targets(
     language: OutputLanguage,
     *,
     as_of: date,
+    dated_by_registry: RegistryDeadline,
     listed_range: OverviewCalendarRange | None = None,
 ) -> tuple[ModeloDeclarationCreationTargetV1, ...]:
     """Every address the new-declaration dialog offers, said in the filer's language, as of the list's day.
 
+    A period takes the deadline its calendar row lists, else the one ``dated_by_registry`` reads from the
+    registry's own filing window for the address, which a modelo the profile leaves undecided still has.
     ``listed_range`` is the span of dates the profile's calendar lists deadlines for, ``None`` when its
-    schedule could not be read; a period offered without a deadline says which.
+    schedule could not be read; a period offered with no deadline from either says which.
     """
     expected = applicable_modelos(rows)
     targets = creation_targets(rows, admitted)
@@ -374,5 +384,9 @@ def worded_creation_targets(
     }
     worded: list[ModeloDeclarationCreationTargetV1] = []
     for target in targets:
-        worded.append(_worded_creation_target(target, rows, expected, starting, deadlines, listed_range, language))
+        worded.append(
+            _worded_creation_target(
+                target, rows, expected, starting, deadlines, listed_range, language, dated_by_registry
+            )
+        )
     return tuple(worded)

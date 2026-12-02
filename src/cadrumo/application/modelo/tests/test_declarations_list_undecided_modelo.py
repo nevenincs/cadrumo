@@ -18,11 +18,14 @@ import pytest
 
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
+from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.deadlines.plazo import resolve_filing_window
 from ....domain.user_profile.labels import profile_field_label_key
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...tests.workbench_generation_support import PROFILE_ID, Repository, plain_generation_door
+from ..declaration_targets import registry_deadline
 from ..declarations_list_operation import (
     ModeloDeclarationsListProjectionV1,
     ModeloDeclarationsListRequest,
@@ -60,7 +63,12 @@ def _list(operation: PinnedAuthorityOperation, facts: dict[str, object]) -> Mode
     inputs = door.read_declaration_list_inputs()
     assert inputs.workspace is not None
     request = ModeloDeclarationsListRequest(profile_id=UUID(PROFILE_ID), output_language=OutputLanguage.EN)
-    return project_declarations_list(request, inputs.workspace, inputs.calendar)
+    return project_declarations_list(
+        request,
+        inputs.workspace,
+        inputs.calendar,
+        dated_by_registry=lambda modelo, period: registry_deadline(modelo, period, operation=operation),
+    )
 
 
 def _regime_words() -> str:
@@ -93,3 +101,24 @@ def test_a_stated_regime_is_not_asked_again(operation: PinnedAuthorityOperation)
         assert not any(_regime_words() in target.profile_requirements for target in targets), modelo
     # The stated method excludes Modelo 131, which is then not the filer's.
     assert not any(target.expected for target in listed.creation_targets if target.modelo == "131")
+
+
+def test_an_undecided_130_still_shows_when_each_quarter_closes(operation: PinnedAuthorityOperation) -> None:
+    # Orden EHA/672/2007 art. 7: the first three quarters' pagos fraccionados are filed from the 1st to the 20th
+    # of the month after the quarter (a closing day off work moves to the next business day). The calendar lists no
+    # 130 while the method is unanswered, yet each quarter still closes then, so the dialog says that day, never
+    # that the calendar covers other dates.
+    listed = _list(operation, _FACTS)
+    targets = [target for target in listed.creation_targets if target.modelo == "130"]
+    assert targets, "Modelo 130 is not offered at all"
+
+    for target in targets:
+        period = Period.from_year_and_code(target.filing_year, target.period_code)
+        window = resolve_filing_window("130", target.filing_year, period, authority=operation)
+        assert window is not None, (target.filing_year, target.period_code)
+        assert target.deadline == registry_deadline("130", period, operation=operation)
+        assert target.deadline is not None and target.deadline >= window.closes_on
+        assert target.deadline_text is not None and target.deadline_missing_words is None
+        if target.period_code == "1T":
+            # The 20th of April, or the business day it moves to.
+            assert date(target.filing_year, 4, 20) <= window.closes_on < date(target.filing_year, 5, 1)

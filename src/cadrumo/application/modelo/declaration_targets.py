@@ -24,7 +24,8 @@ from ...domain.calculations.registry.schedules import (
     unresolved_schedule_deciding_fields,
 )
 from ...domain.calculations.registry.temporal import select_revision_metadata
-from ...domain.deadlines.errors import ProfileError
+from ...domain.deadlines.effective_close import resolve_effective_filing_deadline
+from ...domain.deadlines.errors import DeadlineValidationError, ProfileError
 from ...domain.user_profile.errors import UserProfileValidationError
 from ..overview.calendar_warnings import calendar_applicability_profile_keys_for_modelo
 from ..user_profile.projections import fact_value, projection_for_taxpayer
@@ -92,6 +93,21 @@ def declaration_targets(
                 if target is not None:
                     targets.append(_with_requirements(target, undecided))
     return tuple(targets)
+
+
+def registry_deadline(modelo: str, period: Period, *, operation: PinnedAuthorityOperation) -> date | None:
+    """The effective last day the registry's own filing window dates for ``modelo`` and ``period``.
+
+    It is a fact of the address, not of the profile, so a modelo the profile
+    has not decided, which its calendar does not list, still has it. ``None``
+    when no single window dates the address: none is declared, or windows that
+    differ by result or income kind wait for the declaration to say which.
+    """
+    try:
+        deadline = resolve_effective_filing_deadline(modelo, period.filing_year, period, operation=operation)
+    except DeadlineValidationError:
+        return None
+    return None if deadline is None else deadline.closes_on
 
 
 def _with_requirements(target: DeclarationTarget, paths: tuple[str, ...]) -> DeclarationTarget:
