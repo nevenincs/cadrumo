@@ -171,3 +171,13 @@ formulas = ["modelo-303-volumen-operaciones-anual"]
 application_links = ["modelo-303-review", "modelo-303-approval", "modelo-303-reconciliation", "modelo-303-workflow", "modelo-303-calculation"]
 legal_refs = ["ley-37-1992:art-121", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "ley-37-1992:art-88", "ley-37-1992:art-92"]
 source_refs = ["boe-modelo-303-2021-form-pdf", "aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+# The regimen general Tipo % boxes this edition's design leaves free, worked from the row rates; from
+# 2023 the design prints them as constants and this owner retires with its formulas.
+[[revisions.2022.constructs]]
+id = "modelo-303-tipo-rates-2022"
+casilla_ids = ["02", "05", "08"]
+formulas = ["modelo-303-dr303-02-rate", "modelo-303-dr303-05-rate", "modelo-303-dr303-08-rate"]
+application_links = ["modelo-303-review", "modelo-303-approval", "modelo-303-reconciliation", "modelo-303-workflow", "modelo-303-calculation"]
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "ley-37-1992:art-92", "real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form", "aeat-manual-iva-2022"]
