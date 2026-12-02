@@ -1,6 +1,6 @@
 """The Operations catalogue offers every registered operation, derived from the registry alone.
 
-Nothing here names an operation the catalogue must contain: the expected set
+Nothing here lists the operations the catalogue must contain: the expected set
 is whatever the production registry publishes, so an operation registered
 later is required here without this module changing.
 """
@@ -13,7 +13,9 @@ import pytest
 
 from .....application.operations.registry import OperationRegistry
 from .....application.operations.schema_identity import OperationSchemaIdentityV1
+from .....core.config import override_settings
 from ....tests.production_operation_registry import production_operation_registry
+from ...palette_matching import fold_accents
 from ..catalogue import OperationCatalogueSourceV1, OperationCatalogueV1, build_operation_catalogue
 from ..destination import OPERATION_FOCUS_KEY, OPERATIONS_DESTINATION
 from ..palette import operation_navigation_target
@@ -81,27 +83,40 @@ def test_a_replay_key_is_accepted_exactly_where_the_contract_declares_no_typed_o
     assert any(not entry.accepts_replay_key for entry in entries)
 
 
-def test_grouping_places_every_operation_under_exactly_one_family() -> None:
+def test_grouping_places_every_operation_under_exactly_one_family_in_reading_order() -> None:
     catalogue = _catalogue()
 
-    grouped = catalogue.grouped()
+    with override_settings(cadrumo_output_language="es"):
+        grouped = catalogue.grouped()
+        family_names = [fold_accents(entries[0].family_name).casefold() for _family, entries in grouped]
+        entry_names = [[fold_accents(entry.name).casefold() for entry in entries] for _family, entries in grouped]
 
     families = [family for family, _entries in grouped]
-    assert families == sorted(set(families))
+    assert len(families) == len(set(families))
+    assert family_names == sorted(family_names)
+    assert all(names == sorted(names) for names in entry_names)
     listed = [entry.definition_id for _family, entries in grouped for entry in entries]
-    assert sorted(listed) == [entry.definition_id for entry in catalogue.entries]
+    assert sorted(listed) == sorted(entry.definition_id for entry in catalogue.entries)
     assert all(entry.family == family for family, entries in grouped for entry in entries)
 
 
-def test_search_finds_an_operation_by_its_identifier_and_by_its_description() -> None:
+def test_search_finds_an_operation_by_its_localized_name_and_description_and_not_by_its_identifier() -> None:
     catalogue = _catalogue()
-    described = next(entry for entry in catalogue.entries if entry.summary)
-    word = max(described.summary.split(), key=len)
+    entry = catalogue.entry("config.google.login")
+    assert entry is not None
 
-    assert [entry.definition_id for entry in catalogue.search(described.definition_id)] == [described.definition_id]
-    assert described in catalogue.search(word.upper())
+    with override_settings(cadrumo_output_language="es"):
+        assert entry.name == "Iniciar sesión en Google"
+        by_name = catalogue.search("iniciar SESION google")
+        by_description = catalogue.search("navegador")
+        by_identifier = catalogue.search("config.google.login")
+        everything = catalogue.search("")
+
+    assert entry in by_name
+    assert entry in by_description
+    assert by_identifier == ()
     assert catalogue.search("no-registered-operation-is-called-this") == ()
-    assert catalogue.search("") == catalogue.entries
+    assert everything == catalogue.entries
 
 
 def test_every_operation_has_its_own_navigation_target() -> None:

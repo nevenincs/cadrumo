@@ -33,6 +33,7 @@ from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support impor
 )
 from cadrumo.adapters.persistence.storage.custody.tests.native_enrollment_recipient import NativeEnrollmentRecipient
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
+from cadrumo.application.operations.definition_wording import operation_name
 from cadrumo.application.operations.frontend_requests import OPERATION_OBSERVATION_PROJECTION_ID
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_contracts import SessionKind
@@ -151,7 +152,7 @@ async def _open_operation(pilot: _Pilot, listing: OperationsCatalogueScreen, def
     )
     run = pilot.app.screen
     assert isinstance(run, OperationRunScreen)
-    assert _text(run.query_one("#operation-run-title", Static)) == definition_id
+    assert _text(run.query_one("#operation-run-title", Static)) == operation_name(definition_id)
     return run
 
 

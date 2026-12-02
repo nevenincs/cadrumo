@@ -44,7 +44,7 @@ def offered_operation_source(host: TuiSearchHostV1) -> OperationCatalogueSourceV
 
 
 class WorkbenchOperationProviderV1(AccentBlindProvider):
-    """Match a typed query against every registered operation's identity and description."""
+    """Match a typed query against every registered operation's name and description."""
 
     @override
     async def search(self, query: str) -> Hits:
@@ -61,7 +61,7 @@ class WorkbenchOperationProviderV1(AccentBlindProvider):
             return
         matcher = self.matcher(query)
         for entry in catalogue.entries:
-            text = entry.definition_id if not entry.summary else f"{entry.definition_id}  {entry.summary}"
+            text = entry.text
             if (score := matcher.match(text)) > 0:
                 yield Hit(
                     score=score,

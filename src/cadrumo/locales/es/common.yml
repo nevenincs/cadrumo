@@ -7350,6 +7350,1208 @@ navigation:
       keywords: retenciones irpf ingresos a cuenta
       label: Retenciones
 operation:
+  definition:
+    app:
+      review:
+        queue:
+          description: Lista en orden todo lo que espera tu revisión.
+          name: Cola de revisión
+        view:
+          description: Muestra un elemento que espera tu revisión.
+          name: Ver un elemento por revisar
+    auth:
+      apoderado:
+        check:
+          description: Pregunta a la AEAT si el apoderamiento está vigente; aún no
+            está disponible.
+          name: Comprobar el apoderamiento en la AEAT
+        clear:
+          description: Borra la configuración de apoderado guardada en este perfil.
+          name: Quitar la configuración de apoderado
+        configure:
+          description: Guarda en este perfil por quién actúas como apoderado.
+          name: Configurar el apoderamiento
+        status:
+          description: Muestra la configuración de apoderado guardada en este perfil.
+          name: Configuración de apoderado
+      certificate:
+        secret:
+          remove:
+            description: Borra la contraseña guardada de un certificado.
+            name: Quitar la contraseña de un certificado
+          set:
+            description: Guarda de forma segura la contraseña de un certificado.
+            name: Guardar la contraseña de un certificado
+        source:
+          check:
+            description: Comprueba que cada certificado guardado se puede usar.
+            name: Comprobar los certificados
+          list:
+            description: Lista los certificados guardados en este perfil.
+            name: Certificados
+          register:
+            description: Añade un certificado a este perfil o cambia dónde se encuentra.
+            name: Añadir un certificado
+          remove:
+            description: Quita un certificado de este perfil.
+            name: Quitar un certificado
+          select:
+            description: Elige con qué certificado guardado inicias sesión en la AEAT.
+            name: Elegir el certificado
+      credential:
+        save:
+          description: Guarda de forma segura una contraseña para entrar en la AEAT.
+          name: Guardar una contraseña de acceso
+      diagnostics:
+        phone-state-report:
+          description: Anota lo que mostró tu móvil durante el acceso con Cl@ve.
+          name: Informar del estado del móvil en Cl@ve
+      local-read:
+        description: Muestra los datos de acceso guardados en este ordenador.
+        name: Datos de acceso
+      profile:
+        passphrase-rotate:
+          description: Sustituye la frase de paso que desbloquea este perfil.
+          name: Cambiar la frase de paso del perfil
+      provider:
+        configure:
+          description: Elige certificado o Cl@ve para entrar en la AEAT.
+          name: Elegir cómo entrar en la AEAT
+      session:
+        acquire:
+          description: Abre una sesión en la AEAT para este perfil.
+          name: Iniciar sesión en la AEAT
+        logout:
+          description: Cierra la sesión de este perfil en la AEAT.
+          name: Cerrar sesión en la AEAT
+        reset:
+          description: Descarta la sesión guardada de la AEAT para que el próximo
+            acceso empiece de cero.
+          name: Restablecer la sesión de la AEAT
+    config:
+      google:
+        folder:
+          organize:
+            description: Coloca la carpeta de Google Drive de este perfil dentro de
+              la carpeta Cadrumo.
+            name: Mover la carpeta dentro de Cadrumo
+          view:
+            description: Muestra la carpeta de Google Drive de este perfil.
+            name: Carpeta de Google Drive
+        login:
+          description: Inicia sesión desde tu navegador y crea la carpeta de Google
+            Drive de este perfil.
+          name: Iniciar sesión en Google
+        logout:
+          description: Cierra la sesión de Google; se conserva la configuración de
+            la carpeta.
+          name: Cerrar sesión en Google
+        probe:
+          description: Comprueba que Cadrumo llega a tu cuenta de Google.
+          name: Probar la conexión con Google
+        status:
+          description: Muestra si has iniciado sesión en Google y desde cuándo.
+          name: Sesión de Google
+    diagnostics:
+      connectivity:
+        probe:
+          description: Abre una vez la página pública de la AEAT e indica si responde.
+          name: Comprobar la conexión con la AEAT
+      read:
+        description: Muestra informes de ejecuciones, errores y tiempos de respuesta
+          recientes.
+        name: Informes de diagnóstico
+      repair:
+        report:
+          description: Revisa la instalación con los datos de este perfil abiertos
+            e indica qué hay que reparar.
+          name: Revisar la instalación
+      secure-objects:
+        check:
+          description: Cuenta los registros guardados de este perfil que se pueden
+            y no se pueden leer.
+          name: Comprobar los registros guardados
+        quarantine:
+          description: Aparta los registros ilegibles de este perfil para que no bloqueen
+            el trabajo.
+          name: Apartar los registros ilegibles
+      workflow-progress:
+        reset:
+          description: Descarta el progreso guardado de una tarea guiada interrumpida.
+          name: Descartar el progreso interrumpido
+    export:
+      calculation-review-xlsx:
+        description: Guarda la revisión de un cálculo como archivo de Excel donde
+          elijas.
+        name: Exportar la revisión del cálculo a Excel
+      google-review:
+        description: Publica la revisión de un cálculo en la carpeta de Google Drive
+          de este perfil.
+        name: Publicar la revisión en Google Drive
+      google-sheets:
+        description: Escribe un cálculo en una hoja de Google Sheets.
+        name: Exportar a Google Sheets
+    ledger:
+      actividad-asset:
+        acquisition-candidates:
+          description: Lista los pagos del libro que podrían ser la compra de un elemento
+            del inmovilizado.
+          name: Buscar la compra de un elemento
+        claim:
+          description: Convierte una amortización prevista en una anotada.
+          name: Anotar una amortización
+        correct:
+          description: Corrige los datos de un elemento y las amortizaciones a las
+            que afectan.
+          name: Corregir un elemento
+        create:
+          description: Añade un elemento del inmovilizado de tu actividad al registro.
+          name: Añadir un elemento
+        describe:
+          description: Añade notas descriptivas a un elemento; no cambia ningún cálculo.
+          name: Describir un elemento
+        disposal-calculate:
+          description: Calcula las cifras de la baja de un elemento, antes o después
+            de anotarla.
+          name: Calcular la baja de un elemento
+        dispose:
+          description: Anota que un elemento sale de la actividad y ajusta su amortización.
+          name: Dar de baja un elemento
+        filing-handoff:
+          description: Muestra las amortizaciones que pasan al Modelo 100 y al Modelo
+            130.
+          name: Amortizaciones para las declaraciones
+        forecast:
+          description: Prevé las amortizaciones de un elemento hasta una fecha.
+          name: Prever la amortización
+        form-options:
+          description: Muestra las opciones permitidas para un tipo de elemento y
+            un ejercicio.
+          name: Opciones del formulario de elementos
+        inspect:
+          description: Muestra un elemento con todos los cambios que ha tenido.
+          name: Detalle de un elemento
+        list:
+          description: Lista los elementos del inmovilizado de tu actividad.
+          name: Elementos del inmovilizado
+        plan:
+          description: Calcula el plan de amortización de un elemento.
+          name: Plan de amortización
+        timeline:
+          description: Muestra en orden lo que ha pasado con un elemento.
+          name: Historia de un elemento
+      add:
+        description: Añade a mano un movimiento a tus registros.
+        name: Añadir un movimiento
+      allocate:
+        description: Anota qué parte de un movimiento corresponde a la actividad.
+        name: Repartir uso profesional y privado
+      archive:
+        description: Archiva un movimiento de tus registros.
+        name: Archivar un movimiento
+      attach:
+        description: Adjunta a un movimiento un justificante que ya guardas.
+        name: Adjuntar un documento a un movimiento
+      bienes_inversion:
+        declare:
+          description: Declara un bien de inversión para la regularización del IVA.
+          name: Declarar un bien de inversión
+        list:
+          description: Lista los bienes de inversión que has declarado.
+          name: Bienes de inversión
+      check:
+        description: Busca problemas en tus registros y los lista.
+        name: Revisar tus registros
+      classify:
+        bulk:
+          description: Clasifica los movimientos de un archivo que eliges.
+          name: Clasificar muchos movimientos
+        iva-derive:
+          description: Indica la categoría de IVA de un movimiento y deduce el resto.
+          name: Indicar la categoría de IVA de un movimiento
+        job:
+          apply:
+            description: Aplica las sugerencias de clasificación que has aceptado.
+            name: Aplicar las sugerencias aceptadas
+          authorise:
+            description: Permite que una tarea de clasificación envíe sus movimientos
+              a un modelo en línea.
+            name: Autorizar un modelo en línea
+          cancel:
+            description: Detiene una tarea de clasificación; se cancelan los movimientos
+              pendientes.
+            name: Cancelar una tarea de clasificación
+          dismiss:
+            description: Oculta una tarea terminada; sus sugerencias no se aplican.
+            name: Retirar una tarea de clasificación
+          enqueue:
+            description: Inicia una tarea que sugiere categorías para uno o varios
+              movimientos.
+            name: Pedir sugerencias de clasificación
+          list:
+            description: Lista las tareas de clasificación más recientes de este perfil.
+            name: Tareas de clasificación
+          read:
+            description: Muestra una tarea de clasificación y sus sugerencias.
+            name: Tarea de clasificación
+          retry:
+            description: Vuelve a preguntar por cada movimiento que falló o se interrumpió.
+            name: Reintentar una tarea de clasificación
+          revoke-consent:
+            description: Retira el permiso con el que funciona una tarea de clasificación.
+            name: Retirar el permiso del modelo en línea
+          run:
+            description: Procesa los movimientos pendientes de una tarea hasta terminarlos.
+            name: Ejecutar una tarea de clasificación
+        review:
+          description: Obtiene categorías sugeridas para movimientos que revisar.
+          name: Revisar sugerencias de clasificación
+        single:
+          description: Indica la categoría de un movimiento.
+          name: Clasificar un movimiento
+      counterparty:
+        description: Consulta, confirma o retira lo que indicaste sobre una contraparte.
+        name: Contrapartes
+      detach:
+        description: Quita un documento de un movimiento; el documento se conserva.
+        name: Separar un documento de un movimiento
+      entry-options:
+        description: Muestra las listas de opciones para anotar un movimiento.
+        name: Opciones para anotar movimientos
+      evidence:
+        add:
+          description: Guarda un justificante en este perfil.
+          name: Añadir un documento
+        attachment_queue:
+          description: Lista los adjuntos que aún esperan atención.
+          name: Adjuntos pendientes
+        attachment_view:
+          description: Muestra un adjunto y a qué está vinculado.
+          name: Ver un adjunto
+        batch:
+          description: Guarda varios justificantes de una vez.
+          name: Añadir varios documentos
+        confirm:
+          description: Confirma lo que dice un documento revisado.
+          name: Confirmar un documento
+        consent:
+          list:
+            description: Lista los permisos que diste para leer documentos con un
+              modelo en línea.
+            name: Permisos de lectura de documentos
+        extract:
+          description: Lee los datos de un documento guardado, si quieres con un modelo
+            en línea.
+          name: Leer un documento
+        list:
+          description: Lista los justificantes guardados en este perfil.
+          name: Documentos
+        page:
+          description: Muestra una página de un documento guardado.
+          name: Página de un documento
+        probe:
+          description: Comprueba un archivo que has elegido antes de guardarlo.
+          name: Comprobar un archivo
+        query:
+          description: Busca documentos guardados, o uno por su referencia.
+          name: Buscar documentos
+        remove:
+          description: Quita un documento guardado de este perfil.
+          name: Quitar un documento
+        review:
+          list:
+            description: Lista los documentos leídos que esperan tu revisión.
+            name: Documentos por revisar
+          summary:
+            description: Resume un documento leído que espera tu revisión.
+            name: Resumen de un documento por revisar
+          view:
+            description: Muestra un documento leído con cada dato por revisar.
+            name: Revisar un documento
+        update:
+          description: Cambia los datos anotados de un documento guardado.
+          name: Editar los datos de un documento
+        verify:
+          description: Comprueba que un documento guardado está íntegro.
+          name: Verificar un documento
+        view:
+          description: Muestra un documento guardado y sus datos.
+          name: Ver un documento
+      exclude:
+        description: Marca un movimiento revisado como excluido a propósito de las
+          declaraciones.
+        name: Excluir un movimiento de las declaraciones
+      export:
+        description: Guarda tus registros en un archivo donde elijas.
+        name: Exportar tus registros
+      history:
+        description: Muestra todos los cambios de un movimiento.
+        name: Cambios de un movimiento
+        typed:
+          description: Muestra campo a campo todos los cambios de un movimiento.
+          name: Cambios de un movimiento en detalle
+      import:
+        description: Importa extractos bancarios o archivos contables a tus registros.
+        name: Importar extractos bancarios
+      inventory:
+        closing-authority:
+          record:
+            description: Anota de dónde sale el valor de las existencias finales de
+              un inventario.
+            name: Anotar el origen de las existencias finales
+        closing-value:
+          record:
+            description: Anota el valor final de un libro de existencias.
+            name: Anotar un valor final
+        correct:
+          description: Corrige el valor inicial o el método de valoración de un inventario.
+          name: Corregir un inventario
+        create:
+          description: Abre un inventario para una de tus actividades.
+          name: Añadir un inventario
+        describe:
+          description: Cambia las notas descriptivas de un inventario; no afecta a
+            la valoración.
+          name: Describir un inventario
+        evidence:
+          add:
+            description: Adjunta a un inventario un documento que eliges.
+            name: Añadir un documento al inventario
+        inspect:
+          description: Muestra un inventario con sus movimientos y su historia.
+          name: Detalle de un inventario
+        list:
+          description: Lista los inventarios de este perfil.
+          name: Inventarios
+        movement:
+          add:
+            description: Añade una compra, venta u otro movimiento a un inventario.
+            name: Añadir un movimiento de existencias
+          claim:
+            description: Indica qué movimiento del libro paga una compra de existencias,
+              o que ninguno.
+            name: Vincular una compra a un movimiento
+          claim-candidates:
+            description: Lista los movimientos del libro que podrían pagar una compra
+              de existencias.
+            name: Buscar el pago de una compra
+          correct:
+            description: Sustituye un movimiento de existencias por uno corregido.
+            name: Corregir un movimiento de existencias
+          reverse:
+            description: Saca un movimiento de la valoración; queda constancia de
+              él.
+            name: Anular un movimiento de existencias
+        options:
+          description: Muestra las listas de opciones para inventarios.
+          name: Opciones de inventario
+        restore:
+          description: Vuelve a poner en uso un inventario retirado.
+          name: Recuperar un inventario
+        retire:
+          description: Deja de usar un inventario; se conservan todos sus datos.
+          name: Retirar un inventario
+        valuation:
+          preview:
+            description: Calcula la valoración de un inventario y muestra cómo se
+              obtiene.
+            name: Vista previa de la valoración
+      invoice:
+        add:
+          description: Añade a mano una factura a tus registros.
+          name: Añadir una factura
+        attach_document:
+          description: Adjunta a una factura un archivo o un documento guardado.
+          name: Adjuntar un documento a una factura
+        duplicate:
+          description: Comprueba si la factura de un documento ya está en tus registros.
+          name: Buscar una factura duplicada
+        import:
+          description: Importa facturas desde un archivo de factura electrónica.
+          name: Importar facturas
+        list:
+          description: Lista las facturas de tus registros.
+          name: Facturas
+        match:
+          description: Sugiere qué facturas corresponden a qué movimientos.
+          name: Sugerir vínculos de facturas
+        preview:
+          description: Muestra las cifras de una factura en borrador antes de guardarla.
+          name: Vista previa de una factura
+        remove:
+          description: Quita una factura de tus registros.
+          name: Quitar una factura
+        update:
+          description: Cambia los datos de una factura.
+          name: Editar una factura
+        view:
+          description: Muestra una factura y sus datos.
+          name: Ver una factura
+        wizard:
+          description: Anota una factura con preguntas guiadas.
+          name: Anotar una factura paso a paso
+      known-values:
+        description: Lista los valores ya usados en tus registros para reutilizarlos.
+        name: Valores ya usados
+      link:
+        description: Vincula un movimiento con una factura de tus registros.
+        name: Vincular un movimiento a una factura
+      list:
+        description: Lista los movimientos de tus registros.
+        name: Movimientos
+      llm-diagnostics:
+        description: Muestra cómo se usaron los modelos de lenguaje entre unas fechas.
+        name: Informe de uso de modelos
+      merge:
+        description: Vuelve a unir en uno las partes de un movimiento dividido.
+        name: Unir movimientos
+      operaciones_vinculadas:
+        list:
+          description: Muestra todo lo indicado sobre operaciones vinculadas de un
+            ejercicio.
+          name: Operaciones vinculadas
+        state_none:
+          description: Indica que el ejercicio no tuvo operaciones vinculadas ni con
+            paraísos fiscales.
+          name: Indicar que no hay operaciones vinculadas
+        state_operation:
+          description: Indica una operación vinculada o con un paraíso fiscal del
+            ejercicio.
+          name: Indicar una operación vinculada
+        state_turnover:
+          description: Indica la cifra de negocios del ejercicio y de dónde sale.
+          name: Indicar la cifra de negocios
+        withdraw_none:
+          description: Retira tu indicación de que no hubo operaciones vinculadas.
+          name: Retirar la declaración de que no hay operaciones
+        withdraw_operation:
+          description: Retira una operación vinculada que indicaste.
+          name: Retirar una operación vinculada
+        withdraw_turnover:
+          description: Retira la cifra de negocios que indicaste.
+          name: Retirar la cifra de negocios
+      own_account:
+        description: Añade, cambia, cierra o quita tus propias cuentas bancarias.
+        name: Cuentas propias
+      participation:
+        description: Muestra qué cálculos y presentaciones usaron un movimiento.
+        name: Dónde se usó un movimiento
+        rebuild:
+          description: Reconstruye el índice de qué movimientos usaron los cálculos.
+          name: Reconstruir el índice de uso
+      preflight:
+        description: Revisa los movimientos de un periodo antes de un cálculo.
+        name: Revisar un periodo antes de calcular
+      prevision_social:
+        list:
+          description: Lista las aportaciones a sistemas de previsión social guardadas
+            de un ejercicio.
+          name: Aportaciones a previsión social
+        record:
+          description: Añade una aportación certificada o corrige una guardada.
+          name: Anotar una aportación a previsión social
+        remove:
+          description: Quita una aportación guardada.
+          name: Quitar una aportación a previsión social
+      prorrata:
+        declare_gross:
+          description: Declara el IVA deducible de un periodo anterior antes de la
+            prorrata.
+          name: Declarar la cuota deducible de un periodo
+        declare_sector:
+          description: Declara cómo se divide tu actividad en sectores diferenciados.
+          name: Declarar un sector diferenciado
+        elect_especial:
+          description: Opta por la prorrata especial para un ejercicio.
+          name: Optar por la prorrata especial
+        elect_general:
+          description: Opta por la prorrata general para un ejercicio.
+          name: Optar por la prorrata general
+        list:
+          description: Muestra todo lo anotado sobre la prorrata.
+          name: Registro de prorrata
+        remove_gross:
+          description: Quita el IVA deducible que declaraste para un periodo anterior.
+          name: Quitar la cuota deducible de un periodo
+        revoke_especial:
+          description: Anota la revocación de la prorrata especial con su justificante.
+          name: Revocar la prorrata especial
+        seed:
+          description: Toma la prorrata definitiva del Modelo 390 o del último 303
+            del año anterior.
+          name: Traer la prorrata del año anterior
+        seed_sector:
+          description: Toma la prorrata de un sector diferenciado de su último valor
+            definitivo.
+          name: Traer la prorrata de un sector
+        settle_sector:
+          description: Calcula y anota la prorrata definitiva del año de un sector.
+          name: Fijar la prorrata definitiva de un sector
+      purchase_evidence:
+        release:
+          description: Desvincula el justificante de compra vinculado a un movimiento.
+          name: Liberar un justificante de compra
+      ratios:
+        eligible:
+          description: Muestra las categorías a las que se puede fijar un porcentaje
+            en un ejercicio.
+          name: Categorías de porcentaje
+        list:
+          description: Lista los porcentajes que fijaste para un ejercicio.
+          name: Tus porcentajes
+        set:
+          description: Fija tu propio porcentaje para una categoría.
+          name: Fijar un porcentaje
+        unset:
+          description: Quita tu propio porcentaje de una categoría.
+          name: Quitar un porcentaje
+        validate:
+          description: Comprueba los porcentajes que fijaste.
+          name: Comprobar tus porcentajes
+      remove:
+        description: Quita un movimiento de tus registros.
+        name: Quitar un movimiento
+      reset:
+        description: Previsualiza o confirma el vaciado de los movimientos de tus
+          registros.
+        name: Restablecer tus registros
+      restore:
+        description: Recupera un movimiento archivado o apartado.
+        name: Recuperar un movimiento
+      retencion_soportada:
+        attest_absence:
+          description: Indica que ningún pagador practicó retenciones en una clase
+            de renta del ejercicio.
+          name: Indicar que no hubo retenciones
+        list:
+          description: Lista los certificados de retenciones guardados de un ejercicio.
+          name: Retenciones soportadas
+        list_absences:
+          description: Lista tus indicaciones de que no hubo retenciones, vigentes
+            o retiradas.
+          name: Declaraciones de ausencia de retenciones
+        record:
+          description: Añade o sustituye las cifras de retenciones de un pagador en
+            un ejercicio.
+          name: Anotar un certificado de retenciones
+        remove:
+          description: Quita un certificado de retenciones guardado.
+          name: Quitar un certificado de retenciones
+        withdraw_absence:
+          description: Retira tu indicación de que no hubo retenciones.
+          name: Retirar la declaración de ausencia de retenciones
+      review:
+        description: Lista los movimientos que necesitan tu revisión.
+        name: Movimientos por revisar
+      rule:
+        add:
+          description: Guarda una regla que clasifica los movimientos que coinciden.
+          name: Añadir una regla de clasificación
+        apply:
+          description: Aplica tus reglas a los movimientos o muestra qué cambiarían.
+          name: Aplicar las reglas de clasificación
+        list:
+          description: Lista tus reglas de clasificación.
+          name: Reglas de clasificación
+        remove:
+          description: Quita una de tus reglas de clasificación.
+          name: Quitar una regla de clasificación
+        trial:
+          description: Prueba una regla sin guardar en algunos movimientos.
+          name: Probar una regla de clasificación
+      sealed:
+        read:
+          description: Muestra los movimientos que has pedido.
+          name: Leer movimientos
+      search:
+        description: Busca palabras o importes en tus registros.
+        name: Buscar en tus registros
+      split:
+        check:
+          description: Comprueba las partes de un movimiento dividido antes de guardarlas.
+          name: Comprobar una división
+        manual:
+          description: Divide a mano un movimiento en partes.
+          name: Dividir un movimiento
+        review:
+          description: Obtiene divisiones sugeridas de movimientos que revisar.
+          name: Revisar sugerencias de división
+      staged:
+        check:
+          description: Comprueba los cambios que aún no has guardado frente a tus
+            registros.
+          name: Comprobar cambios sin guardar
+      stash:
+        description: Aparta un movimiento sin borrarlo.
+        name: Apartar un movimiento
+      status:
+        description: Resume tus registros y lo preparados que están.
+        name: Estado de tus registros
+      track:
+        description: Muestra los eventos de un movimiento.
+        name: Eventos de un movimiento
+      unlink:
+        description: Quita el vínculo entre un movimiento y una factura.
+        name: Desvincular un movimiento de una factura
+      update:
+        batch:
+          description: Aplica un cambio revisado a varios movimientos.
+          name: Editar muchos movimientos
+          preview:
+            description: Muestra qué cambiaría una edición de varios movimientos.
+            name: Vista previa de una edición múltiple
+        description: Cambia los datos de un movimiento.
+        name: Editar un movimiento
+      view:
+        description: Muestra un movimiento y sus datos.
+        name: Ver un movimiento
+    live:
+      borrador:
+        '100':
+          compare:
+            description: Compara tus cifras de la Renta con el borrador de la AEAT
+              de un año.
+            name: Comparar con el borrador de la Renta
+          import:
+            description: Importa el borrador del Modelo 100 desde un archivo que eliges.
+            name: Importar el borrador de la Renta
+          query:
+            description: Busca los borradores de la Renta guardados, o el último de
+              un año.
+            name: Buscar borradores de la Renta
+          read:
+            description: Muestra los borradores de la Renta guardados, o el último
+              de un año.
+            name: Borradores de la Renta
+      expedientes:
+        capture:
+          bulk:
+            description: Lee tus expedientes de la AEAT de un intervalo de años.
+            name: Leer expedientes de varios años
+          single:
+            description: Lee tus expedientes de la AEAT de un modelo y un año.
+            name: Leer expedientes
+        latest:
+          description: Muestra los expedientes guardados más recientes sin conectar
+            con la AEAT.
+          name: Últimos expedientes
+        list:
+          description: Lista los expedientes leídos de la AEAT y guardados aquí.
+          name: Expedientes guardados
+        show:
+          description: Muestra una lectura guardada de tus expedientes.
+          name: Ver expedientes guardados
+      filed-capture:
+        bulk:
+          description: Lee las declaraciones que presentaste en la AEAT de un intervalo
+            de años.
+          name: Leer declaraciones presentadas de varios años
+        single:
+          description: Lee una declaración que presentaste en la AEAT.
+          name: Leer una declaración presentada
+        source:
+          description: Lee de la AEAT las declaraciones anteriores de las que depende
+            una presentación.
+          name: Leer las declaraciones que necesita una presentación
+      filed-discover:
+        description: Averigua qué declaraciones tiene la AEAT y cuáles se esperan
+          de ti.
+        name: Descubrir declaraciones presentadas
+      filed-history:
+        pull:
+          description: Lee tu historial de presentaciones de la AEAT en este perfil.
+          name: Traer tu historial de presentaciones
+      filed-list:
+        description: Lista las declaraciones presentadas guardadas de un intervalo
+          de años.
+        name: Declaraciones presentadas
+      iva-wallet:
+        capture:
+          description: Lee de la AEAT tu saldo de IVA a compensar de un periodo.
+          name: Leer el saldo de IVA de la AEAT
+        evidence-capture:
+          description: Lee de la AEAT las presentaciones que respaldan un saldo de
+            IVA.
+          name: Leer los justificantes del saldo de IVA
+        history:
+          description: Muestra el historial guardado de tu saldo de IVA.
+          name: Historial del saldo de IVA
+        history-capture:
+          description: Lee de la AEAT el historial de tu saldo de IVA de un intervalo
+            de años.
+          name: Leer el historial del saldo de IVA
+      justificante:
+        capture:
+          description: Lee de la AEAT el justificante de una declaración presentada.
+          name: Leer un justificante de presentación
+        list:
+          description: Lista los justificantes de presentación guardados aquí.
+          name: Justificantes de presentación
+        show:
+          description: Muestra un justificante de presentación guardado.
+          name: Ver un justificante de presentación
+      notifications:
+        capture:
+          description: Lee tus notificaciones de la AEAT.
+          name: Leer notificaciones
+        document:
+          capture:
+            description: Lee el documento de una notificación que ya has abierto.
+            name: Leer el documento de una notificación
+          history:
+            description: Lista los documentos de notificaciones leídos hasta ahora.
+            name: Documentos de notificaciones
+          view:
+            description: Muestra un documento de notificación guardado.
+            name: Ver un documento de notificación
+        latest:
+          description: Muestra la lectura guardada más reciente de tus notificaciones.
+          name: Últimas notificaciones
+        list:
+          description: Lista las lecturas guardadas de tus notificaciones.
+          name: Notificaciones guardadas
+        show:
+          description: Muestra una lectura guardada de tus notificaciones.
+          name: Ver notificaciones guardadas
+      sede:
+        view:
+          description: Abre la Sede de la AEAT para este perfil.
+          name: Abrir la Sede
+      sync:
+        status:
+          description: Muestra lo actualizada que está cada área de la AEAT en este
+            perfil.
+          name: Estado de sincronización con la AEAT
+      verify:
+        latest:
+          description: Muestra la última comprobación guardada de un NIF.
+          name: Última comprobación de identidad
+        list:
+          description: Lista las comprobaciones de NIF guardadas.
+          name: Comprobaciones de identidad
+        nif-iva:
+          description: Comprueba en la AEAT si un NIF-IVA es válido.
+          name: Comprobar un NIF-IVA
+        tgvi:
+          description: Comprueba en la AEAT si un NIF está dado de alta como se espera.
+          name: Comprobar un NIF en el censo
+        view:
+          description: Muestra una comprobación de NIF guardada.
+          name: Ver una comprobación de identidad
+    modelo:
+      '036':
+        query:
+          description: Busca las declaraciones del Modelo 036 que anotaste.
+          name: Buscar registros del Modelo 036
+        read:
+          description: Muestra las declaraciones del Modelo 036 que anotaste.
+          name: Registros del Modelo 036
+        record:
+          description: Anota un Modelo 036 que ya presentaste por otra vía.
+          name: Anotar un Modelo 036
+      aggregate:
+        capture_received_invoice_retencion:
+          description: Anota las retenciones que figuran en las facturas que recibiste.
+          name: Anotar retenciones de facturas recibidas
+        description: Suma tus registros en las cifras que necesita una declaración.
+        name: Sumar los datos de una declaración
+      bindings:
+        list:
+          description: Lista de dónde toma su valor cada casilla de una declaración.
+          name: Origen de los datos de las declaraciones
+        resolve:
+          description: Calcula el valor de casillas de una declaración, con cambios
+            temporales.
+          name: Calcular casillas de una declaración
+          typed:
+            description: Calcula el valor de las casillas con su origen, campo a campo.
+            name: Calcular casillas en detalle
+      compare:
+        description: Compara el historial de declaraciones de dos años.
+        name: Comparar dos años
+      declarations:
+        list:
+          description: Lista tus declaraciones y su estado.
+          name: Declaraciones
+        search:
+          description: Busca palabras en tus declaraciones.
+          name: Buscar declaraciones
+      edit:
+        apply:
+          description: Guarda los cambios que hiciste en los valores de una declaración.
+          name: Aplicar cambios a una declaración
+        apply_prerequisite:
+          description: Aporta lo que necesita un cambio de la declaración antes de
+            guardarse.
+          name: Completar lo que necesita un cambio
+        preflight:
+          description: Revisa los cambios en los valores de una declaración antes
+            de guardarlos.
+          name: Revisar cambios de una declaración
+        renew:
+          description: Pone al día un cambio abierto de una declaración antes de guardarlo.
+          name: Actualizar un cambio
+      export:
+        description: Guarda una declaración como el fichero que subes a la AEAT.
+        name: Exportar el fichero de una declaración
+      export_archive:
+        build:
+          description: Guarda una declaración y sus documentos en un archivo ZIP.
+          name: Exportar un archivo de la declaración
+      filing_record:
+        import:
+          description: Importa el registro de una declaración presentada fuera de
+            Cadrumo.
+          name: Importar una presentación
+        list:
+          description: Lista tus presentaciones anotadas, todas o de un modelo.
+          name: Presentaciones
+        view:
+          description: Muestra una presentación anotada y su justificante.
+          name: Ver una presentación
+      history:
+        description: Muestra el historial de un modelo.
+        name: Historial de una declaración
+        timeline:
+          description: Muestra tus declaraciones en una línea de tiempo.
+          name: Cronología de declaraciones
+      iva-wallet:
+        balance:
+          description: Muestra tu saldo de IVA a compensar de un año.
+          name: Saldo de IVA a compensar
+        correct:
+          description: Corrige el saldo de IVA de un periodo de presentación.
+          name: Corregir el saldo de IVA
+        override:
+          description: Fija tu propio saldo de IVA para un periodo.
+          name: Fijar tú el saldo de IVA
+        seed:
+          description: Declara el saldo de IVA del que partes.
+          name: Indicar el saldo inicial de IVA
+      m145:
+        create:
+          description: Crea una comunicación del Modelo 145 para tu pagador.
+          name: Crear un Modelo 145
+        export:
+          description: Guarda una comunicación del Modelo 145 como archivo.
+          name: Exportar un Modelo 145
+        mark_delivered_to_payer:
+          description: Marca un Modelo 145 como entregado a tu pagador.
+          name: Marcar un Modelo 145 como entregado
+        mark_locally_completed:
+          description: Marca como completado un Modelo 145 entregado.
+          name: Marcar un Modelo 145 como completado
+        validate:
+          description: Comprueba si una comunicación del Modelo 145 tiene errores.
+          name: Comprobar un Modelo 145
+      m360_solicitud:
+        description: Prepara o gestiona una solicitud de devolución del Modelo 360.
+        name: Solicitud del Modelo 360
+      observation:
+        local:
+          description: Anota o borra un valor que viste fuera de Cadrumo.
+          name: Anotar un valor observado
+      project:
+        description: Estima una declaración anual, con cambios temporales.
+        name: Proyectar la declaración anual
+      quickfile:
+        description: Prepara en un paso el fichero de una declaración de un periodo.
+        name: Fichero rápido de declaración
+      readiness:
+        description: Comprueba qué le falta a una declaración para poder prepararla.
+        name: Preparación de una declaración
+        summary:
+          description: Resume qué le falta a una declaración.
+          name: Resumen de preparación
+      reconcile:
+        export-xlsx:
+          description: Guarda una conciliación con la AEAT como archivo de Excel.
+          name: Exportar la conciliación a Excel
+        import:
+          description: Importa un documento de la AEAT para conciliar una declaración.
+          name: Importar un justificante para conciliar
+        list:
+          description: Lista las conciliaciones de tus declaraciones con la AEAT.
+          name: Conciliaciones
+        pull:
+          description: Concilia una declaración con un justificante leído de la AEAT.
+          name: Conciliar con un justificante de la AEAT
+      requires:
+        description: Lista los datos que necesita una declaración.
+        name: Qué necesita una declaración
+      spreadsheet:
+        export:
+          description: Guarda una declaración como hoja de cálculo donde elijas.
+          name: Exportar una hoja de cálculo
+      verification_report:
+        list:
+          description: Lista los informes de verificación de tus declaraciones.
+          name: Informes de verificación
+        view:
+          description: Muestra un informe de verificación.
+          name: Ver un informe de verificación
+      work:
+        accept_disagreement:
+          description: Mantiene el valor que usó el cálculo cuando una fuente discrepa.
+          name: Aceptar una discrepancia
+        amend:
+          description: Inicia la rectificación de una declaración presentada e indica
+            el motivo.
+          name: Rectificar una declaración
+        amendment_context:
+          description: Muestra la declaración presentada que corregiría una rectificación.
+          name: Punto de partida de una rectificación
+        calculate:
+          description: Calcula una declaración a partir de tus registros actuales.
+          name: Calcular una declaración
+        casilla_help:
+          description: Explica una casilla del formulario de la declaración.
+          name: Explicar una casilla
+        compare_taxation:
+          description: Compara el resultado de la tributación conjunta y la individual.
+          name: Comparar tributación conjunta e individual
+        create:
+          description: Empieza a preparar una declaración de un periodo.
+          name: Empezar una declaración
+        dependencies:
+          description: Lista las otras declaraciones de las que depende una declaración.
+          name: De qué depende una declaración
+        disagreements:
+          description: Lista las discrepancias de una declaración y cómo se resolvieron.
+          name: Discrepancias
+        discard:
+          description: Descarta una declaración en preparación y anota el motivo.
+          name: Descartar una declaración
+        file:
+          description: Anota en Cadrumo una declaración como presentada; la AEAT aún
+            tiene que confirmarla.
+          name: Marcar una declaración como presentada
+        filing_record:
+          description: Muestra el registro de presentación de una declaración.
+          name: Presentación de una declaración
+        filing_state:
+          description: Muestra si una declaración está presentada y confirmada.
+          name: Estado de presentación
+        form:
+          description: Muestra el formulario de una declaración con sus valores.
+          name: Formulario de la declaración
+        history:
+          description: Muestra en orden lo que ha pasado con una declaración.
+          name: Historial de una declaración en curso
+        list:
+          description: Lista las declaraciones que estás preparando.
+          name: Declaraciones en curso
+        m303_attestation:
+          description: Indica los datos del Modelo 303 que necesita un periodo.
+          name: Declaración responsable del Modelo 303
+        metadata:
+          description: Muestra los datos de una declaración en preparación.
+          name: Datos de una declaración
+        preview_maritime_exemption:
+          description: Muestra una vista previa de la exención por trabajos marítimos.
+          name: Vista previa de la exención marítima
+        rename:
+          description: Pone un nombre a una declaración en preparación.
+          name: Renombrar una declaración
+        report_verify:
+          description: Comprueba que el archivo de un informe de cálculo es auténtico
+            y no ha cambiado.
+          name: Verificar un informe de cálculo
+        review:
+          description: Muestra qué hay que revisar en una declaración.
+          name: Revisar una declaración
+        revision:
+          description: Muestra un cálculo de una declaración.
+          name: Cálculo de una declaración
+        revision_snapshot:
+          description: Muestra el estado guardado completo de un cálculo.
+          name: Instantánea de un cálculo
+        revisions:
+          description: Lista los cálculos guardados de tus declaraciones.
+          name: Cálculos de declaraciones
+        revoke_disagreement:
+          description: Deshace cómo resolviste una discrepancia.
+          name: Deshacer la decisión sobre una discrepancia
+        verify:
+          description: Comprueba una declaración calculada antes de presentarla.
+          name: Verificar una declaración
+        wizard_attempt:
+          description: Calcula una declaración a partir de las preguntas guiadas.
+          name: Calcular con la guía
+        wizard_context:
+          description: Muestra las preguntas guiadas de una declaración.
+          name: Guía de una declaración
+    operations:
+      history:
+        list:
+          description: Lista las ejecuciones de este perfil, de la más reciente a
+            la más antigua.
+          name: Historial de ejecuciones
+    overview:
+      agenda:
+        description: Muestra lo que viene y cuándo.
+        name: Agenda
+      backlog:
+        description: Muestra el trabajo que queda pendiente.
+        name: Trabajo pendiente
+      calendar:
+        description: Muestra tus plazos de presentación en un calendario.
+        name: Calendario fiscal
+      explain:
+        description: Explica por qué te afecta una obligación.
+        name: Explicar una obligación
+      pipeline:
+        description: Muestra hasta dónde ha llegado cada declaración de un periodo.
+        name: Avance de las declaraciones
+      prepare:
+        description: Muestra qué preparar a continuación.
+        name: Qué preparar
+      status:
+        description: Resume el estado de este perfil.
+        name: Resumen
+    profile:
+      archive:
+        export:
+          description: Guarda un archivo de este perfil donde elijas.
+          name: Exportar el archivo del perfil
+        push:
+          description: Copia los datos cifrados de este perfil a la copia de seguridad
+            elegida.
+          name: Copiar el perfil a la copia de seguridad
+        reconcile:
+          description: Termina o limpia un trabajo de archivo que se interrumpió.
+          name: Terminar trabajo de archivo interrumpido
+      history:
+        description: Muestra los cambios hechos en este perfil.
+        name: Historial del perfil
+        timeline:
+          description: Muestra los cambios de este perfil en una línea de tiempo.
+          name: Cronología del perfil
+    reference:
+      corpus:
+        search:
+          description: Busca palabras o una cita en las fuentes fiscales incluidas.
+          name: Buscar en la biblioteca de referencia
+    user-profile:
+      ascendants:
+        description: Sustituye los ascendientes anotados en tu perfil.
+        name: Ascendientes
+      automation-approve:
+        description: Aprueba la solicitud de una automatización para usar este perfil.
+        name: Aprobar una automatización
+      automation-decline:
+        description: Rechaza la solicitud de una automatización para usar este perfil.
+        name: Rechazar una automatización
+      automation-inventory:
+        description: Lista las automatizaciones que pueden usar este perfil.
+        name: Automatizaciones
+      automation-renew:
+        description: Prolonga el permiso de una automatización para usar este perfil.
+        name: Renovar una automatización
+      automation-request:
+        description: Pide permiso para que una automatización use este perfil.
+        name: Solicitar acceso para una automatización
+      automation-rotate:
+        description: Da una nueva clave de acceso a una automatización.
+        name: Cambiar la clave de una automatización
+      automation-scope:
+        description: Cambia lo que puede hacer una automatización con este perfil.
+        name: Cambiar el acceso de una automatización
+      bundle-export:
+        description: Guarda este perfil como archivo que puedes importar en otro sitio.
+        name: Exportar el perfil
+      censo-certificate-import:
+        description: Lee tus datos censales de un archivo de certificado de la AEAT.
+        name: Importar un certificado censal
+      censo-file-import:
+        description: Añade tus datos censales desde un archivo.
+        name: Importar datos censales de un archivo
+      censo-prepare:
+        description: Prepara la lectura de tus datos censales de la AEAT.
+        name: Preparar la lectura del censo
+      censo-preview:
+        description: Lee tus datos censales de la AEAT y los muestra antes de guardarlos.
+        name: Vista previa de los datos censales
+      censo-review:
+        description: Acepta o rechaza los datos censales leídos de la AEAT.
+        name: Revisar los datos censales
+      complete-setup:
+        description: Marca como completa la configuración del perfil.
+        name: Terminar la configuración del perfil
+      descendants:
+        description: Sustituye los descendientes anotados en tu perfil.
+        name: Descendientes
+      field-mutation:
+        description: Cambia un campo de tu perfil.
+        name: Editar un campo del perfil
+      imputation-election:
+        read:
+          description: Muestra lo que elegiste sobre la imputación de rentas de un
+            ejercicio.
+          name: Opción de imputación
+        set:
+          description: Elige o borra la opción de imputación de rentas de un ejercicio.
+          name: Indicar la opción de imputación
+      patch:
+        description: Guarda varias respuestas de tu perfil de una vez.
+        name: Guardar respuestas del perfil
+      plantilla-media:
+        description: Anota la plantilla media de un año.
+        name: Plantilla media
+      record-groups:
+        description: Muestra una página de un tipo de registro de tu perfil.
+        name: Registros del perfil
+      recovery:
+        revoke:
+          description: Quita la clave de recuperación de este perfil.
+          name: Quitar la clave de recuperación
+        status:
+          description: Muestra si este perfil tiene clave de recuperación.
+          name: Clave de recuperación
+      repeatable-row-mutation:
+        description: Añade una fila a una sección repetible de tu perfil.
+        name: Añadir una fila al perfil
+      repeatable-row-remove:
+        description: Quita una fila de una sección repetible de tu perfil.
+        name: Quitar una fila del perfil
+      repeatable-row-update:
+        description: Cambia una fila de una sección repetible de tu perfil.
+        name: Editar una fila del perfil
+      view:
+        description: Muestra una página de tu perfil.
+        name: Tu perfil
+    workbench:
+      generation:
+        description: Reúne los datos de este perfil para el área de trabajo.
+        name: Preparar el área de trabajo
+    workflow:
+      resume:
+        context:
+          description: Muestra dónde se detuvo una tarea guiada interrumpida.
+          name: Reanudar una tarea guiada
+      run:
+        list:
+          description: Lista las tareas guiadas ejecutadas en este perfil.
+          name: Tareas guiadas
+        read:
+          description: Muestra una tarea guiada y sus pasos.
+          name: Ver una tarea guiada
+  family:
+    app: Revisión
+    auth: Acceso a la AEAT
+    config: Cuenta de Google
+    diagnostics: Diagnóstico
+    export: Exportaciones
+    ledger: Registros
+    live: Datos de la AEAT
+    modelo: Declaraciones
+    operations: Ejecuciones
+    overview: Resumen
+    profile: Archivo del perfil
+    reference: Biblioteca de referencia
+    user-profile: Tu perfil
+    workbench: Área de trabajo
+    workflow: Tareas guiadas
   modal:
     action:
       apply: Aplicar

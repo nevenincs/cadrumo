@@ -64,6 +64,12 @@ _IDENTITY_HEADING_KEYS = {
 # key is an entry for three locales and not for the fourth.
 _PROSE_KEYS = {
     "ca": {
+        "operation.definition.config.google.folder.organize.description",
+        "operation.definition.config.google.folder.organize.name",
+        "operation.definition.config.google.probe.description",
+        "operation.definition.modelo.filing_record.import.description",
+        "operation.definition.modelo.observation.local.description",
+        "operation.definition.modelo.work.file.description",
         "tui.installation.result.archive_inspect.summary",
         "tui.installation.result.logs.where",
         "tui.installation.result.report.version",
@@ -336,6 +342,12 @@ _PROSE_KEYS = {
         "workspace.modelo.write_hold.unresolved",
     },
     "en": {
+        "operation.definition.config.google.folder.organize.description",
+        "operation.definition.config.google.folder.organize.name",
+        "operation.definition.config.google.probe.description",
+        "operation.definition.modelo.filing_record.import.description",
+        "operation.definition.modelo.observation.local.description",
+        "operation.definition.modelo.work.file.description",
         "tui.installation.result.archive_inspect.summary",
         "tui.installation.result.logs.where",
         "tui.installation.result.report.version",
@@ -605,6 +617,12 @@ _PROSE_KEYS = {
         "workspace.modelo.write_hold.unresolved",
     },
     "es": {
+        "operation.definition.config.google.folder.organize.description",
+        "operation.definition.config.google.folder.organize.name",
+        "operation.definition.config.google.probe.description",
+        "operation.definition.modelo.filing_record.import.description",
+        "operation.definition.modelo.observation.local.description",
+        "operation.definition.modelo.work.file.description",
         "tui.installation.result.archive_inspect.summary",
         "tui.installation.result.logs.where",
         "tui.installation.result.report.version",
@@ -875,6 +893,9 @@ _PROSE_KEYS = {
         "workspace.modelo.write_hold.unresolved",
     },
     "hu": {
+        "operation.definition.config.google.folder.organize.description",
+        "operation.definition.config.google.folder.organize.name",
+        "operation.definition.config.google.probe.description",
         "tui.installation.result.archive_inspect.summary",
         "tui.installation.result.logs.where",
         "tui.installation.result.report.version",

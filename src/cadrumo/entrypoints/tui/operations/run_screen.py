@@ -105,9 +105,9 @@ class OperationRunScreen(Screen[None]):
     @override
     def compose(self) -> ComposeResult:
         entry = self._entry
-        yield Static(entry.definition_id, id="operation-run-title", classes="cadrumo-banner", markup=False)
+        yield Static(entry.name, id="operation-run-title", classes="cadrumo-banner", markup=False)
         with VerticalScroll(id="operation-run-page"):
-            yield Static(entry.summary, id="operation-run-summary", markup=False)
+            yield Static(entry.description, id="operation-run-summary", markup=False)
             yield Static(
                 f"{tr('tui.operations.form.profile')}: {self._client.profile_id}\n"
                 f"{tr('tui.operations.form.session')}: {self._client.session_id}",
@@ -446,6 +446,8 @@ class OperationRunScreen(Screen[None]):
     async def refresh_language(self) -> None:
         """Reword mounted controls while preserving inputs and pending operations."""
         refresh_localized_widgets(self)
+        self.query_one("#operation-run-title", Static).update(self._entry.name)
+        self.query_one("#operation-run-summary", Static).update(self._entry.description)
         self.query_one("#operation-run-session", Static).update(
             f"{tr('tui.operations.form.profile')}: {self._client.profile_id}\n"
             f"{tr('tui.operations.form.session')}: {self._client.session_id}"

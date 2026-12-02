@@ -216,6 +216,38 @@ def _build_registrations() -> tuple[FStringKeyRegistration, ...]:
         *_modelo_review_filter_registrations(),
         *_generated_docs_registrations(),
         *_runtime_registrations(descendant_relations, descendant_disability_grades),
+        *_operation_wording_registrations(),
+    )
+
+
+def _operation_wording_registrations() -> tuple[FStringKeyRegistration, ...]:
+    """Word every registered operation and family, read from the published operation-contract manifest.
+
+    ``application.operations.definition_wording`` builds these keys from an
+    operation's registered identity. The manifest is the registry's generated
+    public contract set, so it names every registered operation without
+    composing the registry.
+    """
+    from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
+    from cadrumo.application.operations.definition_wording import operation_family
+
+    definition_ids = tuple(entry.contract.definition_id for entry in load_operation_contract_manifest().operations)
+    return (
+        FStringKeyRegistration(
+            description="operation.definition.*.name (registered operation identities)",
+            key_factory=lambda v: f"operation.definition.{v}.name",
+            values=definition_ids,
+        ),
+        FStringKeyRegistration(
+            description="operation.definition.*.description (registered operation identities)",
+            key_factory=lambda v: f"operation.definition.{v}.description",
+            values=definition_ids,
+        ),
+        FStringKeyRegistration(
+            description="operation.family.* (leading segments of registered operation identities)",
+            key_factory=lambda v: f"operation.family.{v}",
+            values=tuple(sorted({operation_family(definition_id) for definition_id in definition_ids})),
+        ),
     )
 
 
