@@ -4067,7 +4067,7 @@ desktop:
         notes: Notas
         operation_date: Fecha de operación
         operation_type: Clave del modelo 349
-        payment_id: Referencia del pago
+        payment_id: Movimiento del pago
         payment_status: Pago
         printed_total: Total impreso
         recargo: Recargo de equivalencia
@@ -4093,9 +4093,9 @@ desktop:
       grid: Facturas
       hint:
         operation_date: Si es distinta de la de emisión
-        payment_id: Identificador del movimiento que pagó la factura. El guardado
-          no se muestra aquí; si escribes uno, sustituye al guardado cuando guardes
-          los cambios.
+        payment_id: El movimiento con el que se pagó o cobró la factura. Elígelo entre
+          los vinculados o búscalo entre los movimientos del año de la factura y del
+          siguiente.
         printed_total: Opcional. Comprueba que las líneas cuadran.
         tax_id_optional: Opcional en una simplificada emitida
       identity_fixed: El tipo, el número, la fecha de emisión, el NIF, la moneda,
@@ -4182,6 +4182,17 @@ desktop:
         partially_paid: Pagada en parte
         pending: Pendiente
       payment_filter: Pago
+      payment_reference:
+        clear: Quitar
+        cut: Solo se muestran los {count} más recientes de cada año; escribe para
+          buscar entre ellos.
+        linked: Vinculados a esta factura
+        missing: Un movimiento que ya no está en el libro
+        missing_note: El movimiento guardado como pago ya no está en el libro. Elige
+          otro o quítalo.
+        none: Ninguno
+        other: Otros movimientos
+        unread: Un movimiento guardado que aún no se ha leído
       payment_section: Pago
       problem:
         choose_kind: Indica si la has emitido o recibido.

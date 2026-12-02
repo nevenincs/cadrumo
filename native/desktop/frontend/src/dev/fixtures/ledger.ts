@@ -496,6 +496,7 @@ function receivedInvoice(
     ),
     documents: [],
     linked_payment: null,
+    payment_reference: null,
   };
 }
 
@@ -770,6 +771,7 @@ export function fixtureLedger(
         ),
         documents: [],
         linked_payment: null,
+        payment_reference: null,
       });
     }
     // A client abroad pays in dollars every other month.
@@ -837,15 +839,27 @@ export function fixtureLedger(
         const number = `CR-${FIXTURE_YEAR}-${String(month).padStart(4, "0")}`;
         const invoiceId = hex64(`invoice:${number}`);
         paid.invoice_id = invoiceId;
+        const received = receivedInvoice(
+          invoiceId,
+          number,
+          day(month, 1),
+          base,
+          amount - base,
+          paid.transaction_id,
+        );
         invoices.push(
-          receivedInvoice(
-            invoiceId,
-            number,
-            day(month, 1),
-            base,
-            amount - base,
-            paid.transaction_id,
-          ),
+          // March's names as its payment a movement since removed from the
+          // ledger, as a stored reference can come to.
+          month === 3
+            ? {
+                ...received,
+                payment_reference: {
+                  transaction_id: hex64("payment:removed"),
+                  state: "missing",
+                  movement: null,
+                },
+              }
+            : received,
         );
       }
     }
@@ -1001,6 +1015,7 @@ export function fixtureLedger(
       ),
       documents: [],
       linked_payment: null,
+      payment_reference: null,
     });
     movements.at(-1)!.withholding = [
       {

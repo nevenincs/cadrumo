@@ -252,6 +252,69 @@ class InvoiceLinkedPaymentSnapshot(BaseModel):
         )
 
 
+type PaymentReferenceState = Literal["found", "missing", "unread"]
+"""Whether the movement a payment reference names was found among the profile's movements.
+
+``missing``: no stored movement carries the id any longer. ``unread``: the
+snapshot was built without the movements, as a write's readback is.
+"""
+
+
+class InvoiceReferencedMovementSnapshot(BaseModel):
+    """The movement an invoice's payment reference names: its day, concept and amount."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    #: The day the movement counts for: its value date, else the day it was booked.
+    date: date
+    description: str
+    #: The movement's amount, a magnitude; its flow is ``direction``.
+    amount: PublicDecimal
+    currency: str
+    direction: TransactionDirection
+
+
+class InvoicePaymentReferenceSnapshot(BaseModel):
+    """The movement the person named as the one that paid the invoice.
+
+    ``transaction_id`` is the stored reference, served so a surface can send it
+    back unchanged or compare a choice with it; a surface shows the movement in
+    words, never the id. ``movement`` is set exactly when ``state`` is ``found``.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    transaction_id: TransactionId
+    state: PaymentReferenceState
+    movement: InvoiceReferencedMovementSnapshot | None
+
+    @model_validator(mode="after")
+    def _movement_when_found(self) -> Self:
+        if (self.state == "found") != (self.movement is not None):
+            raise ValueError("a payment reference carries its movement exactly when it was found")
+        return self
+
+    @classmethod
+    def resolve(cls, payment_id: str, transactions: Mapping[str, Transaction] | None) -> Self:
+        """Name the movement ``payment_id`` refers to among ``transactions``; ``None`` means they were not read."""
+        if transactions is None:
+            return cls(transaction_id=payment_id, state="unread", movement=None)
+        found = transactions.get(payment_id)
+        if found is None:
+            return cls(transaction_id=payment_id, state="missing", movement=None)
+        return cls(
+            transaction_id=payment_id,
+            state="found",
+            movement=InvoiceReferencedMovementSnapshot(
+                date=payment_date(found),
+                description=found.raw.description,
+                amount=_decimal(found.raw.amount),
+                currency=found.raw.currency,
+                direction=found.direction,
+            ),
+        )
+
+
 class CatalogueInvoiceSnapshot(BaseModel):
     """The existing catalogue readback fields, excluding full source paths."""
 
@@ -317,6 +380,9 @@ class CatalogueInvoiceSnapshot(BaseModel):
     #: What the linked movements pay. Served by the catalogue reads, which read
     #: the movements; ``None`` on a write's readback, which does not.
     linked_payment: InvoiceLinkedPaymentSnapshot | None = None
+    #: The movement the person named as the payment, resolved among the
+    #: movements the read was given; ``None`` when no reference is stored.
+    payment_reference: InvoicePaymentReferenceSnapshot | None = None
 
     @model_validator(mode="after")
     def _bounds(self) -> Self:
@@ -408,6 +474,11 @@ class CatalogueInvoiceSnapshot(BaseModel):
                 if transactions is None
                 else InvoiceLinkedPaymentSnapshot.from_linked_payment(linked_payment(invoice, transactions))
             ),
+            payment_reference=(
+                None
+                if invoice.payment_id is None
+                else InvoicePaymentReferenceSnapshot.resolve(invoice.payment_id, transactions)
+            ),
         )
 
 
@@ -448,4 +519,7 @@ __all__ = [
     "InvoiceLineSnapshot",
     "InvoiceLinkedMovementSnapshot",
     "InvoiceLinkedPaymentSnapshot",
+    "InvoicePaymentReferenceSnapshot",
+    "InvoiceReferencedMovementSnapshot",
+    "PaymentReferenceState",
 ]

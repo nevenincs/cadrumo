@@ -556,6 +556,7 @@ export function catalogueInvoice(
     settlement_amount: { decimal: total },
     documents: [],
     linked_payment: null,
+    payment_reference: null,
   };
 }
 

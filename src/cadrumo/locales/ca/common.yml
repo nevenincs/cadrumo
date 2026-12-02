@@ -4060,7 +4060,7 @@ desktop:
         notes: Notes
         operation_date: Data d'operació
         operation_type: Clau del model 349
-        payment_id: Referència del pagament
+        payment_id: Moviment del pagament
         payment_status: Pagament
         printed_total: Total imprès
         recargo: Recàrrec d'equivalència
@@ -4086,8 +4086,9 @@ desktop:
       grid: Factures
       hint:
         operation_date: Si és diferent de la d'emissió
-        payment_id: Identificador del moviment que va pagar la factura. El desat no
-          es mostra aquí; si n'escrius un, substitueix el desat quan desis els canvis.
+        payment_id: El moviment amb què es va pagar o cobrar la factura. Tria'l entre
+          els vinculats o cerca'l entre els moviments de l'any de la factura i del
+          següent.
         printed_total: Opcional. Comprova que les línies quadren.
         tax_id_optional: Opcional en una simplificada emesa
       identity_fixed: El tipus, el número, la data d'emissió, el NIF, la moneda, els
@@ -4175,6 +4176,16 @@ desktop:
         partially_paid: Pagada en part
         pending: Pendent
       payment_filter: Pagament
+      payment_reference:
+        clear: Treu
+        cut: Només es mostren els {count} més recents de cada any; escriu per cercar-hi.
+        linked: Vinculats a aquesta factura
+        missing: Un moviment que ja no és al llibre
+        missing_note: El moviment desat com a pagament ja no és al llibre. Tria'n
+          un altre o treu-lo.
+        none: Cap
+        other: Altres moviments
+        unread: Un moviment desat que encara no s'ha llegit
       payment_section: Pagament
       problem:
         choose_kind: Indica si l'has emesa o rebuda.

@@ -4040,7 +4040,7 @@ desktop:
         notes: Megjegyzés
         operation_date: Teljesítés dátuma
         operation_type: Modelo 349 kulcs
-        payment_id: Fizetési hivatkozás
+        payment_id: Fizetési tétel
         payment_status: Fizetés
         printed_total: Nyomtatott végösszeg
         recargo: Egyenértékűségi pótdíj
@@ -4065,8 +4065,9 @@ desktop:
       grid: Számlák
       hint:
         operation_date: Ha eltér a kiállítás dátumától
-        payment_id: A számlát kifizető tétel azonosítója. A mentett érték itt nem
-          látszik; ha beírsz egyet, a módosítások mentésekor felváltja a mentettet.
+        payment_id: A tétel, amellyel a számlát kifizették vagy beszedték. Válaszd
+          ki a kapcsolt tételek közül, vagy keresd meg a számla évének és a következő
+          évnek a tételei között.
         printed_total: Nem kötelező. Ellenőrzi, hogy a tételsorok kiadják.
         tax_id_optional: Kiállított egyszerűsített számla esetén nem kötelező
       identity_fixed: A fajta, a szám, a kiállítás dátuma, az adószám, a pénznem,
@@ -4154,6 +4155,17 @@ desktop:
         partially_paid: Részben kifizetve
         pending: Függőben
       payment_filter: Fizetés
+      payment_reference:
+        clear: Eltávolítás
+        cut: Évente csak a {count} legutóbbi látszik; írj be valamit, hogy keress
+          köztük.
+        linked: Ehhez a számlához kapcsolt
+        missing: Egy tétel, amely már nincs a könyvben
+        missing_note: A fizetésként mentett tétel már nincs a könyvben. Válassz másikat,
+          vagy távolítsd el.
+        none: Nincs
+        other: Egyéb tételek
+        unread: Egy mentett tétel, amelyet még nem olvastunk be
       payment_section: Fizetés
       problem:
         choose_kind: Add meg, hogy kiállítottad vagy befogadtad.

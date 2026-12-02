@@ -486,6 +486,7 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
       ),
       documents: [],
       linked_payment: null,
+      payment_reference: null,
     };
     if (!holds(invoice)) refuseAdd("invalid_invoice");
     // The identity is the kind, number, issue date, tax id, currency and
@@ -570,7 +571,13 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
       !holds(corrected)
     )
       throw new InvoiceUnsettled();
-    // The catalogue does not show a payment id.
+    // The catalogue serves the payment id as the movement it names; a
+    // write's readback has not read the movements.
+    if (fields.includes("payment_id"))
+      next.payment_reference =
+        typeof next.payment_id === "string"
+          ? { transaction_id: next.payment_id, state: "unread", movement: null }
+          : null;
     delete (next as { payment_id?: unknown }).payment_id;
     ledger.invoices = ledger.invoices.map((invoice) =>
       invoice.invoice_id === corrected.invoice_id ? corrected : invoice,

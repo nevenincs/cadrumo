@@ -97,7 +97,7 @@ import { entryOperations } from "./ledgerEntryFixture";
 import { batchOperations } from "./ledgerBatchFixture";
 import { importOperations } from "./ledgerImportFixture";
 import { fixtureInstant } from "@/dev/fixtureDates";
-import { linkedPaymentOf } from "./ledgerLinkedPayment";
+import { linkedPaymentOf, paymentReferenceOf } from "./ledgerLinkedPayment";
 
 /** The longest reply, in bytes of compact JSON, the host takes from the
  * relay; one longer is lost. */
@@ -770,6 +770,10 @@ export function ledgerFixture(options: Options): LedgerPort {
           ...invoice,
           linked_payment: linkedPaymentOf(
             invoice,
+            ledger.movements.map((movement) => movement.transaction),
+          ),
+          payment_reference: paymentReferenceOf(
+            invoice.payment_reference?.transaction_id ?? null,
             ledger.movements.map((movement) => movement.transaction),
           ),
         })) as unknown as JsonValue,

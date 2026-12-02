@@ -40,9 +40,10 @@ import {
 import { InvoiceCounterpartyProvincia } from "./InvoiceCounterpartyProvincia";
 import { InvoiceDocument } from "./InvoiceDocument";
 import { LinkedMovements, LinkedPaymentFact } from "./InvoiceLinkedPayment";
+import { InvoicePaymentReference } from "./InvoicePaymentReference";
 import { StoredLines } from "./InvoiceLines";
 import { TotalsList, Retention } from "./InvoiceTotals";
-import { isPaymentId, type CorrectionDraft } from "./invoiceModel";
+import type { CorrectionDraft } from "./invoiceModel";
 import type { PreviewView } from "./invoicePreview";
 import { classLabel, kindChoice, paymentLabel } from "./invoiceWords";
 
@@ -332,22 +333,15 @@ export function StoredInvoice({
               onTake={(status) => correct("paymentStatus", status)}
             />
           )}
-          <FormField
-            label={t("desktop.ledger.invoices.field.payment_id")}
-            hint={t("desktop.ledger.invoices.hint.payment_id")}
+          <InvoicePaymentReference
+            port={port}
+            reader={reader}
+            invoice={invoice}
+            correction={correction}
+            locale={locale}
             error={shown("payment_id")}
-          >
-            {(control) => (
-              <TextEditor
-                {...wired(control)}
-                {...bind("paymentId", "payment_id")}
-                suggestions={invoice.linked_transaction_ids
-                  .filter((id) => isPaymentId(id) === true)
-                  .map((id) => ({ value: id, label: id }))}
-                mono
-              />
-            )}
-          </FormField>
+            correct={correct}
+          />
         </div>
       </EditorSection>
 

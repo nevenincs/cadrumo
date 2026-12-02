@@ -3981,7 +3981,7 @@ desktop:
         notes: Notes
         operation_date: Operation date
         operation_type: Modelo 349 key
-        payment_id: Payment reference
+        payment_id: Payment movement
         payment_status: Payment
         printed_total: Printed total
         recargo: Equivalence surcharge
@@ -4007,9 +4007,9 @@ desktop:
       grid: Invoices
       hint:
         operation_date: If it differs from the issue date
-        payment_id: The identifier of the movement that paid the invoice. The stored
-          one is not shown here; if you type one, it replaces the stored one when
-          you save the changes.
+        payment_id: The movement that paid or collected the invoice. Choose it among
+          the linked ones or search for it among the movements of the invoice's year
+          and the next.
         printed_total: Optional. Checks that the lines add up.
         tax_id_optional: Optional on an issued simplified invoice
       identity_fixed: Kind, number, issue date, tax ID, currency, totals and lines
@@ -4096,6 +4096,17 @@ desktop:
         partially_paid: Partly paid
         pending: Pending
       payment_filter: Payment
+      payment_reference:
+        clear: Remove
+        cut: Only the {count} most recent of each year are shown; type to search among
+          them.
+        linked: Linked to this invoice
+        missing: A movement no longer in the ledger
+        missing_note: The movement stored as the payment is no longer in the ledger.
+          Choose another or remove it.
+        none: None
+        other: Other movements
+        unread: A stored movement not read yet
       payment_section: Payment
       problem:
         choose_kind: Say whether you issued or received it.

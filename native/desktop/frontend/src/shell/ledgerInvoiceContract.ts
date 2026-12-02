@@ -58,6 +58,7 @@ export type CatalogueInvoiceSnapshot = {
   settlement_amount: PublicDecimal;
   documents: InvoiceDocumentSnapshot[];
   linked_payment: InvoiceLinkedPaymentSnapshot | null;
+  payment_reference: InvoicePaymentReferenceSnapshot | null;
 };
 
 export type ContentDigest = string;
@@ -510,6 +511,31 @@ export type InvoiceListRequest = {
  * Finite reasons why an invoice selector cannot identify one record.
  */
 export type InvoiceLookupRefusalReason = "required" | "not_found" | "ambiguous";
+
+/**
+ * The movement the person named as the one that paid the invoice.
+ *
+ * `transaction_id` is the stored reference, served so a surface can send it
+ * back unchanged or compare a choice with it; a surface shows the movement in
+ * words, never the id. `movement` is set exactly when `state` is `found`.
+ */
+export type InvoicePaymentReferenceSnapshot = {
+  transaction_id: TransactionId;
+  state: PaymentReferenceState;
+  movement: InvoiceReferencedMovementSnapshot | null;
+};
+
+/**
+ * The movement an invoice's payment reference names: its day, concept and
+ * amount.
+ */
+export type InvoiceReferencedMovementSnapshot = {
+  date: string;
+  description: string;
+  amount: PublicDecimal;
+  currency: string;
+  direction: TransactionDirection;
+};
 
 /**
  * Exact profile and selected record or unambiguous prefix.
@@ -1163,6 +1189,8 @@ export type LinkInconsistencyDirection = "invoice-only" | "transaction-only";
 export type OutputLanguage = "es" | "en" | "ca" | "hu";
 
 export type PaymentCoverage = "none" | "partial" | "whole" | "exceeds";
+
+export type PaymentReferenceState = "found" | "missing" | "unread";
 
 /**
  * Lifecycle states for an invoice payment.

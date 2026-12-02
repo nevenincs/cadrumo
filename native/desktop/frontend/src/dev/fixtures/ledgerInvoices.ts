@@ -245,6 +245,7 @@ export function exampleInvoices(
       ),
       documents: [],
       linked_payment: null,
+      payment_reference: null,
     };
   });
 }

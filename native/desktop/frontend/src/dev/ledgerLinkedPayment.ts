@@ -1,4 +1,5 @@
-// What the linked movements pay of a fixture invoice, and what a linked
+// What the linked movements pay of a fixture invoice, the movement its
+// payment reference names, and what a linked
 // invoice says about classifying an unclassified movement. The backend serves
 // both on its reads (`linked_payment` on each invoice of the catalogue list,
 // `linked_invoice_classification` on each ledger row); the fixtures build
@@ -11,6 +12,7 @@
 import type {
   CatalogueInvoiceSnapshot,
   InvoiceLinkedPaymentSnapshot,
+  InvoicePaymentReferenceSnapshot,
   LedgerTransactionProjection,
   PaymentCoverage,
   PaymentStatus,
@@ -113,6 +115,30 @@ export function linkedPaymentOf(
     movements: shown,
     missing: [...linked].filter((id) => !byId.has(id)),
   };
+}
+
+/** The movement `transactionId` names as an invoice's payment, among
+ * `movements`, as the catalogue reads serve it: found with its day, concept
+ * and amount, or missing once no movement carries the id; null for none. */
+export function paymentReferenceOf(
+  transactionId: string | null,
+  movements: readonly LedgerTransactionProjection[],
+): InvoicePaymentReferenceSnapshot | null {
+  if (transactionId === null) return null;
+  const found = movements.find((each) => each.transaction_id === transactionId);
+  return found
+    ? {
+        transaction_id: transactionId,
+        state: "found",
+        movement: {
+          date: found.value_date ?? found.booked_date,
+          description: found.description,
+          amount: { decimal: found.amount },
+          currency: found.currency,
+          direction: found.direction as TransactionDirection,
+        },
+      }
+    : { transaction_id: transactionId, state: "missing", movement: null };
 }
 
 /** What the invoice an unclassified `movement` is linked to says about

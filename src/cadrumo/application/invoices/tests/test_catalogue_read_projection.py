@@ -12,8 +12,11 @@ from ....domain.attachments.enums import AttachmentKind, AttachmentSource
 from ....domain.attachments.models import Attachment
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from ....domain.invoices.models import Invoice
+from ....domain.invoices.tests.payment_matching_support import build_movement
 from ....domain.iva.schema import InvoiceKind
+from ....domain.transactions.enums import TransactionDirection
 from ...exchange_rate_provider import exchange_rate_provider
+from ...operations.public_scalar import PublicDecimal
 from ...operations.registry_schema_validation import strict_model_json_schema
 from ..catalogue_creation import build_catalogue_invoice
 from ..catalogue_read_projection import (
@@ -21,6 +24,8 @@ from ..catalogue_read_projection import (
     InvoiceDocumentIndex,
     InvoiceDocumentSnapshot,
     InvoiceLineSnapshot,
+    InvoicePaymentReferenceSnapshot,
+    InvoiceReferencedMovementSnapshot,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -204,3 +209,66 @@ def test_the_snapshot_serves_exactly_the_documents_indexed_for_its_invoice() -> 
         ),
     )
     assert plain.documents == ()
+
+
+def _paid_by(payment_id: str | None) -> Invoice:
+    invoice = _invoice(kind=InvoiceKind.ISSUED)
+    return invoice.model_copy(update={"payment_id": payment_id})
+
+
+def test_a_stored_payment_reference_is_served_as_the_movement_it_names() -> None:
+    transfer = build_movement(
+        "cobro", amount="166.07", direction="INCOMING", on="2026-03-20", description="TRANSFERENCIA CLIENTE"
+    )
+    snapshot = CatalogueInvoiceSnapshot.from_invoice(
+        _paid_by(transfer.transaction_id),
+        documents=InvoiceDocumentIndex.from_manifests(()),
+        transactions={transfer.transaction_id: transfer},
+    )
+    reference = snapshot.payment_reference
+    assert reference is not None
+    assert (reference.transaction_id, reference.state) == (transfer.transaction_id, "found")
+    assert reference.movement is not None
+    assert (
+        reference.movement.date,
+        reference.movement.description,
+        reference.movement.amount.decimal,
+        reference.movement.currency,
+        reference.movement.direction,
+    ) == (date(2026, 3, 20), "TRANSFERENCIA CLIENTE", "166.07", "EUR", TransactionDirection.INCOMING)
+    assert CatalogueInvoiceSnapshot.model_validate_json(snapshot.model_dump_json()) == snapshot
+
+
+def test_a_reference_to_a_movement_no_longer_stored_is_served_as_missing() -> None:
+    snapshot = CatalogueInvoiceSnapshot.from_invoice(
+        _paid_by("a" * 64), documents=InvoiceDocumentIndex.from_manifests(()), transactions={}
+    )
+    assert snapshot.payment_reference is not None
+    assert (snapshot.payment_reference.state, snapshot.payment_reference.movement) == ("missing", None)
+
+
+def test_a_readback_without_movements_says_the_reference_was_not_read_and_no_reference_serves_none() -> None:
+    unread = CatalogueInvoiceSnapshot.from_invoice(
+        _paid_by("b" * 64), documents=InvoiceDocumentIndex.from_manifests(())
+    ).payment_reference
+    assert unread is not None
+    assert (unread.transaction_id, unread.state, unread.movement) == ("b" * 64, "unread", None)
+    none = CatalogueInvoiceSnapshot.from_invoice(
+        _paid_by(None), documents=InvoiceDocumentIndex.from_manifests(()), transactions={}
+    )
+    assert none.payment_reference is None
+
+
+def test_a_reference_refuses_a_movement_it_did_not_find() -> None:
+    with pytest.raises(ValidationError):
+        InvoicePaymentReferenceSnapshot(
+            transaction_id="c" * 64,
+            state="missing",
+            movement=InvoiceReferencedMovementSnapshot(
+                date=date(2026, 3, 20),
+                description="X",
+                amount=PublicDecimal(decimal="1.00"),
+                currency="EUR",
+                direction=TransactionDirection.INCOMING,
+            ),
+        )

@@ -150,6 +150,7 @@ export function catalogueInvoice(
     settlement_amount: { decimal: "36.30" },
     documents: [],
     linked_payment: null,
+    payment_reference: null,
     ...facts,
   };
 }
