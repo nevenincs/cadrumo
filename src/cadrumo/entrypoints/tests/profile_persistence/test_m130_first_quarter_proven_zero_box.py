@@ -34,10 +34,12 @@ from ....core.external_constants import OutputLanguage
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...adapter_composition import profile_adapter_composition
 from ..modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
+from .m130_unplaced_expense_support import SALE_BASE, accrual_criterion, keep_unplaced_expense_quarter
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _EARLIER_PAYMENTS_BOX = "05"
+_EARLIER_NEGATIVE_RESULTS_BOX = "15"
 _PRIOR_NET_INCOME = "irpf.previous_year_economic_activity_net_income"
 
 
@@ -89,5 +91,37 @@ def test_the_first_quarter_prints_its_earlier_payments_as_a_worked_out_zero(tmp_
     assert box.editability is ModeloFormEditability.NOT_WRITABLE
     assert isinstance(box.address, ModeloFormCasillaAddressV1)
     assert box.edit_address == box.address
+    text = field_value_text(box, OutputLanguage.ES, period=form.period)
+    assert text is not None and text.startswith("0,00")
+
+
+@pytest.mark.parametrize("year", _envelope_years())
+def test_the_first_quarter_prints_its_earlier_negative_results_as_zero_with_its_expenses_unknown(
+    tmp_path: Path, year: int
+) -> None:
+    # Box 15 is the least of the year's undeducted earlier negative results and box 14 when positive. A first
+    # quarter has no earlier result, so that least is 0,00 whatever box 14 would hold once box 02 is known.
+    with (
+        profile_adapter_composition(),
+        seeded_operator_work(
+            tmp_path,
+            modelo="130",
+            filing_year=year,
+            period_code="1T",
+            estimation_regime="directa_simplificada",
+            extra_facts=(accrual_criterion(year),),
+        ) as quarter,
+    ):
+        keep_unplaced_expense_quarter(quarter)
+        head = quarter.recalculate()
+        form = _form(quarter)
+
+    assert head.casilla_values["01"] == SALE_BASE
+    for unknown in ("02", "03", "04", "07", "12", "14", "17", "19"):
+        assert unknown not in head.casilla_values
+    assert head.casilla_values[_EARLIER_NEGATIVE_RESULTS_BOX] == Decimal("0")
+    box = next(field for field in form.fields() if field.box == _EARLIER_NEGATIVE_RESULTS_BOX)
+    assert box.origin is ModeloFormOrigin.CALCULATED
+    assert box.editability is ModeloFormEditability.CALCULATED
     text = field_value_text(box, OutputLanguage.ES, period=form.period)
     assert text is not None and text.startswith("0,00")

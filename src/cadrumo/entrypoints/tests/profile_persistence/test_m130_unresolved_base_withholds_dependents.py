@@ -12,7 +12,9 @@ last year's net activity income above the casilla 13 ceiling, so casilla 13 is z
   with nothing before it box 19 is 361,00.
 * The received invoice has no ledger row, so its expense cannot be placed: the expenses
   before the provision are unknown, and every box worked out from them (02 and the
-  provision, 03, 04, 07, 12, 14, 15, 17, 19) has no figure. Box 01 still reads 2.000,00.
+  provision, 03, 04, 07, 12, 14, 17, 19) has no figure. Box 01 still reads 2.000,00. Box
+  15 is the lesser of the earlier quarters' pending negative results, stated as 0,00, and
+  box 14 floored at zero, so it is 0,00 whatever box 14 holds.
 * No imputation criterion is declared: the income cannot be placed in the year, so box
   01 and the retenciones handed to box 06 are withheld and named. The agrarian boxes 08
   and 10 admit only rows tagged with an agrarian activity, and there are none, so they
@@ -80,7 +82,6 @@ _EXPENSE_DEPENDENTS = (
     "07",
     "12",
     "14",
-    "15",
     "17",
     "19",
 )
@@ -234,6 +235,7 @@ def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(tmp_path: 
     assert quarter.box("gastos-deducibles-previos") is None
     for casilla_id in _EXPENSE_DEPENDENTS:
         assert quarter.box(casilla_id) is None, casilla_id
+    assert quarter.box("15") == Decimal("0")
     unworked = {item.casilla_id for item in quarter.result.unresolved_casillas}
     assert unworked.issuperset(_EXPENSE_DEPENDENTS)
 
