@@ -108,6 +108,26 @@ def _recovery_holder(descriptors: tuple[int, int] | None) -> InstallationSecretH
     return hold
 
 
+def _outcome_lines(outcome: InstallationActOutcomeV1) -> list[str]:
+    """Print a served outcome as the plain text it is: its status, then each section's words, rows and ways out."""
+    lines = [outcome.status]
+    if outcome.refusal_words is not None:
+        lines.append(outcome.refusal_words)
+    for section in outcome.sections:
+        if section.heading is not None:
+            lines.append(section.heading)
+        lines.extend(section.lines)
+        lines.extend(
+            "\t".join((row.label, row.value) if row.note is None else (row.label, row.value, row.note))
+            for row in section.rows
+        )
+        if section.table is not None:
+            lines.append("\t".join(section.table.columns))
+            lines.extend("\t".join(cells) for cells in section.table.rows)
+        lines.extend(remedy.words for remedy in section.remedies)
+    return lines
+
+
 def config_installation_act(
     ctx: typer.Context,
     act: InstallationAct,
@@ -152,7 +172,7 @@ def config_installation_act(
         ctx,
         command="config.installation.act",
         result=outcome,
-        lines=[outcome.status, *outcome.lines],
+        lines=_outcome_lines(outcome),
     )
 
 
