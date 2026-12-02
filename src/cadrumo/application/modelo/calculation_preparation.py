@@ -30,6 +30,7 @@ from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.casilla_id import CasillaId
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
+from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -659,7 +660,7 @@ def ledger_preflight_hold(
         return None
     movement = (
         None
-        if first_issue.transaction_id == "__period__"
+        if first_issue.transaction_id == PERIOD_ISSUE_ANCHOR
         else transaction_repository.load_by_ids({first_issue.transaction_id}).get(first_issue.transaction_id)
     )
     invoice = _held_invoice(first_issue, movement, invoice_reader)

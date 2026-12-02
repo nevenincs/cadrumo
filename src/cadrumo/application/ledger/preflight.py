@@ -29,7 +29,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel, Field, NonNegativeInt, computed_field, field_serializer, field_validator
 
@@ -37,7 +37,7 @@ from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import InvoiceId
-from ...core.identity.transaction_ids import TransactionId
+from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR, LedgerIssueAnchor
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import OperatorActionAxis
 from ...core.period import Period
@@ -180,7 +180,7 @@ class LedgerPreflightIssue(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
-    transaction_id: TransactionId | Literal["__period__"]
+    transaction_id: LedgerIssueAnchor
     reason: LedgerPreflightIssueReason
     detail: IssueDetail
     #: The invoice an invoice-side issue is about, so a hold can name it and
@@ -519,7 +519,7 @@ def _invoice_issue(
     if anchor is None and invoice is not None and invoice.linked_transaction_ids:
         anchor = sorted(invoice.linked_transaction_ids)[0]
     return LedgerPreflightIssue(
-        transaction_id=anchor if anchor is not None else "__period__",
+        transaction_id=anchor if anchor is not None else PERIOD_ISSUE_ANCHOR,
         reason=reason,
         invoice_id=None if invoice is None else invoice.invoice_id,
         detail=_INVOICE_FINDING_DETAIL[reason.value].format(
@@ -607,7 +607,7 @@ def invoice_side_preflight_issues(
 
 def _unsupported_period_issue(period: Period) -> LedgerPreflightIssue:
     return LedgerPreflightIssue(
-        transaction_id="__period__",
+        transaction_id=PERIOD_ISSUE_ANCHOR,
         reason=LedgerPreflightIssueReason.UNSUPPORTED_PERIOD,
         detail=(
             f"ledger preflight requires a calendar date-span period; {period.registry_token!r} has no date span "

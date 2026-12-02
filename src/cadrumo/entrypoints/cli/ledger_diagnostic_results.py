@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import InvoiceId
-from ...core.identity.transaction_ids import TransactionId
+from ...core.identity.transaction_ids import LedgerIssueAnchor, TransactionId
 from ...core.invoice_link import LinkInconsistencyDirection
 from ...core.json_contract import OutputSchema
 from ...core.prose_elision import IssueDetail
@@ -30,7 +30,9 @@ class LedgerPreflightIssuePayload(OutputSchema):
     fact blocks or warns before modelo calculation.
     """
 
-    transaction_id: TransactionId
+    #: The movement the issue is about, or the period when no movement
+    #: carries it (an unlinked invoice, a whole-period finding).
+    transaction_id: LedgerIssueAnchor
     reason: str
     detail: IssueDetail
     #: The invoice an invoice-side issue is about; ``None`` on a movement

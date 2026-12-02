@@ -5,7 +5,7 @@ Core types: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, model_validator
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.errors.hierarchy import InternalInvariantError
-from ...core.identity.transaction_ids import TransactionId
+from ...core.identity.transaction_ids import LedgerIssueAnchor
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.invoices.service import LinkInconsistency
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
@@ -52,7 +52,7 @@ class LedgerCheckIssueProjection(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    transaction_id: TransactionId | Literal["__period__"]
+    transaction_id: LedgerIssueAnchor
     reason: LedgerPreflightIssueReason
     detail: str = Field(min_length=1, max_length=512)
 

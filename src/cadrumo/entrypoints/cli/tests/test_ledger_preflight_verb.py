@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from datetime import date
 
 import pytest
 from click.testing import Result
+
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
 from .profile_world_fixtures import (
@@ -190,3 +193,63 @@ def test_status_money_totals_are_labelled_as_business_scope() -> None:
     assert not any(line.startswith("expense_total\t") for line in lines)
     assert not any(line.startswith("net_total\t") for line in lines)
     assert "900" not in result.output
+
+
+def test_preflight_json_parses_with_foreign_movements_and_unlinked_invoices() -> None:
+    """Preflight's JSON result admits every issue anchor the ledger issues.
+
+    Foreign-currency manual movements are keyed on their own ids; an issued and
+    a received catalogue invoice that no movement is linked to have no movement
+    to key an invoice-side finding on, so it names the period. Both kinds must
+    pass the result's own schema rather than refusing the whole read.
+    """
+    year = filing_year_envelope().horizon
+    for index, (currency, direction) in enumerate((("USD", "OUTGOING"), ("GBP", "INCOMING"))):
+        added = _invoke(
+            [
+                "app", "ledger", "add",
+                "--date", date(year, 2, 10 + index).isoformat(),
+                "--amount", "250.00",
+                "--currency", currency,
+                "--direction", direction,
+                "--description", f"foreign movement {currency}",
+                "--classification", "BUSINESS",
+                "--idempotency-key", f"preflight-anchor-{currency}",
+            ]
+        )  # fmt: skip
+        assert added.exit_code == 0, added.output
+    # The received invoice's base sits far above the art. 108 escaso-valor
+    # threshold and no movement pays it, so its deduction family stays
+    # unresolved and the finding has no movement to name.
+    for kind, number, base in (("issued", "FS250-E-1", "100.00"), ("received", "FS250-R-1", "5000.00")):
+        invoice = _invoke(
+            [
+                "app", "ledger", "invoice", "add",
+                "--kind", kind,
+                "--counterparty-name", "Contraparte Sintetica SL",
+                "--counterparty-nif", "B00015016",
+                "--invoice-number", number,
+                "--invoice-date", date(year, 2, 20).isoformat(),
+                "--country-code", "ES",
+                "--taxable-base", base, "--iva-rate", "21",
+                "--iva-category", "domestic_general",
+            ]
+        )  # fmt: skip
+        assert invoice.exit_code == 0, invoice.output
+
+    result = _invoke(["--format", "json", "app", "ledger", "preflight", "--period", "1T", "--year", str(year)])
+
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)["result"]
+    anchors = {issue["transaction_id"] for issue in report["issues"]}
+    assert "__period__" in anchors, report
+    movement_anchors = anchors - {"__period__"}
+    assert movement_anchors, report
+    assert all(len(anchor) == 64 for anchor in movement_anchors), report
+    assert report["ready"] is False
+
+    # ``ledger check`` reports through the same issue payload.
+    check = _invoke(["--format", "json", "app", "ledger", "check", "--period", "1T", "--year", str(year)])
+    assert check.exit_code == 0, check.output
+    checked = json.loads(check.stdout)["result"]
+    assert "__period__" in {issue["transaction_id"] for issue in checked["issues"]}, checked

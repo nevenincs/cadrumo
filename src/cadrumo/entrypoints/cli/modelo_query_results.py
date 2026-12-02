@@ -45,7 +45,7 @@ from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
 from ...core.identity.hex_ids import CalculationRevisionId, InvoiceId, WorkUnitId
 from ...core.identity.profile import ProfileId
-from ...core.identity.transaction_ids import TransactionId
+from ...core.identity.transaction_ids import LedgerIssueAnchor
 from ...core.json_contract import OutputSchema
 from ...core.payment_election import PaymentElection
 from ...core.period import Period
@@ -489,7 +489,7 @@ class ModeloReadinessMissingBindingPayload(OutputSchema):
 class LedgerIssuePayload(OutputSchema):
     """One ledger issue in the readiness result."""
 
-    transaction_id: TransactionId
+    transaction_id: LedgerIssueAnchor
     reason: str
     detail: IssueDetail
     invoice_id: InvoiceId | None = None
