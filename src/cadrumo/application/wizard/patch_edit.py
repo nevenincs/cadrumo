@@ -13,7 +13,12 @@ from pydantic import BaseModel
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ...domain.user_profile.values import ProfileSetupState, UserProfileFact, UserProfileRecord
 from ..user_profile.edit_baseline import require_profile_edit_baseline
-from ..user_profile.fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
+from ..user_profile.fact_write import (
+    JudgedProfileFactChanges,
+    ProfileFactWriteDoor,
+    judge_profile_fact_changes,
+    publish_profile_fact_changes,
+)
 from ..user_profile.filing_baseline import missing_filing_baseline_flag_groups
 from ..user_profile.profile_record_repository import ProfileRecordRepository
 from ..user_profile.projections import record_to_path_values
@@ -58,9 +63,20 @@ def missing_filing_baseline_flag_groups_for_flow(
     return missing_filing_baseline_flag_groups(serialise_answers(flow, answers), profile_path_flags=profile_path_flags)
 
 
-def require_filing_baseline(flow: WizardFlow, answers: BaseModel) -> None:
-    """Refuse a complete-profile candidate lacking its filing baseline."""
+def require_filing_baseline(flow: WizardFlow, answers: BaseModel, *, standing: BaseModel | None = None) -> None:
+    """Refuse a complete-profile candidate lacking its filing baseline.
+
+    ``standing`` is the record a patch changes. A baseline detail it already
+    misses is a completeness gap the readiness surfaces name, not a reason to
+    refuse an unrelated save -- a requirement added after the profile was
+    completed must not lock every later edit of it -- so only a gap the patch
+    itself opens refuses, as the fact write door judges.
+    """
     identity_missing, conditional_missing = missing_filing_baseline_flag_groups_for_flow(flow, answers)
+    if standing is not None:
+        standing_identity, standing_conditional = missing_filing_baseline_flag_groups_for_flow(flow, standing)
+        identity_missing = tuple(flag for flag in identity_missing if flag not in standing_identity)
+        conditional_missing = tuple(flag for flag in conditional_missing if flag not in standing_conditional)
     missing = (*identity_missing, *conditional_missing)
     if not missing:
         return
@@ -140,7 +156,9 @@ def validate_profile_patch(
     for path in cleared_paths:
         merged_values.pop(path, None)
     if setup_state is not ProfileSetupState.INCOMPLETE:
-        require_filing_baseline(flow, project_answers(flow, merged_values))
+        require_filing_baseline(
+            flow, project_answers(flow, merged_values), standing=project_answers(flow, current_values)
+        )
     return (
         *(UserProfileFact(path=path, value=value) for path, value in patched_values.items()),
         *(UserProfileFact(path=path, value=None) for path in cleared_paths),
@@ -203,7 +221,7 @@ def validate_profile_field_answer(flow: WizardFlow, *, path: str, value: str) ->
         ) from None
 
 
-def apply_profile_patch(
+def judge_profile_patch(
     *,
     flow: WizardFlow,
     profile_id: str,
@@ -212,8 +230,8 @@ def apply_profile_patch(
     supplied: Mapping[str, str],
     colegio_concertado: bool | None,
     operation: PinnedAuthorityOperation,
-) -> UserProfileRecord:
-    """Validate and CAS-publish one exact patch through the shared fact writer."""
+) -> JudgedProfileFactChanges:
+    """Judge one exact patch against the current record and the fact write door, writing nothing."""
     profile_decode_context = operation.profile_decode_context()
     current = ProfileRecordRepository.for_current_session(
         profile_id, profile_decode_context=profile_decode_context
@@ -238,13 +256,44 @@ def apply_profile_patch(
         colegio_concertado=colegio_concertado,
         operation=operation,
     )
-    return apply_profile_fact_changes(
-        profile_id=profile_id,
-        changes=changes,
-        door=ProfileFactWriteDoor.PATCH,
-        expected_record=current,
-        profile_decode_context=profile_decode_context,
+    return judge_profile_fact_changes(
+        profile_id=profile_id, current=current, changes=changes, schema=profile_decode_context.schema
     )
+
+
+def publish_profile_patch(
+    judged: JudgedProfileFactChanges, *, profile_id: str, operation: PinnedAuthorityOperation
+) -> UserProfileRecord:
+    """CAS-publish a judged patch onto the record it was judged against."""
+    return publish_profile_fact_changes(
+        profile_id=profile_id,
+        judged=judged,
+        door=ProfileFactWriteDoor.PATCH,
+        profile_decode_context=operation.profile_decode_context(),
+    )
+
+
+def apply_profile_patch(
+    *,
+    flow: WizardFlow,
+    profile_id: str,
+    expected_revision: int,
+    expected_content_digest: str,
+    supplied: Mapping[str, str],
+    colegio_concertado: bool | None,
+    operation: PinnedAuthorityOperation,
+) -> UserProfileRecord:
+    """Validate and CAS-publish one exact patch through the shared fact writer."""
+    judged = judge_profile_patch(
+        flow=flow,
+        profile_id=profile_id,
+        expected_revision=expected_revision,
+        expected_content_digest=expected_content_digest,
+        supplied=supplied,
+        colegio_concertado=colegio_concertado,
+        operation=operation,
+    )
+    return publish_profile_patch(judged, profile_id=profile_id, operation=operation)
 
 
 __all__ = [
@@ -252,7 +301,9 @@ __all__ = [
     "apply_profile_patch",
     "cleared_profile_paths",
     "format_missing_flags",
+    "judge_profile_patch",
     "missing_filing_baseline_flag_groups_for_flow",
+    "publish_profile_patch",
     "refuse_foral_ccaa",
     "require_filing_baseline",
     "validate_profile_field_answer",

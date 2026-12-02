@@ -12,6 +12,7 @@ event payload.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -23,6 +24,7 @@ from ...domain.user_profile.values import ProfileSetupState, UserProfileFact, Us
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.user_profile.schema import ProfileSchemaDefinition
 
 
 class ProfileFactWriteDoor(StrEnum):
@@ -142,6 +144,104 @@ def _token(fact: UserProfileFact) -> str:
     return ("true" if fact.value else "false") if isinstance(fact.value, bool) else str(fact.value)
 
 
+@dataclass(frozen=True, slots=True)
+class JudgedProfileFactChanges:
+    """A fact change set the write door has judged against the exact record it changes.
+
+    Judging and publishing are separate steps so a registered operation can
+    refuse before it states that anything may have been written: a refusal
+    judged here writes nothing, and only :func:`publish_profile_fact_changes`
+    can change storage, through a compare-and-swap on :attr:`current`.
+    """
+
+    current: UserProfileRecord
+    changes: tuple[UserProfileFact, ...]
+
+
+def judge_profile_fact_changes(
+    *,
+    profile_id: str,
+    current: UserProfileRecord,
+    changes: tuple[UserProfileFact, ...],
+    schema: ProfileSchemaDefinition,
+) -> JudgedProfileFactChanges:
+    """Judge ``changes`` against ``current`` exactly as the write door does, opening no storage.
+
+    Raises:
+        ProfileSchemaValidationError: An undated change to a path stated per
+            ejercicio, or a blocking schema issue the change opens.
+    """
+    from .validation import reject_invalid_profile_facts
+
+    changes = _undated_changes_with_effect(current, changes)
+    reject_invalid_profile_facts(
+        profile_id,
+        _facts_after(tuple(current.facts), changes),
+        require_complete=current.setup_state is not ProfileSetupState.INCOMPLETE,
+        schema=schema,
+        changed_paths=frozenset(fact.path for fact in changes),
+        current_facts=current.facts,
+    )
+    return JudgedProfileFactChanges(current=current, changes=changes)
+
+
+def publish_profile_fact_changes(
+    *,
+    profile_id: str,
+    judged: JudgedProfileFactChanges,
+    door: ProfileFactWriteDoor,
+    profile_decode_context: ProfileDecodeContext,
+) -> UserProfileRecord:
+    """CAS-publish a judged change set onto the record it was judged against.
+
+    A record that moved since the judgement is refused by the repository's
+    compare-and-swap, so a judgement never reaches a record it did not see.
+    """
+    return _publish_judged(
+        profile_id=profile_id, judged=judged, door=door, profile_decode_context=profile_decode_context
+    )
+
+
+def _publish_judged(
+    *,
+    profile_id: str,
+    judged: JudgedProfileFactChanges,
+    door: ProfileFactWriteDoor,
+    profile_decode_context: ProfileDecodeContext,
+) -> UserProfileRecord:
+    from .profile_record_repository import ProfileRecordRepository
+
+    repository = ProfileRecordRepository.for_current_session(
+        profile_id,
+        profile_decode_context=profile_decode_context,
+    )
+    current = judged.current
+    next_facts = _facts_after(tuple(current.facts), judged.changes)
+    # A write that changes nothing is not a write. Publishing it anyway bumped
+    # the revision and appended a profile.values.updated event, so the evidence
+    # chain recorded changes that never happened -- and a caller submitting a
+    # value identical to the stored one was told it had updated the record.
+    # Effective facts are the comparison, not raw values, so an explicit clear
+    # (value=None) still reads as a real change against a set path.
+    candidate = current.model_copy(update={"facts": next_facts})
+    if _effective(current) == _effective(candidate) and _windowed(current) == _windowed(candidate):
+        return current
+    published = repository.apply_fact_changes(
+        profile_id,
+        facts=next_facts,
+        expected_revision=current.record_revision,
+        expected_content_digest=current.content_digest,
+        event_type=BucketEventType.PROFILE_VALUES_UPDATED,
+        event_payload={"changed_fact_count": str(len(judged.changes)), "door": door.value},
+    )
+    if PROFILE_OUTPUT_LANGUAGE_PATH in {fact.path for fact in judged.changes}:
+        from .language_resolver import refresh_active_profile_output_language
+
+        _mirror_output_language_hint(published)
+        refresh_active_profile_output_language()
+    return published
+
+
 def apply_profile_fact_changes(
     *,
     profile_id: str,
@@ -184,48 +284,21 @@ def apply_profile_fact_changes(
         The published :class:`UserProfileRecord` carrying the replacement.
     """
     from .profile_record_repository import ProfileRecordRepository
-    from .validation import reject_invalid_profile_facts
 
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
     )
     current = expected_record if expected_record is not None else repository.load(profile_id)
-    profile_context = repository.session.profile_decode_context
-    changes = _undated_changes_with_effect(current, changes)
-    changed_paths = {fact.path for fact in changes}
-    next_facts = _facts_after(tuple(current.facts), changes)
-    reject_invalid_profile_facts(
-        profile_id,
-        next_facts,
-        require_complete=current.setup_state is not ProfileSetupState.INCOMPLETE,
-        schema=profile_context.schema,
-        changed_paths=frozenset(changed_paths),
-        current_facts=current.facts,
+    judged = judge_profile_fact_changes(
+        profile_id=profile_id,
+        current=current,
+        changes=changes,
+        schema=repository.session.profile_decode_context.schema,
     )
-    # A write that changes nothing is not a write. Publishing it anyway bumped
-    # the revision and appended a profile.values.updated event, so the evidence
-    # chain recorded changes that never happened -- and a caller submitting a
-    # value identical to the stored one was told it had updated the record.
-    # Effective facts are the comparison, not raw values, so an explicit clear
-    # (value=None) still reads as a real change against a set path.
-    candidate = current.model_copy(update={"facts": next_facts})
-    if _effective(current) == _effective(candidate) and _windowed(current) == _windowed(candidate):
-        return current
-    published = repository.apply_fact_changes(
-        profile_id,
-        facts=next_facts,
-        expected_revision=current.record_revision,
-        expected_content_digest=current.content_digest,
-        event_type=BucketEventType.PROFILE_VALUES_UPDATED,
-        event_payload={"changed_fact_count": str(len(changes)), "door": door.value},
+    return _publish_judged(
+        profile_id=profile_id, judged=judged, door=door, profile_decode_context=profile_decode_context
     )
-    if PROFILE_OUTPUT_LANGUAGE_PATH in changed_paths:
-        from .language_resolver import refresh_active_profile_output_language
-
-        _mirror_output_language_hint(published)
-        refresh_active_profile_output_language()
-    return published
 
 
 def _mirror_output_language_hint(published: UserProfileRecord) -> None:
@@ -247,7 +320,7 @@ def _mirror_output_language_hint(published: UserProfileRecord) -> None:
     )
 
 
-def apply_manager_profile_field_mutation(
+def judge_manager_profile_field_mutation(
     *,
     profile_id: str,
     path: str,
@@ -255,8 +328,8 @@ def apply_manager_profile_field_mutation(
     expected_revision: int | None = None,
     expected_content_digest: str | None = None,
     profile_decode_context: ProfileDecodeContext,
-) -> UserProfileRecord:
-    """Apply the manager's one-field trim-or-clear policy through the sole write door."""
+) -> JudgedProfileFactChanges:
+    """Judge the manager's one-field trim-or-clear change against the current record, writing nothing."""
     from .profile_record_repository import ProfileRecordRepository
 
     current = ProfileRecordRepository.for_current_session(
@@ -272,17 +345,56 @@ def apply_manager_profile_field_mutation(
             expected_content_digest=expected_content_digest,
             field_paths=(path,) if path in profile_decode_context.schema.field_paths else (),
         )
-    return apply_profile_fact_changes(
+    return judge_profile_fact_changes(
         profile_id=profile_id,
+        current=current,
         changes=(UserProfileFact(path=path, value=value.strip() or None),),
+        schema=profile_decode_context.schema,
+    )
+
+
+def publish_manager_profile_field_mutation(
+    judged: JudgedProfileFactChanges, *, profile_id: str, profile_decode_context: ProfileDecodeContext
+) -> UserProfileRecord:
+    """CAS-publish a judged manager field change through the manager's door."""
+    return publish_profile_fact_changes(
+        profile_id=profile_id,
+        judged=judged,
         door=ProfileFactWriteDoor.MANAGER_FIELD,
-        expected_record=current,
         profile_decode_context=profile_decode_context,
     )
 
 
+def apply_manager_profile_field_mutation(
+    *,
+    profile_id: str,
+    path: str,
+    value: str,
+    expected_revision: int | None = None,
+    expected_content_digest: str | None = None,
+    profile_decode_context: ProfileDecodeContext,
+) -> UserProfileRecord:
+    """Apply the manager's one-field trim-or-clear policy through the sole write door."""
+    judged = judge_manager_profile_field_mutation(
+        profile_id=profile_id,
+        path=path,
+        value=value,
+        expected_revision=expected_revision,
+        expected_content_digest=expected_content_digest,
+        profile_decode_context=profile_decode_context,
+    )
+    return publish_manager_profile_field_mutation(
+        judged, profile_id=profile_id, profile_decode_context=profile_decode_context
+    )
+
+
 __all__ = [
+    "JudgedProfileFactChanges",
     "ProfileFactWriteDoor",
     "apply_manager_profile_field_mutation",
     "apply_profile_fact_changes",
+    "judge_manager_profile_field_mutation",
+    "judge_profile_fact_changes",
+    "publish_manager_profile_field_mutation",
+    "publish_profile_fact_changes",
 ]

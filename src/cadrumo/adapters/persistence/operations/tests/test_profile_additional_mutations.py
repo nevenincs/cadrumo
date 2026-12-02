@@ -32,11 +32,13 @@ from cadrumo.application.user_profile.operations import (
 )
 from cadrumo.application.user_profile.profile_operation_contracts import (
     PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID,
+    PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
     PROFILE_PATCH_OPERATION_DEFINITION_ID,
     PROFILE_REPEATABLE_ROW_REMOVE_OPERATION_DEFINITION_ID,
     PROFILE_REPEATABLE_ROW_UPDATE_OPERATION_DEFINITION_ID,
     ProfileCompleteSetupOperationRequest,
     ProfileCompleteSetupOperationResult,
+    ProfileFieldMutationOperationRequest,
     ProfilePatchOperationRequest,
     ProfilePatchValue,
     ProfileRepeatableRowChangeOperationResult,
@@ -50,15 +52,34 @@ from cadrumo.application.user_profile.projections import record_to_path_values
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
 from cadrumo.application.user_profile.section_rows import add_profile_repeatable_section_row
 from cadrumo.application.user_profile.tests.profile_values import complete_profile_facts
+from cadrumo.application.wizard.catalogue import build_setup_flow
+from cadrumo.application.wizard.errors import WizardMissingFlagError, WizardValidationError
+from cadrumo.application.wizard.imputation_election import (
+    CRITERION_PROFILE_PATH,
+    CRITERION_QUESTION_ID,
+    ELECTION_QUESTION_IDS,
+    YEAR_QUESTION_ID,
+)
+from cadrumo.application.wizard.patch_edit import judge_profile_patch
+from cadrumo.application.wizard.widgets import validate_widget_answer
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.user_profile.values import ProfileSetupState
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact
 
 from .supervision_support import run_to_settlement
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 _PASSWORD = "profile-additional-operation-passphrase"  # noqa: S105 - isolated test credential
+
+
+# The schema alone does not require a name, so a completed test profile states one
+# to let a patch that clears it open the filing-baseline gap it is refused for.
+_STATED_NAME = (
+    UserProfileFact(path="identity.name", value="Ana"),
+    UserProfileFact(path="identity.surnames", value="Prueba"),
+)
 
 
 def _profile() -> UUID:
@@ -305,7 +326,7 @@ def test_registered_patch_refusal_records_the_verdict_its_executor_raised(tmp_pa
         profile_id = _profile()
         with bundled_indexed_authority().operation() as authority:
             populated = upsert_test_profile_facts(
-                profile_id, complete_profile_facts(authority.profile_schema()), root=root
+                profile_id, complete_profile_facts(authority.profile_schema(), _STATED_NAME), root=root
             )
             with profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects:
                 assert isinstance(objects, SecureObjectRepository)
@@ -345,6 +366,8 @@ def test_registered_patch_refusal_records_the_verdict_its_executor_raised(tmp_pa
                     )
                 )
                 assert refused.terminal_condition is OperationTerminalCondition.REFUSED
+                # Judged before anything could be written, so nothing is said to be possibly saved.
+                assert refused.effect is OperationEffect.NONE
                 receipt = refused.terminal_receipt
                 assert receipt is not None
                 assert receipt.refusal_ref == "REFUSED_WIZARD_MISSING_FLAG"
@@ -355,3 +378,189 @@ def test_registered_patch_refusal_records_the_verdict_its_executor_raised(tmp_pa
                 assert verdict is not None
                 assert verdict.failed_condition_id == "wizard.filing_baseline.complete"
                 assert _current(profile_id, authority).content_digest == complete.content_digest
+
+
+def _complete_with_standing_gap(
+    profile_id: UUID, supervisor: OperationSupervisor, authority: PinnedAuthorityOperation, root: Path
+):
+    """Complete the profile's setup with a name and no surname.
+
+    The schema does not require the surname the filing baseline asks for, so
+    the completed record carries a filing-baseline gap no patch under test opened.
+    """
+    populated = upsert_test_profile_facts(
+        profile_id, complete_profile_facts(authority.profile_schema(), _STATED_NAME[:1]), root=root
+    )
+    completed = asyncio.run(
+        _settle(
+            supervisor,
+            OperationRequest(
+                definition_id=PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID,
+                subject_ref=f"profile:{profile_id}",
+                payload=ProfileCompleteSetupOperationRequest(
+                    profile_id=profile_id,
+                    expected_revision=populated.record_revision,
+                    expected_content_digest=populated.content_digest,
+                ),
+            ),
+            "c" * 64,
+        )
+    )
+    assert completed.terminal_condition is OperationTerminalCondition.SUCCEEDED
+    gapped = _current(profile_id, authority)
+    assert gapped.setup_state is ProfileSetupState.COMPLETE
+    assert "identity.surnames" not in record_to_path_values(gapped)
+    return gapped
+
+
+def test_a_standing_baseline_gap_does_not_refuse_saving_the_imputation_criterion(tmp_path: Path) -> None:
+    """The criterion a Modelo 130 asks for saves although the profile already misses an unrelated detail."""
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _profile()
+        with (
+            bundled_indexed_authority().operation() as authority,
+            profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects,
+        ):
+            assert isinstance(objects, SecureObjectRepository)
+            supervisor, _ = _supervisor(root, objects, authority)
+            gapped = _complete_with_standing_gap(profile_id, supervisor, authority, root)
+            ejercicio = filing_year_envelope().horizon
+            saved = asyncio.run(
+                _settle(
+                    supervisor,
+                    OperationRequest(
+                        definition_id=PROFILE_PATCH_OPERATION_DEFINITION_ID,
+                        subject_ref=f"profile:{profile_id}",
+                        payload=ProfilePatchOperationRequest(
+                            profile_id=profile_id,
+                            expected_revision=gapped.record_revision,
+                            expected_content_digest=gapped.content_digest,
+                            values=(
+                                ProfilePatchValue(question_id=CRITERION_QUESTION_ID, value="devengo"),
+                                ProfilePatchValue(question_id=YEAR_QUESTION_ID, value=str(ejercicio)),
+                            ),
+                        ),
+                    ),
+                    "d" * 64,
+                )
+            )
+            assert saved.terminal_condition is OperationTerminalCondition.SUCCEEDED
+            assert saved.effect is OperationEffect.UPDATED
+            stored = [
+                fact
+                for fact in _current(profile_id, authority).facts
+                if fact.path == CRITERION_PROFILE_PATH and fact.valid_from is not None
+            ]
+            assert [(fact.valid_from.year, fact.value) for fact in stored if fact.valid_from] == [
+                (ejercicio, "devengo")
+            ]
+
+
+def test_a_patch_that_opens_a_baseline_gap_is_still_refused_with_no_effect(tmp_path: Path) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _profile()
+        with (
+            bundled_indexed_authority().operation() as authority,
+            profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects,
+        ):
+            assert isinstance(objects, SecureObjectRepository)
+            supervisor, _ = _supervisor(root, objects, authority)
+            gapped = _complete_with_standing_gap(profile_id, supervisor, authority, root)
+            refused = asyncio.run(
+                _settle(
+                    supervisor,
+                    OperationRequest(
+                        definition_id=PROFILE_PATCH_OPERATION_DEFINITION_ID,
+                        subject_ref=f"profile:{profile_id}",
+                        payload=ProfilePatchOperationRequest(
+                            profile_id=profile_id,
+                            expected_revision=gapped.record_revision,
+                            expected_content_digest=gapped.content_digest,
+                            values=(ProfilePatchValue(question_id="name", value=""),),
+                        ),
+                    ),
+                    "e" * 64,
+                )
+            )
+            assert refused.terminal_condition is OperationTerminalCondition.REFUSED
+            assert refused.effect is OperationEffect.NONE
+            assert refused.terminal_receipt is not None
+            assert refused.terminal_receipt.refusal_ref == "REFUSED_WIZARD_MISSING_FLAG"
+            assert _current(profile_id, authority).content_digest == gapped.content_digest
+
+
+def test_a_refused_field_mutation_settles_with_no_effect(tmp_path: Path) -> None:
+    """An undated value at a path stated per ejercicio is refused by the write door before any effect."""
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _profile()
+        with (
+            bundled_indexed_authority().operation() as authority,
+            profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects,
+        ):
+            assert isinstance(objects, SecureObjectRepository)
+            supervisor, _ = _supervisor(root, objects, authority)
+            before = _current(profile_id, authority)
+            refused = asyncio.run(
+                _settle(
+                    supervisor,
+                    OperationRequest(
+                        definition_id=PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
+                        subject_ref=f"profile:{profile_id}",
+                        payload=ProfileFieldMutationOperationRequest(
+                            profile_id=profile_id,
+                            expected_revision=before.record_revision,
+                            expected_content_digest=before.content_digest,
+                            path=CRITERION_PROFILE_PATH,
+                            value="devengo",
+                        ),
+                    ),
+                    "f" * 64,
+                )
+            )
+            assert refused.terminal_condition is OperationTerminalCondition.REFUSED
+            assert refused.effect is OperationEffect.NONE
+            assert _current(profile_id, authority).content_digest == before.content_digest
+
+
+def test_no_editable_answer_is_refused_for_a_baseline_gap_it_does_not_open(tmp_path: Path) -> None:
+    """Sweep every setup question that writes one profile path through the real patch judge.
+
+    Each answer restates its stored value on a completed profile that already
+    misses its surname; none may be refused for that standing gap.
+    """
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _profile()
+        with (
+            bundled_indexed_authority().operation() as authority,
+            profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects,
+        ):
+            assert isinstance(objects, SecureObjectRepository)
+            supervisor, _ = _supervisor(root, objects, authority)
+            gapped = _complete_with_standing_gap(profile_id, supervisor, authority, root)
+            stored = record_to_path_values(gapped)
+            flow = build_setup_flow(authority)
+            swept: list[str] = []
+            for question in (question for section in flow.sections for question in section.questions):
+                if question.profile_key is None or question.id in ELECTION_QUESTION_IDS:
+                    continue
+                value = stored.get(question.profile_key)
+                if value is None:
+                    continue
+                try:
+                    validate_widget_answer(question, value)
+                except WizardValidationError:
+                    continue
+                try:
+                    judge_profile_patch(
+                        flow=flow,
+                        profile_id=str(profile_id),
+                        expected_revision=gapped.record_revision,
+                        expected_content_digest=gapped.content_digest,
+                        supplied={question.id: value},
+                        colegio_concertado=None,
+                        operation=authority,
+                    )
+                except WizardMissingFlagError as error:
+                    raise AssertionError(f"{question.id} refused for a standing gap") from error
+                swept.append(question.id)
+            assert len(swept) >= 10
