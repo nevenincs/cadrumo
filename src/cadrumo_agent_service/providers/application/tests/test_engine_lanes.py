@@ -130,8 +130,8 @@ def test_the_other_engine_lane_takes_no_model_and_no_reading_choice(engine: Loca
     added = models.add(_lane(_other(engine)), model=_ADDED, expected_revision=status.revision)
     chosen = models.choose_reading(_lane(_other(engine)), model=KEYLESS_TEXT_MODEL, expected_revision=status.revision)
 
-    assert added == ProviderSettingsRefusal(code=ProviderSettingsRefusalCode.UNKNOWN)
-    assert chosen == ProviderSettingsRefusal(code=ProviderSettingsRefusalCode.UNKNOWN)
+    assert added == ProviderSettingsRefusal(code=ProviderSettingsRefusalCode.LANE_NOT_SERVED)
+    assert chosen == ProviderSettingsRefusal(code=ProviderSettingsRefusalCode.LANE_NOT_SERVED)
     taken = models.add(_lane(engine), model=_ADDED, expected_revision=status.revision)
     assert isinstance(taken, LocalModelListStatus), taken
 

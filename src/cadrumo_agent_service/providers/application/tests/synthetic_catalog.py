@@ -225,10 +225,12 @@ class StaticLiveModels(LiveCatalogModels):
         lanes: dict[tuple[str, str], tuple[LiveCatalogModel, ...]] | None = None,
         *,
         backgrounds: dict[tuple[str, str], LiveLaneBackground] | None = None,
+        recommended: dict[tuple[str, str], dict[str, str]] | None = None,
     ) -> None:
-        """Keep the live entries and background support each lane states; an absent lane states none."""
+        """Keep the live entries, background support and recommendation each lane states; an absent lane states none."""
         self._lanes = lanes
         self._backgrounds = backgrounds
+        self._recommended = recommended
         self.reads = 0
         self.snapshots = 0
 
@@ -240,6 +242,10 @@ class StaticLiveModels(LiveCatalogModels):
     @override
     def lane_background(self, provider: str, transport: str) -> LiveLaneBackground | None:
         return None if self._backgrounds is None else self._backgrounds.get((provider, transport))
+
+    @override
+    def lane_recommended(self, provider: str, transport: str) -> dict[str, str] | None:
+        return None if self._recommended is None else self._recommended.get((provider, transport))
 
     @override
     def lane_models(self, provider: str, transport: str) -> tuple[LiveCatalogModel, ...] | None:

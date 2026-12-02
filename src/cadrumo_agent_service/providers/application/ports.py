@@ -193,6 +193,17 @@ class LiveCatalogModels(Protocol):
         """
         ...
 
+    def lane_recommended(self, provider: str, transport: str) -> dict[str, str] | None:
+        """Return the models the live catalogue recommends on the lane, by capability, each one of its live entries.
+
+        The running agent may recommend what its declaration cannot: a local
+        engine's lane, whose models its server presents at run time, declares
+        none. ``None`` means no live catalogue states the lane's
+        recommendation: no agent is running, the document does not validate,
+        or it lists no such lane.
+        """
+        ...
+
 
 class ProviderSettingsStore(Protocol):
     """Encrypted per-profile provider-settings records for one admitted profile."""

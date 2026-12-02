@@ -4,6 +4,8 @@ The service reads the document; this adapter only finds the lane in it and
 takes two things. From each of its ``catalog.models[]`` it takes the model
 value, the facts a selection is checked against: vision, size, context window
 and licence, and whether the lane's local server holds the model. From its
+``catalog.recommended`` it takes the model it recommends per capability,
+kept to the lane's own entries. From its
 ``background_requests`` record it takes whether a background run may carry
 images and PDFs, and the run options it honours, effort among them; with each
 model's ``efforts``, the effort levels a run on that model may name. From its ``health`` it
@@ -79,6 +81,26 @@ class ServedCatalogModels(LiveCatalogModels):
             return None
         # Only a local engine's lane has a server that holds models; a hosted lane's entries state no install.
         return _entries(models, server_read=_server_read(record) and provider in _ENGINE_LANES)
+
+    @override
+    def lane_recommended(self, provider: str, transport: str) -> dict[str, str] | None:
+        """Return the lane's recommended model per capability, each one of its entries; ``None`` when unstated."""
+        record = self._lane_record(provider, transport)
+        if record is _Unread.UNREAD or record is None:
+            return None
+        catalog = record.get("catalog")
+        if not isinstance(catalog, Mapping):
+            return None
+        recommended, models = catalog.get("recommended"), catalog.get("models")
+        if not isinstance(recommended, Mapping) or not isinstance(models, list):
+            return None
+        listed = {model.get("model") for model in models if isinstance(model, Mapping)}
+        # Like a declared lane's, a recommendation names one of the lane's own entries.
+        return {
+            capability: model
+            for capability, model in recommended.items()
+            if isinstance(capability, str) and isinstance(model, str) and model in listed
+        }
 
     @override
     def lane_background(self, provider: str, transport: str) -> LiveLaneBackground | None:

@@ -310,6 +310,20 @@ class ProviderSettingsRefusalCode(StrEnum):
     """Produced at dispatch for a frontend that may not change credentials, never by the service."""
     MODEL_LIST_FULL = "model_list_full"
     """The local model list already holds as many added models as it keeps."""
+    MODEL_NAME_INVALID = "model_name_invalid"
+    """The model name breaks the catalogue's model id rule."""
+    LANE_NOT_SERVED = "lane_not_served"
+    """The catalogue serves this profile no such lane: it is unknown, not on this computer where one must be, or it
+    belongs to the local engine the profile does not run."""
+    MODEL_NOT_LISTED = "model_not_listed"
+    """The model is not on the list of the lane on this computer: the catalogue recommends it not, nor did the person
+    add it."""
+    TASK_KIND_NOT_SERVED = "task_kind_not_served"
+    """The agent's catalogue serves no task kind of that name."""
+    EFFORT_NOT_OFFERED = "effort_not_offered"
+    """The running agent does not state the effort for the lane and model: none is named, or it lists it not."""
+    LIST_UNREADABLE = "list_unreadable"
+    """The stored model list cannot be read; only its guarded reset changes it."""
     UNKNOWN = "unknown"
 
 
