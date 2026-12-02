@@ -13187,6 +13187,7 @@ workspace:
         records: Teu, substitueix els teus registres
         registers: Teu, substitueix el teu registre
         your_entries: Teu, substitueix el que vas escriure
+      this_declaration: D'aquesta declaració
     outcome:
       failed: No s'ha pogut fer. Torna-ho a provar.
       not_done: No s'ha fet; no ha canviat res.

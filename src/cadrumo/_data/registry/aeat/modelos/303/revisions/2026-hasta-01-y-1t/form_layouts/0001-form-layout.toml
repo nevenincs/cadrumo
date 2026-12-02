@@ -248,7 +248,7 @@ placements = [
     { casilla_id = "iva.soportado.interiores.base", kind = "working_figure" },
     { casilla_id = "iva.soportado.interiores.bienes-inversion", kind = "working_figure" },
     { casilla_id = "iva.soportado.interiores.bienes-inversion.base", kind = "working_figure" },
-    { casilla_id = "112", kind = "unplaced", unplaced_reason = "no_official_anchor" },
+    { casilla_id = "112", kind = "working_figure" },
 ]
 
 [[revisions.2026-hasta-01-y-1t.form_layouts.pages]]

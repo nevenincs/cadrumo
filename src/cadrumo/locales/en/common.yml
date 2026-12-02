@@ -12929,6 +12929,7 @@ workspace:
         records: Yours, replaces your records
         registers: Yours, replaces your register
         your_entries: Yours, replaces your entry
+      this_declaration: From this declaration
     outcome:
       failed: It could not be done. Try again.
       not_done: It was not done; nothing changed.

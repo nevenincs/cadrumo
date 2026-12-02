@@ -101,5 +101,14 @@ def resolver_value_source(supplied: CalculationSourceRef) -> ModeloFormValueSour
 FIXED_BY_THE_FORM: Final[ModeloFormValueSource] = ModeloFormValueSource(family=SourceFamily.FIXED_BY_DESIGN)
 """The source of a value the declared layout fixes as a design constant, with no binding behind it."""
 
+OF_THIS_DECLARATION: Final[ModeloFormValueSource] = ModeloFormValueSource(family=SourceFamily.THIS_DECLARATION)
+"""The source of an identification box the declaration fills from its own address: its exercise or its period."""
 
-__all__ = ["FIXED_BY_THE_FORM", "bound_value_source", "earlier_filings", "resolver_value_source"]
+
+__all__ = [
+    "FIXED_BY_THE_FORM",
+    "OF_THIS_DECLARATION",
+    "bound_value_source",
+    "earlier_filings",
+    "resolver_value_source",
+]

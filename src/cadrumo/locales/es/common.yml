@@ -13212,6 +13212,7 @@ workspace:
         records: Tuyo, sustituye a tus registros
         registers: Tuyo, sustituye a tu registro
         your_entries: Tuyo, sustituye a lo que escribiste
+      this_declaration: De esta declaración
     outcome:
       failed: No se ha podido hacer. Inténtalo de nuevo.
       not_done: No se ha hecho; no ha cambiado nada.

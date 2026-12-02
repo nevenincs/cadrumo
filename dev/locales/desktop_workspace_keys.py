@@ -12,7 +12,7 @@ def _composed_families(
     filing_copies: Callable[[], tuple[str, ...]],
 ) -> dict[str, tuple[str, ...]]:
     from cadrumo.application.modelo.declarations_list import DeclarationListGroup
-    from cadrumo.application.modelo.source_policy import SourceFamily
+    from cadrumo.application.modelo.source_policy import BINDING_SOURCE_FAMILIES, SourceFamily
     from cadrumo.application.modelo.work_form_field_vocabulary import ModeloFormOrigin
     from cadrumo.application.modelo.work_form_findings import ModeloFormAttention
     from cadrumo.application.modelo.work_form_models import ModeloFormSourceState
@@ -132,7 +132,9 @@ def _composed_families(
                 }
             )
         ),
-        "workspace.modelo.origin_source.imported.": values(SourceFamily),
+        "workspace.modelo.origin_source.imported.": values(
+            family for family in SourceFamily if family in BINDING_SOURCE_FAMILIES
+        ),
         "workspace.modelo.sources.": values(
             state for state in ModeloFormSourceState if state is not ModeloFormSourceState.PRODUCED
         ),
@@ -347,7 +349,6 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.declarations.calendar.aeat.justificante_verified",
         "workspace.declarations.calendar.evidence.disagrees",
         "workspace.declarations.calendar.legal.due_today",
-        "workspace.declarations.calendar.legal.unknown",
         "workspace.declarations.calendar.user.filed",
         "workspace.declarations.destination.overview",
         "workspace.declarations.due.days_late",

@@ -181,7 +181,8 @@ export type SourceFamily =
   | "earlier_filings"
   | "aeat_draft"
   | "your_entries"
-  | "fixed_by_design";
+  | "fixed_by_design"
+  | "this_declaration";
 
 /**
  * What a filer may do about a value this source supplies.

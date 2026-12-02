@@ -13133,6 +13133,7 @@ workspace:
         records: A tiéd, felülírja a nyilvántartásaidat
         registers: A tiéd, felülírja a vezetett nyilvántartásodat
         your_entries: A tiéd, felülírja a bejegyzésedet
+      this_declaration: Ebből a bevallásból
     outcome:
       failed: Nem sikerült. Próbáld újra.
       not_done: Nem történt meg; semmi sem változott.

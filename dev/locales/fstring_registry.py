@@ -551,7 +551,7 @@ def _modelo_workbench_registrations() -> tuple[FStringKeyRegistration, ...]:
     )
     from cadrumo.application.modelo.edit_models import ModeloEditParseReason
     from cadrumo.application.modelo.edit_review_wording import WORDED_FINDING_CODES
-    from cadrumo.application.modelo.source_policy import SourceFamily
+    from cadrumo.application.modelo.source_policy import BINDING_SOURCE_FAMILIES, SourceFamily
     from cadrumo.application.modelo.work_form_field_vocabulary import (
         ModeloFormEditability,
         ModeloFormOrigin,
@@ -582,7 +582,12 @@ def _modelo_workbench_registrations() -> tuple[FStringKeyRegistration, ...]:
         ("origin", _enum_values(ModeloFormOrigin)),
         (
             "origin_source",
-            tuple(f"{origin.value}.{family.value}" for origin in SOURCE_WORDED_ORIGINS for family in SourceFamily),
+            tuple(
+                f"{origin.value}.{family.value}"
+                for origin in SOURCE_WORDED_ORIGINS
+                for family in SourceFamily
+                if family in BINDING_SOURCE_FAMILIES
+            ),
         ),
         ("editability", _enum_values(ModeloFormEditability)),
         ("not_writable", NOT_WRITABLE_REASONS),

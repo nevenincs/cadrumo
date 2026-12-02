@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import output_language, tr
 from ...core.models import STRICT_FROZEN_CONFIG
-from .source_policy import SourceFamily
+from .source_policy import BINDING_SOURCE_FAMILIES, SourceFamily
 from .work_form_field_vocabulary import (
     ModeloFormAddressV1,
     ModeloFormOrigin,
@@ -46,10 +46,10 @@ TYPING_EFFECTS: Final[tuple[str, ...]] = (
     "clear",
     "restore",
     *(f"set_{item.value}" for item in ModeloFormDisplacement),
-    *(f"replaces_{family.value}" for family in SourceFamily),
+    *(f"replaces_{family.value}" for family in SourceFamily if family in BINDING_SOURCE_FAMILIES),
     f"replaces_{_NAMED_FILING}",
 )
-"""Every effect a change can state; a replaced source is named by its family."""
+"""Every effect a change can state; a replaced source is named by its family, which only a binding's can be."""
 
 
 def _effect_key(effect: str) -> str:

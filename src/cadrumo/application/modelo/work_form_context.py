@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from decimal import Decimal
 
 from ...core.absence_attestation_family import AbsenceAttestationFamily
 from ...core.casilla_id import CasillaId
@@ -26,6 +27,7 @@ from ...domain.modelos.calculation_revision_sources import (
     bound_binding_source_refs,
     bound_input_source_refs,
 )
+from .binding_resolution import resolve_declaration_address_inputs
 from .calculation_note_gate import NO_SOURCE_DISAGREEMENT_RESOLUTIONS, SourceDisagreementResolutions
 from .calculation_required_inputs import calculation_required_inputs
 from .caller_context import caller_context_of
@@ -188,6 +190,14 @@ class WorkFormContext:
         self.stated = _stated_absences(revision, self.bindings)
         self.placed_boxes: dict[str, str] = {}
         self.casillas_by_export_position = _export_position_index(snapshot, self.bindings)
+        # The identification boxes the declaration fills from its own address, with the values it gives them.
+        address = resolve_declaration_address_inputs(
+            snapshot.revision, filing_year=review.filing_year, period=review.period
+        )
+        self.address_values: Mapping[str, Decimal | str] = {
+            **{str(casilla_id): value for casilla_id, value in address.casilla_inputs.items()},
+            **{str(casilla_id): value for casilla_id, value in address.text_casilla_inputs.items()},
+        }
 
 
 def _stated_absences(

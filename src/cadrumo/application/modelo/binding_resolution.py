@@ -398,18 +398,31 @@ def _resolve_declaration_period_inputs(
     declaration_kind: FilingDeclarationKind,
 ) -> DeclarationPeriodInputs:
     """Return informational-casilla inputs sourced from the declaration's filing context."""
+    address = resolve_declaration_address_inputs(revision, filing_year=filing_year, period=period)
+    resolved_text = dict(address.text_casilla_inputs)
+    declaration_kind_id = _informational_semantic_role_casilla_id(revision, "tipo_declaracion")
+    if declaration_kind_id is not None:
+        resolved_text[declaration_kind_id] = declaration_kind.value
+    return DeclarationPeriodInputs(casilla_inputs=dict(address.casilla_inputs), text_casilla_inputs=resolved_text)
+
+
+def resolve_declaration_address_inputs(
+    revision: ModeloRevision, *, filing_year: int, period: Period
+) -> DeclarationPeriodInputs:
+    """Resolve the declaration's address, its exercise and period, into informational casilla inputs.
+
+    These are the values :func:`resolve_declaration_period_inputs` gives the
+    ``filing_year`` and ``filing_period`` roles, known from the work's address
+    alone, so a form can show them before anything is calculated.
+    """
     resolved: dict[CasillaId, Decimal] = {}
     filing_year_id = _informational_semantic_role_casilla_id(revision, "filing_year")
     if filing_year_id is not None:
         resolved[filing_year_id] = Decimal(filing_year)
-
     resolved_text: dict[CasillaId, str] = {}
     filing_period_id = _informational_semantic_role_casilla_id(revision, "filing_period")
     if filing_period_id is not None:
         resolved_text[filing_period_id] = period.registry_token
-    declaration_kind_id = _informational_semantic_role_casilla_id(revision, "tipo_declaracion")
-    if declaration_kind_id is not None:
-        resolved_text[declaration_kind_id] = declaration_kind.value
     return DeclarationPeriodInputs(casilla_inputs=resolved, text_casilla_inputs=resolved_text)
 
 
@@ -444,6 +457,7 @@ __all__ = [
     "lift_previous_filing_casilla_overrides_to_bindings",
     "reject_binding_channel_mismatch",
     "resolve_borrador_source_tier",
+    "resolve_declaration_address_inputs",
     "resolve_declaration_period_inputs",
     "resolve_profile_source_tier",
 ]
