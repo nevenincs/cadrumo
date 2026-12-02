@@ -440,17 +440,24 @@ def _received_invoice_document_finding(invoice: Invoice) -> ModeloVerificationFi
 
 
 def _issued_invoice_document_finding(invoice: Invoice) -> ModeloVerificationFinding:
-    """The advisory for an issued invoice charging a cuota whose copy is not stored."""
+    """The advisory for an issued invoice charging a cuota whose copy is not stored.
+
+    It names the invoice by number, date and total; the customer is left to the
+    invoice itself, which its ``invoice_id`` opens to attach the copy.
+    """
     return ModeloVerificationFinding(
         kind=ModeloVerificationFindingKind.ADVISORY,
         severity=ModeloVerificationFindingSeverity.WARNING,
-        message_locale_key="application.modelo.findings.transaction_evidence_missing_output",
+        message_locale_key="application.modelo.findings.issued_invoice_source_document_missing",
         message_facts={
             "diagnostic_reason_code": "missing_transaction_evidence",
             "source_kind_code": MISSING_OUTPUT_IVA_EVIDENCE_SOURCE_KIND,
             "binding_id": invoice.invoice_id,
             "invoice_id": invoice.invoice_id,
             "invoice_number": invoice.invoice_number,
+            "invoice_date": invoice.issued_at.isoformat(),
+            "invoice_total": invoice.grand_total,
+            "invoice_currency": invoice.currency,
         },
         legal_refs=MISSING_EVIDENCE_LEGAL_REFS,
     )

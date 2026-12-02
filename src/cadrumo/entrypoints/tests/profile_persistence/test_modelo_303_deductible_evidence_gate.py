@@ -52,8 +52,10 @@ from ....application.modelo.export_ports import ModeloExportPorts
 from ....application.modelo.filing_action_ports import FilingActionPorts
 from ....application.modelo.filing_actions import ModeloFilingEvidenceMissingError, file_modelo_revision
 from ....application.modelo.verification_actions import verify_modelo_revision_with_preconditions
+from ....application.modelo.verification_finding_contracts import ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY
 from ....application.modelo.verification_gate_findings import missing_evidence_findings
 from ....application.modelo.verification_repository_ports import VerificationRepositoryBundle
+from ....application.modelo.work_form_findings import ModeloFormIssue
 from ....application.modelo.work_form_next_step import ModeloFormNextAction, form_next_step
 from ....application.modelo.work_form_service import load_modelo_work_form
 from ....application.modelo.work_lifecycle import create_work_unit
@@ -808,9 +810,10 @@ def test_an_issued_invoice_without_its_copy_warns_until_its_document_is_stored(
     what the revision declares. RD 1619/2012 art. 2 makes the issued factura the
     output document: while the records hold no document for it, verification
     warns and names the invoice, without blocking; once its copy is stored with
-    it, the warning goes.
+    it, the warning goes. The warning names the invoice by number, date and
+    total, and leads to that invoice, as a received one does.
     """
-    output_key = "application.modelo.findings.transaction_evidence_missing_output"
+    output_key = ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         revision, sale, _purchase, wu_repo, cr_repo, filing_repo, vr_repo, event_repo, tx_repo = (
             _calculate_irene_revision(profile.repository, operation=operation)
@@ -880,6 +883,16 @@ def test_an_issued_invoice_without_its_copy_warns_until_its_document_is_stored(
                 created.invoice.invoice_id,
             )
         ]
+        named = output[0].message_facts
+        assert (
+            named["invoice_number"],
+            named["invoice_date"],
+            named["invoice_total"],
+            named["invoice_currency"],
+        ) == ("V-0001", date(_YEAR, 2, 10).isoformat(), Decimal("1210.00"), "EUR")
+        issue = ModeloFormIssue(finding=output[0])
+        assert issue.open_invoice_id == created.invoice.invoice_id
+        assert issue.action_locale_key == "application.modelo.work_form.finding_action.attach_invoice_document"
 
         add_attachment(
             AttachmentStore(objects=profile.repository),
