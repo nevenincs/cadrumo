@@ -167,6 +167,8 @@ def judge_profile_fact_changes(
 ) -> JudgedProfileFactChanges:
     """Judge ``changes`` against ``current`` exactly as the write door does, opening no storage.
 
+    ``current`` is the stored :class:`UserProfileRecord` the changes apply to.
+
     Raises:
         ProfileSchemaValidationError: An undated change to a path stated per
             ejercicio, or a blocking schema issue the change opens.
