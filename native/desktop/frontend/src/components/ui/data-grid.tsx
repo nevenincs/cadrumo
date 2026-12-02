@@ -581,6 +581,13 @@ function DataGrid<R>({
             aria-colcount={ordered.length}
             aria-multiselectable={selection ? true : undefined}
             className="isolate min-h-0 flex-1 overflow-auto overscroll-contain"
+            // A cell the browser brings into view (a focus, a pointer that
+            // reaches for it) stops clear of the pinned groups, not under
+            // them where the pinned cell would take its clicks.
+            style={{
+              scrollPaddingInlineStart: layout.startCover,
+              scrollPaddingInlineEnd: layout.endCover,
+            }}
             onScroll={onScroll}
             onKeyDown={onKeyDown}
             onFocus={() => setFocused(true)}
