@@ -194,7 +194,8 @@ class LedgerExportExecutor:
                 tracker.call_writer(write)
                 artifact_confirmed = True
 
-            # The file names each linked invoice by its number and its counterparty's NIF.
+            # The file names each linked invoice by its number and its counterparty's NIF, and
+            # a movement that pays invoices states their IVA.
             invoices = ports.invoice_repository.load().invoices
             with validating_governed_facts(context.authority_operation):
                 result = export_ledger_transactions(
@@ -212,6 +213,7 @@ class LedgerExportExecutor:
                     bucket_event_repository=ports.bucket_event_repository,
                     mutation_writer=publish,
                     invoices=invoices,
+                    operation=context.authority_operation,
                 )
             return LedgerExportProjection.model_validate(
                 {

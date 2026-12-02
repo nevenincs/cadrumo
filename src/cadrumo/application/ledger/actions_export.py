@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from ...core.atomic_write import atomic_write_bytes
 from ...core.decimal.formatting import format_decimal
@@ -24,6 +25,7 @@ from ...domain.buckets.event import BucketEventObjectType, BucketEventType
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
+from ..aggregation.invoice_iva_source import partition_invoice_payments, with_movement_side_links
 from ..export.tabular import ExportSerializationFormat, serialize_tabular_rows
 from .actions_common import (
     build_ledger_bucket_event,
@@ -41,6 +43,9 @@ from .models import (
 )
 from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
 
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
 
 def export_ledger_transactions(
     command: LedgerExportCommand,
@@ -50,11 +55,15 @@ def export_ledger_transactions(
     occurred_at: datetime | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     invoices: Mapping[str, Invoice] | None = None,
+    operation: PinnedAuthorityOperation | None = None,
 ) -> LedgerExportResult:
     """Export rows for a :class:`~cadrumo.application.ledger.models.LedgerExportCommand`.
 
     ``invoices`` is the profile's invoice catalogue by id; the file names each
-    linked invoice from it, and without it names none.
+    linked invoice from it, and without it names none. A movement that pays
+    invoices states their IVA, the source a 303 declares from, in its tax
+    columns; ``operation`` is the authority that partition and the invoices'
+    rates are read under, and is required with ``invoices``.
 
     Returns:
         :class:`~cadrumo.application.ledger.models.LedgerExportResult`: The export outcome.
@@ -74,6 +83,7 @@ def export_ledger_transactions(
     fieldnames, cells = readable_export_table(
         _ledger_export_transactions(catalogue, include_inactive=command.include_inactive, period=command.period),
         invoices=invoices or {},
+        paid_invoices=_paid_invoices(catalogue, bucket_id=command.bucket_id, invoices=invoices, operation=operation),
         language=command.language,
         include_inactive=command.include_inactive,
         typed=command.export_format is ExportSerializationFormat.XLSX,
@@ -142,6 +152,39 @@ def export_ledger_transactions(
         payload=serialized.payload,
         bucket_event_ids=(event.event_id,),
     )
+
+
+def _paid_invoices(
+    catalogue: TransactionCatalogue,
+    *,
+    bucket_id: str,
+    invoices: Mapping[str, Invoice] | None,
+    operation: PinnedAuthorityOperation | None,
+) -> dict[str, tuple[Invoice, ...]]:
+    """Each movement that pays invoices, with the invoices it pays, as the IVA source partition reads them.
+
+    The link is read from either record and the whole catalogue is read, so an
+    invoice paid in instalments outside the exported period still names every
+    movement that pays it.
+    """
+    if invoices is None or len(invoices) == 0:
+        return {}
+    if operation is None:
+        raise ValueError("a ledger export that reads invoices needs the authority they are read under")
+    partition = partition_invoice_payments(
+        with_movement_side_links(tuple(invoices.values()), window=catalogue),
+        bucket_id=bucket_id,
+        linked_movements=catalogue,
+        operation=operation,
+    )
+    paid: dict[str, list[Invoice]] = {}
+    for invoice in partition.source_invoices:
+        for transaction_id in invoice.linked_transaction_ids:
+            paid.setdefault(transaction_id, []).append(invoice)
+    return {
+        transaction_id: tuple(sorted(paying, key=lambda invoice: invoice.invoice_id))
+        for transaction_id, paying in paid.items()
+    }
 
 
 def _ledger_export_transactions(
