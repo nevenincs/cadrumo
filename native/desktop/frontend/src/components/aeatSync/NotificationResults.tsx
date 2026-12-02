@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -33,10 +33,17 @@ function Row({
   const received = formatDay(language, row.received_on);
   const readOn = row.read_on ? formatDay(language, row.read_on) : null;
   const { openDocument, captureDocument } = documents?.port ?? {};
-  const door =
-    row.document !== null && documents && openDocument && captureDocument
-      ? { document: row.document, openDocument, captureDocument }
-      : null;
+  // One door for as long as what it reaches stays the same: the document
+  // reads itself again whenever its port changes, and a new port on every
+  // draw would read it without end.
+  const document = row.document;
+  const door = useMemo(
+    () =>
+      document !== null && openDocument && captureDocument
+        ? { document, openDocument, captureDocument }
+        : null,
+    [document, openDocument, captureDocument],
+  );
   return (
     <li
       data-read={row.read}
