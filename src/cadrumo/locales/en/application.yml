@@ -2578,7 +2578,6 @@ application:
       origin_computed: Calculated
       origin_fixed_by_design: Fixed by the official form
       origin_informational: For information
-      origin_input: Input
       origin_projection_only: Shown on the form only
       origin_result: Result of the return
       origin_subtotal: Settlement subtotal
@@ -2590,8 +2589,8 @@ application:
       resolutions_heading: Accepted source disagreements
       section_off_form: Other figures of the calculation
       section_unnamed: Boxes
-      signature_meaning: Cadrumo signed this PDF with your profile's key, so any later
-        change to it shows when it is checked.
+      signature_meaning: Cadrumo signed what this PDF shows and says with your profile's
+        key.
       sources_heading: What the calculation rests on
       sources_invoices: 'Invoices it rests on:'
       sources_invoices_missing: 'Invoices the calculation read that are no longer
@@ -3574,8 +3573,8 @@ application:
       invoices_heading: Invoices it is based on, by date
       invoices_missing: 'Invoices no longer in your catalogue: {count}'
       manual_heading: Values entered by hand
-      manual_line: 'Box {number}: {value}'
-      manual_line_note: 'Box {number}: {value} · {note}'
+      manual_line: 'Box {number} · {label}: {value}'
+      manual_line_note: 'Box {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notes: {notes}'
@@ -4849,9 +4848,6 @@ application:
           filing_status_supersedido: 'Superseded: historical'
           filing_status_vigente: Current
           finding: Note
-          finding_amount_attribution_unavailable: Some results do not say which movements
-            they come from; they are saved results, not totals inferred from nearby
-            rows.
           finding_captured_ledger_unavailable: This calculation did not keep the ledger
             movements behind it; today's movements were not put in their place.
           finding_count: Number of notes
@@ -4859,8 +4855,6 @@ application:
             does not keep the exact version of the rules it was made with; it is shown
             as saved.
           finding_other: A note on the saved review.
-          finding_saved_display_semantics_unavailable: Values keep their saved decimals;
-            currency, unit and rounding are not inferred.
           finding_saved_form_layout_unavailable: The saved calculation does not keep
             its original form layout; this review shows tables, not today's form.
           fx_rate: Exchange rate
@@ -4879,7 +4873,6 @@ application:
           linked_invoice_unnamed: Linked invoice with no number in your catalogue
           media_type: File type
           missing_data: Missing data
-          modelo: Modelo
           movement: Movement
           movements_notice: Ledger movements saved with the calculation. Amounts are
             magnitudes; the direction is shown separately.
@@ -4891,7 +4884,6 @@ application:
           not_ledger_source: Not from a movement
           overview: Review overview
           overview_hint: The Guía tab summarises this review.
-          period: Year and period
           recargo_amount: Recargo de equivalencia amount
           reference: Box, movement or document
           result_count: Saved result count

@@ -12704,7 +12704,7 @@ workspace:
           detail: Aláírt PDF, amely minden számot elmagyaráz. Nem igazolja a benyújtást.
         calculation_review_xlsx:
           action: Munkafüzet mentése
-          detail: Minden rovat a képletével, táblázatfájlban.
+          detail: Minden rovat összege és az alátámasztó tételek, táblázatfájlban.
         export_archive:
           action: Archívum létrehozása
           detail: ZIP fájl egy olvasható összefoglalóval és a bevallás hivatalos fájljával.

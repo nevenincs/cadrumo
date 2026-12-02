@@ -229,7 +229,7 @@ def _movement_lines(
                 tr(
                     _MANUAL_LINE_LOCALE_KEYS[numbered, bool(entry.note)],
                     number=row.printed_number if row is not None else "",
-                    label=row.label if row is not None else "",
+                    label=row.label if row is not None else casilla.label if casilla is not None else "",
                     value=value,
                     note=entry.note or "",
                     locale=locale,

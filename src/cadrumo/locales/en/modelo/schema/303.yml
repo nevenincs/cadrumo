@@ -9,7 +9,7 @@ modelo:
             label: Accrued VAT, general regime super-reduced 4% rate - Rate percentage
           dr303-02-tipo-operador:
             label: Rate stated for box 02 when the 4% and 5% tax amounts are equal
-              (part of official box 02)
+              (part of box 02)
           dr303-03:
             label: Accrued VAT, general regime super-reduced 4% rate - Tax amount
           dr303-04:
@@ -231,56 +231,56 @@ modelo:
             label: Self-assessment tax year
           iva-autoconsumo-promotor-base:
             label: Total tax base of the property developer's self-supply from the
-              profile, not split by rate (construction cost, Art. 9 + Art. 79 LIVA)
+              profile, not split by rate (construction cost)
           iva-autoconsumo-promotor-base-por-tipo:
             label: Sum of the property developer's self-supply bases declared by rate
           iva-autoconsumo-promotor-general-base:
             label: Tax base of the property developer's self-supply at the standard
-              rate (21%) (part of official box 07)
+              rate (21%) (part of box 07)
           iva-autoconsumo-promotor-reducido-base:
             label: Tax base of the property developer's self-supply at the reduced
-              rate (10%) (part of official box 04)
+              rate (10%) (part of box 04)
           iva-autoconsumo-promotor-super-reducido-base:
             label: Tax base of the property developer's self-supply at the super-reduced
-              rate (4%) (part of official box 01)
+              rate (4%) (part of box 01)
           iva-base-autorepercutida-interior-devengado:
             label: Taxable base of accrued reverse-charge VAT on domestic transactions
-              (LIVA art. 84.Uno.2; official box 12)
+              (box 12)
           iva-base-autorepercutida-intracomunitaria-devengado:
             help: Add up the self-charged taxable base accrued on intra-Community
               acquisitions.
             label: Taxable base of accrued reverse-charge VAT on intra-Community acquisitions
-              (LIVA art. 13 + art. 15 + art. 84.Uno.2; official boxes 10/11)
+              (boxes 10 and 11)
           iva-base-imponible-autorepercutida-interior-deducible:
             label: Deductible reverse-charge taxable base on current domestic transactions
-              (LIVA art. 84.Uno.2; part of official box 28)
+              (part of box 28)
           iva-base-imponible-autorepercutida-interior-deducible-bienes-inversion:
             label: Deductible reverse-charge taxable base on domestic capital goods
-              (LIVA art. 84.Uno.2; part of official box 30)
+              (part of box 30)
           iva-base-imponible-soportada-interiores:
             label: Taxable base of input VAT on current domestic transactions (part
-              of official box 28)
+              of box 28)
           iva-base-imponible-soportada-interiores-bienes-inversion:
             label: Taxable base of input VAT on domestic capital-goods transactions
-              (part of official box 30)
+              (part of box 30)
           iva-base-modificacion-bases-cuotas:
             label: Taxable base of the modification the period's rectification invoices
-              make (LIVA art. 80 and art. 89; official box 14)
+              make (box 14)
           iva-base-modificacion-bases-cuotas-operador:
             label: Taxable base of the modification you state yourself, for what the
-              catalogue holds no document for (official box 14)
+              catalogue holds no document for (box 14)
           iva-base-repercutida-general:
             label: Taxable base of output VAT at the standard rate (21%) (part of
-              official box 07)
+              box 07)
           iva-base-repercutida-reducido:
-            label: Taxable base of output VAT at the reduced rate (10%) (part of official
-              box 04)
+            label: Taxable base of output VAT at the reduced rate (10%) (part of box
+              04)
           iva-base-repercutida-reducido-5:
             label: Taxable base of output VAT at the 5% reduced rate on electricity
-              supplies (part of official box 01)
+              supplies (part of box 01)
           iva-base-repercutida-super-reducido:
             label: Taxable base of output VAT at the super-reduced rate (4%) (part
-              of official box 01)
+              of box 01)
           iva-compensacion-aplicada-periodo:
             label: VAT credit from previous periods applied in this period
           iva-compensacion-disponible-fin-periodo:
@@ -293,48 +293,45 @@ modelo:
             label: VAT credit from previous periods carried forward to later periods
           iva-cuota-autorepercutida-interior-deducible:
             label: Deductible reverse-charge VAT on current domestic transactions
-              (LIVA art. 84.Uno.2 + art. 92; part of official box 29)
+              (part of box 29)
           iva-cuota-autorepercutida-interior-deducible-bienes-inversion:
-            label: Deductible reverse-charge VAT on domestic capital goods (LIVA art.
-              84.Uno.2 + art. 92; part of official box 31)
+            label: Deductible reverse-charge VAT on domestic capital goods (part of
+              box 31)
           iva-cuota-autorepercutida-interior-devengado:
-            label: Accrued reverse-charge VAT on domestic transactions (LIVA art.
-              84.Uno.2; official box 13)
+            label: Accrued reverse-charge VAT on domestic transactions (box 13)
           iva-cuota-autorepercutida-intracomunitaria:
-            label: Reverse-charge VAT amount on intra-Community acquisitions (LIVA
-              art. 84.Uno.2)
+            label: Reverse-charge VAT amount on intra-Community acquisitions
           iva-cuota-autorepercutida-intracomunitaria-deducible:
-            label: Deductible reverse-charge VAT on intra-Community acquisitions (LIVA
-              art. 13 + art. 15 + art. 84.Uno.2 + art. 92; official boxes 36/37)
+            label: Deductible reverse-charge VAT on intra-Community acquisitions (boxes
+              36 and 37)
           iva-cuota-autorepercutida-intracomunitaria-devengado:
-            label: Accrued reverse-charge VAT on intra-Community acquisitions (LIVA
-              art. 13 + art. 15 + art. 84.Uno.2; official boxes 10/11)
+            label: Accrued reverse-charge VAT on intra-Community acquisitions (boxes
+              10 and 11)
           iva-cuota-deducible-total:
             label: Total deductible VAT amount
           iva-cuota-devengada-general:
             label: Accrued VAT amount at the standard rate (21%), including the property
-              developer's self-supply (official box 09)
+              developer's self-supply (box 09)
           iva-cuota-devengada-reducido:
             label: Accrued VAT amount at the reduced rate (10%), including the property
-              developer's self-supply (official box 06)
+              developer's self-supply (box 06)
           iva-cuota-devengada-super-reducido:
             label: Accrued VAT amount at the super-reduced rate (4%), including the
-              property developer's self-supply (official box 03)
+              property developer's self-supply (box 03)
           iva-cuota-devengada-total:
             label: Total accrued VAT amount
           iva-cuota-modificacion-bases-cuotas:
             label: Tax amount of the modification the period's rectification invoices
-              make (LIVA art. 80 and art. 89; official box 15)
+              make (box 15)
           iva-cuota-modificacion-bases-cuotas-operador:
             label: Tax amount of the modification you state yourself, for what the
-              catalogue holds no document for (official box 15)
+              catalogue holds no document for (box 15)
           iva-cuota-modificacion-recargo:
             label: Recargo de equivalencia amount of the modification the period's
-              rectification invoices make (LIVA art. 80 and art. 161; official box
-              26)
+              rectification invoices make (box 26)
           iva-cuota-modificacion-recargo-operador:
             label: Recargo de equivalencia amount of the modification you state yourself,
-              for what the catalogue holds no document for (official box 26)
+              for what the catalogue holds no document for (box 26)
           iva-cuota-repercutida-general:
             help: Total output VAT calculated at the standard 21% rate.
             label: Output VAT amount at the standard rate (21%)
@@ -342,7 +339,7 @@ modelo:
             label: Output VAT amount at the reduced rate (10%)
           iva-cuota-repercutida-reducido-5:
             label: Output VAT at the 5% reduced rate on electricity supplies (part
-              of official box 03)
+              of box 03)
           iva-cuota-repercutida-reducido-transitorio:
             help: Transitional box under RD-ley 4/2024 for the reduced rate, coexisting
               with the ordinary 10% reduced rate.
@@ -354,13 +351,11 @@ modelo:
               coexisting with the ordinary 4% super-reduced rate.
             label: Output VAT amount at the transitional super-reduced rate (2%)
           iva-cuota-soportada-importaciones:
-            label: Deductible input VAT on imports of current goods (LIVA art. 17
-              + art. 92; official box 33)
+            label: Deductible input VAT on imports of current goods (box 33)
           iva-cuota-soportada-interiores:
             label: Deductible input VAT on domestic current transactions
           iva-cuota-soportada-interiores-bienes-inversion:
-            label: Input VAT on domestic capital-goods transactions (part of official
-              box 31)
+            label: Input VAT on domestic capital-goods transactions (part of box 31)
           iva-importe-rectificacion:
             label: Corrective return - correction amount
           iva-prorrata-porcentaje:
@@ -375,25 +370,23 @@ modelo:
           iva-recargo-equivalencia-super-reducido:
             label: Equivalence surcharge on the super-reduced 4% rate - Tax amount
           iva-rectificacion-deducciones-importaciones-base:
-            label: Adjustment of deductions on imports - Base (part of official box
-              40)
+            label: Adjustment of deductions on imports - Base (part of box 40)
           iva-rectificacion-deducciones-importaciones-cuota:
-            label: Adjustment of deductions on imports - Tax amount (part of official
-              box 41)
+            label: Adjustment of deductions on imports - Tax amount (part of box 41)
           iva-rectificacion-deducciones-interiores-base:
             label: Adjustment of deductions on domestic transactions - Base (part
-              of official box 40)
+              of box 40)
           iva-rectificacion-deducciones-interiores-cuota:
             label: Adjustment of deductions on domestic transactions - Tax amount
-              (part of official box 41)
+              (part of box 41)
           iva-rectificacion-deducciones-inversion-sujeto-pasivo-base:
             label: Adjustment of deductions on reverse-charge transactions, domestic
-              and intra-Community - Base (part of official box 40)
+              and intra-Community - Base (part of box 40)
           iva-rectificacion-deducciones-inversion-sujeto-pasivo-cuota:
             label: Adjustment of deductions on reverse-charge transactions, domestic
-              and intra-Community - Tax amount (part of official box 41)
+              and intra-Community - Tax amount (part of box 41)
           iva-regularizacion-inversiones:
-            label: Capital goods adjustment (LIVA arts. 107-110)
+            label: Capital goods adjustment
           iva-resultado-autoliquidacion:
             help: Data declared in modelo 303, taken from the official record design.
           iva-resultado-final:

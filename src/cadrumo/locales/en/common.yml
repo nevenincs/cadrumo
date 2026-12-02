@@ -12509,7 +12509,7 @@ workspace:
           detail: A signed PDF explaining every figure. It is not proof of filing.
         calculation_review_xlsx:
           action: Save workbook
-          detail: Every box with its formula, as a spreadsheet file.
+          detail: Each box's figure and the entries behind it, as a spreadsheet file.
         export_archive:
           action: Create archive
           detail: A ZIP with a summary to read and the official return file. It carries

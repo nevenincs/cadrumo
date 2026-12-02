@@ -2700,7 +2700,6 @@ application:
       origin_computed: Calculat
       origin_fixed_by_design: Fixat pel model oficial
       origin_informational: Informatiu
-      origin_input: Dada d'entrada
       origin_projection_only: Només figura al model
       origin_result: Resultat de la declaració
       origin_subtotal: Subtotal de la liquidació
@@ -2712,8 +2711,8 @@ application:
       resolutions_heading: Discrepàncies entre fonts acceptades
       section_off_form: Altres xifres del càlcul
       section_unnamed: Caselles
-      signature_meaning: Cadrumo ha signat aquest PDF amb la clau del teu perfil,
-        de manera que qualsevol canvi posterior es detecta en comprovar-lo.
+      signature_meaning: Cadrumo ha signat amb la clau del teu perfil el que aquest
+        PDF mostra i diu.
       sources_heading: En què es basa el càlcul
       sources_invoices: 'Factures en què es basa:'
       sources_invoices_missing: 'Factures que el càlcul va llegir i que ja no són
@@ -3753,8 +3752,8 @@ application:
       invoices_heading: Factures en què es basa, per data
       invoices_missing: 'Factures que ja no són al teu catàleg: {count}'
       manual_heading: Dades introduïdes a mà
-      manual_line: 'Casella {number}: {value}'
-      manual_line_note: 'Casella {number}: {value} · {note}'
+      manual_line: 'Casella {number} · {label}: {value}'
+      manual_line_note: 'Casella {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notes: {notes}'
@@ -5081,9 +5080,6 @@ application:
           filing_status_supersedido: 'Substituït: històric'
           filing_status_vigente: Vigent
           finding: Observació
-          finding_amount_attribution_unavailable: Alguns resultats no indiquen de
-            quins moviments procedeixen; són resultats desats, no totals deduïts de
-            files properes.
           finding_captured_ledger_unavailable: Aquest càlcul no va conservar els moviments
             del llibre que el van alimentar; no s'han substituït pels actuals.
           finding_count: Nombre d'observacions
@@ -5091,8 +5087,6 @@ application:
             conserva la versió exacta de les normes amb què es va fer; es mostra tal
             com es va desar.
           finding_other: Observació sobre la revisió desada.
-          finding_saved_display_semantics_unavailable: Els valors conserven els decimals
-            desats; la moneda, la unitat i l'arrodoniment no es dedueixen.
           finding_saved_form_layout_unavailable: El càlcul desat no conserva el disseny
             original del formulari; aquesta revisió mostra taules, no el formulari
             actual.
@@ -5112,7 +5106,6 @@ application:
           linked_invoice_unnamed: Factura vinculada sense número al teu catàleg
           media_type: Tipus de fitxer
           missing_data: Dades absents
-          modelo: Modelo
           movement: Moviment
           movements_notice: Moviments del llibre desats amb el càlcul. Els imports
             són magnituds; el sentit s'indica a part.
@@ -5124,7 +5117,6 @@ application:
           not_ledger_source: No prové d'un moviment
           overview: Resum de la revisió
           overview_hint: La pestanya Guía resumeix aquesta revisió.
-          period: Any i període
           recargo_amount: Quota de recàrrec d'equivalència
           reference: Casella, moviment o document
           result_count: Nombre de resultats desats

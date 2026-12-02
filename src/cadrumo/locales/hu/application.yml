@@ -2665,7 +2665,6 @@ application:
       origin_computed: Számított
       origin_fixed_by_design: A hivatalos nyomtatvány rögzíti
       origin_informational: Tájékoztató
-      origin_input: Bemenő adat
       origin_projection_only: Csak a nyomtatványon szerepel
       origin_result: A bevallás eredménye
       origin_subtotal: Elszámolási részösszeg
@@ -2677,8 +2676,8 @@ application:
       resolutions_heading: Elfogadott forrás-eltérések
       section_off_form: A számítás további adatai
       section_unnamed: Rovatok
-      signature_meaning: A Cadrumo a profilod kulcsával aláírta ezt a PDF-et, így
-        minden későbbi módosítás kiderül az ellenőrzéskor.
+      signature_meaning: A Cadrumo a profilod kulcsával aláírta azt, amit ez a PDF
+        mutat és állít.
       sources_heading: Mire épül a számítás
       sources_invoices: 'A számlák, amelyekre épül:'
       sources_invoices_missing: 'A számítás által olvasott, de a katalógusodban már
@@ -3705,8 +3704,8 @@ application:
       invoices_heading: A számlák, amelyeken alapul, dátum szerint
       invoices_missing: 'A katalógusodban már nem szereplő számlák: {count}'
       manual_heading: Kézzel megadott értékek
-      manual_line: 'Rovat {number}: {value}'
-      manual_line_note: 'Rovat {number}: {value} · {note}'
+      manual_line: 'Rovat {number} · {label}: {value}'
+      manual_line_note: 'Rovat {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Megjegyzés: {notes}'
@@ -5023,9 +5022,6 @@ application:
           filing_status_supersedido: 'Felváltott: előzmény'
           filing_status_vigente: Aktuális
           finding: Megjegyzés
-          finding_amount_attribution_unavailable: Egyes eredményeknél nem látszik,
-            mely tételekből származnak; ezek mentett eredmények, nem a közeli sorokból
-            kikövetkeztetett összegek.
           finding_captured_ledger_unavailable: Ez a számítás nem őrizte meg a mögötte
             álló főkönyvi tételeket; a mai tételek nem kerültek a helyükre.
           finding_count: Megjegyzések száma
@@ -5033,9 +5029,6 @@ application:
             nem őrzi meg a szabályok pontos változatát, amellyel készült; mentett
             formájában látod.
           finding_other: Megjegyzés a mentett áttekintéshez.
-          finding_saved_display_semantics_unavailable: Az értékek megtartják a mentett
-            tizedesjegyeket; a pénznemet, a mértékegységet és a kerekítést nem következtetjük
-            ki.
           finding_saved_form_layout_unavailable: A mentett számítás nem őrzi meg az
             eredeti nyomtatványelrendezést; ez az áttekintés táblázatokat mutat, nem
             a mai nyomtatványt.
@@ -5055,7 +5048,6 @@ application:
           linked_invoice_unnamed: Kapcsolt számla, a katalógusodban nincs száma
           media_type: Fájltípus
           missing_data: Hiányzó adatok
-          modelo: Bevallási nyomtatvány
           movement: Tétel
           movements_notice: A számítással mentett főkönyvi tételek. Az összegek abszolút
             értékek; az irányt külön oszlop mutatja.
@@ -5067,7 +5059,6 @@ application:
           not_ledger_source: Nem tételből származik
           overview: Az áttekintés összefoglalója
           overview_hint: A Guía lap összefoglalja ezt az áttekintést.
-          period: Év és időszak
           recargo_amount: Recargo de equivalencia összege
           reference: Bevallási mező, tétel vagy dokumentum
           result_count: Mentett eredmények száma

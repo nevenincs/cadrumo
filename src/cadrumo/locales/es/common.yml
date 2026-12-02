@@ -12788,7 +12788,8 @@ workspace:
           detail: Un PDF firmado que explica cada cifra. No prueba la presentación.
         calculation_review_xlsx:
           action: Guardar el libro
-          detail: Cada casilla con su fórmula, en una hoja de cálculo.
+          detail: La cifra de cada casilla y los movimientos que la sostienen, en
+            una hoja de cálculo.
         export_archive:
           action: Crear el archivo
           detail: Un ZIP con un resumen para leer y el fichero oficial de la declaración.

@@ -2704,7 +2704,6 @@ application:
       origin_computed: Calculado
       origin_fixed_by_design: Fijado por el modelo oficial
       origin_informational: Informativo
-      origin_input: Dato de entrada
       origin_projection_only: Solo figura en el modelo
       origin_result: Resultado de la declaración
       origin_subtotal: Subtotal de la liquidación
@@ -2716,8 +2715,8 @@ application:
       resolutions_heading: Discrepancias entre fuentes aceptadas
       section_off_form: Otras cifras del cálculo
       section_unnamed: Casillas
-      signature_meaning: Cadrumo firmó este PDF con la clave de tu perfil, así que
-        cualquier cambio posterior se detecta al comprobarlo.
+      signature_meaning: Cadrumo firmó con la clave de tu perfil lo que este PDF muestra
+        y dice.
       sources_heading: En qué se basa el cálculo
       sources_invoices: 'Facturas en las que se basa:'
       sources_invoices_missing: 'Facturas que el cálculo leyó y que ya no están en
@@ -3759,8 +3758,8 @@ application:
       invoices_heading: Facturas en que se basa, por fecha
       invoices_missing: 'Facturas que ya no están en tu catálogo: {count}'
       manual_heading: Datos introducidos a mano
-      manual_line: 'Casilla {number}: {value}'
-      manual_line_note: 'Casilla {number}: {value} · {note}'
+      manual_line: 'Casilla {number} · {label}: {value}'
+      manual_line_note: 'Casilla {number} · {label}: {value} · {note}'
       manual_line_unnumbered: '{label}: {value}'
       manual_line_unnumbered_note: '{label}: {value} · {note}'
       notes: 'Notas: {notes}'
@@ -5093,9 +5092,6 @@ application:
           filing_status_supersedido: 'Sustituido: histórico'
           filing_status_vigente: Vigente
           finding: Observación
-          finding_amount_attribution_unavailable: Algunos resultados no indican de
-            qué movimientos proceden; son resultados guardados, no totales deducidos
-            de filas cercanas.
           finding_captured_ledger_unavailable: Este cálculo no conservó los movimientos
             del libro que lo alimentaron; no se han sustituido por los actuales.
           finding_count: Número de observaciones
@@ -5103,8 +5099,6 @@ application:
             no conserva la versión exacta de las normas con la que se hizo; se muestra
             tal como se guardó.
           finding_other: Observación sobre la revisión guardada.
-          finding_saved_display_semantics_unavailable: Los valores conservan los decimales
-            guardados; la moneda, la unidad y el redondeo no se deducen.
           finding_saved_form_layout_unavailable: El cálculo guardado no conserva el
             diseño original del formulario; esta revisión muestra tablas, no el formulario
             actual.
@@ -5124,7 +5118,6 @@ application:
           linked_invoice_unnamed: Factura vinculada sin número en tu catálogo
           media_type: Tipo de archivo
           missing_data: Datos ausentes
-          modelo: Modelo
           movement: Movimiento
           movements_notice: Movimientos del libro guardados con el cálculo. Los importes
             son magnitudes; el sentido se indica aparte.
@@ -5136,7 +5129,6 @@ application:
           not_ledger_source: No procede de un movimiento
           overview: Resumen de la revisión
           overview_hint: La pestaña Guía resume esta revisión.
-          period: Año y período
           recargo_amount: Cuota de recargo de equivalencia
           reference: Casilla, movimiento o documento
           result_count: Número de resultados guardados
