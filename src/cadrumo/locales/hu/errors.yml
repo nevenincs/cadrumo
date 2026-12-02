@@ -226,8 +226,8 @@ errors:
       a folytatás előtt próbáld meg újra a tisztítást.
     error_cadrumo_core: Belső alkalmazáshiba történt.
     error_cadrumo_core_not_found: A kért erőforrás vagy rekord nem található.
-    error_calc_sheets_engine: A táblázatexportáló motor feloldhatatlan állapotba került
-      az exportálási terv elkészítésekor.
+    error_calc_sheets_engine: Nem sikerült elkészíteni a bevallás táblázatát, ezért
+      nem készült fájl. Ez az alkalmazás hibája, nem az adataidé.
     error_calc_sheets_record: Egy táblázat-rekordművelet érvénytelen oszlopindex vagy
       hibás A1-cím miatt meghiúsult.
     error_calculations_registry: A számítási nyilvántartás betöltése, feloldása vagy

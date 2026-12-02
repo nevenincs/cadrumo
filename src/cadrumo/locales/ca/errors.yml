@@ -227,8 +227,9 @@ errors:
       torna a intentar la neteja abans de continuar.
     error_cadrumo_core: S'ha produït un error intern en l'aplicació.
     error_cadrumo_core_not_found: No s'ha trobat el recurs o registre sol·licitat.
-    error_calc_sheets_engine: El motor d'exportació de fulls de càlcul ha trobat un
-      estat irresoluble en generar el pla d'exportació.
+    error_calc_sheets_engine: No s'ha pogut preparar el llibre de càlcul d'aquesta
+      declaració i no s'ha desat cap fitxer. És una errada de l'aplicació, no de les
+      teves dades.
     error_calc_sheets_record: Una operació de registre de full de càlcul ha fallat
       per un índex de columna invàlid o una adreça A1 amb un format incorrecte.
     error_calculations_registry: S'ha produït un error en carregar, resoldre o validar

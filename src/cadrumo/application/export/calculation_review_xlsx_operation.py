@@ -203,6 +203,9 @@ def build_calculation_review_xlsx_definition(factory: CalculationReviewXlsxPorts
         executor_type=CalculationReviewXlsxExecutor,
         build=lambda: CalculationReviewXlsxExecutor(factory),
         capabilities=LOCAL_FILE_EXPORT_CAPABILITIES,
+        # The request names a saved calculation and a destination, nothing the
+        # person typed, so a workbook that cannot be built says why in words.
+        public_error_detail=True,
     )
 
 
