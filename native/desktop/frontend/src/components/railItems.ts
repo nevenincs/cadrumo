@@ -13,8 +13,8 @@ import type { OpenMenu } from "./ContextMenu";
 import type { RailItem } from "./Rail";
 
 /** The rail's buttons: the palette, the window's columns and pages, the
- * profile's views, the ways out of the window, then the TUI's workspace and
- * the bottom panel above; Settings below. */
+ * profile's views, the ways out of the window, then the bottom panel above;
+ * Settings below. */
 export function railItems({
   t,
   byId,
@@ -32,7 +32,6 @@ export function railItems({
   reader,
   messages,
   agentVisible,
-  tuiVisible,
   docsVisible,
   firstPaneShown,
   profileOn,
@@ -71,7 +70,6 @@ export function railItems({
   reader: string | null;
   messages: MessagesState;
   agentVisible: boolean;
-  tuiVisible: boolean;
   docsVisible: boolean;
   firstPaneShown: boolean;
   profileOn: boolean;
@@ -333,18 +331,7 @@ export function railItems({
           } satisfies RailItem,
         ]
       : []),
-    // The terminals close the rail: the TUI's workspace, then the bottom
-    // panel directly under it.
-    {
-      id: "tui",
-      dockPane: "tui",
-      icon: "tui",
-      label: t("desktop.rail.tui"),
-      shortcut: primaryChord(byId("tui.toggle")),
-      pressed: tuiVisible,
-      divided: true,
-      onClick: () => runAction("tui.toggle"),
-    },
+    // The bottom panel closes the rail.
     {
       id: "panel",
       dockPane: layout.tab,
@@ -352,6 +339,7 @@ export function railItems({
       label: t("desktop.panel.label"),
       shortcut: primaryChord(byId("panel.toggle")),
       pressed: panelVisible,
+      divided: true,
       badge: errorCount,
       badgeLabel: t("desktop.logs.errors", { count: errorCount }),
       onClick: () => runAction("panel.toggle"),

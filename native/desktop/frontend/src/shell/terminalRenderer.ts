@@ -17,7 +17,7 @@ export function terminalRenderer(
     addon = undefined;
     active?.dispose();
     // The pinned addon removes its canvas but leaves context release to GC.
-    // Release it now so repeated TUI sessions cannot evict a still-live pane.
+    // Release it now so repeated sessions cannot evict a still-live pane.
     release?.loseContext();
     release = null;
   };

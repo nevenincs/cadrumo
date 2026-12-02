@@ -5463,9 +5463,7 @@ desktop:
     maximize_docs: Maximitza la documentació
     maximize_focused: Maximitza l'àrea activa
     maximize_panel: Maximitza el panell inferior
-    maximize_tui: Maximitza l'espai de treball
     restore: Restaura la disposició
-    tui: Espai de treball
   panel:
     label: Panell inferior
   profile:
@@ -5882,7 +5880,6 @@ desktop:
     python: Intèrpret de Python
     search: Cerca
     settings: Configuració
-    tui: Espai de treball
   reference:
     article: Article {article}
     citation: Cita exacta
@@ -5931,16 +5928,12 @@ desktop:
     always_dark: Sempre fosc
     appearance: Aparença
     dark: Fosc
-    docs_and_tui: Documentació i espai de treball
-    first_pane: Primer panell
     follow_docs: Com la documentació
     language: Idioma
     layout_reset: Disposició restablerta
     light: Clar
     match_appearance: Segons l'aparença
     reset_layout: Restableix la disposició
-    side_by_side: Una al costat de l'altra
-    stacked: Apilades
     terminal_text: Text del terminal
     terminals: Terminals
     title: Configuració
@@ -6176,10 +6169,8 @@ desktop:
     submitting: S'està iniciant la sessió…
     title: Inicia la sessió a Cadrumo
   split:
-    resize: Canvia la mida de la documentació i l'espai de treball
-    side_by_side: Posa la documentació i l'espai de treball de costat
-    stack: Apila la documentació i l'espai de treball
-    swap: Intercanvia la documentació i l'espai de treball
+    resize: Canvia la mida dels panells
+    swap: Intercanvia els panells
   table:
     resize_column: Canvia l'amplada de la columna {column}
   titlebar:
@@ -6198,10 +6189,6 @@ desktop:
     paste_too_large: És massa text per enganxar d'una vegada.
     previous_close_interrupted: Cadrumo es va tancar durant un canvi; el resultat
       és desconegut. Comprova'l abans de repetir-lo.
-  tui:
-    hide: Amaga l'espai de treball
-    label: Espai de treball de Cadrumo
-    show: Mostra l'espai de treball
   withholding:
     absences:
       empty: No hi ha cap indicació vigent que no hi hagués retencions a {ejercicio}.

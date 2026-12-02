@@ -129,7 +129,7 @@ test("an unknown view, a retired view and a link in the retired profile form say
   await expect(windowToast(page)).toHaveText(
     label("desktop.navigation.refused.unknown_view"),
   );
-  await expect(page.locator(".pane-tui")).toBeHidden();
+  await expect(page.locator(".pane-tui")).toHaveCount(0);
   await noLinkLeftTheWindow(page);
 });
 

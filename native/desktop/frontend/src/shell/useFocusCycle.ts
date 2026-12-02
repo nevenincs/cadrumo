@@ -10,10 +10,8 @@ type PageRef = RefObject<HTMLElement | null>;
 export function useFocusCycle({
   agentVisible,
   firstPaneShown,
-  tuiVisible,
   panelVisible,
   activePanes,
-  gated,
   status,
   focusView,
   focusRail,
@@ -27,15 +25,12 @@ export function useFocusCycle({
   calendarPage,
   aeatSyncPage,
   docs,
-  signInButton,
   agentBody,
 }: {
   agentVisible: boolean;
   firstPaneShown: boolean;
-  tuiVisible: boolean;
   panelVisible: boolean;
   activePanes: DockPane[];
-  gated: boolean;
   status: Record<TerminalKind, TerminalStatus>;
   focusView: (view: TerminalKind | "logs") => void;
   focusRail: () => void;
@@ -49,7 +44,6 @@ export function useFocusCycle({
   calendarPage: PageRef;
   aeatSyncPage: PageRef;
   docs: RefObject<DocsFrameApi | null>;
-  signInButton: RefObject<HTMLButtonElement | null>;
   agentBody: PageRef;
 }) {
   // The keyboard's way between the areas of the window, in the order they
@@ -85,18 +79,8 @@ export function useFocusCycle({
             docs.current
           )?.focus(),
       ];
-      const tuiStop: Stop = [
-        "tui",
-        // Only where the pane holds something to focus: the way in while
-        // signed out, or a session.
-        tuiVisible &&
-          (signInButton.current !== null ||
-            (!gated && status.tui.phase !== "unavailable")),
-        () => focusView("tui"),
-      ];
       const stops: Stop[] = [
         ["agent", agentVisible, () => agentBody.current?.focus()],
-        tuiStop,
         docsStop,
         ...(["console", "python", "logs"] as const).map((tab): Stop => [
           tab,
@@ -132,10 +116,8 @@ export function useFocusCycle({
     [
       agentVisible,
       firstPaneShown,
-      tuiVisible,
       panelVisible,
       activePanes,
-      gated,
       status,
       focusView,
       focusRail,
@@ -149,7 +131,6 @@ export function useFocusCycle({
       calendarPage,
       aeatSyncPage,
       docs,
-      signInButton,
       agentBody,
     ],
   );

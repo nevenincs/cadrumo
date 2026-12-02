@@ -30,7 +30,6 @@ export function AccountDialogs({
   setManagingProfiles,
   askNewProfile,
   signInOpener,
-  signInButton,
   calendarPage,
   docs,
   grantFocus,
@@ -38,7 +37,6 @@ export function AccountDialogs({
   focusRail,
   panelMaximized,
   tab,
-  tuiVisible,
 }: {
   host: Host;
   account: SignInController;
@@ -52,7 +50,6 @@ export function AccountDialogs({
   setManagingProfiles: Flag;
   askNewProfile: () => void;
   signInOpener: RefObject<SignInOpener>;
-  signInButton: RefObject<HTMLButtonElement | null>;
   calendarPage: RefObject<HTMLElement | null>;
   docs: RefObject<DocsFrameApi | null>;
   grantFocus: () => void;
@@ -60,7 +57,6 @@ export function AccountDialogs({
   focusRail: () => void;
   panelMaximized: boolean;
   tab: PanelTab;
-  tuiVisible: boolean;
 }) {
   return (
     <>
@@ -101,10 +97,9 @@ export function AccountDialogs({
           };
         }}
         // Put aside, focus goes back to what the dialog took it from
-        // while that is on screen, else to the page it was in, else to
-        // the TUI's way back in. Admitted, it goes on: to the calendar
-        // the sign-in was asked from, else to the TUI that has started.
-        // The rail is the last resort of both.
+        // while that is on screen, else to the page it was in. Admitted,
+        // it goes on to the calendar the sign-in was asked from, else to
+        // the page. The rail is the last resort of both.
         onClosed={() => {
           const opener = signInOpener.current;
           signInOpener.current = null;
@@ -125,13 +120,11 @@ export function AccountDialogs({
           if (account.gated) {
             if (shown(from)) from.focus();
             else if (opener?.calendar && shown(page)) page.focus();
-            else if (shown(signInButton.current)) signInButton.current.focus();
             else if (shown(page)) page.focus();
             else if (shown(frame) && docs.current) docs.current.focus();
             else focusRail();
           } else if (opener?.calendar && shown(page)) page.focus();
           else if (panelMaximized) focusView(tab);
-          else if (tuiVisible) focusView("tui");
           else if (shown(page)) page.focus();
           else if (shown(frame) && docs.current) docs.current.focus();
           else focusRail();

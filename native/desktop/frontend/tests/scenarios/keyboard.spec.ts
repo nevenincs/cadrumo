@@ -2,7 +2,6 @@ import { openLogFilters, openPanelTab } from "../support/panel";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 
 // The shell by keyboard alone: tab stops, arrow-key patterns, shortcuts, and
 // where focus goes when a surface opens and closes.
@@ -101,9 +100,10 @@ test("the panel tabs follow the arrow keys and keep focus in the row", async ({
 test("both splitters move by the arrow keys and report their position", async ({
   page: target,
 }) => {
-  await seedLayout(target);
+  await seedLayout(target, {
+    layout: { agentShown: true, docsShown: true, page: "docs" },
+  });
   await open(target);
-  await showTui(target);
   // Each docking separator reports its first branch's share and names
   // the panes it separates, regardless of where the split is nested.
   const handles = target.locator("[data-dock-divider]");
@@ -262,12 +262,12 @@ test("no chord reaches the shell from under the sign-in dialog", async ({
   await expect(target.locator("#profile-password")).toBeFocused();
   await target.keyboard.press("Control+Comma");
   await target.keyboard.press("Control+KeyK");
-  await target.keyboard.press("Control+Shift+KeyT");
+  await target.keyboard.press("Control+Shift+KeyA");
   await target.keyboard.press("F6");
   await expect(target.locator(".settings")).toHaveCount(0);
   await expect(target.locator(".palette")).toHaveCount(0);
-  // The TUI's chord did not open it.
-  await expect(target.locator(".pane-tui")).toBeHidden();
+  // The agent's chord did not open it.
+  await expect(target.locator(".pane-agent")).toBeHidden();
   await expect(focusedWithin(dialog)).toHaveCount(1);
 });
 
@@ -276,7 +276,7 @@ test("in settings taller than the window, the keyboard is never on something out
 }) => {
   // A window at 200 percent, in the language with the longest words:
   // settings scrolls inside itself.
-  await target.setViewportSize({ width: 640, height: 450 });
+  await target.setViewportSize({ width: 640, height: 360 });
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=hu",
   );
@@ -328,7 +328,6 @@ test("F6 reaches the calendar where the documentation would be", async ({
   // Short enough that the calendar has more than it can show at once.
   await target.setViewportSize({ width: 1280, height: 520 });
   await open(target);
-  await showTui(target);
   await rail(target)
     .getByRole("button", { name: label("desktop.calendar.title") })
     .click();
@@ -355,7 +354,9 @@ test("F6 reaches the calendar where the documentation would be", async ({
   await target.keyboard.press("Home");
   await expect.poll(scrolled).toBe(0);
   await target.keyboard.press("F6");
-  await expect(target.locator('[data-terminal="tui"] textarea')).toBeFocused();
+  await expect(
+    target.locator('[data-terminal="console"] textarea'),
+  ).toBeFocused();
   await target.keyboard.press("Shift+F6");
   await expect(page).toBeFocused();
   // Inside the page the keyboard reaches its controls in order: the choice
@@ -422,9 +423,10 @@ test("the calendar's chord shows it from a terminal and puts it away again", asy
 }) => {
   await seedLayout(target);
   await open(target);
-  await showTui(target);
-  await target.locator('[data-terminal="tui"] .xterm-screen').click();
-  await expect(target.locator('[data-terminal="tui"] textarea')).toBeFocused();
+  await target.locator('[data-terminal="console"] .xterm-screen').click();
+  await expect(
+    target.locator('[data-terminal="console"] textarea'),
+  ).toBeFocused();
   await target.keyboard.press("ControlOrMeta+Shift+D");
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -458,14 +460,11 @@ test("F6 moves focus from area to area and back", async ({ page: target }) => {
   await seedLayout(target);
   await open(target);
   await expect(target.locator(".docs-frame")).toBeVisible();
-  await showTui(target);
   await rail(target).getByRole("button").first().focus();
   await target.keyboard.press("F6");
   await expect(target.locator(".docs-frame")).toBeFocused();
   // Inside the frame the documentation's own bridge would send the chord;
   // from the frame element the shell hears it directly.
-  await target.keyboard.press("F6");
-  await expect(target.locator('[data-terminal="tui"] textarea')).toBeFocused();
   await target.keyboard.press("F6");
   await expect(
     target.locator('[data-terminal="console"] textarea'),
@@ -487,7 +486,12 @@ test("F6 keeps a terminal focus request while its fonts load", async ({
     waiting.push(() => route.continue());
   });
   await seedLayout(target, {
-    layout: { agentShown: false, docsShown: false },
+    layout: {
+      agentShown: false,
+      docsShown: false,
+      panelOpen: true,
+      tab: "console",
+    },
   });
   await target.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off", {
     waitUntil: "domcontentloaded",
@@ -498,10 +502,9 @@ test("F6 keeps a terminal focus request while its fonts load", async ({
       exact: true,
     }),
   ).not.toHaveAttribute("aria-disabled", "true");
-  // The TUI is opened, and its terminal waits for its fonts.
-  await showTui(target);
+  // The console's terminal waits for its fonts.
   await expect.poll(() => waiting.length).toBeGreaterThan(0);
-  const input = target.locator('[data-terminal="tui"] textarea');
+  const input = target.locator('[data-terminal="console"] textarea');
   await expect(input).toHaveCount(0);
   await rail(target).getByRole("button").first().focus();
   await target.keyboard.press("F6");
@@ -584,14 +587,14 @@ test("the shell's chords reach their actions from the chrome", async ({
   await seedLayout(target);
   await open(target);
   await rail(target).getByRole("button").first().focus();
-  await expect(target.locator(".pane-tui")).toBeHidden();
-  await target.keyboard.press("Control+Shift+KeyT");
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator(".pane-agent")).toBeHidden();
+  await target.keyboard.press("Control+Shift+KeyA");
+  await expect(target.locator(".pane-agent")).toBeVisible();
   await rail(target).getByRole("button").first().focus();
-  await target.keyboard.press("Control+Shift+KeyT");
-  await expect(target.locator(".pane-tui")).toBeHidden();
-  await target.keyboard.press("Control+Shift+KeyT");
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await target.keyboard.press("Control+Shift+KeyA");
+  await expect(target.locator(".pane-agent")).toBeHidden();
+  await target.keyboard.press("Control+Shift+KeyA");
+  await expect(target.locator(".pane-agent")).toBeVisible();
   await rail(target).getByRole("button").first().focus();
   await target.keyboard.press("Control+Backquote");
   await expect(target.locator("section.panel")).toBeHidden();
@@ -637,7 +640,7 @@ test("the sign-in dialog keeps Tab inside it and Escape hands focus on", async (
   }
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  // With no TUI opened to offer a way in, the pane that is shown takes it.
+  // The pane that is shown takes it.
   await expect(target.locator(".docs-frame")).toBeFocused();
 });
 
@@ -829,11 +832,11 @@ test("a chord sent from the documentation does not act under the sign-in dialog"
   // The documentation's bridge forwards the shell's chords; a page that has
   // taken focus by itself can send one while the dialog is open.
   await page.press("Control+Comma");
-  await page.press("Control+Shift+KeyT");
+  await page.press("Control+Shift+KeyA");
   await target.waitForTimeout(300);
   await expect(target.locator(".settings")).toHaveCount(0);
-  // The TUI's chord did not open it.
-  await expect(target.locator(".pane-tui")).toBeHidden();
+  // The agent's chord did not open it.
+  await expect(target.locator(".pane-agent")).toBeHidden();
 });
 
 test("a press outside a record's menu keeps what it pressed", async ({

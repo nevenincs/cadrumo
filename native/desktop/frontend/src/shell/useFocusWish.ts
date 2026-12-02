@@ -4,10 +4,8 @@ import type { TerminalApi } from "../components/TerminalPane";
 import type { TerminalKind } from "./host";
 
 export function useFocusWish({
-  signInButton,
   terminals,
 }: {
-  signInButton: RefObject<HTMLButtonElement | null>;
   terminals: RefObject<Partial<Record<TerminalKind, TerminalApi>>>;
 }) {
   // Focus asked for a view that may not be on screen yet: showing it is a
@@ -40,13 +38,6 @@ export function useFocusWish({
     // A closing Radix menu keeps its focus scope until the exit animation
     // unmounts it. Retain the wish until the menu reports that it has closed.
     if (document.querySelector("[data-dock-menu]")) return;
-    // Withheld, the TUI's pane holds the way in instead of a terminal.
-    const wayIn = signInButton.current;
-    if (wish.view === "tui" && wayIn && wayIn.offsetParent !== null) {
-      wayIn.focus();
-      wish.granted = true;
-      return;
-    }
     const target = document.querySelector<HTMLElement>(
       wish.view === "logs"
         ? ".logview .filter-text"
@@ -61,14 +52,14 @@ export function useFocusWish({
     )
       terminals.current[wish.view]?.focus();
     else {
-      // Fonts and the first usable TUI frame can both delay focus. Later
+      // Fonts and the first usable frame can both delay focus. Later
       // user input cancels this wish; loading time alone must not lose it.
       wish.waitingForTerminal = true;
       return;
     }
     wish.waitingForTerminal = false;
     wish.granted = true;
-  }, [signInButton, terminals]);
+  }, [terminals]);
   useEffect(grantFocus);
   useEffect(() => {
     // Whatever the person presses next decides where focus is: a wish from

@@ -32,17 +32,13 @@ export const calls = (target: Page, call: string) => () =>
     call,
   );
 
-export const tui = (target: Page) =>
-  target.locator('[data-terminal="tui"] textarea');
-
 /** Starts a scenario from the documentation page with a DOM terminal. */
 export const startFromDocs = async (target: Page) => {
   await useDomTerminal(target);
   await target.addInitScript(() => {
     if (sessionStorage.getItem("layout-cleared")) return;
     localStorage.clear();
-    // These scenarios start from the documentation page; a test that needs
-    // the TUI opens it, since no launch starts a terminal.
+    // These scenarios start from the documentation page.
     localStorage.setItem(
       "cadrumo-shell-layout",
       JSON.stringify({ layout: { page: "docs" } }),

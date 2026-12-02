@@ -5472,9 +5472,7 @@ desktop:
     maximize_docs: Maximizar la documentación
     maximize_focused: Maximizar el área activa
     maximize_panel: Maximizar el panel inferior
-    maximize_tui: Maximizar el espacio de trabajo
     restore: Restaurar la disposición
-    tui: Espacio de trabajo
   panel:
     label: Panel inferior
   profile:
@@ -5891,7 +5889,6 @@ desktop:
     python: Intérprete de Python
     search: Buscar
     settings: Ajustes
-    tui: Espacio de trabajo
   reference:
     article: Artículo {article}
     citation: Cita exacta
@@ -5941,16 +5938,12 @@ desktop:
     always_dark: Siempre oscuro
     appearance: Apariencia
     dark: Oscuro
-    docs_and_tui: Documentación y espacio de trabajo
-    first_pane: Primer panel
     follow_docs: Como la documentación
     language: Idioma
     layout_reset: Disposición restablecida
     light: Claro
     match_appearance: Según la apariencia
     reset_layout: Restablecer la disposición
-    side_by_side: Lado a lado
-    stacked: Apiladas
     terminal_text: Texto del terminal
     terminals: Terminales
     title: Ajustes
@@ -6187,10 +6180,8 @@ desktop:
     submitting: Iniciando sesión…
     title: Inicia sesión en Cadrumo
   split:
-    resize: Cambiar el tamaño de documentación y espacio de trabajo
-    side_by_side: Poner documentación y espacio de trabajo lado a lado
-    stack: Apilar documentación y espacio de trabajo
-    swap: Intercambiar documentación y espacio de trabajo
+    resize: Cambiar el tamaño de los paneles
+    swap: Intercambiar los paneles
   table:
     resize_column: Cambiar el ancho de la columna {column}
   titlebar:
@@ -6209,10 +6200,6 @@ desktop:
     paste_too_large: Es demasiado texto para pegar de una vez.
     previous_close_interrupted: Cadrumo se cerró durante un cambio; su resultado es
       desconocido. Compruébalo antes de repetirlo.
-  tui:
-    hide: Ocultar el espacio de trabajo
-    label: Espacio de trabajo de Cadrumo
-    show: Mostrar el espacio de trabajo
   withholding:
     absences:
       empty: No hay indicaciones vigentes de que no hubo retenciones en {ejercicio}.

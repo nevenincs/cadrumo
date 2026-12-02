@@ -5438,9 +5438,7 @@ desktop:
     maximize_docs: Dokumentáció teljes méretben
     maximize_focused: Aktív terület teljes méretben
     maximize_panel: Alsó panel teljes méretben
-    maximize_tui: Munkaterület teljes méretre
     restore: Elrendezés visszaállítása
-    tui: Munkaterület
   panel:
     label: Alsó panel
   profile:
@@ -5858,7 +5856,6 @@ desktop:
     python: Python-shell
     search: Keresés
     settings: Beállítások
-    tui: Munkaterület
   reference:
     article: '{article}. cikk'
     citation: Pontos hivatkozás
@@ -5907,16 +5904,12 @@ desktop:
     always_dark: Mindig sötét
     appearance: Megjelenés
     dark: Sötét
-    docs_and_tui: Dokumentáció és munkaterület
-    first_pane: Első panel
     follow_docs: A dokumentáció szerint
     language: Nyelv
     layout_reset: Elrendezés visszaállítva
     light: Világos
     match_appearance: A megjelenés szerint
     reset_layout: Elrendezés alaphelyzetbe
-    side_by_side: Egymás mellett
-    stacked: Egymás alatt
     terminal_text: Terminál szövegmérete
     terminals: Terminálok
     title: Beállítások
@@ -6147,10 +6140,8 @@ desktop:
     submitting: Bejelentkezés…
     title: Jelentkezz be a Cadrumóba
   split:
-    resize: Dokumentáció és munkaterület átméretezése
-    side_by_side: Dokumentáció és munkaterület egymás mellé
-    stack: Dokumentáció és munkaterület egymás alá
-    swap: Dokumentáció és munkaterület felcserélése
+    resize: Panelek átméretezése
+    swap: Panelek felcserélése
   table:
     resize_column: '{column} oszlop szélességének módosítása'
   titlebar:
@@ -6169,10 +6160,6 @@ desktop:
     paste_too_large: Ez túl sok szöveg egyszerre a beillesztéshez.
     previous_close_interrupted: A Cadrumo egy módosítás közben zárult be; az eredménye
       ismeretlen. Ellenőrizd, mielőtt megismétled.
-  tui:
-    hide: Munkaterület elrejtése
-    label: Cadrumo-munkaterület
-    show: Munkaterület megjelenítése
   withholding:
     absences:
       empty: Nincs érvényes jelzés arról, hogy a(z) {ejercicio} évben nem volt levonás.

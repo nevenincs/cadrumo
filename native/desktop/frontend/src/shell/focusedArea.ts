@@ -9,7 +9,6 @@ export const focusedArea = (): Area | "rail" | null => {
   if (!element || element === document.body) return null;
   if (element.closest(".pane-agent")) return "agent";
   if (element.closest(".pane-docs")) return "docs";
-  if (element.closest(".pane-tui")) return "tui";
   if (
     element.closest(
       '[data-dock-pane="console"], [data-dock-pane="python"], [data-dock-pane="logs"]',
@@ -23,7 +22,5 @@ export const focusedArea = (): Area | "rail" | null => {
 export const activeTerminal = (): TerminalKind | null => {
   const owner = document.activeElement?.closest<HTMLElement>("[data-terminal]");
   const kind = owner?.dataset.terminal;
-  return kind === "console" || kind === "python" || kind === "tui"
-    ? kind
-    : null;
+  return kind === "console" || kind === "python" ? kind : null;
 };

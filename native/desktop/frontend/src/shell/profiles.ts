@@ -2,7 +2,8 @@
 // which one the product has selected, and the two things a person does with
 // them before signing in: choose one, or create one. A host that offers none
 // of it leaves `Host.profiles` out, and the shell then signs in to the one
-// profile the status names and sends everything else to the TUI.
+// profile the status names and leaves everything else to the command
+// line.
 
 import type {
   PasswordChangeResult,

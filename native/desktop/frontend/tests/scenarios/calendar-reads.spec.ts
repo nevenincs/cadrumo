@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { seedLayout } from "../support/layout";
+import { paneWidth, seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import {
   startFromDocs,
   open,
@@ -34,8 +33,8 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
   await expect(pane.locator(".docs-frame")).toBeVisible();
   // Nothing is read for a page nobody is looking at.
   expect(await calendarReads(target)()).toBe(0);
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   await expect(calendarButton(target)).toHaveAttribute("aria-pressed", "true");
   await expect(target.locator("#tab-docs")).toHaveText(
@@ -224,8 +223,8 @@ test("a calendar left on screen past midnight is read again for the new day", as
 }) => {
   await target.clock.install({ time: new Date(fixtureYear, 9, 6, 23, 59, 40) });
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -387,8 +386,6 @@ test("no-views: a host that offers no profile views shows no way into one", asyn
   page: target,
 }) => {
   await open(target, "no-views");
-  await showTui(target);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
   await expect(calendarButton(target)).toHaveCount(0);
   await expect(messagesButton(target)).toHaveCount(0);
   await target

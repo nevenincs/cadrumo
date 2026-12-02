@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { calendarButton } from "../support/scenarioRail";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import {
   startFromDocs,
   open,
@@ -16,22 +16,20 @@ test.beforeEach(async ({ page: target }) => {
 });
 
 // Every element that says something about the account says the same thing:
-// the TUI pane and its header, settings, and the actions the palette offers.
+// a page of the profile, the account menu, and the actions the palette offers.
 const ACCOUNT_STATES: {
   scenario: string;
-  /** What the TUI pane's header and body say; null where the TUI runs. */
+  /** What a page of the profile says in place of itself; null where it
+   * shows. */
   saying: string | null;
-  /** The header's session dot. */
-  dot: string;
   badge: string;
-  /** Buttons the pane and settings offer, and actions the palette lists. */
+  /** Buttons the page and the menu offer, and actions the palette lists. */
   offers: string[];
   withholds: string[];
 }[] = [
   {
     scenario: "signed-out",
     saying: "desktop.account.signed_out",
-    dot: "unavailable",
     badge: "desktop.account.signed_out",
     offers: ["desktop.signin.submit"],
     withholds: ["desktop.account.sign_out"],
@@ -39,17 +37,14 @@ const ACCOUNT_STATES: {
   {
     scenario: "signed-in",
     saying: null,
-    dot: "running",
     badge: "desktop.account.signed_in",
     offers: ["desktop.account.sign_out"],
     withholds: ["desktop.signin.submit"],
   },
   {
-    // A host that cannot make a profile has nothing to offer with none, and
-    // does not send the person to the TUI to make one.
+    // A host that cannot make a profile has nothing to offer with none.
     scenario: "no-profile",
     saying: "desktop.account.no_profile",
-    dot: "unavailable",
     badge: "desktop.account.signed_out",
     offers: [],
     withholds: ["desktop.signin.submit", "desktop.account.sign_out"],
@@ -60,7 +55,6 @@ const ACCOUNT_STATES: {
     // says why the last try failed, and the way to try again stays beside it.
     scenario: "profile-locked",
     saying: "desktop.account.unknown",
-    dot: "unavailable",
     badge: "desktop.account.unknown",
     offers: ["desktop.signin.submit"],
     withholds: ["desktop.account.sign_out"],
@@ -68,7 +62,6 @@ const ACCOUNT_STATES: {
   {
     scenario: "runtime-unavailable",
     saying: "desktop.account.services_down",
-    dot: "unavailable",
     badge: "desktop.account.services_down",
     offers: [],
     withholds: ["desktop.signin.submit", "desktop.account.sign_out"],
@@ -86,41 +79,8 @@ for (const state of ACCOUNT_STATES)
       await target.keyboard.press("Escape");
       await expect(target.locator(".sign-in")).toHaveCount(0);
     }
-    await showTui(target);
-    const pane = target.locator(".pane-tui");
-    await expect(target.locator("#tab-tui [data-phase]")).toHaveAttribute(
-      "data-phase",
-      state.dot,
-    );
-    if (state.saying) {
-      await expect(target.locator("#tab-tui")).toHaveAttribute(
-        "aria-description",
-        label(state.saying),
-      );
-      await expect(pane.locator("[data-slot=empty]")).toContainText(
-        label(state.saying),
-      );
-    } else {
-      await expect(pane.locator(".xterm")).toHaveCount(1);
-    }
-    for (const key of state.offers.filter(
-      (offer) => offer !== "desktop.account.sign_out",
-    ))
-      await expect(
-        pane.getByRole("button", { name: label(key), exact: true }),
-      ).toBeVisible();
-    for (const key of state.withholds)
-      await expect(
-        pane.getByRole("button", { name: label(key), exact: true }),
-      ).toHaveCount(0);
-    // Where the account withholds the TUI, nothing in the gate offers it as
-    // a way in.
-    if (state.saying)
-      await expect(
-        pane.locator("[data-slot=empty]").getByRole("button", { name: /TUI/ }),
-      ).toHaveCount(0);
 
-    // The calendar page says the same, or shows the calendar.
+    // The calendar page says it, or shows the calendar.
     const calendarToggle = target
       .getByRole("navigation", { name: label("desktop.rail.label") })
       .getByRole("button", { name: label("desktop.calendar.title") });
@@ -141,10 +101,6 @@ for (const state of ACCOUNT_STATES)
     for (const key of state.withholds)
       await expect(
         calendarRegion.getByRole("button", { name: label(key), exact: true }),
-      ).toHaveCount(0);
-    if (state.saying)
-      await expect(
-        calendarRegion.getByRole("button", { name: /TUI/ }),
       ).toHaveCount(0);
     // Messages has a count only for a signed-in profile; otherwise it says
     // the same thing the panes say.
@@ -182,9 +138,6 @@ for (const state of ACCOUNT_STATES)
       await expect(
         accountMenu.getByRole("menuitem", { name: label(key), exact: true }),
       ).toHaveCount(0);
-    await expect(
-      accountMenu.getByRole("menuitem", { name: /TUI/ }),
-    ).toHaveCount(0);
     await target.keyboard.press("Escape");
 
     // The palette lists the same actions, and no others of the account's.
@@ -203,33 +156,32 @@ for (const state of ACCOUNT_STATES)
     }
   });
 
-test("no-profile: the dialog says there is none, with no password field and no way to the TUI", async ({
+test("no-profile: the dialog says there is none, with no password field", async ({
   page: target,
 }) => {
   await open(target, "no-profile");
   const dialog = target.locator(".sign-in");
   await expect(dialog).toContainText(label("desktop.account.no_profile"));
   await expect(dialog).toContainText(label("desktop.account.no_profile_lead"));
-  await expect(dialog).not.toContainText(/TUI/);
   await expect(password(target)).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: /TUI/ })).toHaveCount(0);
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(0);
   await expect.poll(calls(target, "signIn")).toBe(0);
 });
 
-// With no profile, and a host that cannot make one, no element sends the
-// person to the TUI to set one up: the pane, the header and the palette say
-// there is none and offer nothing else.
-test("no-profile: the pane, the header and the palette do not offer to set a profile up in the TUI", async ({
+// With no profile, and a host that cannot make one, the page, the header and
+// the palette say there is none and offer nothing else.
+test("no-profile: the page, the header and the palette offer nothing to set up", async ({
   page: target,
 }) => {
   await open(target, "no-profile");
   await expect(target.locator(".sign-in")).toBeVisible();
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  const gate = target.locator(".pane-tui [data-slot=empty]");
+  await calendarButton(target).click();
+  const gate = target.getByRole("region", {
+    name: label("desktop.calendar.title"),
+  });
   await expect(gate).toContainText(label("desktop.account.no_profile"));
   await expect(gate).toContainText(label("desktop.account.no_profile_lead"));
   await expect(gate.getByRole("button")).toHaveCount(0);
@@ -259,10 +211,9 @@ test("no-profile: the pane, the header and the palette do not offer to set a pro
         .filter({ hasText: new RegExp(`^${label(key)}$`) }),
     ).toHaveCount(0);
   }
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(0);
 });
 
-test("profile-locked: the pane says why and still offers sign-in, never the TUI", async ({
+test("profile-locked: a page says why and still offers sign-in", async ({
   page: target,
 }) => {
   await open(target, "profile-locked");
@@ -273,19 +224,17 @@ test("profile-locked: the pane says why and still offers sign-in, never the TUI"
   await expect(password(target)).toBeVisible();
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await showTui(target);
-  const pane = target.locator(".pane-tui");
-  await expect(pane).toContainText(
+  await calendarButton(target).click();
+  const page = target.getByRole("region", {
+    name: label("desktop.calendar.title"),
+  });
+  await expect(page).toContainText(
     label("desktop.signin.refused.profile_locked"),
   );
-  const onward = pane.getByRole("button", {
+  const onward = page.getByRole("button", {
     name: label("desktop.signin.submit"),
     exact: true,
   });
-  await expect(onward).toBeFocused();
-  await expect(
-    pane.locator("[data-slot=empty]").getByRole("button", { name: /TUI/ }),
-  ).toHaveCount(0);
   await onward.click();
   await expect(password(target)).toBeFocused();
   await expect.poll(calls(target, "signIn")).toBe(0);
@@ -326,9 +275,9 @@ test("wrong-password: a refusal that was seen is not shown again", async ({
   await expect(dialog).toContainText(label("desktop.signin.refused.invalid"));
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await showTui(target);
+  await calendarButton(target).click();
   await target
-    .locator(".pane-tui")
+    .getByRole("region", { name: label("desktop.calendar.title") })
     .getByRole("button", {
       name: label("desktop.signin.submit"),
       exact: true,
@@ -360,9 +309,9 @@ test("throttled: a wait that is still running outlasts the dialog", async ({
   const before = await left();
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await showTui(target);
+  await calendarButton(target).click();
   await target
-    .locator(".pane-tui")
+    .getByRole("region", { name: label("desktop.calendar.title") })
     .getByRole("button", {
       name: label("desktop.signin.submit"),
       exact: true,
@@ -425,29 +374,6 @@ test("sign-out-refused: the failure is said once, not again when the account men
   await expect(settings.getByRole("alert")).toHaveCount(0);
 });
 
-test("signing out leaves no running session showing in the TUI's header", async ({
-  page: target,
-}) => {
-  await open(target, "signed-in");
-  await showTui(target);
-  const dot = target.locator("#tab-tui [data-phase]");
-  await expect(dot).toHaveAttribute("data-phase", "running");
-  await target
-    .getByRole("button", { name: label("desktop.titlebar.profile_menu") })
-    .click();
-  await target
-    .getByRole("menuitem", {
-      name: label("desktop.account.sign_out"),
-      exact: true,
-    })
-    .click();
-  await expect(dot).toHaveAttribute("data-phase", "unavailable");
-  await expect(target.locator("#tab-tui")).toHaveAttribute(
-    "aria-description",
-    label("desktop.account.signed_out"),
-  );
-});
-
 test("profile-locked: the dialog and the account menu say it and still offer sign-in", async ({
   page: target,
 }) => {
@@ -465,7 +391,6 @@ test("profile-locked: the dialog and the account menu say it and still offer sig
   await expect(settings).toContainText(
     label("desktop.signin.refused.profile_locked"),
   );
-  await expect(settings.getByRole("menuitem", { name: /TUI/ })).toHaveCount(0);
   await settings
     .getByRole("menuitem", {
       name: label("desktop.signin.submit"),

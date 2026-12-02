@@ -5357,9 +5357,7 @@ desktop:
     maximize_docs: Maximize the docs
     maximize_focused: Maximize the focused area
     maximize_panel: Maximize the bottom panel
-    maximize_tui: Maximize workspace
     restore: Restore the layout
-    tui: Workspace
   panel:
     label: Bottom panel
   profile:
@@ -5773,7 +5771,6 @@ desktop:
     python: Python shell
     search: Search
     settings: Settings
-    tui: Workspace
   reference:
     article: Article {article}
     citation: Exact citation
@@ -5821,16 +5818,12 @@ desktop:
     always_dark: Always dark
     appearance: Appearance
     dark: Dark
-    docs_and_tui: Documentation and workspace
-    first_pane: First pane
     follow_docs: Follow docs
     language: Language
     layout_reset: Layout reset
     light: Light
     match_appearance: Match appearance
     reset_layout: Reset layout
-    side_by_side: Side by side
-    stacked: Stacked
     terminal_text: Terminal text
     terminals: Terminals
     title: Settings
@@ -6053,10 +6046,8 @@ desktop:
     submitting: Signing in…
     title: Sign in to Cadrumo
   split:
-    resize: Resize documentation and workspace
-    side_by_side: Put documentation and workspace side by side
-    stack: Stack documentation and workspace
-    swap: Swap documentation and workspace
+    resize: Resize panes
+    swap: Swap panes
   table:
     resize_column: Resize column {column}
   titlebar:
@@ -6075,10 +6066,6 @@ desktop:
     paste_too_large: That is too much text to paste at once.
     previous_close_interrupted: Cadrumo closed during a change; its outcome is unknown.
       Check it before you repeat it.
-  tui:
-    hide: Hide workspace
-    label: Cadrumo workspace
-    show: Show workspace
   withholding:
     absences:
       empty: No statements of no withholding in force for {ejercicio}.

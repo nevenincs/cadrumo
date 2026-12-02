@@ -6,13 +6,11 @@ import { identity } from "../../scripts/configuration.mjs";
 import { label } from "./support/strings";
 import { ABOUT_FIXTURE } from "../src/dev/fixtures/about";
 import {
-  arrangement,
   DOCS,
   docsFrame,
   local,
   openWithDocs,
   page,
-  revealTui,
   signInHost,
 } from "./support/desktopShell";
 
@@ -34,8 +32,8 @@ test("without a host the shell lays out every area and invents nothing", async (
   const rail = target.getByRole("navigation", {
     name: label("desktop.rail.label"),
   });
-  await expect(rail.getByRole("button")).toHaveCount(7);
-  // The TUI and documentation wait to be asked for. The agent
+  await expect(rail.getByRole("button")).toHaveCount(6);
+  // The documentation waits to be asked for. The agent
   // works only for a signed-in profile, and with no host nobody is: its
   // column is not shown, and its button stays in the rail, held, saying why.
   await expect(target.locator(".pane-agent")).toBeHidden();
@@ -50,16 +48,8 @@ test("without a host the shell lays out every area and invents nothing", async (
   await expect(target.locator(".pane-docs")).toContainText(
     label("desktop.host.unavailable"),
   );
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(0);
-  await revealTui(target);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
   for (const rows of await target.locator(".xterm-rows").all())
     await expect(rows).toHaveText("");
-  // Only the note shows: an idle terminal would draw its cursor over it.
-  await expect(target.locator(".pane-tui .terminal-note")).toHaveText(
-    label("desktop.host.unavailable"),
-  );
-  await expect(target.locator(".pane-tui .terminal-host")).toBeHidden();
   await openPanelTab(target, "logs");
   await expect(
     target.getByRole("tab", { name: label("desktop.rail.logs") }),
@@ -99,17 +89,19 @@ test("the single rail toggle opens and closes the panel and preserves its tab", 
   await expect(panel).toBeHidden();
   await target.keyboard.press("Control+Backquote");
   await expect(panel).toBeVisible();
-  await rail.getByRole("button", { name: label("desktop.rail.tui") }).click();
-  await expect(target.locator(".pane-tui")).toBeVisible();
-  await rail.getByRole("button", { name: label("desktop.rail.tui") }).click();
-  await expect(target.locator(".pane-tui")).toBeHidden();
+  await expect(
+    target.getByRole("tab", { name: label("desktop.rail.python") }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    rail.getByRole("button", { name: label("desktop.panel.label") }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
-test("maximize, swap, orientation and hide never reload the documentation", async ({
+test("maximize, swap and hiding the panel never reload the documentation", async ({
   page: target,
 }) => {
   await openWithDocs(target);
-  await revealTui(target);
+  await openPanelTab(target, "console");
   // A marker in the page's own window survives only if the frame never
   // remounts or reloads.
   const docs = docsFrame(target);
@@ -120,70 +112,32 @@ test("maximize, swap, orientation and hide never reload the documentation", asyn
   await docsHead
     .getByRole("button", { name: label("desktop.dock.expand"), exact: true })
     .click();
-  await expect(target.locator(".pane-tui")).toBeHidden();
   await expect(target.locator("section.panel")).toBeHidden();
   await docsHead
     .getByRole("button", { name: label("desktop.dock.restore"), exact: true })
     .click();
-  await expect(target.locator(".pane-tui")).toBeVisible();
-  // Swapped from the pane's arrangement menu, stacked from the palette.
+  await expect(target.locator("section.panel")).toBeVisible();
+  // Swapped from the pane's arrangement menu: the panel comes above it.
+  const top = async (selector: string) =>
+    (await target.locator(selector).boundingBox())?.y ?? Number.NaN;
+  expect(await top(".pane-docs")).toBeLessThan(await top("section.panel"));
   await docsHead
     .getByRole("button", { name: label("desktop.dock.arrange"), exact: true })
     .click();
   await target
     .getByRole("menuitem", { name: label("desktop.split.swap"), exact: true })
     .click();
-  await expect.poll(() => arrangement(target)).toBe("row");
-  await target.keyboard.press("ControlOrMeta+Shift+KeyK");
-  await target
-    .locator(".palette")
-    .getByRole("combobox", { name: label("desktop.palette.label") })
-    .fill(label("desktop.split.stack"));
-  await target.keyboard.press("Enter");
-  await expect.poll(() => arrangement(target)).toBe("column");
-  const rail = target.getByRole("navigation", {
-    name: label("desktop.rail.label"),
-  });
-  await rail.getByRole("button", { name: label("desktop.rail.tui") }).click();
-  await expect(target.locator(".pane-tui")).toBeHidden();
-  await rail.getByRole("button", { name: label("desktop.rail.tui") }).click();
+  await expect
+    .poll(async () => (await top(".pane-docs")) > (await top("section.panel")))
+    .toBe(true);
+  await panelToggle(target).click();
+  await expect(target.locator("section.panel")).toBeHidden();
+  await panelToggle(target).click();
+  await expect(target.locator("section.panel")).toBeVisible();
   const kept = await docs.evaluate(
     () => (window as unknown as { kept?: boolean }).kept === true,
   );
   expect(kept).toBe(true);
-});
-
-test("a window too narrow for side by side stacks without changing the choice", async ({
-  page: target,
-}) => {
-  await seedLayout(target);
-  await target.goto("/");
-  await revealTui(target);
-  await expect.poll(() => arrangement(target)).toBe("row");
-  const stackOffers = async () => {
-    await target.keyboard.press("ControlOrMeta+Shift+KeyK");
-    const palette = target.locator(".palette");
-    await palette
-      .getByRole("combobox", { name: label("desktop.palette.label") })
-      .fill(label("desktop.split.stack"));
-    const offers = await palette
-      .getByRole("option")
-      .filter({ hasText: label("desktop.split.stack") })
-      .count();
-    await target.keyboard.press("Escape");
-    await expect(palette).toBeHidden();
-    return offers;
-  };
-  expect(await stackOffers()).toBe(1);
-  await target.setViewportSize({ width: 520, height: 600 });
-  await expect.poll(() => arrangement(target)).toBe("column");
-  // The choice cannot take effect here, so it is not offered.
-  expect(await stackOffers()).toBe(0);
-  // The window stacks them without changing the choice: given the room
-  // again, they stand side by side as they were left.
-  await target.setViewportSize({ width: 1280, height: 720 });
-  await expect.poll(() => arrangement(target)).toBe("row");
-  expect(await stackOffers()).toBe(1);
 });
 
 test("the documentation can relay only the chords the shell published to it", async ({
@@ -242,19 +196,6 @@ test("bridge messages from any window but the documentation frame are ignored", 
 test("the remembered layout survives a reload", async ({ page: target }) => {
   await seedLayout(target);
   await target.goto("/");
-  await revealTui(target);
-  await target
-    .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
-    .click();
-  const settings = target.getByRole("dialog", {
-    name: label("desktop.settings.title"),
-  });
-  await settings
-    .getByRole("radiogroup", { name: label("desktop.settings.docs_and_tui") })
-    .getByRole("radio", { name: label("desktop.settings.stacked") })
-    .click();
-  await expect.poll(() => arrangement(target)).toBe("column");
-  await target.keyboard.press("Escape");
   await openPanelTab(target, "python");
   await expect
     .poll(() =>
@@ -266,12 +207,7 @@ test("the remembered layout survives a reload", async ({ page: target }) => {
     )
     .toBe("python");
   await target.reload();
-  // The TUI left shown is not opened by the launch; asked for, it comes back
-  // in the arrangement that was remembered.
-  await expect(target.locator(".pane-tui")).toBeHidden();
-  await revealTui(target);
-  await expect(target.locator(".pane-tui")).toBeVisible();
-  await expect.poll(() => arrangement(target)).toBe("column");
+  await expect(target.locator(".pane-docs")).toBeVisible();
   await expect(target.locator("section.panel")).toBeVisible();
   await expect(
     target.getByRole("tab", { name: label("desktop.rail.python") }),
@@ -371,11 +307,11 @@ test("the palette lists actions and runs the chosen one", async ({
   ).toBeVisible();
   await palette
     .getByRole("combobox", { name: label("desktop.palette.label") })
-    .fill(label("desktop.pane.maximize_tui"));
+    .fill(label("desktop.pane.maximize_panel"));
   await target.keyboard.press("Enter");
   await expect(palette).toBeHidden();
   await expect(target.locator(".pane-docs")).toBeHidden();
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator("section.panel")).toBeVisible();
 });
 
 test("a live documentation search survives more than four seconds of Pagefind work", async ({

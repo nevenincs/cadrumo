@@ -13,9 +13,6 @@ const decoder = new TextDecoder();
 const ESC = "\x1b";
 const RESET = `${ESC}[0m`;
 const DIM = `${ESC}[2m`;
-const BOLD = `${ESC}[1m`;
-const REVERSE = `${ESC}[7m`;
-const ACCENT = `${ESC}[33m`;
 
 type Size = { cols: number; rows: number };
 
@@ -98,56 +95,7 @@ function lineShell(
   };
 }
 
-const pad = (text: string, width: number) =>
-  text.length >= width ? text.slice(0, width) : text.padEnd(width, " ");
-
-/** A full-screen application on the alternate screen, redrawn on resize. */
-function fullScreen(io: Io, initial: Size): Program {
-  let size = initial;
-  const draw = () => {
-    const { cols, rows } = size;
-    const lines: string[] = [];
-    lines.push(
-      `${REVERSE}${pad(" CADRUMO   Simulated TUI session", cols)}${RESET}`,
-    );
-    lines.push("");
-    lines.push(
-      pad(
-        `  ${BOLD}Home${RESET}   Declarations   Ledger   AEAT Sync`,
-        cols + 8,
-      ),
-    );
-    lines.push(`  ${DIM}${"─".repeat(Math.max(0, cols - 4))}${RESET}`);
-    lines.push("");
-    lines.push(`  ${ACCENT}This screen is a development fixture.${RESET}`);
-    lines.push("  No runtime, profile or session is behind it.");
-    lines.push("");
-    lines.push(`  ${DIM}It exists so the pane, its header and its focus`);
-    lines.push(`  behaviour can be designed in a browser.${RESET}`);
-    const footer = `${REVERSE}${pad(" q Quit    Enter restarts an exited session", cols)}${RESET}`;
-    const body = lines.slice(0, Math.max(0, rows - 1));
-    while (body.length < rows - 1) body.push("");
-    io.write(`${ESC}[H${ESC}[2J${[...body, footer].join("\r\n")}`);
-  };
-  return {
-    start() {
-      io.write(`${ESC}[?1049h${ESC}[?25l`);
-      draw();
-    },
-    input(text) {
-      if (text !== "q" && text !== "Q") return;
-      io.write(`${ESC}[?25h${ESC}[?1049l`);
-      io.exit(0);
-    },
-    resize(next) {
-      size = next;
-      draw();
-    },
-  };
-}
-
-function program(kind: TerminalKind, io: Io, size: Size): Program {
-  if (kind === "tui") return fullScreen(io, size);
+function program(kind: TerminalKind, io: Io): Program {
   if (kind === "python")
     return lineShell(io, {
       banner: `CADRUMO (simulated), Python [development scenario]\r\n${DIM}Nothing evaluates here. exit() ends the session.${RESET}\r\n`,
@@ -169,7 +117,6 @@ function program(kind: TerminalKind, io: Io, size: Size): Program {
  */
 export function openFixtureTerminal(
   kind: TerminalKind,
-  size: Size,
   listener: (event: TerminalEvent) => void,
   mode: "fixture" | "silent" | "failing",
 ): TerminalSession {
@@ -189,7 +136,7 @@ export function openFixtureTerminal(
       listener({ type: "exited", code });
     },
   };
-  const running = mode === "fixture" ? program(kind, io, size) : null;
+  const running = mode === "fixture" ? program(kind, io) : null;
   // After the open call resolves, as a host session's first frame usually is.
   window.setTimeout(() => {
     if (!open) return;

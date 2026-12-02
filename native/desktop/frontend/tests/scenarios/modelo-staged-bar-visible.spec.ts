@@ -89,7 +89,6 @@ for (const size of SIZES)
     await seedLayout(target, {
       layout: {
         agentShown: false,
-        tuiShown: false,
         docsShown: true,
         page: "docs",
       },

@@ -60,7 +60,6 @@ async function openWalletForm(
   await seedLayout(page, {
     layout: {
       agentShown: false,
-      tuiShown: false,
       docsShown: true,
       page: "docs",
     },

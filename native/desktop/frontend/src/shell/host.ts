@@ -39,7 +39,7 @@ import type { InstallationPort } from "./installationHostContract";
 import type { ProviderSettings } from "./providerSettings";
 import type { ProfileViews } from "./views";
 
-export type TerminalKind = "console" | "python" | "tui";
+export type TerminalKind = "console" | "python";
 
 export type AttendanceCandidate = {
   attendance_id: string;

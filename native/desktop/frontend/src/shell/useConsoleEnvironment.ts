@@ -14,7 +14,7 @@ import type { Host, TerminalKind } from "./host";
  * and opened again at once; a running one is never stopped for it, and
  * `pending` asks the person to restart it. A console never opened needs
  * nothing: its first session starts with the current environment. The
- * Python and TUI sessions are not the console and are left alone.
+ * Python session is not the console and is left alone.
  */
 export function useConsoleEnvironment({
   host,

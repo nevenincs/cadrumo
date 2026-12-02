@@ -9,8 +9,8 @@ import {
 } from "../support/scenarioShell";
 import { messagesButton } from "../support/scenarioRail";
 
-// The messages button: unread counts, opening the AEAT data page with the
-// TUI's workspace left closed, and the unknown and withheld states.
+// The messages button: unread counts, opening the AEAT data page, and the
+// unknown and withheld states.
 
 test.beforeEach(async ({ page: target }) => {
   await startFromDocs(target);
@@ -35,16 +35,13 @@ test("the messages button counts what is unread and opens the AEAT data page", a
   await expect(button.locator("[data-pin]")).toHaveCount(0);
   await expect.poll(calls(target, "notifications")).toBe(1);
   await button.click();
-  // The notifications are listed on the AEAT data page; the workspace is
-  // never opened for them.
+  // The notifications are listed on the AEAT data page.
   await expect(target.locator(".aeat-sync-page")).toBeVisible();
-  await expect(target.locator(".pane-tui")).toBeHidden();
   await button.click();
   await expect(target.locator(".aeat-sync-page")).toBeVisible();
-  await expect(target.locator(".pane-tui")).toBeHidden();
 });
 
-test("the palette's messages action opens the AEAT data page, not the workspace", async ({
+test("the palette's messages action opens the AEAT data page", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
@@ -58,7 +55,6 @@ test("the palette's messages action opens the AEAT data page, not the workspace"
   await target.keyboard.press("Enter");
   await expect(palette).toHaveCount(0);
   await expect(target.locator(".aeat-sync-page")).toBeVisible();
-  await expect(target.locator(".pane-tui")).toBeHidden();
 });
 
 test("messages are read at sign-in and dropped at sign-out, never while signed out", async ({
@@ -108,16 +104,12 @@ test("until the messages answer, the button shows them as not known", async ({
   await expect(button.locator("[data-pin]")).toHaveCount(0);
 });
 
-test("messages, signed out, asks for the sign-in and leaves the workspace closed", async ({
-  page: target,
-}) => {
+test("messages, signed out, asks for the sign-in", async ({ page: target }) => {
   await open(target, "signed-out");
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  await expect(target.locator(".pane-tui")).toBeHidden();
   await messagesButton(target).click();
   await expect(target.locator(".sign-in")).toBeVisible();
-  await expect(target.locator(".pane-tui")).toBeHidden();
 });
 
 test("what is not known of the messages is said, never shown as none unread", async ({

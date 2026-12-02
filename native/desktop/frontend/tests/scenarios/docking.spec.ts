@@ -24,14 +24,35 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem(
       "cadrumo-shell-layout",
       JSON.stringify({
-        prefs: { orientation: "row", order: "docs" },
         layout: {
           page: "docs",
           docsShown: true,
-          tuiShown: false,
-          agentShown: false,
+          agentShown: true,
           panelOpen: true,
           tab: "console",
+          // The agent beside the documentation, the panel under both.
+          docking: {
+            version: 1,
+            root: {
+              kind: "split",
+              axis: "column",
+              ratio: 0.7,
+              first: {
+                kind: "split",
+                axis: "row",
+                ratio: 0.56,
+                first: { kind: "tabs", tabs: ["docs"], active: "docs" },
+                second: { kind: "tabs", tabs: ["agent"], active: "agent" },
+              },
+              second: {
+                kind: "tabs",
+                tabs: ["console", "python", "logs"],
+                active: "console",
+              },
+            },
+            floating: [],
+            closed: [],
+          },
         },
       }),
     );
@@ -39,10 +60,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&window=port",
   );
-  await page
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.rail.tui") })
-    .click();
+  await expect(header(page, "agent")).toBeVisible();
   await expect(header(page, "console")).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(page.getByRole("main")).toBeVisible();
@@ -164,7 +182,7 @@ test("native fullscreen restores the saved split and expansion is separate", asy
     "data-fullscreen",
     "",
   );
-  await expect(content(page, "tui")).toBeHidden();
+  await expect(content(page, "agent")).toBeHidden();
   const title = (await page
     .locator("#tab-docs [data-dock-title]")
     .boundingBox())!;
@@ -188,7 +206,7 @@ test("native fullscreen restores the saved split and expansion is separate", asy
     "data-fullscreen",
     "",
   );
-  await expect(content(page, "tui")).toBeVisible();
+  await expect(content(page, "agent")).toBeVisible();
   expect(await content(page, "docs").boundingBox()).toEqual(before);
   await page.keyboard.press("F11");
   await expect(page.locator(".titlebar")).toHaveAttribute(
@@ -204,7 +222,7 @@ test("native fullscreen restores the saved split and expansion is separate", asy
     await page.evaluate(() => window.__scenarioWindow!.actions()),
   ).toContain("toggle_fullscreen");
   await arrange(page, "docs", "desktop.dock.expand");
-  await expect(content(page, "tui")).toBeHidden();
+  await expect(content(page, "agent")).toBeHidden();
   await expect(page.locator(".titlebar")).not.toHaveAttribute(
     "data-fullscreen",
     "",
@@ -228,7 +246,7 @@ test("native fullscreen restores the saved split and expansion is separate", asy
 test("the tab strip owns pane titles and layout controls without duplicate rows", async ({
   page,
 }, testInfo) => {
-  for (const pane of ["docs", "tui"]) {
+  for (const pane of ["docs"]) {
     await expect(
       content(page, pane).locator('[data-slot="pane-header"]'),
     ).toHaveCount(0);
@@ -258,7 +276,7 @@ test("restoring a pane's size leaves native fullscreen on until explicitly exite
   await header(page, "docs")
     .getByRole("button", { name: label("desktop.dock.restore"), exact: true })
     .click();
-  await expect(content(page, "tui")).toBeVisible();
+  await expect(content(page, "agent")).toBeVisible();
   await expect(page.locator(".titlebar")).toHaveAttribute(
     "data-fullscreen",
     "",
@@ -275,17 +293,17 @@ test("expanded tab groups follow the selected pane and restore the workspace for
 }) => {
   await arrange(page, "console", "desktop.dock.tab");
   await arrange(page, "console", "desktop.dock.expand");
-  await expect(content(page, "tui")).toBeHidden();
+  await expect(content(page, "agent")).toBeHidden();
   await page.locator("#tab-docs").click();
   await expect(content(page, "docs")).toBeVisible();
   await expect(content(page, "console")).toBeHidden();
-  await expect(content(page, "tui")).toBeHidden();
+  await expect(content(page, "agent")).toBeHidden();
   await page.locator("#tab-console").click();
   await expect(content(page, "console")).toBeVisible();
   await expect(content(page, "docs")).toBeHidden();
   await arrange(page, "console", "desktop.dock.right");
   await expect(content(page, "docs")).toBeVisible();
-  await expect(content(page, "tui")).toBeVisible();
+  await expect(content(page, "agent")).toBeVisible();
   await arrange(page, "console", "desktop.dock.expand");
   await arrange(page, "console", "desktop.dock.float");
   await expect(
@@ -551,14 +569,10 @@ test("reset from the arrangement menu and palette preserves the current page and
     .poll(() =>
       page.evaluate(() => {
         const state = JSON.parse(localStorage.getItem("cadrumo-shell-layout")!);
-        return [
-          state.layout.page,
-          state.prefs.order,
-          state.layout.docking?.floating ?? [],
-        ];
+        return [state.layout.page, state.layout.docking?.floating ?? []];
       }),
     )
-    .toEqual(["docs", "tui", []]);
+    .toEqual(["docs", []]);
   await expect(terminal).toHaveAttribute("data-retained", "yes");
   expect(await consoleOpens(page)).toHaveLength(1);
 });

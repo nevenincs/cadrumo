@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
+import { panelToggle } from "../support/panel";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 
 async function settings(page: Page) {
   await page
@@ -256,19 +256,19 @@ test("settings, palette and docs share the language without restarting terminals
   });
   await page.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  // No launch starts a terminal: the TUI is opened, once.
-  await showTui(page);
-  const tuiStarts = () =>
+  // No launch starts a terminal: the console is opened, once.
+  await panelToggle(page).click();
+  const consoleStarts = () =>
     page.evaluate(
       () =>
         (window.__scenarioHostCalls ?? []).filter((call) =>
-          call.startsWith("openTerminal tui"),
+          call.startsWith("openTerminal console"),
         ).length,
     );
-  // The TUI starts once the terminal font is loaded, after the first draw:
-  // the count is taken once that start is in.
+  // The console starts once the terminal font is loaded, after the first
+  // draw: the count is taken once that start is in.
   const terminalStarts = 1;
-  await expect.poll(tuiStarts).toBe(terminalStarts);
+  await expect.poll(consoleStarts).toBe(terminalStarts);
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -335,6 +335,6 @@ test("settings, palette and docs share the language without restarting terminals
     "language.set hu",
   ]);
   expect(
-    calls.filter((call) => call.startsWith("openTerminal tui")),
+    calls.filter((call) => call.startsWith("openTerminal console")),
   ).toHaveLength(terminalStarts);
 });

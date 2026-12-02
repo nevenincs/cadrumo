@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { openLogs, errorsHeld } from "../support/scenarioLogView";
 
@@ -14,8 +14,8 @@ test("a small window at twice the text size keeps every area inside it", async (
   page: target,
 }) => {
   await target.setViewportSize({ width: 1024, height: 640 });
+  await seedLayout(target);
   await open(target, "signed-in");
-  await showTui(target);
   // The text size a person sets reaches the page as its root font size; the
   // shell reads its floors again when the window reports a resize.
   await target.addStyleTag({ content: "html { font-size: 200% }" });
@@ -26,7 +26,7 @@ test("a small window at twice the text size keeps every area inside it", async (
     const box = (selector: string) =>
       document.querySelector(selector)?.getBoundingClientRect();
     return {
-      main: box('[data-dock-pane="tui"]')?.height ?? 0,
+      main: box('[data-dock-pane="docs"]')?.height ?? 0,
       panelBottom: box("section.panel")?.bottom ?? 0,
       list: box(".logview-list")?.height ?? 0,
       newest: box(".logview-list .record:last-child")?.bottom ?? 0,

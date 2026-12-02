@@ -85,13 +85,10 @@ function useRailItems(chosen: string, errors = 0, messages?: Messages) {
       ...item("aeat", "office", "desktop.rail.aeat"),
       divided: messages === undefined,
     },
-    // The TUI's workspace under the last separator, the panel under it.
-    {
-      ...item("tui", "tui", "desktop.rail.tui", "Ctrl+Shift+T"),
-      divided: true,
-    },
+    // The panel under the last separator.
     {
       ...item("panel", "console", "desktop.panel.label", "Ctrl+`"),
+      divided: true,
       badge: errors || undefined,
       badgeLabel: errors
         ? t("desktop.logs.errors", { count: errors })
@@ -132,12 +129,12 @@ export const RailStates: Story = {
   render: () => (
     <Specimen
       title="Rail"
-      note="One tab stop; the arrow keys, Home and End move within it. Search, the window's toggles, shortcuts, then the TUI's workspace and one panel toggle under the last separator. A chosen item carries a bar as well as its surface. The error count stays visible when the panel is collapsed and is said in the button's name."
+      note="One tab stop; the arrow keys, Home and End move within it. Search, the window's toggles, shortcuts, then one panel toggle under the last separator. A chosen item carries a bar as well as its surface. The error count stays visible when the panel is collapsed and is said in the button's name."
       className="items-start gap-8"
     >
-      <RailSpecimen nth={1} chosen="tui" />
+      <RailSpecimen nth={1} chosen="agent" />
       <RailSpecimen nth={2} chosen="panel" errors={3} />
-      <RailSpecimen nth={3} chosen="tui" errors={128} />
+      <RailSpecimen nth={3} chosen="agent" errors={128} />
     </Specimen>
   ),
 };
@@ -152,11 +149,11 @@ export const RailViews: Story = {
       className="items-start gap-8"
     >
       <RailSpecimen nth={1} chosen="calendar" messages={3} />
-      <RailSpecimen nth={2} chosen="tui" messages={128} errors={3} />
-      <RailSpecimen nth={3} chosen="tui" messages={0} />
-      <RailSpecimen nth={4} chosen="tui" messages="never" />
-      <RailSpecimen nth={5} chosen="tui" messages="failed" />
-      <RailSpecimen nth={6} chosen="tui" messages="unknown" />
+      <RailSpecimen nth={2} chosen="agent" messages={128} errors={3} />
+      <RailSpecimen nth={3} chosen="agent" messages={0} />
+      <RailSpecimen nth={4} chosen="agent" messages="never" />
+      <RailSpecimen nth={5} chosen="agent" messages="failed" />
+      <RailSpecimen nth={6} chosen="agent" messages="unknown" />
     </Specimen>
   ),
 };
@@ -168,15 +165,9 @@ function usePaneControls(maximized = false): PaneControl[] {
       id: "maximize",
       icon: maximized ? "restore" : "maximize",
       label: t(
-        maximized ? "desktop.pane.restore" : "desktop.pane.maximize_tui",
+        maximized ? "desktop.pane.restore" : "desktop.pane.maximize_panel",
       ),
       pressed: maximized,
-      run: noop,
-    },
-    {
-      id: "orientation",
-      icon: "splitColumn",
-      label: t("desktop.split.stack"),
       run: noop,
     },
     { id: "swap", icon: "swap", label: t("desktop.split.swap"), run: noop },
@@ -211,7 +202,7 @@ function Headers() {
         </div>
         <div className="border">
           <PaneHeader
-            title={t("desktop.pane.tui")}
+            title={t("desktop.rail.console")}
             status={{ phase: "running" }}
             controls={maximized}
             onToggleMaximize={noop}
@@ -219,7 +210,7 @@ function Headers() {
         </div>
         <div className="border">
           <PaneHeader
-            title={t("desktop.pane.tui")}
+            title={t("desktop.rail.console")}
             status={{
               phase: "exited",
               note: t("desktop.session.exited", { code: 0 }),
@@ -230,7 +221,7 @@ function Headers() {
         </div>
         <div className="w-56 border">
           <PaneHeader
-            title={t("desktop.pane.tui")}
+            title={t("desktop.rail.console")}
             status={{
               phase: "failed",
               note: sessionFailedText(t, "spawn_failed"),
@@ -294,7 +285,7 @@ function Panes({
         minA={240}
         minB={240}
         a={pane(t("desktop.pane.docs"))}
-        b={pane(t("desktop.pane.tui"), "running")}
+        b={pane(t("desktop.rail.console"), "running")}
         aShown
         bShown
         label={t("desktop.split.resize")}

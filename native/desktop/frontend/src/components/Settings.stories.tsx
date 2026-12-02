@@ -89,8 +89,6 @@ export const EveryChoiceChanged: Story = {
     initial: {
       appearance: "dark",
       terminals: "dark",
-      orientation: "column",
-      order: "tui",
       fontSize: "x-large",
     },
   },

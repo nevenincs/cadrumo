@@ -5,8 +5,8 @@ import type { AccountPhase } from "../shell/signIn";
 // beside the components that draw it, so that an edit to one of them is a
 // hot update and not a reload.
 
-/** How each phase that withholds the TUI is said: in the TUI pane, in its
- * header, in the calendar, in the dialog and in the account menu. */
+/** How each phase that withholds the profile's pages is said: in a page
+ * such as the calendar, in the dialog and in the account menu. */
 export const GATES: Partial<
   Record<AccountPhase, { icon: IconName; title: string; lead: string | null }>
 > = {

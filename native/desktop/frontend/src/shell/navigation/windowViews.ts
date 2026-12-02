@@ -168,8 +168,8 @@ export function mountedNow(
 }
 
 /** What opening `view` would take down of what is mounted now: leaving a
- * page takes it down; a section keeps its page; a pane, the panel or a TUI
- * page takes down nothing. */
+ * page takes it down; a section keeps its page; a pane or the panel takes
+ * down nothing. */
 export function unmountedBy(
   mounted: ReadonlySet<string>,
   view: WindowView,

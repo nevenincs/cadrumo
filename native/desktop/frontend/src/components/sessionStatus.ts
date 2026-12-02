@@ -1,9 +1,6 @@
 import { facts } from "../shell/compose";
 import { sessionFailedText } from "../shell/sessionWords";
-import type { AccountPhase, SignInController } from "../shell/signIn";
 import type { Translate } from "../shell/strings";
-import { accountLabel } from "./accountWords";
-import type { SessionPhase } from "./PaneHeader";
 import type { TerminalStatus } from "./TerminalPane";
 
 /** The exit code of a session that has exited, null when it is unknown. */
@@ -29,26 +26,4 @@ export function sessionNote(
     t("desktop.session.exited", { code: code ?? "?" }),
     t("desktop.session.enter_restarts"),
   ]);
-}
-
-/** The TUI's state as its header and its dock tab say it. While the account
- * withholds the TUI there is no session: the account's phase is said, not
- * the last session's. */
-export function tuiStatus(
-  t: Translate,
-  account: SignInController,
-  phase: AccountPhase,
-  status: TerminalStatus,
-): { phase: SessionPhase; note: string | undefined } {
-  return account.gated
-    ? {
-        phase:
-          phase === "checking" ||
-          phase === "starting" ||
-          account.startingServices
-            ? "starting"
-            : "unavailable",
-        note: t(accountLabel(phase) ?? "desktop.account.unknown"),
-      }
-    : { phase: status.phase, note: sessionNote(t, status) };
 }

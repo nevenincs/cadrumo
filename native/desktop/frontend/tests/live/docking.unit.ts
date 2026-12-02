@@ -17,17 +17,14 @@ import {
 } from "../../src/shell/docking.ts";
 
 const initial = () =>
-  initialDockLayout(
-    { orientation: "row", order: "docs" },
-    { agentRatio: 0.24, splitRatio: 0.56, panelRatio: 0.3, tab: "console" },
-  );
+  initialDockLayout({ agentRatio: 0.24, panelRatio: 0.3, tab: "console" });
 const identities = (layout: DockLayout) =>
   [
     ...dockPanes(layout.root),
     ...layout.floating.map((item) => item.pane),
   ].sort();
 
-test("splitting, tabbing, floating and returning move the same six identities", () => {
+test("splitting, tabbing, floating and returning move the same five identities", () => {
   let layout = initial();
   const expected = identities(layout);
   for (const side of ["left", "right", "top", "bottom", "tab"] as const) {
@@ -58,15 +55,18 @@ test("directional splits place the moved tab on the requested edge", () => {
 });
 
 test("tabs select a single active pane and hidden branches collapse", () => {
-  let layout = moveDockPane(initial(), "tui", "docs", "tab");
+  let layout = moveDockPane(initial(), "python", "docs", "tab");
   layout = activateDockPane(layout, "docs");
-  const { groups, dividers } = dockGeometry(layout, ["docs", "tui"]);
+  const { groups, dividers } = dockGeometry(layout, ["docs", "python"]);
   assert.equal(groups.length, 1);
   assert.equal(dividers.length, 0);
-  assert.deepEqual(groups[0]?.group.tabs, ["docs", "tui"]);
+  assert.deepEqual(groups[0]?.group.tabs, ["docs", "python"]);
   assert.equal(groups[0]?.group.active, "docs");
   assert.deepEqual(groups[0]?.rect, { x: 0, y: 0, width: 1, height: 1 });
-  assert.equal(dockGeometry(layout, ["tui"]).groups[0]?.group.active, "tui");
+  assert.equal(
+    dockGeometry(layout, ["python"]).groups[0]?.group.active,
+    "python",
+  );
 });
 
 test("stored layouts reject foreign identities, duplicate tabs and invalid geometry", () => {
@@ -74,7 +74,7 @@ test("stored layouts reject foreign identities, duplicate tabs and invalid geome
     version: 1,
     root: {
       kind: "tabs",
-      tabs: ["docs", "docs", "secret", "tui"],
+      tabs: ["docs", "docs", "secret", "python"],
       active: "secret",
     },
     floating: [
@@ -86,17 +86,64 @@ test("stored layouts reject foreign identities, duplicate tabs and invalid geome
     ],
   });
   assert.ok(restored);
-  assert.deepEqual(identities(restored), ["docs", "logs", "tui"]);
+  assert.deepEqual(identities(restored), ["docs", "logs", "python"]);
   assert.equal(restored.floating[0]?.rect.x, 0.4);
   assert.equal(restored.floating[0]?.rect.y, 0);
   assert.equal(readDockLayout({ version: 2 }), null);
   assert.deepEqual(readDockLayout(initial()), initial());
 });
 
+test("a stored layout from before the window dropped the TUI keeps every other pane where it was", () => {
+  // The TUI's pane is no longer a dock identity: its group goes, and the
+  // split that held it gives its room to the other side.
+  const restored = readDockLayout({
+    version: 1,
+    root: {
+      kind: "split",
+      axis: "row",
+      ratio: 0.24,
+      first: { kind: "tabs", tabs: ["agent"], active: "agent" },
+      second: {
+        kind: "split",
+        axis: "column",
+        ratio: 0.7,
+        first: {
+          kind: "split",
+          axis: "row",
+          ratio: 0.44,
+          first: { kind: "tabs", tabs: ["tui"], active: "tui" },
+          second: { kind: "tabs", tabs: ["docs", "tui"], active: "tui" },
+        },
+        second: { kind: "tabs", tabs: ["console", "logs"], active: "logs" },
+      },
+    },
+    floating: [
+      { pane: "tui", rect: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 } },
+    ],
+    closed: ["tui", "python"],
+  });
+  assert.ok(restored);
+  assert.deepEqual(restored.root, {
+    kind: "split",
+    axis: "row",
+    ratio: 0.24,
+    first: { kind: "tabs", tabs: ["agent"], active: "agent" },
+    second: {
+      kind: "split",
+      axis: "column",
+      ratio: 0.7,
+      first: { kind: "tabs", tabs: ["docs"], active: "docs" },
+      second: { kind: "tabs", tabs: ["console", "logs"], active: "logs" },
+    },
+  });
+  assert.deepEqual(restored.floating, []);
+  assert.deepEqual(restored.closed, ["python"]);
+});
+
 test("invalid and self drops leave the layout unchanged", () => {
   const layout = floatDockPane(initial(), "docs");
-  assert.equal(moveDockPane(layout, "tui", "docs", "tab"), layout);
-  assert.equal(moveDockPane(layout, "tui", "tui", "left"), layout);
+  assert.equal(moveDockPane(layout, "python", "docs", "tab"), layout);
+  assert.equal(moveDockPane(layout, "python", "python", "left"), layout);
 });
 
 const tab = (pane: DockPane): DockNode => ({
@@ -158,19 +205,19 @@ test("nested row minima reserve room through ancestors while column minima share
   const layout = tree(
     pair(
       tab("agent"),
-      pair(tab("docs"), pair(tab("tui"), tab("logs"), "column"), "row", 0.8),
+      pair(tab("docs"), pair(tab("python"), tab("logs"), "column"), "row", 0.8),
       "row",
       0.5,
     ),
   );
-  const fitted = dockGeometry(layout, ["agent", "docs", "tui", "logs"], {
+  const fitted = dockGeometry(layout, ["agent", "docs", "python", "logs"], {
     width: 1500,
-    minimumWidths: { agent: 240, docs: 700, tui: 250, logs: 300 },
+    minimumWidths: { agent: 240, docs: 700, python: 250, logs: 300 },
   });
   for (const [pane, required] of [
     ["agent", 240],
     ["docs", 700],
-    ["tui", 250],
+    ["python", 250],
     ["logs", 300],
   ] as const) {
     const group = fitted.groups.find((item) => item.group.active === pane)!;
@@ -185,28 +232,32 @@ test("nested row minima reserve room through ancestors while column minima share
 
 test("inactive tabs, hidden branches and floating panes impose no width requirement", () => {
   const layout = tree(
-    pair(tab("agent"), { kind: "tabs", tabs: ["docs", "tui"], active: "tui" }),
+    pair(tab("agent"), {
+      kind: "tabs",
+      tabs: ["docs", "python"],
+      active: "python",
+    }),
   );
   assert.equal(
-    dockGeometry(layout, ["agent", "docs", "tui"], fit).dividers[0]?.ratio,
+    dockGeometry(layout, ["agent", "docs", "python"], fit).dividers[0]?.ratio,
     0.7,
   );
   const active = activateDockPane(layout, "docs");
   assert.equal(
-    dockGeometry(active, ["agent", "docs", "tui"], fit).dividers[0]?.ratio,
+    dockGeometry(active, ["agent", "docs", "python"], fit).dividers[0]?.ratio,
     0.25,
   );
   assert.equal(
-    dockGeometry(active, ["agent", "tui"], fit).dividers[0]?.ratio,
+    dockGeometry(active, ["agent", "python"], fit).dividers[0]?.ratio,
     0.7,
   );
   const floating = floatDockPane(active, "docs");
   assert.equal(
-    dockGeometry(floating, ["agent", "docs", "tui"], fit).dividers[0]?.ratio,
+    dockGeometry(floating, ["agent", "docs", "python"], fit).dividers[0]?.ratio,
     0.7,
   );
   assert.deepEqual(
-    dockGeometry(floating, ["agent", "docs", "tui"], fit).groups.find(
+    dockGeometry(floating, ["agent", "docs", "python"], fit).groups.find(
       (item) => item.group.active === "docs",
     )?.rect,
     undefined,
@@ -236,7 +287,7 @@ const sideBySide = (
   axis,
   ratio,
   first: { kind: "tabs", tabs: ["docs"], active: "docs" },
-  second: { kind: "tabs", tabs: ["tui"], active: "tui" },
+  second: { kind: "tabs", tabs: ["python"], active: "python" },
 });
 const only = (root: DockNode): DockLayout => ({
   version: 1,
@@ -244,11 +295,11 @@ const only = (root: DockNode): DockLayout => ({
   closed: [],
   root,
 });
-const beside = { docs: 500, tui: 400 };
+const beside = { docs: 500, python: 400 };
 
 test("a side-by-side split too narrow for both sides is drawn stacked without saving a height share", () => {
   const layout = only(sideBySide(0.7));
-  const wide = dockGeometry(layout, ["docs", "tui"], {
+  const wide = dockGeometry(layout, ["docs", "python"], {
     width: 900,
     minimumWidths: {},
     besideWidths: beside,
@@ -257,7 +308,7 @@ test("a side-by-side split too narrow for both sides is drawn stacked without sa
   assert.equal(wide.narrowed, false);
   assert.equal(wide.ratio, 0.7);
 
-  const narrow = dockGeometry(layout, ["docs", "tui"], {
+  const narrow = dockGeometry(layout, ["docs", "python"], {
     width: 899,
     minimumWidths: {},
     besideWidths: beside,
@@ -269,7 +320,7 @@ test("a side-by-side split too narrow for both sides is drawn stacked without sa
   // share the height evenly and the layout keeps its own ratio.
   assert.equal(divider.ratio, 0.5);
   assert.equal((layout.root as { ratio: number }).ratio, 0.7);
-  const [top, bottom] = ["docs", "tui"].map(
+  const [top, bottom] = ["docs", "python"].map(
     (pane) => narrow.groups.find((item) => item.group.active === pane)!.rect,
   );
   assert.equal(top!.width, 1);
@@ -279,7 +330,7 @@ test("a side-by-side split too narrow for both sides is drawn stacked without sa
   // A split the person chose to stack is not one the window narrowed.
   const chosen = dockGeometry(
     only(sideBySide(0.7, "column")),
-    ["docs", "tui"],
+    ["docs", "python"],
     { width: 300, minimumWidths: {}, besideWidths: beside },
   ).dividers[0]!;
   assert.equal(chosen.narrowed, false);
@@ -288,8 +339,8 @@ test("a side-by-side split too narrow for both sides is drawn stacked without sa
 
 test("a stacked split keeps each side's height floor where both fit and shares the height where they do not", () => {
   const layout = only(sideBySide(0.7));
-  const floors = { docs: 200, tui: 300 };
-  const roomy = dockGeometry(layout, ["docs", "tui"], {
+  const floors = { docs: 200, python: 300 };
+  const roomy = dockGeometry(layout, ["docs", "python"], {
     width: 600,
     minimumWidths: {},
     besideWidths: beside,
@@ -301,7 +352,7 @@ test("a stacked split keeps each side's height floor where both fit and shares t
   assert.equal(roomy.maxRatio, 0.7);
   assert.equal(roomy.ratio, 0.5);
 
-  const short = dockGeometry(layout, ["docs", "tui"], {
+  const short = dockGeometry(layout, ["docs", "python"], {
     width: 600,
     minimumWidths: {},
     besideWidths: beside,
@@ -322,8 +373,8 @@ test("a split that stacks where it is narrow needs only its wider side's width f
     first: { kind: "tabs", tabs: ["agent"], active: "agent" },
     second: sideBySide(0.5),
   });
-  const visible: DockPane[] = ["agent", "docs", "tui"];
-  const minimumWidths = { agent: 200, docs: 500, tui: 400 };
+  const visible: DockPane[] = ["agent", "docs", "python"];
+  const minimumWidths = { agent: 200, docs: 500, python: 400 };
   const stackable = dockGeometry(layout, visible, {
     width: 1000,
     minimumWidths,

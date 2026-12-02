@@ -68,7 +68,6 @@ export function accountFixture(
     settle: () => undefined,
     recheck: async () => undefined,
     profilesChanged: async () => undefined,
-    tuiExited: () => undefined,
     ...rest,
     profiles,
     status,

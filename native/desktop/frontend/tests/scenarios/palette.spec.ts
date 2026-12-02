@@ -5,7 +5,6 @@ import {
 } from "../../src/shell/navigation/windowViews";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { windowToast } from "../support/toast";
 
 // The palette's views come from the navigation register: each is found by
@@ -250,11 +249,13 @@ test("the views keep their action ids, and their chords still toggle", async ({
     },
   });
   await open(target);
-  await showTui(target);
   await target.keyboard.press("ControlOrMeta+Shift+KeyK");
+  // The window embeds no TUI: nothing opens one.
+  await expect(
+    palette(target).locator('[data-value="action:tui.toggle"]'),
+  ).toHaveCount(0);
   for (const id of [
     "agent.toggle",
-    "tui.toggle",
     "docs.toggle",
     "panel.toggle",
     "panel.console",
@@ -274,7 +275,6 @@ test("the views keep their action ids, and their chords still toggle", async ({
   await expect(palette(target)).toHaveCount(0);
   for (const [chord, pane] of [
     ["ControlOrMeta+Shift+KeyA", ".pane-agent"],
-    ["ControlOrMeta+Shift+KeyT", ".pane-tui"],
     ["ControlOrMeta+Shift+KeyH", ".pane-docs"],
   ] as const) {
     await expect(target.locator(pane), chord).toBeVisible();

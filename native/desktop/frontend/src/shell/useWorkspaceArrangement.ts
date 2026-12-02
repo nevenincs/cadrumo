@@ -3,7 +3,6 @@ import { activateDockPane, initialDockLayout, type DockPane } from "./docking";
 import type { Host } from "./host";
 import {
   DEFAULT_LAYOUT,
-  DEFAULT_PREFS,
   type Layout,
   type LedgerView,
   type ProfileView,
@@ -39,8 +38,6 @@ export function useWorkspaceArrangement({
     changeDocking,
     setMaximized,
   } = useShellLayout();
-  // Panes whose side-by-side split the window is too narrow to draw.
-  const [narrowedPanes, setNarrowedPanes] = useState<readonly DockPane[]>([]);
   const fullscreen = useFullscreen(host, () =>
     say(t("desktop.titlebar.failed")),
   );
@@ -69,21 +66,14 @@ export function useWorkspaceArrangement({
       setReset("confirm");
       return;
     }
-    setPrefs((current) => ({
-      ...current,
-      orientation: DEFAULT_PREFS.orientation,
-      order: DEFAULT_PREFS.order,
-    }));
     setLayout((current) => ({
       ...current,
-      docking: initialDockLayout(DEFAULT_PREFS, DEFAULT_LAYOUT),
+      docking: initialDockLayout(DEFAULT_LAYOUT),
       maximized: DEFAULT_LAYOUT.maximized,
       agentShown: DEFAULT_LAYOUT.agentShown,
       agentRatio: DEFAULT_LAYOUT.agentRatio,
-      tuiShown: DEFAULT_LAYOUT.tuiShown,
       // A document requested by the user stays on screen.
       docsShown: current.page === "docs" && current.docsShown,
-      splitRatio: DEFAULT_LAYOUT.splitRatio,
       panelOpen: DEFAULT_LAYOUT.panelOpen,
       panelRatio: DEFAULT_LAYOUT.panelRatio,
       tab: DEFAULT_LAYOUT.tab,
@@ -131,13 +121,11 @@ export function useWorkspaceArrangement({
         change.tab ??
         (change.agentShown
           ? "agent"
-          : change.tuiShown
-            ? "tui"
-            : change.docsShown
-              ? "docs"
-              : change.panelOpen
-                ? layoutNow.current.tab
-                : null);
+          : change.docsShown
+            ? "docs"
+            : change.panelOpen
+              ? layoutNow.current.tab
+              : null);
       if (pane) revealPane(pane);
       setLayout((current) => {
         let docking = current.docking;
@@ -182,8 +170,6 @@ export function useWorkspaceArrangement({
     changeDocking,
     maximized,
     setMaximized,
-    narrowedPanes,
-    setNarrowedPanes,
     fullscreen,
     enterFullscreen,
     revealPane,

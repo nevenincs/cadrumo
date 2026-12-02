@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useRef } from "react";
 import { expect, waitFor } from "storybook/test";
 import { accountFixture, refused, SIGNED_OUT } from "@/dev/fixtures/account";
 import type { ProfileList } from "../ipc/account";
@@ -18,19 +17,14 @@ type ScreenArgs = {
 };
 
 function Screen({ account, create = false }: ScreenArgs) {
-  const button = useRef<HTMLButtonElement>(null);
   return (
     <div className="flex min-h-dvh bg-background" data-scheme="dark">
-      <SignedOut
-        account={account}
-        onSignIn={() => undefined}
-        signInButton={button}
-      />
+      <SignedOut account={account} onSignIn={() => undefined} />
       <SignInDialog
         account={account}
         open
         onOpenChange={() => undefined}
-        onClosed={() => button.current?.focus()}
+        onClosed={() => undefined}
         create={create}
       />
     </div>
@@ -230,23 +224,19 @@ export const StateUnknown: Story = {
   args: { account: controller({ status: UNKNOWN }) },
 };
 
-// The TUI pane alone, as it stands once the dialog is put aside: one for
-// every phase that withholds the TUI.
+// A page's signed-out notice alone, as it stands once the dialog is put
+// aside: one for every phase that withholds the profile's pages.
 function Pane({ account }: { account: SignInController }) {
   return (
     <div className="flex min-h-dvh bg-background" data-scheme="dark">
-      <SignedOut
-        account={account}
-        onSignIn={() => undefined}
-        signInButton={{ current: null }}
-      />
+      <SignedOut account={account} onSignIn={() => undefined} />
     </div>
   );
 }
 
-// The same gate in a second pane beside the TUI's, as the calendar shows
-// it: its own sentence for what signing in gives, and quiet actions, so the
-// window has one filled button and not two.
+// The same gate in a pane beside another, as the calendar shows it: its
+// own sentence for what signing in gives, and quiet actions, so the window
+// has one filled button and not two.
 function Beside({ account }: { account: SignInController }) {
   const t = useStrings();
   return (

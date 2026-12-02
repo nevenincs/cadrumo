@@ -1,7 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { seedLayout } from "../support/layout";
+import { paneWidth, seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { calendarButton } from "../support/scenarioRail";
 import {
@@ -21,8 +20,8 @@ test("the months come back to the month the reader left them on, in a pane and b
   page: target,
 }) => {
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -114,8 +113,8 @@ test("the reader's month does not drift however often the months are laid out an
   await seedLayout(target);
   await target.setViewportSize({ width: 1600, height: 900 });
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -431,8 +430,8 @@ test("a list brought back in a pane is where it was left, though something is ch
 }) => {
   await target.setViewportSize({ width: 1600, height: 700 });
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -541,8 +540,8 @@ test("a reader inside a month taller than the page is kept on that month", async
   await target.clock.setFixedTime(BUSY_DAY);
   await target.setViewportSize({ width: 1600, height: 900 });
   await open(target, "signed-in", "&calendar=busy");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -606,8 +605,8 @@ test("a calendar put away and brought back is as it was left", async ({
 }) => {
   await target.clock.setFixedTime(BUSY_DAY);
   await open(target, "signed-in", "&calendar=busy");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),

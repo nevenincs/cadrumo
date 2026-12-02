@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { calendarButton } from "../support/scenarioRail";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import {
   startFromDocs,
   open,
@@ -21,22 +21,20 @@ test("the page names itself as simulated", async ({ page: target }) => {
   await expect(target.locator(".scenario-bar")).toContainText("Signed out");
 });
 
-test("signed out: one submission signs in and starts the TUI fixture", async ({
-  page: target,
-}) => {
+test("signed out: one submission signs in", async ({ page: target }) => {
   await open(target, "signed-out");
   await expect(password(target)).toBeVisible();
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(0);
   await password(target).fill("anything");
   await submit(target).click();
   await expect.poll(calls(target, "signIn")).toBe(1);
-  // Signing in starts no terminal: the TUI starts when it is asked for.
   await expect(password(target)).toHaveCount(0);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(0);
-  await showTui(target);
-  await expect(target.locator(".pane-tui .xterm-rows")).toContainText(
-    "Simulated TUI session",
+  // Signing in starts no terminal of its own.
+  const started = await target.evaluate(() =>
+    (window.__scenarioHostCalls ?? []).filter((call) =>
+      call.startsWith("openTerminal"),
+    ),
   );
+  expect(started).toEqual([]);
 });
 
 test("signing in: the pending state stays up", async ({ page: target }) => {
@@ -53,14 +51,10 @@ test("signing in: the pending state stays up", async ({ page: target }) => {
   await expect.poll(calls(target, "signIn")).toBe(1);
 });
 
-test("signed in: the TUI runs and the account can sign out", async ({
+test("signed in: the account can sign out, and a page offers sign-in again", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
-  await showTui(target);
-  await expect(target.locator(".pane-tui .xterm-rows")).toContainText(
-    "Simulated TUI session",
-  );
   await expect(password(target)).toHaveCount(0);
   await target
     .getByRole("button", { name: label("desktop.titlebar.profile_menu") })
@@ -71,30 +65,23 @@ test("signed in: the TUI runs and the account can sign out", async ({
       exact: true,
     })
     .click();
-  await expect(
-    target.getByText(label("desktop.signin.signed_out_lead")),
-  ).toBeVisible();
   await expect(password(target)).toHaveCount(0);
   await target.keyboard.press("Escape");
+  await calendarButton(target).click();
   await target
-    .locator(".pane-tui")
+    .getByRole("region", { name: label("desktop.calendar.title") })
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await expect(password(target)).toBeFocused();
 });
 
-// After signing out, signing in is offered by every element that offers it,
-// and none of them sends the person to the TUI: sign-in is Cadrumo's and the
-// runtime's, and the TUI cannot be operated by someone who is signed out.
-for (const way of ["menu", "pane", "palette"] as const)
-  test(`signing out, then signing in again from the ${way}: sign-in is offered everywhere and the TUI nowhere`, async ({
+// After signing out, signing in is offered by every element that offers it:
+// sign-in is Cadrumo's and the runtime's.
+for (const way of ["menu", "page", "palette"] as const)
+  test(`signing out, then signing in again from the ${way}: sign-in is offered everywhere`, async ({
     page: target,
   }) => {
     await open(target, "signed-in");
-    await showTui(target);
-    await expect(target.locator(".pane-tui .xterm-rows")).toContainText(
-      "Simulated TUI session",
-    );
     const profileMenu = target.getByRole("button", {
       name: label("desktop.titlebar.profile_menu"),
     });
@@ -111,7 +98,6 @@ for (const way of ["menu", "pane", "palette"] as const)
     const menu = target.locator(".account-menu");
     const signIn = { name: label("desktop.signin.submit"), exact: true };
     await expect(menu.getByRole("menuitem", signIn)).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: /TUI/ })).toHaveCount(0);
     await expect(
       menu.getByRole("menuitem", {
         name: label("desktop.account.sign_out"),
@@ -125,19 +111,19 @@ for (const way of ["menu", "pane", "palette"] as const)
       await expect(menu).toHaveCount(0);
     }
 
-    // Put aside or not, the dialog is there to be asked for, and the pane
-    // behind it offers the same.
+    // Put aside or not, the dialog is there to be asked for, and a page of
+    // the profile offers the same.
     const dialog = target.locator(".sign-in");
     if (way !== "menu") {
       await expect(dialog).toHaveCount(0);
-      const pane = target.locator(".pane-tui");
-      await expect(pane).toContainText(label("desktop.account.signed_out"));
-      await expect(pane.getByRole("button", signIn)).toBeVisible();
-      await expect(
-        pane.locator("[data-slot=empty]").getByRole("button", { name: /TUI/ }),
-      ).toHaveCount(0);
-      if (way === "pane") {
-        await pane.getByRole("button", signIn).click();
+      await calendarButton(target).click();
+      const page = target.getByRole("region", {
+        name: label("desktop.calendar.title"),
+      });
+      await expect(page).toContainText(label("desktop.account.signed_out"));
+      await expect(page.getByRole("button", signIn)).toBeVisible();
+      if (way === "page") {
+        await page.getByRole("button", signIn).click();
       } else {
         await target
           .getByRole("button", { name: label("desktop.rail.search") })
@@ -150,19 +136,13 @@ for (const way of ["menu", "pane", "palette"] as const)
       }
     }
 
-    // The form is there, and no way to the TUI beside it.
     await expect(dialog).toBeVisible();
     await expect(password(target)).toBeFocused();
-    await expect(dialog.getByRole("button", { name: /TUI/ })).toHaveCount(0);
-    await expect(target.locator(".pane-tui .xterm")).toHaveCount(0);
     await password(target).fill("anything");
     await submit(target).click();
     await expect.poll(calls(target, "signIn")).toBe(1);
 
-    // Signed in again: the TUI is back, and so is the way to sign out.
-    await expect(target.locator(".pane-tui .xterm-rows")).toContainText(
-      "Simulated TUI session",
-    );
+    // Signed in again: the way to sign out is back.
     await expect(dialog).toHaveCount(0);
     await profileMenu.click();
     await expect(
@@ -221,7 +201,6 @@ test("profile locked: the refusal shows beside the form, which signs in as ever"
   );
   await expect(password(target)).toBeVisible();
   await expect(submit(target)).toBeEnabled();
-  await expect(dialog.getByRole("button", { name: /TUI/ })).toHaveCount(0);
   await password(target).fill("anything");
   await submit(target).click();
   // This host refuses every try: the reason is said again and the form is
@@ -231,7 +210,6 @@ test("profile locked: the refusal shows beside the form, which signs in as ever"
     label("desktop.signin.refused.profile_locked"),
   );
   await expect(password(target)).toBeEnabled();
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(0);
 });
 
 test("runtime unavailable: said plainly, with submission disabled", async ({
@@ -245,12 +223,9 @@ test("runtime unavailable: said plainly, with submission disabled", async ({
   await expect(submit(target)).toHaveCount(0);
 });
 
-test("unsupported: no sign-in view, and the TUI starts", async ({
-  page: target,
-}) => {
+test("unsupported: no sign-in view", async ({ page: target }) => {
   await open(target, "unsupported");
-  await showTui(target);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
+  await expect(target.locator(".rail")).toBeVisible();
   await expect(password(target)).toHaveCount(0);
 });
 

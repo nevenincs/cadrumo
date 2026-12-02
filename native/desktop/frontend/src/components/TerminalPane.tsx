@@ -48,8 +48,6 @@ type Props = {
   onStatus: (kind: TerminalKind, status: TerminalStatus) => void;
   onMenu: (event: MouseEvent, kind: TerminalKind) => void;
   register: (kind: TerminalKind, api: TerminalApi) => void;
-  /** Render as the bottom panel's tab panel for this kind. */
-  tabPanel?: boolean;
 };
 
 export function TerminalPane({
@@ -63,7 +61,6 @@ export function TerminalPane({
   onStatus,
   onMenu,
   register,
-  tabPanel,
 }: Props) {
   const t = useStrings();
   const container = useRef<HTMLDivElement>(null);
@@ -112,15 +109,13 @@ export function TerminalPane({
     const element = container.current;
     if (!element) return;
     const term = new Terminal({
-      // A blinking cursor redraws on a timer for as long as the pane has focus, which the
-      // TUI pane keeps while the window sits idle.
+      // A blinking cursor redraws on a timer for as long as the pane has
+      // focus, which a terminal keeps while the window sits idle.
       cursorBlink: false,
       fontFamily,
       fontSize: live.current.fontSize,
       lineHeight: 1,
       rescaleOverlappingGlyphs: true,
-      // The TUI's bright slots are semantic surfaces, not bold text colors.
-      drawBoldTextInBrightColors: kind !== "tui",
       scrollback: 5000,
       theme: live.current.theme,
     });
@@ -375,11 +370,10 @@ export function TerminalPane({
       style={{ background: theme.background }}
       aria-label={label}
       data-terminal={kind}
-      // Named, so it needs a role: the TUI's frame is a group, a panel
-      // terminal the tab panel of its tab.
-      role={tabPanel ? "tabpanel" : "group"}
-      id={tabPanel ? `panel-${kind}` : undefined}
-      aria-labelledby={tabPanel ? `tab-${kind}` : undefined}
+      // Named, so it needs a role: the tab panel of its tab.
+      role="tabpanel"
+      id={`panel-${kind}`}
+      aria-labelledby={`tab-${kind}`}
     >
       {/* Without a host there is no session to show: keep the terminal's
           size for fitting but draw only the note, not an idle cursor. */}

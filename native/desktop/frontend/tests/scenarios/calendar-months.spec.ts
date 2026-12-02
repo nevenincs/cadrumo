@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { paneWidth } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { calendarButton } from "../support/scenarioRail";
 import { list } from "../support/scenarioModelo";
@@ -29,8 +29,8 @@ test("the calendar's months draw each filing window across the days it is open",
   // view with it: opening on it is something the page has to do.
   await target.setViewportSize({ width: 1280, height: 640 });
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -230,8 +230,8 @@ test("a maximized calendar shows the months and the list together, and one marks
   page: target,
 }) => {
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -336,8 +336,8 @@ test("the calendar's mark stands where the past ends in each shape of range, and
   const today = new RegExp(`^${said.format(0, "day")} · `, "i");
   const shown = async (shape: string) => {
     await open(target, "signed-in", `&calendar=${shape}`);
-    // With the TUI beside it, the calendar has a pane's width.
-    await showTui(target);
+    // Beside another pane, the calendar has a pane's width.
+    await paneWidth(target);
     await showCalendar(target);
     const page = target.getByRole("region", {
       name: label("desktop.calendar.title"),
@@ -435,8 +435,8 @@ test("a close the product does not know is listed and drawn as unknown, with its
 }) => {
   await target.clock.setFixedTime(FIXTURE_DAY);
   await open(target, "signed-in", "&calendar=close_unknown");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await showCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -530,8 +530,8 @@ test("the calendar says what its marks are, and has a way back to where it stand
   await target.clock.setFixedTime(FIXTURE_DAY);
   await target.setViewportSize({ width: 1280, height: 640 });
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
