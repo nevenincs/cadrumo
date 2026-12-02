@@ -70,6 +70,22 @@ impl FailureReason {
     }
 }
 
+/// What the shell did about a process failure, recorded with the failure so
+/// the log says which path ran.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecoveryStep {
+    /// The page was asked to load again, and the webview accepted the request.
+    Reloaded,
+    /// It failed again soon after a reload: the page was loaded once more only
+    /// to tell the person to restart Cadrumo.
+    ReloadedToReportFailure,
+    /// The webview refused the reload; the page stays as the failure left it.
+    ReloadFailed,
+    /// Nothing can bring the page back, so no reload was asked for.
+    NotReloaded,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadFailures {
@@ -109,6 +125,9 @@ pub enum WebviewFailure {
         // For an unresponsive renderer this is STILL_ACTIVE, not a confirmed exit.
         exit_code: Option<i32>,
         read_failures: ReadFailures,
+        /// Absent when the failure needed nothing from the shell.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        recovery: Option<RecoveryStep>,
     },
     MonitorUnavailable {
         webview: WebviewIdentity,
@@ -132,6 +151,34 @@ impl WebviewFailure {
             reason_code,
             exit_code,
             read_failures,
+            recovery: None,
+        }
+    }
+
+    /// The same observation, with what the shell did about it.
+    #[must_use]
+    pub fn with_recovery(self, step: RecoveryStep) -> Self {
+        match self {
+            Self::ProcessFailed {
+                webview,
+                kind,
+                kind_code,
+                reason,
+                reason_code,
+                exit_code,
+                read_failures,
+                ..
+            } => Self::ProcessFailed {
+                webview,
+                kind,
+                kind_code,
+                reason,
+                reason_code,
+                exit_code,
+                read_failures,
+                recovery: Some(step),
+            },
+            other => other,
         }
     }
 }

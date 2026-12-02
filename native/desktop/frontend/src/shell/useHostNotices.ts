@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { statusLineWords } from "../components/agent/agentRefusalWords";
 import type { SignInStatus } from "../ipc/account";
-import type { WebviewRecovery } from "./webviewContract";
 import { useAgentStatus } from "./agentLive";
 import type { AgentServiceStatus } from "./agentSession";
 import type { Host } from "./host";
@@ -48,29 +47,6 @@ export function useHostNotices({
     setPreviousCloseUnknown(false);
     say(t("desktop.toast.previous_close_interrupted"));
   }, [previousCloseUnknown, say, t]);
-
-  // The host reloaded this window after its page process ended: say that it
-  // recovered, or, when it failed again soon after, that a restart is needed.
-  // The host gives the answer only once, so it is asked only once.
-  const webviewRecovery = host.webviewRecovery;
-  const webviewRecoveryAsked = useRef(false);
-  const [recovery, setRecovery] = useState<WebviewRecovery | null>(null);
-  useEffect(() => {
-    if (!webviewRecovery || webviewRecoveryAsked.current) return;
-    webviewRecoveryAsked.current = true;
-    webviewRecovery().then(setRecovery, () => undefined);
-  }, [webviewRecovery]);
-  useEffect(() => {
-    if (!recovery) return;
-    setRecovery(null);
-    say(
-      t(
-        recovery === "reloaded"
-          ? "desktop.toast.window_recovered"
-          : "desktop.toast.window_failed",
-      ),
-    );
-  }, [recovery, say, t]);
 
   useEffect(
     () => observeInternalFailures(() => say(t("desktop.error.internal"))),

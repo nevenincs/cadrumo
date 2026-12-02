@@ -3,6 +3,7 @@ import {
   consoleSummary,
   errorEventSummary,
   isAutomationIpcEcho,
+  isReloadedCallbackNotice,
   isResizeObserverNotice,
   moduleName,
   redactTemplate,
@@ -96,6 +97,17 @@ test("an uncaught error without detail still says what it was", () => {
       message: "ResizeObserver loop",
       error: new Error(),
     }),
+  ).toBe(false);
+});
+
+test("only Tauri's notice of an answer for a page that reloaded is read as no failure", () => {
+  const notice =
+    "[TAURI] Couldn't find callback id 3189. This might happen when the app is reloaded while Rust is running an asynchronous operation.";
+  expect(isReloadedCallbackNotice([notice])).toBe(true);
+  expect(isReloadedCallbackNotice([notice, "detail"])).toBe(false);
+  expect(isReloadedCallbackNotice([new Error(notice)])).toBe(false);
+  expect(
+    isReloadedCallbackNotice(["[TAURI] Couldn't find callback id 3189."]),
   ).toBe(false);
 });
 

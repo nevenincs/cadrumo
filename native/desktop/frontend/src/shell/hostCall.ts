@@ -7,6 +7,7 @@ import {
   consoleSummary,
   errorEventSummary,
   isAutomationIpcEcho,
+  isReloadedCallbackNotice,
   isResizeObserverNotice,
   rejectionSummary,
 } from "./diagnosticSummary";
@@ -99,11 +100,13 @@ export function installDiagnostics(token: ShellToken | null): void {
       const echo =
         level === "ERROR" &&
         isAutomationIpcEcho(args, "__cadrumoAutomationNonce" in window);
+      // Answers to calls the page made before a reload are expected after one.
+      const stale = level === "WARNING" && isReloadedCallbackNotice(args);
       // The stack is taken here, so its first frame is this wrapper and its
       // second the caller.
       reportDiagnostic(token, {
         event: "console",
-        level: echo ? "WARNING" : level,
+        level: echo ? "WARNING" : stale ? "DEBUG" : level,
         command: null,
         code: null,
         ...consoleSummary(args, new Error().stack),

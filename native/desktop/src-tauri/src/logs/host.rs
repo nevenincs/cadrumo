@@ -503,9 +503,13 @@ fn webview_context(
             reason_code,
             exit_code,
             read_failures,
+            recovery,
         } => {
             context.insert("webview_identity".into(), Value::from(token(webview)));
             context.insert("webview_event".into(), Value::from("process_failed"));
+            if let Some(recovery) = recovery {
+                context.insert("webview_recovery".into(), Value::from(token(recovery)));
+            }
             if let Some(kind) = kind {
                 context.insert("webview_process_kind".into(), Value::from(token(kind)));
             }
@@ -555,6 +559,7 @@ fn webview_message(fact: cadrumo_application::diagnostics::webview::WebviewFailu
             reason,
             reason_code,
             exit_code,
+            recovery,
             ..
         } => {
             let label = |name, code| match (name, code) {
@@ -565,8 +570,10 @@ fn webview_message(fact: cadrumo_application::diagnostics::webview::WebviewFailu
                 || "unavailable".to_owned(),
                 |code| format!("{code} (0x{:08X})", code as u32),
             );
+            let recovery =
+                recovery.map_or_else(String::new, |step| format!(", recovery {}", token(step)));
             format!(
-                ": webview {}, kind {}, reason {}, exit code {exit}",
+                ": webview {}, kind {}, reason {}, exit code {exit}{recovery}",
                 token(webview),
                 label(kind.map(token), kind_code),
                 label(reason.map(token), reason_code),

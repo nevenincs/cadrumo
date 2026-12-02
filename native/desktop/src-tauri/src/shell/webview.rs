@@ -10,7 +10,7 @@ use cadrumo_application::{
     diagnostics::{
         Diagnostics, ExitPath,
         webview::{
-            FailureReason, MonitorOperation, ProcessKind, ReadFailures, WebviewFailure,
+            MonitorOperation, ProcessKind, ReadFailures, RecoveryStep, WebviewFailure,
             WebviewIdentity,
         },
     },
@@ -93,59 +93,19 @@ pub fn observe<R: Runtime>(webview: &Webview<R>, diagnostics: Arc<Diagnostics>) 
         let mut recovery = Recovery::default();
         let result = webview_process::monitor(&platform.controller(), move |failure| {
             let fact = process_fact(identity, failure);
-            sink.webview_failure(fact);
-            let WebviewFailure::ProcessFailed { kind, reason, .. } = fact else {
+            let WebviewFailure::ProcessFailed { kind, .. } = fact else {
+                sink.webview_failure(fact);
                 return;
             };
-            let notice = match recovery.decide(identity, kind, Instant::now()) {
-                Action::None => return,
-                Action::Reload => {
-                    log::warn!(
-                        "webview {label} reloads after its {} ended ({})",
-                        kind_words(kind),
-                        reason_words(reason)
-                    );
-                    Notice::Reloaded
-                }
-                Action::ReportFailure => {
-                    log::error!(
-                        "webview {label} failed again soon after a reload: its {} ended ({}); it reloads once more only to say so; restart Cadrumo",
-                        kind_words(kind),
-                        reason_words(reason)
-                    );
-                    sink.failure(ApplicationError::new(
-                        ErrorCode::WebviewProcessFailed,
-                        Operation::Webview,
-                    ));
-                    Notice::Failed
-                }
-                Action::Fail => {
-                    log::error!(
-                        "webview {label} is not reloaded: its {} ended ({}) and a reload cannot bring it back; restart Cadrumo",
-                        kind_words(kind),
-                        reason_words(reason)
-                    );
-                    sink.failure(ApplicationError::new(
-                        ErrorCode::WebviewProcessFailed,
-                        Operation::Webview,
-                    ));
-                    return;
-                }
-            };
-            // The reloaded page asks for the notice once and says it.
-            if let Some(notices) = app.try_state::<Notices>() {
-                notices.post(notice);
-            }
-            let reloaded = app
-                .get_webview_window(&label)
-                .ok_or_else(|| io::Error::other("the webview is gone"))
-                .and_then(|view| view.reload().map_err(io::Error::other));
-            if let Err(error) = reloaded {
-                sink.failure(
-                    ApplicationError::new(ErrorCode::WebviewProcessFailed, Operation::Webview)
-                        .caused_by(error),
-                );
-            }
+            let action = recovery.decide(identity, kind, Instant::now());
+            let notices = app.try_state::<Notices>();
+            let step = recover(action, notices.as_deref(), || {
+                app.get_webview_window(&label)
+                    .ok_or_else(|| io::Error::other("the webview is gone"))
+                    .and_then(|view| view.reload().map_err(io::Error::other))
+            });
+            // One record says what failed and what the shell did about it.
+            sink.webview_failure(step.map_or(fact, |step| fact.with_recovery(step)));
         });
         if let Err(failure) = result {
             let operation = match failure.operation {
@@ -166,6 +126,33 @@ pub fn observe<R: Runtime>(webview: &Webview<R>, diagnostics: Arc<Diagnostics>) 
             hresult: None,
         });
     }
+}
+
+/// Carries out `action`: leaves the notice the next page of the main window
+/// shows, then asks for that page. A refused reload leaves the restart notice
+/// for any page that loads later. `None` when the failure needed nothing.
+fn recover(
+    action: Action,
+    notices: Option<&Notices>,
+    reload: impl FnOnce() -> io::Result<()>,
+) -> Option<RecoveryStep> {
+    let (notice, step) = match action {
+        Action::None => return None,
+        Action::Fail => return Some(RecoveryStep::NotReloaded),
+        Action::Reload => (Notice::Reloaded, RecoveryStep::Reloaded),
+        Action::ReportFailure => (Notice::Failed, RecoveryStep::ReloadedToReportFailure),
+    };
+    // Posted before the reload, so the new page finds it when it asks.
+    if let Some(notices) = notices {
+        notices.post(notice);
+    }
+    if reload().is_ok() {
+        return Some(step);
+    }
+    if let Some(notices) = notices {
+        notices.post(Notice::Failed);
+    }
+    Some(RecoveryStep::ReloadFailed)
 }
 
 /// A second page-process failure this soon after a reload is not reloaded again.
@@ -277,28 +264,6 @@ impl Recovery {
             Some(ProcessKind::BrowserProcessExited) => Action::Fail,
             _ => Action::None,
         }
-    }
-}
-
-fn kind_words(kind: Option<ProcessKind>) -> &'static str {
-    match kind {
-        Some(ProcessKind::BrowserProcessExited) => "browser process",
-        Some(ProcessKind::RenderProcessExited) => "page process",
-        Some(ProcessKind::RenderProcessUnresponsive) => "unresponsive page process",
-        _ => "process",
-    }
-}
-
-fn reason_words(reason: Option<FailureReason>) -> &'static str {
-    match reason {
-        Some(FailureReason::Unexpected) => "unexpected",
-        Some(FailureReason::Unresponsive) => "unresponsive",
-        Some(FailureReason::Terminated) => "terminated",
-        Some(FailureReason::Crashed) => "crashed",
-        Some(FailureReason::LaunchFailed) => "launch failed",
-        Some(FailureReason::OutOfMemory) => "out of memory",
-        Some(FailureReason::ProfileDeleted) => "profile deleted",
-        Some(FailureReason::Unrecognized) | None => "reason unavailable",
     }
 }
 
@@ -450,6 +415,99 @@ mod tests {
             "CADRUMO_WEBVIEW_SCHEMA_OUT",
             "src/shell/webview.schema.json",
         );
+    }
+
+    /// What one WebView2 event, by its raw kind and reason codes, leaves in
+    /// the record and for the next page.
+    fn handle(
+        recovery: &mut Recovery,
+        notices: &Notices,
+        kind: i32,
+        reason: i32,
+        reload: io::Result<()>,
+        now: Instant,
+    ) -> (serde_json::Value, Option<Notice>) {
+        use cadrumo_platform::desktop::webview_process::{ProcessFailure, ReadFailures as Reads};
+        let fact = process_fact(
+            WebviewIdentity::Main,
+            ProcessFailure {
+                kind: Some(kind),
+                reason: Some(reason),
+                exit_code: Some(1),
+                read_failures: Reads::default(),
+            },
+        );
+        let WebviewFailure::ProcessFailed { kind, .. } = fact else {
+            unreachable!("a process failure stays one");
+        };
+        let step = recover(
+            recovery.decide(fact_webview(fact), kind, now),
+            Some(notices),
+            || reload,
+        );
+        let recorded = step.map_or(fact, |step| fact.with_recovery(step));
+        (serde_json::to_value(recorded).unwrap(), notices.take())
+    }
+
+    fn fact_webview(fact: WebviewFailure) -> WebviewIdentity {
+        match fact {
+            WebviewFailure::ProcessFailed { webview, .. }
+            | WebviewFailure::MonitorUnavailable { webview, .. } => webview,
+        }
+    }
+
+    #[test]
+    fn a_killed_page_process_is_reloaded_and_the_record_says_so() {
+        // WebView2 reports a killed main-frame renderer as kind 1
+        // (RENDER_PROCESS_EXITED) with reason 2 (TERMINATED).
+        let notices = Notices::default();
+        let mut recovery = Recovery::default();
+        let start = Instant::now();
+        let (record, notice) = handle(&mut recovery, &notices, 1, 2, Ok(()), start);
+        assert_eq!(record["kind"], "render_process_exited");
+        assert_eq!(record["reason"], "terminated");
+        assert_eq!(record["recovery"], "reloaded");
+        assert_eq!(notice, Some(Notice::Reloaded));
+
+        // A second renderer killed at once is a repeat inside the bound.
+        let (record, notice) = handle(&mut recovery, &notices, 1, 2, Ok(()), start);
+        assert_eq!(record["recovery"], "reloaded_to_report_failure");
+        assert_eq!(notice, Some(Notice::Failed));
+    }
+
+    #[test]
+    fn a_refused_reload_is_recorded_and_leaves_the_restart_notice() {
+        let notices = Notices::default();
+        let mut recovery = Recovery::default();
+        let (record, notice) = handle(
+            &mut recovery,
+            &notices,
+            2,
+            1,
+            Err(io::Error::other("refused")),
+            Instant::now(),
+        );
+        assert_eq!(record["kind"], "render_process_unresponsive");
+        assert_eq!(record["recovery"], "reload_failed");
+        assert_eq!(notice, Some(Notice::Failed));
+    }
+
+    #[test]
+    fn other_kinds_record_what_was_done_without_a_notice() {
+        let notices = Notices::default();
+        let mut recovery = Recovery::default();
+        let now = Instant::now();
+        // GPU (6), utility (4) and frame renderer (3) are recreated by WebView2.
+        for kind in [6, 4, 3] {
+            let (record, notice) = handle(&mut recovery, &notices, kind, 3, Ok(()), now);
+            assert!(record.get("recovery").is_none(), "{record}");
+            assert_eq!(notice, None);
+        }
+        // An ended browser process (0) cannot be reloaded.
+        let (record, notice) = handle(&mut recovery, &notices, 0, 3, Ok(()), now);
+        assert_eq!(record["kind"], "browser_process_exited");
+        assert_eq!(record["recovery"], "not_reloaded");
+        assert_eq!(notice, None);
     }
 
     #[test]

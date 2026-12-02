@@ -22,6 +22,8 @@ import { ContextMenu, type MenuAction, type MenuEntry } from "./ContextMenu";
 import type { LanguageControl } from "./LanguageSelect";
 import { NavigationPrompt } from "./NavigationPrompt";
 import { ReconnectingNotice } from "./ReconnectingNotice";
+import { WindowRecoveryNotice } from "./WindowRecoveryNotice";
+import type { WebviewRecovery } from "../shell/webviewContract";
 import { Settings } from "./Settings";
 import { ProvisioningPanel } from "./setup/ProvisioningPanel";
 
@@ -31,7 +33,7 @@ type Docs = ReturnType<typeof useDocsNavigation>;
 
 /** What the window lays over the workspace: the settings, About, the
  * Instalación dialog, the palette, a context menu, the toast, the reconnection notice, the
- * navigation's question and the setup panel. */
+ * window's recovery notice, the navigation's question and the setup panel. */
 export function WindowOverlays({
   host,
   t,
@@ -58,6 +60,8 @@ export function WindowOverlays({
   copy,
   say,
   toast,
+  recovery,
+  dismissRecovery,
   askSignIn,
   prompt,
   setupOffered,
@@ -91,6 +95,9 @@ export function WindowOverlays({
   copy: (text: string) => void;
   say: (text: string) => void;
   toast: string | null;
+  /** Why the host reloaded the window, until the person dismisses it. */
+  recovery: WebviewRecovery | null;
+  dismissRecovery: () => void;
   askSignIn: () => void;
   prompt: NavigatorPrompt | null;
   setupOffered: boolean;
@@ -205,6 +212,7 @@ export function WindowOverlays({
         reconnecting={account.reconnecting}
         onSignIn={askSignIn}
       />
+      <WindowRecoveryNotice recovery={recovery} onDismiss={dismissRecovery} />
       {prompt && <NavigationPrompt prompt={prompt} />}
       {setupOffered && (
         <ProvisioningPanel
