@@ -59,7 +59,7 @@ def test_lost_create_response_reconciles_only_one_intent_match_without_replay(tm
             transport.create(
                 parent, name="unknown review", kind=ManagedArtifactKind.REVIEW_SHEET, publication_id=publication_id
             )
-        assert len(drive.created_bodies) == 2
+        assert len(drive.created_bodies) == 3  # application folder, profile root, the lost review
         identifier = str(drive.entries[-1]["id"])
         assert receipts.load(identifier) is None
         if duplicate:
@@ -85,7 +85,7 @@ def test_lost_create_response_reconciles_only_one_intent_match_without_replay(tm
             assert recovered.artifact_id == identifier
             assert receipts.load(identifier) == recovered
         assert set(drive.calls) <= {"files.get", "files.list"}
-        assert len(drive.created_bodies) == 2
+        assert len(drive.created_bodies) == 3
 
 
 def test_native_creation_and_binary_population_preserve_prior_artifacts(tmp_path: Path) -> None:

@@ -278,16 +278,16 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
     monkeypatch.setattr(api, "sheets_v4_service", lambda *args, **kwargs: sheets)
     monkeypatch.setattr(calc_sheets_apply, "publish_review_plan", publish_plan)
 
-    def retitle(admission: GoogleArtifactAdmission, *, name: str) -> bool:
+    def settle(admission: GoogleArtifactAdmission, *, receipts: object, name: str) -> None:
         assert admission.root is publication.root
         assert admission.drive is drive
         assert admission.before_handoff is handoff
         assert admission.acknowledged is acknowledged
+        assert receipts is admission.receipts
         assert name == "Cadrumo - Ana"
-        calls.append("retitle")
-        return False
+        calls.append("settle")
 
-    monkeypatch.setattr(root_folder, "retitle_root_folder", retitle)
+    monkeypatch.setattr(root_folder, "settle_known_root", settle)
     monkeypatch.setattr(review_composition, "publish_google_review", publish_review)
 
     class _Catalogue:
@@ -311,4 +311,4 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
         acknowledged=acknowledged,
     )
     assert result is completed
-    assert calls == ["retitle", "publish_plan"]
+    assert calls == ["settle", "publish_plan"]

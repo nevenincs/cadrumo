@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -68,6 +69,17 @@ class GoogleArtifactReceiptStore:
         self._repository = repository
         self._profile_id = profile_id
         self._commit = commit
+
+    @property
+    def repository(self) -> SecureObjectRepository:
+        """The exact profile repository this custody writes to."""
+        return self._repository
+
+    def commit[ResultT](self, save: Callable[[], ResultT], *, changed: Callable[[ResultT], bool]) -> ResultT:
+        """Run a related layout write under the same admission as this custody's own writes."""
+        if self._commit is None:
+            return save()
+        return self._commit(save, changed=changed)
 
     def begin_creation(
         self, *, parent: ArtifactCreationReceipt, name: str, kind: ManagedArtifactKind, publication_id: UUID

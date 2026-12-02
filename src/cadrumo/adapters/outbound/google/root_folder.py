@@ -1,9 +1,10 @@
 """The Drive folder Cadrumo creates for a profile and keeps everything under.
 
 Cadrumo never works inside a folder the user points it at. Signing in creates
-one folder in the user's My Drive, stamped with the application's ownership
-marker in the creating call, and its ID is stored for the profile. Every
-workbook and every mirrored object lives beneath it.
+one folder for the profile inside the marked Cadrumo folder in the user's My
+Drive, stamped with the application's ownership marker in the creating call,
+and its ID is stored for the profile. Every workbook and every mirrored object
+lives beneath it; nothing is created loose in My Drive.
 
 A stored ID is not trusted on its own. Before it is used as a parent it is read
 back from Drive and must still be a live folder carrying the marker, so an ID
@@ -44,13 +45,11 @@ from .artifact_admission import (
     validate_creation_metadata,
 )
 from .artifact_receipt_store import GoogleArtifactReceiptStore
+from .root_layout import GoogleRootLayout
 
 if TYPE_CHECKING:
     from google.auth.credentials import Credentials
     from googleapiclient._apis.drive.v3.resources import DriveResource, File
-
-MY_DRIVE: Final[str] = "root"
-"""Drive's own alias for the top of the signed-in user's My Drive."""
 
 ROOT_TITLE_READ: Final[str] = "drive.files.get.root-title"
 ROOT_TITLE_WRITE: Final[str] = "drive.files.update.root-title"
@@ -72,7 +71,7 @@ def ensure_profile_root_folder(
     before_handoff: GoogleConfigurationHandoff,
     acknowledged: GoogleConfigurationAcknowledgement,
 ) -> str:
-    """Reuse an exact retained creation receipt or create without listing My Drive."""
+    """Reuse an exact retained creation receipt or create one inside My Drive/Cadrumo."""
     drive = drive_v3_service(
         credentials, unavailable_condition_id=RootFolderPreconditionCondition.API_CLIENT_AVAILABLE.value
     )
@@ -98,11 +97,16 @@ def ensure_root_folder(
     before_handoff: GoogleConfigurationHandoff | None = None,
     acknowledged: GoogleConfigurationAcknowledgement | None = None,
 ) -> str:
-    """Create a marked root once under ``name``, or retitle the known root to it.
+    """Create a marked root once under ``name`` inside My Drive/Cadrumo, or place and retitle the known root.
 
-    Ambiguous attempts require explicit reconciliation.
+    A new root is created directly in the marked application folder. A known
+    root still loose in My Drive is moved into it by the journaled layout
+    operation, then given ``name``. Ambiguous attempts require explicit
+    reconciliation.
     """
     profile_id = UUID(profile)
+    before = before_handoff if before_handoff is not None else _unobserved
+    after = acknowledged if acknowledged is not None else _unobserved
     prior = receipts.root_attempt()
     if prior is not None:
         if prior.receipt is None:
@@ -118,9 +122,19 @@ def ensure_root_folder(
             before_handoff=before_handoff,
             acknowledged=acknowledged,
         )
-        admission.require(prior.receipt.artifact_id, kind=ManagedArtifactKind.ROOT)
-        retitle_root_folder(admission, name=name)
+        settle_known_root(admission, receipts=receipts, name=name)
         return prior.receipt.artifact_id
+    placement = GoogleRootLayout(
+        drive,
+        receipts.repository,
+        root=None,
+        profile_id=profile_id,
+        commit=receipts.commit,
+        before_handoff=before,
+        acknowledged=after,
+    ).prepare_parent()
+    if placement.parent_id is None:
+        raise managed_artifact_refusal("layout_parent_missing")
     attempt = receipts.begin_root_creation()
     if before_handoff is not None:
         before_handoff("drive.files.create.root", writes=True)
@@ -129,7 +143,7 @@ def ensure_root_folder(
             body={
                 "name": name,
                 "mimeType": GOOGLE_DRIVE_FOLDER_MIME_TYPE,
-                "parents": [MY_DRIVE],
+                "parents": [placement.parent_id],
                 "appProperties": creation_properties(
                     profile_id=profile_id, creation_id=attempt.creation_id, kind=ManagedArtifactKind.ROOT
                 ),
@@ -162,7 +176,36 @@ def ensure_root_folder(
         before_handoff=before_handoff,
         acknowledged=acknowledged,
     ).require(identifier, kind=ManagedArtifactKind.ROOT)
+    GoogleRootLayout(
+        drive, receipts.repository, root=receipt, commit=receipts.commit, before_handoff=before, acknowledged=after
+    ).record_created_root(placement)
     return identifier
+
+
+def _unobserved(action: str, *, writes: bool = False) -> None:
+    """Accept a boundary report when the caller binds no effect observer."""
+
+
+def settle_known_root(admission: GoogleArtifactAdmission, *, receipts: GoogleArtifactReceiptStore, name: str) -> None:
+    """Keep a known root in My Drive/Cadrumo under its plain name before it is used.
+
+    Sign-in and publication both run this. The root is admitted by its receipt
+    and markers, placed by the one journaled layout operation (a no-op once it
+    is inside the application folder, a single guarded parents update while it
+    is still loose in My Drive), then retitled. Every write is reported through
+    the admission's handoff and acknowledgement callbacks.
+    """
+    root = admission.root
+    admission.require(root.artifact_id, kind=ManagedArtifactKind.ROOT)
+    GoogleRootLayout(
+        admission.drive,
+        receipts.repository,
+        root=root,
+        commit=receipts.commit,
+        before_handoff=admission.before_handoff if admission.before_handoff is not None else _unobserved,
+        acknowledged=admission.acknowledged if admission.acknowledged is not None else _unobserved,
+    ).organize()
+    retitle_root_folder(admission, name=name)
 
 
 def retitle_root_folder(admission: GoogleArtifactAdmission, *, name: str) -> bool:
@@ -246,7 +289,6 @@ def require_owned_folder(
 
 
 __all__ = [
-    "MY_DRIVE",
     "ROOT_TITLE_READ",
     "ROOT_TITLE_WRITE",
     "RootFolderPreconditionCondition",
@@ -255,4 +297,5 @@ __all__ = [
     "require_owned_folder",
     "require_owned_root_folder",
     "retitle_root_folder",
+    "settle_known_root",
 ]

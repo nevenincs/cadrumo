@@ -79,7 +79,7 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
         from ..adapters.outbound.google.artifact_admission import GoogleArtifactAdmission
         from ..adapters.outbound.google.calc_sheets_apply import publish_review_plan
         from ..adapters.outbound.google.managed_artifacts import ManagedGoogleArtifacts
-        from ..adapters.outbound.google.root_folder import retitle_root_folder
+        from ..adapters.outbound.google.root_folder import settle_known_root
 
         credentials = build_google_credentials(profile=profile)
         drive = drive_v3_service(credentials, unavailable_condition_id="google.review.client_available")
@@ -96,9 +96,10 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
             acknowledged=acknowledged,
         )
         artifacts = ManagedGoogleArtifacts(admission, receipts=store)
-        # An older folder carries an identifier-suffixed name; the reviewed
-        # plain name replaces it on the same marked folder before publishing.
-        retitle_root_folder(admission, name=root_folder_name)
+        # An older profile folder can sit loose in My Drive under an
+        # identifier-suffixed name; it is placed in My Drive/Cadrumo and given
+        # the reviewed plain name before anything is published into it.
+        settle_known_root(admission, receipts=store, name=root_folder_name)
 
         class Prepared:
             def execute(

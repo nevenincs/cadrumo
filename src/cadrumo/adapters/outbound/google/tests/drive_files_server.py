@@ -44,6 +44,7 @@ class DriveFilesEndpoint:
     create_statuses: list[int] = field(default_factory=list)
     update_queries: list[dict[str, list[str]]] = field(default_factory=list)
     update_statuses: list[int] = field(default_factory=list)
+    list_queries: list[str] = field(default_factory=list)
 
 
 @contextmanager
@@ -74,6 +75,7 @@ def drive_files_endpoint(
             if parsed.path.rstrip("/").endswith("/files"):
                 calls.append("files.list")
                 query = parse_qs(parsed.query).get("q", [""])[0]
+                state.list_queries.append(query)
                 matched = _OWNED_ENTRY_QUERY.match(query)
                 found = (
                     [

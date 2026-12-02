@@ -146,7 +146,7 @@ def _assert_creation_failure_reconciles_without_repopulating(
     assert world.sheets.calls == []
     with pytest.raises(OutboundStorageConflictError):
         world.publish()
-    assert len(world.drive.created_bodies) == 2
+    assert len(world.drive.created_bodies) == 3
     assert world.sheets.calls == []
 
 
@@ -168,7 +168,7 @@ def test_a_failed_publication_is_retained_and_a_retry_never_repopulates_it(tmp_p
         with pytest.raises(OutboundStorageConflictError):
             world.publish()
         assert world.sheets.calls == []
-        assert len(world.drive.created_bodies) == 2  # root and one retained partial document
+        assert len(world.drive.created_bodies) == 3  # application folder, root and one retained partial document
         if failure_case == "creation":
             _assert_creation_failure_reconciles_without_repopulating(world, retained)
 
