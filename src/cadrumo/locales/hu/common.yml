@@ -5402,6 +5402,7 @@ desktop:
       refused: Elutasítva
       succeeded: Sikeres
       timed_out: Időtúllépés
+    page_retired: egy már nem létező oldal
     read_again: Olvasd be újra
     refresh: Frissítés
     refusal_ref: 'Az elutasítás hivatkozása: {ref}'

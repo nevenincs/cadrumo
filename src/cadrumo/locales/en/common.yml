@@ -5324,6 +5324,7 @@ desktop:
       refused: Refused
       succeeded: Succeeded
       timed_out: Timed out
+    page_retired: a page that no longer exists
     read_again: Read again
     refresh: Refresh
     refusal_ref: Refusal reference {ref}

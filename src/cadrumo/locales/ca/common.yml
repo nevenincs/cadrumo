@@ -5428,6 +5428,7 @@ desktop:
       refused: Rebutjada
       succeeded: Correcta
       timed_out: Temps esgotat
+    page_retired: una pàgina que ja no existeix
     read_again: Torna a llegir
     refresh: Actualitza
     refusal_ref: Referència del rebuig {ref}
