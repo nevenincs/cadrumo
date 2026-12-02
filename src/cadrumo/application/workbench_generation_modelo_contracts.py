@@ -300,6 +300,7 @@ class PublicLedgerPreflightIssue(BaseModel):
     transaction_id: str | Literal["__period__"]
     reason: LedgerPreflightIssueReason
     detail: str
+    invoice_id: str | None = None
     missing_facts: tuple[str, ...] = ()
     derived_modification_base: str | None = None
     derived_modification_cuota: str | None = None
