@@ -18,6 +18,10 @@ import {
   type PlacedField,
 } from "../form/session";
 import type { PublicModeloWorkForm } from "../../../shell/modeloContract/modeloWorkFormPart2";
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
+
+/** Opens what a ledger hold names in the Libro, on the period that shows it. */
+type OpenHeld = (id: string, period?: PublicPeriod | null) => void;
 
 // Beside the form: the boxes the read model says need the filer, and the
 // form's outline. A box leaves To do once the filer has staged a change for
@@ -53,35 +57,45 @@ function TodoList({
   onPicked,
   onOpenCheck,
   onOpenMovement,
+  onOpenInvoice,
   onSourceStep,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
   session: FormSession;
   onPicked?: () => void;
   onOpenCheck?: () => void;
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenHeld;
+  onOpenInvoice?: OpenHeld;
   onSourceStep?: (step: OperationNextStepV1) => void;
 }) {
   const t = useStrings();
   const [openFailed, setOpenFailed] = useState(false);
   const profileDoor = useProfileStepDoor();
   // What in the ledger calculating would be refused for, in the read model's
-  // words; its door is the movement it names, when it names one.
+  // words; its door is the movement or the invoice it names, when it names
+  // one.
   const hold = envelope.ledger_hold;
   const movement = hold?.transaction_id ?? null;
+  const invoice = hold?.invoice_id ?? null;
+  // The Libro opens on the period the backend served as showing it.
+  const period = hold?.period ?? null;
+  const openHeld =
+    movement && onOpenMovement
+      ? () => onOpenMovement(movement, period)
+      : invoice && onOpenInvoice
+        ? () => onOpenInvoice(invoice, period)
+        : undefined;
   const ledgerLine = hold && (
     <button
       type="button"
       data-todo-ledger=""
-      onClick={
-        movement && onOpenMovement ? () => onOpenMovement(movement) : undefined
-      }
-      disabled={!movement || !onOpenMovement}
+      onClick={openHeld}
+      disabled={!openHeld}
       className="flex w-full items-start gap-2 rounded-md border border-border px-2 py-2 text-left hover:bg-accent"
     >
       <Icon name="alert" size="xs" className="mt-0.5 text-warning" />
       <span className="text-sm">{hold.words}</span>
-      {movement && (
+      {openHeld && (
         <Icon name="forward" size="xs" className="mt-0.5 ml-auto text-faint" />
       )}
     </button>
@@ -295,6 +309,7 @@ export function TodoRail({
   onOpenProfile,
   onOpenCheck,
   onOpenMovement,
+  onOpenInvoice,
   onSourceStep,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
@@ -305,7 +320,9 @@ export function TodoRail({
   /** Opens the check, which names the missing values no box holds. */
   onOpenCheck?: () => void;
   /** Opens a ledger movement in the Libro, where the shell has one. */
-  onOpenMovement?: (transactionId: string) => void;
+  onOpenMovement?: OpenHeld;
+  /** Opens an invoice in the Libro's invoices, where the shell has them. */
+  onOpenInvoice?: OpenHeld;
   /** Takes the step a declaration this one sums needs: creates it, or opens
    * it, where its own form says what is left. */
   onSourceStep?: (step: OperationNextStepV1) => void;
@@ -341,6 +358,7 @@ export function TodoRail({
             onPicked={onPicked}
             onOpenCheck={onOpenCheck}
             onOpenMovement={onOpenMovement}
+            onOpenInvoice={onOpenInvoice}
             onSourceStep={onSourceStep}
           />
         ) : (

@@ -81,7 +81,9 @@ export function DeclarationsPane({
     transactionId: string,
     period?: PublicPeriod | null,
   ) => void;
-  onOpenInvoice?: (invoiceId: string) => void;
+  /** Opens one invoice in the Libro, on the period that shows it where one
+   * is known. */
+  onOpenInvoice?: (invoiceId: string, period?: PublicPeriod | null) => void;
   /** Opens the counterparty journey a calculation note's way out asks for. */
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;
   /** Hands the shell the guard that asks before staged edits are dropped. */

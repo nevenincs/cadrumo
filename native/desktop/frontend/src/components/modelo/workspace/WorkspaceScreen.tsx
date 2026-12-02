@@ -119,6 +119,7 @@ import { WORKSPACE_PANE_IDS } from "./WorkspacePanes";
 import type { ModeloFormNextAction } from "../../../shell/modeloContract/modeloWork";
 
 type OpenMovement = (id: string, period?: PublicPeriod | null) => void;
+type OpenInvoice = (id: string, period?: PublicPeriod | null) => void;
 
 type Read =
   | { phase: "reading" }
@@ -179,7 +180,7 @@ function Ready({
   onOpenWork?: (workUnitId: string) => void;
   /** Opens one ledger movement in the Libro, where the shell has one. */
   onOpenMovement?: OpenMovement;
-  onOpenInvoice?: (invoiceId: string) => void;
+  onOpenInvoice?: OpenInvoice;
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;
   initialView: WorkspaceView;
   shownView?: WorkspaceView | null;
@@ -906,6 +907,7 @@ function Ready({
             onPicked={() => setView("form")}
             onOpenCheck={() => setView("check")}
             onOpenMovement={onOpenMovement}
+            onOpenInvoice={onOpenInvoice}
             onOpenProfile={
               canOpenSurface("profile")
                 ? () => onOpenSurface("profile")
@@ -1284,7 +1286,7 @@ export function WorkspaceScreen({
    * refusal that names a movement offers it only with this. */
   onOpenMovement?: OpenMovement;
   /** The invoice a check line asks a document for; only a window with a Libro can open it. */
-  onOpenInvoice?: (invoiceId: string) => void;
+  onOpenInvoice?: OpenInvoice;
   /** The counterparty a calculation note asks a statement for; only a
    * window with a Libro can open it. */
   onOpenCounterparty?: (ask: CounterpartyAsk) => void;
