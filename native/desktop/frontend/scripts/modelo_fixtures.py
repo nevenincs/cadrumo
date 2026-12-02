@@ -1579,6 +1579,9 @@ class RentaFiler:
     #: The profile answers the filer takes back from the persona's, so the check names each as missing from the
     #: profile and leads there.
     unanswered: tuple[str, ...] = ()
+    #: The pension plan contribution a certificate in the register states for the year, if any. With one, the
+    #: art. 52 reduction is capped by the work income, so it stays unresolved while that income is.
+    pension_contribution: Decimal | None = None
 
 
 #: The withholding a scenario states where it needs a result to pay: below what the persona's certificate states.
@@ -1586,13 +1589,15 @@ PAYING_WITHHOLDING = Decimal("2000.00")
 
 RENTA_FILERS: tuple[RentaFiler, ...] = (
     # Salaried, with income from savings and a capital gain declared, and no certificate in the register: the work
-    # income, the three withholding credits and the totals that read them stay unresolved. The filer's sex is not
-    # answered, so one line of the check leads to the profile.
+    # income, the three withholding credits and the totals that read them stay unresolved. A pension contribution
+    # makes the reduction that reads the work income one of those totals. The filer's sex is not answered, so one
+    # line of the check leads to the profile.
     RentaFiler(
         "",
         "trabajo,capital_mobiliario,ganancias_patrimoniales",
         compared=True,
         unanswered=("renta_taxpayer.sex",),
+        pension_contribution=Decimal("1000.00"),
     ),
     # Salaried, one certificate in the register that withholds less than the tax: the result is to pay, read after
     # the filing period, so the result can no longer be paid in two instalments.
@@ -1875,6 +1880,44 @@ def _record_certificate(persona: Any, filer: RentaFiler, *, figures: Certificate
     )
     if recorded.outcome != "recorded":
         raise SystemExit(f"the payer's certificate was refused: {recorded.refusal}")
+
+
+def _record_pension_contribution(persona: Any, filer: RentaFiler, directory: Path) -> None:
+    """Record the filer's synthetic pension plan certificate through the register's operation, when it states one."""
+    from cadrumo.application.operations.public_scalar import PublicDecimal
+    from cadrumo.application.prevision_social_contribution.contracts import (
+        PREVISION_SOCIAL_RECORD_OPERATION_DEFINITION_ID,
+    )
+    from cadrumo.application.prevision_social_contribution.requests import PrevisionSocialRecordRequest
+    from cadrumo.application.prevision_social_contribution.results import PrevisionSocialMutationProjection
+    from cadrumo.core.prevision_social import PrevisionSocialClave, PrevisionSocialSubclave
+    from cadrumo.entrypoints.tests.persona_operations import run_operation
+
+    if filer.pension_contribution is None:
+        return
+    world = persona.world
+    certificate = "pension-certificate.pdf"
+    (directory / certificate).write_bytes(b"%PDF-1.4 synthetic pension contribution certificate")
+    recorded = run_operation(
+        world,
+        PREVISION_SOCIAL_RECORD_OPERATION_DEFINITION_ID,
+        PrevisionSocialRecordRequest(
+            profile_id=world.profile_id,
+            ejercicio=filer.year,
+            issuer_tax_id="V00010082",
+            issuer_legal_name="Gestora Sintetica SA",
+            plan_tax_id="V00010090",
+            plan_name="Plan Sintetico",
+            clave=PrevisionSocialClave.CLAVE_A,
+            subclave=PrevisionSocialSubclave.SUBCLAVE_01,
+            amount=PublicDecimal(decimal=str(filer.pension_contribution)),
+            source_path=certificate,
+            source_directory=str(directory),
+        ),
+        PrevisionSocialMutationProjection,
+    )
+    if recorded.outcome != "recorded":
+        raise SystemExit(f"the pension contribution certificate was refused: {recorded.refusal}")
 
 
 def _calculate_renta(work: Any, *, borrador_snapshot_id: str | None = None) -> None:
@@ -2199,6 +2242,7 @@ def _write_renta_filer(directory: Path, filer: RentaFiler, *, first: bool) -> No
         _renta_seeded(Path(tmp), filer, read_on=filer.read_on) as (persona, work),
     ):
         _record_certificate(persona, filer)
+        _record_pension_contribution(persona, filer, Path(tmp))
         if filer.quarter_130:
             _answer_quarter(_other_declaration(work, "130", RENTA_QUARTER))
         if filer.calculated:
