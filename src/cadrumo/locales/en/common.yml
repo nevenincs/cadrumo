@@ -12283,6 +12283,8 @@ workspace:
           390 exemption. If you cannot confirm the statement, cancel and review your
           tax situation.
         'no': 'No'
+        recorded_with_calculation: Your answers are kept with the calculation. If
+          it cannot be calculated, nothing is kept and you are asked again.
         stale: The declaration changed while these questions were open. Choose Calculate
           again.
         title: Calculation evidence

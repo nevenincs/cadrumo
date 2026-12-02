@@ -12526,6 +12526,8 @@ workspace:
           l’exoneració del model 390. Si no pots confirmar l’afirmació, cancel·la
           i revisa la teva situació fiscal.
         'no': 'No'
+        recorded_with_calculation: Les teves respostes es desen amb el càlcul. Si
+          no es pot calcular, no es desa res i se't tornaran a preguntar.
         stale: La declaració ha canviat mentre responies aquestes preguntes. Torna
           a triar Calcular.
         title: Dades per al càlcul

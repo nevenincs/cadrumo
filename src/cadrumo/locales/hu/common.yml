@@ -12475,6 +12475,8 @@ workspace:
           alóli mentesség alkalmazhatóságát. Ha nem tudod megerősíteni az állítást,
           szakítsd meg a műveletet, és ellenőrizd az adózási helyzetedet.
         'no': Nem
+        recorded_with_calculation: A válaszaidat a számítással együtt mentjük. Ha
+          a számítás nem végezhető el, semmi sem mentődik, és újra megkérdezzük őket.
         stale: A bevallás megváltozott, amíg ezek a kérdések nyitva voltak. Válaszd
           újra a Számítás gombot.
         title: A számításhoz szükséges adatok

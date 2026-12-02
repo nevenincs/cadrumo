@@ -409,6 +409,7 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.attention.staged",
         "workspace.modelo.calculate.evidence.title",
         "workspace.modelo.calculate.evidence.description",
+        "workspace.modelo.calculate.evidence.recorded_with_calculation",
         "workspace.modelo.calculate.evidence.joint_return",
         "workspace.modelo.calculate.evidence.yes",
         "workspace.modelo.calculate.evidence.no",

@@ -12560,6 +12560,8 @@ workspace:
           del modelo 390. Si no puedes confirmar la afirmación, cancela y revisa tu
           situación fiscal.
         'no': 'No'
+        recorded_with_calculation: Tus respuestas se guardan con el cálculo. Si no
+          se puede calcular, no se guarda nada y se te volverán a preguntar.
         stale: La declaración ha cambiado mientras respondías a estas preguntas. Vuelve
           a elegir Calcular.
         title: Datos para el cálculo
