@@ -65,7 +65,7 @@ from ....domain.calculations.registry.schema_base import (
     CasillaSignConstraintValue,
 )
 from ....domain.calculations.registry.schema_scalars import DecimalValue
-from ...modelo.value_presentation import date_words
+from ...modelo.calculation_summary_presentation import exported_at_words
 from .errors import CalcSheetsRecordError
 from .theme import WORKBOOK_FONT_FAMILY, StyleRole
 
@@ -1033,8 +1033,11 @@ class SheetReviewMetadata(BaseModel):
 
     @property
     def document_title(self) -> str:
-        """The title and the local copy date in the operator's words; receipts retain full identity."""
-        copied = date_words(self.exported_at.astimezone().date(), OutputLanguage(output_language()))
+        """The title and the copy's date and time of day in the operator's words; receipts retain full identity.
+
+        The time of day tells apart copies of one declaration published on the same day.
+        """
+        copied = exported_at_words(self.exported_at, OutputLanguage(output_language()))
         return f"{self.title} · {copied}"
 
     @model_validator(mode="after")
