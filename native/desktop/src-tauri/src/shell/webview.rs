@@ -185,8 +185,15 @@ enum Action {
     Fail,
 }
 
-/// What the reloaded main page says about why it was reloaded.
+/// Why the host reloaded the main window: its page process ended and the page
+/// was loaded again, or it ended again soon after such a reload and only a
+/// restart of Cadrumo brings it back.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename = "WebviewRecovery")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Notice {
     /// The page's process ended and the page was loaded again.
@@ -426,6 +433,22 @@ mod tests {
                 much_later
             ),
             Action::Fail
+        );
+    }
+
+    /// The schema the window's generated recovery notice type is written from.
+    const SCHEMA_FILE: &str = include_str!("webview.schema.json");
+
+    #[test]
+    fn the_webview_schema_file_is_current() {
+        use crate::shell::host_schema::{HostSchema, assert_current};
+        let mut schema = HostSchema::new();
+        schema.root::<Notice>();
+        assert_current(
+            SCHEMA_FILE,
+            &schema.document(),
+            "CADRUMO_WEBVIEW_SCHEMA_OUT",
+            "src/shell/webview.schema.json",
         );
     }
 

@@ -1,0 +1,22 @@
+{
+  "$defs": {
+    "WebviewRecovery": {
+      "description": "Why the host reloaded the main window: its page process ended and the page\nwas loaded again, or it ended again soon after such a reload and only a\nrestart of Cadrumo brings it back.",
+      "oneOf": [
+        {
+          "const": "reloaded",
+          "description": "The page's process ended and the page was loaded again.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "It ended again soon after a reload; a restart is the way out.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "roots": [
+    "WebviewRecovery"
+  ]
+}

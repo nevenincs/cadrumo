@@ -6,7 +6,7 @@
 // publishes come from the IPC contract; the terminal shapes below stand until
 // the contract's terminal block is published.
 
-import type { WebviewRecovery } from "../ipc/contract";
+import type { WebviewRecovery } from "./webviewContract";
 import type {
   AboutInfo,
   DesktopEnvironment,

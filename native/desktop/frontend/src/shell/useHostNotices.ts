@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { statusLineWords } from "../components/agent/agentRefusalWords";
 import type { SignInStatus } from "../ipc/account";
-import type { WebviewRecovery } from "../ipc/contract";
+import type { WebviewRecovery } from "./webviewContract";
 import { useAgentStatus } from "./agentLive";
 import type { AgentServiceStatus } from "./agentSession";
 import type { Host } from "./host";

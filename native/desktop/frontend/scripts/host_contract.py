@@ -79,6 +79,7 @@ HOST_CONTRACTS: Final[Mapping[str, HostContract]] = {
         ('import type { Authorized } from "../ipc/contract";',),
         Served("./installationContract", "src/shell/installationContract.ts"),
     ),
+    "webview": HostContract(_SHELL / "webview.schema.json", "src/shell/webviewContract.ts"),
 }
 
 _PARAMETER: Final = "x-cadrumo-parameter"

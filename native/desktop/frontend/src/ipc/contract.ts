@@ -202,11 +202,6 @@ export type HostOperation =
  * with. `message` is a fixed English sentence per code; the shell shows its
  * own localized text keyed on `code`.
  */
-/** Why the host reloaded the main window: its page process ended and the page
- * was loaded again, or it ended again soon after such a reload and only a
- * restart of Cadrumo brings it back. */
-export type WebviewRecovery = "reloaded" | "failed";
-
 export type HostFailure = {
   code: HostErrorCode;
   operation: HostOperation;
@@ -948,7 +943,10 @@ export interface HostCommands extends AeatAccessCommands, InstallationCommands {
   /** The changes the previous close ended before they reported, once. */
   previous_close: { args: Authorized; result: number };
   /** Why the host last reloaded the main window, once; null when it did not. */
-  webview_recovery: { args: Authorized; result: WebviewRecovery | null };
+  webview_recovery: {
+    args: Authorized;
+    result: import("../shell/webviewContract").WebviewRecovery | null;
+  };
   /** Each setup command refuses with `SetupRefusal` or a `HostFailure`. */
   desktop_setup_read: { args: Authorized; result: DesktopSetup };
   /** Starts a status read; "quick" reads local facts only, "full" also
