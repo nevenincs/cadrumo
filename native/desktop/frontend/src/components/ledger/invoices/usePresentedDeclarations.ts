@@ -24,7 +24,9 @@ export type PresentedCheck =
     };
 
 /** The dates an add would store. */
-export const addedDates = (request: InvoiceAddWindowRequest): InvoiceDates[] => [
+export const addedDates = (
+  request: InvoiceAddWindowRequest,
+): InvoiceDates[] => [
   {
     issued_at: request.issued_at,
     operation_date: request.operation_date ?? null,

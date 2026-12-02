@@ -3962,6 +3962,7 @@ desktop:
       action:
         add: Számla hozzáadása
       add: Számla hozzáadása
+      add_anyway: Hozzáadás mégis
       added: '{number} számla hozzáadva'
       added_no_rate: '{number} számla hozzáadva · még nincs EUR-árfolyam'
       any_class: Bármely típus
@@ -4177,6 +4178,13 @@ desktop:
         other: Egyéb tételek
         unread: Egy mentett tétel, amelyet még nem olvastunk be
       payment_section: Fizetés
+      presented:
+        checking: Ellenőrzöm, hogy a dátum benyújtott bevallásra esik-e…
+        item: 'A dátum a(z) {modelo} modell {period} időszakára esik, amely benyújtottként
+          van nyilvántartva: ezt a bevallást helyesbíteni kell.'
+        retry: Ellenőrzés újra
+        title: A dátum egy benyújtott bevallásra esik
+        unchecked: Nem sikerült ellenőrizni, hogy a dátum benyújtott bevallásra esik-e.
       problem:
         choose_kind: Add meg, hogy kiállítottad vagy befogadtad.
         choose_rate: Válassz kulcsot.
@@ -4228,7 +4236,12 @@ desktop:
       retention_implied: A kulcs szerint {amount}.
       review: Áttekintés
       review_changes: Módosítások áttekintése ({count})
+      review_held:
+        marked: Az áttekintéshez javítsd a megjelölt mezőket.
+        missing: 'Az áttekintéshez még hiányzik: {missing}.'
+        unanswered: 'Az áttekintéshez a főkönyvnek válaszolnia kell: próbáld újra.'
       save: Mentés
+      save_anyway: Mentés mégis
       saved: '{number} számla mentve'
       search: Számlák keresése
       search_placeholder: Keresés

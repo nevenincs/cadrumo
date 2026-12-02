@@ -3989,6 +3989,7 @@ desktop:
       action:
         add: Añadir factura
       add: Añadir factura
+      add_anyway: Añadir igualmente
       added: Factura {number} añadida
       added_no_rate: Factura {number} añadida · aún sin tipo de cambio a EUR
       any_class: Cualquier clase
@@ -4205,6 +4206,13 @@ desktop:
         other: Otros movimientos
         unread: Un movimiento guardado que aún no se ha leído
       payment_section: Pago
+      presented:
+        checking: Comprobando si la fecha cae en una declaración presentada…
+        item: 'La fecha cae en el {period} del modelo {modelo}, registrada como presentada:
+          esa declaración necesitará una corrección.'
+        retry: Volver a comprobar
+        title: La fecha cae en una declaración presentada
+        unchecked: No se ha podido comprobar si la fecha cae en una declaración presentada.
       problem:
         choose_kind: Indica si la has emitido o recibido.
         choose_rate: Elige un tipo.
@@ -4257,7 +4265,12 @@ desktop:
       retention_implied: El tipo da {amount}.
       review: Revisar
       review_changes: Revisar cambios ({count})
+      review_held:
+        marked: Para revisarla, corrige los campos marcados.
+        missing: 'Para revisarla falta: {missing}.'
+        unanswered: 'Para revisarla, el libro tiene que responder: vuelve a intentarlo.'
       save: Guardar
+      save_anyway: Guardar igualmente
       saved: Factura {number} guardada
       search: Buscar facturas
       search_placeholder: Buscar

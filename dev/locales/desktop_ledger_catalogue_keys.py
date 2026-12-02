@@ -852,5 +852,15 @@ DESKTOP_LEDGER_CATALOGUE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.category_keywords.vehiculo_seguro",
         "desktop.ledger.category_keywords.viajes_alojamiento",
         "desktop.ledger.category_keywords.viajes_transporte",
+        "desktop.ledger.invoices.review_held.missing",
+        "desktop.ledger.invoices.review_held.marked",
+        "desktop.ledger.invoices.review_held.unanswered",
+        "desktop.ledger.invoices.presented.title",
+        "desktop.ledger.invoices.presented.item",
+        "desktop.ledger.invoices.presented.checking",
+        "desktop.ledger.invoices.presented.unchecked",
+        "desktop.ledger.invoices.presented.retry",
+        "desktop.ledger.invoices.add_anyway",
+        "desktop.ledger.invoices.save_anyway",
     }
 )

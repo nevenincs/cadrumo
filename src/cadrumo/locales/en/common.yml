@@ -3903,6 +3903,7 @@ desktop:
       action:
         add: Add invoice
       add: Add invoice
+      add_anyway: Add anyway
       added: Invoice {number} added
       added_no_rate: Invoice {number} added · no EUR rate yet
       any_class: Any class
@@ -4118,6 +4119,13 @@ desktop:
         other: Other movements
         unread: A stored movement not read yet
       payment_section: Payment
+      presented:
+        checking: Checking whether the date falls in a presented declaration…
+        item: 'The date falls in {period} of modelo {modelo}, registered as presented:
+          that declaration will need a correction.'
+        retry: Check again
+        title: The date falls in a presented declaration
+        unchecked: Could not check whether the date falls in a presented declaration.
       problem:
         choose_kind: Say whether you issued or received it.
         choose_rate: Choose a rate.
@@ -4169,7 +4177,12 @@ desktop:
       retention_implied: The rate gives {amount}.
       review: Review
       review_changes: Review changes ({count})
+      review_held:
+        marked: To review it, correct the marked fields.
+        missing: 'To review it, it still needs: {missing}.'
+        unanswered: 'To review it, the ledger has to answer: try again.'
       save: Save
+      save_anyway: Save anyway
       saved: Invoice {number} saved
       search: Search invoices
       search_placeholder: Search

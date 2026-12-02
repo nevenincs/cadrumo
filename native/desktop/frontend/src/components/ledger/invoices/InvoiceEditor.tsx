@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -17,7 +17,12 @@ import {
   InvoiceDiscardConfirmation,
 } from "./InvoiceConfirmation";
 import { InvoiceEditorFooter } from "./InvoiceEditorFooter";
-import { PreviewNotes, OutcomeAlert } from "./InvoiceEditorStatus";
+import {
+  PreviewNotes,
+  OutcomeAlert,
+  PresentedWarning,
+  ReviewHeld,
+} from "./InvoiceEditorStatus";
 import { NewInvoice } from "./NewInvoiceEditor";
 import { StoredInvoice } from "./StoredInvoiceEditor";
 import { seriesAndNumber, type PlacedFindings } from "./invoiceModel";
@@ -73,6 +78,7 @@ export function InvoiceEditor({
   const t = useStrings();
   const editor = useInvoiceEditor({
     port,
+    locale,
     invoices,
     target,
     onClose,
@@ -102,7 +108,31 @@ export function InvoiceEditor({
     correct,
     close,
     checkPending,
+    held,
+    presented,
   } = editor;
+  const fields = useRef<HTMLDivElement>(null);
+  const heldNote = useRef<HTMLParagraphElement>(null);
+  // A held review takes the person to the first field that holds it back,
+  // in the checklist's order, which is the form's; with none to point at,
+  // to the words that say why.
+  useEffect(() => {
+    if (held === 0) return;
+    const marked = fields.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    const target =
+      marked &&
+      marked.tabIndex < 0 &&
+      !marked.matches("input, select, textarea")
+        ? (marked.querySelector<HTMLElement>(
+            'input, select, textarea, button, [role="radio"]',
+          ) ?? marked)
+        : marked;
+    const focused = target ?? heldNote.current;
+    focused?.scrollIntoView?.({ block: "center" });
+    focused?.focus({ preventScroll: true });
+  }, [held]);
   // ---- What the editor shows ---------------------------------------------------
 
   const title = isNew
@@ -219,6 +249,7 @@ export function InvoiceEditor({
         />
 
         <div
+          ref={fields}
           className="flex flex-col gap-6"
           onBlurCapture={() => preview.commit()}
         >
@@ -236,8 +267,19 @@ export function InvoiceEditor({
             locale={locale}
           />
         )}
+        {stage === "confirm" && (
+          <PresentedWarning check={presented.check} onRetry={presented.retry} />
+        )}
         {stage === "remove" && stored && (
           <RemoveConfirmation invoice={stored} />
+        )}
+
+        {held > 0 && stage === "edit" && (
+          <ReviewHeld
+            ref={heldNote}
+            requirements={isNew ? check.requirements : []}
+            unanswered={preview.failed}
+          />
         )}
 
         <InvoiceEditorFooter editor={editor} />

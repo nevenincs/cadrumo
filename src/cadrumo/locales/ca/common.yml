@@ -3982,6 +3982,7 @@ desktop:
       action:
         add: Afegeix una factura
       add: Afegeix la factura
+      add_anyway: Afegeix igualment
       added: Factura {number} afegida
       added_no_rate: Factura {number} afegida · encara sense tipus de canvi a EUR
       any_class: Qualsevol classe
@@ -4198,6 +4199,13 @@ desktop:
         other: Altres moviments
         unread: Un moviment desat que encara no s'ha llegit
       payment_section: Pagament
+      presented:
+        checking: Comprovant si la data cau en una declaració presentada…
+        item: 'La data cau en el {period} del model {modelo}, registrada com a presentada:
+          aquesta declaració necessitarà una correcció.'
+        retry: Torna a comprovar
+        title: La data cau en una declaració presentada
+        unchecked: No s'ha pogut comprovar si la data cau en una declaració presentada.
       problem:
         choose_kind: Indica si l'has emesa o rebuda.
         choose_rate: Tria un tipus.
@@ -4250,7 +4258,12 @@ desktop:
       retention_implied: El tipus dona {amount}.
       review: Revisa
       review_changes: Revisa els canvis ({count})
+      review_held:
+        marked: Per revisar-la, corregeix els camps marcats.
+        missing: 'Per revisar-la falta: {missing}.'
+        unanswered: 'Per revisar-la, el llibre ha de respondre: torna-ho a provar.'
       save: Desa
+      save_anyway: Desa igualment
       saved: Factura {number} desada
       search: Cerca factures
       search_placeholder: Cerca
