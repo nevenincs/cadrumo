@@ -2433,6 +2433,9 @@ application:
         stock. In Ledger › Assets › Stock, restore it or correct its stock.
       ledger_rows_outside_period: 'Movements dated outside this period: {count}, from
         {start} to {end}. They do not count in this declaration.'
+      ledger_rows_unplaced: 'Movements that cannot be placed in any tax year: {count}.
+        This figure stays unresolved rather than counting as zero. Open each movement
+        from its note, state what it lacks and calculate again.'
       m347_provincia_unrecorded: 'Declared parties without a province code: {parties}.'
       m347_provincia_unstated: The province of {party}'s tax domicile is missing.
       m349_operation_unclassified: Invoice {invoice} with {party} does not say which

@@ -408,6 +408,54 @@ aggregation:
       IVA hatálya alá, mint az önálló vállalkozói társadalombiztosítási járulék (cuota
       de autónomos), állítsd az IVA-kategóriáját nem adókötelesre, és a teljes kifizetés
       költségként számít.
+    unplaced:
+      accrual_conflict: A tételen megadott felmerülési dátum eltér a számláján szereplőtől.
+        Javítsd ki, amelyik hibás.
+      accrual_unknown: Ez a költség az eredményszemléletű elszámolás (devengo) szerint
+        kerül adóévhez, de sem a tétel, sem a hozzá kapcsolt számla nem adja meg,
+        mikor merült fel (RIRPF 7. cikk). Kapcsold hozzá a kapott számlát, vagy add
+        meg a tétel felmerülési dátumát.
+      capital_subsidy_schedule_unknown: A tőkejellegű támogatás az általa finanszírozott
+        eszköz értékcsökkenésével együtt kerül adóévhez, de nincs a nyilvántartásod
+        egyetlen eszközéhez sem kapcsolva. Kapcsold ahhoz az eszközhöz.
+      election_not_open: Az erre az adóévre megadott elszámolási elv a RIRPF 7.2.
+        cikke szerint nem alkalmazható. Ellenőrizd a profilodban az elszámolási elvet.
+      eur_value_unknown: A számlája külföldi pénznemben szól, és nincs árfolyama,
+        így nem tudható, mennyit tesz ki euróban. Add meg a számla árfolyamát vagy
+        euróban kifejezett összegeit.
+      overpaid_invoice: A számlájához kapcsolt kifizetések meghaladják a még fizetendő
+        összeget, így nem tudható, mekkora részt rendez ez a kifizetés. Ellenőrizd
+        a számla és a kifizetései közötti kapcsolatokat.
+      rectificativa_above_invoice: A helyesbítő számlák meghaladják az általuk helyesbített
+        számla adóalapját, így nem csökkentést, hanem eredményt vagy cserét adnak
+        meg. Ellenőrizd a helyesbítő számlák összegeit és a helyesbítés módját.
+      rectificativa_across_years: A helyesbítő számla más évben merül fel, mint az
+        általa helyesbített számla, és semmi sem jelzi, melyik évet csökkenti. Add
+        meg a helyesbítés időszakát.
+      rectificativa_of_retencion: Ez a helyesbítő számla egy visszatartást (retención)
+        tartalmazó számlát csökkent, és a mellékelt források nem adják meg, mi marad
+        a visszatartásból. Nézd át a helyesbítést, és add meg te a mező összegét.
+      rectificativa_refund_under_cash: 'Pénzforgalmi alapon (cobros y pagos) számolsz
+        el, és erre a helyesbítő számlára pénz került visszafizetésre: a RIRPF 7.2.
+        cikke a befizetéseket és kifizetéseket rendeli adóévhez, de azt nem, melyik
+        évben számít be egy visszatérítés. Nézd át a visszatérítést, és add meg te
+        a mező összegét.'
+      rectificativa_retencion_stated: Ez a helyesbítő számla visszatartást (retención)
+        ad meg, és nem tisztázott, mit jelent ez a már levont visszatartásra. Nézd
+        át a helyesbítést, és add meg te a mező összegét.
+      rectificativa_target_ambiguous: Több számla is viseli azt a számot, amelyet
+        ez a helyesbítő számla megnevez, és a számon kívül semmi más nincs rögzítve,
+        így nem tudható, melyik évet helyesbíti. Kapcsold a helyesbítő számlát az
+        általa helyesbített számlához.
+      rectificativa_target_unknown: A helyesbítő számla által helyesbített számla
+        nincs rögzítve, így nem tudható, melyik évet helyesbíti. Rögzítsd az eredeti
+        számlát.
+      rectificativa_with_receipt: Pénzmozgás kapcsolódik ehhez a helyesbítő számlához,
+        ami ellentmond annak, hogy a felmerült összeg csökkentéseként értelmezzük.
+        Ellenőrizd, melyik tétel kapcsolódik a helyesbítő számlához.
+      uncomputed_across_change: Az elszámolási elv váltása miatt ez a költség egyetlen
+        adóévben sem számítana, amit a RIRPF 7.4. cikke nem enged. Ellenőrizd a megadott
+        elvet vagy a tétel dátumát.
   renta_ledger:
     errors:
       annual_period_required: A Renta összesítéséhez a nyilvántartásaidból éves időszak

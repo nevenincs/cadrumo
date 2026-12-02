@@ -2517,6 +2517,9 @@ application:
         javítsd a készletét.
       ledger_rows_outside_period: 'Az időszakon kívüli dátumú tételek: {count}, {start}
         és {end} között. Nem számítanak bele ebbe a bevallásba.'
+      ledger_rows_unplaced: 'Egyetlen adóévhez sem rendelhető tételek: {count}. Ez
+        az összeg nyitva marad, nem számít nullának. Nyisd meg az egyes tételeket
+        a megjegyzésükből, add meg, ami hiányzik, és számolj újra.'
       m347_provincia_unrecorded: 'Tartománykód nélküli partnerek: {parties}.'
       m347_provincia_unstated: Hiányzik {party} adóügyi lakcímének tartománya.
       m349_operation_unclassified: A(z) {invoice} számla ({party}) nem tünteti fel,

@@ -407,6 +407,52 @@ aggregation:
       Si porta IVA, anota'n la base imposable; si no està subjecta a l'IVA, com la
       quota d'autònoms a la Seguretat Social, indica a la seva categoria d'IVA que
       no hi està subjecta i el pagament sencer comptarà com a despesa.
+    unplaced:
+      accrual_conflict: La data de meritació indicada al moviment no coincideix amb
+        la de la seva factura. Corregeix la que sigui errònia.
+      accrual_unknown: Aquesta despesa s'imputa per meritació, i ni el moviment ni
+        una factura vinculada indiquen quan es va meritar (art. 7 RIRPF). Vincula
+        la factura rebuda o indica la data de meritació del moviment.
+      capital_subsidy_schedule_unknown: Una subvenció de capital s'imputa al ritme
+        de l'amortització de l'element que finança, i no està vinculada a cap element
+        del teu registre. Vincula-la a aquest element.
+      election_not_open: El criteri d'imputació declarat per a aquest exercici no
+        es pot aplicar segons l'art. 7.2 RIRPF. Revisa el criteri d'imputació del
+        teu perfil.
+      eur_value_unknown: La seva factura està en moneda estrangera i no té tipus de
+        canvi, així que no se sap quant suma en euros. Indica el tipus de canvi o
+        les xifres en euros de la factura.
+      overpaid_invoice: Els pagaments vinculats a la seva factura superen el que queda
+        per pagar, així que no se sap quina part correspon a aquest pagament. Revisa
+        els vincles entre la factura i els seus pagaments.
+      rectificativa_above_invoice: Les rectificatives superen la base de la factura
+        que corregeixen, així que indiquen un resultat o una substitució en lloc d'una
+        reducció. Comprova les xifres de les rectificatives i el seu mètode de rectificació.
+      rectificativa_across_years: Una factura rectificativa es merita en un altre
+        any que la factura que corregeix, i cap dada indica quin any redueix. Indica
+        el període de la rectificació.
+      rectificativa_of_retencion: Aquesta rectificativa redueix una factura amb retenció,
+        i les fonts incloses no indiquen què queda d'aquesta retenció. Revisa la rectificació
+        i indica tu la xifra de la casella.
+      rectificativa_refund_under_cash: 'Imputes per cobraments i pagaments, i es va
+        retornar diners per aquesta rectificativa: l''art. 7.2 RIRPF imputa cobraments
+        i pagaments, però no indica en quin any es descompta una devolució. Revisa
+        la devolució i indica tu la xifra de la casella.'
+      rectificativa_retencion_stated: Aquesta rectificativa indica una retenció, i
+        no està establert què fa amb la retenció ja aplicada. Revisa la rectificació
+        i indica tu la xifra de la casella.
+      rectificativa_target_ambiguous: Més d'una factura porta el número que indica
+        aquesta rectificativa, i no hi consta res més que el número, així que no se
+        sap quin any corregeix. Vincula la rectificativa a la factura que corregeix.
+      rectificativa_target_unknown: La factura que corregeix la seva rectificativa
+        no està registrada, així que no se sap quin any corregeix. Registra la factura
+        original.
+      rectificativa_with_receipt: Hi ha un cobrament o pagament vinculat a aquesta
+        rectificativa, cosa que contradiu llegir-la com una reducció del que s'ha
+        meritat. Revisa quin moviment està vinculat a la rectificativa.
+      uncomputed_across_change: Amb el canvi de criteri d'imputació aquesta despesa
+        no es computaria en cap exercici, i l'art. 7.4 RIRPF no ho permet. Revisa
+        el criteri declarat o la data del moviment.
   renta_ledger:
     errors:
       annual_period_required: Es requereix un període anual per als totals de Renda

@@ -206,6 +206,8 @@ class RentaGastoLedgerAggregationIssue(BaseModel):
     """The row's ledger category, so a refused row can still be recognised by what it declares."""
     detail_language: OutputLanguage | None = None
     """The language ``detail`` is worded in for the filer, when it is; ``None`` for a technical account."""
+    unplaced_by: ImputationUnresolved | None = None
+    """Why RIRPF art. 7 places the row in no ejercicio, on an ``imputation_unresolved`` issue only."""
 
 
 class RentaGastoObservation(BaseModel):
@@ -801,6 +803,7 @@ def _unplaced_gasto_issue(
         transaction_id=transaction_id,
         reason=RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED,
         detail=f"{unresolved.value}: payment of {cash} cannot be placed in an ejercicio",
+        unplaced_by=unresolved,
     )
 
 

@@ -411,6 +411,51 @@ aggregation:
       Si lleva IVA, anota su base imponible; si no está sujeto al IVA, como la cuota
       de autónomos a la Seguridad Social, indica en su categoría de IVA que no está
       sujeto y el pago entero contará como gasto.
+    unplaced:
+      accrual_conflict: La fecha de devengo indicada en el movimiento no coincide
+        con la de su factura. Corrige la que esté mal.
+      accrual_unknown: Este gasto se imputa por devengo, y ni el movimiento ni una
+        factura vinculada indican cuándo se devengó (art. 7 RIRPF). Vincula la factura
+        recibida o indica la fecha de devengo del movimiento.
+      capital_subsidy_schedule_unknown: Una subvención de capital se imputa al ritmo
+        de la amortización del elemento que financia, y no está vinculada a ningún
+        elemento de tu registro. Vincúlala a ese elemento.
+      election_not_open: El criterio de imputación declarado para este ejercicio no
+        se puede aplicar según el art. 7.2 RIRPF. Revisa el criterio de imputación
+        de tu perfil.
+      eur_value_unknown: Su factura está en moneda extranjera y no tiene tipo de cambio,
+        así que no se sabe cuánto suma en euros. Indica el tipo de cambio o las cifras
+        en euros de la factura.
+      overpaid_invoice: Los pagos vinculados a su factura superan lo que queda por
+        pagar, así que no se sabe qué parte corresponde a este pago. Revisa los vínculos
+        entre la factura y sus pagos.
+      rectificativa_above_invoice: Las rectificativas superan la base de la factura
+        que corrigen, así que indican un resultado o una sustitución en lugar de una
+        reducción. Comprueba las cifras de las rectificativas y su método de rectificación.
+      rectificativa_across_years: Una factura rectificativa se devenga en otro año
+        que la factura que corrige, y ningún dato indica qué año reduce. Indica el
+        periodo de la rectificación.
+      rectificativa_of_retencion: Esta rectificativa reduce una factura con retención,
+        y las fuentes incluidas no indican qué queda de esa retención. Revisa la rectificación
+        e indica tú la cifra de la casilla.
+      rectificativa_refund_under_cash: 'Imputas por cobros y pagos, y se devolvió
+        dinero por esta rectificativa: el art. 7.2 RIRPF imputa cobros y pagos, pero
+        no indica en qué año se descuenta una devolución. Revisa la devolución e indica
+        tú la cifra de la casilla.'
+      rectificativa_retencion_stated: Esta rectificativa indica una retención, y no
+        está establecido qué hace con la retención ya aplicada. Revisa la rectificación
+        e indica tú la cifra de la casilla.
+      rectificativa_target_ambiguous: Más de una factura lleva el número que indica
+        esta rectificativa, y no consta nada más que el número, así que no se sabe
+        qué año corrige. Vincula la rectificativa a la factura que corrige.
+      rectificativa_target_unknown: La factura que corrige su rectificativa no está
+        registrada, así que no se sabe qué año corrige. Registra la factura original.
+      rectificativa_with_receipt: Hay un cobro o pago vinculado a esta rectificativa,
+        lo que contradice leerla como una reducción de lo devengado. Revisa qué movimiento
+        está vinculado a la rectificativa.
+      uncomputed_across_change: Con el cambio de criterio de imputación este gasto
+        no se computaría en ningún ejercicio, y el art. 7.4 RIRPF no lo permite. Revisa
+        el criterio declarado o la fecha del movimiento.
   renta_ledger:
     errors:
       annual_period_required: Se requiere un periodo anual para los totales de Renta

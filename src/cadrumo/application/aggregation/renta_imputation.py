@@ -719,6 +719,7 @@ def imputation_blocking_diagnostics(
     unresolved_details: Sequence[str],
     criterion_dependent: Sequence[str] = (),
     routed_casillas: Mapping[BindingId, CasillaId] | None = None,
+    unplaced_rows: Sequence[str] = (),
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Withhold a year's activity boxes while its election is shut or a row cannot be placed.
 
@@ -731,6 +732,12 @@ def imputation_blocking_diagnostics(
     activity has nothing to place and raises nothing.
 
     ``routed_casillas`` names the box a binding no casilla binds is handed to, so its note names that box.
+
+    ``unplaced_rows`` are the ledger movements among ``unresolved_details``, by
+    transaction id. When the boxes wait on them alone, every detail being one of
+    them, each note states how many
+    movements hold the box and keeps their ids, so the box's words name the
+    movements to open rather than only saying a value is missing.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
@@ -766,9 +773,23 @@ def imputation_blocking_diagnostics(
             message=message[:DIAGNOSTIC_MESSAGE_MAX_LENGTH],
         )
     )
-    if shut or not hinges:
+    if shut:
         return diagnostics
+    if not hinges:
+        if not unplaced_rows or len(unplaced_rows) != len(unresolved_details):
+            return diagnostics
+        return tuple(_naming_the_rows(diagnostic, unplaced_rows) for diagnostic in diagnostics)
     return tuple(_naming_the_criterion(diagnostic, revision, year) for diagnostic in diagnostics)
+
+
+def _naming_the_rows(diagnostic: CalculationSourceDiagnostic, rows: Sequence[str]) -> CalculationSourceDiagnostic:
+    """State the note as the movements the box waits on, by how many there are and which they are."""
+    unique = tuple(dict.fromkeys(rows))
+    return diagnostic.model_copy(
+        update={
+            "fact": CalculationNoteFact.of(CalculationNoteSentence.LEDGER_ROWS_UNPLACED, rows=unique, count=len(unique))
+        }
+    )
 
 
 def _at_routed_casilla(

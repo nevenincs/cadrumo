@@ -364,6 +364,7 @@ export type CalculationNoteSentence =
   | "book_claimed_purchase_undated"
   | "possibly_durable_expense"
   | "ledger_rows_outside_period"
+  | "ledger_rows_unplaced"
   | "register_row_missing"
   | "register_cost_exceeds_paid"
   | "register_price_exceeds_base"

@@ -2553,6 +2553,9 @@ application:
         o corrige sus existencias.
       ledger_rows_outside_period: 'Movimientos con fecha fuera de este periodo: {count},
         del {start} al {end}. No cuentan en esta declaración.'
+      ledger_rows_unplaced: 'Movimientos que no se pueden imputar a ningún ejercicio:
+        {count}. Esta cifra queda sin resolver en lugar de contar como cero. Abre
+        cada movimiento desde su nota, indica lo que le falta y vuelve a calcular.'
       m347_provincia_unrecorded: 'Declarados sin código de provincia: {parties}.'
       m347_provincia_unstated: Falta la provincia del domicilio fiscal de {party}.
       m349_operation_unclassified: La factura {invoice} con {party} no indica qué

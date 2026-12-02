@@ -208,6 +208,8 @@ class CalculationNoteSentence(StrEnum):
     BOOK_CLAIMED_PURCHASE_UNDATED = "book_claimed_purchase_undated"
     POSSIBLY_DURABLE_EXPENSE = "possibly_durable_expense"
     LEDGER_ROWS_OUTSIDE_PERIOD = "ledger_rows_outside_period"
+    LEDGER_ROWS_UNPLACED = "ledger_rows_unplaced"
+    """Ledger movements that RIRPF art. 7 places in no ejercicio hold the box they would reach."""
     REGISTER_ROW_MISSING = "register_row_missing"
     REGISTER_COST_EXCEEDS_PAID = "register_cost_exceeds_paid"
     REGISTER_PRICE_EXCEEDS_BASE = "register_price_exceeds_base"

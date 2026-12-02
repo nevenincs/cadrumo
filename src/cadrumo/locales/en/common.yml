@@ -384,6 +384,51 @@ aggregation:
       IVA, enter its base imponible; if it is not subject to IVA, like the Seguridad
       Social cuota de autónomos, set its IVA category to not subject and the whole
       payment counts as the expense.
+    unplaced:
+      accrual_conflict: The accrual date stated on the movement differs from its invoice's.
+        Correct whichever is wrong.
+      accrual_unknown: This expense is placed by accrual, and neither the movement
+        nor a linked invoice states when it accrued (RIRPF art. 7). Link the received
+        invoice or state the movement's accrual date.
+      capital_subsidy_schedule_unknown: A capital subsidy is placed as the asset it
+        finances is amortised, and it is linked to no asset in your register. Link
+        it to that asset.
+      election_not_open: The imputation criterion declared for this tax year cannot
+        apply under RIRPF art. 7.2. Check the imputation criterion in your profile.
+      eur_value_unknown: Its invoice is in a foreign currency and has no exchange
+        rate, so what it adds in euros is not known. State the invoice's exchange
+        rate or its euro figures.
+      overpaid_invoice: The payments linked to its invoice exceed what is left to
+        pay, so the share this payment settles is not known. Check the links between
+        the invoice and its payments.
+      rectificativa_above_invoice: The corrective invoices exceed the base of the
+        invoice they correct, so they state a result or a replacement rather than
+        a reduction. Check the corrective invoices' figures and their correction method.
+      rectificativa_across_years: A corrective invoice accrues in a different year
+        from the invoice it corrects, and nothing states which year it reduces. State
+        the period of the correction.
+      rectificativa_of_retencion: This corrective invoice reduces an invoice that
+        carries a withholding, and the bundled sources do not say what is left of
+        that withholding. Review the correction and state the box's figure yourself.
+      rectificativa_refund_under_cash: 'You place income and expense by cobros y pagos,
+        and money was returned on this corrective invoice: RIRPF art. 7.2 places receipts
+        and payments, but not which year a refund nets in. Review the refund and state
+        the box''s figure yourself.'
+      rectificativa_retencion_stated: This corrective invoice states a withholding,
+        and what it does to the withholding already taken is not settled. Review the
+        correction and state the box's figure yourself.
+      rectificativa_target_ambiguous: More than one invoice carries the number this
+        corrective invoice names, and it records nothing beyond the number, so the
+        year it corrects is not known. Link the corrective invoice to the invoice
+        it corrects.
+      rectificativa_target_unknown: The invoice its corrective invoice corrects is
+        not recorded, so the year it corrects is not known. Record the original invoice.
+      rectificativa_with_receipt: Money moved towards this corrective invoice, which
+        contradicts reading it as a reduction of the accrued figure. Check which movement
+        is linked to the corrective invoice.
+      uncomputed_across_change: With the change of imputation criterion this expense
+        would be counted in no tax year, which RIRPF art. 7.4 does not allow. Check
+        the declared criterion or the movement's date.
   renta_ledger:
     errors:
       annual_period_required: An annual period is required for Renta totals from your
