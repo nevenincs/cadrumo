@@ -41,6 +41,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...core.i18n.render import tr
+from ...core.spanish_postcode import SPANISH_PROVINCE_CODES
 
 if TYPE_CHECKING:
     from .schema import ProfileFieldDefinition, ProfileSchemaDefinition, ProfileSectionDefinition
@@ -71,10 +72,10 @@ PROFILE_ELSEWHERE_LABELLED_CHOICE_PATHS: frozenset[str] = frozenset(
 
 _PROVINCE_CHOICE_PATH = "attribution_entity_socios.codigo_provincia"
 _PROVINCE_CHOICE_KEY_PREFIX = "application.modelo.edit_choice.province_code."
-_NON_RESIDENT_PROVINCE_CODE = "99"
-"""The province vocabulary the Modelo edit dialogs already serve names the 52
-provinces; the partner record's ``99`` (non-resident without a permanent
-establishment) is the one token only this profile field adds."""
+"""The province vocabulary the Modelo edit dialogs already serve names the
+provinces of :data:`~cadrumo.core.spanish_postcode.SPANISH_PROVINCE_CODES`; any
+other token of this field (the partner record's non-resident code) is worded
+under the profile's own key family."""
 
 
 def profile_section_title_key(section_key: str) -> str:
@@ -116,7 +117,7 @@ def profile_choice_label_key(section_key: str, field_key: str, token: str) -> st
     Returns:
         The dotted locale key, e.g. ``profile.schema.field.iva.regime.choices.GENERAL``.
     """
-    if f"{section_key}.{field_key}" == _PROVINCE_CHOICE_PATH and token != _NON_RESIDENT_PROVINCE_CODE:
+    if f"{section_key}.{field_key}" == _PROVINCE_CHOICE_PATH and token in SPANISH_PROVINCE_CODES:
         return f"{_PROVINCE_CHOICE_KEY_PREFIX}{token}"
     # A dot in a stored token (IAE class ``0.1``) would split the catalogue path.
     safe_token = token.replace(".", "_")
