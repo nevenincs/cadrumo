@@ -190,6 +190,48 @@ test("a refused creation is said without exposing its code", async ({
   await expect(alert).not.toContainText("operation_denied");
 });
 
+test("a creation the backend settled as not applying says the reason it served", async ({
+  page: target,
+}) => {
+  // The application settles the write without creating anything and serves,
+  // in the filer's language, why the modelo does not apply to the profile.
+  const served =
+    "Modelo 130 does not apply to you according to your profile: the profile states objective estimation. No declaration was created.";
+  await openDeclarations(target);
+  await target.evaluate((words) => {
+    const port = window.__fixtureModelo!;
+    const submit = port.submit.bind(port);
+    port.submit = ((definition, ...rest) =>
+      definition === "modelo.work.create"
+        ? Promise.resolve({
+            kind: "settled",
+            operation_id: "op-not-applicable",
+            revision: 1,
+            result: {
+              result_version: 1,
+              outcome: {
+                kind: "refused",
+                modelo: "130",
+                reason: "the profile states objective estimation.",
+                refusal_words: words,
+                refusal_words_language: "en",
+              },
+            },
+          })
+        : submit(definition, ...rest)) as typeof port.submit;
+  }, served);
+  await chooseModelo(target, "130", YEAR);
+  await dialog(target)
+    .getByRole("radio", { name: quarter("2nd") })
+    .click();
+  await dialog(target).locator(".new-declaration-submit").click();
+  const alert = dialog(target).getByRole("alert");
+  await expect(alert).toContainText(served);
+  await expect(alert).not.toContainText(
+    label("workspace.declarations.list.new.refused"),
+  );
+});
+
 test("a creation whose settlement was not seen is unknown and holds", async ({
   page: target,
 }) => {

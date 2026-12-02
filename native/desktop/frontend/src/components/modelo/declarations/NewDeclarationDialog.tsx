@@ -257,7 +257,13 @@ function Chooser({
         }
       } else {
         holds.notWritten(lease);
-        if (current()) setAttempt({ kind: "refused", words: null, steps: [] });
+        // The backend served why it did not apply, in the filer's language.
+        if (current())
+          setAttempt({
+            kind: "refused",
+            words: result.refusal_words,
+            steps: [],
+          });
       }
     } else if (outcome.kind === "unknown") {
       holds.unknown(lease, outcome.operationId);
