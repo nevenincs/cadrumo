@@ -9,12 +9,13 @@ recargo at the published 5.2 % rides on the same euro base (LIVA art. 161):
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 
+from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...currency.service import ECB_RATE_SOURCE_ID, OPERATOR_DECLARED_RATE_SOURCE
 from ..errors import TransactionValidationError
 from ..eur_tax_substrate import (
@@ -27,7 +28,7 @@ from ..eur_tax_substrate import (
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
-_DEVENGO = date(2000, 6, 15)
+_DEVENGO = date(filing_year_envelope().horizon, 6, 15)
 
 
 def _derive(
@@ -82,7 +83,7 @@ def test_a_rate_the_person_declared_is_admitted() -> None:
         ({"rate_date": None}, EurTaxSubstrateDerivationRefusal.RATE_MISSING),
         ({"rate_source": "synthetic-reference"}, EurTaxSubstrateDerivationRefusal.RATE_SOURCE_NOT_OFFICIAL),
         ({"rate_source": None}, EurTaxSubstrateDerivationRefusal.RATE_SOURCE_NOT_OFFICIAL),
-        ({"devengo_date": date(2000, 6, 14)}, EurTaxSubstrateDerivationRefusal.RATE_NOT_AT_DEVENGO),
+        ({"devengo_date": _DEVENGO - timedelta(days=1)}, EurTaxSubstrateDerivationRefusal.RATE_NOT_AT_DEVENGO),
         ({"taxable_base": None}, EurTaxSubstrateDerivationRefusal.NATIVE_FIGURES_MISSING),
         ({"iva_rate": None}, EurTaxSubstrateDerivationRefusal.NATIVE_FIGURES_MISSING),
         ({"recargo_amount": Decimal("5.20")}, EurTaxSubstrateDerivationRefusal.RECARGO_RATE_NOT_PUBLISHED),

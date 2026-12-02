@@ -323,6 +323,7 @@ def _ledger_finding_registrations() -> tuple[FStringKeyRegistration, ...]:
     """Enumerate the words served for an invoice reading's blockers and findings."""
     from cadrumo.core.confirmation_gate import ConfirmationBlockReason
     from cadrumo.core.draft_discrepancy import DraftFindingWording
+    from cadrumo.domain.transactions.eur_tax_substrate import EurTaxSubstrateDerivationRefusal
 
     return (
         FStringKeyRegistration(
@@ -334,6 +335,11 @@ def _ledger_finding_registrations() -> tuple[FStringKeyRegistration, ...]:
             description="application.ledger.draft_finding.* (DraftFindingWording)",
             key_factory=lambda value: f"application.ledger.draft_finding.{value}",
             values=_enum_values(DraftFindingWording),
+        ),
+        FStringKeyRegistration(
+            description="errors.transaction.eur_figures_derivation.* (EurTaxSubstrateDerivationRefusal)",
+            key_factory=lambda value: f"errors.transaction.eur_figures_derivation.{value}",
+            values=_enum_values(EurTaxSubstrateDerivationRefusal),
         ),
     )
 
