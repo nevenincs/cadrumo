@@ -411,7 +411,8 @@ def resolve_declaration_address_inputs(
 ) -> DeclarationPeriodInputs:
     """Resolve the declaration's address, its exercise and period, into informational casilla inputs.
 
-    The :class:`ModeloRevision` names the boxes that carry each role. These are the values :func:`resolve_declaration_period_inputs` gives the
+    The :class:`ModeloRevision` names the boxes that carry each role. These
+    are the values :func:`resolve_declaration_period_inputs` gives the
     ``filing_year`` and ``filing_period`` roles, known from the work's address
     alone, so a form can show them before anything is calculated.
     """
