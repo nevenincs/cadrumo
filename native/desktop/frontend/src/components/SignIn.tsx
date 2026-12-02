@@ -1,6 +1,6 @@
 import { CreateProfile } from "./account/CreateProfile";
 import { AccountRefusal } from "./account/AccountRefusal";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -496,27 +496,23 @@ function ProfileNamed({ name }: { name: string }) {
 
 /**
  * What a pane shows while the account withholds it: the status check in
- * flight, or what stands in the way with the ways forward. The TUI pane and
- * the calendar say it with this one component, so they cannot disagree. The
- * primary action takes `signInButton`, so focus has somewhere to go in every
- * phase.
+ * flight, or what stands in the way with the ways forward. Every page says
+ * it with this one component, so they cannot disagree.
  */
 export function SignedOut({
   account,
   lead,
   quiet = false,
   onSignIn,
-  signInButton,
 }: {
   account: SignInController;
-  /** What signing in gives here, where a password can answer. The TUI's
+  /** What signing in gives here, where a password can answer. The gate's
    * own sentence where it is left out. */
   lead?: string;
   /** Beside another pane that says the same, the actions are drawn
    * quietly: one filled button in the window, not two. */
   quiet?: boolean;
   onSignIn: () => void;
-  signInButton?: RefObject<HTMLButtonElement | null>;
 }) {
   const t = useStrings();
   const gate = GATES[account.phase];
@@ -579,11 +575,7 @@ export function SignedOut({
       )}
       <div className="flex flex-wrap justify-center gap-2">
         {(password || makes) && (
-          <Button
-            ref={signInButton}
-            variant={quiet ? "outline" : "primary"}
-            onClick={onSignIn}
-          >
+          <Button variant={quiet ? "outline" : "primary"} onClick={onSignIn}>
             {t(makes ? "desktop.account.new_profile" : "desktop.signin.submit")}
           </Button>
         )}

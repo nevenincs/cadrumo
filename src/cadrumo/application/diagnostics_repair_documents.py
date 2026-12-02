@@ -17,9 +17,12 @@ line's own choice where it writes a document out, and an operator turns it
 off there. A frontend that reaches the work through the runtime therefore
 receives the identifiers the command line shows when they are revealed.
 
-Apart from identifiers the members are plain JSON scalars on purpose, so a
-process that only connects to the runtime reads these models without loading
-the registry or a profile view.
+Apart from identifiers and the recovery verdict, which is the application's
+frozen snapshot with its action words already served, the members are plain
+JSON scalars on purpose, so a process that only connects to the runtime reads
+these models without loading the registry, a profile view or the command
+surface. The command line resolves each verdict against its own command
+surface where it prints a document: :func:`resolved_payload`.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ from ..core.identity.profile import ProfileId
 from ..core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ..core.output_rendering import jsonable_output_payload
 from ..core.redaction.rules import redact_structured_for_cli_output
+from .operator_actions.projection import PreconditionVerdictSnapshot
 
 if TYPE_CHECKING:
     from ..core.json_contract import ResolvedPreconditionAction
@@ -46,10 +50,16 @@ if TYPE_CHECKING:
     from .workflow.profile_health import ActiveProfileHealth, ActiveProfileRepairResult
     from .workflow.profile_repair import ProfileRecordInspection
 
-type RepairActionDocument = dict[str, JsonValue]
-"""One resolved recovery action, exactly as the command line prints it."""
+type RepairActionDocument = PreconditionVerdictSnapshot
+"""One recovery verdict, with the words and target of its action served.
 
-_ACTION_DOCUMENT = TypeAdapter[RepairActionDocument](dict[str, JsonValue])
+Frozen and free of serializers, so a document that carries it can be a
+registered operation's result and crosses a process boundary unchanged.
+"""
+
+_ACTION_MEMBER = "precondition_action"
+
+_ACTION_MEMBERS = TypeAdapter[JsonValue](JsonValue)
 
 
 class PreconditionActionResolver(Protocol):
@@ -128,7 +138,8 @@ class RepairReportDocument(_RepairDocument):
     python_version: str
     log_file: str
     setup: RepairSetupDocument | None
-    secure_objects: RepairSecureObjectsDocument
+    secure_objects: RepairSecureObjectsDocument | None
+    """Integrity totals, or ``None`` when the store was not read in full."""
     checks: tuple[RepairCheckDocument, ...]
 
 
@@ -279,12 +290,41 @@ def printed[DocumentT: BaseModel](document: DocumentT) -> DocumentT:
     return document_type.model_validate_json(json.dumps(written))
 
 
-def _action(
-    verdict: PreconditionVerdict | None, resolve_action: PreconditionActionResolver
-) -> RepairActionDocument | None:
-    if verdict is None:
-        return None
-    return _ACTION_DOCUMENT.validate_python(jsonable_output_payload(resolve_action(verdict)))
+def _action(verdict: PreconditionVerdict | None) -> RepairActionDocument | None:
+    return None if verdict is None else PreconditionVerdictSnapshot.from_verdict(verdict)
+
+
+def resolved_members(value: JsonValue, resolve_action: PreconditionActionResolver) -> JsonValue:
+    """Return a document's JSON members with every ``precondition_action`` resolved, at any depth."""
+    if isinstance(value, list):
+        return [resolved_members(item, resolve_action) for item in value]
+    if not isinstance(value, dict):
+        return value
+    return {
+        name: (
+            _ACTION_MEMBERS.validate_python(
+                jsonable_output_payload(
+                    resolve_action(PreconditionVerdictSnapshot.model_validate_json(json.dumps(member)).to_verdict())
+                )
+            )
+            if name == _ACTION_MEMBER and isinstance(member, dict)
+            else resolved_members(member, resolve_action)
+        )
+        for name, member in value.items()
+    }
+
+
+def resolved_payload[PayloadT: BaseModel](
+    payload_type: type[PayloadT], document: BaseModel, *, resolve_action: PreconditionActionResolver
+) -> PayloadT:
+    """Project a document onto a payload that carries each recovery verdict resolved.
+
+    Every ``precondition_action`` member of the document, at any depth, is
+    resolved against the caller's command surface; every other member passes
+    through a genuine JSON round trip unchanged.
+    """
+    members = resolved_members(document.model_dump(mode="json"), resolve_action)
+    return payload_type.model_validate_json(json.dumps(members))
 
 
 def _namespaces(rows: tuple[DiagnosticSecureObjectNamespace, ...]) -> tuple[RepairNamespaceDocument, ...]:
@@ -294,9 +334,7 @@ def _namespaces(rows: tuple[DiagnosticSecureObjectNamespace, ...]) -> tuple[Repa
     )
 
 
-def repair_report_document(
-    report: ConfigRepairReport, *, resolve_action: PreconditionActionResolver
-) -> RepairReportDocument:
+def repair_report_document(report: ConfigRepairReport) -> RepairReportDocument:
     """Project the composite repair report onto the document ``config repair`` prints."""
     setup = report.setup
     return RepairReportDocument(
@@ -321,10 +359,14 @@ def repair_report_document(
                 login_ready=setup.login_ready,
             )
         ),
-        secure_objects=RepairSecureObjectsDocument(
-            namespaces=_namespaces(report.secure_objects.namespaces),
-            readable_total=report.secure_objects.readable_total,
-            unreadable_total=report.secure_objects.unreadable_total,
+        secure_objects=(
+            None
+            if report.secure_objects is None
+            else RepairSecureObjectsDocument(
+                namespaces=_namespaces(report.secure_objects.namespaces),
+                readable_total=report.secure_objects.readable_total,
+                unreadable_total=report.secure_objects.unreadable_total,
+            )
         ),
         checks=tuple(
             RepairCheckDocument(
@@ -332,7 +374,7 @@ def repair_report_document(
                 status=str(check.status),
                 summary=check.summary,
                 detail=check.detail,
-                precondition_action=_action(check.precondition_verdict, resolve_action),
+                precondition_action=_action(check.precondition_verdict),
                 audience=str(check.audience),
                 findings=tuple(
                     RepairFindingDocument(
@@ -348,37 +390,58 @@ def repair_report_document(
     )
 
 
+def with_profile_rows[ReportT: RepairReportDocument](report: ReportT, profile: RepairReportDocument) -> ReportT:
+    """Fill the rows ``report`` could not check with the rows a diagnosis over the open profile found.
+
+    ``report`` is a diagnosis made with no profile open; ``profile`` is the same
+    diagnosis made where the profile's stores are open. Each not-checked row is
+    replaced by the profile's row of the same name, the setup and the
+    secure-object totals the first diagnosis could not state are taken from the
+    second, and the overall status is ranked again over the rows shown.
+    """
+    from .diagnostic_models import DiagnosticStatus, worst_status
+
+    found = {check.name: check for check in profile.checks}
+    checks = tuple(
+        found.get(check.name, check) if check.status == DiagnosticStatus.NOT_CHECKED else check
+        for check in report.checks
+    )
+    return report.model_copy(
+        update={
+            "checks": checks,
+            "overall": str(worst_status(check.status for check in checks)),
+            "setup": report.setup if report.setup is not None else profile.setup,
+            "secure_objects": report.secure_objects if report.secure_objects is not None else profile.secure_objects,
+        }
+    )
+
+
 def profile_health_reference(health: ActiveProfileHealth) -> str | None:
     """Name the health verdict's profile by its label, or by its identifier when it has none."""
     return health.active_profile_label or health.active_profile
 
 
-def _health_document(
-    health: ActiveProfileHealth, resolve_action: PreconditionActionResolver
-) -> RepairProfileHealthDocument:
+def _health_document(health: ActiveProfileHealth) -> RepairProfileHealthDocument:
+    action = _action(health.precondition_verdict)
     members = {
         **health.model_dump(mode="json", exclude={"precondition_verdict"}),
         "active_profile": profile_health_reference(health),
-        "precondition_action": _action(health.precondition_verdict, resolve_action),
+        _ACTION_MEMBER: None if action is None else action.model_dump(mode="json"),
     }
     return RepairProfileHealthDocument.model_validate_json(json.dumps(members))
 
 
-def profile_pointer_repair_document(
-    result: ActiveProfileRepairResult, *, resolve_action: PreconditionActionResolver
-) -> RepairProfileDocument:
+def profile_pointer_repair_document(result: ActiveProfileRepairResult) -> RepairProfileDocument:
     """Project one pointer repair onto the document ``config repair profile`` prints."""
     return RepairProfileDocument(
         dry_run=result.dry_run,
         cleared_pointer=result.cleared_pointer,
-        before=_health_document(result.before, resolve_action),
-        after=None if result.after is None else _health_document(result.after, resolve_action),
+        before=_health_document(result.before),
+        after=None if result.after is None else _health_document(result.after),
     )
 
 
-def profile_record_document(
-    inspection: ProfileRecordInspection, *, resolve_action: PreconditionActionResolver
-) -> RepairProfileDocument:
+def profile_record_document(inspection: ProfileRecordInspection) -> RepairProfileDocument:
     """Project one record inspection onto the document ``config repair profile`` prints."""
     return RepairProfileDocument(
         profile_id=inspection.profile_id,
@@ -389,7 +452,7 @@ def profile_record_document(
         setup_state=None if inspection.setup_state is None else inspection.setup_state.value,
         status=None if inspection.status is None else inspection.status.value,
         error=inspection.error,
-        precondition_action=_action(inspection.precondition_verdict, resolve_action),
+        precondition_action=_action(inspection.precondition_verdict),
     )
 
 
@@ -465,4 +528,7 @@ __all__ = [
     "quarantine_document",
     "repair_report_document",
     "reset_progress_document",
+    "resolved_members",
+    "resolved_payload",
+    "with_profile_rows",
 ]

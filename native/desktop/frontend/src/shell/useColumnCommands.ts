@@ -1,6 +1,5 @@
 import { useCallback, type RefObject, type SetStateAction } from "react";
 import type { DockPane } from "./docking";
-import type { TerminalKind } from "./host";
 import type { Layout, Maximized, PanelTab } from "./layout";
 import { WORKSPACE_COLUMNS } from "./useWorkspaceFocus";
 
@@ -20,7 +19,6 @@ export function useColumnCommands({
   activePanes,
   agentVisible,
   agentFits,
-  tuiVisible,
   docsVisible,
   mainOccupied,
   wantsAgent,
@@ -29,7 +27,7 @@ export function useColumnCommands({
   maximized: Maximized;
   setMaximized: (update: SetStateAction<Maximized>) => void;
   patch: (change: Partial<Layout>) => void;
-  focusView: (view: TerminalKind | "logs") => void;
+  focusView: (view: PanelTab) => void;
   guarded: (proceed: () => void) => void;
   showPage: (page: Layout["page"]) => void;
   showDocs: () => void;
@@ -38,18 +36,10 @@ export function useColumnCommands({
   activePanes: DockPane[];
   agentVisible: boolean;
   agentFits: boolean;
-  tuiVisible: boolean;
   docsVisible: boolean;
   mainOccupied: boolean;
   wantsAgent: RefObject<boolean>;
 }) {
-  // The TUI is where the profile is worked on: shown, with the keyboard.
-  const showTui = useCallback(() => {
-    setMaximized((area) => (area === "tui" ? area : null));
-    patch({ tuiShown: true });
-    focusView("tui");
-  }, [patch, focusView, setMaximized]);
-
   const openTab = useCallback(
     (tab: PanelTab, { toggle = true }: { toggle?: boolean } = {}) => {
       if (
@@ -84,23 +74,19 @@ export function useColumnCommands({
         return;
       }
       if (area === "agent" && !layout.agentShown) patch({ agentShown: true });
-      if (area === "tui" && !layout.tuiShown) patch({ tuiShown: true });
       if (area === "docs" && !layout.docsShown && !pageOn)
         patch({ docsShown: true });
       if (area === "panel" && !layout.panelOpen) patch({ panelOpen: true });
       setMaximized(area);
-      if (area === "tui") focusView("tui");
     },
     [
       maximized,
       setMaximized,
       layout.agentShown,
-      layout.tuiShown,
       layout.docsShown,
       layout.panelOpen,
       pageOn,
       patch,
-      focusView,
     ],
   );
 
@@ -116,7 +102,7 @@ export function useColumnCommands({
         });
       } else {
         setMaximized((area) => (area === column ? null : area));
-        patch(column === "agent" ? { agentShown: false } : { tuiShown: false });
+        patch({ agentShown: false });
       }
     },
     [patch, setMaximized, guarded, showPage],
@@ -125,12 +111,7 @@ export function useColumnCommands({
   // when it is on screen, else shown with the layout restored around it.
   const toggleColumn = useCallback(
     (column: (typeof WORKSPACE_COLUMNS)[number]) => {
-      const onScreen =
-        column === "agent"
-          ? agentVisible
-          : column === "tui"
-            ? tuiVisible
-            : docsVisible;
+      const onScreen = column === "agent" ? agentVisible : docsVisible;
       if (onScreen && maximized === null) return closeColumn(column);
       if (column === "agent" && !agentFits) {
         // Too narrow to sit beside anything: the agent takes the window.
@@ -142,28 +123,23 @@ export function useColumnCommands({
       }
       setMaximized(null);
       if (column === "docs") showDocs();
-      else if (column === "agent") {
+      else {
         patch({ agentShown: true });
         wantsAgent.current = true;
-      } else {
-        patch({ tuiShown: true });
-        focusView("tui");
       }
     },
     [
       agentVisible,
       agentFits,
       mainOccupied,
-      tuiVisible,
       docsVisible,
       maximized,
       closeColumn,
       setMaximized,
       showDocs,
       patch,
-      focusView,
       wantsAgent,
     ],
   );
-  return { showTui, openTab, toggleMaximize, closeColumn, toggleColumn };
+  return { openTab, toggleMaximize, closeColumn, toggleColumn };
 }

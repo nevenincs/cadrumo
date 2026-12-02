@@ -2,7 +2,6 @@ import { openPanelTab } from "../support/panel";
 import { expect, test, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { fixtureMonth, fixtureYear } from "../../src/dev/fixtureDates";
 import { BUSY_DAY } from "../support/scenarioCalendar";
 
@@ -268,7 +267,6 @@ test("a narrow header keeps its controls inside it and its whole title in the ta
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=es",
   );
-  await showTui(target, { touch: true, lang: "es" });
   await target
     .getByRole("button", {
       name: label("desktop.calendar.title", {}, "es"),
@@ -288,35 +286,35 @@ test("a narrow header keeps its controls inside it and its whole title in the ta
       .locator('[data-dock-header="docs"]')
       .getByRole("button", { name: label("desktop.dock.arrange", {}, "es") }),
   ).toBeVisible();
-  for (const pane of ["docs", "tui"]) {
-    const header = target.locator(`[data-dock-header="${pane}"]`);
-    const edge = (await header.boundingBox())!;
-    for (const button of await header.locator("button:visible").all()) {
-      const box = (await button.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(edge.x - 1);
-      expect(box.x + box.width).toBeLessThanOrEqual(edge.x + edge.width + 1);
-    }
+  const header = target.locator('[data-dock-header="docs"]');
+  const edge = (await header.boundingBox())!;
+  for (const button of await header.locator("button:visible").all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(edge.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(edge.x + edge.width + 1);
   }
 });
 
 test("a header that shares its row with other tabs still shows the active title whole", async ({
   page: target,
 }) => {
-  await seedLayout(target);
+  // The agent shares the documentation's tab row.
+  await seedLayout(target, {
+    layout: {
+      agentShown: true,
+      docsShown: true,
+      page: "docs",
+      docking: {
+        version: 1,
+        root: { kind: "tabs", tabs: ["docs", "agent"], active: "docs" },
+        floating: [],
+        closed: [],
+      },
+    },
+  });
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=es",
   );
-  await showTui(target, { touch: true, lang: "es" });
-  await target
-    .locator('[data-dock-header="tui"]')
-    .getByRole("button", { name: label("desktop.dock.arrange", {}, "es") })
-    .tap();
-  await target
-    .getByRole("menuitem", {
-      name: label("desktop.dock.tab", {}, "es"),
-      exact: true,
-    })
-    .tap();
   const group = target.locator("[data-dock-header]:has(#tab-docs)");
   await expect(group.getByRole("tab")).toHaveCount(2);
   await destination(target, "desktop.calendar.title");
@@ -326,7 +324,7 @@ test("a header that shares its row with other tabs still shows the active title 
   await expectWholeTitle(target, pane!, whole);
   // The other tab gives way but stays in the row, named and not selected.
   const other = group.getByRole("tab", {
-    name: label("desktop.pane.tui", {}, "es"),
+    name: label("desktop.pane.agent", {}, "es"),
     exact: true,
   });
   await expect(other).toBeVisible();
@@ -343,11 +341,12 @@ test("a header measures a new title afresh instead of keeping the last title's r
     await destination(target, key);
     await expectWholeTitle(target, "docs", label(key, {}, "es"));
   };
-  await seedLayout(target);
+  await seedLayout(target, {
+    layout: { agentShown: true, docsShown: true, page: "docs" },
+  });
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=es",
   );
-  await showTui(target, { touch: true, lang: "es" });
   // The profile's title leaves room for the header's own controls.
   await visit("desktop.profile.title");
   await expect(expand).toBeVisible();
@@ -402,17 +401,12 @@ test("a header next gives up its page's actions, and takes them back when there 
   await expectWholeTitle(target, "docs", whole);
 });
 
-test("the shell stacks its panes and never scrolls sideways", async ({
+test("the shell never scrolls sideways at a phone's width", async ({
   page: target,
 }) => {
   await seedLayout(target);
   await open(target);
-  await showTui(target, { touch: true });
-  // Side by side is the stored arrangement; a phone's width stacks it.
-  const docs = (await target.locator('[data-dock-pane="docs"]').boundingBox())!;
-  const tui = (await target.locator('[data-dock-pane="tui"]').boundingBox())!;
-  expect(docs.y + docs.height).toBeLessThanOrEqual(tui.y + 1);
-  expect(docs.width).toBeCloseTo(tui.width, 0);
+  await expect(target.locator('[data-dock-pane="console"]')).toBeVisible();
   expect(await overflowing(target)).toBe(false);
   // The panel's header keeps every control inside it.
   const header = target.locator("[data-dock-header]:has(#tab-console)");
@@ -550,8 +544,7 @@ test("the sign-in dialog fits the screen and takes a tapped password", async ({
   await target
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .tap();
-  await showTui(target, { touch: true });
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
+  await expect(dialog).toHaveCount(0);
 });
 
 test("the palette and settings fit the screen", async ({ page: target }) => {
@@ -629,8 +622,6 @@ test("the profile choice and the form that creates one fit the screen under a fi
   await form.locator("button[type=submit]").tap();
   // The submitted passphrase authenticates the created profile.
   await expect(dialog).toHaveCount(0);
-  await showTui(target, { touch: true });
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
   await expect(
     target.locator('.titlebar [title="Marta Ruiz Ferrer"]'),
   ).toBeVisible();

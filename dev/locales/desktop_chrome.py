@@ -323,6 +323,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "invoice_rectificativa_deduction_row_undeclarable",
             "invoice_rectificativa_issued_row_undeclarable",
             "invoice_used_goods_margin_unmodelled",
+            "invoice_iva_category_unresolved",
             "invoice_cash_accounting_regime_unmodelled",
         ),
         "desktop.ledger.reason_detail.": (
@@ -356,6 +357,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "invoice_rectificativa_deduction_row_undeclarable",
             "invoice_rectificativa_issued_row_undeclarable",
             "invoice_used_goods_margin_unmodelled",
+            "invoice_iva_category_unresolved",
             "invoice_cash_accounting_regime_unmodelled",
         ),
         "desktop.ledger.review.": ("pending", "reviewed", "skipped", "excluded"),

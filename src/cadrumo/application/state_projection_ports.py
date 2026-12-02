@@ -30,7 +30,8 @@ class StateProjectionWorkspaceRead:
     work_units: int
     discarded_work_units: int
     calculation_revisions: int
-    unreadable_rows: int
+    unreadable_rows: int | None
+    """Rows the current key cannot decrypt, or ``None`` when the store was not read in full."""
 
 
 @dataclass(frozen=True, slots=True)

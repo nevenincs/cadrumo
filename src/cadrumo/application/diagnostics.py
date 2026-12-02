@@ -59,6 +59,7 @@ from .diagnostic_models import (
     ensure_models_rebuilt,
     missing_verdict_binding,
     resolved_verdict_binding,
+    worst_status,
 )
 from .diagnostics_ports import DiagnosticSecureObjectNamespace, DiagnosticsPorts
 from .errors import DiagnosticModelError
@@ -78,6 +79,23 @@ if TYPE_CHECKING:
     from .workflow.state_models import WorkflowState
 
 _log = get_logger(__name__)
+
+#: The sentence of a row whose check could not open the profile's stored data.
+_PROFILE_CLOSED_TO_CHECK_LOCALE_KEY = "cli.diagnostics.summary.profile_closed_to_check"
+
+
+def _profile_closed_check(name: str, *, detail: str | None = None) -> DiagnosticCheck:
+    """Build the row of a check that could not look because the profile store is closed to it.
+
+    The store was never read, so the row asserts nothing about it and offers
+    no recovery: signing in, which the sentence names, is not a repair.
+    """
+    return DiagnosticCheck(
+        name=name,
+        status=DiagnosticStatus.NOT_CHECKED,
+        summary=tr(_PROFILE_CLOSED_TO_CHECK_LOCALE_KEY),
+        detail=detail,
+    )
 
 
 def build_cli_version_report() -> CliVersionReport:
@@ -172,33 +190,42 @@ def _readable_secure_state_repair_checks(
     return checks, setup_report
 
 
-def _secure_state_failure_check(
-    exc: Exception,
-    *,
-    profile_health: ActiveProfileHealth,
-    missing_active_bucket_session: bool,
-) -> DiagnosticCheck:
-    """Build the secure-state refusal row without exposing internal errors."""
-    return DiagnosticCheck(
-        name="secure_state.load",
-        status=DiagnosticStatus.WARN if missing_active_bucket_session else DiagnosticStatus.FAIL,
-        summary=tr("cli.diagnostics.summary.state_backend_unreadable"),
-        # A missing bucket session on a cold start is an
-        # expected diagnostic verdict, not a fault to report
-        # verbatim. Surfacing the raw storage-session exception
-        # text leaks internal plumbing; the
-        # summary + typed profile verdict already guide the operator.
-        detail=None if missing_active_bucket_session else _compact_exception(exc),
-        precondition_verdict=(
-            _required_profile_health_verdict(profile_health)
-            if missing_active_bucket_session
-            else diagnostic_action_verdict(
+def _secure_state_failure_check(exc: Exception, *, ports: DiagnosticsPorts) -> DiagnosticCheck:
+    """Build the secure-state row of a failed load without exposing internal errors.
+
+    Three causes get three rows. A store closed to this process was never
+    read: the row is not checked and offers nothing, since the raw session
+    refusal is plumbing, not a finding. A record that was read and does not
+    decode fails, and only then is discarding the saved progress offered. Any
+    other failure fails with its detail and no recovery, because discarding
+    progress repairs nothing it is known to have caused.
+    """
+    if is_missing_active_bucket_session_failure(exc, ports=ports):
+        return _profile_closed_check("secure_state.load")
+    if ports.stored_state_corruption_classifier(exc):
+        return DiagnosticCheck(
+            name="secure_state.load",
+            status=DiagnosticStatus.FAIL,
+            summary=tr("cli.diagnostics.summary.state_backend_unreadable"),
+            detail=_compact_exception(exc),
+            precondition_verdict=diagnostic_action_verdict(
                 condition_id="diagnostics.secure_state.load.readable",
                 evidence_id="diagnostics.secure_state.load.observation",
                 values={"readable": False},
                 action_id="operator.diagnostics.workflow.reset_progress",
                 argument_bindings=(resolved_verdict_binding("yes", True),),
-            )
+            ),
+        )
+    return DiagnosticCheck(
+        name="secure_state.load",
+        status=DiagnosticStatus.FAIL,
+        summary=tr("cli.diagnostics.summary.state_backend_unreadable"),
+        detail=_compact_exception(exc),
+        precondition_verdict=diagnostic_no_recovery_verdict(
+            condition_id="diagnostics.secure_state.load.readable",
+            evidence_id="diagnostics.secure_state.load.observation",
+            values={"readable": False, "record_corrupt": False},
+            outcome=NoRecoveryOutcome.OPERATOR_DECISION,
         ),
     )
 
@@ -215,16 +242,12 @@ def _unreadable_secure_state_repair_checks(
     _log.debug("config repair secure state probe failed", exc_info=True)
     with bundled_indexed_authority().operation() as operation:
         profile_health = assess_active_profile_health(operation=operation)
-    missing_active_bucket_session = is_missing_active_bucket_session_failure(exc, ports=ports)
+    store_closed = is_missing_active_bucket_session_failure(exc, ports=ports)
     return [
-        _secure_state_failure_check(
-            exc,
-            profile_health=profile_health,
-            missing_active_bucket_session=missing_active_bucket_session,
-        ),
+        _secure_state_failure_check(exc, ports=ports),
         _active_profile_storage_check(profile_health),
         _profile_unavailable_check(profile_health),
-        _auth_unavailable_check(profile_health),
+        _profile_closed_check("auth.readiness") if store_closed else _auth_unavailable_check(profile_health),
     ]
 
 
@@ -275,7 +298,7 @@ def build_config_repair_report(
     checks.extend(secure_state_checks)
 
     secure_objects_probe = _probe_secure_objects(ports)
-    secure_objects = secure_objects_probe.report
+    secure_objects = secure_objects_probe.report if secure_objects_probe.complete else None
     checks.append(_secure_objects_integrity_check(secure_objects_probe))
     checks.extend(setup_checks)
 
@@ -366,13 +389,21 @@ class _SecureObjectsProbe:
     """One integrity probe outcome: counts plus what the probe could not look at.
 
     ``reachable`` is false when the store could not be listed at all;
-    ``failed_namespaces`` names namespaces whose probe raised. Neither is an
-    unreadable object, so neither enters ``report`` counts.
+    ``failed_namespaces`` names namespaces whose probe raised for a reason
+    other than a closed store. ``closed`` is true when the store, or any
+    namespace, could not be read because no open session serves it. None of
+    these is an unreadable object, so none enters ``report`` counts.
     """
 
     report: SecureObjectIntegrityReport
     reachable: bool = True
     failed_namespaces: tuple[str, ...] = ()
+    closed: bool = False
+
+    @property
+    def complete(self) -> bool:
+        """Whether every namespace was read, so the counts are the store's own totals."""
+        return self.reachable and not self.closed and not self.failed_namespaces
 
 
 def _probe_secure_objects(ports: DiagnosticsPorts) -> _SecureObjectsProbe:
@@ -396,17 +427,25 @@ def _probe_secure_objects(ports: DiagnosticsPorts) -> _SecureObjectsProbe:
             type(exc).__name__,
             exc_info=True,
         )
-        return _SecureObjectsProbe(report=SecureObjectIntegrityReport(), reachable=False)
+        return _SecureObjectsProbe(
+            report=SecureObjectIntegrityReport(),
+            reachable=False,
+            closed=is_missing_active_bucket_session_failure(exc, ports=ports),
+        )
     integrity_items: list[DiagnosticSecureObjectNamespace] = []
     failed: list[str] = []
+    closed = False
     for ns in namespaces:
         try:
             integrity_items.append(repo.probe_namespace_integrity(ns))
         # BROAD-EXCEPT-RATIONALE-DIAGNOSTICS-INTEGRITY-PROBE:
         # storage probes raise heterogeneous backend errors; continue per namespace.
-        except Exception:
+        except Exception as exc:
             _log.debug("secure objects integrity probe failed for namespace=%s", ns, exc_info=True)
-            failed.append(ns)
+            if is_missing_active_bucket_session_failure(exc, ports=ports):
+                closed = True
+            else:
+                failed.append(ns)
     integrity = tuple(integrity_items)
     return _SecureObjectsProbe(
         report=SecureObjectIntegrityReport(
@@ -415,6 +454,7 @@ def _probe_secure_objects(ports: DiagnosticsPorts) -> _SecureObjectsProbe:
             unreadable_total=sum(item.unreadable for item in integrity),
         ),
         failed_namespaces=tuple(failed),
+        closed=closed,
     )
 
 
@@ -446,10 +486,13 @@ def _secure_objects_integrity_check(probe: _SecureObjectsProbe) -> DiagnosticChe
     typed verdict resolves to the guarded quarantine path; namespaces whose
     probe failed are listed in its detail. With no unreadable rows, an
     unreachable store or a failed probe becomes a warn row that points back at
-    repair, so "could not look" never reads as healthy or empty.
+    repair, so "could not look" never reads as healthy or empty. A store closed
+    to this process is a not-checked row with no recovery.
     """
     report = probe.report
     failed = ", ".join(probe.failed_namespaces)
+    if not probe.reachable and probe.closed:
+        return _profile_closed_check("secure_objects.integrity")
     if not probe.reachable:
         return _secure_objects_not_checked_check(
             summary=tr("cli.diagnostics.summary.secure_objects_unavailable"),
@@ -466,6 +509,8 @@ def _secure_objects_integrity_check(probe: _SecureObjectsProbe) -> DiagnosticChe
                 ),
                 detail=failed,
             )
+        if probe.closed:
+            return _profile_closed_check("secure_objects.integrity")
         if report.readable_total == 0:
             return DiagnosticCheck(
                 name="secure_objects.integrity",
@@ -527,6 +572,10 @@ def _active_profile_storage_check(health: ActiveProfileHealth) -> DiagnosticChec
             status=DiagnosticStatus.OK,
             summary=summary,
         )
+    if health.status == "profile_locked":
+        # Locked is an access state: the capsule and record are intact and
+        # simply not open to this check, so it is neither healthy nor a fault.
+        return _profile_closed_check("profile.storage", detail=summary)
     detail = health.profile_record_error or None
     return DiagnosticCheck(
         name="profile.storage",
@@ -545,12 +594,7 @@ def _profile_unavailable_check(health: ActiveProfileHealth) -> DiagnosticCheck:
         # someone logs in. Falling through to either sibling branch below
         # would tell the operator something untrue -- "unreadable" implies
         # damage, "no profile configured" implies nothing was ever set up.
-        return DiagnosticCheck(
-            name="profile.readiness",
-            status=DiagnosticStatus.WARN,
-            summary=tr("cli.diagnostics.summary.profile_locked"),
-            precondition_verdict=_required_profile_health_verdict(health),
-        )
+        return _profile_closed_check("profile.readiness")
     if health.status in {"dangling_pointer", "missing_profile_record", "profile_record_unreadable"}:
         return DiagnosticCheck(
             name="profile.readiness",
@@ -638,12 +682,7 @@ def build_profile_check(
         # is benign, so it gets its own sentence rather than falling through
         # to `report.active_profile is None` below, which reports the
         # "no profile configured" summary that is untrue of a locked one.
-        return DiagnosticCheck(
-            name="profile.readiness",
-            status=DiagnosticStatus.WARN,
-            summary=tr("cli.diagnostics.summary.profile_locked"),
-            precondition_verdict=_required_profile_health_verdict(profile_health),
-        )
+        return _profile_closed_check("profile.readiness")
     if profile_health is not None and profile_health.status in UNREADABLE_PROFILE_STATUSES:
         return DiagnosticCheck(
             name="profile.readiness",
@@ -879,10 +918,10 @@ def is_missing_active_bucket_session_failure(
 ) -> bool:
     """Classify a secure-state probe failure as a missing active bucket session.
 
-    This verdict decides whether ``secure_state.load`` warns (an expected cold
-    start) or fails (a real fault), and whether the raw exception text reaches
-    the operator, so it reads the typed exception chain rather than rendered
-    text.
+    This verdict decides whether ``secure_state.load`` is not checked (the
+    profile store is closed to this process) or fails (a real fault), and
+    whether the raw exception text reaches the operator, so it reads the typed
+    exception chain rather than rendered text.
 
     Scanning the rendered text for the class name could not survive this
     module's own contract: a producer that stops passing an authored sentence
@@ -922,12 +961,8 @@ def _compact_exception(exc: BaseException) -> str:
 
 
 def overall_status(checks: tuple[DiagnosticCheck, ...]) -> DiagnosticStatusValue:
-    """Return the worst status among diagnostic checks."""
-    if any(check.status == DiagnosticStatus.FAIL for check in checks):
-        return DiagnosticStatus.FAIL
-    if any(check.status == DiagnosticStatus.WARN for check in checks):
-        return DiagnosticStatus.WARN
-    return DiagnosticStatus.OK
+    """Return the worst status among diagnostic checks, ranked as :func:`worst_status` ranks."""
+    return worst_status(check.status for check in checks)
 
 
 def render_cli_version_text(report: CliVersionReport) -> str:
@@ -935,8 +970,13 @@ def render_cli_version_text(report: CliVersionReport) -> str:
     return f"{report.package_name} {report.package_version}"
 
 
-def secure_object_unreadable_total(*, ports: DiagnosticsPorts) -> int:
-    """Return the count of rows the current master key cannot decrypt.
+def secure_object_unreadable_total(*, ports: DiagnosticsPorts) -> int | None:
+    """Return the count of rows the current master key cannot decrypt, or ``None`` when unknown.
+
+    ``None`` means the probe could not read every namespace and found no
+    unreadable row in what it did read: the store is not known to be sound,
+    so the answer is not zero. A positive count is returned even from a
+    partial read, because those rows are known to be unreadable.
 
     Lightweight wrapper over :func:`_probe_secure_objects_integrity` for
     consumers (notably ``aeat app overview status``) that want to surface
@@ -945,7 +985,10 @@ def secure_object_unreadable_total(*, ports: DiagnosticsPorts) -> int:
     themselves. The full breakdown remains the authority of
     :class:`ConfigRepairReport`.
     """
-    return _probe_secure_objects_integrity(ports).unreadable_total
+    probe = _probe_secure_objects(ports)
+    if probe.report.unreadable_total == 0 and not probe.complete:
+        return None
+    return probe.report.unreadable_total
 
 
 def preview_quarantine_unreadable_secure_objects(*, ports: DiagnosticsPorts) -> SecureObjectIntegrityReport:

@@ -79,6 +79,7 @@ export type GoogleReviewProjection = {
   calculation_revision_id: CalculationRevisionId;
   filing_record_id?: string | null;
   root_folder_id: string;
+  root_folder_name: string;
   snapshot_digest: ContentDigest;
   payload_categories: ReadablePayloadCategory[];
   readable_by_authorized_users: true;

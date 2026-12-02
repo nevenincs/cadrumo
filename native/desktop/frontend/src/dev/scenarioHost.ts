@@ -650,8 +650,8 @@ export function scenarioHost(
   };
 
   // A view belongs to a signed-in profile; without one it is refused.
-  // Where the platform signs in inside the TUI the host cannot tell, and
-  // the fixture session stands for a signed-in one.
+  // Where the host offers no sign-in it cannot tell, and the fixture
+  // stands for a signed-in profile.
   const signedIn = () =>
     presence === "present" || !scenario.signIn.status.supported;
   const readable = () => scenario.views !== "refused" && signedIn();
@@ -1214,6 +1214,17 @@ export function scenarioHost(
       return Promise.resolve(interrupted ? 1 : 0);
     },
 
+    // `?webview_recovery=reloaded|failed`: why the host reloaded the window.
+    webviewRecovery() {
+      say("webviewRecovery");
+      const recovery = new URLSearchParams(window.location.search).get(
+        "webview_recovery",
+      );
+      return Promise.resolve(
+        recovery === "reloaded" || recovery === "failed" ? recovery : null,
+      );
+    },
+
     about() {
       say("about");
       return scenario.services === "refused"
@@ -1347,12 +1358,7 @@ export function scenarioHost(
       if (scenario.terminals === "pending") return never();
       if (scenario.terminals === "failed")
         return Promise.reject(failure("spawn_failed", "terminal"));
-      const session = openFixtureTerminal(
-        kind,
-        size,
-        listener,
-        scenario.terminals,
-      );
+      const session = openFixtureTerminal(kind, listener, scenario.terminals);
       return Promise.resolve({
         ...session,
         close() {

@@ -2,7 +2,6 @@ import { expect, type Frame, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { seedLayout } from "./layout";
-import { label } from "./strings";
 import { ABOUT_FIXTURE } from "../../src/dev/fixtures/about";
 import { FIXTURE_CALENDAR } from "../../src/dev/fixtures/calendar";
 
@@ -60,12 +59,12 @@ export async function signInHost(
         // setting is on, and whether an issued key can still admit is a
         // separate answer.
         automationAccessRemains: false as boolean | null,
-        tuiStarts: 0,
-        tuiCloses: 0,
         terminalStarts: [] as string[],
         terminalWrites: [] as string[],
-        deferTui: false,
-        releaseTui: null as (() => void) | null,
+        // A kind whose opening answers only once released, after a cursor
+        // query has arrived on its channel.
+        deferKind: null as string | null,
+        releaseTerminal: null as (() => void) | null,
         terminalCloses: 0,
         rawPassword: false,
         tokenHeader: false,
@@ -82,7 +81,6 @@ export async function signInHost(
         releaseStatus: null as (() => void) | null,
         deferList: deferInitialList,
         releaseList: null as (() => void) | null,
-        exitTui: null as (() => void) | null,
         signInUpdate: null as ((signal: unknown) => void) | null,
         viewReads: [] as unknown[],
       };
@@ -308,42 +306,24 @@ export async function signInHost(
                   },
                 };
               case "terminal_open":
-                if (!(args instanceof Uint8Array))
+                if (!(args instanceof Uint8Array)) {
                   state.terminalStarts.push(String(args.kind));
-                if (!(args instanceof Uint8Array) && args.kind === "tui") {
-                  ++state.tuiStarts;
-                  const frames = args.frames as {
-                    onmessage: (data: ArrayBuffer) => void;
-                  };
-                  frames.onmessage(Uint8Array.from([1]).buffer);
-                  if (state.deferTui) {
-                    (
-                      args.frames as { onmessage: (data: ArrayBuffer) => void }
-                    ).onmessage(Uint8Array.from([0, 27, 91, 54, 110]).buffer);
+                  if (args.kind === state.deferKind) {
+                    const frames = args.frames as {
+                      onmessage: (data: ArrayBuffer) => void;
+                    };
+                    frames.onmessage(Uint8Array.from([1]).buffer);
+                    frames.onmessage(
+                      Uint8Array.from([0, 27, 91, 54, 110]).buffer,
+                    );
                     await new Promise<void>((resolve) => {
-                      state.releaseTui = resolve;
+                      state.releaseTerminal = resolve;
                     });
                   }
-                  state.exitTui = () =>
-                    (
-                      args.frames as { onmessage: (data: ArrayBuffer) => void }
-                    ).onmessage(
-                      Uint8Array.from([
-                        2,
-                        ...new TextEncoder().encode('{"code":0}'),
-                      ]).buffer,
-                    );
                 }
-                return {
-                  session:
-                    !(args instanceof Uint8Array) && args.kind === "tui"
-                      ? 99
-                      : ++id,
-                };
+                return { session: ++id };
               case "terminal_close":
                 ++state.terminalCloses;
-                if (!(args instanceof Uint8Array) && args.session === 99)
-                  ++state.tuiCloses;
                 return {};
               case "terminal_write":
                 if (args instanceof Uint8Array)
@@ -376,8 +356,7 @@ export async function signInHost(
     if (localStorage.getItem("cadrumo-shell-layout")) return;
     localStorage.setItem(
       "cadrumo-shell-layout",
-      // The TUI starts closed, so a test opens it as a person does.
-      JSON.stringify({ layout: { page: "docs", tuiShown: false } }),
+      JSON.stringify({ layout: { page: "docs" } }),
     );
   });
   await serveDocs(target);
@@ -390,40 +369,6 @@ export const signInState = (target: Page) =>
       (window as unknown as { __signInTest: Record<string, unknown> })
         .__signInTest,
   );
-
-export async function revealTui(target: Page) {
-  await target
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.rail.tui") })
-    .click();
-}
-
-/** How the documentation's pane and the TUI's stand: side by side, or one
- * above the other. */
-export async function arrangement(target: Page): Promise<"row" | "column"> {
-  // Both boxes are read in one task: two separate reads can straddle a
-  // re-layout and report a docs box from before it and a TUI box from after.
-  const { docs, tui } = await target.evaluate(() => {
-    const box = (pane: string) => {
-      const element = document.querySelector<HTMLElement>(
-        `[data-dock-pane="${pane}"]`,
-      );
-      if (!element || element.hidden) return null;
-      const { x, y, width, height } = element.getBoundingClientRect();
-      return width > 0 && height > 0 ? { x, y, width, height } : null;
-    };
-    return { docs: box("docs"), tui: box("tui") };
-  });
-  if (!docs || !tui)
-    throw new Error("The documentation and TUI are not both shown.");
-  const apart = (a: number, aSize: number, b: number, bSize: number) =>
-    b >= a + aSize - 1 || a >= b + bSize - 1;
-  if (apart(docs.x, docs.width, tui.x, tui.width)) return "row";
-  if (apart(docs.y, docs.height, tui.y, tui.height)) return "column";
-  throw new Error(
-    `The documentation and TUI overlap: ${JSON.stringify({ docs, tui })}.`,
-  );
-}
 
 // A stand-in documentation origin. It is a different origin from the shell,
 // and its pages load the real desktop bridge script.

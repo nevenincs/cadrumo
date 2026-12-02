@@ -17,14 +17,17 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
-from ....application.export.managed_artifact_ports import ArtifactCreationReceipt, ManagedArtifactKind
+from ....application.export.managed_artifact_ports import (
+    ArtifactCreationReceipt,
+    ManagedArtifactKind,
+    profile_root_folder_name,
+)
 from ....application.user_profile.google_configuration_operation_ports import (
     GoogleConfigurationAcknowledgement,
     GoogleConfigurationCommit,
     GoogleConfigurationHandoff,
 )
 from ....core.external_constants import GOOGLE_DRIVE_FOLDER_MIME_TYPE
-from ....core.product_identity import PRODUCT_IDENTITY
 from ...persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
 from ..storage.errors import OutboundStorageConflictError, OutboundStorageValidationError
 from .api import RequestRetryPolicy, drive_v3_service, execute_request
@@ -38,22 +41,11 @@ if TYPE_CHECKING:
 MY_DRIVE: Final[str] = "root"
 """Drive's own alias for the top of the signed-in user's My Drive."""
 
-_PROFILE_DISCRIMINATOR_LENGTH: Final[int] = 8
-
 
 class RootFolderPreconditionCondition(StrEnum):
     """Closed terminal conditions owned by the profile root folder."""
 
     API_CLIENT_AVAILABLE = "google.root_folder.api_client_available"
-
-
-def profile_root_folder_name(profile: str) -> str:
-    """Return the name of the folder created for ``profile``.
-
-    The start of the profile ID keeps two profiles signed in to one Google
-    account apart without putting the profile's label in the user's Drive.
-    """
-    return f"{PRODUCT_IDENTITY.prose_name} {profile[:_PROFILE_DISCRIMINATOR_LENGTH]}"
 
 
 def ensure_profile_root_folder(
@@ -185,7 +177,6 @@ __all__ = [
     "RootFolderPreconditionCondition",
     "ensure_profile_root_folder",
     "ensure_root_folder",
-    "profile_root_folder_name",
     "require_owned_folder",
     "require_owned_root_folder",
 ]

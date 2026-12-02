@@ -105,11 +105,24 @@ class SessionAuthorityCore:
         self._last_observation: tuple[UtcInstant, float] | None = None
         self._closed = False
         self._human_admission_generation = 0
+        # Admissions under way: each may hold a worker candidate before it publishes a lease.
+        self._admissions = 0
         self._retired = retired
         self._replace_lost_owner = replace_lost_owner
         self._suspended_notice = suspended
         self._rebound_notice = rebound
         self._recovery = CustodyRecoveryPolicy() if recovery is None else recovery
+
+    @contextmanager
+    def _admission(self) -> Generator[None]:
+        """Count one admission from its first guarded look until it publishes or refuses."""
+        with self.owner.admission_guard():
+            self._admissions += 1
+        try:
+            yield
+        finally:
+            with self.owner.admission_guard():
+                self._admissions -= 1
 
     def _facts(self, connection_id: UUID) -> SessionAuthorityFacts | AccessDenied:
         if self._closed:

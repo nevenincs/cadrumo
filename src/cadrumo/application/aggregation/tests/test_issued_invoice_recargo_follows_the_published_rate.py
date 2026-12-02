@@ -64,6 +64,7 @@ def _invoice(year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED)
             "counterparty_name": "Minorista Recargo SL",
             "counterparty_tax_id": "B00015016",
             "counterparty_country": "ES",
+            "iva_category": "domestic_general",
             "base_total": line.subtotal,
             "iva_total": line.iva_amount,
             "recargo_amount": Decimal(recargo),

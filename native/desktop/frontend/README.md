@@ -108,27 +108,27 @@ Edit a component and the open page updates in place.
 A scenario is a named, deterministic host behaviour, declared as data in
 `src/dev/scenarios.ts`.
 
-| Scenario              | What it presents                                                         |
-| --------------------- | ------------------------------------------------------------------------ |
-| `signed-out`          | No live sign-in; any password is accepted after a fixed delay            |
-| `signing-in`          | A submission the host never answers, so the pending state stays up       |
-| `signed-in`           | A live sign-in; the TUI pane runs its fixture session                    |
-| `wrong-password`      | Every submission refused with `CREDENTIAL_REJECTED`                      |
-| `throttled`           | Every submission refused with `THROTTLED` and a 30 second wait           |
-| `profile-locked`      | Status carrying `PROFILE_LOCKED`, which hands over to the TUI            |
-| `no-profile`          | No active profile: nothing to sign in to, so the TUI's setup is offered  |
-| `runtime-unavailable` | Unknown presence with no runtime to ask                                  |
-| `unsupported`         | A platform without sign-in: no sign-in view, no Account section          |
-| `loading`             | An environment, status, log subscription and sessions that never answer  |
-| `empty`               | Signed in with no log records, silent sessions and no search results     |
-| `error`               | Refused environment and status reads, an unreadable log, failed sessions |
-| `logs-missing`        | A log source that reports missing, which is not an empty log             |
-| `sign-out-refused`    | Signed in, with a sign-out command that fails                            |
-| `session-failure`     | Sessions that start, print a line, then fail and exit                    |
-| `tui-unavailable`     | Signed out, with sessions that cannot start: the TUI is not a way on     |
-| `views-refused`       | Signed in, with every profile view refused: not an empty calendar        |
-| `ledger`              | Signed in with a 2026 ledger and earlier years; 2026 1T is sealed        |
-| `no-views`            | Signed in on a host with no profile views                                |
+| Scenario                | What it presents                                                         |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `signed-out`            | No live sign-in; any password is accepted after a fixed delay            |
+| `signing-in`            | A submission the host never answers, so the pending state stays up       |
+| `signed-in`             | A live sign-in; the terminals run their fixture sessions                 |
+| `wrong-password`        | Every submission refused with `CREDENTIAL_REJECTED`                      |
+| `throttled`             | Every submission refused with `THROTTLED` and a 30 second wait           |
+| `profile-locked`        | Status carrying `PROFILE_LOCKED`; the form stays and says why            |
+| `no-profile`            | No active profile and no way to make one: nothing to sign in to          |
+| `runtime-unavailable`   | Unknown presence with no runtime to ask                                  |
+| `unsupported`           | A platform without sign-in: no sign-in view, no Account section          |
+| `loading`               | An environment, status, log subscription and sessions that never answer  |
+| `empty`                 | Signed in with no log records, silent sessions and no search results     |
+| `error`                 | Refused environment and status reads, an unreadable log, failed sessions |
+| `logs-missing`          | A log source that reports missing, which is not an empty log             |
+| `sign-out-refused`      | Signed in, with a sign-out command that fails                            |
+| `session-failure`       | Sessions that start, print a line, then fail and exit                    |
+| `terminals-unavailable` | Signed out, with terminal sessions that cannot start                     |
+| `views-refused`         | Signed in, with every profile view refused: not an empty calendar        |
+| `ledger`                | Signed in with a 2026 ledger and earlier years; 2026 1T is sealed        |
+| `no-views`              | Signed in on a host with no profile views                                |
 
 Every scenario but `no-views` offers the profile views (the filing calendar
 and the notification counts behind the Messages button) from a fixture;
@@ -159,16 +159,12 @@ Select one in the control or in the address:
 | `ledger`   | `empty`, `refused`, `unknown`, `unavailable`, `slow`, `large` | How the made-up ledger answers: nothing recorded, every write refused, every write landing with an outcome that is not observed, nothing readable, every answer four seconds late, or five thousand more movements in October 2026 |
 
 The terminals show deterministic fixture sessions in the real xterm view: type
-`exit` in the console or `exit()` in the Python tab, or press `q` in the TUI, to
-see an exited session, then Enter to restart it.
+`exit` in the console or `exit()` in the Python tab to see an exited session,
+then Enter to restart it. Hiding the panel keeps its sessions.
 
-The embedded TUI stays behind the shared loading view while it resumes sign-in
-and builds its first screen. Process startup alone does not reveal the terminal.
-The TUI reports presentation readiness through OSC 777; the pane waits for
-buffered output to settle and render before showing it. A login prompt needing
-input, a retry screen, or an exited process remains visible. Terminal output and
-cursor replies continue flowing while covered, and hiding the pane keeps its
-session.
+The window never starts the TUI. The TUI is a console interface: run it from
+a terminal with `aeat app tui`. The installation acts it offers without a
+sign-in are in the window's Settings, under the Instalación dialog.
 
 The documentation pane shows a stand-in documentation site. The development
 server starts it beside itself, on the same address and fixed port 15372; the
@@ -364,7 +360,7 @@ already declared. The class merger is the local `@/components/ui/cn`.
 Open **Your profile** from the rail or account menu. Search saved details, select
 a section, or filter to missing required information. Individual fields and
 repeatable entries use the same registered operations and validation as the CLI
-and TUI. Sections collapse individually; full screen adds a section sidebar.
+and the TUI. Sections collapse individually; full screen adds a section sidebar.
 Name, contact and address fields provide browser autofill hints. AEAT
 authentication opens the protected setup editor.
 
@@ -418,7 +414,7 @@ typed in `src/shell/views.ts`.
   or failed says so and is never an empty calendar. Messages shows a count,
   or nothing when none is unread, or a hollow pin with the reason in its name
   and tooltip.
-- **Withheld, a view says what the TUI pane says**, by the same component,
+- **Withheld, every view says the same**, by the same component,
   `SignedOut`, with the same ways on.
 - **The types are what a host must return.** The calendar mirrors the
   product's calendar read, entries and observed events, field for field,
@@ -542,21 +538,20 @@ cell, a count or a sum shows.
 
 Every pointer path has a keyboard path through the same action.
 
-| Keys                                  | Does                                                                   |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| Ctrl+K, or Ctrl+Shift+K in a terminal | Open the palette: documentation search and every action                |
-| F6, Shift+F6                          | Move between the first pane's page, the TUI, the bottom panel and rail |
-| Ctrl+Shift+T                          | Show or hide the TUI                                                   |
-| Ctrl+Shift+D                          | Show or hide the filing calendar, where the host offers it             |
-| Ctrl+`                                | Show or hide the bottom panel                                          |
-| Ctrl+Shift+1, 2, 3                    | Console, Python shell, Logs                                            |
-| Ctrl+Shift+M                          | Maximize the focused area, or restore the layout                       |
-| Ctrl+,                                | Settings                                                               |
-| Alt+Home, Alt+Left, Alt+Right         | Documentation home, back and forward                                   |
-| Ctrl+=, Ctrl+-, Ctrl+0                | Documentation zoom                                                     |
-| Ctrl+Shift+C, Ctrl+Shift+V            | Copy and paste in a terminal                                           |
-| Alt+B, Alt+P, Alt+M                   | Ledger movements: classify the selection as Business, Personal, Mixed  |
-| F8, Shift+F8                          | Ledger movements: the next or previous readiness issue                 |
+| Keys                                  | Does                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| Ctrl+K, or Ctrl+Shift+K in a terminal | Open the palette: documentation search and every action                  |
+| F6, Shift+F6                          | Move between the agent, the first pane's page, the bottom panel and rail |
+| Ctrl+Shift+D                          | Show or hide the filing calendar, where the host offers it               |
+| Ctrl+`                                | Show or hide the bottom panel                                            |
+| Ctrl+Shift+1, 2, 3                    | Console, Python shell, Logs                                              |
+| Ctrl+Shift+M                          | Maximize the focused area, or restore the layout                         |
+| Ctrl+,                                | Settings                                                                 |
+| Alt+Home, Alt+Left, Alt+Right         | Documentation home, back and forward                                     |
+| Ctrl+=, Ctrl+-, Ctrl+0                | Documentation zoom                                                       |
+| Ctrl+Shift+C, Ctrl+Shift+V            | Copy and paste in a terminal                                             |
+| Alt+B, Alt+P, Alt+M                   | Ledger movements: classify the selection as Business, Personal, Mixed    |
+| F8, Shift+F8                          | Ledger movements: the next or previous readiness issue                   |
 
 On macOS the primary modifier is Command. The rail and the tab row are one tab
 stop each, moved through with the arrow keys. A splitter takes the arrow keys,
@@ -645,20 +640,20 @@ they were taken on: compare runs, not hosts.
 The packaged acceptance run (`native/desktop/tests/`) drives the real window by
 these, so a redesign keeps them. They are contracts, not styling.
 
-| Hook                                                     | Contract                                                                                                                         |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `.rail-group`                                            | The first starts with search, then docs home, and goes on with TUI, the shortcuts and the panel toggles; the last holds settings |
-| `.palette`, its `combobox`                               | The palette and its one input                                                                                                    |
-| `.palette-results > section`                             | The first section is the documentation's while a query searches it                                                               |
-| `.palette-title`, `.palette-chord`                       | A row's title; a chord is on action rows only                                                                                    |
-| `.settings`                                              | Its first `radiogroup` is appearance: follow, light, dark; Escape closes it                                                      |
-| `#profile-password`, `.sign-in button[type=submit]`      | The sign-in form                                                                                                                 |
-| `#tab-<kind>`, `[data-terminal="<kind>"]`                | A panel tab and its terminal, `hidden` while not shown                                                                           |
-| `.xterm-screen`, `.xterm-rows`, `.xterm-helper-textarea` | xterm's own elements                                                                                                             |
-| `.docs-frame`, `.pane-docs .pane-title`                  | The documentation frame and its pane's title                                                                                     |
-| `.panel-separator`, `.logview-list`                      | The bottom panel's handle and the log's list                                                                                     |
+| Hook                                                     | Contract                                                                                                                   |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `.rail-group`                                            | The first starts with search, then docs home, and goes on with the shortcuts and the panel toggle; the last holds settings |
+| `.palette`, its `combobox`                               | The palette and its one input                                                                                              |
+| `.palette-results > section`                             | The first section is the documentation's while a query searches it                                                         |
+| `.palette-title`, `.palette-chord`                       | A row's title; a chord is on action rows only                                                                              |
+| `.settings`                                              | Its first `radiogroup` is appearance: follow, light, dark; Escape closes it                                                |
+| `#profile-password`, `.sign-in button[type=submit]`      | The sign-in form                                                                                                           |
+| `#tab-<kind>`, `[data-terminal="<kind>"]`                | A panel tab and its terminal, `hidden` while not shown                                                                     |
+| `.xterm-screen`, `.xterm-rows`, `.xterm-helper-textarea` | xterm's own elements                                                                                                       |
+| `.docs-frame`, `.pane-docs .pane-title`                  | The documentation frame and its pane's title                                                                               |
+| `.panel-separator`, `.logview-list`                      | The bottom panel's handle and the log's list                                                                               |
 
-The browser tests also select `.pane-tui`, `.pane-head`, `section.panel`,
+The browser tests also select `.pane-head`, `section.panel`,
 `.main-area`, `.tabstrip`, `.split` with `split-row` or `split-column`,
 `.split-separator`, `.logview`, `.filter-text`, `.record`, `.source-banner`,
 `.terminal-note`, `.terminal-host`, `.rail`, `[data-pin]` on a rail button,
@@ -746,7 +741,7 @@ commands apply; there is one current listener per host document.
 | Signal `kind`                | Payload                                                                               | Design response                                                                                                                                                                                                                                                                          |
 | ---------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sign-in-state`              | `revision`, `status: { supported, state, active_profile, runtimeAvailable, refusal }` | Update account and runtime indicators. `present` releases the account gate; `absent` offers sign-in for the selected profile; `unknown` shows uncertainty. A changed `active_profile` invalidates displayed profile data. `runtimeAvailable: false` offers Background Services recovery. |
-| `manager-state`              | `revision`, `status: { state, failure }`                                              | Supervisor availability: `unsupported`, `starting`, `ready`, `recovering`, `waiting`, `stopping`, `stopped`, or `failed`. Recovery immediately gates private views, passwords and TUI access. Returning to `ready` requires a fresh canonical sign-in read before releasing that gate.   |
+| `manager-state`              | `revision`, `status: { state, failure }`                                              | Supervisor availability: `unsupported`, `starting`, `ready`, `recovering`, `waiting`, `stopping`, `stopped`, or `failed`. Recovery immediately gates private views and passwords. Returning to `ready` requires a fresh canonical sign-in read before releasing that gate.               |
 | `manager-observation-failed` | `revision`, `error: HostFailure`                                                      | Gate account access and show the public failure code; do not display private diagnostic messages.                                                                                                                                                                                        |
 | `sign-in-observation-failed` | `revision`, `error: HostFailure`                                                      | Show the safe failure code and a retry/recovery prompt; do not display a signed-in state from an older snapshot.                                                                                                                                                                         |
 

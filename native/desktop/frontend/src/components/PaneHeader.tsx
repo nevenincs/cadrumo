@@ -11,10 +11,6 @@ export type PaneControl = {
   label: string;
   shortcut?: string;
   pressed?: boolean;
-  /** Given up where the header is too narrow to say its title beside it.
-   * Only for a control that has another home, so nothing becomes
-   * unreachable. */
-  yields?: boolean;
   run: () => void;
 };
 
@@ -106,7 +102,6 @@ export function PaneHeader({
           label={control.label}
           shortcut={control.shortcut}
           aria-pressed={control.pressed}
-          className={control.yields ? "@max-sm/head:hidden" : undefined}
           onClick={control.run}
         >
           <Icon name={control.icon} />

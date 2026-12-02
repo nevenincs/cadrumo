@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { open, startFromDocs } from "../support/scenarioShell";
 
 // The console carries the signed-in profile's environment: when the host
@@ -161,17 +160,13 @@ test("the same revision again does nothing more, and a malformed payload is refu
   ]);
 });
 
-test("the Python and TUI terminals are left alone, idle or running", async ({
+test("the Python terminal is left alone, idle or running", async ({
   page: target,
 }) => {
   await seedLayout(target);
   await open(target, "signed-in");
   await expect(consoleRows(target)).toContainText("PS C:\\Users\\demo>");
   await subscribed(target);
-  await showTui(target);
-  await expect(
-    target.locator('[data-terminal="tui"] .xterm-rows'),
-  ).toContainText("Simulated TUI session");
   await target
     .getByRole("tab", { name: label("desktop.rail.python"), exact: true })
     .click();

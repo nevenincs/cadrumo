@@ -38,10 +38,48 @@ const PROFILE_CHANGE_ADMISSION_LIMIT: Duration = Duration::from_secs(15);
 const AUTH_FACT_PATHS: [&str; 2] = ["auth.numero_soporte", "auth.fecha_validez"];
 const AUTH_METHOD: &str = "auth.provider.configure";
 const CREDENTIAL_SAVE: &str = "auth.credential.save";
+/// A cue's follow task, which sends nothing once it is ended.
+///
+/// Aborting a Tokio task that a worker is polling lets that poll finish, and a
+/// poll that finds a cue already sent would still deliver it to the dropped
+/// subscription. Each poll runs while holding `open`, and [`Followed::end`]
+/// takes it before closing: once `end` returns, no poll is running and none
+/// reaches the follow future again. The follow future must not end its own
+/// cue from inside a poll, which would wait on the lock it holds.
+struct Followed {
+    open: Arc<Mutex<bool>>,
+    task: tauri::async_runtime::JoinHandle<()>,
+}
+impl Followed {
+    fn spawn<F>(follow: F) -> Self
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        let open = Arc::new(Mutex::new(true));
+        let polled = open.clone();
+        let mut follow = Box::pin(follow);
+        // Synchronous commands run on the webview thread, outside Tokio.
+        // Spawn through the application's runtime rather than a
+        // thread-local handle.
+        let task = tauri::async_runtime::spawn(std::future::poll_fn(move |context| {
+            let open = lock(&polled);
+            if !*open {
+                return std::task::Poll::Ready(());
+            }
+            follow.as_mut().poll(context)
+        }));
+        Self { open, task }
+    }
+    fn end(self) {
+        *lock(&self.open) = false;
+        self.task.abort();
+    }
+}
+
 /// One window cue a command family holds: a later subscription replaces the
 /// earlier one, and only the subscription held can end it.
 #[derive(Default)]
-pub(crate) struct Cue(Mutex<Option<(u32, tauri::async_runtime::JoinHandle<()>)>>);
+pub(crate) struct Cue(Mutex<Option<(u32, Followed)>>);
 impl Cue {
     /// Holds `updates` in place of the cue held before, sent to by the task
     /// `follow` makes; once the host closed nothing is followed.
@@ -56,14 +94,11 @@ impl Cue {
     {
         let mut held = lock(&self.0);
         if let Some((_, task)) = held.take() {
-            task.abort();
+            task.end();
         }
         let subscription = updates.id();
         if !closed {
-            // Synchronous commands run on the webview thread, outside Tokio.
-            // Spawn through the application's runtime rather than a
-            // thread-local handle.
-            *held = Some((subscription, tauri::async_runtime::spawn(follow(updates))));
+            *held = Some((subscription, Followed::spawn(follow(updates))));
         }
         subscription
     }
@@ -73,12 +108,12 @@ impl Cue {
         if held.as_ref().is_some_and(|(id, _)| *id == subscription)
             && let Some((_, task)) = held.take()
         {
-            task.abort();
+            task.end();
         }
     }
     pub(crate) fn end(&self) {
         if let Some((_, task)) = lock(&self.0).take() {
-            task.abort();
+            task.end();
         }
     }
 }
@@ -89,7 +124,7 @@ const CUES_HELD: usize = 8;
 /// The window cues of a command family that several readers watch at once:
 /// every subscription is held until it is ended, oldest first.
 #[derive(Default)]
-pub(crate) struct Cues(Mutex<Vec<(u32, tauri::async_runtime::JoinHandle<()>)>>);
+pub(crate) struct Cues(Mutex<Vec<(u32, Followed)>>);
 impl Cues {
     /// Holds `updates` beside the cues held before, sent to by the task
     /// `follow` makes; once the host closed nothing is followed.
@@ -109,27 +144,24 @@ impl Cues {
         let mut held = lock(&self.0);
         // A subscription id held again is replaced by its newer task.
         if let Some(at) = held.iter().position(|(id, _)| *id == subscription) {
-            held.remove(at).1.abort();
+            held.remove(at).1.end();
         }
         while held.len() >= CUES_HELD {
-            held.remove(0).1.abort();
+            held.remove(0).1.end();
         }
-        // Synchronous commands run on the webview thread, outside Tokio.
-        // Spawn through the application's runtime rather than a
-        // thread-local handle.
-        held.push((subscription, tauri::async_runtime::spawn(follow(updates))));
+        held.push((subscription, Followed::spawn(follow(updates))));
         subscription
     }
     /// Ends the cue `subscription` alone.
     pub(crate) fn unobserve(&self, subscription: u32) {
         let mut held = lock(&self.0);
         if let Some(at) = held.iter().position(|(id, _)| *id == subscription) {
-            held.remove(at).1.abort();
+            held.remove(at).1.end();
         }
     }
     pub(crate) fn end(&self) {
         for (_, task) in lock(&self.0).drain(..) {
-            task.abort();
+            task.end();
         }
     }
     #[cfg(test)]

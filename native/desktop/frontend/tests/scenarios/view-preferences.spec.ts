@@ -18,12 +18,9 @@ const saved = (page: Page) =>
       JSON.parse(localStorage.getItem("cadrumo-shell-layout") ?? "{}").layout,
   );
 
-test("fresh windows show one profile title and no workspace terminal", async ({
-  page,
-}) => {
+test("fresh windows show one profile title", async ({ page }) => {
   await open(page);
   await expect(page.locator(".user-profile-page")).toBeVisible();
-  await expect(page.locator(".pane-tui")).toBeHidden();
   await expect(
     profileHeader(page).getByRole("tab", {
       name: label("desktop.profile.title"),
@@ -250,7 +247,6 @@ test("calendar page and list view survive reload", async ({ page }) => {
   await list.click();
   await page.reload();
   await expect(list).toBeChecked();
-  await expect(page.locator(".pane-tui")).toBeHidden();
   await expect
     .poll(() => saved(page))
     .toMatchObject({ page: "calendar", calendarView: "list" });
@@ -260,14 +256,11 @@ test("saved workspace choices are respected and malformed settings fall back", a
   page,
 }) => {
   await seedLayout(page, {
-    layout: { page: "docs", tuiShown: true, agentShown: false },
+    layout: { page: "docs", docsShown: true, agentShown: false },
   });
   await open(page);
-  // The saved choices are kept; a workspace saved open is not one of them:
-  // a launch never opens the TUI's workspace by itself.
   await expect(page.locator(".pane-agent")).toBeHidden();
   await expect(page.locator(".docs-frame")).toBeVisible();
-  await expect(page.locator(".pane-tui")).toBeHidden();
   await page.goto("about:blank");
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -276,7 +269,6 @@ test("saved workspace choices are respected and malformed settings fall back", a
         prefs: 8,
         layout: {
           page: "unknown",
-          tuiShown: "yes",
           panelOpen: "true",
           logLevel: 99,
           profileView: { filter: "unknown", expanded: null },
@@ -286,6 +278,5 @@ test("saved workspace choices are respected and malformed settings fall back", a
   );
   await open(page);
   await expect(page.locator(".user-profile-page")).toBeVisible();
-  await expect(page.locator(".pane-tui")).toBeHidden();
   await expect(page.locator("section.panel")).toBeHidden();
 });

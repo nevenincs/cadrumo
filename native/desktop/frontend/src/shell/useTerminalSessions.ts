@@ -8,7 +8,6 @@ export function useTerminalSessions() {
   const [status, setStatus] = useState<Record<TerminalKind, TerminalStatus>>({
     console: { phase: "starting" },
     python: { phase: "starting" },
-    tui: { phase: "starting" },
   });
   const terminals = useRef<Partial<Record<TerminalKind, TerminalApi>>>({});
   return { status, setStatus, terminals };

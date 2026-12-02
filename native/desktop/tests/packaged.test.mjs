@@ -806,37 +806,6 @@ test("packaged desktop window", WINDOW_RUN, async (t) => {
         );
       },
     );
-    await check(
-      "tui-alternate-screen",
-      "the TUI pane enters the alternate screen",
-      async () => {
-        if (authenticated.verdict !== PASS)
-          return {
-            verdict: SKIP,
-            detail: "canonical sign-in failed; TUI remains gated",
-          };
-        await session.showTab("tui");
-        const state = await waitFor(
-          async () => {
-            const value = await session.terminal("tui");
-            return value?.altScreen || value?.exited ? value : null;
-          },
-          { timeout: 90000, what: "the TUI alternate screen" },
-        ).catch(() => session.terminal("tui"));
-        await results.screenshot(page, "02-terminals");
-        if (state?.altScreen)
-          return {
-            verdict: PASS,
-            detail: `\\x1b[?1049h after ${state.dataBytes} bytes`,
-          };
-        return {
-          verdict: FAIL,
-          detail: `no alternate screen${state?.exited ? `; the TUI exited with ${state.exited.code}` : ""}`,
-          data: { rows: (await session.rows("tui"))?.slice(-800) },
-        };
-      },
-    );
-
     // Token -----------------------------------------------------------------
     await check(
       "token",

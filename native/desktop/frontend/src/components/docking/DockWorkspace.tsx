@@ -595,15 +595,9 @@ export function DockWorkspace({
             id={`dock-content-${pane.id}`}
             data-dock-pane={pane.id}
             data-floating={placement?.floating ? "" : undefined}
-            role={
-              ["docs", "agent", "tui"].includes(pane.id)
-                ? "tabpanel"
-                : undefined
-            }
+            role={["docs", "agent"].includes(pane.id) ? "tabpanel" : undefined}
             aria-labelledby={
-              ["docs", "agent", "tui"].includes(pane.id)
-                ? `tab-${pane.id}`
-                : undefined
+              ["docs", "agent"].includes(pane.id) ? `tab-${pane.id}` : undefined
             }
             hidden={!placement}
             onPointerDownCapture={() => {

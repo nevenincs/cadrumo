@@ -22,6 +22,7 @@ from cadrumo.application.diagnostics_repair_documents import (
     RepairSecureObjectsDocument,
 )
 from cadrumo.application.operations.error_detail import build_operation_error_detail
+from cadrumo.application.operator_actions.projection import PreconditionVerdictSnapshot
 from cadrumo.application.storage_management.documents import (
     ConfigStorageCheckResult,
     ConfigStorageInitResult,
@@ -110,27 +111,27 @@ def _reply[ReplyT: BaseModel](reply_type: type[ReplyT], **members: object) -> Re
     )
 
 
-_PRINTED_ACTION: RepairActionDocument = {
-    "failed_condition_id": "profile.active.pointer_registered",
-    "evidence": [
+_PRINTED_ACTION: RepairActionDocument = PreconditionVerdictSnapshot.model_validate_json(
+    json.dumps(
         {
-            "condition_id": "profile.active.pointer_registered",
-            "evidence_id": "profile.active.pointer.health",
-            "provenance": "application_state",
-            "values": {"registered_bucket": False},
+            "failed_condition_id": "profile.active.pointer_registered",
+            "evidence": [
+                {
+                    "condition_id": "profile.active.pointer_registered",
+                    "evidence_id": "profile.active.pointer.health",
+                    "provenance": "application_state",
+                    "values": [{"key": "registered_bucket", "value": False}],
+                }
+            ],
+            "action_id": "operator.profile.repair_active_pointer",
+            "conditionality": "immediate",
+            "action_words": "Repair the active profile selection",
+            "action_words_language": "en",
+            "target_operation_ids": [],
         }
-    ],
-    "action": {
-        "action_id": "operator.profile.repair_active_pointer",
-        "target_command_key": "config.repair.profile",
-        "cli_path": ["config", "repair", "profile"],
-    },
-    "argument_bindings": [],
-    "missing_argument_names": [],
-    "conditionality": "immediate",
-    "no_recovery_outcome": None,
-}
-"""One recovery action in the form the command line prints it."""
+    )
+)
+"""One recovery verdict in the form a reply carries it."""
 
 
 def _health(status: str) -> RepairProfileHealthDocument:

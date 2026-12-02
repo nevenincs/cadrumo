@@ -3549,9 +3549,9 @@ cli:
       auth_session_ready: Sessió d'autenticació preparada per a %{provider}
       auth_state_unreadable: No es pot comprovar l'autenticació fins que les dades
         locals de sessió desades siguin llegibles.
+      profile_closed_to_check: 'Sense comprovar: aquesta comprovació no pot obrir
+        les dades desades del perfil. Inicia la sessió al perfil per incloure-les.'
       profile_keys_set: '%{present}/%{total} claus de perfil establertes.'
-      profile_locked: No has iniciat la sessió. Executa `aeat config login` per desbloquejar
-        el teu perfil.
       profile_missing_fields:
         one: 'Al perfil li falta %{count} camp obligatori: %{fields}'
         other: 'Al perfil li falten %{count} camps obligatoris: %{fields}'
@@ -4635,6 +4635,8 @@ cli:
       profile_active: Estàs treballant al perfil `%{profile}`.
       profile_missing: No hi ha cap perfil actiu configurat. Crea'n un abans d'importar
         dades.
+      storage_not_checked: 'L''emmagatzematge local xifrat no s''ha comprovat: no
+        s''ha pogut llegir sencer, així que no se sap si és llegible.'
       storage_ok: L'emmagatzematge local xifrat es pot llegir amb la clau mestra actual.
       storage_warning:
         one: '%{count} fila xifrada de l''emmagatzematge local no es pot llegir amb

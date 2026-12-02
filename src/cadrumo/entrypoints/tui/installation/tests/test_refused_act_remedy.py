@@ -59,7 +59,7 @@ def test_a_refused_act_carries_its_served_sentence_and_the_verdict_naming_its_wa
     )
 
     assert tone == "error"
-    assert status == tr("tui.installation.status.refused", code=_CODE)
+    assert status == tr("tui.installation.status.refused")
     assert refusal is not None
     assert refusal.sentence == _SERVED
     assert refusal.verdict is not None
@@ -88,5 +88,5 @@ def test_a_refusal_with_no_way_out_keeps_its_sentence_and_offers_no_action() -> 
     assert bare.verdict is None
 
 
-def test_the_recorded_context_stays_beside_the_refusal() -> None:
-    assert _shown(None)[1] == ("source  primary",)
+def test_the_recorded_context_is_never_shown_as_it_was_recorded() -> None:
+    assert _shown(None)[1] == ()

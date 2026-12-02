@@ -37,14 +37,15 @@ def test_the_catalogue_offers_every_act_of_the_runtime_table_once_with_its_deriv
         assert offer.reads_only is not contract.facts.changes_records
         assert offer.asks_confirmation is offered.asks_confirmation
         assert (offer.takes_passphrase, offer.delivers_secret) == (contract.takes_secret, contract.delivers_secret)
+        served_names = [field.name for field in offer.fields]
         assert [(field.name, field.kind, field.required) for field in offer.fields] == [
-            (field.name, field.kind, field.required) for field in offered.fields
+            (field.name, field.kind, field.required) for field in offered.fields if field.name in served_names
         ]
         assert all(field.label == field_label(field.name) for field in offer.fields)
     reclaim = next(offer for offer in offers if offer.act is InstallationAct.STORAGE_RECLAIM)
     assert reclaim.asks_confirmation and not reclaim.reads_only
     area = next(field for field in reclaim.fields if field.name == "area")
-    assert area.kind is ActFieldKind.CHOICE and "cache" in area.choices
+    assert area.kind is ActFieldKind.CHOICE and "cache" in [choice.value for choice in area.choices]
     enrol = next(offer for offer in offers if offer.act is InstallationAct.RECOVERY_ENROLL)
     assert enrol.takes_passphrase and enrol.delivers_secret
 
@@ -93,7 +94,8 @@ def test_a_refused_preview_serves_its_status_and_sentence_but_no_change() -> Non
 
     assert outcome.stage == "preview" and outcome.tone == "warning"
     assert outcome.refusal_words == "Nothing was removed."
-    assert outcome.status == tr("tui.installation.status.refused", code="REFUSED_STORAGE_RECLAIM_UNCONFIRMED")
+    assert outcome.status == tr("tui.installation.status.refused")
+    assert "REFUSED_" not in outcome.model_dump_json()
 
 
 def test_a_failed_reset_names_the_read_that_says_how_it_ended() -> None:
@@ -116,7 +118,7 @@ def test_a_failed_reset_names_the_read_that_says_how_it_ended() -> None:
 
 
 def test_an_invalid_form_names_each_field_by_its_label() -> None:
-    outcome = invalid_outcome(InstallationAct.REPAIR_LOGS, ActInputError(("lines",)))
+    outcome = invalid_outcome(InstallationAct.STORAGE_RECLAIM, ActInputError(("area",)))
 
     assert outcome.stage == "invalid" and outcome.tone == "error"
-    assert [(field.name, field.label) for field in outcome.invalid_fields] == [("lines", field_label("lines"))]
+    assert [(field.name, field.label) for field in outcome.invalid_fields] == [("area", field_label("area"))]

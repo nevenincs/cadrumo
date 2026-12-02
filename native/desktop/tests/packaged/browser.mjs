@@ -509,7 +509,7 @@ export function instrument(config) {
       if (
         match &&
         by === "shell" &&
-        ["console", "python", "tui"].includes(entry.args.kind)
+        ["console", "python"].includes(entry.args.kind)
       ) {
         const id = entry.channel;
         const channel = channelOf(id);

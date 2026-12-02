@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-tui-decoupling'
 date: '2026-12-01'
-modified: '2026-12-01'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:81688fd9254e71eb4e23773e6ba4dcd3c814889f31afef5fa6407596d0f13451'
+body_hash: 'sha256:355ead891e6ce3798d93ba3ffbcf5988dff1cc93a516236ead211d278fa15097'
 related:
   - "[[2026-10-04-desktop-shell-adr]]"
   - "[[2026-10-04-application-sign-in-adr]]"
@@ -78,3 +78,11 @@ Replacing the doors before removing the pane keeps every capability the operator
 - About 40 window specs that use the TUI pane as a focus target are rewritten; saved layouts that name the pane degrade to the default.
 - Sign-in staleness: the pane's exit no longer re-reads the sign-in status; external CLI sign-outs must reach the window through runtime cues.
 - Reconsider if the Linux sign-in cannot positively observe login and lock, or if an installation act cannot be expressed through a served, confirmation-gated form.
+
+## Implementation notes 2026-12-02
+
+Recorded by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`. These correct execution detail; the constraints are unchanged.
+
+- The TUI's command is `aeat app tui`. No `cadrumo-runtime tui` command exists; Constraint 2 names the same TUI.
+- The recovery-code read-back hypothesis was replaced (choice A). The command line hands the code over on its existing descriptor pair, which moved to the client package so both executables share one preflight. The host passes the helper two inherited pipes: the code arrives once on the first, the window shows it, and the person's typed copy goes back on the second, or the host closes it to decline. The copy never travels on the helper's standard input.
+- The CLI-side packaged smoke runs in Windows package verification: it starts the module `aeat app tui` launches with its headless self-test flag and requires exit 0.

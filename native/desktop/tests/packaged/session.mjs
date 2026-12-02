@@ -432,7 +432,7 @@ export class Session {
   }
 
   async showTab(kind) {
-    if (kind === "tui" || kind === "agent") {
+    if (kind === "agent") {
       const pane = this.page.locator(`.pane-${kind}`);
       if (await pane.isVisible()) return;
       const opener = this.page.locator(`.rail [data-rail="${kind}"]`);

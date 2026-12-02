@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { paneWidth } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { calendarButton } from "../support/scenarioRail";
 import { BUSY_DAY, calendarReads } from "../support/scenarioCalendar";
@@ -266,8 +266,8 @@ test("a crowded month shows each week's nearest deadlines and counts the rest, a
   // The day the crowded fixture was evaluated on.
   await target.clock.setFixedTime(BUSY_DAY);
   await open(target, "signed-in", "&calendar=busy");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),

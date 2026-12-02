@@ -4559,6 +4559,7 @@ desktop:
       invoice_cash_accounting_regime_unmodelled: Pénzforgalmi
       invoice_category_contradicted: IVA-kategória
       invoice_deduction_family_unresolved: Levonás
+      invoice_iva_category_unresolved: IVA-kategória
       invoice_recargo_not_declarable: Pótlék
       invoice_recargo_split_unresolved: Pótlék
       invoice_rectificativa_deduction_row_undeclarable: Helyesbített levonás
@@ -4594,6 +4595,7 @@ desktop:
       invoice_category_contradicted: Az IVA-kategória nem illik az országhoz
       invoice_deduction_family_unresolved: A számlából nem derül ki, melyik levonás
         illeti meg
+      invoice_iva_category_unresolved: A számlán nincs IVA-kategória; add meg a számlán
       invoice_recargo_not_declarable: A pótlék nem a törvényes kulcs az adóalapján
       invoice_recargo_split_unresolved: A pótlék nem osztható fel az áfakulcsai között
       invoice_rectificativa_deduction_row_undeclarable: A helyesbített számla nem
@@ -5436,9 +5438,7 @@ desktop:
     maximize_docs: Dokumentáció teljes méretben
     maximize_focused: Aktív terület teljes méretben
     maximize_panel: Alsó panel teljes méretben
-    maximize_tui: Munkaterület teljes méretre
     restore: Elrendezés visszaállítása
-    tui: Munkaterület
   panel:
     label: Alsó panel
   profile:
@@ -5856,7 +5856,6 @@ desktop:
     python: Python-shell
     search: Keresés
     settings: Beállítások
-    tui: Munkaterület
   reference:
     article: '{article}. cikk'
     citation: Pontos hivatkozás
@@ -5905,16 +5904,12 @@ desktop:
     always_dark: Mindig sötét
     appearance: Megjelenés
     dark: Sötét
-    docs_and_tui: Dokumentáció és munkaterület
-    first_pane: Első panel
     follow_docs: A dokumentáció szerint
     language: Nyelv
     layout_reset: Elrendezés visszaállítva
     light: Világos
     match_appearance: A megjelenés szerint
     reset_layout: Elrendezés alaphelyzetbe
-    side_by_side: Egymás mellett
-    stacked: Egymás alatt
     terminal_text: Terminál szövegmérete
     terminals: Terminálok
     title: Beállítások
@@ -6145,10 +6140,8 @@ desktop:
     submitting: Bejelentkezés…
     title: Jelentkezz be a Cadrumóba
   split:
-    resize: Dokumentáció és munkaterület átméretezése
-    side_by_side: Dokumentáció és munkaterület egymás mellé
-    stack: Dokumentáció és munkaterület egymás alá
-    swap: Dokumentáció és munkaterület felcserélése
+    resize: Panelek átméretezése
+    swap: Panelek felcserélése
   table:
     resize_column: '{column} oszlop szélességének módosítása'
   titlebar:
@@ -6167,10 +6160,10 @@ desktop:
     paste_too_large: Ez túl sok szöveg egyszerre a beillesztéshez.
     previous_close_interrupted: A Cadrumo egy módosítás közben zárult be; az eredménye
       ismeretlen. Ellenőrizd, mielőtt megismétled.
-  tui:
-    hide: Munkaterület elrejtése
-    label: Cadrumo-munkaterület
-    show: Munkaterület megjelenítése
+    window_failed: Az ablak az újratöltés után hamarosan ismét leállt. Indítsd újra
+      a Cadrumót.
+    window_recovered: Az ablak leállt, és újra betöltődött. Ellenőrizd az utolsó módosításodat,
+      mielőtt megismétled.
   withholding:
     absences:
       empty: Nincs érvényes jelzés arról, hogy a(z) {ejercicio} évben nem volt levonás.
@@ -8281,7 +8274,13 @@ tui:
       retention_override_reason: A korai eltávolítás oka
       source_digest: A mentés lenyomata
       trusted_key: Általad megbízhatónak tartott nyilvános kulcs
+    file:
+      change: Másik fájl
+      choose: Fájl kiválasztása
+      choose_folder: Mappa kiválasztása
+      filter: Fájlok
     hint:
+      file: Válaszd ki a fájlt ezen a számítógépen.
       json: Egy JSON-érték.
       optional: Nem kötelező.
       path: Egy elérési út ezen a gépen.
@@ -8294,15 +8293,149 @@ tui:
     passphrase:
       label: Profiljelszó
       required: Add meg a profil jelszavát.
-    profiles:
-      column:
-        active: Aktív
-        id: Azonosító
-        label: Név
+    result:
+      archive_import:
+        no_recovery: Nincs helyreállítási kódja; ezen a képernyőn beállíthatsz egyet.
+        recovery_enrolled: A helyreállítási kódja megmaradt.
+        restored: Visszaállt a(z) „{label}” profil.
+      archive_inspect:
+        summary: Ez egy Cadrumo-profil biztonsági mentése, amely {date} napon készült.
+      archive_prepare:
+        read: A biztonsági mentés beolvasva. Most már visszaállíthatod.
+      area:
+        all: Minden terület
+        cache: Ideiglenes másolatok
+        exports: Exportok
+        logs: Tevékenységnapló
+        state: Profiladatok
+      inventory:
+        column:
+          area: Terület
+          entries: Elemek
+          reclaimable: Felszabadítható
+          size: Méret
+          state: Állapot
+        total: Összesen {entries} elem, {size} helyet foglal.
+      logs:
+        open: Naplómappa megnyitása
+        open_hint: Nyisd meg a mappát a napló megtekintéséhez vagy megosztásához.
+        where: A Cadrumo a tevékenységnaplót a tárhelyének naplómappájában tartja
+          ezen a számítógépen.
+      occupancy:
+        absent: Még nem jött létre
+        empty: Üres
+        populated: Van benne tartalom
+        unresolved: Nem olvasható
+      profile_create:
+        created: Létrejött a(z) „{label}” profil.
+        selected: Mostantól ez a használt profil.
+        sign_in: Jelentkezz be, hogy használni kezdhesd.
+      profile_health:
+        capsule_unreadable: A használt profil védett tárolója nem olvasható.
+        dangling_pointer: A használt profil már nem létezik ezen a számítógépen.
+        incomplete: A használt profil még nincs teljesen beállítva.
+        missing_profile_record: Hiányoznak a használt profil adatai.
+        none: Nincs használt profil.
+        pointer_unreadable: A használt profilt megadó beállítás nem olvasható.
+        profile_locked: A használt profil zárolva van, amíg be nem jelentkezel.
+        profile_record_unreadable: A használt profil adatai nem olvashatók.
+        ready: A használt profil készen áll.
+      profile_list:
+        column:
+          active: Használatban
+          name: Név
+        create: Hozd létre az első profilodat.
+        empty: Ezen a számítógépen még nincs profil.
+      recovery:
+        already_enrolled: Ennek a profilnak már volt helyreállítási kódja; semmi sem
+          változott.
+        disabled: A helyreállítási kód törölve.
+        enrolled: A helyreállítási kód be van állítva.
+        none: Ennek a profilnak nem volt helyreállítási kódja; semmi sem változott.
+      repair_profile:
+        can_clear: Törölheted a használt profil beállítását; egyetlen profil sem törlődik.
+        cleared: A használt profil beállítása törölve.
+        record_readable: '{name} adatai olvashatók.'
+        record_unreadable: '{name} adatai nem olvashatók.'
+        unnamed: ez a profil
+      report:
+        check:
+          auth_readiness: AEAT-bejelentkezés
+          other: Egyéb ellenőrzés
+          profile_readiness: Profiladatok
+          profile_storage: Használt profil
+          secure_objects: Titkosított rekordok
+          secure_state: Mentett adatok
+        checks: Ellenőrzések
+        log_missing: A tevékenységnapló mappája még nem létezik.
+        overall:
+          fail: Valami nem működik a telepítésedben.
+          not_checked: A telepítésed néhány része nem volt ellenőrizhető; semmi sem
+            hibásodott meg.
+          ok: A telepítésed rendben van.
+          warn: A telepítésed működik, de valamit érdemes megnézni.
+        status:
+          fail: Nem működik
+          not_checked: Nincs ellenőrizve
+          ok: Rendben
+          warn: Érdemes megnézni
+        version: Cadrumo-verzió
+      reset:
+        deleted: Törölve
+        none: Nincs folyamatban visszaállítás.
+        pause:
+          pointer_changed: A használt profil megváltozott a visszaállítás kezdete
+            után.
+          retention_unresolved: Néhány profil még a törvényes megőrzési időn belül
+            van.
+          target_state_changed: Egy profil megváltozott a visszaállítás kezdete után.
+        profiles: Profilok
+        remaining: Még törlendő
+        resume: Vidd végig a visszaállítást.
+        status:
+          complete: A visszaállítás befejeződött.
+          incomplete: A visszaállítás még nem fejeződött be.
+          paused: A visszaállítás szünetel.
+      size:
+        bytes: '{amount} bájt'
+        gb: '{amount} GB'
+        kb: '{amount} KB'
+        mb: '{amount} MB'
+        tb: '{amount} TB'
+      storage_check:
+        area_issue: '{area}: {issue}'
+        drifted: A tárolómappáid nem olyanok, amilyennek lenniük kellene.
+        healthy: A tárolómappáid rendben vannak.
+        issue:
+          missing_path: hiányzik egy mappa.
+          path_type_mismatch: egy mappa helyén fájl van.
+          permissions_drifted: megváltoztak a mappa hozzáférési jogai.
+        remedy: Hozd létre a hiányzó mappákat; a meglévőkhöz nem nyúl.
+      storage_init:
+        already_present: Már megvoltak
+        created: Létrehozott mappák
+      storage_reclaim:
+        area: Terület
+        refused: '{area} olyan adatokat tartalmaz, amelyek nem hozhatók újra létre,
+          ezért semmi sem törlődött; {entries} elem maradt.'
+        removed: Törölt elemek
+        retained: Megtartott elemek
+        would_remove: 'Ez {entries} elemet törölne innen: {area}.'
+      verify:
+        refused:
+          content: A PDF tartalma nem egyezik azzal, amit a Cadrumo aláírt.
+          not_cadrumo: Ez a PDF nem Cadrumo-számítási összesítő.
+          signature: A PDF aláírása nem érvényes.
+          store: Ez a PDF nem egyezik az ezen a számítógépen mentett számításokkal.
+          unreadable: Ez a PDF nem olvasható.
+        valid_unpinned: Ez a PDF egy Cadrumo-összesítő, és az aláírása óta nem változott.
+        verified: Ez az a PDF, amelyet a Cadrumo aláírt, és nem változott.
+        verified_with_later_changes: Ez az a PDF, amelyet a Cadrumo aláírt, és nem
+          változott. A mentett számítás azóta továbblépett, például beadták vagy lecserélték.
     status:
       completed: Kész.
-      effect_unknown: A kapcsolat megszakadt, mielőtt válasz érkezett volna ({code}).
-        Lehet, hogy mégis lefutott; ellenőrizd, mielőtt újra futtatod.
+      effect_unknown: A kapcsolat megszakadt, mielőtt válasz érkezett. Lehet, hogy
+        lefutott; ellenőrizd, mielőtt újra elindítod.
       failed: A helyi szolgáltatás hiba miatt leállt ({act}). A részletek a naplójában
         vannak.
       failed_unknown: A helyi szolgáltatás hiba miatt leállt ({act}). Lehet, hogy
@@ -8312,11 +8445,9 @@ tui:
       progress: Kérés a helyi szolgáltatáshoz…
       recovery_declined: Nem erősítetted meg a helyreállítási kódot, ezért egy sem
         lett beállítva.
-      refused: Elutasítva ({code}).
-      unreachable: A helyi szolgáltatás nem fogadta el a kérést ({code}).
+      refused: Ez nem történt meg.
+      unreachable: A helyi szolgáltatás nem fogadta el a kérést.
     title: Telepítés és javítás
-    verdict:
-      outcome: 'Az ellenőrzés eredménye: {outcome}'
   ledger:
     activity_asset:
       acquisition_candidates: Lehetséges beszerzések

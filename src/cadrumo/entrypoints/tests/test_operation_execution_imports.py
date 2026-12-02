@@ -40,14 +40,12 @@ _LEDGER_DEFINITIONS = (LEDGER_CLASSIFY_REVIEW_DEFINITION_ID, LEDGER_SPLIT_REVIEW
 
 def test_registry_builds_when_ledger_llm_and_aeat_execution_modules_are_unavailable(tmp_path: Path) -> None:
     probe = """
-import faulthandler
 import importlib.abc
 import json
 import os
 import sys
 
 print(json.dumps({'pid': os.getpid(), 'interpreter': sys.executable}), flush=True)
-faulthandler.dump_traceback_later(25)
 sys.path[:0] = [sys.argv[1], *json.loads(sys.argv[2])]
 blocked = {
     'cadrumo.entrypoints.ledger_llm_composition',
@@ -76,7 +74,6 @@ registry = build_production_operation_registry(settings=Settings(_env_file=None)
 assert registry.public_contract_set.definitions
 assert registry.public_contract_set.contract_set_digest
 assert not blocked.intersection(sys.modules)
-faulthandler.cancel_dump_traceback_later()
 """
     run_isolated_registry_probe(tmp_path, probe)
 

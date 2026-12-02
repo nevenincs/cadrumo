@@ -1,8 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { Maximized, PanelTab } from "./layout";
-import type { TerminalStatus } from "../components/TerminalPane";
 
-export const WORKSPACE_COLUMNS = ["agent", "tui", "docs"] as const;
+export const WORKSPACE_COLUMNS = ["agent", "docs"] as const;
 type Column = (typeof WORKSPACE_COLUMNS)[number];
 type FocusTarget = RefObject<{ focus(): void } | null>;
 const PANEL_VIEWS: ReadonlySet<string> = new Set<PanelTab>([
@@ -14,15 +13,11 @@ const PANEL_VIEWS: ReadonlySet<string> = new Set<PanelTab>([
 /** Keeps keyboard focus in an available pane as workspace visibility changes. */
 export function useWorkspaceFocus({
   agentVisible,
-  tuiVisible,
   firstPaneShown,
   maximized,
-  gated,
-  tuiPhase,
   tab,
   focusView,
   focusRail,
-  signInButton,
   profilePage,
   ledgerPage,
   declarationsPage,
@@ -37,15 +32,11 @@ export function useWorkspaceFocus({
   wantsAgent,
 }: {
   agentVisible: boolean;
-  tuiVisible: boolean;
   firstPaneShown: boolean;
   maximized: Maximized;
-  gated: boolean;
-  tuiPhase: TerminalStatus["phase"];
   tab: PanelTab;
-  focusView: (view: "tui" | PanelTab) => void;
+  focusView: (view: PanelTab) => void;
   focusRail: () => void;
-  signInButton: FocusTarget;
   profilePage: FocusTarget;
   ledgerPage: FocusTarget;
   declarationsPage: FocusTarget;
@@ -59,17 +50,15 @@ export function useWorkspaceFocus({
   agentBody: FocusTarget;
   wantsAgent: RefObject<boolean>;
 }) {
-  // A column hidden from under the keyboard: focus goes to the TUI while
-  // that is shown, else to the first pane, else to the agent, else to the
-  // rail, never to nothing. The bottom panel maximized over them hands
+  // A column hidden from under the keyboard: focus goes to the first pane,
+  // else to the agent, else to the rail, never to nothing. The bottom panel maximized over them hands
   // focus on by itself.
   const columnsWere = useRef<Record<Column, boolean>>({
     agent: agentVisible,
-    tui: tuiVisible,
     docs: firstPaneShown,
   });
   useEffect(() => {
-    const now = { agent: agentVisible, tui: tuiVisible, docs: firstPaneShown };
+    const now = { agent: agentVisible, docs: firstPaneShown };
     const gone = WORKSPACE_COLUMNS.filter(
       (column) => columnsWere.current[column] && !now[column],
     );
@@ -86,12 +75,7 @@ export function useWorkspaceFocus({
         !gone.some((column) => held.closest(`.pane-${column}`) !== null))
     )
       return;
-    // Only where the TUI's pane holds something to focus: the way in while
-    // signed out, or a session.
-    const tuiFocusable =
-      signInButton.current !== null || (!gated && tuiPhase !== "unavailable");
-    if (tuiVisible && tuiFocusable) focusView("tui");
-    else if (
+    if (
       firstPaneShown &&
       (profilePage.current ??
         ledgerPage.current ??
@@ -120,14 +104,10 @@ export function useWorkspaceFocus({
     else focusRail();
   }, [
     agentVisible,
-    tuiVisible,
     firstPaneShown,
     maximized,
-    gated,
-    tuiPhase,
     focusView,
     focusRail,
-    signInButton,
     profilePage,
     ledgerPage,
     declarationsPage,
@@ -148,7 +128,7 @@ export function useWorkspaceFocus({
   }, [agentVisible, wantsAgent, agentBody]);
   // The bottom panel maximized over the panes above it: focus held in one
   // of them goes into the panel, to the view its tab shows. Every docked
-  // pane outside the panel is covered, the TUI's as much as the page's.
+  // pane outside the panel is covered.
   const panelMaximized = maximized === "panel";
   const panelWasMaximized = useRef(panelMaximized);
   useEffect(() => {

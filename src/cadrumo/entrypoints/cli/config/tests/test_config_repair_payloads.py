@@ -35,12 +35,33 @@ def _repair_payload() -> dict[str, object]:
     }
 
 
+def test_config_repair_payload_carries_absent_totals_and_a_not_checked_status() -> None:
+    """A store that was not read has no totals, and a check that could not look is not checked."""
+    payload = _repair_payload()
+    payload["secure_objects"] = None
+    payload["overall"] = "not_checked"
+    payload["checks"] = [
+        {
+            "name": "secure_state.load",
+            "status": "not_checked",
+            "summary": "Not checked",
+            "audience": "operator",
+            "findings": [],
+        },
+    ]
+
+    result = ConfigRepairResult.model_validate(payload)
+
+    assert (result.secure_objects, result.overall, result.checks[0].status) == (None, "not_checked", "not_checked")
+
+
 def test_config_repair_payload_projects_all_nested_sections() -> None:
     """A report-shaped JSON projection preserves each typed nested section."""
 
     result = ConfigRepairResult.model_validate(_repair_payload())
 
     assert result.overall == "warn"
+    assert result.secure_objects is not None
     assert result.secure_objects.namespaces[0].namespace == "workflow"
     assert result.checks[0].findings[0].requirement == "required"
     check_payload = result.checks[0].model_dump(mode="json")

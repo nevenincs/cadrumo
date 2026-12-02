@@ -30,19 +30,19 @@ export function useSignInFlow({
   // What held focus when the sign-in dialog was asked for, and whether
   // that was in the calendar: the control itself may be gone by the close.
   const signInOpener = useRef<SignInOpener>(null);
-  // The sign-in dialog opens by itself whenever the TUI becomes gated; a
-  // person who dismisses it, or who has just signed out here, reopens it.
+  // The sign-in dialog opens by itself whenever the active profile has no
+  // live sign-in; a person who dismisses it, or who has just signed out
+  // here, reopens it.
   const [signInDismissed, setSignInDismissed] = useState(false);
   // The dialog as the form that creates a profile, where one was asked for.
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [managingProfiles, setManagingProfiles] = useState(false);
-  const signInButton = useRef<HTMLButtonElement>(null);
 
   const gated = account.gated;
   const phase = account.phase;
   const signedIn = phase === "signed-in";
-  // The sign-in form is asked for by a gate that withholds the TUI, and by a
-  // session the runtime keeps suspended that only the password can bring back.
+  // The sign-in form is asked for by a gate, and by a session the runtime
+  // keeps suspended that only the password can bring back.
   const signInAsked = gated || account.reconnecting?.passwordRequired === true;
   usePersonActivity(host, signedIn);
   const accountRef = useRef(account);
@@ -78,8 +78,8 @@ export function useSignInFlow({
   }, [signOutFailed]);
   const mayEnterPassword = account.canSignIn;
 
-  // Whose views are read: the signed-in profile's. Where the platform signs
-  // in inside the TUI the shell cannot tell, so it asks and shows the answer.
+  // Whose views are read: the signed-in profile's. Where the host offers no
+  // sign-in the shell cannot tell, so it asks and shows the answer.
   const reader =
     signedIn || phase === "unsupported"
       ? (account.status?.active_profile ?? "")
@@ -104,7 +104,6 @@ export function useSignInFlow({
   return {
     accountRef,
     signInOpener,
-    signInButton,
     signInDismissed,
     setSignInDismissed,
     creatingProfile,

@@ -83,7 +83,7 @@ function host(
   offsetMs: number,
   level: LogLevel,
   message: string,
-  role: "tui" | "repl" | "console",
+  role: "repl" | "console",
   pid: number,
 ): LogRecord {
   const timestampMs = START_MS + offsetMs;

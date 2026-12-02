@@ -2,7 +2,6 @@
 export const DOCK_PANES = [
   "agent",
   "docs",
-  "tui",
   "console",
   "python",
   "logs",
@@ -292,18 +291,6 @@ export function swapDockPane(layout: DockLayout, pane: DockPane): DockLayout {
   return layout.root ? { ...layout, root: visit(layout.root) } : layout;
 }
 
-export function orientDockPane(layout: DockLayout, pane: DockPane): DockLayout {
-  const visit = (node: DockNode): DockNode => {
-    if (node.kind === "tabs") return node;
-    const side = dockPanes(node.first).includes(pane) ? "first" : "second";
-    if (!dockPanes(node[side]).includes(pane)) return node;
-    return node[side].kind === "tabs"
-      ? { ...node, axis: node.axis === "row" ? "column" : "row" }
-      : { ...node, [side]: visit(node[side]) };
-  };
-  return layout.root ? { ...layout, root: visit(layout.root) } : layout;
-}
-
 export function resizeDockSplit(
   layout: DockLayout,
   path: string,
@@ -500,17 +487,11 @@ export function dockGeometry(
   return { groups, dividers };
 }
 
-export function initialDockLayout(
-  prefs: { orientation: "row" | "column"; order: "docs" | "tui" },
-  layout: {
-    agentRatio: number;
-    splitRatio: number;
-    panelRatio: number;
-    tab: "console" | "python" | "logs";
-  },
-): DockLayout {
-  const docs = group("docs"),
-    tui = group("tui");
+export function initialDockLayout(layout: {
+  agentRatio: number;
+  panelRatio: number;
+  tab: "console" | "python" | "logs";
+}): DockLayout {
   return {
     version: 1,
     floating: [],
@@ -524,14 +505,7 @@ export function initialDockLayout(
         kind: "split",
         axis: "column",
         ratio: 1 - layout.panelRatio,
-        first: {
-          kind: "split",
-          axis: prefs.orientation,
-          ratio:
-            prefs.order === "docs" ? layout.splitRatio : 1 - layout.splitRatio,
-          first: prefs.order === "docs" ? docs : tui,
-          second: prefs.order === "docs" ? tui : docs,
-        },
+        first: group("docs"),
         second: {
           kind: "tabs",
           tabs: ["console", "python", "logs"],

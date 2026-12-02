@@ -121,7 +121,6 @@ export function MainPane({
   calendarPage,
   toggleMaximize,
   maximizeControl,
-  splitControls,
   closePage,
   routedLedger,
   modelList,
@@ -223,7 +222,6 @@ export function MainPane({
   calendarPage: PageRef;
   toggleMaximize: (area: Area) => void;
   maximizeControl: (area: Area, labelKey: string) => PaneControl;
-  splitControls: PaneControl[];
   closePage: () => void;
   routedLedger: ReturnType<typeof useWindowSetup>["routedLedger"];
   modelList: ModelList | null;
@@ -296,8 +294,8 @@ export function MainPane({
       memory={calendarMemory}
       defaultView={layout.calendarView}
       onViewChange={(calendarView) => patch({ calendarView })}
-      // Withheld, it says what the TUI pane says of the account, with
-      // the same ways on.
+      // Withheld, it says what the sign-in dialog says of the account,
+      // with the same ways on.
       withheld={
         <SignedOut
           account={account}
@@ -473,10 +471,6 @@ export function MainPane({
                 onToggleMaximize: () => toggleMaximize("docs"),
                 controls: [
                   maximizeControl("docs", "desktop.declarations.maximize"),
-                  ...splitControls.map((control) => ({
-                    ...control,
-                    yields: true,
-                  })),
                   {
                     id: "close",
                     icon: "close",
@@ -524,10 +518,6 @@ export function MainPane({
                   onToggleMaximize: () => toggleMaximize("docs"),
                   controls: [
                     maximizeControl("docs", "desktop.ledger.maximize"),
-                    ...splitControls.map((control) => ({
-                      ...control,
-                      yields: true,
-                    })),
                     {
                       id: "close",
                       icon: "close",
@@ -565,10 +555,6 @@ export function MainPane({
             onToggleMaximize: () => toggleMaximize("docs"),
             controls: [
               maximizeControl("docs", "desktop.browser.maximize"),
-              ...splitControls.map((control) => ({
-                ...control,
-                yields: true,
-              })),
               {
                 id: "close",
                 icon: "close",
@@ -634,13 +620,7 @@ export function MainPane({
             page={aeatSyncPage}
             pane={{
               onToggleMaximize: () => toggleMaximize("docs"),
-              controls: [
-                maximizeControl("docs", "desktop.pane.maximize_docs"),
-                ...splitControls.map((control) => ({
-                  ...control,
-                  yields: true,
-                })),
-              ],
+              controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
             }}
             results={host.aeatSyncResults}
             run={host.aeatSyncRun}
@@ -670,16 +650,10 @@ export function MainPane({
           onRefresh={home.refresh}
           pane={{
             onToggleMaximize: () => toggleMaximize("docs"),
-            controls: [
-              maximizeControl("docs", "desktop.pane.maximize_docs"),
-              ...splitControls.map((control) => ({
-                ...control,
-                yields: true,
-              })),
-            ],
+            controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
           }}
-          // Withheld, it says what the TUI pane says of the account, with
-          // the same ways on.
+          // Withheld, it says what the sign-in dialog says of the
+          // account, with the same ways on.
           withheld={
             <SignedOut
               account={account}
@@ -708,13 +682,7 @@ export function MainPane({
           page={withholdingPage}
           pane={{
             onToggleMaximize: () => toggleMaximize("docs"),
-            controls: [
-              maximizeControl("docs", "desktop.pane.maximize_docs"),
-              ...splitControls.map((control) => ({
-                ...control,
-                yields: true,
-              })),
-            ],
+            controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
           }}
           withheld={
             <SignedOut
@@ -743,13 +711,7 @@ export function MainPane({
           attempt={reference.attempt}
           pane={{
             onToggleMaximize: () => toggleMaximize("docs"),
-            controls: [
-              maximizeControl("docs", "desktop.pane.maximize_docs"),
-              ...splitControls.map((control) => ({
-                ...control,
-                yields: true,
-              })),
-            ],
+            controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
           }}
           withheld={
             <SignedOut
@@ -772,13 +734,7 @@ export function MainPane({
           locale={locale}
           pane={{
             onToggleMaximize: () => toggleMaximize("docs"),
-            controls: [
-              maximizeControl("docs", "desktop.pane.maximize_docs"),
-              ...splitControls.map((control) => ({
-                ...control,
-                yields: true,
-              })),
-            ],
+            controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
           }}
           withheld={
             <SignedOut

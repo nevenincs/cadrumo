@@ -35,8 +35,9 @@ from .....core.classification.policies import SensitivityClass
 from .....core.config import override_settings
 from .....core.operator_action_enums import ActionConditionality, ActionEvidenceProvenance, NoRecoveryOutcome
 from .....tests.log_records import delivered_text
+from ..diagnostic_failures import store_closed_to_process, stored_record_corrupt
 from ..errors import StorageValidationError
-from ..master_key.active_session import NoActiveBucketSessionError, activate_session, has_active_bucket_session
+from ..master_key.active_session import activate_session, has_active_bucket_session
 from ..master_key.bucket_session import BucketSession
 from ..master_key.tests.session_scope import suspend_active_session
 from ..runtime_repository import (
@@ -81,24 +82,11 @@ class _StorageDiagnosticsPort:
 
 
 def _diagnostics_ports() -> DiagnosticsPorts:
-    """Provide an outward adapter fake for the application diagnostics port."""
-
-    def classify_session_failure(error: BaseException) -> bool:
-        seen: set[int] = set()
-        pending: list[BaseException] = [error]
-        while pending:
-            current = pending.pop()
-            if id(current) in seen:
-                continue
-            seen.add(id(current))
-            if isinstance(current, NoActiveBucketSessionError):
-                return True
-            pending.extend(link for link in (current.__cause__, current.__context__) if link is not None)
-        return False
-
+    """Bind the real storage repository and the storage layer's own failure classifiers."""
     return DiagnosticsPorts(
         secure_object_repository=_StorageDiagnosticsPort(),
-        session_failure_classifier=classify_session_failure,
+        session_failure_classifier=store_closed_to_process,
+        stored_state_corruption_classifier=stored_record_corrupt,
     )
 
 
@@ -288,23 +276,90 @@ def test_profile_readiness_reports_no_profile_configured_when_genuinely_absent()
     assert profile_readiness.summary == tr("cli.diagnostics.summary.profile_none", default="No profile configured")
 
 
-def test_profile_readiness_reports_the_lock_rather_than_no_profile_configured(tmp_path: Path) -> None:
-    """A locked profile must not fall through to the "no profile configured" row."""
+_RESET_PROGRESS_ACTION = "operator.diagnostics.workflow.reset_progress"
+
+
+def _offered_actions(report: ConfigRepairReport) -> set[str]:
+    return {
+        check.precondition_verdict.action.action_id
+        for check in report.checks
+        if check.precondition_verdict is not None and check.precondition_verdict.action is not None
+    }
+
+
+def test_a_locked_profile_is_not_checked_rather_than_failed(tmp_path: Path) -> None:
+    """A store no session serves was never read, so the report asserts nothing about it.
+
+    The rows that need the profile's stored data are not checked, the report
+    does not fail, and nothing is offered: least of all discarding the saved
+    progress, which would destroy data the check never looked at.
+    """
     from .....core.i18n.render import tr
 
     with isolated_runtime_profile(tmp_path=tmp_path), suspend_active_session():
         assert not has_active_bucket_session()
         report = build_config_repair_report(ports=_diagnostics_ports())
 
-    profile_readiness = next(check for check in report.checks if check.name == "profile.readiness")
+    rows = {check.name: check for check in report.checks}
+    closed = tr("cli.diagnostics.summary.profile_closed_to_check")
+    for name in ("secure_state.load", "profile.storage", "profile.readiness", "auth.readiness"):
+        assert (rows[name].status, rows[name].summary, rows[name].precondition_verdict) == (
+            "not_checked",
+            closed,
+            None,
+        ), name
+    assert rows["profile.readiness"].summary != tr("cli.diagnostics.summary.profile_none")
+    assert rows["secure_state.load"].detail is None
+    assert rows["secure_objects.integrity"].status == "not_checked"
+    # Totals over a store that was not read would read as an empty, sound store.
+    assert report.secure_objects is None
+    assert report.overall != "fail"
+    assert _RESET_PROGRESS_ACTION not in _offered_actions(report)
 
-    assert profile_readiness.status == "warn"
-    assert profile_readiness.summary == tr("cli.diagnostics.summary.profile_locked")
-    assert profile_readiness.summary != tr("cli.diagnostics.summary.profile_none", default="No profile configured")
-    verdict = profile_readiness.precondition_verdict
-    assert verdict is not None
-    assert verdict.action is not None
-    assert verdict.action.action_id == "operator.profile.login"
+
+def test_a_corrupt_workflow_state_fails_and_offers_the_progress_reset(tmp_path: Path) -> None:
+    """A record that was read and does not decode is a fault, and discarding it is the fitting remedy."""
+    from .....core.i18n.render import tr
+    from ..secure_object_namespaces import WORKFLOW_STATE_NAMESPACE
+
+    with isolated_runtime_profile(tmp_path=tmp_path):
+        secure_object_repository_for_active_bucket().save(
+            namespace=WORKFLOW_STATE_NAMESPACE.namespace,
+            object_key=SECURE_OBJECT_WORKFLOW_STATE_KEY,
+            classification=WORKFLOW_STATE_NAMESPACE.sensitivity,
+            schema_version=WORKFLOW_STATE_NAMESPACE.schema_version,
+            written_at=datetime.now(UTC),
+            payload=b"{not a workflow state envelope",
+        )
+        report = build_config_repair_report(ports=_diagnostics_ports())
+
+    row = next(check for check in report.checks if check.name == "secure_state.load")
+    assert row.status == "fail"
+    assert row.summary == tr("cli.diagnostics.summary.state_backend_unreadable")
+    assert row.precondition_verdict is not None
+    assert row.precondition_verdict.action is not None
+    assert row.precondition_verdict.action.action_id == _RESET_PROGRESS_ACTION
+    assert report.overall == "fail"
+
+
+def test_a_healthy_open_workflow_state_is_ok(tmp_path: Path) -> None:
+    """With the profile open and its state sound, the store rows read ok."""
+    from .....core.i18n.render import tr
+
+    with isolated_runtime_profile(tmp_path=tmp_path):
+        assert has_active_bucket_session()
+        report = build_config_repair_report(ports=_diagnostics_ports())
+
+    rows = {check.name: check for check in report.checks}
+    assert (rows["secure_state.load"].status, rows["secure_state.load"].summary) == (
+        "ok",
+        tr("cli.diagnostics.summary.state_backend_readable"),
+    )
+    assert rows["secure_objects.integrity"].status == "ok"
+    assert report.secure_objects is not None
+    assert report.secure_objects.unreadable_total == 0
+    assert "not_checked" not in {check.status for check in report.checks}
+    assert _RESET_PROGRESS_ACTION not in _offered_actions(report)
 
 
 def test_config_repair_report_contains_setup_checks(config_repair_report: ConfigRepairReport) -> None:
@@ -317,7 +372,15 @@ def test_config_repair_report_contains_setup_checks(config_repair_report: Config
         "auth.readiness",
     }
     statuses = {check.status for check in report.checks}
-    expected_overall = "fail" if "fail" in statuses else "warn" if "warn" in statuses else "ok"
+    expected_overall = (
+        "fail"
+        if "fail" in statuses
+        else "warn"
+        if "warn" in statuses
+        else "not_checked"
+        if "not_checked" in statuses
+        else "ok"
+    )
     assert report.overall == expected_overall
 
 
@@ -361,6 +424,7 @@ def test_secure_objects_integrity_check_reports_unreadable_rows_from_rotated_mas
         report = build_config_repair_report(ports=_diagnostics_ports())
         integrity_check = next(c for c in report.checks if c.name == "secure_objects.integrity")
         assert integrity_check.status == "warn"
+        assert report.secure_objects is not None
         assert str(report.secure_objects.unreadable_total) in integrity_check.summary
         assert str(report.secure_objects.readable_total) in integrity_check.summary
         verdict = integrity_check.precondition_verdict
@@ -386,6 +450,7 @@ def test_secure_objects_integrity_check_reports_ok_on_clean_database(
         report = build_config_repair_report(ports=_diagnostics_ports())
     integrity_check = next(c for c in report.checks if c.name == "secure_objects.integrity")
     assert integrity_check.status == "ok"
+    assert report.secure_objects is not None
     assert report.secure_objects.unreadable_total == 0
 
 
@@ -415,6 +480,7 @@ def test_secure_object_unreadable_total_is_nonzero_after_master_key_rotation(
 
     with key_new, _explicit_database(db_path):
         total = secure_object_unreadable_total(ports=_diagnostics_ports())
+        assert total is not None
         assert total >= 3, f"expected at least three unreadable rows; got {total}"
 
 
@@ -431,14 +497,14 @@ def test_secure_object_unreadable_total_logs_missing_active_bucket_session(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Diagnostics degrade to an empty report and log unavailable storage runtime."""
+    """A store no session serves has an unknown unreadable count, never zero, and the cause is logged."""
 
     caplog.set_level("DEBUG", logger="cadrumo.application.diagnostics")
 
     with override_settings(cadrumo_storage_root=tmp_path, cadrumo_active_profile=_ACTIVE_BUCKET_ID) as settings:
         dispose_engine(settings)
         try:
-            assert secure_object_unreadable_total(ports=_diagnostics_ports()) == 0
+            assert secure_object_unreadable_total(ports=_diagnostics_ports()) is None
         finally:
             dispose_engine(settings)
 
@@ -462,7 +528,7 @@ def test_secure_object_unreadable_total_logs_route_session_mismatch(
     ):
         dispose_engine(settings)
         try:
-            assert secure_object_unreadable_total(ports=_diagnostics_ports()) == 0
+            assert secure_object_unreadable_total(ports=_diagnostics_ports()) is None
         finally:
             dispose_engine(settings)
 
@@ -1074,7 +1140,8 @@ def _integrity_row(
 ):
     ports = DiagnosticsPorts(
         secure_object_repository=_ScriptedIntegrityRepository(namespaces=namespaces, counts=counts),
-        session_failure_classifier=_diagnostics_ports().session_failure_classifier,
+        session_failure_classifier=store_closed_to_process,
+        stored_state_corruption_classifier=stored_record_corrupt,
     )
     with isolated_runtime_profile(tmp_path=tmp_path):
         report = build_config_repair_report(ports=ports)
@@ -1094,7 +1161,8 @@ def test_secure_objects_integrity_unreachable_store_is_not_reported_healthy(tmp_
     assert row.precondition_verdict.action is not None
     assert row.precondition_verdict.action.action_id == "operator.diagnostics.repair"
     assert "private" not in row.summary
-    assert report.secure_objects.unreadable_total == 0
+    # Totals over a store that could not be listed would read as an empty store.
+    assert report.secure_objects is None
 
 
 def test_secure_objects_failed_probe_counts_its_namespaces_in_the_singular_or_the_plural(tmp_path: Path) -> None:
@@ -1115,9 +1183,8 @@ def test_secure_objects_integrity_failed_probe_is_not_an_unreadable_object(tmp_p
     from .....core.i18n.render import tr
 
     report, row = _integrity_row(tmp_path, namespaces=("alpha", "beta"), counts={"alpha": (3, 0)})
-    assert report.secure_objects.unreadable_total == 0
-    assert report.secure_objects.readable_total == 3
-    assert [item.namespace for item in report.secure_objects.namespaces] == ["alpha"]
+    # A partial read has no store totals: they would read as complete counts.
+    assert report.secure_objects is None
     assert row.status == "warn"
     assert row.summary == tr("cli.diagnostics.summary.secure_objects_probe_failed.one", failed=1)
     assert row.detail == "beta"
@@ -1125,6 +1192,28 @@ def test_secure_objects_integrity_failed_probe_is_not_an_unreadable_object(tmp_p
     assert row.precondition_verdict.action is not None
     assert row.precondition_verdict.action.action_id == "operator.diagnostics.repair"
     assert "private" not in (row.detail or "")
+
+
+@pytest.mark.parametrize(
+    ("namespaces", "counts", "expected"),
+    [
+        pytest.param(None, {}, None, id="unlisted-store-is-unknown"),
+        pytest.param(("alpha", "beta"), {"alpha": (3, 0)}, None, id="partial-read-with-no-unreadable-is-unknown"),
+        pytest.param(("alpha", "beta"), {"alpha": (1, 2)}, 2, id="partial-read-keeps-known-unreadable-rows"),
+        pytest.param(("alpha",), {"alpha": (3, 0)}, 0, id="complete-sound-read-is-zero"),
+        pytest.param((), {}, 0, id="empty-store-is-zero"),
+    ],
+)
+def test_secure_object_unreadable_total_is_unknown_unless_the_store_was_read(
+    namespaces: tuple[str, ...] | None, counts: dict[str, tuple[int, int]], expected: int | None
+) -> None:
+    """The overview's unreadable count is zero only for a store read in full."""
+    ports = DiagnosticsPorts(
+        secure_object_repository=_ScriptedIntegrityRepository(namespaces=namespaces, counts=counts),
+        session_failure_classifier=store_closed_to_process,
+        stored_state_corruption_classifier=stored_record_corrupt,
+    )
+    assert secure_object_unreadable_total(ports=ports) == expected
 
 
 def test_secure_objects_integrity_empty_store_stays_ok(tmp_path: Path) -> None:
@@ -1145,7 +1234,7 @@ def test_secure_objects_integrity_real_unreadable_keeps_quarantine_row(tmp_path:
         namespaces=("alpha", "beta"),
         counts={"alpha": (1, 2)},
     )
-    assert report.secure_objects.unreadable_total == 2
+    assert report.secure_objects is None
     assert row.status == "warn"
     assert row.summary == tr("cli.diagnostics.summary.secure_objects_unreadable", unreadable=2, readable=1)
     assert row.precondition_verdict is not None

@@ -131,8 +131,6 @@
      rows at the smallest terminal font step. */
   --panel-min: 8.75rem;
   --split-min-a: 16.25rem;
-  --split-min-b-row: 20rem;
-  --split-min-b-col: 10rem;
   --panel-collapse-threshold: 3.75rem;
   /* The agent column beside the rail: its floor, and the width it opens at. */
   --agent-min: 15rem;

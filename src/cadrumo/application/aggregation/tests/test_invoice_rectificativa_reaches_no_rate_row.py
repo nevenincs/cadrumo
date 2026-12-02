@@ -77,6 +77,7 @@ def _invoice(year: int, *, kind: InvoiceKind, rectificativa: bool) -> Invoice:
             "counterparty_name": "Cliente Nacional SL",
             "counterparty_tax_id": "B00015016",
             "counterparty_country": "ES",
+            "iva_category": "domestic_general",
             "base_total": line.subtotal,
             "iva_total": line.iva_amount,
             "grand_total": line.subtotal + line.iva_amount,

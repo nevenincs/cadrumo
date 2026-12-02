@@ -555,6 +555,7 @@ _QUARTERLY_IVA_FACTS: dict[str, str] = {
     "activities.description": "consultoría",
     "tax_residence.jurisdiction_scope": "common_regime",
     "iva.regime": "GENERAL",
+    "iva.m303_regime_composition": "general",
     "iva.roi_enrolled": "false",
     "iva.redeme_enrolled": "false",
     "iva.cash_accounting_regime_enrolled": "false",

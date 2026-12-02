@@ -118,6 +118,7 @@ _UNTOUCHED_FACTS = (
     UserProfileFact(path="identity.tax_id", value="X0001500M"),
     UserProfileFact(path="taxpayer_type.entity_type", value="natural_person"),
     UserProfileFact(path="taxpayer_type.irpf_income_categories", value="actividad_economica"),
+    UserProfileFact(path="irpf.estimation_regime", value="directa_simplificada"),
     UserProfileFact(path="tax_residence.jurisdiction_scope", value="common_regime"),
     UserProfileFact(path="iva.regime", value="GENERAL"),
     UserProfileFact(path="iva.m303_regime_composition", value="general"),
@@ -127,7 +128,11 @@ _UNTOUCHED_FACTS = (
     UserProfileFact(path="iva.hydrocarbon_deposit_advance_payment_deduction_entitled", value=False),
     UserProfileFact(path="censo.public_administration_budget_gt_6000000", value=False),
 )
-"""Facts no transition touches: the identity axes and the hard-required IVA block.
+"""Facts no transition touches: the identity axes, the stated estimation method and the hard-required IVA block.
+
+Modelo 130 stays undecided until the activity's estimation method is stated,
+so the method travels with the identity axes and a Modelo 130 verdict turns
+on the fact under test.
 
 A stored IVA enrolment claims the Modelo IVA block, and a claimed block must
 state its four required booleans and its composition either way, so those

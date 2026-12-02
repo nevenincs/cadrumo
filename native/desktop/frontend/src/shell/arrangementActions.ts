@@ -1,17 +1,11 @@
-import { useMemo, type Dispatch, type SetStateAction } from "react";
+import { useMemo, type SetStateAction } from "react";
 import type { Action } from "./actions";
-import {
-  orientDockPane,
-  swapDockPane,
-  type DockLayout,
-  type DockPane,
-} from "./docking";
 import { focusedArea } from "./focusedArea";
-import type { Maximized, Prefs } from "./layout";
+import type { Maximized } from "./layout";
 import type { Translate } from "./strings";
 import { WORKSPACE_COLUMNS } from "./useWorkspaceFocus";
 
-/** The arrangement's: maximizing a column, and the split's orientation and order. */
+/** The arrangement's: resetting the layout and maximizing a column. */
 export function useArrangementActions({
   t,
   maximized,
@@ -19,12 +13,7 @@ export function useArrangementActions({
   askResetLayout,
   toggleMaximize,
   agentVisible,
-  tuiVisible,
   firstPaneShown,
-  prefs,
-  narrowedPanes,
-  changeDocking,
-  setPrefs,
 }: {
   t: Translate;
   maximized: Maximized;
@@ -32,12 +21,7 @@ export function useArrangementActions({
   askResetLayout: () => void;
   toggleMaximize: (area: Exclude<Maximized, null>) => void;
   agentVisible: boolean;
-  tuiVisible: boolean;
   firstPaneShown: boolean;
-  prefs: Prefs;
-  narrowedPanes: readonly DockPane[];
-  changeDocking: (update: (current: DockLayout) => DockLayout) => void;
-  setPrefs: Dispatch<SetStateAction<Prefs>>;
 }): Action[] {
   return useMemo<Action[]>(
     () => [
@@ -65,11 +49,7 @@ export function useArrangementActions({
             area && area !== "rail"
               ? area
               : (WORKSPACE_COLUMNS.find((column) =>
-                  column === "agent"
-                    ? agentVisible
-                    : column === "tui"
-                      ? tuiVisible
-                      : firstPaneShown,
+                  column === "agent" ? agentVisible : firstPaneShown,
                 ) ?? "docs"),
           );
         },
@@ -91,52 +71,12 @@ export function useArrangementActions({
         run: () => toggleMaximize("docs"),
       },
       {
-        id: "view.maximizeTui",
-        label: t("desktop.pane.maximize_tui"),
-        group: "layout",
-        icon: "maximize",
-        enabled: () => maximized !== "tui",
-        run: () => toggleMaximize("tui"),
-      },
-      {
         id: "view.maximizePanel",
         label: t("desktop.pane.maximize_panel"),
         group: "layout",
         icon: "maximize",
         enabled: () => maximized !== "panel",
         run: () => toggleMaximize("panel"),
-      },
-      {
-        id: "split.orientation",
-        label:
-          prefs.orientation === "row"
-            ? t("desktop.split.stack")
-            : t("desktop.split.side_by_side"),
-        group: "layout",
-        icon: prefs.orientation === "row" ? "splitColumn" : "splitRow",
-        // While the window forces stacking, the choice would change nothing
-        // visible, so it is not offered.
-        enabled: () => !narrowedPanes.includes("docs"),
-        run: () => {
-          changeDocking((current) => orientDockPane(current, "docs"));
-          setPrefs((p) => ({
-            ...p,
-            orientation: p.orientation === "row" ? "column" : "row",
-          }));
-        },
-      },
-      {
-        id: "split.swap",
-        label: t("desktop.split.swap"),
-        group: "layout",
-        icon: "swap",
-        run: () => {
-          changeDocking((current) => swapDockPane(current, "docs"));
-          setPrefs((p) => ({
-            ...p,
-            order: p.order === "docs" ? "tui" : "docs",
-          }));
-        },
       },
     ],
     [
@@ -146,12 +86,7 @@ export function useArrangementActions({
       askResetLayout,
       toggleMaximize,
       agentVisible,
-      tuiVisible,
       firstPaneShown,
-      prefs.orientation,
-      narrowedPanes,
-      changeDocking,
-      setPrefs,
     ],
   );
 }

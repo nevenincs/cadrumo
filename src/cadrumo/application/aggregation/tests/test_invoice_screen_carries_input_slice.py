@@ -60,6 +60,7 @@ def _received_invoice() -> Invoice:
             "counterparty_name": "Proveedor Ejemplo SL",
             "counterparty_tax_id": "ESB00015016",
             "counterparty_country": "ES",
+            "iva_category": "domestic_general",
             "base_total": "100.00",
             "iva_total": "21.00",
             "grand_total": "121.00",

@@ -68,7 +68,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.attachments.enums import AttachmentKind, AttachmentSource
 from cadrumo.domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
     IvaCompensationReconciliationDecision,
@@ -177,6 +177,7 @@ def _seed_quarter(
             counterparty_name="Asesoría Ejemplo SLP",
             counterparty_tax_id="B00010041",
             counterparty_country="ES",
+            iva_category=IvaCategory("domestic_general"),
             invoice_number="SLP-2026-QA1",
             issued_at=date(_YEAR, 2, 10),
             taxable_base=Decimal("300.00"),

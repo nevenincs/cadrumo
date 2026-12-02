@@ -415,6 +415,7 @@ const REASON_FIXES: Record<LedgerPreflightReason, ReasonFix> = {
     preset: "review",
     column: "invoice",
   },
+  invoice_iva_category_unresolved: { preset: "review", column: "invoice" },
 };
 
 /** A reason's fix by the reason a check names: a reason the window was not

@@ -78,6 +78,13 @@ export type CalendarMemory = {
  * deadline windows; the year follows it. */
 const UNKNOWN_WINDOWS_CODE = "deadline.windows_unavailable";
 
+/** Where a face shows the chosen obligation: its row in the list, and among
+ * the months the part that names it, where its window closes. */
+const chosenPart = (face: "months" | "list", key: string) =>
+  face === "months"
+    ? `.calendar-months .calendar-bar[data-entry="${CSS.escape(key)}"]:not([tabindex="-1"])`
+    : `.calendar-list [data-entry="${CSS.escape(key)}"]`;
+
 const markKey = (mark: HTMLElement) =>
   mark.dataset.month ?? mark.dataset.entry ?? "today";
 
@@ -436,9 +443,7 @@ export function FilingCalendarView({
     const chosen =
       selected === null
         ? null
-        : el.querySelector(
-            `.calendar-months [data-entry="${CSS.escape(selected)}"]`,
-          );
+        : el.querySelector(chosenPart("months", selected));
     if (chosen) {
       const box = chosen.getBoundingClientRect();
       const page = el.getBoundingClientRect();
@@ -493,12 +498,10 @@ export function FilingCalendarView({
       chosenSeen.current = remembered.current.chosenSeen ?? false;
     }
     placed.current = face;
-    const chosen = (within: string) =>
+    const chosen = (within: "months" | "list") =>
       selected === null
         ? null
-        : el.querySelector<HTMLElement>(
-            `${within} [data-entry="${CSS.escape(selected)}"]`,
-          );
+        : el.querySelector<HTMLElement>(chosenPart(within, selected));
     // Its top to just under what stays at the top, with some air.
     const bring = (
       of: "months" | "list",
@@ -520,7 +523,7 @@ export function FilingCalendarView({
       before === "both" ||
       (before === null && place.current[of] !== null);
     if (face !== "list") {
-      const window = chosen(".calendar-months");
+      const window = chosen("months");
       const stands = () =>
         bring(
           "months",
@@ -537,7 +540,7 @@ export function FilingCalendarView({
         stands();
     }
     if (face !== "months") {
-      const row = chosen(".calendar-list");
+      const row = chosen("list");
       const stands = () =>
         bring("list", el.querySelector(".calendar-list .calendar-today"), 0);
       if (had("list")) {
@@ -557,6 +560,23 @@ export function FilingCalendarView({
     restore,
     remembered,
   ]);
+  // The counts above the months come from the declarations list, which is
+  // read apart from the calendar and may answer after the faces were
+  // placed. Where the head scrolls with the page, they push the months
+  // down: each face is put back on the reader's place when they change.
+  const standingSaid = JSON.stringify([
+    servedStanding?.overdue_count_words ?? null,
+    servedStanding?.due_count_words ?? null,
+    servedStanding?.undetermined_count_words ?? null,
+  ]);
+  const standingWas = useRef(standingSaid);
+  useLayoutEffect(() => {
+    if (standingWas.current === standingSaid) return;
+    standingWas.current = standingSaid;
+    if (placed.current === null) return;
+    restore("months");
+    restore("list");
+  }, [standingSaid, restore]);
   // Back to where the calendar stands: the month of the evaluated day among
   // the months, and its mark in the list, each where a face first opens.
   // Where each shown face's scroller would have to be for that, kept within
@@ -625,9 +645,7 @@ export function FilingCalendarView({
     // And the face it was not chosen in brings it into view.
     const other = chosenIn.current === "months" ? "list" : "months";
     root.current
-      ?.querySelector(
-        `.calendar-${other} [data-entry="${CSS.escape(selected)}"]`,
-      )
+      ?.querySelector(chosenPart(other, selected))
       ?.scrollIntoView({ block: "nearest" });
   }, [selected, remembered, root]);
 

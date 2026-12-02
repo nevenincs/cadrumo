@@ -109,6 +109,7 @@ def _diagnostics_ports() -> DiagnosticsPorts:
     return DiagnosticsPorts(
         secure_object_repository=_EmptyDiagnosticRepository(),
         session_failure_classifier=lambda error: False,
+        stored_state_corruption_classifier=lambda error: False,
     )
 
 

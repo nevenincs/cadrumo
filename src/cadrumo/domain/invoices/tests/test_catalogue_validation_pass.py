@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
 
@@ -20,6 +20,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.iva.rates import IVA_RATE_FACT_ID
 
 from .. import models
 from ..catalogue import InvoiceCatalogue
@@ -109,8 +110,26 @@ def test_each_line_carries_the_statutory_fraction_of_its_devengo_date() -> None:
             assert line.iva_amount == expected
 
 
+def _first_spanish_day_of(rate_role: str) -> date:
+    """Return the first devengo date the authority puts a Spanish rate of ``rate_role`` in force."""
+    with bundled_indexed_authority().operation() as operation:
+        variants = operation.governed_fact(IVA_RATE_FACT_ID).variants
+    starts = [
+        variant.valid_from
+        for variant in variants
+        if variant.valid_from is not None
+        and {selector.name: selector.value for selector in variant.selectors}
+        == {"member_state": "es", "kind": "reduced", "rate_role": rate_role}
+    ]
+    return min(starts)
+
+
+# The 5 % slot first entered force for electricity supplies (RD-ley 11/2022
+# art. 18, from 1 July 2022), before the 2023 foodstuff track.
+_RATE_5_FIRST_DAY: Final = _first_spanish_day_of("coexisting-5")
+
 _OUT_OF_WINDOW: Final = (
-    ("RATE_5", date(2023, 1, 1), date(2022, 12, 31)),
+    ("RATE_5", _RATE_5_FIRST_DAY, _RATE_5_FIRST_DAY - timedelta(days=1)),
     ("RATE_5", date(2024, 9, 30), date(2024, 10, 1)),
     ("RATE_2", date(2024, 10, 1), date(2024, 9, 30)),
     ("RATE_2", date(2024, 12, 31), date(2025, 1, 1)),

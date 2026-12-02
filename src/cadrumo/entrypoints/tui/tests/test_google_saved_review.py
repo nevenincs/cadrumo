@@ -94,6 +94,7 @@ def _review(request: GoogleReviewRequest) -> GoogleReviewProjection:
         calculation_revision_id=request.calculation_revision_id,
         filing_record_id=request.filing_record_id,
         root_folder_id="managed-root",
+        root_folder_name="Cadrumo 5aa00000",
         snapshot_digest="d" * 64,
         payload_categories=(ReadablePayloadCategory.CALCULATION, ReadablePayloadCategory.LEDGER),
         reviewed_proposal_digest="e" * 64,

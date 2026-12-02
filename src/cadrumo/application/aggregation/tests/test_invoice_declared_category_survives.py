@@ -354,6 +354,7 @@ def _unlinked_purchase(*, base: str, cuota: str, currency: str = "EUR", fx_rate:
         "counterparty_name": "Proveedor Ejemplo SL",
         "counterparty_tax_id": "ESB00015016",
         "counterparty_country": "ES",
+        "iva_category": "domestic_general",
         "base_total": base,
         "iva_total": cuota,
         "grand_total": format(Decimal(base) + Decimal(cuota), "f"),

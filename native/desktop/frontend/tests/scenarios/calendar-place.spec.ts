@@ -1,7 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { seedLayout } from "../support/layout";
+import { paneWidth, seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { calendarButton } from "../support/scenarioRail";
 import {
@@ -21,8 +20,8 @@ test("the months come back to the month the reader left them on, in a pane and b
   page: target,
 }) => {
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -114,8 +113,8 @@ test("the reader's month does not drift however often the months are laid out an
   await seedLayout(target);
   await target.setViewportSize({ width: 1600, height: 900 });
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -136,13 +135,15 @@ test("the reader's month does not drift however often the months are laid out an
           kept,
       );
     }, month);
-  // March's row to the top of the view, just under the head, with the row
-  // before it gone above: the row at the top is the one that is kept.
-  const toMarch = () =>
+  // January's row to the top of the view, just under the head, with the
+  // row before it gone above: the row at the top is the one that is kept.
+  // Not the last row at any width the page is drawn at: a page cannot
+  // scroll its last row above its own end.
+  const toJanuary = () =>
     page.evaluate(
       (element, key) => {
         const month = element.querySelector(`[data-month="${key}"]`);
-        if (!month) throw new Error("no March");
+        if (!month) throw new Error("no January");
         const kept =
           element.querySelector<HTMLElement>(".calendar-head")?.offsetHeight ||
           element.querySelector<HTMLElement>(".calendar-controls")
@@ -154,16 +155,16 @@ test("the reader's month does not drift however often the months are laid out an
           kept -
           12;
       },
-      fixtureMonth(3, 1),
+      fixtureMonth(1, 1),
     );
-  // The reader goes on to March. The place that is kept is the month that
-  // begins March's row, which need not be March: the months of a row are
-  // made up anew at every width, and that one month is what stays put.
-  const march = page.locator(
-    `.calendar-month[data-month="${fixtureMonth(3, 1)}"]`,
+  // The reader goes on to January. The place that is kept is the month that
+  // begins January's row, which need not be January: the months of a row
+  // are made up anew at every width, and that one month is what stays put.
+  const january = page.locator(
+    `.calendar-month[data-month="${fixtureMonth(1, 1)}"]`,
   );
-  await toMarch();
-  await expect(march.locator("h2")).toBeInViewport();
+  await toJanuary();
+  await expect(january.locator("h2")).toBeInViewport();
   const begins = await page.evaluate(
     (element, key) => {
       const months = [
@@ -174,16 +175,16 @@ test("the reader's month does not drift however often the months are laid out an
       const row = top(element.querySelector(`[data-month="${key}"]`)!);
       return months.find((month) => top(month) === row)?.dataset.month ?? "";
     },
-    fixtureMonth(3, 1),
+    fixtureMonth(1, 1),
   );
   expect(begins).not.toBe("");
   const left = {
-    march: await under(fixtureMonth(3, 1)),
+    january: await under(fixtureMonth(1, 1)),
     begins: await under(begins),
   };
   // Maximized and restored, three times over. Beside the list the month
   // that began the row is where it was, to the pixel; back in a pane so is
-  // March. Nothing walks from one round to the next.
+  // January. Nothing walks from one round to the next.
   for (let round = 0; round < 3; round++) {
     await head
       .getByRole("button", { name: label("desktop.dock.expand") })
@@ -198,7 +199,7 @@ test("the reader's month does not drift however often the months are laid out an
       .click();
     await expect(page.locator(".calendar-aside")).toHaveCount(0);
     expect(
-      Math.abs((await under(fixtureMonth(3, 1))) - left.march),
+      Math.abs((await under(fixtureMonth(1, 1))) - left.january),
       `restored ${round}`,
     ).toBeLessThanOrEqual(1);
   }
@@ -212,7 +213,7 @@ test("the reader's month does not drift however often the months are laid out an
       .toBeLessThanOrEqual(1);
   }
   expect(
-    Math.abs((await under(fixtureMonth(3, 1))) - left.march),
+    Math.abs((await under(fixtureMonth(1, 1))) - left.january),
   ).toBeLessThanOrEqual(1);
 
   // A reader at the very start stays at the very start, whatever the head
@@ -235,7 +236,7 @@ test("the reader's month does not drift however often the months are laid out an
   }
 
   // The place is the reader's even with something chosen elsewhere: a
-  // window of October is chosen, and the reader goes on to March.
+  // window of October is chosen, and the reader goes on to January.
   await target.setViewportSize({ width: 1600, height: 900 });
   await page.evaluate((element, entry) => {
     element
@@ -246,10 +247,10 @@ test("the reader's month does not drift however often the months are laid out an
     .locator(`.calendar-bar[data-entry="303:${fixtureYear}-3T"]`)
     .first()
     .click();
-  await toMarch();
-  await expect(march.locator("h2")).toBeInViewport();
+  await toJanuary();
+  await expect(january.locator("h2")).toBeInViewport();
   const chosenAt = {
-    march: await under(fixtureMonth(3, 1)),
+    january: await under(fixtureMonth(1, 1)),
     begins: await under(begins),
   };
   await head
@@ -264,7 +265,7 @@ test("the reader's month does not drift however often the months are laid out an
     .click();
   await expect(page.locator(".calendar-aside")).toHaveCount(0);
   expect(
-    Math.abs((await under(fixtureMonth(3, 1))) - chosenAt.march),
+    Math.abs((await under(fixtureMonth(1, 1))) - chosenAt.january),
   ).toBeLessThanOrEqual(1);
 
   // The list has its place too: left at its start in a pane, it is at its
@@ -306,52 +307,52 @@ test("a choice that moves another obligation's stop takes the keyboard to the ne
   await expect(aside).toBeVisible();
   const stop = (key: string) =>
     page.locator(`.calendar-bar[data-entry="${key}"]:not([tabindex="-1"])`);
+  // Where a stop is drawn: its month, and its week within that month.
   const weekOf = (bar: Locator) =>
-    bar.evaluate((element) =>
-      [...(element.parentElement?.parentElement?.children ?? [])].indexOf(
+    bar.evaluate((element) => ({
+      month:
+        element.closest<HTMLElement>(".calendar-month")?.dataset.month ?? "",
+      week: [...(element.parentElement?.parentElement?.children ?? [])].indexOf(
         element.parentElement as Element,
       ),
-    );
-  // Chosen in the list, a window that January's weeks only counted takes
-  // the place of the one they kept last, whose stop moves to a later week.
-  const before = await weekOf(stop(`130:${fixtureYear}-4T`));
+    }));
+  // An obligation's stop is the part drawn last, where its window closes.
+  // Chosen in the list, a window that February's first week only counted
+  // takes the place there of one it kept, whose stop moves back to the last
+  // week of January that still draws it.
+  const other = stop(`190:${fixtureYear}`);
+  const before = await weekOf(other);
+  expect(before.month).toBe(fixtureMonth(2, 1));
   await aside
-    .locator(`li[data-entry="303:${fixtureYear}-4T"]`)
+    .locator(`li[data-entry="347:${fixtureYear}"]`)
     .getByRole("button")
     .click();
-  await expect(stop(`303:${fixtureYear}-4T`)).toHaveAttribute(
+  await expect(stop(`347:${fixtureYear}`)).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  const moved = await weekOf(stop(`130:${fixtureYear}-4T`));
-  expect(moved).toBeGreaterThan(before);
+  expect((await weekOf(other)).month).toBe(fixtureMonth(1, 1));
   // The keyboard goes to that stop and chooses it: its stop is back in the
-  // first week, and the keyboard is on it, not on a part that is now only
-  // for the eye.
-  await stop(`130:${fixtureYear}-4T`).focus();
-  // With the first week of the month scrolled out of view above.
+  // week its window closes in, and the keyboard is on it, not on a part
+  // that is now only for the eye.
+  await other.focus();
+  // With February scrolled out of view below.
   await page.evaluate((element) => {
     const held = document.activeElement as HTMLElement;
-    const head =
-      element.querySelector<HTMLElement>(".calendar-head")?.offsetHeight ?? 0;
     element.scrollTop +=
-      held.getBoundingClientRect().top -
-      element.getBoundingClientRect().top -
-      head -
+      held.getBoundingClientRect().bottom -
+      element.getBoundingClientRect().bottom +
       4;
   });
   await expect(
-    page.locator(`.calendar-month[data-month="${fixtureMonth(1, 1)}"] h2`),
+    page.locator(`.calendar-month[data-month="${fixtureMonth(2, 1)}"] h2`),
   ).not.toBeInViewport();
   await target.keyboard.press("Enter");
-  await expect(stop(`130:${fixtureYear}-4T`)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  expect(await weekOf(stop(`130:${fixtureYear}-4T`))).toBe(before);
-  await expect(stop(`130:${fixtureYear}-4T`)).toBeFocused();
+  await expect(other).toHaveAttribute("aria-pressed", "true");
+  expect(await weekOf(other)).toEqual(before);
+  await expect(other).toBeFocused();
   // The keyboard is where it can be seen: the view went to the stop.
-  await expect(stop(`130:${fixtureYear}-4T`)).toBeInViewport({ ratio: 1 });
+  await expect(other).toBeInViewport({ ratio: 1 });
   expect(
     await target.evaluate(() =>
       document.activeElement?.getAttribute("aria-hidden"),
@@ -363,7 +364,7 @@ test("a choice that moves another obligation's stop takes the keyboard to the ne
     await target.evaluate(() =>
       document.activeElement?.getAttribute("data-entry"),
     ),
-  ).not.toBe(`130:${fixtureYear}-4T`);
+  ).not.toBe(`190:${fixtureYear}`);
   await expect(target.locator(".calendar-bar:focus")).toHaveCount(1);
 });
 
@@ -431,8 +432,8 @@ test("a list brought back in a pane is where it was left, though something is ch
 }) => {
   await target.setViewportSize({ width: 1600, height: 700 });
   await open(target, "signed-in");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -541,8 +542,8 @@ test("a reader inside a month taller than the page is kept on that month", async
   await target.clock.setFixedTime(BUSY_DAY);
   await target.setViewportSize({ width: 1600, height: 900 });
   await open(target, "signed-in", "&calendar=busy");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -606,8 +607,8 @@ test("a calendar put away and brought back is as it was left", async ({
 }) => {
   await target.clock.setFixedTime(BUSY_DAY);
   await open(target, "signed-in", "&calendar=busy");
-  // With the TUI beside it, the calendar has a pane's width.
-  await showTui(target);
+  // Beside another pane, the calendar has a pane's width.
+  await paneWidth(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),

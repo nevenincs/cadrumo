@@ -1121,13 +1121,13 @@ mod tests {
         let diagnostics = Diagnostics::default();
         let mut host = HostEvents::default();
         diagnostics.event(EventKind::HostStarted, None, None);
-        let id = diagnostics.start(4242, ProcessRole::Tui);
+        let id = diagnostics.start(4242, ProcessRole::Repl);
         diagnostics.capture(id, Stream::Terminal, b"PTY-PAYLOAD-7f3a");
         diagnostics.capture(id, Stream::Stdout, b"STDOUT-PAYLOAD-7f3a");
         let first = host.poll(&diagnostics);
         assert_eq!(
             first.iter().map(|e| e.message.as_str()).collect::<Vec<_>>(),
-            ["host_started", "child_started: tui pid 4242"]
+            ["host_started", "child_started: repl pid 4242"]
         );
         assert!(host.poll(&diagnostics).is_empty());
         diagnostics.finish(id, Some(3), ProcessPhase::Exited);
@@ -1139,13 +1139,13 @@ mod tests {
         assert_eq!(second.len(), 2);
         assert_eq!(
             second[0].message,
-            "child_exited: tui pid 4242, exit code 3: child_failed during launch: The child process exited unsuccessfully"
+            "child_exited: repl pid 4242, exit code 3: child_failed during launch: The child process exited unsuccessfully"
         );
         assert_eq!(second[0].level, Some(Level::Error));
         assert_eq!(
             second[0].process,
             Some(ProcessRef {
-                role: "tui".to_owned(),
+                role: "repl".to_owned(),
                 pid: 4242
             })
         );
@@ -1184,7 +1184,7 @@ mod tests {
         let diagnostics = Diagnostics::new(DiagnosticSource::Manager);
         diagnostics.host_outcome(HostStage::Manager, HostOutcome::AlreadyRunning);
         diagnostics.spawn_failure(
-            ProcessRole::Tui,
+            ProcessRole::Repl,
             ApplicationError::new(ErrorCode::SpawnFailed, Operation::Terminal)
                 .caused_by(std::io::Error::from_raw_os_error(2)),
         );
@@ -1193,7 +1193,7 @@ mod tests {
         assert_eq!(records[0].source, "manager");
         assert_eq!(records[0].context["stage"], "manager");
         assert_eq!(records[0].context["outcome"], "already_running");
-        assert_eq!(records[1].context["requested_role"], "tui");
+        assert_eq!(records[1].context["requested_role"], "repl");
         assert_eq!(records[1].context["reason_code"], "spawn_failed");
         assert_eq!(records[1].context["os_code"], 2);
         assert_eq!(records[1].process.as_ref().unwrap().role, "manager");

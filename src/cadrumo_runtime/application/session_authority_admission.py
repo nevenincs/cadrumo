@@ -111,10 +111,11 @@ class SessionAuthorityAdmission(SessionAuthorityDelegation):
         A parsed key identifier is routing only; unwrap must prove possession.
         Both durable state and trusted lifecycle facts are checked again after it.
         """
-        candidate = self._prepare_api_key_candidate(connection_id, target, credential, scope, uuid4())
-        if isinstance(candidate, AccessDenied):
-            return candidate
-        return self._publish_api_key_candidate(candidate, credential)
+        with self._admission():
+            candidate = self._prepare_api_key_candidate(connection_id, target, credential, scope, uuid4())
+            if isinstance(candidate, AccessDenied):
+                return candidate
+            return self._publish_api_key_candidate(candidate, credential)
 
     def _prepare_api_key_candidate(
         self: SessionAuthorityAdmission,
@@ -290,6 +291,12 @@ class SessionAuthorityAdmission(SessionAuthorityDelegation):
         self: SessionAuthorityAdmission, *, connection_id: UUID, control: HumanAdmissionControl | None = None
     ) -> AccessSession | AccessDenied:
         """Bind existing password admission without consulting automation custody."""
+        with self._admission():
+            return self._admit_human(connection_id=connection_id, control=control)
+
+    def _admit_human(
+        self: SessionAuthorityAdmission, *, connection_id: UUID, control: HumanAdmissionControl | None
+    ) -> AccessSession | AccessDenied:
         with self.owner.admission_guard():
             if control is not None and control.cancelled:
                 return AccessDenied(code=AccessDenialCode.AUTHENTICATION_REQUIRED)

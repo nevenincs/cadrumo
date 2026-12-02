@@ -1,7 +1,6 @@
 import { openLogFilters } from "../support/panel";
 import { expect, test } from "@playwright/test";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import { startFromDocs, open } from "../support/scenarioShell";
 import { openLogs } from "../support/scenarioLogView";
 
@@ -15,16 +14,6 @@ test("loading: nothing is invented while the host has not answered", async ({
   page: target,
 }) => {
   await open(target, "loading");
-  await showTui(target);
-  // The pane and its header say the same thing: the check is in flight.
-  const pane = target.locator(".pane-tui");
-  await expect(pane.locator("[data-slot=account-loading]")).toHaveText(
-    label("desktop.signin.checking"),
-  );
-  await expect(target.locator("#tab-tui")).toHaveAttribute(
-    "aria-description",
-    label("desktop.signin.checking"),
-  );
   await expect(target.locator(".docs-frame")).toHaveCount(0);
   await openLogs(target);
   await expect(target.locator(".record")).toHaveCount(0);

@@ -3323,9 +3323,9 @@ cli:
       auth_session_ready: Authentication session ready for %{provider}
       auth_state_unreadable: Authentication readiness cannot be checked until saved
         local session data is readable.
+      profile_closed_to_check: 'Not checked: this check cannot open the profile''s
+        stored data. Sign in to the profile to include it.'
       profile_keys_set: '%{present}/%{total} profile keys set.'
-      profile_locked: You are not logged in. Run `aeat config login` to unlock your
-        profile.
       profile_missing_fields:
         one: 'Profile is missing %{count} required field: %{fields}'
         other: 'Profile is missing %{count} required fields: %{fields}'
@@ -4356,6 +4356,8 @@ cli:
       profile_active: You are working in profile `%{profile}`.
       profile_missing: No active profile is configured. Create one before importing
         data.
+      storage_not_checked: 'Local encrypted storage was not checked: it could not
+        be read in full, so it is not known to be readable.'
       storage_ok: Local encrypted storage is readable with the current master key.
       storage_warning:
         one: '%{count} encrypted local storage row cannot be read with the current

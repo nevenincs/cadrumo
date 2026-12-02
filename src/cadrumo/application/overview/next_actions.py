@@ -153,7 +153,7 @@ def build_overview_status_next_steps(report: OverviewStatusReport) -> tuple[Over
             ),
         )
     steps.extend(_workspace_progress_steps(report))
-    if report.unreadable_rows > 0:
+    if report.unreadable_rows is not None and report.unreadable_rows > 0:
         steps.append(
             OverviewStatusNextStep(
                 step_id=OverviewStatusNextStepId.REPAIR_STORAGE,

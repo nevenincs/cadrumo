@@ -305,7 +305,7 @@ def build_prorrata_register_repository(*, bucket_id: str) -> ProrrataRegisterSer
 
 def build_diagnostics_ports(*, bucket_id: str | None = None) -> DiagnosticsPorts:
     """Compose diagnostics for an exact bucket or the current operator route."""
-    from ..adapters.persistence.storage.master_key.active_session import NoActiveBucketSessionError
+    from ..adapters.persistence.storage.diagnostic_failures import store_closed_to_process, stored_record_corrupt
     from ..adapters.persistence.storage.runtime_repository import (
         secure_object_repository_for_active_bucket,
         secure_object_repository_for_bucket,
@@ -338,23 +338,10 @@ def build_diagnostics_ports(*, bucket_id: str | None = None) -> DiagnosticsPorts
         def quarantine_unreadable_rows(self) -> tuple[DiagnosticSecureObjectNamespace, ...]:
             return tuple(self._translate(row) for row in self._repository().quarantine_unreadable_rows())
 
-    def classify_session_failure(error: BaseException) -> bool:
-        """Translate the storage session exception without leaking it inward."""
-        seen: set[int] = set()
-        pending: list[BaseException] = [error]
-        while pending:
-            current = pending.pop()
-            if id(current) in seen:
-                continue
-            seen.add(id(current))
-            if isinstance(current, NoActiveBucketSessionError):
-                return True
-            pending.extend(link for link in (current.__cause__, current.__context__) if link is not None)
-        return False
-
     return DiagnosticsPorts(
         secure_object_repository=SecureObjectDiagnosticsAdapter(),
-        session_failure_classifier=classify_session_failure,
+        session_failure_classifier=store_closed_to_process,
+        stored_state_corruption_classifier=stored_record_corrupt,
     )
 
 

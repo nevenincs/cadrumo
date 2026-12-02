@@ -8,10 +8,10 @@ pub mod automation_nonce;
 mod automation_picker;
 pub mod background_tasks;
 pub mod channel;
-#[cfg(test)]
-pub(crate) mod host_schema;
 mod clipboard;
 mod external;
+#[cfg(test)]
+pub(crate) mod host_schema;
 pub mod installation;
 mod interrupts;
 pub mod language;
@@ -142,6 +142,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
             app.manage(channel::Deliveries::default());
             app.manage(window_controls::Controls::default());
             app.manage(window_controls::CloseGuard::default());
+            app.manage(webview::Notices::default());
             Ok(())
         })
         .on_window_ready(move |window| {

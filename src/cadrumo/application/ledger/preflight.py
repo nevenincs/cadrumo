@@ -161,6 +161,7 @@ class LedgerPreflightIssueReason(StrEnum):
     INVOICE_RECTIFICATIVA_DEDUCTION_ROW_UNDECLARABLE = "invoice_rectificativa_deduction_row_undeclarable"
     INVOICE_RECTIFICATIVA_ISSUED_ROW_UNDECLARABLE = "invoice_rectificativa_issued_row_undeclarable"
     INVOICE_USED_GOODS_MARGIN_UNMODELLED = "invoice_used_goods_margin_unmodelled"
+    INVOICE_IVA_CATEGORY_UNRESOLVED = "invoice_iva_category_unresolved"
 
 
 #: Reasons that leave a row to fix without holding a period's calculation.
@@ -490,6 +491,10 @@ _INVOICE_FINDING_DETAIL: Final[Mapping[str, str]] = MappingProxyType(
             "issued invoice {number} is under the régimen especial de los bienes usados, whose taxable base is "
             "the margin de beneficio (art. 137), which is not computed; enter the margin base and its cuota in "
             "the Modelo 303 devengado casillas for its rate"
+        ),
+        LedgerPreflightIssueReason.INVOICE_IVA_CATEGORY_UNRESOLVED.value: (
+            "invoice {number} records no IVA category, so it is counted under no regime; open the invoice and "
+            "record its IVA category"
         ),
     }
 )

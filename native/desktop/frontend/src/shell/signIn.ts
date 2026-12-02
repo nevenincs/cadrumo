@@ -74,7 +74,7 @@ function submitRefusalFrom(error: unknown): SignInRefusal {
 
 /**
  * The one reading of the account that every element shows: the sign-in
- * dialog, the TUI pane and its header, the account menu, the rail and the actions.
+ * dialog, the pages, the account menu, the rail and the actions.
  * Nothing else derives a state of its own from the raw status.
  */
 export type AccountPhase =
@@ -84,7 +84,7 @@ export type AccountPhase =
   | "checking"
   /** The desktop is observing the manager's asynchronous startup. */
   | "starting"
-  /** This platform signs in inside the TUI; the shell offers nothing. */
+  /** The host offers no desktop sign-in on this platform. */
   | "unsupported"
   | "signed-in"
   /** There is no runtime to ask. */
@@ -95,7 +95,7 @@ export type AccountPhase =
   | "no-profile"
   | "signed-out";
 
-/** The phases in which the TUI is withheld until the account is settled. */
+/** The phases in which the profile's pages are withheld until the account is settled. */
 export const GATED: ReadonlySet<AccountPhase> = new Set([
   "checking",
   "starting",
@@ -970,11 +970,6 @@ export function useSignIn(host: Host) {
       setProfiles(null);
       setChosen(null);
       return refresh(true);
-    },
-    /** The TUI's session ended: what it did to the account is read again. */
-    tuiExited: () => {
-      setRefusal(null);
-      void refresh();
     },
   };
 }

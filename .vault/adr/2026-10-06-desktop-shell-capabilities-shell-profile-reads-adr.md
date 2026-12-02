@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-shell-capabilities'
 date: '2026-10-06'
-modified: '2026-10-29'
+modified: '2026-12-02'
 body_schema: 'body-v2'
-body_hash: 'sha256:cdb6e2c2cc39f046ff5c9cf5038f0aa014600c398b9807cede066dfeb6f205d3'
+body_hash: 'sha256:df37b58e51ae5076fa685e8b3523ee96a518c27fb2d7fe07fe2b2e453a785280'
 related:
   - "[[2026-10-06-desktop-shell-capabilities-research]]"
   - "[[2026-10-04-desktop-shell-adr]]"
@@ -82,3 +82,10 @@ Accepted under PRIME's 2026-11-18 MISSING-VIEWS brief, which carries the operato
 - **Installation** is intentionally not drawn: its acts are the runtime's sessionless installation administration, which `2026-10-04-desktop-shell-adr` keeps out of the shell (no runtime control). The register keeps the element with no surface and says why.
 
 Each view's agent link is enabled in the register only when the window draws it. Every other ruling of this record stands.
+
+### Amendment 2026-12-02: the installation element gains its surface
+
+Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the operator on 2026-12-01 on the ruling that the TUI is internal and never triggers from the desktop. Applied by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`.
+
+- The register's `installation` element, left without a surface by the 2026-11-20 amendment, gains one: the Settings, Instalación screen of `2026-10-04-desktop-shell-adr` (amendment 2026-12-02).
+- The window never links to the TUI. "Keep the ruling; link to the TUI only" stays a rejected option, and no rail button or link opens the TUI.

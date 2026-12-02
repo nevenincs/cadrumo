@@ -147,17 +147,16 @@ export function useShellMenus({
           run: () => api.selectAll(),
         },
       ];
-      if (kind !== "tui")
-        items.push(
-          { separator: true },
-          {
-            id: "clear",
-            label: t("desktop.menu.clear"),
-            icon: "erase",
-            enabled: true,
-            run: () => api.clear(),
-          },
-        );
+      items.push(
+        { separator: true },
+        {
+          id: "clear",
+          label: t("desktop.menu.clear"),
+          icon: "erase",
+          enabled: true,
+          run: () => api.clear(),
+        },
+      );
       openMenu(items, { x: event.clientX, y: event.clientY });
     },
     [openMenu, registered, t, copy, paste, terminals],

@@ -213,13 +213,7 @@ export type HostFailure = {
 
 /** `ProcessRole` in `native/application/src/process/status.rs`. */
 export type ProcessRole =
-  | "environment"
-  | "cli"
-  | "tui"
-  | "repl"
-  | "console"
-  | "sign_in"
-  | "manager_dispatch";
+  "environment" | "cli" | "repl" | "console" | "sign_in" | "manager_dispatch";
 
 // ---------------------------------------------------------------------------
 // Logs (logs_subscribe, logs_unsubscribe)
@@ -948,6 +942,11 @@ export interface HostCommands extends AeatAccessCommands, InstallationCommands {
   about_info: { args: Authorized; result: AboutInfo };
   /** The changes the previous close ended before they reported, once. */
   previous_close: { args: Authorized; result: number };
+  /** Why the host last reloaded the main window, once; null when it did not. */
+  webview_recovery: {
+    args: Authorized;
+    result: import("../shell/webviewContract").WebviewRecovery | null;
+  };
   /** Each setup command refuses with `SetupRefusal` or a `HostFailure`. */
   desktop_setup_read: { args: Authorized; result: DesktopSetup };
   /** Starts a status read; "quick" reads local facts only, "full" also

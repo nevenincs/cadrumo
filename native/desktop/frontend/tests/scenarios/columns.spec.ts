@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 
-// The window's columns: the agent beside the rail, then the TUI and the
-// documentation. Each is shown and put away on its own, and with none of
-// them shown the main area says so.
+// The window's columns: the agent beside the rail, then the documentation.
+// Each is shown and put away on its own, and with none of them shown the main
+// area says so.
 
 const open = (target: Page, scenario = "signed-in", query = "") =>
   target.goto(`/scenarios.html?scenario=${scenario}&latency=0&bar=off${query}`);
@@ -19,6 +18,11 @@ const railButton = (target: Page, key: string) =>
 const left = async (target: Page, selector: string) =>
   (await target.locator(selector).boundingBox())?.x ?? Number.NaN;
 
+const showDocs = async (target: Page) => {
+  await railButton(target, "desktop.rail.docs").click();
+  await expect(target.locator(".docs-frame")).toBeVisible();
+};
+
 // The docking tab strip owns each pane's layout controls.
 const close = (target: Page, pane: string) =>
   target
@@ -30,8 +34,8 @@ test.beforeEach(async ({ page: target }) => {
   await target.addInitScript(() => {
     if (sessionStorage.getItem("layout-cleared")) return;
     localStorage.clear();
-    // Column tests arrange an explicit workspace beside the agent; the TUI
-    // in it is opened by each test, since no launch starts a terminal.
+    // Column tests arrange an explicit workspace: the agent, with the
+    // documentation put away until a test asks for it.
     localStorage.setItem(
       "cadrumo-shell-layout",
       JSON.stringify({ layout: { page: "docs" } }),
@@ -40,22 +44,13 @@ test.beforeEach(async ({ page: target }) => {
   });
 });
 
-test("an explicitly saved workspace opens beside the agent with documentation put away", async ({
+test("an explicitly saved workspace opens with the agent and the documentation put away", async ({
   page: target,
 }) => {
   await open(target);
   await expect(target.locator(".pane-agent")).toBeVisible();
-  await expect(target.locator(".pane-tui")).toBeHidden();
-  await showTui(target);
   await expect(target.locator(".pane-docs")).toBeHidden();
-  expect(await left(target, ".pane-agent")).toBeLessThan(
-    await left(target, ".pane-tui"),
-  );
   await expect(railButton(target, "desktop.rail.agent")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(railButton(target, "desktop.rail.tui")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -63,10 +58,9 @@ test("an explicitly saved workspace opens beside the agent with documentation pu
     "aria-pressed",
     "false",
   );
-  // Asked for, the documentation takes its place after the TUI.
-  await railButton(target, "desktop.rail.docs").click();
-  await expect(target.locator(".docs-frame")).toBeVisible();
-  expect(await left(target, ".pane-tui")).toBeLessThan(
+  // Asked for, the documentation takes its place after the agent.
+  await showDocs(target);
+  expect(await left(target, ".pane-agent")).toBeLessThan(
     await left(target, ".pane-docs"),
   );
 });
@@ -75,15 +69,11 @@ test("each column closes on its own, and with none left the main area offers the
   page: target,
 }) => {
   await open(target);
-  await showTui(target);
   const canvas = target.locator(".canvas");
-  await railButton(target, "desktop.rail.docs").click();
-  await expect(target.locator(".docs-frame")).toBeVisible();
+  await showDocs(target);
   await expect(canvas).toHaveCount(0);
   await close(target, "agent");
   await expect(target.locator(".pane-agent")).toBeHidden();
-  await close(target, "tui");
-  await expect(target.locator(".pane-tui")).toBeHidden();
   await expect(canvas).toHaveCount(0);
   await close(target, "docs");
   await expect(target.locator(".pane-docs")).toBeHidden();
@@ -91,11 +81,7 @@ test("each column closes on its own, and with none left the main area offers the
   await expect(canvas).toContainText(label("desktop.canvas.title"));
   // The keyboard is not lost with the last column: the rail holds it.
   await expect(rail(target).locator(":focus")).toHaveCount(1);
-  for (const key of [
-    "desktop.agent.show",
-    "desktop.tui.show",
-    "desktop.docs.show",
-  ])
+  for (const key of ["desktop.agent.show", "desktop.docs.show"])
     await expect(
       canvas.getByRole("button", { name: label(key) }),
     ).toBeVisible();
@@ -121,34 +107,32 @@ test("a maximized column fills the window and its close restores the rest", asyn
   page: target,
 }) => {
   await open(target);
-  await showTui(target);
+  await showDocs(target);
   await target
     .locator('[data-dock-header="agent"]')
     .getByRole("button", { name: label("desktop.dock.expand"), exact: true })
     .click();
-  await expect(target.locator(".pane-tui")).toBeHidden();
+  await expect(target.locator(".pane-docs")).toBeHidden();
   await close(target, "agent");
   await expect(target.locator(".pane-agent")).toBeHidden();
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator(".pane-docs")).toBeVisible();
 });
 
-test("a layout stored before the documentation could be put away opens in today's order", async ({
+test("a layout stored with the TUI shown opens without it, in today's order", async ({
   page: target,
 }) => {
-  // An older shell stored the TUI's visibility and nothing of the
-  // documentation's. A launch opens no workspace, whatever was stored; the
-  // person opens it from the rail.
+  // An older shell stored the TUI's visibility, its place beside the
+  // documentation, and nothing of the documentation's own.
   await seedLayout(target, {
-    prefs: { order: "docs" },
-    layout: { tuiShown: true },
+    prefs: { order: "tui", orientation: "column" },
+    layout: { tuiShown: true, splitRatio: 0.3 },
   });
   await open(target);
+  await expect(target.locator(".pane-agent")).toBeVisible();
   await expect(target.locator(".pane-docs")).toBeHidden();
-  await expect(target.locator(".pane-tui")).toBeHidden();
-  await showTui(target);
-  await railButton(target, "desktop.rail.docs").click();
-  await expect(target.locator(".docs-frame")).toBeVisible();
-  expect(await left(target, ".pane-tui")).toBeLessThan(
+  await expect(target.locator(".pane-tui")).toHaveCount(0);
+  await showDocs(target);
+  expect(await left(target, ".pane-agent")).toBeLessThan(
     await left(target, ".pane-docs"),
   );
 });
@@ -157,9 +141,7 @@ test("F6 goes through the columns in the order they are laid out", async ({
   page: target,
 }) => {
   await open(target);
-  await showTui(target);
-  await railButton(target, "desktop.rail.docs").click();
-  await expect(target.locator(".docs-frame")).toBeVisible();
+  await showDocs(target);
   // The panel takes the keyboard as it opens; the walk starts after that.
   await target.keyboard.press("Control+Backquote");
   await expect(
@@ -170,8 +152,6 @@ test("F6 goes through the columns in the order they are laid out", async ({
   await expect(
     target.getByRole("region", { name: label("desktop.pane.agent") }),
   ).toBeFocused();
-  await target.keyboard.press("F6");
-  await expect(target.locator('[data-terminal="tui"] textarea')).toBeFocused();
   await target.keyboard.press("F6");
   await expect(target.locator(".docs-frame")).toBeFocused();
   await target.keyboard.press("F6");
@@ -186,7 +166,7 @@ test("the agent's splitter moves by the arrow keys within its bounds", async ({
   page: target,
 }) => {
   await open(target);
-  await showTui(target);
+  await showDocs(target);
   const handle = target.locator('[data-dock-divider=""]');
   const width = async () =>
     (await target.locator(".agent-column").boundingBox())?.width ?? 0;
@@ -201,7 +181,7 @@ test("the agent's splitter moves by the arrow keys within its bounds", async ({
   await expect.poll(width).toBe(smallest);
   await target.keyboard.press("End");
   await expect.poll(width).toBeGreaterThan(smallest);
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator(".pane-docs")).toBeVisible();
 });
 
 test("a window too narrow for the agent beside the rest shows it on its own", async ({
@@ -209,37 +189,37 @@ test("a window too narrow for the agent beside the rest shows it on its own", as
 }) => {
   await target.setViewportSize({ width: 520, height: 600 });
   await open(target);
-  await showTui(target);
+  await showDocs(target);
   await expect(target.locator(".pane-agent")).toBeHidden();
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator(".pane-docs")).toBeVisible();
   await railButton(target, "desktop.rail.agent").click();
   await expect(target.locator(".pane-agent")).toBeVisible();
-  await expect(target.locator(".pane-tui")).toBeHidden();
+  await expect(target.locator(".pane-docs")).toBeHidden();
   await expect(
     target.getByRole("region", { name: label("desktop.pane.agent") }),
   ).toBeFocused();
   await railButton(target, "desktop.rail.agent").click();
   await expect(target.locator(".pane-agent")).toBeHidden();
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator(".pane-docs")).toBeVisible();
 });
 
 test("double-clicking the agent's bar maximizes and restores it, its buttons do not", async ({
   page: target,
 }) => {
   await open(target);
-  await showTui(target);
+  await showDocs(target);
   const title = target.locator("#tab-agent");
   await title.dblclick();
-  await expect(target.locator(".pane-tui")).toBeHidden();
+  await expect(target.locator(".pane-docs")).toBeHidden();
   await title.dblclick();
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator(".pane-docs")).toBeVisible();
   // A double click on one of its buttons is that button's, not the bar's,
   // even one that is not available yet and takes no click of its own.
   await target
     .locator(".pane-agent")
     .getByRole("button", { name: label("desktop.agent.new_conversation") })
     .dispatchEvent("dblclick");
-  await expect(target.locator(".pane-tui")).toBeVisible();
+  await expect(target.locator(".pane-docs")).toBeVisible();
 });
 
 test("the agent's message field holds a line even when the column opens after the window", async ({

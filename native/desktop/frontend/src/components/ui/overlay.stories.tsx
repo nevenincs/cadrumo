@@ -156,10 +156,10 @@ export const CommandList_: Story = {
               </CommandItem>
             </CommandGroup>
             <CommandGroup heading="Actions">
-              <CommandItem value="show tui">
-                <Icon name="tui" size="md" className="text-faint" />
-                <span className="flex-1">Show the TUI</span>
-                <Kbd>Ctrl+Shift+T</Kbd>
+              <CommandItem value="show panel">
+                <Icon name="console" size="md" className="text-faint" />
+                <span className="flex-1">Show the panel</span>
+                <Kbd>Ctrl+`</Kbd>
               </CommandItem>
               <CommandItem value="settings">
                 <Icon name="settings" size="md" className="text-faint" />

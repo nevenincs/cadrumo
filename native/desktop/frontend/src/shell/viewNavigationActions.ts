@@ -34,7 +34,6 @@ export function useViewActions({
   maximized,
   signedIn,
   agentVisible,
-  tuiVisible,
   layout,
   panelVisible,
   openTab,
@@ -67,7 +66,6 @@ export function useViewActions({
   maximized: Maximized;
   signedIn: boolean;
   agentVisible: boolean;
-  tuiVisible: boolean;
   layout: Layout;
   panelVisible: boolean;
   openTab: (tab: PanelTab, options?: { toggle?: boolean }) => void;
@@ -216,22 +214,6 @@ export function useViewActions({
             run: () => toggleColumn("agent"),
             shown: agentVisible && !maximized,
           },
-          terminal: {
-            id: "tui.toggle",
-            icon: "tui",
-            group: "layout",
-            chords: [
-              {
-                mod: true,
-                shift: true,
-                code: "KeyT",
-                key: "T",
-                scope: "global",
-              },
-            ],
-            run: () => toggleColumn("tui"),
-            shown: tuiVisible && !maximized,
-          },
           panel: {
             id: "panel.toggle",
             icon: layout.panelOpen ? "chevronDown" : "chevronUp",
@@ -335,9 +317,8 @@ export function useViewActions({
         icon: "mail",
         keywords: t("desktop.palette.keywords.messages"),
         enabled: () => views !== undefined,
-        // The notifications are listed on the AEAT data page; the window
-        // never opens the TUI's workspace for them. Why there is no count is
-        // said where a tap reaches too, not only in a tooltip.
+        // The notifications are listed on the AEAT data page. Why there is
+        // no count is said where a tap reaches too, not only in a tooltip.
         run: () => {
           if (messages.kind === "failed")
             say(
@@ -399,7 +380,6 @@ export function useViewActions({
       maximized,
       signedIn,
       agentVisible,
-      tuiVisible,
       layout.panelOpen,
       layout.tab,
       panelVisible,

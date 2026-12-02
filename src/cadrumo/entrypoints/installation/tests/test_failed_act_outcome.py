@@ -15,6 +15,7 @@ from cadrumo_client.contracts.installation_requests import (
 from ....core.i18n.render import tr
 from ..door import ActFailed
 from ..presentation import ActPresentation, present_outcome
+from ..texts import act_label
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -31,7 +32,7 @@ def test_a_failed_reset_whose_effect_is_unknown_offers_the_status_act_that_reads
     shown = _failed(act, may_have_changed_records=True)
 
     assert shown.tone == "error"
-    assert shown.status == tr("tui.installation.status.failed_unknown", act=act.value)
+    assert shown.status == tr("tui.installation.status.failed_unknown", act=act_label(act))
     assert shown.outcome_read_by is InstallationAct.RESET_STATUS
 
 
@@ -39,7 +40,7 @@ def test_a_failed_act_with_no_reader_or_no_possible_change_offers_none() -> None
     no_reader = _failed(InstallationAct.STORAGE_INIT, may_have_changed_records=True)
     unconfirmed = _failed(InstallationAct.RESET_START, may_have_changed_records=False)
 
-    assert no_reader.status == tr("tui.installation.status.failed_unknown", act="storage_init")
+    assert no_reader.status == tr("tui.installation.status.failed_unknown", act=act_label(InstallationAct.STORAGE_INIT))
     assert no_reader.outcome_read_by is None
-    assert unconfirmed.status == tr("tui.installation.status.failed", act="reset_start")
+    assert unconfirmed.status == tr("tui.installation.status.failed", act=act_label(InstallationAct.RESET_START))
     assert unconfirmed.outcome_read_by is None

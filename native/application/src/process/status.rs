@@ -13,7 +13,6 @@ pub enum ProcessRole {
     ManagerDispatch,
     Cli,
     AgentLauncher,
-    Tui,
     /// The packaged interpreter as an interactive REPL.
     Repl,
     /// The platform's interactive system shell.

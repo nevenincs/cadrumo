@@ -185,16 +185,6 @@ function Palette({ mode }: { mode: Mode }) {
         run: noop,
       },
       {
-        id: "tui.toggle",
-        label: t("desktop.rail.tui"),
-        group: "view",
-        icon: "tui",
-        chords: [
-          { mod: true, shift: true, code: "KeyT", key: "T", scope: "global" },
-        ],
-        run: noop,
-      },
-      {
         id: "panel.console",
         label: t("desktop.rail.console"),
         group: "view",

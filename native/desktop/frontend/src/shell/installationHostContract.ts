@@ -19,6 +19,15 @@ export type InstallationActAnswer =
   | { kind: "handover"; recoveryCode: string };
 
 /**
+ * A file the person chose for an act that reads one: its path, which the form
+ * carries to the command line, and its name, which the window shows.
+ */
+export type InstallationPickedFile = {
+  path: string;
+  name: string;
+};
+
+/**
  * One act as the window sends it. The host reads the act, its confirmation,
  * its language and whether it hands out a code as headers, and the document as
  * the call's raw body.
@@ -57,6 +66,22 @@ export type InstallationPort = {
    * The person's copy of a handed-out code, or null to decline it.
    */
   readBack(copy: string | null): Promise<InstallationActAnswer>;
+  /**
+   * One file of the served kinds, chosen in the native dialog, or null.
+   */
+  pickFile(
+    filterLabel: string,
+    kinds: readonly string[] | null,
+  ): Promise<InstallationPickedFile | null>;
+  /**
+   * One folder, chosen in the native dialog, for an act that reads a backup
+   * folder; or null.
+   */
+  pickFolder(): Promise<InstallationPickedFile | null>;
+  /**
+   * Opens the folder that holds the command line's activity log.
+   */
+  revealLogs(): Promise<null>;
 };
 
 /**
@@ -85,5 +110,21 @@ export interface InstallationCommands {
   installation_recovery_read_back: {
     args: Authorized;
     result: InstallationActAnswer;
+  };
+  /**
+   * Opens the native dialog for one file of the kinds the served form names;
+   * null when it closes without a choice.
+   */
+  installation_pick_file: {
+    args: { filterLabel: string; kinds: readonly string[] | null };
+    result: InstallationPickedFile | null;
+  };
+  /**
+   * Opens the native dialog for one folder, for an act whose served form reads
+   * a backup folder; null when it closes without a choice.
+   */
+  installation_pick_folder: {
+    args: Record<never, never>;
+    result: InstallationPickedFile | null;
   };
 }

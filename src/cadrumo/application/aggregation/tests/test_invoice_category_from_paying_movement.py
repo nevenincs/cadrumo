@@ -1,4 +1,4 @@
-"""An invoice that states no IVA category is classified by its paying movements, or its base stays unrouted.
+"""An invoice that states no IVA category is classified by its paying movements, or counts under no regime.
 
 The invoice is the IVA source and the movement that pays it only the payment
 evidence. A sale imported from the Libro de facturas carries a base, a rate and
@@ -16,8 +16,9 @@ real quantity screen over the published Modelo 303 2025 1T revision:
   base reaches box 59 and nothing is left unrouted;
 * the IRPF retención a Spanish customer withholds is no IVA quantity, so it
   neither blocks Modelo 303 nor reaches any of its boxes;
-* without a classified movement the 0 % base is still unrouted and still
-  named, row by row, because it is a Modelo 303 quantity no box draws;
+* without a classified movement the invoice has no category, so it counts
+  under no regime and the period carries a finding naming it: the 0 % rate
+  alone cannot say which territory or regime the operation falls under;
 * movements that disagree ground no category, and a category the invoice
   states itself governs.
 """
@@ -46,7 +47,12 @@ from ....domain.transactions.raw_transaction import RawProvenance, RawTransactio
 from ...invoices.catalogue_creation import build_catalogue_invoice
 from ...invoices.tests.catalogue_creation_fakes import in_memory_catalogue_creation_ports
 from ...ledger.preflight import HeldTransactionCatalogue
-from ..invoice_iva_source import period_invoice_iva_side
+from ..invoice_iva_source import (
+    InvoiceIvaFinding,
+    InvoiceIvaFindingReason,
+    PeriodInvoiceIvaSide,
+    period_invoice_iva_side,
+)
 from ..iva_ledger_apportionment import resolve_iva_ledger_binding_values
 
 _YEAR = filing_year_envelope().horizon
@@ -167,12 +173,12 @@ def _paid_by(invoice: Invoice, *movements: Transaction) -> Invoice:
     )
 
 
-def _observations(
+def _side(
     invoices: tuple[Invoice, ...],
     movements: tuple[Transaction, ...],
     operation: PinnedAuthorityOperation,
-) -> tuple[IvaLedgerObservation, ...]:
-    """The period's IVA observations, through the invoice side calculation and readiness share."""
+) -> PeriodInvoiceIvaSide:
+    """The period's invoice side, as calculation and readiness share it."""
     window = TransactionCatalogue.from_transactions(movements)
     side = period_invoice_iva_side(
         invoices,
@@ -183,7 +189,16 @@ def _observations(
         operation=operation,
     )
     assert side.contradicted == ()
-    return side.source.observations
+    return side
+
+
+def _observations(
+    invoices: tuple[Invoice, ...],
+    movements: tuple[Transaction, ...],
+    operation: PinnedAuthorityOperation,
+) -> tuple[IvaLedgerObservation, ...]:
+    """The period's IVA observations, through the invoice side calculation and readiness share."""
+    return _side(invoices, movements, operation).source.observations
 
 
 def _revision(operation: PinnedAuthorityOperation) -> ModeloRevision:
@@ -225,7 +240,9 @@ def test_an_issued_invoices_irpf_retencion_neither_blocks_nor_reaches_modelo_303
     The sale's base and cuota reach boxes 07 and 09; the 300.00 withheld leaves
     no unrouted quantity and adds nothing to any box.
     """
-    sale = _withheld_domestic_sale(authority_operation)
+    sale = _withheld_domestic_sale(authority_operation).model_copy(
+        update={"iva_category": IvaCategory("domestic_general")}
+    )
     assert sale.retention_amount == Decimal("300.00")
     revision = _revision(authority_operation)
 
@@ -237,20 +254,20 @@ def test_an_issued_invoices_irpf_retencion_neither_blocks_nor_reaches_modelo_303
     assert {value for value in resolved.values() if value} == {Decimal("2000.00"), Decimal("420.00")}
 
 
-def test_without_a_classified_movement_the_zero_rated_base_stays_unrouted_and_named(
+def test_without_a_classified_movement_the_invoice_counts_under_no_regime_and_is_named(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """A genuine Modelo 303 base no box draws still blocks, and the screen names its row and amount."""
+    """With no category the 0 % base is not read as domestic: it reaches no box and a finding names the invoice."""
     invoice = _eu_service(authority_operation)
     revision = _revision(authority_operation)
 
-    observations = _observations((invoice,), (), authority_operation)
+    side = _side((invoice,), (), authority_operation)
 
-    (unrouted,) = unrouted_ledger_iva_quantities(revision, observations)
-    assert unrouted.fact == "base_amount_sum"
-    assert unrouted.total == _SERVICE_BASE
-    assert [row.ledger_id for row in unrouted.observations] == [f"invoice:{invoice.invoice_id}:0"]
-    assert _resolved(revision, observations, authority_operation).get(_CASILLA_59, Decimal("0")) == Decimal("0")
+    assert side.source.observations == ()
+    assert side.source.findings == (
+        InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=invoice.invoice_id),
+    )
+    assert unrouted_ledger_iva_quantities(revision, side.source.observations) == ()
 
 
 def test_movements_that_disagree_ground_no_category(authority_operation: PinnedAuthorityOperation) -> None:
@@ -263,10 +280,13 @@ def test_movements_that_disagree_ground_no_category(authority_operation: PinnedA
     invoice = _paid_by(_eu_service(authority_operation), *movements)
     revision = _revision(authority_operation)
 
-    observations = _observations((invoice,), movements, authority_operation)
+    side = _side((invoice,), movements, authority_operation)
 
-    (unrouted,) = unrouted_ledger_iva_quantities(revision, observations)
-    assert unrouted.total == _SERVICE_BASE
+    assert side.source.observations == ()
+    assert side.source.findings == (
+        InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=invoice.invoice_id),
+    )
+    assert unrouted_ledger_iva_quantities(revision, side.source.observations) == ()
 
 
 def test_a_category_the_invoice_states_governs_its_paying_movement(

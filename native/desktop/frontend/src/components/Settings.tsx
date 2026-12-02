@@ -220,24 +220,6 @@ export function Settings({
             onChange={(terminals) => setPrefs({ ...prefs, terminals })}
           />
           <Choice
-            label={t("desktop.settings.docs_and_tui")}
-            value={prefs.orientation}
-            options={[
-              ["row", t("desktop.settings.side_by_side")],
-              ["column", t("desktop.settings.stacked")],
-            ]}
-            onChange={(orientation) => setPrefs({ ...prefs, orientation })}
-          />
-          <Choice
-            label={t("desktop.settings.first_pane")}
-            value={prefs.order}
-            options={[
-              ["docs", t("desktop.pane.docs")],
-              ["tui", t("desktop.pane.tui")],
-            ]}
-            onChange={(order) => setPrefs({ ...prefs, order })}
-          />
-          <Choice
             label={t("desktop.settings.terminal_text")}
             value={prefs.fontSize}
             options={TERMINAL_FONT_SIZES.map(

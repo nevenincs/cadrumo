@@ -9,32 +9,31 @@ import {
   submit,
 } from "../support/scenarioShell";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 
-// The TUI's workspace never opens by itself: not at a launch, whatever was
-// saved, not at sign-in, not from a view, a page's button or the messages.
-// Only the rail button, its chord, the palette and an explicit choice open
-// it. Nothing is said to have been moved when nobody dragged anything.
+// The window embeds no TUI, which is run from the command line: no launch,
+// saved arrangement, sign-in, view, page button or the messages brings one
+// into it or starts one. Nothing is said to have been moved when nobody
+// dragged anything.
 
-const workspace = (target: Page) => target.locator(".pane-tui");
 const dockStatus = (target: Page) =>
   target.locator("[data-dock-workspace] > [role=status]");
 
 async function staysClosed(target: Page) {
-  await expect(workspace(target)).toBeHidden();
-  await expect(
-    target
-      .getByRole("navigation", { name: label("desktop.rail.label") })
-      .getByRole("button", { name: label("desktop.rail.tui"), exact: true }),
-  ).toHaveAttribute("aria-pressed", "false");
+  await expect(target.locator(".pane-tui")).toHaveCount(0);
+  await expect(target.locator('[data-terminal="tui"]')).toHaveCount(0);
+  await expect(target.locator('.rail [data-rail="tui"]')).toHaveCount(0);
   await expect(dockStatus(target)).toHaveText("");
+  const calls = await target.evaluate(() => window.__scenarioHostCalls ?? []);
+  expect(calls.filter((call) => call.startsWith("openTerminal tui"))).toEqual(
+    [],
+  );
 }
 
 test.beforeEach(async ({ page: target }) => {
   await startFromDocs(target);
 });
 
-test("a launch opens no workspace and says nothing was moved", async ({
+test("a launch shows no TUI and says nothing was moved", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
@@ -42,18 +41,19 @@ test("a launch opens no workspace and says nothing was moved", async ({
   await staysClosed(target);
 });
 
-test("a workspace saved open and maximized stays closed at the launch", async ({
+test("a TUI saved open and maximized is not brought back at the launch", async ({
   page: target,
 }) => {
+  // Saved by a window that still embedded the TUI.
   await seedLayout(target, {
-    layout: { page: "docs", tuiShown: true, maximized: "tui" },
+    layout: { page: "docs", docsShown: true, tuiShown: true, maximized: "tui" },
   });
   await open(target, "signed-in");
   await expect(target.locator(".docs-frame")).toBeVisible();
   await staysClosed(target);
 });
 
-test("signing in opens no workspace", async ({ page: target }) => {
+test("signing in starts no TUI", async ({ page: target }) => {
   await open(target, "signed-out");
   await expect(target.locator(".sign-in")).toBeVisible();
   await password(target).fill("demo");
@@ -62,9 +62,7 @@ test("signing in opens no workspace", async ({ page: target }) => {
   await staysClosed(target);
 });
 
-test("every view of the rail opens without the workspace", async ({
-  page: target,
-}) => {
+test("every view of the rail opens without a TUI", async ({ page: target }) => {
   await open(target, "signed-in");
   const opened: string[] = [];
   for (const id of [
@@ -97,7 +95,7 @@ test("every view of the rail opens without the workspace", async ({
   }
 });
 
-test("the messages, from the rail and the palette, open no workspace", async ({
+test("the messages, from the rail and the palette, start no TUI", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
@@ -116,22 +114,11 @@ test("the messages, from the rail and the palette, open no workspace", async ({
   await staysClosed(target);
 });
 
-test("the declarations' AEAT sync opens no workspace", async ({
-  page: target,
-}) => {
+test("the declarations' AEAT sync starts no TUI", async ({ page: target }) => {
   await open(target, "aeat-sync", "&bar=off");
   await target.locator("[data-rail=declarations]").click();
   await expect(target.locator(".declarations-aeat-sync")).toBeVisible();
   await target.locator(".declarations-aeat-sync").click();
   await expect(target.locator(".aeat-sync-page")).toBeVisible();
   await staysClosed(target);
-});
-
-test("the rail button opens the workspace, and says nothing was moved", async ({
-  page: target,
-}) => {
-  await open(target, "signed-in");
-  await staysClosed(target);
-  await showTui(target);
-  await expect(dockStatus(target)).toHaveText("");
 });

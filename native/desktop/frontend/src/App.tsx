@@ -41,7 +41,6 @@ import { useDocsFrameState } from "./shell/useDocsFrameState";
 import { useDocsNavigation } from "./shell/useDocsNavigation";
 import { useFocusCycle } from "./shell/useFocusCycle";
 import { useFocusWish } from "./shell/useFocusWish";
-import { useGateFocus } from "./shell/useGateFocus";
 import { useHostClipboard } from "./shell/useHostClipboard";
 import { useHostNotices } from "./shell/useHostNotices";
 import { useLogControls } from "./shell/useLogControls";
@@ -137,7 +136,7 @@ export function App({ host }: { host: Host }) {
     guardNavigation,
     setSettingsOpen,
   });
-  const { gated, phase, signedIn, reader, signInButton } = signIn;
+  const { phase, signedIn, reader } = signIn;
   const views = host.views;
   const visibility = useWorkspaceVisibility({
     host,
@@ -149,7 +148,6 @@ export function App({ host }: { host: Host }) {
     viewportWidth: arrangement.viewportWidth,
     railWidth: metrics.railWidth,
     splitMinA: metrics.splitMinA,
-    splitMinBRow: metrics.splitMinBRow,
     agentMin: metrics.agentMin,
     docsMin: metrics.docsMin,
     panelMin: metrics.panelMin,
@@ -168,7 +166,6 @@ export function App({ host }: { host: Host }) {
     operationsVisible,
     declarationsVisible,
     browserVisible,
-    tuiVisible,
     panelVisible,
     agentVisible,
   } = visibility;
@@ -227,7 +224,7 @@ export function App({ host }: { host: Host }) {
     setMaximized,
     setPage,
   });
-  const { scheme, terminalTheme } = useWindowAppearance({
+  const { terminalTheme } = useWindowAppearance({
     docsTheme: docsFrame.docsTheme,
     prefersDark: arrangement.prefersDark,
     prefs,
@@ -321,15 +318,7 @@ export function App({ host }: { host: Host }) {
     t,
   });
   const { grantFocus, focusView, focusRail } = useFocusWish({
-    signInButton,
     terminals,
-  });
-  useGateFocus({
-    gated,
-    phase,
-    signInDismissed: signIn.signInDismissed,
-    tuiVisible,
-    focusView,
   });
 
   const columns = useColumnCommands({
@@ -346,7 +335,6 @@ export function App({ host }: { host: Host }) {
     activePanes,
     agentVisible,
     agentFits: visibility.agentFits,
-    tuiVisible,
     docsVisible,
     mainOccupied: visibility.mainOccupied,
     wantsAgent: navigation.wantsAgent,
@@ -355,10 +343,8 @@ export function App({ host }: { host: Host }) {
   const cycleFocus = useFocusCycle({
     agentVisible,
     firstPaneShown,
-    tuiVisible,
     panelVisible,
     activePanes,
-    gated,
     status: sessions.status,
     focusView,
     focusRail,
@@ -372,7 +358,6 @@ export function App({ host }: { host: Host }) {
     calendarPage: navigation.calendarPage,
     aeatSyncPage: navigation.aeatSyncPage,
     docs,
-    signInButton,
     agentBody: navigation.agentBody,
   });
 
@@ -407,19 +392,14 @@ export function App({ host }: { host: Host }) {
     historyForward: history.forward,
     patch,
     layout,
-    prefs,
     maximized,
     setMaximized,
     toggleMaximize,
     agentVisible,
-    tuiVisible,
     docsVisible,
     firstPaneShown,
     panelVisible,
     activePanes,
-    narrowedPanes: arrangement.narrowedPanes,
-    changeDocking: arrangement.changeDocking,
-    setPrefs,
     selectLogLevel: logs.selectLogLevel,
     openTab,
     setFilters: logs.setFilters,
@@ -509,15 +489,11 @@ export function App({ host }: { host: Host }) {
   });
   const panelMaximized = useWorkspaceFocus({
     agentVisible,
-    tuiVisible,
     firstPaneShown,
     maximized,
-    gated,
-    tuiPhase: sessions.status.tui.phase,
     tab: layout.tab,
     focusView,
     focusRail,
-    signInButton,
     profilePage: navigation.profilePage,
     ledgerPage: navigation.ledgerPage,
     declarationsPage: navigation.declarationsPage,
@@ -532,14 +508,10 @@ export function App({ host }: { host: Host }) {
     wantsAgent: navigation.wantsAgent,
   });
 
-  const { maximizeControl, splitControls } = paneControls({
+  const { maximizeControl } = paneControls({
     t,
     maximized,
-    firstPaneShown,
-    tuiVisible,
-    prefs,
     byId,
-    runAction,
     toggleMaximize,
   });
   const { top: railTop, bottom: railBottom } = railItems({
@@ -559,7 +531,6 @@ export function App({ host }: { host: Host }) {
     reader,
     messages,
     agentVisible,
-    tuiVisible,
     docsVisible,
     firstPaneShown,
     profileOn: visibility.profileOn,
@@ -636,7 +607,6 @@ export function App({ host }: { host: Host }) {
       calendarPage={navigation.calendarPage}
       toggleMaximize={toggleMaximize}
       maximizeControl={maximizeControl}
-      splitControls={splitControls}
       closePage={closePage}
       routedLedger={setup.routedLedger}
       modelList={modelList}
@@ -771,9 +741,7 @@ export function App({ host }: { host: Host }) {
               t={t}
               locale={locale}
               account={account}
-              phase={phase}
               signedIn={signedIn}
-              scheme={scheme}
               terminalTheme={terminalTheme}
               terminalFontSize={metrics.terminalFontSize}
               status={sessions.status}
@@ -782,8 +750,6 @@ export function App({ host }: { host: Host }) {
               isShellChord={isShellChord}
               terminalMenu={terminalMenu}
               recordMenu={recordMenu}
-              signInButton={signInButton}
-              askSignIn={signIn.askSignIn}
               agentControl={agentControl}
               agentBody={navigation.agentBody}
               openMenu={overlays.openMenu}
@@ -794,16 +760,13 @@ export function App({ host }: { host: Host }) {
               byId={byId}
               runAction={runAction}
               maximizeControl={maximizeControl}
-              splitControls={splitControls}
               layout={layout}
-              prefs={prefs}
               setLayout={setLayout}
               maximized={maximized}
               setMaximized={setMaximized}
               patch={patch}
               docking={arrangement.docking}
               changeDocking={arrangement.changeDocking}
-              setNarrowedPanes={arrangement.setNarrowedPanes}
               dockMinimumWidths={visibility.dockMinimumWidths}
               dockBesideWidths={visibility.dockBesideWidths}
               dockMinimumHeights={visibility.dockMinimumHeights}
@@ -822,7 +785,6 @@ export function App({ host }: { host: Host }) {
               closePage={closePage}
               setBrowserKeptFor={memories.setBrowserKeptFor}
               agentVisible={agentVisible}
-              tuiVisible={tuiVisible}
               panelVisible={panelVisible}
               activePanes={activePanes}
               pageOn={pageOn}
@@ -891,7 +853,6 @@ export function App({ host }: { host: Host }) {
               setManagingProfiles={signIn.setManagingProfiles}
               askNewProfile={signIn.askNewProfile}
               signInOpener={signIn.signInOpener}
-              signInButton={signInButton}
               calendarPage={navigation.calendarPage}
               docs={docs}
               grantFocus={grantFocus}
@@ -899,7 +860,6 @@ export function App({ host }: { host: Host }) {
               focusRail={focusRail}
               panelMaximized={panelMaximized}
               tab={layout.tab}
-              tuiVisible={tuiVisible}
             />
           </div>
         </div>

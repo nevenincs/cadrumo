@@ -191,7 +191,6 @@ test("one details panel survives responsive changes without rereading its help",
   await seedLayout(target, {
     layout: {
       agentShown: false,
-      tuiShown: false,
       docsShown: true,
       page: "docs",
     },

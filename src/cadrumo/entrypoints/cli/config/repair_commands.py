@@ -28,6 +28,7 @@ from ....application.diagnostics_repair_documents import (
     quarantine_document,
     repair_report_document,
     reset_progress_document,
+    resolved_payload,
 )
 from ....core.bucket_pointer import resolve_active_bucket_id
 from ....core.json_contract import strict_round_trip
@@ -48,8 +49,9 @@ def repair(ctx: typer.Context) -> None:
     from ..state_projection_support import diagnostics_ports
 
     report = build_config_repair_report(ports=diagnostics_ports(ctx))
-    document = repair_report_document(report, resolve_action=resolve_cli_precondition_action)
-    result = strict_round_trip(ConfigRepairResult, document)
+    result = resolved_payload(
+        ConfigRepairResult, repair_report_document(report), resolve_action=resolve_cli_precondition_action
+    )
     lines = render_config_repair_text(report).splitlines()
     emit_envelope(
         ctx,

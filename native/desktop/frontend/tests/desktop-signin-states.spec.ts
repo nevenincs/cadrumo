@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { label } from "./support/strings";
-import { revealTui, signInHost, signInState } from "./support/desktopShell";
+import { signInHost, signInState } from "./support/desktopShell";
 
 test.beforeEach(async ({ page: target }) => {
   // Start each test from the default layout, once: a reload inside a test must
@@ -12,7 +12,7 @@ test.beforeEach(async ({ page: target }) => {
   });
 });
 
-test("throttling counts down and sign-in opens the TUI only on request", async ({
+test("throttling counts down, and a page offers sign-in again after signing out", async ({
   page: target,
 }) => {
   await signInHost(target);
@@ -47,10 +47,6 @@ test("throttling counts down and sign-in opens the TUI only on request", async (
   await expect(target.getByLabel(label("desktop.signin.password"))).toHaveCount(
     0,
   );
-  expect((await signInState(target)).tuiStarts).toBe(0);
-  await revealTui(target);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
-  expect((await signInState(target)).tuiStarts).toBe(1);
   await target
     .getByRole("button", { name: label("desktop.titlebar.profile_menu") })
     .click();
@@ -73,11 +69,8 @@ test("throttling counts down and sign-in opens the TUI only on request", async (
       window as unknown as { __signInTest: { releaseStatus: () => void } }
     ).__signInTest.releaseStatus(),
   );
-  // Signing out here leaves the signed-out pane; the dialog is not thrown
+  // Signing out here leaves the window signed out; the dialog is not thrown
   // back at the person who has just chosen to sign out.
-  await expect(
-    target.getByText(label("desktop.signin.signed_out_lead")),
-  ).toBeVisible();
   // The product kept the saved automation setting and reports that no issued
   // key can admit: the menu, still open on the sign-out, says nothing of
   // access that is not there.
@@ -92,7 +85,6 @@ test("throttling counts down and sign-in opens the TUI only on request", async (
   await expect(
     target.getByLabel(label("desktop.signin.password"), { exact: true }),
   ).toHaveCount(0);
-  await expect.poll(async () => (await signInState(target)).tuiCloses).toBe(1);
   await target.evaluate(async () => {
     (
       window as unknown as { __signInTest: { releaseStatus: () => void } }
@@ -102,17 +94,17 @@ test("throttling counts down and sign-in opens the TUI only on request", async (
     );
   });
   await target.keyboard.press("Escape");
+  await target.locator('[data-rail="calendar"]').click();
   await target
-    .locator(".pane-tui")
+    .locator(".calendar-page")
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await expect(
     target.getByLabel(label("desktop.signin.password"), { exact: true }),
   ).toBeFocused();
-  expect((await signInState(target)).tuiStarts).toBe(1);
 });
 
-test("a locked profile is said beside the sign-in form, which stays available and never leads to the TUI", async ({
+test("a locked profile is said beside the sign-in form, which stays available", async ({
   page: target,
 }) => {
   await signInHost(target);
@@ -127,7 +119,7 @@ test("a locked profile is said beside the sign-in form, which stays available an
     window.dispatchEvent(new Event("focus"));
   });
   const dialog = target.locator(".sign-in");
-  const gate = target.locator(".pane-tui [data-slot=empty]");
+  const gate = target.locator(".calendar-page");
   const password = dialog.getByLabel(label("desktop.signin.password"), {
     exact: true,
   });
@@ -135,16 +127,16 @@ test("a locked profile is said beside the sign-in form, which stays available an
     name: label("desktop.signin.submit"),
     exact: true,
   });
-  // Said in the dialog, with the form beside it and no way to the TUI.
+  // Said in the dialog, with the form beside it.
   await expect(dialog).toContainText(
     label("desktop.signin.refused.profile_locked"),
   );
   await expect(password).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /TUI/ })).toHaveCount(0);
-  // Put aside, the pane behind it says the same, with the way to try again.
+  // Put aside, a page of the profile says the same, with the way to try
+  // again.
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await revealTui(target);
+  await target.locator('[data-rail="calendar"]').click();
   await expect(gate).toContainText(
     label("desktop.signin.refused.profile_locked"),
   );
@@ -153,7 +145,6 @@ test("a locked profile is said beside the sign-in form, which stays available an
     exact: true,
   });
   await expect(again).toBeVisible();
-  await expect(gate.getByRole("button", { name: /TUI/ })).toHaveCount(0);
   await again.click();
   await expect(password).toBeFocused();
   // A try is refused again, said again, and the form is still there.
@@ -166,7 +157,6 @@ test("a locked profile is said beside the sign-in form, which stays available an
     label("desktop.signin.refused.profile_locked"),
   );
   await expect(password).toBeEnabled();
-  expect((await signInState(target)).tuiStarts).toBe(0);
   // The profile is unlocked in the host: the next try signs in.
   const reads = (await signInState(target)).statusReads as number;
   await target.evaluate(() => {
@@ -182,14 +172,11 @@ test("a locked profile is said beside the sign-in form, which stays available an
   await password.fill("secret á漢");
   await submit.click();
   await expect(password).toHaveCount(0);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
-  expect((await signInState(target)).tuiStarts).toBe(1);
   expect((await signInState(target)).submissions).toBe(2);
 });
 
 // A refusal is the reason the last try failed. Whatever its code, the dialog
-// and the account menu still offer sign-in afterwards, and neither sends the
-// person to the TUI to unlock, recover or sign in.
+// and the account menu still offer sign-in afterwards.
 const REFUSALS = {
   PROFILE_LOCKED: label("desktop.signin.refused.profile_locked"),
   KEYRING_UNAVAILABLE: label("desktop.signin.refused.keyring_unavailable"),
@@ -202,7 +189,7 @@ const REFUSALS = {
 } as const;
 
 for (const [code, said] of Object.entries(REFUSALS))
-  test(`${code}: said as the reason of the last try, with sign-in still offered and no way to the TUI`, async ({
+  test(`${code}: said as the reason of the last try, with sign-in still offered`, async ({
     page: target,
   }) => {
     await signInHost(target);
@@ -225,13 +212,12 @@ for (const [code, said] of Object.entries(REFUSALS))
     await expect
       .poll(async () => (await signInState(target)).submissions)
       .toBe(1);
-    // The reason is said, the form is still there, and the TUI is not offered.
+    // The reason is said, and the form is still there.
     await expect(dialog).toContainText(said);
     await expect(password).toBeVisible();
     await expect(dialog.getByRole("button", signIn)).toBeVisible();
-    await expect(dialog.getByRole("button", { name: /TUI/ })).toHaveCount(0);
 
-    // Put aside, the account menu still offers sign-in, and not the TUI.
+    // Put aside, the account menu still offers sign-in.
     await target.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await target
@@ -239,7 +225,6 @@ for (const [code, said] of Object.entries(REFUSALS))
       .click();
     const menu = target.locator(".account-menu");
     await expect(menu.getByRole("menuitem", signIn)).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: /TUI/ })).toHaveCount(0);
     // What outlasts the attempt is still said there.
     if (code !== "CREDENTIAL_REJECTED") await expect(menu).toContainText(said);
 
@@ -247,7 +232,6 @@ for (const [code, said] of Object.entries(REFUSALS))
     await menu.getByRole("menuitem", signIn).click();
     await expect(dialog).toBeVisible();
     await expect(password).toBeVisible();
-    expect((await signInState(target)).tuiStarts).toBe(0);
   });
 
 test("saved sign-in recovery requires a fresh password and names the selected profile", async ({
@@ -317,7 +301,6 @@ test("saved sign-in recovery requires a fresh password and names the selected pr
     .toBe(true);
   const completed = await signInState(target);
   expect(completed.submissions).toBe(1);
-  expect(completed.tuiStarts).toBe(0);
   await expect(password).toHaveValue("");
 });
 
@@ -359,7 +342,6 @@ test("saved sign-in recovery keeps a wrong-password refusal and permits retry", 
   const result = await signInState(target);
   expect(result.savedClearCalls).toBe(1);
   expect(result.submissions).toBe(1);
-  expect(result.tuiStarts).toBe(0);
   await target.evaluate(() =>
     Object.assign(
       (window as unknown as { __signInTest: object }).__signInTest,
@@ -386,39 +368,6 @@ test("saved sign-in recovery never claims success with no profile", async ({
   expect((await signInState(target)).savedClearCalls).toBe(0);
 });
 
-test("the end of the TUI's session reads the account again", async ({
-  page: target,
-}) => {
-  await signInHost(target);
-  await target.evaluate(() =>
-    Object.assign(
-      (window as unknown as { __signInTest: object }).__signInTest,
-      { submitCode: "" },
-    ),
-  );
-  await target
-    .getByLabel(label("desktop.signin.password"), { exact: true })
-    .fill("secret á漢");
-  await target
-    .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
-    .click();
-  await expect(
-    target.getByLabel(label("desktop.signin.password"), { exact: true }),
-  ).toHaveCount(0);
-  expect((await signInState(target)).tuiStarts).toBe(0);
-  await revealTui(target);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
-  const reads = (await signInState(target)).statusReads as number;
-  await target.evaluate(() =>
-    (
-      window as unknown as { __signInTest: { exitTui: () => void } }
-    ).__signInTest.exitTui(),
-  );
-  await expect
-    .poll(async () => (await signInState(target)).statusReads)
-    .toBeGreaterThan(reads);
-});
-
 test("runtime-unavailable remains distinct from unknown presence", async ({
   page: target,
 }) => {
@@ -436,9 +385,6 @@ test("runtime-unavailable remains distinct from unknown presence", async ({
   await expect(dialog.getByRole("heading")).toHaveText(
     label("desktop.account.services_down"),
   );
-  await expect(target.locator(".pane-tui")).toContainText(
-    label("desktop.account.services_down"),
-  );
   await expect(target.getByText(label("desktop.account.unknown"))).toHaveCount(
     0,
   );
@@ -447,7 +393,6 @@ test("runtime-unavailable remains distinct from unknown presence", async ({
     target.getByLabel(label("desktop.signin.password"), { exact: true }),
   ).toHaveCount(0);
   expect((await signInState(target)).submissions).toBe(0);
-  expect((await signInState(target)).tuiStarts).toBe(0);
 });
 
 test("a login bound to no single desktop session says why and offers no service start", async ({
@@ -510,8 +455,6 @@ test("unsupported platforms hide desktop sign-in and Account", async ({
   page: target,
 }) => {
   await signInHost(target, false);
-  await revealTui(target);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
   await expect(
     target.getByLabel(label("desktop.signin.password"), { exact: true }),
   ).toHaveCount(0);
@@ -530,8 +473,6 @@ test("the desktop host reads the profile's calendar and message counts", async (
   page: target,
 }) => {
   await signInHost(target, false);
-  await revealTui(target);
-  await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
   const messages = target.locator('[data-rail="messages"]');
   await expect(messages).toBeVisible();
   // The count the host passes on, and nothing of the rows behind it.

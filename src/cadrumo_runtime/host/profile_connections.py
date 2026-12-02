@@ -97,6 +97,8 @@ _LOGGER = get_logger(__name__)
 # Lifecycle passes stay this far apart, and where nothing reports a login's
 # changes it is also how often that login is observed.
 _LIFECYCLE_INTERVAL_SECONDS = 0.5
+_UNHELD_WORKER_RECHECK_SECONDS = 5.0
+"""How often a signed-out worker still settling an operation is asked whether it has finished."""
 
 
 def _worker_start_failure_fields(error: BaseException) -> dict[str, DiagnosticValue]:
@@ -691,6 +693,15 @@ class RuntimeProfileConnections(
             host.close()
             self._remove_retired_host(host)
             return None
+        unheld = host.retire_unheld_worker(deadline=time.monotonic() + 15)
+        if unheld is None:
+            # An operation still settling, or an unknown activity, keeps the worker; look again later, not every pass.
+            self._owe_lifecycle_pass(time.monotonic() + _UNHELD_WORKER_RECHECK_SECONDS)
+        elif unheld:
+            with self._guard:
+                self._prepared_profiles.discard(host.store.binding.profile_id)
+            # Watchers read again, so a window still showing this profile prepares a fresh, key-free worker.
+            self._sign_in_changed()
         try:
             host.settle_lost_owners(deadline=time.monotonic() + 2)
         except ExceptionGroup as failure:

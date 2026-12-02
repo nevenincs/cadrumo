@@ -256,19 +256,6 @@ impl<'a> Screen<'a> {
         }
     }
 
-    fn until_raw(&mut self, needle: &[u8]) {
-        let deadline = Instant::now() + WAIT;
-        while !self
-            .raw
-            .windows(needle.len())
-            .any(|window| window == needle)
-        {
-            assert!(self.exited.is_none(), "exited before {needle:?}");
-            assert!(Instant::now() < deadline, "no {needle:?}: {}", self.text());
-            self.pump(Duration::from_millis(50));
-        }
-    }
-
     /// The rest of the last printed line starting with `key`.
     fn value(&self, key: &str) -> String {
         let text = self.text();
@@ -389,57 +376,6 @@ async fn python_kind_is_a_repl_in_workspace_with_the_pinned_storage_root() {
     state.stop().unwrap();
 }
 
-#[tokio::test]
-async fn tui_kind_draws_the_alternate_screen_from_the_workspace_with_pinned_storage() {
-    let launch = launch().await;
-    let storage = launch.working_directory.clone();
-    let workspace = launch.console_workspace.clone();
-    let state = TerminalState::new(launch);
-    let (sink, frames) = collector();
-    let id = state
-        .open_with(
-            Kind::Tui,
-            120,
-            40,
-            sink,
-            state.document(),
-            &ConsoleEnvironment::base(),
-        )
-        .unwrap();
-    let control = Registered(&state, id);
-    let mut screen = Screen::new(frames, &control);
-    screen.until_raw(b"\x1b[?1049h");
-    state
-        .with_session(id, |session| session.resize(100, 30))
-        .unwrap();
-    control.write(b"\x1b[B\t").unwrap();
-    let began = Instant::now();
-    state.close(id).unwrap();
-    assert!(began.elapsed() < SETTLE_BOUND);
-    assert_eq!(
-        control.ack(0).unwrap_err().code,
-        ErrorCode::SessionUnavailable,
-        "a closed session must refuse acks"
-    );
-
-    // The same launch, probing its working directory and resolved root.
-    let program = Program {
-        arguments: arguments(&[
-            "-u",
-            "-c",
-            "import os; from cadrumo.core.storage_environment import configured_storage_root as r; print('CWD=' + os.getcwd()); print('ROOT=' + str(r()))",
-        ]),
-        ..Program::for_kind(&state.launch, Kind::Tui).unwrap()
-    };
-    let (sink, frames) = collector();
-    let probe = Session::start(program, 1000, 40, sink, state.launch.diagnostics.clone()).unwrap();
-    let mut screen = Screen::new(frames, &probe);
-    assert_eq!(screen.exit(WAIT), Some(0));
-    assert!(same_path(Path::new(&screen.value("CWD=")), &workspace));
-    assert!(same_path(Path::new(&screen.value("ROOT=")), &storage));
-}
-
-#[cfg(windows)]
 #[tokio::test]
 async fn console_kind_is_the_absolute_platform_shell_with_package_bin_first() {
     let launch = launch().await;
@@ -945,7 +881,7 @@ async fn a_page_load_settles_every_kind_and_new_sessions_replace_them() {
     let launch = launch().await;
     let state = TerminalState::new(launch);
     let (python_sink, python_frames) = collector();
-    let (tui_sink, tui_frames) = collector();
+    let (console_sink, console_frames) = collector();
     let python = state
         .open_with(
             Kind::Python,
@@ -956,12 +892,12 @@ async fn a_page_load_settles_every_kind_and_new_sessions_replace_them() {
             &ConsoleEnvironment::base(),
         )
         .unwrap();
-    let tui = state
+    let console = state
         .open_with(
-            Kind::Tui,
+            Kind::Console,
             120,
             40,
-            tui_sink,
+            console_sink,
             state.document(),
             &ConsoleEnvironment::base(),
         )
@@ -969,10 +905,10 @@ async fn a_page_load_settles_every_kind_and_new_sessions_replace_them() {
     let python_control = Registered(&state, python);
     let mut python_screen = Screen::new(python_frames, &python_control);
     python_screen.until(">>> ");
-    let tui_control = Registered(&state, tui);
-    let mut tui_screen = Screen::new(tui_frames, &tui_control);
-    tui_screen.until_raw(b"\x1b[?1049h");
-    drop((python_screen, tui_screen));
+    let console_control = Registered(&state, console);
+    let mut console_screen = Screen::new(console_frames, &console_control);
+    console_screen.until("PS ");
+    drop((python_screen, console_screen));
 
     state.page_load(PageLoadEvent::Finished);
     assert!(state.with_session(python, |s| Ok(s.live())).unwrap());
@@ -981,7 +917,7 @@ async fn a_page_load_settles_every_kind_and_new_sessions_replace_them() {
     let elapsed = began.elapsed();
     eprintln!("page load settled both kinds in {elapsed:.2?}");
     assert!(elapsed < SETTLE_BOUND);
-    for id in [python, tui] {
+    for id in [python, console] {
         assert_eq!(
             state.with_session(id, |_| Ok(())).unwrap_err().code,
             ErrorCode::SessionUnavailable
@@ -998,7 +934,7 @@ async fn a_page_load_settles_every_kind_and_new_sessions_replace_them() {
             &ConsoleEnvironment::base(),
         )
         .unwrap();
-    assert!(reopened > tui);
+    assert!(reopened > console);
     let control = Registered(&state, reopened);
     let mut screen = Screen::new(frames, &control);
     screen.until(">>> ");
@@ -1168,19 +1104,17 @@ mod relocated {
             .collect();
         assert_eq!(pinned, std::slice::from_ref(&explicit));
 
-        // Every terminal kind, through its own launch configuration.
-        for kind in [Kind::Python, Kind::Tui] {
-            let report = reports.join("kind.json");
-            let program = Program {
-                arguments: arguments(&["-u", "-c", PROBE, &report.to_string_lossy()]),
-                ..Program::for_kind(&launch, kind).unwrap()
-            };
-            let directory = program.directory.clone();
-            assert_eq!(run(program, &launch), Some(0), "{kind:?} exit");
-            let expected = &launch.console_workspace;
-            assert!(same_path(&directory, expected), "{kind:?} directory");
-            assert_resolves(&read_report(&report), &explicit, expected);
-        }
+        // The interpreter kind, through its own launch configuration.
+        let report = reports.join("kind.json");
+        let program = Program {
+            arguments: arguments(&["-u", "-c", PROBE, &report.to_string_lossy()]),
+            ..Program::for_kind(&launch, Kind::Python).unwrap()
+        };
+        let directory = program.directory.clone();
+        assert_eq!(run(program, &launch), Some(0), "python exit");
+        let expected = &launch.console_workspace;
+        assert!(same_path(&directory, expected), "python directory");
+        assert_resolves(&read_report(&report), &explicit, expected);
         // Children whose working directory lies inside and outside the root.
         for (directory, name) in [(&inside, "inside.json"), (&outside, "outside.json")] {
             let configuration = child(&launch, directory, launch.child.environment().clone());

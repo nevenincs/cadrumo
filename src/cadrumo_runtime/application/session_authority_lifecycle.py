@@ -59,6 +59,11 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
             self._retire(retired, reason=reason, kind=kind)
             return tuple(sorted(retired))
 
+    def holds_no_access(self: SessionAuthorityLifecycle) -> bool:
+        """Whether no lease, suspended lease, unfinished retirement or admission under way remains."""
+        with self.owner.admission_guard():
+            return not (self._sessions or self._suspended or self._pending_retirements or self._admissions)
+
     def disconnect(self: SessionAuthorityLifecycle, connection_id: UUID) -> None:
         """Irreversibly retire this connection and all of its dependent leases."""
         with self.owner.admission_guard():

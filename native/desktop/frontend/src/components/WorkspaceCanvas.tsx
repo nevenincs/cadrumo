@@ -25,7 +25,6 @@ export function WorkspaceCanvas({
         {(
           [
             ["agent.toggle", "agent", "desktop.agent.show", offersAgent],
-            ["tui.toggle", "tui", "desktop.tui.show", true],
             ["docs.toggle", "book", "desktop.docs.show", true],
           ] as const
         ).map(

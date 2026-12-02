@@ -41,11 +41,10 @@ const DOCS_BACK: Chord = {
   key: "←",
   scope: "docs",
 };
-const TUI: Chord = {
-  mod: true,
-  shift: true,
-  code: "KeyT",
-  key: "T",
+const PANEL: Chord = {
+  ctrl: true,
+  code: "Backquote",
+  key: "`",
   scope: "global",
 };
 
@@ -90,9 +89,9 @@ export const IconsAndShortcuts: Story = {
           Back
           <DropdownMenuShortcut chord={DOCS_BACK} />
         </DropdownMenuItem>
-        <DropdownMenuItem icon="tui">
-          Show the TUI
-          <DropdownMenuShortcut chord={TUI} />
+        <DropdownMenuItem icon="console">
+          Show the panel
+          <DropdownMenuShortcut chord={PANEL} />
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem icon="zoomIn">

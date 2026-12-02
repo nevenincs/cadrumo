@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type SetStateAction } from "react";
 import {
+  DOCK_PANES,
   dockPanes,
   initialDockLayout,
   returnDockPane,
@@ -13,17 +14,8 @@ export function useShellLayout() {
   const initial = useMemo(loadState, []);
   const [prefs, setPrefs] = useState<Prefs>(initial.prefs);
   const [layout, setLayout] = useState<Layout>(() => {
-    let docking =
-      initial.layout.docking ??
-      initialDockLayout(initial.prefs, initial.layout);
-    for (const pane of [
-      "agent",
-      "docs",
-      "tui",
-      "console",
-      "python",
-      "logs",
-    ] as const) {
+    let docking = initial.layout.docking ?? initialDockLayout(initial.layout);
+    for (const pane of DOCK_PANES) {
       if (
         !dockPanes(docking.root).includes(pane) &&
         !docking.floating.some((item) => item.pane === pane)
@@ -32,15 +24,15 @@ export function useShellLayout() {
     }
     return { ...initial.layout, docking };
   });
-  const docking = layout.docking ?? initialDockLayout(prefs, layout);
+  const docking = layout.docking ?? initialDockLayout(layout);
   const changeDocking = useCallback(
     (update: (current: DockLayout) => DockLayout) => {
       setLayout((current) => ({
         ...current,
-        docking: update(current.docking ?? initialDockLayout(prefs, current)),
+        docking: update(current.docking ?? initialDockLayout(current)),
       }));
     },
-    [prefs],
+    [],
   );
   const setMaximized = useCallback((update: SetStateAction<Maximized>) => {
     setLayout((current) => ({

@@ -381,6 +381,7 @@ def domestic_iva_invoice(
             "counterparty_name": "Cliente ES" if kind is CatalogueInvoiceKind.ISSUED else "Proveedor ES",
             "counterparty_tax_id": counterparty_tax_id,
             "counterparty_country": counterparty_country,
+            "iva_category": "domestic_general",
             "base_total": taxable_base,
             "iva_total": iva_amount,
             "grand_total": taxable_base + iva_amount,

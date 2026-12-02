@@ -86,7 +86,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
-from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.modelos.source_disagreement import DisagreementDecimalValue, SourceDisagreementRole
 from cadrumo.domain.modelos.verification_report import VerificationCompletenessStatus
@@ -168,6 +168,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
         counterparty_name="Cliente de prueba SL",
         counterparty_tax_id="B00010157",
         counterparty_country="ES",
+        iva_category=IvaCategory("domestic_general"),
         invoice_number="EMI-2026-1T",
         issued_at=date(2026, 2, 10),
         taxable_base=Decimal("11428.57"),

@@ -239,6 +239,7 @@ def test_an_ordinary_rated_line_still_routes_through_the_standard_path() -> None
             "bucket_id": "29292929-2929-4929-8929-292929292929",
             "kind": InvoiceKind.ISSUED.value,
             "invoice_number": "F-2024-0045",
+            "iva_category": "domestic_general",
             "issued_at": _DEVENGO.isoformat(),
             "counterparty_name": "Cliente Nacional",
             "counterparty_tax_id": "12345678Z",

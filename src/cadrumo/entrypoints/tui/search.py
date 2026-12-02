@@ -33,6 +33,7 @@ from .navigation import (
     TuiFocusIdentityV1,
     TuiNavigationTargetV1,
 )
+from .palette_matching import AccentBlindProvider
 
 
 @runtime_checkable
@@ -320,7 +321,7 @@ class WorkbenchSearchProviderV1(Provider):
             )
 
 
-class WorkbenchCommandProviderV1(Provider):
+class WorkbenchCommandProviderV1(AccentBlindProvider):
     """Expose admitted destinations and registered action identities as commands."""
 
     @override

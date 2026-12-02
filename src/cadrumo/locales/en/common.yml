@@ -4498,6 +4498,7 @@ desktop:
       invoice_cash_accounting_regime_unmodelled: Cash basis
       invoice_category_contradicted: IVA category
       invoice_deduction_family_unresolved: Deduction
+      invoice_iva_category_unresolved: IVA category
       invoice_recargo_not_declarable: Surcharge
       invoice_recargo_split_unresolved: Surcharge
       invoice_rectificativa_deduction_row_undeclarable: Corrected deduction
@@ -4533,6 +4534,8 @@ desktop:
       invoice_category_contradicted: The IVA category does not fit the country
       invoice_deduction_family_unresolved: The invoice does not show which deduction
         applies
+      invoice_iva_category_unresolved: The invoice has no IVA category; record it
+        on the invoice
       invoice_recargo_not_declarable: The surcharge is not the legal rate on its base
       invoice_recargo_split_unresolved: The surcharge does not divide between its
         VAT rates
@@ -5354,9 +5357,7 @@ desktop:
     maximize_docs: Maximize the docs
     maximize_focused: Maximize the focused area
     maximize_panel: Maximize the bottom panel
-    maximize_tui: Maximize workspace
     restore: Restore the layout
-    tui: Workspace
   panel:
     label: Bottom panel
   profile:
@@ -5770,7 +5771,6 @@ desktop:
     python: Python shell
     search: Search
     settings: Settings
-    tui: Workspace
   reference:
     article: Article {article}
     citation: Exact citation
@@ -5818,16 +5818,12 @@ desktop:
     always_dark: Always dark
     appearance: Appearance
     dark: Dark
-    docs_and_tui: Documentation and workspace
-    first_pane: First pane
     follow_docs: Follow docs
     language: Language
     layout_reset: Layout reset
     light: Light
     match_appearance: Match appearance
     reset_layout: Reset layout
-    side_by_side: Side by side
-    stacked: Stacked
     terminal_text: Terminal text
     terminals: Terminals
     title: Settings
@@ -6050,10 +6046,8 @@ desktop:
     submitting: Signing in…
     title: Sign in to Cadrumo
   split:
-    resize: Resize documentation and workspace
-    side_by_side: Put documentation and workspace side by side
-    stack: Stack documentation and workspace
-    swap: Swap documentation and workspace
+    resize: Resize panes
+    swap: Swap panes
   table:
     resize_column: Resize column {column}
   titlebar:
@@ -6072,10 +6066,9 @@ desktop:
     paste_too_large: That is too much text to paste at once.
     previous_close_interrupted: Cadrumo closed during a change; its outcome is unknown.
       Check it before you repeat it.
-  tui:
-    hide: Hide workspace
-    label: Cadrumo workspace
-    show: Show workspace
+    window_failed: The window stopped again soon after it was reloaded. Restart Cadrumo.
+    window_recovered: The window stopped working and was reloaded. Check your last
+      change before you repeat it.
   withholding:
     absences:
       empty: No statements of no withholding in force for {ejercicio}.
@@ -8132,7 +8125,13 @@ tui:
       retention_override_reason: Reason for removing them early
       source_digest: Digest of the backup
       trusted_key: Public key you trust
+    file:
+      change: Change file
+      choose: Choose file
+      choose_folder: Choose folder
+      filter: Files
     hint:
+      file: Choose the file on this computer.
       json: A JSON value.
       optional: Optional.
       path: A path on this computer.
@@ -8145,15 +8144,149 @@ tui:
     passphrase:
       label: Profile password
       required: Enter the profile password.
-    profiles:
-      column:
-        active: Active
-        id: Identifier
-        label: Name
+    result:
+      archive_import:
+        no_recovery: It has no recovery code; you can set one up from this screen.
+        recovery_enrolled: It keeps its recovery code.
+        restored: The profile «{label}» has been restored.
+      archive_inspect:
+        summary: This is a Cadrumo profile backup made on {date}.
+      archive_prepare:
+        read: The backup has been read. You can restore it now.
+      area:
+        all: All areas
+        cache: Temporary copies
+        exports: Exports
+        logs: Activity log
+        state: Profile data
+      inventory:
+        column:
+          area: Area
+          entries: Items
+          reclaimable: Can be freed
+          size: Size
+          state: State
+        total: In total, {entries} items taking up {size}.
+      logs:
+        open: Open the log folder
+        open_hint: Open the folder to see or share the log.
+        where: Cadrumo keeps its activity log in the logs folder of its storage on
+          this computer.
+      occupancy:
+        absent: Not created yet
+        empty: Empty
+        populated: In use
+        unresolved: Could not be read
+      profile_create:
+        created: The profile «{label}» has been created.
+        selected: It is now the profile in use.
+        sign_in: Sign in to start using it.
+      profile_health:
+        capsule_unreadable: The locked store of the profile in use cannot be read.
+        dangling_pointer: The profile in use no longer exists on this computer.
+        incomplete: The profile in use is not fully set up yet.
+        missing_profile_record: The details of the profile in use are missing.
+        none: No profile is in use.
+        pointer_unreadable: The setting that names the profile in use cannot be read.
+        profile_locked: The profile in use is locked until you sign in.
+        profile_record_unreadable: The details of the profile in use cannot be read.
+        ready: The profile in use is ready.
+      profile_list:
+        column:
+          active: In use
+          name: Name
+        create: Create your first profile.
+        empty: There are no profiles on this computer yet.
+      recovery:
+        already_enrolled: This profile already had a recovery code; nothing changed.
+        disabled: The recovery code has been removed.
+        enrolled: The recovery code is set up.
+        none: This profile had no recovery code; nothing changed.
+      repair_profile:
+        can_clear: You can clear the profile-in-use setting; no profile is deleted.
+        cleared: The profile-in-use setting has been cleared.
+        record_readable: The details of {name} can be read.
+        record_unreadable: The details of {name} cannot be read.
+        unnamed: this profile
+      report:
+        check:
+          auth_readiness: AEAT sign-in
+          other: Other check
+          profile_readiness: Profile details
+          profile_storage: Profile in use
+          secure_objects: Encrypted records
+          secure_state: Saved data
+        checks: Checks
+        log_missing: The activity log folder does not exist yet.
+        overall:
+          fail: Something in your installation is not working.
+          not_checked: Some parts of your installation could not be checked; nothing
+            failed.
+          ok: Your installation is in order.
+          warn: Your installation works, but something is worth a look.
+        status:
+          fail: Not working
+          not_checked: Not checked
+          ok: In order
+          warn: Worth a look
+        version: Cadrumo version
+      reset:
+        deleted: Deleted
+        none: No reset is under way.
+        pause:
+          pointer_changed: The profile in use changed after the reset started.
+          retention_unresolved: Some profiles are still within their legal retention
+            period.
+          target_state_changed: A profile changed after the reset started.
+        profiles: Profiles
+        remaining: Still to delete
+        resume: Take the reset to the end.
+        status:
+          complete: The reset has finished.
+          incomplete: The reset has not finished yet.
+          paused: The reset is paused.
+      size:
+        bytes: '{amount} bytes'
+        gb: '{amount} GB'
+        kb: '{amount} KB'
+        mb: '{amount} MB'
+        tb: '{amount} TB'
+      storage_check:
+        area_issue: '{area}: {issue}'
+        drifted: Your storage folders are not as they should be.
+        healthy: Your storage folders are in order.
+        issue:
+          missing_path: a folder is missing.
+          path_type_mismatch: there is a file where a folder should be.
+          permissions_drifted: the folder's access permissions have changed.
+        remedy: Create the missing folders; nothing that already exists is touched.
+      storage_init:
+        already_present: Already there
+        created: Folders created
+      storage_reclaim:
+        area: Area
+        refused: '{area} holds data that cannot be recreated, so nothing was deleted;
+          {entries} items remain.'
+        removed: Items removed
+        retained: Items kept
+        would_remove: This would delete {entries} items from {area}.
+      verify:
+        refused:
+          content: The content of this PDF does not match what Cadrumo signed.
+          not_cadrumo: This PDF is not a Cadrumo calculation summary.
+          signature: The signature of this PDF is not valid.
+          store: This PDF does not match the calculations saved on this computer.
+          unreadable: This PDF cannot be read.
+        valid_unpinned: This PDF is a Cadrumo summary and it has not changed since
+          it was signed.
+        verified: This PDF is the one Cadrumo signed and it has not changed.
+        verified_with_later_changes: This PDF is the one Cadrumo signed and it has
+          not changed. The saved calculation has moved on since, for example it was
+          filed or replaced.
     status:
       completed: Done.
-      effect_unknown: The connection ended before an answer arrived ({code}). It may
-        still have run; check before you run it again.
+      effect_unknown: The connection ended before an answer arrived. It may still
+        have run; check before you run it again.
       failed: The local service stopped on a fault ({act}). Its log has the detail.
       failed_unknown: The local service stopped on a fault ({act}). Some records may
         already have changed; check before you run it again.
@@ -8161,11 +8294,9 @@ tui:
       preview: Nothing has changed yet. This is what would happen.
       progress: Asking the local service…
       recovery_declined: You did not confirm the recovery code, so none was set up.
-      refused: Refused ({code}).
-      unreachable: The local service did not accept the request ({code}).
+      refused: This was not done.
+      unreachable: The local service did not accept the request.
     title: Installation and repair
-    verdict:
-      outcome: 'Verification result: {outcome}'
   ledger:
     activity_asset:
       acquisition_candidates: Candidate acquisitions

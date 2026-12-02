@@ -6,6 +6,7 @@
 // publishes come from the IPC contract; the terminal shapes below stand until
 // the contract's terminal block is published.
 
+import type { WebviewRecovery } from "./webviewContract";
 import type {
   AboutInfo,
   DesktopEnvironment,
@@ -39,7 +40,7 @@ import type { InstallationPort } from "./installationHostContract";
 import type { ProviderSettings } from "./providerSettings";
 import type { ProfileViews } from "./views";
 
-export type TerminalKind = "console" | "python" | "tui";
+export type TerminalKind = "console" | "python";
 
 export type AttendanceCandidate = {
   attendance_id: string;
@@ -162,6 +163,8 @@ export interface Host {
   /** How many changes the previous close of this window ended before they
    * reported, once: their outcome is unknown. Zero after a settled close. */
   previousClose?(): Promise<number>;
+  /** Why the host last reloaded this window, once; null when it did not. */
+  webviewRecovery?(): Promise<WebviewRecovery | null>;
   readonly language?: {
     read(): Promise<DesktopLanguage>;
     set(language: string): Promise<DesktopLanguage>;

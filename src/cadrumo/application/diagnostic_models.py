@@ -8,6 +8,7 @@ version surface.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
 
@@ -47,17 +48,40 @@ class DiagnosticStatus(StrEnum):
     FAIL = "fail"
     """The check found a condition that blocks the operation it guards."""
 
+    NOT_CHECKED = "not_checked"
+    """The check could not look, because what it reads is closed to this process.
+
+    A profile store that no open session serves is the ordinary case: the
+    store is not known to be healthy or faulty, so the row is neither ``ok``
+    nor a finding, and it carries no recovery action. It ranks above ``ok``
+    and below ``warn`` in an overall status.
+    """
+
 
 DiagnosticStatusValue = Literal[
     DiagnosticStatus.OK,
     DiagnosticStatus.WARN,
     DiagnosticStatus.FAIL,
+    DiagnosticStatus.NOT_CHECKED,
 ]
 """The same vocabulary for a strict model field or CLI payload surface.
 
 A bare enum under strict validation refuses the plain token a serialised report
 carries, so those fields take this literal over the members above.
 """
+
+
+def worst_status(statuses: Iterable[str]) -> DiagnosticStatusValue:
+    """Return the worst of ``statuses``, each a status token.
+
+    Severity runs fail, warn, not checked, ok: a check that could not look
+    keeps the whole report from reading as healthy, and never makes it fail.
+    """
+    reported = {DiagnosticStatus(status) for status in statuses}
+    for status in (DiagnosticStatus.FAIL, DiagnosticStatus.WARN, DiagnosticStatus.NOT_CHECKED):
+        if status in reported:
+            return status
+    return DiagnosticStatus.OK
 
 
 class CliVersionReport(BaseModel):
@@ -124,7 +148,9 @@ class DiagnosticCheck(BaseModel):
                     "silent failing rows are forbidden",
                 )
         elif self.precondition_verdict is not None:
-            raise DiagnosticModelError("DiagnosticCheck(status='ok') must not carry a recovery outcome")
+            raise DiagnosticModelError(
+                f"DiagnosticCheck(status={self.status!r}) must not carry a recovery outcome",
+            )
         return self
 
 
@@ -216,7 +242,13 @@ class ConfigRepairReport(BaseModel):
     python_version: str
     log_file: str
     setup: WizardStatusReport | None
-    secure_objects: SecureObjectIntegrityReport
+    secure_objects: SecureObjectIntegrityReport | None
+    """Integrity totals, or ``None`` when the probe could not read every namespace.
+
+    Totals over a store the probe could not open, or only partly read, would
+    read as zero or as a complete count; the ``secure_objects.integrity`` row
+    says why they are absent.
+    """
     checks: tuple[DiagnosticCheck, ...]
 
 

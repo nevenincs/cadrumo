@@ -50,7 +50,7 @@ export async function captureProvisioningFailure(session, results, id) {
       language: document.documentElement.lang,
       surfaces: [
         ...document.querySelectorAll(
-          '.setup-dialog, .pane-tui, [data-slot="local-models"], [data-slot="local-models-signed-out"], .profile-status',
+          '.setup-dialog, [data-slot="local-models"], [data-slot="local-models-signed-out"], .profile-status',
         ),
       ].map((node) => ({
         slot: node.getAttribute("data-slot"),

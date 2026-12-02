@@ -46,6 +46,9 @@ pub enum Purpose {
     /// Where a declaration's export or archive is written.
     #[serde(skip_deserializing)]
     ModeloExport,
+    /// A file an installation act reads: a calculation summary or a profile backup.
+    #[serde(skip_deserializing)]
+    Installation,
 }
 impl Purpose {
     /// The kinds an open dialog offers and a drop takes: none for a purpose
@@ -61,6 +64,7 @@ impl Purpose {
             Self::Borrador => &["pdf"],
             Self::ModeloEvidence => &["pdf", "csv", "txt", "xml", "boe"],
             Self::ModeloReport => &["pdf", "csv", "xlsx"],
+            Self::Installation => &["pdf", "gz"],
             Self::Export | Self::ModeloExport => &[],
         }
     }

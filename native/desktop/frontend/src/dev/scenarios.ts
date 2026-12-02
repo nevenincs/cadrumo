@@ -821,7 +821,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: "signed-in",
     title: "Signed in",
     summary:
-      "A live sign-in is present; the TUI pane runs its fixture session.",
+      "A live sign-in is present; the terminals run their fixture sessions.",
     signIn: {
       status: { ...signedOut, state: "present" },
       submit: { kind: "accept" },
@@ -1399,10 +1399,10 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     ...base,
-    id: "tui-unavailable",
-    title: "TUI cannot start",
+    id: "terminals-unavailable",
+    title: "Terminals cannot start",
     summary:
-      "Signed out, and every session fails to start: sign-in is still offered, and once one is accepted the pane says the session could not start.",
+      "Signed out, and every terminal session fails to start: sign-in is still offered, and a terminal says its session could not start.",
     signIn: { status: signedOut, submit: { kind: "accept" } },
     terminals: "failed",
   },

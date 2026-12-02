@@ -3311,6 +3311,9 @@ application:
         invoice_deduction_family_unresolved: 'la factura rebuda que paga no indica
           quina deducció correspon: classifica el moviment, per exemple com a despesa
           corrent o com a bé d''inversió'
+        invoice_iva_category_unresolved: 'la seva factura no indica la categoria d''IVA,
+          així que no es compta en cap règim: obre la factura i indica''n la categoria
+          d''IVA'
         invoice_recargo_not_declarable: 'una factura emesa porta un recàrrec d''equivalència
           que no és la seva base pel tipus de l''art. 161 per al seu tipus d''IVA
           i data: corregeix la factura o emet una factura rectificativa'

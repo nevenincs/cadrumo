@@ -14,7 +14,6 @@ use cadrumo_application::{
 use serde::Deserialize;
 use session::{Program, SETTLE_TIMEOUT, Session, Sink, failure};
 use std::{
-    ffi::OsString,
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
@@ -42,12 +41,11 @@ pub fn commands<R: Runtime>() -> Commands<R> {
 pub enum Kind {
     Console,
     Python,
-    Tui,
 }
 
 impl Kind {
     #[cfg(test)]
-    const ALL: [Self; 3] = [Self::Console, Self::Python, Self::Tui];
+    const ALL: [Self; 2] = [Self::Console, Self::Python];
 
     fn slot(self) -> usize {
         self as usize
@@ -79,16 +77,6 @@ impl Program {
                 directory: launch.console_workspace.clone(),
                 environment,
                 role: ProcessRole::Repl,
-            },
-            Kind::Tui => Self {
-                executable: interpreter,
-                arguments: ["-I", "-m", "cadrumo_runtime.host.frontend.tui"]
-                    .into_iter()
-                    .map(OsString::from)
-                    .collect(),
-                directory: launch.console_workspace.clone(),
-                environment,
-                role: ProcessRole::Tui,
             },
         })
     }
@@ -129,7 +117,7 @@ struct Entry<S> {
 pub struct Registry<S> {
     next: u64,
     closed: bool,
-    slots: [Option<Entry<S>>; 3],
+    slots: [Option<Entry<S>>; 2],
     lingering: Vec<S>,
 }
 
@@ -138,7 +126,7 @@ impl<S> Default for Registry<S> {
         Self {
             next: 0,
             closed: false,
-            slots: [None, None, None],
+            slots: [None, None],
             lingering: Vec::new(),
         }
     }

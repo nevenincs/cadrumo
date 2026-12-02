@@ -62,6 +62,7 @@ import {
   withRentalRows,
 } from "./modeloRentalCarryFixture";
 import { hex64 } from "./fixtures/ledger";
+import { servingGooglePublications } from "./googlePublicationFixture";
 
 /** How the scenario's modelo family answers. `checked`, `filed`, `receipt`
  * and `stale` answer as `fixture` does, except that the first quarter's
@@ -1493,5 +1494,5 @@ export function modeloFixture(options: Options): ModeloPort {
     files.set(token, { name, picked });
     return { files: [{ token, name, bytes: null }], refused: 0 };
   };
-  return port;
+  return servingGooglePublications(port, nextOperation, say);
 }

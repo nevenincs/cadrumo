@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
-import { showTui } from "../support/tui";
 import {
   startFromDocs,
   open,
@@ -59,9 +58,6 @@ test("the calendar's sign-in gets focus back when the dialog is put aside", asyn
   await open(target, "signed-out");
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  // The TUI is not opened on launch, so its way back in is not on screen to
-  // fall back to.
-  await expect(target.locator(".pane-tui")).toBeHidden();
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
@@ -149,22 +145,21 @@ test("the calendar's own actions replace the documentation's while it is shown",
   ).toBe(1);
 });
 
-test("the calendar chosen while the TUI is maximized takes the keyboard", async ({
+test("the calendar chosen while the console is maximized takes the keyboard", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
-  await showTui(target);
   await calendarButton(target).click();
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
   await expect(page).toBeFocused();
   await target
-    .locator('[data-dock-header="tui"]')
+    .locator('[data-dock-header="console"]')
     .getByRole("button", { name: label("desktop.dock.expand") })
     .click();
   await expect(page).toBeHidden();
-  await target.locator('[data-terminal="tui"] .xterm-screen').click();
+  await target.locator('[data-terminal="console"] .xterm-screen').click();
   await target.keyboard.press("ControlOrMeta+Shift+k");
   const palette = target.locator(".palette");
   await palette
@@ -195,34 +190,27 @@ test("putting the calendar away from the rail leaves the keyboard on the rail", 
   await expect(calendarButton(target)).toBeFocused();
 });
 
-for (const [beside, tuiShown] of [
-  ["the rail", false],
-  ["the TUI's way in", true],
-] as const)
-  test(`a calendar put away with no documentation behind it leaves the keyboard on ${beside}`, async ({
-    page: target,
-  }) => {
-    // The calendar's pane goes with it: the keyboard goes to the next column
-    // on screen with something to focus, else to the rail.
-    await seedLayout(target, {
-      layout: { agentShown: false, docsShown: false, page: "docs" },
-    });
-    await open(target, "error");
-    await expect(target.locator(".sign-in")).toBeVisible();
-    await target.keyboard.press("Escape");
-    if (tuiShown) await showTui(target);
-    await expect(target.locator(".docs-frame")).toHaveCount(0);
-    await target.keyboard.press("ControlOrMeta+Shift+D");
-    await expect(
-      target.getByRole("region", { name: label("desktop.calendar.title") }),
-    ).toBeFocused();
-    await target.keyboard.press("ControlOrMeta+Shift+D");
-    await expect(target.locator(".calendar-page")).toHaveCount(0);
-    // The rail hands focus given to it on to its own tab stop.
-    await expect(
-      target.locator(tuiShown ? ".pane-tui :focus" : ".rail :focus"),
-    ).toHaveCount(1);
+test("a calendar put away with no documentation behind it leaves the keyboard on the rail", async ({
+  page: target,
+}) => {
+  // The calendar's pane goes with it: the keyboard goes to the next column
+  // on screen with something to focus, else to the rail.
+  await seedLayout(target, {
+    layout: { agentShown: false, docsShown: false, page: "docs" },
   });
+  await open(target, "error");
+  await expect(target.locator(".sign-in")).toBeVisible();
+  await target.keyboard.press("Escape");
+  await expect(target.locator(".docs-frame")).toHaveCount(0);
+  await target.keyboard.press("ControlOrMeta+Shift+D");
+  await expect(
+    target.getByRole("region", { name: label("desktop.calendar.title") }),
+  ).toBeFocused();
+  await target.keyboard.press("ControlOrMeta+Shift+D");
+  await expect(target.locator(".calendar-page")).toHaveCount(0);
+  // The rail hands focus given to it on to its own tab stop.
+  await expect(target.locator(".rail :focus")).toHaveCount(1);
+});
 
 test("the palette opens the calendar, and choosing it again keeps it open", async ({
   page: target,

@@ -3314,6 +3314,9 @@ application:
         invoice_deduction_family_unresolved: 'la factura recibida que paga no indica
           qué deducción corresponde: clasifica el movimiento, por ejemplo como gasto
           corriente o como bien de inversión'
+        invoice_iva_category_unresolved: 'su factura no indica la categoría de IVA,
+          así que no se cuenta en ningún régimen: abre la factura e indica su categoría
+          de IVA'
         invoice_recargo_not_declarable: 'una factura emitida lleva un recargo de equivalencia
           que no es su base por el tipo del art. 161 para su tipo de IVA y fecha:
           corrige la factura o emite una factura rectificativa'

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { seedLayout } from "./support/layout";
 import { openLogFilters, openPanelTab, panelToggle } from "./support/panel";
 import { label } from "./support/strings";
-import { revealTui, signInHost, signInState } from "./support/desktopShell";
+import { signInHost, signInState } from "./support/desktopShell";
 
 test.beforeEach(async ({ page: target }) => {
   // Start each test from the default layout, once: a reload inside a test must
@@ -14,39 +14,15 @@ test.beforeEach(async ({ page: target }) => {
   });
 });
 
-test("a fresh layout keeps the TUI closed after sign-in", async ({ page }) => {
-  await signInHost(page);
-  // Nothing arranged yet: every choice is the default.
-  await page.evaluate(() => localStorage.setItem("cadrumo-shell-layout", "{}"));
-  await page.reload();
-  await page.evaluate(() =>
-    Object.assign(
-      (window as unknown as { __signInTest: object }).__signInTest,
-      { submitCode: "" },
-    ),
-  );
-  await page
-    .getByLabel(label("desktop.signin.password"), { exact: true })
-    .fill("secret");
-  await page
-    .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
-    .click();
-  await expect(page.getByLabel(label("desktop.signin.password"))).toHaveCount(
-    0,
-  );
-  await expect(page.locator(".pane-tui")).toBeHidden();
-  // A count of none cannot be waited for; the saved-layout case below goes
-  // through the same sign-in and sees this count reach one.
-  expect((await signInState(page)).tuiStarts).toBe(0);
-});
-
-test("a saved open and maximized TUI starts closed; the rest of the arrangement stands", async ({
+test("a saved open and maximized TUI is not brought back; the rest of the arrangement stands", async ({
   page,
 }) => {
+  // Saved by a window that still embedded the TUI.
   await seedLayout(page, {
-    prefs: { fontSize: "large" },
+    prefs: { fontSize: "large", orientation: "column", order: "tui" },
     layout: {
       page: "docs",
+      docsShown: true,
       tuiShown: true,
       maximized: "tui",
       splitRatio: 0.7,
@@ -54,12 +30,9 @@ test("a saved open and maximized TUI starts closed; the rest of the arrangement 
     },
   });
   await signInHost(page);
-  // Signed out, the account withholds the TUI's session: nothing starts.
   await expect(
     page.getByLabel(label("desktop.signin.password"), { exact: true }),
   ).toBeVisible();
-  expect((await signInState(page)).tuiStarts).toBe(0);
-  await expect(page.locator(".pane-tui")).toBeHidden();
   await page.evaluate(() =>
     Object.assign(
       (window as unknown as { __signInTest: object }).__signInTest,
@@ -75,33 +48,28 @@ test("a saved open and maximized TUI starts closed; the rest of the arrangement 
   await expect(page.getByLabel(label("desktop.signin.password"))).toHaveCount(
     0,
   );
-  // Signed in, the workspace the launch did not ask for stays closed and
-  // unstarted; the documentation, sizes and font size saved stand.
+  // Signed in, nothing is maximized and no TUI is drawn or started; the
+  // documentation, sizes and font size saved stand, and what was the TUI's
+  // is not written back.
   await expect(page.locator(".pane-docs")).toBeVisible();
-  await expect(page.locator(".pane-tui")).toBeHidden();
-  expect((await signInState(page)).tuiStarts).toBe(0);
+  await expect(page.locator(".pane-tui")).toHaveCount(0);
   await expect
     .poll(() =>
       page.evaluate(() => {
         const state = JSON.parse(localStorage.getItem("cadrumo-shell-layout")!);
         return [
-          state.layout.tuiShown,
+          Object.hasOwn(state.layout, "tuiShown"),
           state.layout.maximized,
-          state.layout.splitRatio,
+          Object.hasOwn(state.layout, "splitRatio"),
           state.layout.agentRatio,
+          Object.hasOwn(state.prefs, "orientation"),
+          Object.hasOwn(state.prefs, "order"),
           state.prefs.fontSize,
         ];
       }),
     )
-    .toEqual([false, null, 0.7, 0.3, "large"]);
-  // Asked for from the rail, it opens and starts one session; hiding and
-  // showing it again keeps that session.
-  await revealTui(page);
-  await expect(page.locator(".pane-tui")).toBeVisible();
-  await expect.poll(async () => (await signInState(page)).tuiStarts).toBe(1);
-  await revealTui(page);
-  await revealTui(page);
-  expect((await signInState(page)).tuiStarts).toBe(1);
+    .toEqual([false, null, false, 0.3, false, false, "large"]);
+  expect((await signInState(page)).terminalStarts).not.toContain("tui");
 });
 
 test("terminal cursor replies survive output arriving before session opening completes", async ({
@@ -113,7 +81,7 @@ test("terminal cursor replies survive output arriving before session opening com
       (window as unknown as { __signInTest: object }).__signInTest,
       {
         submitCode: "",
-        deferTui: true,
+        deferKind: "console",
       },
     );
   });
@@ -126,17 +94,18 @@ test("terminal cursor replies survive output arriving before session opening com
   await expect(page.getByLabel(label("desktop.signin.password"))).toHaveCount(
     0,
   );
-  expect((await signInState(page)).tuiStarts).toBe(0);
-  await revealTui(page);
-  await expect.poll(async () => (await signInState(page)).tuiStarts).toBe(1);
+  await openPanelTab(page, "console");
+  await expect
+    .poll(async () => (await signInState(page)).terminalStarts)
+    .toContain("console");
   // Let xterm consume the cursor query while the host still holds the open reply.
   await page.evaluate(async () => {
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
     (
-      window as unknown as { __signInTest: { releaseTui: () => void } }
-    ).__signInTest.releaseTui();
+      window as unknown as { __signInTest: { releaseTerminal: () => void } }
+    ).__signInTest.releaseTerminal();
   });
   await expect
     .poll(async () => (await signInState(page)).terminalWrites)
@@ -180,12 +149,6 @@ test("a package without documentation says so and keeps every terminal working",
     /built|compiled|Everything else works/,
   );
   await target.keyboard.press("Escape");
-  await expect(target.locator(".pane-tui")).toContainText(
-    "Sign in to open your workspace.",
-  );
-  await expect(target.locator(".pane-tui")).not.toContainText(
-    /\blocked\b|\bTUI\b/,
-  );
   await expect(target.locator(".docs-frame")).toHaveCount(0);
   await target.keyboard.press("Escape");
   for (const kind of ["console", "python"] as const) {

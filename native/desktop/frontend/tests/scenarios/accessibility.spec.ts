@@ -1,4 +1,4 @@
-import { openPanelTab } from "../support/panel";
+import { openPanelTab, panelToggle } from "../support/panel";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -227,13 +227,10 @@ const SURFACES: {
     name: "the shell",
     scenario: "signed-in",
     reach: async (target) => {
-      await target
-        .getByRole("button", {
-          name: label("desktop.rail.tui"),
-          exact: true,
-        })
-        .click();
-      await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
+      await panelToggle(target).click();
+      await expect(
+        target.locator('[data-terminal="console"] .xterm'),
+      ).toHaveCount(1);
     },
   },
   {

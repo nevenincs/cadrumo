@@ -79,7 +79,9 @@ def _ordinary_invoice(year: int, *, kind: InvoiceKind) -> Invoice:
         iva_rate=resolve_iva_rate_token("RATE_21", on),
         iva_amount=_CUOTA,
     )
-    return _invoice(on, kind=kind, line=line, number=f"F-{kind.value}-0001", iva_category=None)
+    return _invoice(
+        on, kind=kind, line=line, number=f"F-{kind.value}-0001", iva_category=IvaCategory("domestic_general")
+    )
 
 
 def _invoice(

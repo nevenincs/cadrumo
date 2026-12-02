@@ -17,7 +17,6 @@ export function useWorkspaceVisibility({
   viewportWidth,
   railWidth,
   splitMinA,
-  splitMinBRow,
   agentMin,
   docsMin,
   panelMin,
@@ -32,7 +31,6 @@ export function useWorkspaceVisibility({
   viewportWidth: number;
   railWidth: number;
   splitMinA: number;
-  splitMinBRow: number;
   agentMin: number;
   docsMin: number;
   panelMin: number;
@@ -71,7 +69,6 @@ export function useWorkspaceVisibility({
   const agentTab = dockGeometry(docking, [
     "agent",
     "docs",
-    "tui",
     "console",
     "python",
     "logs",
@@ -82,7 +79,7 @@ export function useWorkspaceVisibility({
     fullscreenPane === "agent" ||
     docking.floating.some((entry) => entry.pane === "agent") ||
     (agentTab?.group.tabs.length ?? 0) > 1 ||
-    (!layout.docsShown && !pageOn && !layout.tuiShown && !layout.panelOpen);
+    (!layout.docsShown && !pageOn && !layout.panelOpen);
   const dockOffered = useMemo<DockPane[]>(
     () =>
       [
@@ -90,7 +87,6 @@ export function useWorkspaceVisibility({
           ? ["agent" as const]
           : []),
         ...(layout.docsShown || pageOn ? ["docs" as const] : []),
-        ...(layout.tuiShown ? ["tui" as const] : []),
         ...(layout.panelOpen ? (["console", "python", "logs"] as const) : []),
       ].filter((pane) => !docking.closed.includes(pane)),
     [
@@ -99,7 +95,6 @@ export function useWorkspaceVisibility({
       agentHasRoom,
       layout.docsShown,
       pageOn,
-      layout.tuiShown,
       layout.panelOpen,
       docking.closed,
     ],
@@ -141,18 +136,14 @@ export function useWorkspaceVisibility({
       fitLedger ? { docs: mainMin, agent: agentMin } : { agent: agentMin },
     [fitLedger, mainMin, agentMin],
   );
-  // Side by side needs room for both panes' minimums; a narrower window
-  // stacks them without changing the remembered arrangement.
-  const dockBesideWidths = useMemo(
-    () => ({ docs: mainMin, tui: splitMinBRow }),
-    [mainMin, splitMinBRow],
-  );
+  // Side by side needs room for the first pane's minimum; a narrower window
+  // stacks it without changing the remembered arrangement.
+  const dockBesideWidths = useMemo(() => ({ docs: mainMin }), [mainMin]);
   // The panel keeps a usable handful of rows and the panes above it their
   // floor; a window too short for both shares its height between them.
   const dockMinimumHeights = useMemo(
     () => ({
       docs: docsMin,
-      tui: docsMin,
       agent: docsMin,
       console: panelMin,
       python: panelMin,
@@ -169,10 +160,8 @@ export function useWorkspaceVisibility({
   const operationsVisible = operationsOn && firstPaneShown;
   const declarationsVisible = declarationsOn && firstPaneShown;
   const browserVisible = browserOn && firstPaneShown;
-  const tuiVisible =
-    (layout.tuiShown || maximized === "tui") && unhidden("tui");
   const panelVisible = layout.panelOpen && unhidden("panel");
-  const mainOccupied = firstPaneShown || tuiVisible || panelVisible;
+  const mainOccupied = firstPaneShown || panelVisible;
   // The agent works only for a profile signed in here: signed out, it is
   // not there at all, and it comes back as it was laid out on signing in.
   const agentVisible =
@@ -208,7 +197,6 @@ export function useWorkspaceVisibility({
     operationsVisible,
     declarationsVisible,
     browserVisible,
-    tuiVisible,
     panelVisible,
     mainOccupied,
     agentVisible,

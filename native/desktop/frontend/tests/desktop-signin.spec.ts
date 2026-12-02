@@ -1,11 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { label } from "./support/strings";
-import {
-  docsFrame,
-  revealTui,
-  signInHost,
-  signInState,
-} from "./support/desktopShell";
+import { docsFrame, signInHost, signInState } from "./support/desktopShell";
 
 test.beforeEach(async ({ page: target }) => {
   // Start each test from the default layout, once: a reload inside a test must
@@ -166,7 +161,7 @@ test("explicit sign-in dispatches beside a pending status read and submits once"
   expect((await signInState(target)).statusReads).toBe(3);
 });
 
-test("sign-in gates TUI, sends a raw secret once, clears it and refreshes refusal status", async ({
+test("sign-in sends a raw secret once, clears it and refreshes refusal status", async ({
   page: target,
 }) => {
   await signInHost(target);
@@ -174,7 +169,6 @@ test("sign-in gates TUI, sends a raw secret once, clears it and refreshes refusa
     exact: true,
   });
   await expect(password).toBeVisible();
-  expect((await signInState(target)).tuiStarts).toBe(0);
   await password.fill("secret á漢");
   await target
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
@@ -191,7 +185,6 @@ test("sign-in gates TUI, sends a raw secret once, clears it and refreshes refusa
     rawPassword: true,
     tokenHeader: true,
     statusReads: 2,
-    tuiStarts: 0,
   });
   expect(
     await docsFrame(target).evaluate(() => document.body.textContent),
@@ -323,9 +316,6 @@ for (const pending of ["status", "list"] as const)
       })
       .click();
     await expect(password).toHaveCount(0);
-    expect((await signInState(target)).tuiStarts).toBe(0);
-    await revealTui(target);
-    await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
     await expect
       .poll(async () => (await signInState(target)).secretCleared)
       .toBe(true);
@@ -350,14 +340,12 @@ for (const pending of ["status", "list"] as const)
     }, pending);
     // An older absent/unavailable snapshot cannot undo the acknowledged login.
     expect((await signInState(target)).statusReads).toBe(reads);
-    expect((await signInState(target)).tuiStarts).toBe(1);
-    expect((await signInState(target)).tuiCloses).toBe(0);
-    await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
+    await expect(password).toHaveCount(0);
     await target.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect
       .poll(async () => (await signInState(target)).statusReads)
       .toBe(Number(reads) + 1);
-    await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
+    await expect(password).toHaveCount(0);
     expect((await signInState(target)).submissions).toBe(1);
   });
 
@@ -427,9 +415,6 @@ for (const pending of ["status", "list"] as const)
       else state.releaseList();
     }, pending);
     await expect(dialog).toHaveCount(0);
-    expect((await signInState(target)).tuiStarts).toBe(0);
-    await revealTui(target);
-    await expect(target.locator(".pane-tui .xterm")).toHaveCount(1);
     const state = await signInState(target);
     expect(state.creations).toBe(1);
     expect(state.statusReads).toBe(reads);
@@ -523,5 +508,4 @@ test("a created profile remains available when automatic sign-in is refused", as
   expect(state.profileHeader).toBe(state.createdHeader);
   expect(state.rawPassword).toBe(true);
   expect(state.secretCleared).toBe(true);
-  expect(state.tuiStarts).toBe(0);
 });

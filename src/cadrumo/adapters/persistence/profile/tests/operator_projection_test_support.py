@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, override
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.state_projection import StateProjectionPersistenceAdapter
 from cadrumo.adapters.persistence.profile.usage_ratios import load_usage_ratios
+from cadrumo.adapters.persistence.storage.diagnostic_failures import stored_record_corrupt
 from cadrumo.application.auth.credentials import ActiveAuthProjectionSnapshot
 from cadrumo.application.auth.operator import (
     build_live_auth_preflight_report as operator_build_live_auth_preflight_report,
@@ -83,6 +84,7 @@ def state_projection_read_ports() -> StateProjectionReadPorts:
         diagnostics_ports=DiagnosticsPorts(
             secure_object_repository=_EmptyDiagnosticRepository(),
             session_failure_classifier=_EmptySessionFailureClassifier(),
+            stored_state_corruption_classifier=stored_record_corrupt,
         ),
     )
     return StateProjectionReadPorts(

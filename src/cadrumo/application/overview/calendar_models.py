@@ -813,7 +813,8 @@ class OverviewStatusReport(BaseModel):
     work_units: int = Field(default=0, ge=0)
     discarded_work_units: int = Field(default=0, ge=0)
     calculation_revisions: int = Field(default=0, ge=0)
-    unreadable_rows: NonNegativeInt
+    unreadable_rows: NonNegativeInt | None
+    """Rows the current key cannot decrypt, or ``None`` when storage integrity was not checked."""
     filing_obligation_advisories: tuple[str, ...] = Field(default=())
     unsupported_work_create_modelos: tuple[str, ...] = Field(default=())
 

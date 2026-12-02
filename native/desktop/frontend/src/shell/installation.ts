@@ -6,11 +6,13 @@
 // the act, in a buffer overwritten as soon as the call settles; the act, its
 // confirmation, the language and whether it hands out a code travel as
 // headers. A recovery code the act hands out comes back once to be shown, and
-// the person's copy goes back once as the raw body of the read-back.
+// the person's copy goes back once as the raw body of the read-back. A file an
+// act reads is chosen in the host's native dialog; the window shows its name.
 
 import type { ShellToken } from "../ipc/contract";
 import type {
   InstallationActAnswer,
+  InstallationPickedFile,
   InstallationPort,
 } from "./installationHostContract";
 import type {
@@ -62,6 +64,24 @@ export function tauriInstallation(token: ShellToken | null): InstallationPort {
           ...(handsOver ? { [HANDS_OVER_HEADER]: "1" } : {}),
         },
       ),
+    pickFile: (filterLabel, kinds) =>
+      token
+        ? observedInvoke<InstallationPickedFile | null>(
+            token,
+            "installation_pick_file",
+            { token, filterLabel, kinds },
+          )
+        : missing(),
+    pickFolder: () =>
+      token
+        ? observedInvoke<InstallationPickedFile | null>(
+            token,
+            "installation_pick_folder",
+            { token },
+          )
+        : missing(),
+    revealLogs: () =>
+      token ? observedInvoke<null>(token, "logs_reveal", { token }) : missing(),
     readBack: (copy) =>
       raw(
         "installation_recovery_read_back",

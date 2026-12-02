@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { label } from "./support/strings";
 
 // Indexed ANSI colors, which the pane's palette (not the sample) resolves.
-const sample = "\x1b[2J\x1b[HDefault text\r\n\x1b[34mBlue text\x1b[0m";
+const sample = "\x1b[2J\x1b[HExisting shell output\r\n\x1b[34mBlue text\x1b[0m";
 
-type Kind = "tui" | "console" | "python";
+type Kind = "console" | "python";
 type Probe = {
   opens: string[];
   writes: number;
@@ -26,7 +26,7 @@ async function openHost(page: Page) {
     localStorage.setItem(
       "cadrumo-shell-layout",
       JSON.stringify({
-        layout: { tab: "console", page: "docs", tuiShown: false },
+        layout: { tab: "console", page: "docs" },
         prefs: { appearance: "dark", terminals: "match" },
       }),
     );
@@ -118,20 +118,9 @@ async function openHost(page: Page) {
     }),
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.rail.tui") })
-    .click();
-  await expect(page.locator('[data-terminal="tui"] .xterm')).toBeAttached();
-  await write(page, "tui", sample);
-  await expect(page.locator('[data-terminal="tui"] .xterm')).toBeVisible();
   await openPanelTab(page, "console");
   await expect(page.locator('[data-terminal="console"] .xterm')).toBeVisible();
-  await write(
-    page,
-    "console",
-    "\x1b[2J\x1b[HExisting shell output\r\n\x1b[34mBlue text\x1b[0m",
-  );
+  await write(page, "console", sample);
 }
 
 async function write(page: Page, kind: Kind, text: string) {
@@ -187,33 +176,26 @@ async function colors(page: Page, kind: Kind): Promise<Record<string, number>> {
   );
 }
 
-test("live appearance recolors existing TUI and shell content without restarting", async ({
+test("live appearance recolors existing shell content without restarting", async ({
   page,
 }) => {
   await openHost(page);
-  let pixels = await colors(page, "tui");
-  expect(pixels["1a1815"]).toBeGreaterThan(1000);
+  let pixels = await colors(page, "console");
+  expect(pixels["1c1a17"]).toBeGreaterThan(1000);
   await choose(page, "desktop.settings.appearance", "desktop.settings.light");
-  await expect(page.locator(".pane-tui")).toHaveAttribute(
-    "data-scheme",
-    "light",
-  );
-  pixels = await colors(page, "tui");
+  pixels = await colors(page, "console");
   expect(pixels["faf8f4"]).toBeGreaterThan(1000);
-  await page
-    .locator(".pane-tui")
-    .screenshot({ path: test.info().outputPath("light-tui.png") });
-  expect(pixels["1a1815"] ?? 0).toBe(0);
-  expect((await colors(page, "console"))["faf8f4"]).toBeGreaterThan(1000);
+  // What is left of the dark background is no more than the cursor's cell,
+  // which is drawn in the text color.
+  expect(pixels["1c1a17"] ?? 0).toBeLessThan(200);
   await choose(page, "desktop.settings.appearance", "desktop.settings.dark");
-  expect((await colors(page, "tui"))["1a1815"]).toBeGreaterThan(1000);
   expect((await colors(page, "console"))["1c1a17"]).toBeGreaterThan(1000);
   const state = await page.evaluate(() => {
     const { opens, writes } = (window as unknown as { __themeTest: Probe })
       .__themeTest;
     return { opens, writes };
   });
-  expect(state.opens.sort()).toEqual(["console", "tui"]);
+  expect(state.opens).toEqual(["console"]);
   expect(state.writes).toBe(0);
 });
 
@@ -240,13 +222,12 @@ test("hidden Python pane adopts the latest palette and explicit dark override re
     "desktop.settings.always_dark",
   );
   expect((await colors(page, "python"))["1c1a17"]).toBeGreaterThan(1000);
-  expect((await colors(page, "tui"))["faf8f4"]).toBeGreaterThan(1000);
   expect(
     await page.evaluate(
       () =>
         (window as unknown as { __themeTest: Probe }).__themeTest.opens.length,
     ),
-  ).toBe(3);
+  ).toBe(2);
 });
 
 test("automatic appearance updates terminals with the DOM renderer too", async ({
@@ -269,12 +250,9 @@ test("automatic appearance updates terminals with the DOM renderer too", async (
     "desktop.settings.appearance",
     "desktop.settings.follow_docs",
   );
-  expect((await colors(page, "tui"))["faf8f4"]).toBeGreaterThan(1000);
+  expect((await colors(page, "console"))["faf8f4"]).toBeGreaterThan(1000);
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(page.locator(".pane-tui")).toHaveAttribute(
-    "data-scheme",
-    "dark",
-  );
-  expect((await colors(page, "tui"))["1a1815"]).toBeGreaterThan(1000);
-  expect((await colors(page, "console"))["1c1a17"]).toBeGreaterThan(1000);
+  await expect
+    .poll(async () => (await colors(page, "console"))["1c1a17"] ?? 0)
+    .toBeGreaterThan(1000);
 });

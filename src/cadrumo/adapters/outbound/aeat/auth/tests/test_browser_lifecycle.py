@@ -271,6 +271,44 @@ async def test_profile_cleanup_failure_after_runtime_stop_remains_retryable(
 
 
 @pytest.mark.asyncio
+async def test_close_waits_for_a_profile_file_still_held_after_the_browser_exits() -> None:
+    """A profile file a helper keeps open past the browser's exit delays the removal, never fails the close."""
+    session = await create_browser_session(
+        Settings(),
+        Profile(name="held-profile-file"),
+    )
+    driver_pid = playwright_driver_pid(session._playwright)
+    context = await session.create_context()
+    page = await context.new_page()
+    await page.goto("data:text/html,<title>held-profile-file</title>")
+    assert await page.title() == "held-profile-file"
+    await context.close()
+
+    working_directory = session.session._working_directory
+    assert working_directory is not None
+    profile_path = Path(working_directory.name)
+    # Windows refuses to delete a file while this handle is open, as it does
+    # while a Chromium helper still writes its debug log.
+    held = (profile_path / "profile" / "held-by-helper.log").open("w", encoding="utf-8")
+    release = asyncio.get_running_loop().call_later(0.3, held.close)
+    try:
+        await session.close()
+        assert session.cleanup_complete
+        assert held.closed
+        assert session.session._working_directory is None
+        assert not profile_path.exists()
+    finally:
+        release.cancel()
+        held.close()
+        if not session.cleanup_complete:
+            await session.close()
+        if session.session._working_directory is not None:
+            session.session._cleanup_working_directory()
+
+    await wait_for_process_exit(driver_pid, after="held profile file close")
+
+
+@pytest.mark.asyncio
 async def test_parent_cancellation_propagates_after_runtime_fallback_settles() -> None:
     """Caller cancellation remains primary even when stop completes cleanup."""
     session = await create_browser_session(

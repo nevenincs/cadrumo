@@ -32,7 +32,7 @@ class OverviewStatusSnapshot(BaseModel):
     work_units: NonNegativeInt
     discarded_work_units: NonNegativeInt
     calculation_revisions: NonNegativeInt
-    unreadable_rows: NonNegativeInt
+    unreadable_rows: NonNegativeInt | None
     filing_obligation_advisories: tuple[str, ...]
     unsupported_work_create_modelos: tuple[str, ...]
 

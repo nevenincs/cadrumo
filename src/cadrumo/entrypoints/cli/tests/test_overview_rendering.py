@@ -68,7 +68,7 @@ def _report(
     drafts: int = 0,
     work_units: int = 0,
     discarded_work_units: int = 0,
-    unreadable_rows: int = 0,
+    unreadable_rows: int | None = 0,
     active_profile_name: str | None = "Test Persona",
     unsupported_work_create_modelos: tuple[str, ...] = (),
 ) -> OverviewStatusReport:
@@ -105,6 +105,7 @@ _EVERY_REAL_WORKSPACE_STATE = (
     _report(transactions=1, unsupported_work_create_modelos=("210",)),
     _report(transactions=1, work_units=1, unsupported_work_create_modelos=("210",)),
     _report(transactions=1, unreadable_rows=4),
+    _report(transactions=1, unreadable_rows=None),
 )
 
 
@@ -197,6 +198,17 @@ def test_unreadable_rows_raise_an_executable_storage_diagnostics_step() -> None:
 
     assert any("4" in line for line in lines)
     assert _action(steps[OverviewStatusNextStepId.REPAIR_STORAGE.value]).action.target_command_key == "config.repair"
+
+
+def test_unchecked_storage_says_not_checked_and_offers_no_repair() -> None:
+    """Storage that was not read in full is not reported readable, and nothing is offered for it."""
+    from ....core.i18n.render import tr
+
+    lines, notices = overview_status_output(_report(transactions=6, unreadable_rows=None))
+
+    assert tr("cli.overview.status.storage_not_checked") in lines
+    assert tr("cli.overview.status.storage_ok") not in lines
+    assert OverviewStatusNextStepId.REPAIR_STORAGE.value not in _steps(notices)
 
 
 def test_next_step_not_import_once_ledger_has_transactions() -> None:

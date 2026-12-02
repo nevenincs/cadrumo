@@ -75,6 +75,7 @@ def _stored_record(advance_collected: date, payment_status: PaymentStatus) -> di
             "counterparty_name": "Cliente Anticipo SL",
             "counterparty_tax_id": "B00015016",
             "counterparty_country": "ES",
+            "iva_category": "domestic_general",
             "base_total": _BASE,
             "iva_total": cuota,
             "grand_total": _BASE + cuota,

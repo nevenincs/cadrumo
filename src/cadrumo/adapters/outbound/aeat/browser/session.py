@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from .....core.errors.hierarchy import InternalInvariantError
 
@@ -54,6 +55,7 @@ from .....core.operator_action_enums import NoRecoveryOutcome
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
 from .....core.time.clock import now
+from .....core.windows_contention import is_windows_contention
 from ..playwright import PlaywrightError, PlaywrightTimeoutError
 from .errors import (
     BrowserError,
@@ -79,6 +81,12 @@ _BROWSER_NOT_AVAILABLE_KEY = "adapters.browser.errors.not_available"
 
 #: The sentence Playwright's launch raises when the browser build it names is not in the browsers folder.
 _MISSING_EXECUTABLE_MARKER = "Executable doesn't exist"
+
+#: How long a closed browser's profile removal waits for Chromium helpers to release their files.
+_PROFILE_RELEASE_BUDGET_SECONDS: Final = 10.0
+
+#: The pause between removal attempts while a helper still holds a profile file.
+_PROFILE_RELEASE_POLL_SECONDS: Final = 0.05
 
 
 def _browser_not_available(exc: BaseException, *, profile_name: str) -> BrowserNotReadyError | None:
@@ -673,7 +681,7 @@ class BrowserSession:
             if browser is not None:
                 await browser.close()
                 self._browser = None
-            self._cleanup_working_directory()
+            await self._cleanup_working_directory_once_released()
         except Exception as exc:
             logger.warning(
                 "failed to close retained browser failure_mode=%s profile=%s exc_type=%s",
@@ -692,6 +700,26 @@ class BrowserSession:
                     outcome=NoRecoveryOutcome.SAFETY,
                 ),
             ) from exc
+
+    async def _cleanup_working_directory_once_released(self) -> None:
+        """Remove this launch's temporary data, waiting for Chromium helpers to let go of it.
+
+        Closing the browser ends its main process, but on Windows a helper
+        process can keep a profile file such as ``chrome_debug.log`` open a
+        moment longer, so the removal meets a sharing violation. The wait is
+        bounded: a handle that outlasts it fails the close, and the directory
+        stays owned for the caller's retry.
+        """
+        deadline = time.monotonic() + _PROFILE_RELEASE_BUDGET_SECONDS
+        while True:
+            try:
+                self._cleanup_working_directory()
+            except OSError as exc:
+                if not is_windows_contention(exc) or time.monotonic() >= deadline:
+                    raise
+                await asyncio.sleep(_PROFILE_RELEASE_POLL_SECONDS)
+            else:
+                return
 
     def _cleanup_working_directory(self) -> None:
         """Remove only this launch's temporary data after its browser has closed."""
