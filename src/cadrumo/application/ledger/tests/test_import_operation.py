@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
@@ -23,6 +23,7 @@ from ....core.operations import (
     profile_operation_subject,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.currency.service import CurrencyNormalizationService
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import BucketTransactionRef, TransactionCatalogue
@@ -503,9 +504,12 @@ def test_an_import_at_the_row_bound_fits_the_public_result_document() -> None:
             "imported_transaction_refs": (ref,) * MAX_LEDGER_IMPORT_ROWS,
         }
     )
+    support = published_supported_filing_years()
+    assert support is not None
+    booked = date(min(support.years), 1, 1)
     row = LedgerImportPreviewRow(
-        booked_date=date(2000, 1, 1),
-        value_date=date(2000, 1, 2),
+        booked_date=booked,
+        value_date=booked + timedelta(days=1),
         amount="123456.78",
         currency="EUR",
         direction=next(iter(TransactionDirection)),

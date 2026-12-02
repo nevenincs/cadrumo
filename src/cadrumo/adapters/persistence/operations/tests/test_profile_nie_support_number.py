@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -39,6 +39,7 @@ from cadrumo.application.user_profile.registration import register_profile_with_
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 
 from .supervision_support import run_to_settlement
 
@@ -47,6 +48,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 _PASSWORD = "nie-support-number-passphrase"  # noqa: S105 - isolated test credential
 _SUPPORT = "auth.numero_soporte"
 _VALIDITY = "auth.fecha_validez"
+_FILING_YEARS = published_supported_filing_years()
+assert _FILING_YEARS is not None
+#: A document validity date some years past the newest supported filing year.
+_VALIDITY_DATE = date(max(_FILING_YEARS.years) + 4, 1, 1).isoformat()
 _TAX_ID = "identity.tax_id"
 _NIE = "X1234567L"
 """A synthetic checksum-valid NIE."""
@@ -243,7 +248,7 @@ def test_a_nie_holder_is_not_offered_nor_admitted_a_dni_validity_date(tmp_path: 
             assert _SUPPORT in offered
 
             before = _current(profile_id, authority)
-            detail = _refusal(door.write(_VALIDITY, "2030-01-01"), operands)
+            detail = _refusal(door.write(_VALIDITY, _VALIDITY_DATE), operands)
             assert detail.message_key == "application.user_profile.errors.profile_field_identity_document"
             assert _current(profile_id, authority).content_digest == before.content_digest
             assert _VALIDITY not in record_to_path_values(_current(profile_id, authority))
@@ -260,7 +265,7 @@ def test_a_validity_date_stored_for_a_dni_blocks_turning_the_tax_id_into_a_nie(t
             supervisor, operands = _supervisor(root, objects, authority)
             door = _Door(profile_id, supervisor, authority)
             assert door.write(_TAX_ID, _DNI).terminal_condition is OperationTerminalCondition.SUCCEEDED
-            assert door.write(_VALIDITY, "2030-01-01").terminal_condition is OperationTerminalCondition.SUCCEEDED
+            assert door.write(_VALIDITY, _VALIDITY_DATE).terminal_condition is OperationTerminalCondition.SUCCEEDED
             detail = _refusal(door.write(_TAX_ID, _NIE), operands)
             assert detail.message_key == "application.user_profile.errors.profile_field_identity_document"
             assert record_to_path_values(_current(profile_id, authority))[_TAX_ID] == _DNI

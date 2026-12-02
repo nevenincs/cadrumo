@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11727,
+  "count": 11725,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -11488,7 +11488,6 @@
     "src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_ledger_review_native.py: date text: '2026-04-15'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_ledger_rules_native.py: date text: '2026-05-08'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_m303_attestation_native.py: date text: '2025-01-01'",
-    "src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_m303_attestation_native.py: date text: '2025-12-31T12:00:00+00:00'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_m303_attestation_native.py: year argument: Period.from_year_and_code(2025, '4T')",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_m303_attestation_native.py: year compared: payload['filing_year'] == 2025",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_m303_attestation_native.py: year text: '2025'",

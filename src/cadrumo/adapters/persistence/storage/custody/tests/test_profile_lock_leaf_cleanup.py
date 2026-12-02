@@ -25,6 +25,7 @@ from cadrumo.core.config import Settings
 from cadrumo.core.profile_publication import ProfilePublicationKind
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.core.storage_taxonomy_locations import storage_location
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.tests.process_results import receive_process_result
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
@@ -32,7 +33,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 _DELETED = UUID("6f1c2a4e-0b9d-4c55-9a51-3d8e1f2b7c10")
 _LIVE = UUID("8a2d4e6f-1c3b-4d5e-8f70-9a1b2c3d4e5f")
 _ORPHAN = UUID("0d4c3b2a-9e8f-4a7b-b6c5-d4e3f2a1b0c9")
-_INSTANT = datetime(2026, 8, 13, 12, 34, 56, tzinfo=UTC)
+_SUPPORT = published_supported_filing_years()
+assert _SUPPORT is not None
+_INSTANT = datetime(max(_SUPPORT.years), 8, 13, 12, 34, 56, tzinfo=UTC)
 
 
 def _buckets(root: Path) -> Path:
