@@ -3754,6 +3754,14 @@ desktop:
           változásokat.
         skipped: 'Nem alkalmazható, változatlan marad: {count}'
         title: '{action} · Tételek: {count}'
+      linked_invoice_classification:
+        apply: 'Besorolás: {classification}'
+        flow_differs: A(z) {number} számlával ellentétes irányú, mint egy visszatérítés.
+          Sorold be te.
+        issued_invoice_collected: 'A(z) {number} kiállított számlát egyenlíti ki:
+          ez a tevékenységed bevétele.'
+        received_invoice_share: 'A(z) {number} kapott számlát fizeti. Sorold be te:
+          csak te tudod, mekkora része szolgálja a tevékenységedet.'
       m210:
         applicable_rate: Alkalmazandó kulcs
         asset_or_right_id: Vagyon vagy jog
@@ -4045,7 +4053,8 @@ desktop:
       grid: Számlák
       hint:
         operation_date: Ha eltér a kiállítás dátumától
-        payment_id: A katalógus nem mutatja. Írj be egyet a cseréjéhez.
+        payment_id: A számlát kifizető tétel azonosítója. A mentett érték itt nem
+          látszik; ha beírsz egyet, a módosítások mentésekor felváltja a mentettet.
         printed_total: Nem kötelező. Ellenőrzi, hogy a tételsorok kiadják.
         tax_id_optional: Kiállított egyszerűsített számla esetén nem kötelező
       identity_fixed: A fajta, a szám, a kiállítás dátuma, az adószám, a pénznem,
@@ -4087,7 +4096,27 @@ desktop:
       lines_fixed: Rögzített
       linked: Kapcsolt tételek
       linked_count: 'Kapcsolt tételek: {count}'
-      links_removable: Kapcsolat eltávolításához nyisd meg a tétel Számla részét;
+      linked_payment:
+        cell: '{status} · kapcsolatok szerint: {offer}'
+        exceeds: A kapcsolt tételek összesen {covered} {currency}, ami több a számla
+          {settlement} összegénél.
+        missing: 'Már nem létező tételekre mutató kapcsolatok: {count}'
+        no_movements: Nincs kapcsolt tétel.
+        open: Megnyitás
+        open_named: 'A(z) {date} tétel megnyitása: {description}'
+        partial: A kapcsolt tételek {settlement} {currency} összegből {covered} összeget
+          fizetnek ki.
+        stored: 'Mentett fizetés: {status}. Egy kapcsolat nem változtat rajta.'
+        take:
+          paid: Megjelölés kifizetettként
+          partially_paid: Megjelölés részben kifizetettként
+        taken: A módosítás elő van készítve. Nézd át és mentsd, hogy rögzüljön.
+        uncounted:
+          currency: 'Nem számít fizetésnek: más pénznemben van.'
+          direction: 'Nem számít fizetésnek: ellenkező irányú.'
+          split: 'Nem számít fizetésnek: részekre bontották, és a részei számítanak.'
+        whole: 'A kapcsolt tételek a teljes számlát kifizetik: {covered} {currency}.'
+      links_removable: Kapcsolat eltávolításához nyisd meg a tételt és a Számla részét;
         az előzmények mindkettőt megőrzik.
       met: teljesül
       needs: Minden számlához kell
@@ -4174,8 +4203,11 @@ desktop:
         s3: Spanyolország, kataszteri hivatkozás nélkül
         s4: Külföldön
       source_document: A számla dokumentuma
-      source_document_hint: 'Csatold a PDF-et vagy az e-számlát: ez a dokumentum teszi
-        lehetővé az IVA levonását.'
+      source_document_hint:
+        issued: 'Csatold az elküldött PDF-et vagy e-számlát: ez a kiszámlázottak másolata,
+          amelyet meg kell őrizned.'
+        received: 'Csatold a PDF-et vagy az e-számlát: ez a dokumentum teszi lehetővé
+          az IVA levonását.'
       stored_note: '{kind} · {payment} · kapcsolva: {count}'
       this_is: Ez egy
       title: '{number} számla'
@@ -10795,6 +10827,13 @@ tui:
         identity: '{kind} számla: {number}, kelte {date}'
         lease: 'Üzleti célú helyiség bérlete · ingatlan fekvése: {situacion} · kataszteri
           azonosító: {referencia}'
+        linked_payment:
+          exceeds: 'Kapcsolt tételek: összesen {covered}, több a számla {settlement}
+            összegénél'
+          offer: 'A kapcsolatok szerint a fizetés: „{status}”. Ha helyes, módosítsd
+            a Fizetés mezőben.'
+          partial: 'Kapcsolt tételek: {settlement} összegből {covered} kifizetve'
+          whole: 'Kapcsolt tételek: a teljes számlát kifizetik ({covered})'
         operation: '349-es ügyletkód: {code} · teljesítés dátuma: {date}'
         recargo: 'Kiegyenlítő pótlék: {amount}'
         rectifies: Helyesbíti a(z) {number} számlát

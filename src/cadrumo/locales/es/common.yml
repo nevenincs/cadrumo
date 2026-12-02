@@ -3778,6 +3778,14 @@ desktop:
           cambios.
         skipped: 'No lo admiten, se quedan como están: {count}'
         title: '{action} · Movimientos: {count}'
+      linked_invoice_classification:
+        apply: Clasificar como {classification}
+        flow_differs: Va en sentido contrario a la factura {number}, como una devolución.
+          Clasifícalo tú.
+        issued_invoice_collected: 'Cobra la factura emitida {number}: es un ingreso
+          de tu actividad.'
+        received_invoice_share: 'Paga la factura recibida {number}. Clasifícalo tú:
+          solo tú sabes qué parte es de tu actividad.'
       m210:
         applicable_rate: Tipo aplicable
         asset_or_right_id: Bien o derecho
@@ -4073,7 +4081,9 @@ desktop:
       grid: Facturas
       hint:
         operation_date: Si es distinta de la de emisión
-        payment_id: El catálogo no lo muestra. Escribe uno para sustituirlo.
+        payment_id: Identificador del movimiento que pagó la factura. El guardado
+          no se muestra aquí; si escribes uno, sustituye al guardado cuando guardes
+          los cambios.
         printed_total: Opcional. Comprueba que las líneas cuadran.
         tax_id_optional: Opcional en una simplificada emitida
       identity_fixed: El tipo, el número, la fecha de emisión, el NIF, la moneda,
@@ -4115,7 +4125,26 @@ desktop:
       lines_fixed: Fijas
       linked: Movimientos vinculados
       linked_count: 'Movimientos vinculados: {count}'
-      links_removable: Para quitar un vínculo, abre la sección Factura del movimiento;
+      linked_payment:
+        cell: '{status} · según vínculos: {offer}'
+        exceeds: Los movimientos vinculados suman {covered} {currency}, más que los
+          {settlement} de la factura.
+        missing: 'Vínculos a movimientos que ya no están en el libro: {count}'
+        no_movements: Ningún movimiento vinculado.
+        open: Abrir
+        open_named: 'Abrir el movimiento del {date}: {description}'
+        partial: Los movimientos vinculados pagan {covered} de {settlement} {currency}.
+        stored: 'Pago guardado: {status}. Un vínculo no lo cambia.'
+        take:
+          paid: Marcar como pagada
+          partially_paid: Marcar como pagada en parte
+        taken: Cambio preparado. Revísalo y guárdalo para que conste.
+        uncounted:
+          currency: 'No cuenta como pago: está en otra moneda.'
+          direction: 'No cuenta como pago: va en sentido contrario.'
+          split: 'No cuenta como pago: se dividió en partes, que son las que cuentan.'
+        whole: 'Los movimientos vinculados pagan la factura entera: {covered} {currency}.'
+      links_removable: Para quitar un vínculo, abre el movimiento y su sección Factura;
         el historial conserva ambos.
       met: cumplido
       needs: Toda factura necesita
@@ -4203,8 +4232,11 @@ desktop:
         s3: España sin referencia catastral
         s4: En el extranjero
       source_document: Documento de la factura
-      source_document_hint: 'Adjunta el PDF o la factura electrónica: es el documento
-        que permite deducir su IVA.'
+      source_document_hint:
+        issued: 'Adjunta el PDF o la factura electrónica que enviaste: es la copia
+          de lo que facturaste, que debes conservar.'
+        received: 'Adjunta el PDF o la factura electrónica: es el documento que permite
+          deducir su IVA.'
       stored_note: '{kind} · {payment} · vinculada: {count}'
       this_is: Es una
       title: Factura {number}
@@ -10874,6 +10906,13 @@ tui:
         identity: Factura {kind} {number} con fecha {date}
         lease: Arrendamiento de local de negocio · situación {situacion} · referencia
           catastral {referencia}
+        linked_payment:
+          exceeds: 'Movimientos vinculados: suman {covered}, más que los {settlement}
+            de la factura'
+          offer: Según los vínculos el pago sería «{status}». Cámbialo en Pago si
+            es correcto.
+          partial: 'Movimientos vinculados: pagan {covered} de {settlement}'
+          whole: 'Movimientos vinculados: pagan la factura entera ({covered})'
         operation: Clave del modelo 349 {code} · fecha de la operación {date}
         recargo: Recargo de equivalencia {amount}
         rectifies: Rectifica la factura {number}

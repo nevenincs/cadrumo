@@ -217,6 +217,24 @@ def _build_registrations() -> tuple[FStringKeyRegistration, ...]:
         *_generated_docs_registrations(),
         *_runtime_registrations(descendant_relations, descendant_disability_grades),
         *_operation_wording_registrations(),
+        _invoice_linked_payment_registration(),
+    )
+
+
+def _invoice_linked_payment_registration() -> FStringKeyRegistration:
+    """Word what an invoice's linked movements pay, by the coverage the catalogue read serves.
+
+    ``entrypoints.tui.ledger.invoice_detail`` words every coverage but ``none``,
+    which shows no row.
+    """
+    from typing import get_args
+
+    from cadrumo.domain.invoices.linked_payment import PaymentCoverage
+
+    return FStringKeyRegistration(
+        description="tui.ledger.invoice.summary.linked_payment.* (linked-payment coverage)",
+        key_factory=lambda v: f"tui.ledger.invoice.summary.linked_payment.{v}",
+        values=tuple(v for v in get_args(PaymentCoverage.__value__) if v != "none"),
     )
 
 

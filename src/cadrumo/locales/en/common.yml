@@ -3697,6 +3697,14 @@ desktop:
         description: One reason for all. Nothing is saved until you review your changes.
         skipped: 'Cannot take it, left as is: {count}'
         title: '{action} · Movements: {count}'
+      linked_invoice_classification:
+        apply: Classify as {classification}
+        flow_differs: It flows against invoice {number}, like a refund. Classify it
+          yourself.
+        issued_invoice_collected: 'It collects issued invoice {number}: it is income
+          from your activity.'
+        received_invoice_share: 'It pays received invoice {number}. Classify it yourself:
+          only you know which share is for your activity.'
       m210:
         applicable_rate: Applicable rate
         asset_or_right_id: Asset or right
@@ -3987,7 +3995,9 @@ desktop:
       grid: Invoices
       hint:
         operation_date: If it differs from the issue date
-        payment_id: Not shown by the catalogue. Type one to replace it.
+        payment_id: The identifier of the movement that paid the invoice. The stored
+          one is not shown here; if you type one, it replaces the stored one when
+          you save the changes.
         printed_total: Optional. Checks that the lines add up.
         tax_id_optional: Optional on an issued simplified invoice
       identity_fixed: Kind, number, issue date, tax ID, currency, totals and lines
@@ -4029,8 +4039,27 @@ desktop:
       lines_fixed: Fixed
       linked: Linked movements
       linked_count: 'Linked movements: {count}'
-      links_removable: To remove a link, open the movement's Invoice section; the
-        history keeps both.
+      linked_payment:
+        cell: '{status} · by links: {offer}'
+        exceeds: The linked movements add up to {covered} {currency}, more than the
+          invoice's {settlement}.
+        missing: 'Links to movements no longer in the ledger: {count}'
+        no_movements: No linked movements.
+        open: Open
+        open_named: 'Open the movement of {date}: {description}'
+        partial: The linked movements pay {covered} of {settlement} {currency}.
+        stored: 'Stored payment: {status}. A link does not change it.'
+        take:
+          paid: Mark as paid
+          partially_paid: Mark as partly paid
+        taken: Change prepared. Review it and save it to record it.
+        uncounted:
+          currency: 'Not counted as payment: it is in another currency.'
+          direction: 'Not counted as payment: it flows the other way.'
+          split: 'Not counted as payment: it was split, and its parts are what count.'
+        whole: 'The linked movements pay the whole invoice: {covered} {currency}.'
+      links_removable: To remove a link, open the movement and its Invoice section;
+        the history keeps both.
       met: met
       needs: Every invoice needs
       new: New invoice
@@ -4116,8 +4145,11 @@ desktop:
         s3: Spain without a cadastral reference
         s4: Abroad
       source_document: Invoice document
-      source_document_hint: 'Attach the PDF or e-invoice: it is the document that
-        lets you deduct its IVA.'
+      source_document_hint:
+        issued: 'Attach the PDF or e-invoice you sent: it is the copy of what you
+          billed, which you must keep.'
+        received: 'Attach the PDF or e-invoice: it is the document that lets you deduct
+          its IVA.'
       stored_note: '{kind} · {payment} · linked: {count}'
       this_is: This is
       title: Invoice {number}
@@ -10617,6 +10649,13 @@ tui:
         identity: '{kind} invoice {number} dated {date}'
         lease: Business premises lease · property location {situacion} · cadastral
           reference {referencia}
+        linked_payment:
+          exceeds: 'Linked movements: they add up to {covered}, more than the invoice''s
+            {settlement}'
+          offer: By the links the payment would be "{status}". Change it under Payment
+            if that is right.
+          partial: 'Linked movements: they pay {covered} of {settlement}'
+          whole: 'Linked movements: they pay the whole invoice ({covered})'
         operation: Modelo 349 key {code} · operation date {date}
         recargo: Equivalence surcharge {amount}
         rectifies: Corrects invoice {number}

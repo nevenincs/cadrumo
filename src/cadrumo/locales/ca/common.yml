@@ -3773,6 +3773,14 @@ desktop:
         description: Un motiu per a tots. No es desa res fins que revisis els canvis.
         skipped: 'No ho admeten, es queden com estan: {count}'
         title: '{action} · Moviments: {count}'
+      linked_invoice_classification:
+        apply: Classifica com a {classification}
+        flow_differs: Va en sentit contrari a la factura {number}, com una devolució.
+          Classifica'l tu.
+        issued_invoice_collected: 'Cobra la factura emesa {number}: és un ingrés de
+          la teva activitat.'
+        received_invoice_share: 'Paga la factura rebuda {number}. Classifica''l tu:
+          només tu saps quina part és de la teva activitat.'
       m210:
         applicable_rate: Tipus aplicable
         asset_or_right_id: Bé o dret
@@ -4066,7 +4074,8 @@ desktop:
       grid: Factures
       hint:
         operation_date: Si és diferent de la d'emissió
-        payment_id: El catàleg no el mostra. Escriu-ne un per substituir-lo.
+        payment_id: Identificador del moviment que va pagar la factura. El desat no
+          es mostra aquí; si n'escrius un, substitueix el desat quan desis els canvis.
         printed_total: Opcional. Comprova que les línies quadren.
         tax_id_optional: Opcional en una simplificada emesa
       identity_fixed: El tipus, el número, la data d'emissió, el NIF, la moneda, els
@@ -4108,7 +4117,27 @@ desktop:
       lines_fixed: Fixes
       linked: Moviments vinculats
       linked_count: 'Moviments vinculats: {count}'
-      links_removable: Per treure un vincle, obre la secció Factura del moviment;
+      linked_payment:
+        cell: '{status} · segons vincles: {offer}'
+        exceeds: Els moviments vinculats sumen {covered} {currency}, més que els {settlement}
+          de la factura.
+        missing: 'Vincles a moviments que ja no són al llibre: {count}'
+        no_movements: Cap moviment vinculat.
+        open: Obre
+        open_named: 'Obre el moviment del {date}: {description}'
+        partial: Els moviments vinculats paguen {covered} de {settlement} {currency}.
+        stored: 'Pagament desat: {status}. Un vincle no el canvia.'
+        take:
+          paid: Marca-la com a pagada
+          partially_paid: Marca-la com a pagada en part
+        taken: Canvi preparat. Revisa'l i desa'l perquè consti.
+        uncounted:
+          currency: 'No compta com a pagament: és en una altra moneda.'
+          direction: 'No compta com a pagament: va en sentit contrari.'
+          split: 'No compta com a pagament: es va dividir en parts, que són les que
+            compten.'
+        whole: 'Els moviments vinculats paguen tota la factura: {covered} {currency}.'
+      links_removable: Per treure un vincle, obre el moviment i la seva secció Factura;
         l'historial conserva tots dos.
       met: complert
       needs: Tota factura necessita
@@ -4196,8 +4225,11 @@ desktop:
         s3: Espanya sense referència cadastral
         s4: A l'estranger
       source_document: Document de la factura
-      source_document_hint: 'Adjunta el PDF o la factura electrònica: és el document
-        que permet deduir-ne l''IVA.'
+      source_document_hint:
+        issued: 'Adjunta el PDF o la factura electrònica que vas enviar: és la còpia
+          del que vas facturar, que has de conservar.'
+        received: 'Adjunta el PDF o la factura electrònica: és el document que permet
+          deduir-ne l''IVA.'
       stored_note: '{kind} · {payment} · vinculada: {count}'
       this_is: És una
       title: Factura {number}
@@ -10842,6 +10874,13 @@ tui:
         identity: Factura {kind} {number} amb data {date}
         lease: Arrendament de local de negoci · situació {situacion} · referència
           cadastral {referencia}
+        linked_payment:
+          exceeds: 'Moviments vinculats: sumen {covered}, més que els {settlement}
+            de la factura'
+          offer: Segons els vincles el pagament seria «{status}». Canvia'l a Pagament
+            si és correcte.
+          partial: 'Moviments vinculats: paguen {covered} de {settlement}'
+          whole: 'Moviments vinculats: paguen tota la factura ({covered})'
         operation: Clau del model 349 {code} · data de l'operació {date}
         recargo: Recàrrec d'equivalència {amount}
         rectifies: Rectifica la factura {number}
