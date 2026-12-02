@@ -375,3 +375,28 @@ test("the real Modelo 303 takes a typed value and checks it as staged", async ({
     dialog.getByText(label("workspace.modelo.review.check_failed")),
   ).toHaveCount(0);
 });
+
+test("once applied, the review no longer says its changes are unsaved", async ({
+  page: target,
+}) => {
+  await openDeclaration(target, "130", { shape: "edit" });
+  await stage(target, "06", TYPED_06);
+  const dialog = await review(target);
+  // While a change waits, nothing is saved until it is applied.
+  await expect(
+    dialog.getByText(label("workspace.modelo.review.nothing_saved")),
+  ).toBeVisible();
+  await applyButton(dialog).click();
+  await expect(
+    dialog.getByText(label("workspace.modelo.operation.done")),
+  ).toBeVisible();
+  // Applied, nothing waits: the dialog says so rather than asking for a
+  // press of a button that is no longer there.
+  await expect(
+    dialog.getByText(label("workspace.modelo.review.nothing_saved")),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByText(label("workspace.modelo.review.none")),
+  ).toBeVisible();
+  await expect(applyButton(dialog)).toHaveCount(0);
+});

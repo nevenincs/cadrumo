@@ -445,8 +445,14 @@ export function ReviewDialog({
           <DialogTitle>
             {t("workspace.modelo.review.title", { count: staged })}
           </DialogTitle>
+          {/* Only changes still waiting are unsaved; with none, the
+              dialog says there is nothing to apply. */}
           <DialogDescription>
-            {t("workspace.modelo.review.nothing_saved")}
+            {t(
+              staged > 0
+                ? "workspace.modelo.review.nothing_saved"
+                : "workspace.modelo.review.none",
+            )}
           </DialogDescription>
         </DialogHeader>
         {staged > 0 ? (
@@ -474,13 +480,7 @@ export function ReviewDialog({
               />
             ))}
           </ul>
-        ) : (
-          phase.kind !== "applied" && (
-            <p className="text-base text-muted-foreground">
-              {t("workspace.modelo.review.none")}
-            </p>
-          )
-        )}
+        ) : null}
         {displacing > 0 && (
           <Alert tone="warning" icon={<Icon name="swap" />}>
             {t("workspace.modelo.review.displacing", { count: displacing })}

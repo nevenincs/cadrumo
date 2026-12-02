@@ -487,3 +487,63 @@ test("withholding credit 0596 routes from the form to the register", async ({
     }),
   ).toHaveAttribute("aria-selected", "true");
 });
+
+// A box the calculation says waits on a profile detail is put right at that
+// detail in the profile, not in the source the box reads from. The step and
+// its words are the line's, as the read model serves them.
+
+async function noteWaitingOnProfile(target: Page) {
+  await openDeclaration(target, "130", "income-profile-fact");
+  const read = await target.evaluate(async () => {
+    const port = window.__fixtureModelo!;
+    const list = await port.declarations("en");
+    const row = list.rows.find(
+      (entry) => entry.modelo === "130" && entry.work_unit_id,
+    )!;
+    return port.form(row.work_unit_id!, "en");
+  });
+  const line = read.issue_lines.find((entry) => entry.profile_step)!;
+  expect(line.profile_step?.kind).toBe("open_profile_field");
+  return line;
+}
+
+const profileRow = (target: Page, path: string) =>
+  target.locator(".user-profile-page").locator(`[data-nav="${path}"]`);
+
+test("a box waiting on a profile detail opens the profile at that detail", async ({
+  page: target,
+}) => {
+  const line = await noteWaitingOnProfile(target);
+  const casilla =
+    line.address?.kind === "casilla" ? line.address.casilla_id : "";
+  await tab(target, "desktop.modelo.view.form").click();
+  const row = workspace(target).locator(`[data-key="c:${casilla}"]`);
+  // The box offers the profile, never its ledger source, as where to put it right.
+  await expect(
+    row.getByRole("button", {
+      name: label("workspace.modelo.surface.correct.ledger"),
+    }),
+  ).toHaveCount(0);
+  await row
+    .getByRole("button", {
+      name: label("workspace.modelo.surface.correct.profile"),
+    })
+    .click();
+  const detail = profileRow(target, line.profile_step!.path);
+  await expect(detail).toBeFocused();
+  await expect(detail).toBeInViewport();
+});
+
+test("a check line waiting on a profile detail opens that detail in its served words", async ({
+  page: target,
+}) => {
+  const line = await noteWaitingOnProfile(target);
+  await tab(target, "workspace.modelo.step.review").click();
+  const door = workspace(target).getByRole("button", {
+    name: line.profile_step!.words,
+    exact: true,
+  });
+  await expect(door).toBeVisible();
+  await door.click();
+  await expect(profileRow(target, line.profile_step!.path)).toBeFocused();
+});

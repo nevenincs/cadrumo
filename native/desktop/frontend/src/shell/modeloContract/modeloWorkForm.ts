@@ -450,6 +450,7 @@ export type ModeloFormIssueLine = {
   invoice_id: InvoiceId | null;
   door: ModeloFormIssueDoorV1 | null;
   movement: OperationOpenMovementStepV1 | null;
+  profile_step: OperationOpenProfileFieldStepV1 | null;
 };
 
 /**

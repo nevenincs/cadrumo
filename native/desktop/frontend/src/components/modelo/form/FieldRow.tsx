@@ -7,6 +7,7 @@ import type {
   ModeloFormText,
   PublicModeloFormField,
 } from "../../../shell/modeloContract/modeloWorkForm";
+import { useProfileStepDoor } from "../../../shell/profileStepDoor";
 import { useStrings } from "../../../shell/strings";
 import { BoxNoteList } from "./BoxNoteList";
 import { notesOf } from "./boxNotes";
@@ -163,9 +164,16 @@ export function FieldRow({ field }: { field: PublicModeloFormField }) {
   const ref = useChosenFocus<HTMLDivElement>(selected, open !== null);
   const notes = notesOf(form.notes, field);
   const surface = openableSurface(form, field);
+  // A box the latest calculation says waits on a profile detail is put right
+  // at that detail, whatever source the box reads from.
+  const profileDoor = useProfileStepDoor();
+  const profileStep =
+    profileDoor && !staged
+      ? (notes.find((note) => note.profile_step)?.profile_step ?? null)
+      : null;
   // A box locked to its source is corrected there, never typed into here.
   const correctAt =
-    surface && field.editability === "locked_source" && !staged
+    surface && field.editability === "locked_source" && !staged && !profileStep
       ? surface
       : null;
   return (
@@ -235,6 +243,22 @@ export function FieldRow({ field }: { field: PublicModeloFormField }) {
             <Icon name="lock" size="xs" className="mt-0.5 shrink-0" />
             {reason}
           </span>
+        )}
+        {profileStep && profileDoor && (
+          <Button
+            size="xs"
+            variant="link"
+            className="h-auto p-0 text-sm"
+            data-box-door="profile_field"
+            data-profile-field={profileStep.path}
+            onClick={(event) => {
+              event.stopPropagation();
+              profileDoor(profileStep);
+            }}
+          >
+            {t("workspace.modelo.surface.correct.profile")}
+            <Icon name="forward" size="xs" />
+          </Button>
         )}
         {correctAt && onOpenSurface && (
           <Button

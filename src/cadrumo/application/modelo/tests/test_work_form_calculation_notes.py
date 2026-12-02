@@ -32,7 +32,11 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
-from ....domain.modelos.calculation_revision_sources import CalculationSourceIssue
+from ....domain.modelos.calculation_revision_sources import (
+    CalculationNoteFact,
+    CalculationNoteSentence,
+    CalculationSourceIssue,
+)
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.verification_report import (
     ModeloVerificationFinding,
@@ -505,3 +509,30 @@ def test_a_note_no_area_owns_stays_with_the_declaration(operation: PinnedAuthori
 
     assert line.surface is None
     assert line.where == tr("workspace.modelo.issues.where.declaration", locale=OutputLanguage.EN.value)
+
+
+def test_a_box_waiting_on_a_profile_detail_opens_the_profile_at_that_detail(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A box that waits on the imputation criterion leads to that profile field, not to the box's own source.
+
+    Reproduction: a Modelo 130 income box waiting on the criterion offered only
+    its ledger source as the place to put it right.
+    """
+    criterion = "irpf.activity_income_imputation_criterion"
+    waiting = _unresolved(_PRINTED).model_copy(
+        update={
+            "fact": CalculationNoteFact.of(
+                CalculationNoteSentence.PROFILE_FACT_UNRECORDED, field=criterion, box=_PRINTED
+            )
+        }
+    )
+    (line,) = form_issue_lines(_form(operation, diagnostics=(waiting,)), OutputLanguage.ES)
+
+    assert line.surface is SourceSurface.PROFILE
+    assert line.profile_step is not None
+    assert line.profile_step.path == criterion
+    assert line.profile_step.words
+
+    (unrelated,) = form_issue_lines(_form(operation, diagnostics=(_unresolved(_PRINTED),)), OutputLanguage.ES)
+    assert unrelated.profile_step is None

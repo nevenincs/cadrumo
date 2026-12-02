@@ -5,6 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { Icon } from "@/components/ui/icon";
 import type { ModeloFormIssueLine } from "../../../shell/modeloContract/modeloWorkForm";
 import type { ModeloFormVerdict } from "../../../shell/modeloContract/modeloWork";
+import { useProfileStepDoor } from "../../../shell/profileStepDoor";
 import { useStrings } from "../../../shell/strings";
 import type { OpenableSurface } from "../details/Details";
 import { BoxNumber } from "../form/BoxNumber";
@@ -43,8 +44,15 @@ function Line({
   // The movement a line is about, with the words the read model serves for
   // opening it.
   const movement = onOpenMovement ? (line.movement ?? null) : null;
+  // The profile detail a line waits on opens the profile at that detail,
+  // with the words the read model serves, in place of the profile at large.
+  const profileDoor = useProfileStepDoor();
+  const profileStep = profileDoor ? (line.profile_step ?? null) : null;
   const surface =
-    line.surface && line.surface !== "none" && canOpenSurface(line.surface)
+    !profileStep &&
+    line.surface &&
+    line.surface !== "none" &&
+    canOpenSurface(line.surface)
       ? line.surface
       : null;
   // The second door, to where the figures the finding compared are kept.
@@ -76,6 +84,7 @@ function Line({
     compared ||
     invoice ||
     movement ||
+    profileStep ||
     (line.recalculates && onRecalculate) ||
     offered) && (
     <div className="flex flex-wrap gap-3 px-4 pb-3">
@@ -98,6 +107,18 @@ function Line({
           onClick={() => onOpenMovement(movement.transaction_id)}
         >
           {movement.words}
+          <Icon name="forward" size="xs" />
+        </Button>
+      )}
+      {profileStep && profileDoor && (
+        <Button
+          size="sm"
+          variant="link"
+          data-line-door="profile_field"
+          data-profile-field={profileStep.path}
+          onClick={() => profileDoor(profileStep)}
+        >
+          {profileStep.words}
           <Icon name="forward" size="xs" />
         </Button>
       )}

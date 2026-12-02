@@ -50,7 +50,11 @@ from ...domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
     VerificationCompletenessStatus,
 )
-from ..operations.next_step import OperationOpenMovementStepV1
+from ..operations.next_step import (
+    PROFILE_FIELD_PATH_PATTERN,
+    OperationOpenMovementStepV1,
+    OperationOpenProfileFieldStepV1,
+)
 from ..operator_actions.served_actions import served_action_fields
 from .calculation_notes import (
     DERIVED_GATE_REASONS,
@@ -64,6 +68,7 @@ from .calculation_preparation import open_movement_step
 from .disagreement_words import credit_resolution_lead_words
 from .export_content_findings import EXPORT_IDENTITY_MISSING_KEY
 from .finding_message_text import finding_message_text
+from .profile_readiness_gate import open_profile_path_step
 from .source_policy import SourceSurface, source_surface
 from .withholding_total_reconciliation import WITHHOLDING_TOTAL_MISMATCH_KEY
 from .work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormResolutionAnswer
@@ -255,6 +260,9 @@ class ModeloFormIssueLine(BaseModel):
     #: The ledger movement this line is about, to open in the Libro with the words served for it; ``None``
     #: when the line names no one movement.
     movement: OperationOpenMovementStepV1 | None = None
+    #: The profile detail this line waits on, to open the profile at with the words served for it; ``None``
+    #: when the line names no profile detail.
+    profile_step: OperationOpenProfileFieldStepV1 | None = None
 
 
 class ModeloFormVerdict(BaseModel):
@@ -612,6 +620,7 @@ def _note_line(note: ModeloFormCalculationNote, context: _Context) -> ModeloForm
         recalculates=note.reason in DERIVED_GATE_REASONS,
         invoice_id=_note_invoice(note),
         movement=_note_movement(note, context),
+        profile_step=_note_profile_step(note, context),
     )
 
 
@@ -639,6 +648,18 @@ def _note_movement(note: ModeloFormCalculationNote, context: _Context) -> Operat
         return None
     step = open_movement_step(note.transaction_id)(context.language)
     return step if isinstance(step, OperationOpenMovementStepV1) else None
+
+
+def _note_profile_step(note: ModeloFormCalculationNote, context: _Context) -> OperationOpenProfileFieldStepV1 | None:
+    """The door to the profile detail a note waits on, worded as every refusal that names one words it."""
+    fact = note.fact
+    if fact is None or fact.sentence not in _PROFILE_FACT_SENTENCES:
+        return None
+    path = dict(fact.values).get("field")
+    # A note may name the binding's selector rather than a profile path; only a path has a field to open.
+    if path is None or re.fullmatch(PROFILE_FIELD_PATH_PATTERN, path) is None:
+        return None
+    return open_profile_path_step(path)(context.language)
 
 
 def _answer_lead(answer: ModeloFormResolutionAnswer, context: _Context) -> str:

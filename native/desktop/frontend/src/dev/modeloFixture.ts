@@ -47,13 +47,17 @@ import { type CreditResolutionListProjection } from "../shell/modeloContract/mod
 import { type ModeloWorkCreateProjection } from "../shell/modeloContract/modeloWorkCreate";
 import { type ModeloCasillaHelpProjectionV1 } from "../shell/modeloContract/modeloWorkCasillaHelp";
 import {
-  type ModeloFormIssueLine,
   type ModeloWorkbenchFormProjectionV1,
   type PublicModeloFormField,
 } from "../shell/modeloContract/modeloWorkForm";
 import { type ModeloWorkFilingStateProjectionV1 } from "../shell/modeloContract/modeloWorkFilingState";
 import type { Translate } from "../shell/strings";
 import { ASSET_NOTES } from "./modeloAssetNotes";
+import {
+  withAssetNotes,
+  withProfileFactLine,
+  withWithholdingLine,
+} from "./modeloIssueLineShapes";
 import { EXPORT_DISCLOSURE } from "./modeloExportDisclosure";
 import { wholeEnvelopes } from "./modeloEnvelopePatch";
 import {
@@ -166,6 +170,9 @@ export const MODELO_SHAPES = [
   "receipt",
   "stale",
   "income",
+  /** The income quarter, with its first noted box waiting on the profile's
+   * imputation criterion, the profile detail the line serves a step to. */
+  "income-profile-fact",
   "incomplete",
   "edit",
   "renewal",
@@ -309,79 +316,6 @@ const reject = (
 ): never => {
   throw new Refusal({ code, operation_id: null, ...extra });
 };
-
-/** A form read after its calculation kept asset notes: each is a line to
- * check, as the backend words it, and a note of the form. */
-function withAssetNotes(
-  form: ModeloWorkbenchFormProjectionV1,
-  t: Translate,
-): ModeloWorkbenchFormProjectionV1 {
-  return {
-    ...form,
-    issue_lines: [
-      ...form.issue_lines,
-      ...ASSET_NOTES.map((note): ModeloFormIssueLine => ({
-        level: "check",
-        box: null,
-        invoice_id: null,
-        where: null,
-        message: note.message,
-        action: t("workspace.modelo.notes.lead"),
-        detail: note.detail,
-        technical: note.reason,
-        address: null,
-        in_records: false,
-        surface: null,
-        compared_surface: null,
-        from_calculation: true,
-        recalculates: false,
-        finding_id: null,
-        resolution_answer: null,
-        answer_lead_words: null,
-        answer_lead_words_language: null,
-        door: null,
-        movement: null,
-      })),
-    ],
-  };
-}
-
-/** A form read with one blocking line whose figures come from the payers'
- * withholding certificates, which the Check tab can open. */
-function withWithholdingLine(
-  form: ModeloWorkbenchFormProjectionV1,
-): ModeloWorkbenchFormProjectionV1 {
-  return {
-    ...form,
-    issue_lines: [
-      {
-        level: "blocks",
-        box: null,
-        invoice_id: null,
-        where: null,
-        message:
-          "The withholding payers took from your income is not recorded yet.",
-        action:
-          "Record the payers' certificates or state that none was withheld.",
-        detail: null,
-        technical: "withholding_not_recorded",
-        address: null,
-        in_records: false,
-        surface: "withholding",
-        compared_surface: null,
-        from_calculation: false,
-        recalculates: false,
-        finding_id: null,
-        resolution_answer: null,
-        answer_lead_words: null,
-        answer_lead_words_language: null,
-        door: null,
-        movement: null,
-      },
-      ...form.issue_lines,
-    ],
-  };
-}
 
 type Row = ModeloDeclarationsListProjectionV1["rows"][number];
 
@@ -614,6 +548,8 @@ export function modeloFixture(options: Options): ModeloPort {
       case "stale":
       case "income":
         return `130-1T-${shape}`;
+      case "income-profile-fact":
+        return "130-1T-income";
       case "receipt":
         return corrected ? "130-1T-correction-1-pending" : "130-1T-receipt";
       case "check-notes":
@@ -690,6 +626,8 @@ export function modeloFixture(options: Options): ModeloPort {
       return withReadOnlyBoxes(form, options.translate(language));
     if (shape === "withholding-link" && name === LATER_STATES)
       return withWithholdingLine(form);
+    if (shape === "income-profile-fact" && name === LATER_STATES)
+      return withProfileFactLine(form);
     return shape === "check-notes" && name === LATER_STATES
       ? withAssetNotes(form, options.translate(language))
       : form;
