@@ -31,6 +31,7 @@ from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import LegalRefId, SourceRefId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.deadlines.models import TaxpayerProfile
+from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionCatalogue
 from ...domain.modelos.filing_record import ModeloRecordCatalogue
@@ -73,6 +74,7 @@ from ..overview.modelo202_instalment_evidence import (
 )
 from ..user_profile.projections import profile_path_values_for_bucket
 from .action_errors import ModeloCrossPeriodCleanStateError
+from .iva_wallet_prior_period import declared_opening_balance_carried
 from .precondition_action_bindings import AlternativeActionArguments
 from .preconditions import (
     ATTEST_PRIOR_VALUE_ACTION_ID,
@@ -81,6 +83,7 @@ from .preconditions import (
     build_modelo_precondition_failure_for_scenario,
 )
 from .reconciliation_sources import ReconciliationSourceNeed, source_declaration_need
+from .verification_finding_contracts import DECLARED_OPENING_BALANCE_CARRIED_KEY
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -503,7 +506,7 @@ def _cross_period_evidence_findings(
         findings.append(finding)
         if blocking_finding_observer is not None:
             blocking_finding_observer(finding, evidence)
-    findings.extend(_cross_period_evidence_advisories(verdict, evidence))
+    findings.extend(_cross_period_evidence_advisories(verdict, evidence, iva_compensation_decision))
     return tuple(findings), blocks_first_filer
 
 
@@ -533,6 +536,7 @@ def _cross_period_unclean_finding(evidence: CrossPeriodDependencyEvidence) -> Mo
 def _cross_period_evidence_advisories(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
+    iva_compensation_decision: object | None = None,
 ) -> tuple[ModeloVerificationFinding, ...]:
     findings: list[ModeloVerificationFinding] = []
     if evidence.operator_declared_suppression_advisory:
@@ -542,8 +546,11 @@ def _cross_period_evidence_advisories(
     if evidence.suppressed_first_year_fractional:
         findings.append(_cross_period_first_year_fractional_suppression_advisory_finding(evidence))
     if evidence.zero_value_previous_filing_advisory:
+        declared = _declared_opening_balance(verdict, evidence, iva_compensation_decision)
         findings.append(
-            _cross_period_target_advisory_finding(verdict, evidence, advisory="zero_value_previous_filing"),
+            _cross_period_target_advisory_finding(verdict, evidence, advisory="zero_value_previous_filing")
+            if declared is None
+            else _cross_period_declared_opening_balance_finding(verdict, evidence, declared),
         )
     if evidence.m111_no_retenciones_no_obligation_advisory:
         findings.append(
@@ -595,6 +602,56 @@ def _cross_period_first_year_fractional_suppression_advisory_finding(
             "activity_start_date": _declared_activity_start(evidence),
         },
         legal_refs=_M202_FIRST_YEAR_LEGAL_REFS,
+        source_refs=_cross_period_requirement_source_refs(requirement),
+    )
+
+
+def _declared_opening_balance(
+    verdict: CrossPeriodCleanStateVerdict,
+    evidence: CrossPeriodDependencyEvidence,
+    decision: object | None,
+) -> Decimal | None:
+    """The opening balance the person declared that this Modelo 303 carries, when that is where its zero comes from.
+
+    Only a real earlier declaration passes a value to this one; a balance the
+    person declared for the earlier period is their own statement and is named
+    as such.
+    """
+    requirement = evidence.requirement
+    if not (
+        isinstance(decision, IvaCompensationReconciliationDecision)
+        and verdict.target_modelo == form_for_role("iva.periodic")
+        and requirement.source_modelo == form_for_role("iva.periodic")
+        and set(requirement.origin_ids) & _IVA_WALLET_CROSS_PERIOD_ORIGIN_IDS
+        and decision.target_year == verdict.target_filing_year
+        and decision.target_period == verdict.target_period
+    ):
+        return None
+    return declared_opening_balance_carried(decision, source_period=requirement.period)
+
+
+def _cross_period_declared_opening_balance_finding(
+    verdict: CrossPeriodCleanStateVerdict,
+    evidence: CrossPeriodDependencyEvidence,
+    amount: Decimal,
+) -> ModeloVerificationFinding:
+    """Disclose that the carried compensation is the opening balance the person declared, not an earlier return."""
+    requirement = evidence.requirement
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        message_locale_key=DECLARED_OPENING_BALANCE_CARRIED_KEY,
+        message_facts={
+            "source_modelo": requirement.source_modelo,
+            "source_filing_year": requirement.filing_year,
+            "source_period": requirement.period.registry_token,
+            "origin_ids": _join_cross_period_ids(requirement.origin_ids),
+            "target_modelo": verdict.target_modelo,
+            "target_filing_year": verdict.target_filing_year,
+            "target_period": verdict.target_period.registry_token,
+            "value": amount,
+        },
+        legal_refs=_cross_period_requirement_legal_refs(requirement),
         source_refs=_cross_period_requirement_source_refs(requirement),
     )
 

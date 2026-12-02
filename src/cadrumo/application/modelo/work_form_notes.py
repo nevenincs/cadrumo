@@ -32,6 +32,7 @@ from .calculation_notes import (
     note_attention,
     note_record_verdict,
 )
+from .verification_finding_contracts import ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY
 from .work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormResolutionAnswer
 from .work_form_facts import ModeloFormFieldFactsLike
 from .work_form_field_vocabulary import ModeloFormCasillaAddressV1
@@ -74,6 +75,7 @@ _FINDINGS_OF_THE_SAME_CAUSE: Final[Mapping[str, frozenset[str]]] = {
         {
             "application.modelo.findings.transaction_evidence_missing_deductible",
             "application.modelo.findings.transaction_evidence_missing_output",
+            ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY,
         }
     ),
 }
