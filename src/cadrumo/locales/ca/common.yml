@@ -4189,7 +4189,7 @@ desktop:
         pending: Pendent
       payment_filter: Pagament
       payment_reference:
-        clear: Treu
+        clear: Treu el moviment
         cut: Només es mostren els {count} més recents de cada any; escriu per cercar-hi.
         linked: Vinculats a aquesta factura
         missing: Un moviment que ja no és al llibre

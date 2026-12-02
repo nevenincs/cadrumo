@@ -4195,7 +4195,7 @@ desktop:
         pending: Pendiente
       payment_filter: Pago
       payment_reference:
-        clear: Quitar
+        clear: Quitar el movimiento
         cut: Solo se muestran los {count} más recientes de cada año; escribe para
           buscar entre ellos.
         linked: Vinculados a esta factura

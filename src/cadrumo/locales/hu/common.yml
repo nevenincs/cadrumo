@@ -4167,7 +4167,7 @@ desktop:
         pending: Függőben
       payment_filter: Fizetés
       payment_reference:
-        clear: Eltávolítás
+        clear: Fizetési tétel törlése
         cut: Évente csak a {count} legutóbbi látszik; írj be valamit, hogy keress
           köztük.
         linked: Ehhez a számlához kapcsolt

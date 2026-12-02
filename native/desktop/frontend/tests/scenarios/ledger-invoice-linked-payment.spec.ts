@@ -342,6 +342,14 @@ const paymentChoice = (target: Page) =>
   editor(target).locator(".ledger-invoice-payment-choice");
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const NO_ID = /[0-9a-f]{64}/;
+/** The control that clears the payment movement, within its own field. */
+const clearPayment = (target: Page) =>
+  editor(target)
+    .locator(".ledger-invoice-payment-reference")
+    .getByRole("button", {
+      name: label("desktop.ledger.invoices.payment_reference.clear"),
+      exact: true,
+    });
 
 async function review(target: Page) {
   await button(target, "desktop.ledger.invoices.review_changes", {
@@ -395,12 +403,7 @@ test("the payment movement is chosen among the linked movements by its words, sa
   );
   await expect(editor(target)).not.toContainText(NO_ID);
 
-  await editor(target)
-    .getByRole("button", {
-      name: label("desktop.ledger.invoices.payment_reference.clear"),
-      exact: true,
-    })
-    .click();
+  await clearPayment(target).click();
   await expect(paymentChoice(target)).toHaveText(
     label("desktop.ledger.invoices.payment_reference.none"),
   );
@@ -433,12 +436,7 @@ test("a stored payment movement no longer in the ledger is said to be gone, and 
   );
   await expect(editor(target)).not.toContainText(NO_ID);
 
-  await editor(target)
-    .getByRole("button", {
-      name: label("desktop.ledger.invoices.payment_reference.clear"),
-      exact: true,
-    })
-    .click();
+  await clearPayment(target).click();
   await expect(
     editor(target).locator(".ledger-invoice-payment-gone"),
   ).toHaveCount(0);

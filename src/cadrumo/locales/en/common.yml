@@ -4108,7 +4108,7 @@ desktop:
         pending: Pending
       payment_filter: Payment
       payment_reference:
-        clear: Remove
+        clear: Clear payment movement
         cut: Only the {count} most recent of each year are shown; type to search among
           them.
         linked: Linked to this invoice
