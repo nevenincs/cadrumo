@@ -92,5 +92,13 @@ test("an empty calendar without advice adds no coverage note", async ({
   await expect(calendar).not.toContainText(
     label("desktop.calendar.coverage.no_dates"),
   );
-  await expect(calendar.getByRole("listitem")).toHaveCount(0);
+  // The only list is the count of how the returns stand, which is the
+  // declarations list's to say and is said over an empty range too: no
+  // list of advice.
+  await expect(calendar.locator(".calendar-standing")).toHaveCount(1);
+  await expect(
+    calendar
+      .getByRole("list")
+      .and(calendar.locator(":not(.calendar-standing)")),
+  ).toHaveCount(0);
 });
