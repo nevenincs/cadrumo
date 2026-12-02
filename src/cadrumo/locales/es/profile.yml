@@ -292,6 +292,10 @@ profile:
         fecha_validez:
           label: Fecha de validez
         numero_soporte:
+          format: 'En la tarjeta de identidad de extranjero (TIE) o el permiso de
+            residencia: E seguida de 8 cifras; si tu tarjeta muestra menos, añade
+            ceros tras la E (E00235566). En el certificado de registro de ciudadano
+            de la Unión: C seguida de hasta 8 cifras (C01234567 o C1234567).'
           label: Número de soporte
         provider:
           label: Método de autenticación
@@ -1182,10 +1186,12 @@ profile:
     derived_field_not_editable: El campo derivado no se puede editar
     effective_window_end_not_enforced: El final de la ventana de vigencia no se aplica
     effective_window_unused: La ventana de vigencia no se utiliza
+    identity_document_forbidden_field: Campo de otro documento de identidad
     indexed_instance_invalid: La instancia indexada no es válida
     invalid_date_value: Valor de fecha no válido
     invalid_email_value: Valor de correo electrónico no válido
     invalid_enum_value: Valor de enumeración no válido
+    invalid_format_value: Valor que no sigue el formato de su documento
     modelo_work_profile_baseline_missing: Falta un campo base del perfil para el trabajo
       del modelo
     numeric_field_invalid: El campo numérico no es válido

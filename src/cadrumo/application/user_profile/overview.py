@@ -53,6 +53,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.redaction.rules import ALWAYS_REDACT_KEY_TERMS
 from ...domain.user_profile.labels import (
     profile_choice_label,
+    profile_field_format_key,
     profile_field_label,
     profile_field_label_key,
     profile_section_summary,
@@ -83,6 +84,7 @@ from .completeness import (
     schema_requirement_applies,
 )
 from .field_help import ProfileFieldEjercicioAnswer, profile_field_ejercicio_answers, profile_field_help
+from .identity_document import field_concerns_document, profile_identity_document
 from .projections import profile_schema_for_record, record_to_path_values
 from .row_parts import ProfileFieldPart, ProfileFieldPartsSpec, field_parts
 
@@ -364,7 +366,8 @@ class ProfileFieldView(BaseModel):
     Its prompt, its help text when it has one, and a ``label: description``
     line for each choice that carries a description, exactly as
     :func:`~cadrumo.application.user_profile.field_help.profile_field_help`
-    remaps them. ``None`` for a field no wizard question writes;
+    remaps them. A field no wizard question writes that declares a printed
+    format says that format as its one line; any other is ``None``, and
     :attr:`about` explains that field instead."""
     about: str = Field(default="")
     """The schema's own description of the field, the explanation of last resort."""
@@ -708,7 +711,10 @@ def _field_view(
         field_type=field.type,
         country_options=() if field.code_list is None else code_lists.get(field.code_list, ()),
         choices=choices,
-        help=help_lines,
+        # A field the wizard does not ask says the printed format it takes.
+        help=help_lines
+        if help_lines is not None or field.value_format is None
+        else (tr(profile_field_format_key(section_key, field.key)),),
         about=field.description,
         references_section=field.references_section,
         parts=served.parts,
@@ -1078,6 +1084,26 @@ def _entity_type_applicability(
     return applies, entity_type is not None
 
 
+def _identity_document_applicability(
+    schema: ProfileSchemaDefinition, values: Mapping[str, str]
+) -> Callable[[ProfileFieldView], bool]:
+    """Decide which rows concern the holder of the document the profile's tax identifier names.
+
+    A detail printed only on another kind of document is not offered: a DNI
+    holder is not asked for a NIE's número de soporte. While the identifier is
+    unstated or unreadable every row stays offered, and a stored value is
+    always shown.
+    """
+    document = profile_identity_document(values)
+    declared = {f"{section.key}.{field.key}": field for section in schema.sections for field in section.fields}
+
+    def holds(view: ProfileFieldView) -> bool:
+        field = declared.get(section_field_key(view.path))
+        return field is None or view.present or field_concerns_document(field, document)
+
+    return holds
+
+
 def _entity_type_unstated_notice(schema: ProfileSchemaDefinition) -> Notice:
     """The prompt to state the taxpayer entity type, served while it is unstated."""
     field = schema.field(f"{ENTITY_TYPE_SECTION_KEY}.{ENTITY_TYPE_FIELD_KEY}")
@@ -1153,6 +1179,7 @@ def build_profile_overview(
     # renders and the rows it reports missing fields for are one set.
     present = frozenset(path for path, value in values.items() if profile_value_is_present(value))
     applies, entity_type_stated = _entity_type_applicability(resolved_schema, values)
+    holds_document = _identity_document_applicability(resolved_schema, values)
     held_back = False
     sections: list[ProfileSectionView] = []
     for section in resolved_schema.sections:
@@ -1175,9 +1202,9 @@ def build_profile_overview(
                 }
             )
             for view in views
-            if applies(view)
+            if applies(view) and holds_document(view)
         )
-        held_back = held_back or len(fields) < len(views)
+        held_back = held_back or any(not applies(view) for view in views)
         if not fields:
             continue
         sections.append(

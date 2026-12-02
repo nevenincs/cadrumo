@@ -5058,6 +5058,9 @@ application:
       profile_already_exists: Profile '%{profile}' already exists; run aeat config
         login NAME to activate it or aeat config profile delete NAME first.
       profile_authentication_refused: The profile password was not accepted.
+      profile_field_identity_document: '%{field} appears only on a different identity
+        document from the one your tax ID names, so it was not saved. Check your tax
+        ID or leave this field empty.'
       profile_field_needs_ejercicio: The field %{field} is stated per ejercicio; say
         which ejercicio this answer is for.
       profile_password_contains_surrogate: The profile password contains a value that
@@ -5072,6 +5075,7 @@ application:
         finished.
       profile_text_too_long: The field %{field} holds at most %{limit} characters;
         shorten it.
+      profile_value_format: '%{field} was not saved. %{format}'
       recovery_already_enrolled: This profile already has a recovery code. Disable
         it first to issue a new one.
       recovery_code_rejected: The recovery code is not correct; the passphrase is

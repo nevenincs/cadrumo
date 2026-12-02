@@ -254,11 +254,21 @@ enum_values = ["qr", "app_request"]
 # and the manager both read the locale catalogue -- but a description is still
 # the string the masking heuristic scans for an unclassified field, and it is
 # what a field renders when no catalogue carries its label yet.
+#
+# The numero de soporte is printed only on a NIE holder's document, so it
+# concerns a taxpayer whose identity.tax_id is a NIE. Its format is the one
+# AEAT's Cl@ve registration guide states ("Cl@ve - Asistencia en Oficinas de
+# Registro", section 2.1.6 "Formatos NIE y numero de soporte"): E and 8 digits
+# on a TIE or residence permit, C and up to 8 digits on an EU citizen
+# registration certificate. Orden HAC/277/2026 art. 8 asks for the same number
+# to obtain the Renta reference.
 [[sections.fields]]
 key = "numero_soporte"
 type = "string"
 required = false
 sensitivity = "secret"
+identity_documents = ["NIE"]
+value_format = "nie_numero_soporte"
 description = "Numero de soporte printed on a NIE document. Cl@ve asks a NIE holder for this and a DNI holder for fecha_validez, reading exactly one of the two, and only on the non-QR route."
 
 [[sections.fields]]

@@ -5306,6 +5306,9 @@ application:
       profile_already_exists: El perfil '%{profile}' ya existe; ejecuta aeat config
         login NAME para activarlo o aeat config profile delete NAME primero.
       profile_authentication_refused: No se aceptó la contraseña del perfil.
+      profile_field_identity_document: '%{field} solo figura en un documento de identidad
+        distinto del que indica tu NIF/NIE, así que no se ha guardado. Revisa tu identificación
+        fiscal o deja este campo vacío.'
       profile_field_needs_ejercicio: El campo %{field} se declara por ejercicio; indica
         a qué ejercicio corresponde esta respuesta.
       profile_password_contains_surrogate: La contraseña del perfil contiene un valor
@@ -5320,6 +5323,7 @@ application:
         antes de terminar.
       profile_text_too_long: El campo %{field} admite como máximo %{limit} caracteres;
         acórtalo.
+      profile_value_format: No se ha guardado %{field}. %{format}
       recovery_already_enrolled: Este perfil ya tiene un código de recuperación. Desactívalo
         primero para emitir uno nuevo.
       recovery_code_rejected: El código de recuperación no es correcto; la contraseña

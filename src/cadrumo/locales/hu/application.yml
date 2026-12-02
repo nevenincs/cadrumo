@@ -5243,6 +5243,9 @@ application:
         config login NÉV parancsot az aktiváláshoz, vagy az aeat config profile delete
         NÉV parancsot a törléshez.
       profile_authentication_refused: A profiljelszó hitelesítése sikertelen.
+      profile_field_identity_document: A(z) %{field} csak más személyazonosító okmányon
+        szerepel, mint amelyet az adóazonosítód jelöl, ezért nem lett mentve. Ellenőrizd
+        az adóazonosítódat, vagy hagyd üresen ezt a mezőt.
       profile_field_needs_ejercicio: A(z) %{field} mezőt adóévenként kell megadni;
         add meg, melyik adóévre vonatkozik ez a válasz.
       profile_password_contains_surrogate: A profiljelszó olyan értéket tartalmaz,
@@ -5257,6 +5260,7 @@ application:
         volna.
       profile_text_too_long: A(z) %{field} mező legfeljebb %{limit} karaktert enged
         meg; rövidítsd le.
+      profile_value_format: A(z) %{field} nem lett mentve. %{format}
       recovery_already_enrolled: Ehhez a profilhoz már tartozik helyreállítási kód.
         Új kiadásához először kapcsold ki.
       recovery_code_rejected: A helyreállítási kód nem helyes; a jelszó változatlan.

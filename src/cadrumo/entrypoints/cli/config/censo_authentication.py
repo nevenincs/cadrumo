@@ -39,6 +39,7 @@ from ....core.auth_provider import (
     ClaveMovilRoute,
 )
 from ....core.cli_value_parsers import CliChoice
+from ....core.errors.error_codes import resolve_error_message
 from ....core.errors.hierarchy import CadrumoError
 from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, profile_operation_subject
@@ -134,6 +135,8 @@ def _prompt_field(client: FrontendClient, path: str) -> None:
         try:
             _save_field(client, path, value.strip())
         except CadrumoError as error:
+            # The product's own reason says what the field takes; the value is never echoed.
+            write_stderr(resolve_error_message(error))
             raise CliRefusedBoundaryError(
                 translated_message="cli.censo_auth.field_failed", context={"field": path}
             ) from error

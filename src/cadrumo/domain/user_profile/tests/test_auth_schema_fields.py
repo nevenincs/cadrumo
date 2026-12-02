@@ -28,7 +28,8 @@ import pytest
 
 from ....core.auth_provider import AuthProviderKind
 from ....core.classification.policies import AtRestTreatment, SensitivityClass, default_policy_for
-from ..schema import ProfileSchemaDefinition
+from ....core.identity.documents import IdentityDocument
+from ..schema import ProfileSchemaDefinition, ProfileValueRefusalKind, profile_value_refusal
 from .schema_loader_fixtures import function_scoped_schema
 
 __all__ = ["function_scoped_schema"]
@@ -158,3 +159,46 @@ def test_auth_section_is_not_effective_dated(
     section = schema.section("auth")
     assert section.effective_dated is False
     assert not [field.key for field in section.fields if field.effective_dated]
+
+
+@pytest.mark.parametrize(
+    ("value", "admitted"),
+    [
+        # AEAT's Cl@ve registration guide, section 2.1.6: E and 8 digits on a TIE or residence permit,
+        # zero-filled after the E; C and 8 digits on an EU certificate, or C and the digits printed.
+        ("E00235566", True),
+        ("E12345678", True),
+        ("C01234567", True),
+        ("C1234567", True),
+        ("C1", True),
+        ("E235566", False),
+        ("E123456789", False),
+        ("C123456789", False),
+        ("C", False),
+        ("e00235566", False),
+        ("IXESPE00235566", False),
+        ("ABC123456", False),
+        ("E0023556A", False),
+        ("E00235566 ", False),
+    ],
+)
+def test_the_support_number_takes_the_format_aeat_prints(
+    schema: ProfileSchemaDefinition, value: str, admitted: bool
+) -> None:
+    """The NIE support number is judged against the shape AEAT's registration guide states, never echoed."""
+    field = schema.field("auth.numero_soporte")
+    refusal = profile_value_refusal(field, value)
+    if admitted:
+        assert refusal is None
+    else:
+        assert refusal is not None
+        assert refusal.kind is ProfileValueRefusalKind.FORMAT
+        assert value.strip() not in refusal.message
+
+
+def test_only_the_support_number_is_limited_to_a_nie_holder(schema: ProfileSchemaDefinition) -> None:
+    """The support number is printed only on a NIE holder's document; the other auth fields concern every taxpayer."""
+    limited = {
+        field.key: field.identity_documents for field in schema.section("auth").fields if field.identity_documents
+    }
+    assert limited == {"numero_soporte": (IdentityDocument.NIE,)}

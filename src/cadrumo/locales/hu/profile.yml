@@ -289,6 +289,10 @@ profile:
         fecha_validez:
           label: Érvényességi dátum
         numero_soporte:
+          format: 'Külföldi személyazonosító kártyán (TIE) vagy tartózkodási engedélyen:
+            E, majd 8 számjegy; ha a kártyádon kevesebb szerepel, írj nullákat az
+            E után (E00235566). Uniós polgár nyilvántartási igazolásán: C, majd legfeljebb
+            8 számjegy (C01234567 vagy C1234567).'
           label: Támogatási szám
         provider:
           label: Hitelesítési mód
@@ -1185,10 +1189,12 @@ profile:
     derived_field_not_editable: A származtatott mező nem szerkeszthető
     effective_window_end_not_enforced: A hatályossági időablak vége nincs kikényszerítve
     effective_window_unused: A hatályossági időablak nincs használatban
+    identity_document_forbidden_field: Másik személyazonosító okmány mezője
     indexed_instance_invalid: Érvénytelen indexelt példány
     invalid_date_value: Érvénytelen dátumérték
     invalid_email_value: Érvénytelen e-mail-érték
     invalid_enum_value: Érvénytelen felsorolási érték
+    invalid_format_value: Az érték nem követi az okmány formátumát
     modelo_work_profile_baseline_missing: Hiányzik a nyomtatvány-munkához szükséges
       profil-alapmező
     numeric_field_invalid: Érvénytelen numerikus mező

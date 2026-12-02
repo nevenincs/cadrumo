@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, field_val
 from ...core.classification.policies import SensitivityClass
 from ...core.decimal.coercion import coerce_decimal_strict
 from ...core.errors.hierarchy import pydantic_validation_boundary
+from ...core.identity.documents import IdentityDocument
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_iso8601_date
@@ -99,6 +100,24 @@ class ProfileFieldCodeList(StrEnum):
 
     COUNTRIES = "countries"
     EU_EEA_COUNTRIES = "eu_eea_countries"
+
+
+class ProfileFieldValueFormat(StrEnum):
+    """Closed catalogue of printed-document formats a text field's value must take."""
+
+    #: The número de soporte of a NIE document, as AEAT's Cl@ve registration
+    #: guide states it ("Cl@ve - Asistencia en Oficinas de Registro", section
+    #: 2.1.6): on a Tarjeta de Identidad de Extranjero or a residence permit an
+    #: E followed by 8 digits, zero-filled after the E when fewer are printed;
+    #: on a Certificado de Registro de Ciudadano de la Unión a C followed by 8
+    #: digits, or by the digits printed when there are fewer.
+    NIE_NUMERO_SOPORTE = "nie_numero_soporte"
+
+
+_VALUE_FORMAT_SHAPES: Final[Mapping[ProfileFieldValueFormat, re.Pattern[str]]] = {
+    ProfileFieldValueFormat.NIE_NUMERO_SOPORTE: re.compile(r"^(?:E[0-9]{8}|C[0-9]{1,8})$"),
+}
+"""The shape each declared format accepts, exhaustive over :class:`ProfileFieldValueFormat`."""
 
 
 class ProfileSnapshotPolicy(StrEnum):
@@ -202,12 +221,44 @@ class ProfileFieldDefinition(BaseModel):
     #: AEAT design asks only of an Impuesto sobre Sociedades declarant names
     #: ``legal_entity`` here, so the profile page does not offer it to a person.
     entity_types: tuple[str, ...] = Field(default=())
+    #: The identity documents whose holder this field concerns; empty when it concerns every taxpayer.
+    #:
+    #: The document is the one ``identity.tax_id`` identifies. A detail printed
+    #: only on a foreigner's document names ``NIE`` here, so it is neither
+    #: offered to nor stored for a taxpayer whose identifier is a DNI.
+    identity_documents: tuple[IdentityDocument, ...] = Field(default=())
+    #: The printed-document format a text field's value takes, or ``None`` for free text.
+    value_format: ProfileFieldValueFormat | None = None
 
     @field_validator("type", mode="before")
     @classmethod
     @pydantic_validation_boundary
     def _parse_type(cls, value: object) -> object:
         return _parse_str_enum(ProfileFieldType, value)
+
+    @field_validator("identity_documents", mode="before")
+    @classmethod
+    @pydantic_validation_boundary
+    def _parse_identity_documents(cls, value: object) -> object:
+        if isinstance(value, str):
+            raise UserProfileValidationError("identity_documents must be a sequence of document kinds")
+        if isinstance(value, Iterable):
+            entries = _OBJECT_SEQUENCE_ADAPTER.validate_python(value)
+            return tuple(_parse_str_enum(IdentityDocument, entry) for entry in entries)
+        return value
+
+    @field_validator("value_format", mode="before")
+    @classmethod
+    @pydantic_validation_boundary
+    def _parse_value_format(cls, value: object) -> object:
+        return None if value is None else _parse_str_enum(ProfileFieldValueFormat, value)
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _value_format_shapes_text(self) -> ProfileFieldDefinition:
+        if self.value_format is not None and self.type is not ProfileFieldType.STRING:
+            raise UserProfileValidationError(f"field {self.key!r}: value_format is declared only on a string field")
+        return self
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -781,6 +832,7 @@ class ProfileValueRefusalKind(StrEnum):
     BOOLEAN = "boolean"
     EMAIL = "email"
     TEXT_LENGTH = "text_length"
+    FORMAT = "format"
 
 
 class ProfileValueRefusal(BaseModel):
@@ -878,6 +930,21 @@ def email_value_refusal(field: ProfileFieldDefinition, value: object) -> str | N
     return f"{field.key} must be an email address (name@example.com); got {value!r}"
 
 
+def value_format_refusal(field: ProfileFieldDefinition, value: object) -> str | None:
+    """Return why ``value`` does not take ``field``'s declared printed format, or ``None``.
+
+    The value is transcribed from a document exactly as printed, so it is
+    matched as written, letters in upper case, rather than folded into shape.
+    The message names the field and the expected shape and never quotes the
+    value, because a formatted document number is identity material.
+    """
+    if field.value_format is None or value is None:
+        return None
+    if isinstance(value, str) and _VALUE_FORMAT_SHAPES[field.value_format].match(value):
+        return None
+    return f"{field.key} does not take the {field.value_format.value} format"
+
+
 def enum_value_refusal(field: ProfileFieldDefinition, value: object) -> str | None:
     """Return why ``value`` is outside ``field``'s declared token set, or ``None``.
 
@@ -928,6 +995,7 @@ def profile_value_refusal(field: ProfileFieldDefinition, value: object) -> Profi
         (ProfileValueRefusalKind.DATE, date_value_refusal(field, value)),
         (ProfileValueRefusalKind.EMAIL, email_value_refusal(field, value)),
         (ProfileValueRefusalKind.TEXT_LENGTH, text_length_refusal(field, value)),
+        (ProfileValueRefusalKind.FORMAT, value_format_refusal(field, value)),
     ):
         if refusal is not None:
             return ProfileValueRefusal(kind=kind, message=refusal)
