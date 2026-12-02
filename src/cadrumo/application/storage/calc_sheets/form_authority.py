@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
+from ....domain.calculations.registry.form_casilla_positions import FormSectionPosition, form_casilla_positions
 from ....domain.calculations.registry.form_projection_fields import resolve_form_projection_fields
 from ....domain.calculations.registry.manual_input_selector import ManualInputProvider
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.schema_form_layouts import (
-    FormBlockDefinition,
-    FormFieldBlock,
-    FormGridBlock,
     FormLayoutDefinition,
     FormPlacementKind,
     FormRepeatingGroupBlock,
@@ -66,44 +64,18 @@ def _manual_addresses(
             binding_addresses[binding.id] = next(iter(addresses.values()))
 
 
-def _grid_casillas(block: FormGridBlock) -> list[str]:
-    return [
-        cell.casilla_id for row in block.rows for cell in row.cells if cell.casilla_id is not None and cell.casilla_id
-    ]
-
-
-def _repeating_casillas(block: FormRepeatingGroupBlock, revision: ModeloRevision) -> list[str]:
-    if any(column.export_field_id is not None for column in block.columns):
-        resolve_form_projection_fields(revision, block)
-    return [column.casilla_id for column in block.columns if column.casilla_id is not None and column.casilla_id]
-
-
-def _block_casillas(block: FormBlockDefinition, revision: ModeloRevision) -> list[str]:
-    if isinstance(block, FormFieldBlock):
-        return [block.casilla_id] if block.casilla_id is not None else []
-    if isinstance(block, FormGridBlock):
-        return _grid_casillas(block)
-    if isinstance(block, FormRepeatingGroupBlock):
-        return _repeating_casillas(block, revision)
-    return []
-
-
-def _form_positions(
-    layout: FormLayoutDefinition, revision: ModeloRevision
-) -> tuple[list[str], dict[str, list[tuple[str, str]]]]:
-    shown: list[str] = []
-    positions: dict[str, list[tuple[str, str]]] = {}
+def _resolve_projections(layout: FormLayoutDefinition, revision: ModeloRevision) -> None:
+    """Refuse a projected repeating group whose export endpoints are missing or ambiguous."""
     for page in layout.pages:
         for section in page.sections:
             for block in section.blocks:
-                entries = _block_casillas(block, revision)
-                shown.extend(entries)
-                for casilla_id in entries:
-                    positions.setdefault(casilla_id, []).append((page.id, section.id))
-    return shown, positions
+                if isinstance(block, FormRepeatingGroupBlock) and any(
+                    column.export_field_id is not None for column in block.columns
+                ):
+                    resolve_form_projection_fields(revision, block)
 
 
-def _bad_aliases(layout: FormLayoutDefinition, positions: dict[str, list[tuple[str, str]]]) -> bool:
+def _bad_aliases(layout: FormLayoutDefinition, positions: dict[str, list[FormSectionPosition]]) -> bool:
     placements = {p.casilla_id: p for p in layout.placements}
     bad_alias = any(
         len(locations) != len(set(locations))
@@ -127,8 +99,9 @@ def validate_form_layout(layout: FormLayoutDefinition, registry_revision: Modelo
     declared = [p.casilla_id for p in layout.placements]
     if len(declared) != len(set(declared)) or set(declared) != expected:
         raise CalcSheetsEngineError("form placements must account for every revision casilla exactly once")
-    shown, positions = _form_positions(layout, registry_revision)
+    _resolve_projections(layout, registry_revision)
+    positions = form_casilla_positions(layout, registry_revision)
     on_form = {p.casilla_id for p in layout.placements if p.kind is FormPlacementKind.ON_FORM}
     bad_alias = _bad_aliases(layout, positions)
-    if set(shown) != on_form or bad_alias:
+    if set(positions) != on_form or bad_alias:
         raise CalcSheetsEngineError("form blocks contain missing, unknown, or duplicate casilla placements")

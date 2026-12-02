@@ -21,7 +21,7 @@ See Also:
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Iterator
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
@@ -29,6 +29,7 @@ from cadrumo.domain.calculations.registry.binding_targets import revision_bindin
 from cadrumo.domain.calculations.registry.binding_value_contract import BindingValueChannel
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.export import derive_export_layouts_from_bindings
+from cadrumo.domain.calculations.registry.form_casilla_positions import FormSectionPosition, form_casilla_positions
 from cadrumo.domain.calculations.registry.form_context import resolve_form_context_field
 from cadrumo.domain.calculations.registry.form_projection_fields import resolve_form_projection_fields
 from cadrumo.domain.calculations.registry.schema import BindingDefinition, ModeloRevision
@@ -209,53 +210,6 @@ def _layout_blocks(layout: FormLayoutDefinition) -> Iterator[FormBlockDefinition
             yield from section.blocks
 
 
-def _referenced_casillas(layout: FormLayoutDefinition) -> Iterator[str]:
-    """Yield every casilla id a block addresses, once per reference."""
-    for block in _layout_blocks(layout):
-        yield from _block_casilla_references(block)
-
-
-def _block_casilla_references(block: FormBlockDefinition) -> Iterator[str]:
-    """Yield the casilla ids addressed by one authored layout block."""
-    if isinstance(block, FormFieldBlock) and block.casilla_id is not None:
-        yield block.casilla_id
-    elif isinstance(block, FormGridBlock):
-        yield from _grid_casilla_references(block)
-    elif isinstance(block, FormRepeatingGroupBlock):
-        yield from (
-            column.casilla_id for column in block.columns if column.casilla_id is not None and column.binding_id is None
-        )
-
-
-def _row_value_positions(
-    layout: FormLayoutDefinition, own_bindings: Mapping[str, str], shown: Collection[str]
-) -> Iterator[tuple[str, tuple[str, str]]]:
-    """Yield each row-set column that is its box's only position.
-
-    A row-set column beside a total box shows that box's rows, not the box. A box
-    no other block shows, whose column reads the binding the box is bound to,
-    holds one value per row, so that column is where the box is shown.
-    """
-    for page in layout.pages:
-        for section in page.sections:
-            for block in section.blocks:
-                if not isinstance(block, FormRepeatingGroupBlock):
-                    continue
-                for column in block.columns:
-                    casilla_id = column.casilla_id
-                    if (
-                        casilla_id is not None
-                        and column.binding_id is not None
-                        and casilla_id not in shown
-                        and own_bindings.get(casilla_id) == column.binding_id
-                    ):
-                        yield casilla_id, (page.id, section.id)
-
-
-def _grid_casilla_references(block: FormGridBlock) -> Iterator[str]:
-    yield from (cell.casilla_id for row in block.rows for cell in row.cells if cell.casilla_id is not None)
-
-
 def _referenced_bindings(layout: FormLayoutDefinition) -> Iterator[str]:
     """Yield every binding a block addresses as an input, once per reference."""
     for block in _layout_blocks(layout):
@@ -321,12 +275,10 @@ def _repeating_block_failure(
 def _placement_failures(layout: FormLayoutDefinition, revision: ModeloRevision) -> Iterator[str]:
     declared = {casilla.id for casilla in revision.casillas}
     placed = {placement.casilla_id: placement for placement in layout.placements}
-    own_bindings = {casilla.id: casilla.binding for casilla in revision.casillas if casilla.binding is not None}
-    references = Counter(_referenced_casillas(layout))
-    row_values = tuple(_row_value_positions(layout, own_bindings, set(references)))
-    references.update(casilla_id for casilla_id, _location in row_values)
+    positions = form_casilla_positions(layout, revision)
+    references = Counter({casilla_id: len(locations) for casilla_id, locations in positions.items()})
     yield from _placement_domain_failures(declared, placed, references)
-    yield from _placement_count_failures(layout, placed, references, row_values)
+    yield from _placement_count_failures(placed, references, positions)
 
 
 def _placement_domain_failures(
@@ -344,15 +296,11 @@ def _placement_domain_failures(
 
 
 def _placement_count_failures(
-    layout: FormLayoutDefinition,
     placed: dict[str, FormPlacementDefinition],
     references: Counter[str],
-    row_values: tuple[tuple[str, tuple[str, str]], ...],
+    positions: dict[str, list[FormSectionPosition]],
 ) -> Iterator[str]:
     """Report references inconsistent with each placement's on-form status."""
-    positions = _placement_positions(layout)
-    for casilla_id, location in row_values:
-        positions.setdefault(casilla_id, []).append(location)
     for casilla_id, placement in sorted(placed.items()):
         count = references.get(casilla_id, 0)
         if (
@@ -365,23 +313,13 @@ def _placement_count_failures(
             yield f"shows casilla {casilla_id!r} on the form although it is placed {placement.kind.value!r}"
 
 
-def _invalid_placement_positions(locations: list[tuple[str, str]], placement: FormPlacementDefinition) -> bool:
+def _invalid_placement_positions(locations: list[FormSectionPosition], placement: FormPlacementDefinition) -> bool:
     aliases = {(alias.page_id, alias.section_id) for alias in placement.aliases}
     return (
         not locations
         or len(locations) != len(set(locations))
         or any(location not in aliases for location in locations[1:])
     )
-
-
-def _placement_positions(layout: FormLayoutDefinition) -> dict[str, list[tuple[str, str]]]:
-    positions: dict[str, list[tuple[str, str]]] = {}
-    for page in layout.pages:
-        for section in page.sections:
-            for block in section.blocks:
-                for casilla_id in _block_casilla_references(block):
-                    positions.setdefault(casilla_id, []).append((page.id, section.id))
-    return positions
 
 
 def _binding_failures(layout: FormLayoutDefinition, revision: ModeloRevision) -> Iterator[str]:
