@@ -4580,8 +4580,8 @@ application:
           origin: Declaraste que no tuviste gastos
           statement: 'Declara que tu actividad no tuvo gastos deducibles desde el
             1 de enero hasta el final de este periodo. Tus registros no permiten sacar
-            esa cifra, y Cadrumo nunca la cuenta como cero por su cuenta: solo tú
-            puedes declarar que no hubo ninguno.'
+            esa cifra, y su falta nunca se cuenta como cero: solo tú puedes declarar
+            que no hubo ninguno.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Este inmueble no tiene intereses ni gastos de reparación pendientes
             de ejercicios anteriores

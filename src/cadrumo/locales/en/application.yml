@@ -4353,8 +4353,8 @@ application:
           origin: You stated you had no expenses
           statement: 'States that your activity had no deductible expenses from 1
             January to the end of this period. Your records do not give that figure,
-            and Cadrumo never counts it as zero on its own: only you can state there
-            were none.'
+            and missing records never count as zero: only you can state there were
+            none.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: This property has no interest or repair costs pending from earlier
             years

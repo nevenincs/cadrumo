@@ -4521,8 +4521,8 @@ application:
           origin: Megadtad, hogy nem volt költséged
           statement: 'Kijelented, hogy a tevékenységednek január 1-jétől az időszak
             végéig nem volt levonható költsége. A nyilvántartásaidból ez az összeg
-            nem állapítható meg, és a Cadrumo magától soha nem veszi nullának: csak
-            te jelentheted ki, hogy nem volt ilyen.'
+            nem állapítható meg, és a hiányuk soha nem számít nullának: csak te jelentheted
+            ki, hogy nem volt ilyen.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Ennél az ingatlannál nincs korábbi évekből fennmaradó kamat- vagy
             javítási költség
