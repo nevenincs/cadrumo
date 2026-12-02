@@ -32,14 +32,15 @@ class InvoicePresentedDeclarationsRequest(BaseModel):
     """The exact profile, the language its periods are named in, and the invoice's dates.
 
     A correction asks with the dates as stored and as corrected: a move out of a
-    presented period changes that declaration as much as a move into one.
+    presented period changes that declaration as much as a move into one. The
+    answer is the union over every date given, so the count carries no meaning.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
     output_language: OutputLanguage
-    dates: tuple[InvoiceDates, ...] = Field(min_length=1, max_length=2)
+    dates: tuple[InvoiceDates, ...] = Field(min_length=1)
 
 
 class InvoicePresentedDeclaration(BaseModel):
