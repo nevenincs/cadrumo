@@ -34,6 +34,10 @@ const row = (target: Page, kind: string) =>
 const runsWith = (target: Page, kind: string) =>
   row(target, kind).locator("[data-slot=task-model-runs-with]");
 
+/** The words alone, without the door to the reading-model picker. */
+const runsWithWords = (target: Page, kind: string) =>
+  runsWith(target, kind).locator("[data-slot=task-model-runs-with-words]");
+
 const effortOf = (target: Page, kind: string) =>
   row(target, kind).locator("[data-slot=task-model-effort]");
 
@@ -107,7 +111,7 @@ test("each served task kind uses the reading model until a model and effort are 
     kinds.length,
   );
   for (const kind of kinds) {
-    await expect(runsWith(target, kind.id)).toHaveText(readingWords);
+    await expect(runsWithWords(target, kind.id)).toHaveText(readingWords);
     await expect(effortOf(target, kind.id)).toHaveText(
       label("desktop.agent.effort_provider_default"),
     );

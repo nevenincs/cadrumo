@@ -298,7 +298,9 @@ export function TaskAssignments({
                   data-slot="task-model-runs-with"
                   className="py-2 pr-3 @max-md/tasks:basis-full @max-md/tasks:p-0 @max-md/tasks:pt-1"
                 >
-                  {runsWith(t, offer, row)}
+                  <span data-slot="task-model-runs-with-words">
+                    {runsWith(t, offer, row)}
+                  </span>
                   {!row.setting && !offer.reading && onChooseReadingModel && (
                     <ReadingDoor onChoose={onChooseReadingModel} />
                   )}
