@@ -13139,6 +13139,8 @@ workspace:
       not_imported_yet: Még nincs importálva
       optional_empty: Nem kötelező, üres
       overrides_source: Az értéked felülírja a forrást
+    origin_empty:
+      informational: Még nincs értéke
     origin_filed:
       default_to_confirm: Feltételezett, senki nem adta meg
       needs_input: Üres, senki nem töltötte ki
@@ -13188,6 +13190,7 @@ workspace:
       calculation_details: A számítás részletei, a nyomtatványon nem szerepelnek
       does_not_apply: '{page}: ebben az időszakban nem alkalmazandó'
       only_if_it_applies: csak ha rád vonatkozik
+      other_boxes: A bevallás további rovatai
       unplaced: Ezen a nyomtatványon még el nem helyezett rovatok
       working_figures: A számításhoz szükséges adatok, amelyeknek nincs saját rovatuk
     page_number: '{page}. oldal'

@@ -13193,6 +13193,8 @@ workspace:
       not_imported_yet: Encara sense importar
       optional_empty: Opcional, buida
       overrides_source: El teu valor substitueix l'origen
+    origin_empty:
+      informational: Encara sense valor
     origin_filed:
       default_to_confirm: Suposada, ningú no la va introduir
       needs_input: Buida, ningú no la va omplir
@@ -13243,6 +13245,7 @@ workspace:
       calculation_details: Detalls del càlcul, no impresos al model
       does_not_apply: '{page}: no s''aplica en aquest període'
       only_if_it_applies: només si se t'aplica
+      other_boxes: Altres caselles de la declaració
       unplaced: Caselles encara sense col·locar en aquest model
       working_figures: Dades que demana el càlcul i que no tenen casella pròpia
     page_number: Pàgina {page}

@@ -12935,6 +12935,8 @@ workspace:
       not_imported_yet: Not imported yet
       optional_empty: Optional, empty
       overrides_source: Your value replaces the source
+    origin_empty:
+      informational: No value yet
     origin_filed:
       default_to_confirm: Assumed, nobody entered it
       needs_input: Empty, nobody filled it in
@@ -12984,6 +12986,7 @@ workspace:
       calculation_details: Calculation details, not printed on the form
       does_not_apply: '{page}: does not apply this period'
       only_if_it_applies: only if it applies to you
+      other_boxes: Other boxes of the declaration
       unplaced: Boxes not yet placed on this form
       working_figures: Figures the calculation asks for that have no box of their
         own

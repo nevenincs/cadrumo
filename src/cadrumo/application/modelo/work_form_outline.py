@@ -31,7 +31,7 @@ from .work_form_models import (
 )
 
 #: The headings of the lists kept apart from the pages, which the form's window also names its pages by.
-_OTHER_BOXES_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.unplaced"
+_OTHER_BOXES_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.other_boxes"
 _WORKING_FIGURES_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.calculation_details"
 _ANSWERS_HEADING_LOCALE_KEY: Final[str] = "workspace.modelo.page.answers"
 

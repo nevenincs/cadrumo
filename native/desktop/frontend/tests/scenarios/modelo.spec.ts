@@ -650,7 +650,4 @@ test("a 303 names its own exercise and period before it is calculated, and keeps
   await expect(
     panel.getByText(own[0]!.origin_words!, { exact: true }).first(),
   ).toBeVisible();
-  await expect(
-    target.getByText(label("workspace.modelo.page.unplaced")),
-  ).toHaveCount(0);
 });

@@ -13218,6 +13218,8 @@ workspace:
       not_imported_yet: Aún sin importar
       optional_empty: Opcional, vacía
       overrides_source: Tu valor sustituye al origen
+    origin_empty:
+      informational: Aún sin valor
     origin_filed:
       default_to_confirm: Supuesta, nadie la introdujo
       needs_input: Vacía, nadie la rellenó
@@ -13267,6 +13269,7 @@ workspace:
       calculation_details: Detalles del cálculo, no impresos en el modelo
       does_not_apply: '{page}: no aplica en este periodo'
       only_if_it_applies: solo si se te aplica
+      other_boxes: Otras casillas de la declaración
       unplaced: Casillas aún sin colocar en este modelo
       working_figures: Datos que pide el cálculo y no tienen casilla propia
     page_number: Página {page}

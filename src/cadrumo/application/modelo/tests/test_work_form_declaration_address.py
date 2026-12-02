@@ -20,7 +20,7 @@ from ....domain.calculations.registry.errors import EjercicioOrdenNotYetPublishe
 from ..source_policy import SourceFamily
 from ..work_form_field_vocabulary import ModeloFormOrigin
 from ..work_form_models import ModeloFormField, ModeloFormOutlineKind, ModeloWorkForm
-from ..work_form_wording import period_words, worded_form
+from ..work_form_wording import field_value_text, origin_words, period_words, worded_form
 from .work_form_fixture import built_form, form_casilla
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
@@ -105,3 +105,15 @@ def test_a_calculated_period_is_still_named_in_words(operation: PinnedAuthorityO
         assert named.value_text == period_words(period, OutputLanguage.EN)
         assert named.origin_words == "From this declaration"
         assert _role_field(form, operation, "filing_year").value_text == str(year)
+
+
+def test_an_empty_reference_box_says_it_has_no_value_yet(operation: PinnedAuthorityOperation) -> None:
+    """A reference box that holds nothing never reads as a reference value next to an empty figure."""
+    year, code = next(iter(_contexts(operation).values()))[0]
+    form = built_form(operation, _MODELO, year, code, language=OutputLanguage.ES)
+    held = _role_field(form, operation, "filing_year")
+    empty = held.model_copy(update={"value": None, "source": None})
+    words = origin_words(empty, language=OutputLanguage.ES, calculated=False)
+    assert words == "Aún sin valor"
+    assert words != origin_words(held.model_copy(update={"source": None}), language=OutputLanguage.ES)
+    assert field_value_text(empty, OutputLanguage.ES) is None

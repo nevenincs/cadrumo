@@ -149,6 +149,8 @@ HELD_ZERO_LOCALE_KEYS: Final[Mapping[ModeloFormOrigin, str]] = MappingProxyType(
 )
 """Words for an origin that says nobody entered the box, when the box still holds a zero: never "empty"."""
 _AEAT_IMPORTED_ON_LOCALE_KEY: Final[str] = "workspace.modelo.origin_source.aeat_imported_on"
+_INFORMATIONAL_EMPTY_LOCALE_KEY: Final[str] = "workspace.modelo.origin_empty.informational"
+"""Words for an identification or reference box that holds nothing yet: it has no value, not a reference value."""
 _THIS_DECLARATION_WORDS_LOCALE_KEY: Final[str] = "workspace.modelo.origin_source.this_declaration"
 """Words for a value the declaration takes from its own address, which is known before anything is calculated."""
 
@@ -304,7 +306,7 @@ def _special_origin_words(
 
 
 def _held_origin_words(field: ModeloFormField, *, recorded: bool, locale: str) -> str | None:
-    """The words for a stated absence, a filed value or a held zero, which outrank every other origin."""
+    """The words for a stated absence, a filed value, a held zero or an empty reference box, which outrank the rest."""
     if field.stated_absent is not None:
         return tr(STATED_ABSENT_LOCALE_KEYS[field.stated_absent], locale=locale)
     if field.stated_prior_value is not None:
@@ -313,6 +315,8 @@ def _held_origin_words(field: ModeloFormField, *, recorded: bool, locale: str) -
         return tr(FILED_LOCALE_KEYS[field.origin], locale=locale)
     if field.origin in HELD_ZERO_LOCALE_KEYS and holds_zero(field.value):
         return tr(HELD_ZERO_LOCALE_KEYS[field.origin], locale=locale)
+    if field.origin is ModeloFormOrigin.INFORMATIONAL and holds_nothing(field.value) and not set_by_form(field):
+        return tr(_INFORMATIONAL_EMPTY_LOCALE_KEY, locale=locale)
     return None
 
 
