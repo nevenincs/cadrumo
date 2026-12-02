@@ -72,7 +72,7 @@ from ....domain.transactions.models import Transaction
 from ...actividad_asset.disposal_calculation import pinned_disposal_bounds
 from ...actividad_asset.history import ActivityAssetHistory
 from ...actividad_asset.operations import ActivityAssetOperations
-from ...actividad_asset.tests.ledger_support import MemoryLedger
+from ...actividad_asset.tests.ledger_support import HELD_EVIDENCE, HELD_EVIDENCE_ID, MemoryLedger
 from ...actividad_asset.tests.register_support import MemoryRepository, memory_register_authority
 from ...calculations.actividad_asset_schedule import forecast_activity_asset_charge
 from ...modelo.calculation_notes import GATE_REFUSED_REASONS
@@ -134,7 +134,7 @@ def _purchase(name: str, price: str, *, activity: str | None = None) -> Transact
         amount=base + iva,
         taxable_base=base,
         iva_amount=iva,
-    )
+    ).model_copy(update={"purchase_invoice_evidence_id": HELD_EVIDENCE_ID})
     return row if activity is None else row.model_copy(update={"tipo_actividad": TipoActividad(activity)})
 
 
@@ -220,8 +220,8 @@ def _element(
         revision_number=1,
         acquisition=AcquisitionLineageReference(
             observed_transaction_id=purchase.transaction_id,
-            invoice_evidence_id=f"invoice-{asset_id}",
-            evidence_fingerprint="b" * 64,
+            invoice_evidence_id=HELD_EVIDENCE_ID,
+            evidence_fingerprint=HELD_EVIDENCE[HELD_EVIDENCE_ID],
         ),
         acquisition_shape=shape,
         asset_kind=kind,

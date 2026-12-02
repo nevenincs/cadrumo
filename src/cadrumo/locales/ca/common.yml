@@ -6684,6 +6684,9 @@ ledger:
         la transacció d'adquisició.
       acquisition_currency_unconverted: La transacció d'adquisició és en %{currency}
         i no té conversió a EUR.
+      acquisition_evidence_not_current: La factura de compra que has indicat no és
+        la que té adjunta ara el pagament d'adquisició, o la seva empremta no coincideix
+        amb la desada. Torna a triar el pagament per agafar-ne la factura actual.
       acquisition_evidence_reference_required: Indica el document que acredita aquesta
         adquisició.
       acquisition_iva_exceeds_transaction_iva: L'IVA no deduïble indicat %{non_deductible_iva}

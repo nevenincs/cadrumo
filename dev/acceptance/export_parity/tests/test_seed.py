@@ -6,6 +6,7 @@ sequencing, not the product's answer to it.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, override
@@ -14,7 +15,7 @@ import pytest
 
 from dev.acceptance.installed_cli import InstalledCli
 
-from ..scenario import YEARS
+from ..scenario import ASSETS, YEARS
 from ..seed import carried_years
 from ..seed_campaign import Seeder
 from ..seed_contracts import SeedReceipt
@@ -100,3 +101,56 @@ def test_a_resumed_seed_does_not_declare_the_opening_balance_twice(tmp_path: Pat
 
     assert len(first.calls) == 1
     assert resumed.calls == []
+
+
+class _LedgerCli(_RecordingCli):
+    """Answers like a fresh store: each add mints an identity, and the register offers each payment's held invoice."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.held: dict[str, str] = {}
+
+    @override
+    def run(
+        self,
+        args: Sequence[str],
+        *,
+        authenticated: bool = True,
+        allow_error: bool = False,
+        stdin_payload: str | None = None,
+        command: str | None = None,
+    ) -> dict[str, Any]:
+        self.calls.append(tuple(args))
+        minted = f"{len(self.calls):064x}"
+        if tuple(args[:3]) == ("app", "ledger", "add"):
+            if "--purchase-invoice-evidence-id" in args:
+                self.held[minted] = args[list(args).index("--purchase-invoice-evidence-id") + 1]
+            return {"status": "success", "result": {"transaction_id": minted}}
+        if tuple(args[:4]) == ("app", "ledger", "actividad-asset", "acquisition-candidates"):
+            candidates = [
+                {"transaction_id": tx, "invoice_evidence_id": evidence, "evidence_fingerprint": f"d{evidence[-63:]}"}
+                for tx, evidence in self.held.items()
+            ]
+            return {"status": "success", "result": {"candidates": candidates}}
+        return {
+            "status": "success",
+            "result": {"evidence_id": f"evidence-{minted}", "invoice_id": minted, "rows": [], "claim": {}},
+        }
+
+
+def test_every_registered_asset_names_the_invoice_its_payment_holds_and_the_registers_digest(tmp_path: Path) -> None:
+    cli = _LedgerCli()
+
+    _seeder(cli, tmp_path).ledger(_SEEDED_YEAR)
+
+    created = [json.loads(call[4]) for call in cli.calls if call[:4] == ("app", "ledger", "actividad-asset", "create")]
+    registered = {asset.asset_id for asset in ASSETS if asset.in_service.year <= _SEEDED_YEAR}
+    assert {revision["asset_id"] for revision in created} == registered
+    for revision in created:
+        lineage = revision["acquisition"]
+        evidence_id = cli.held[lineage["observed_transaction_id"]]
+        assert lineage == {
+            "observed_transaction_id": lineage["observed_transaction_id"],
+            "invoice_evidence_id": evidence_id,
+            "evidence_fingerprint": f"d{evidence_id[-63:]}",
+        }

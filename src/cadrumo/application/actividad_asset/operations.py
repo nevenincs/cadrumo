@@ -62,7 +62,7 @@ from ...domain.renta.actividad_asset.schedule import (
     require_method_continuity,
 )
 from .acquisition_candidates import acquisition_candidates
-from .acquisition_ledger import require_acquisition_in_ledger
+from .acquisition_ledger import require_acquisition_in_ledger, require_current_acquisition_evidence
 from .activity_asset_read_models import (
     PLAN_ADVISORY_FAMILY,
     ActivityAssetAcquisitionCandidate,
@@ -248,6 +248,7 @@ class ActivityAssetOperations:
                 return history
             raise ActividadAssetValidationError(translated_message="ledger.actividad_asset.errors.asset_already_exists")
         require_acquisition_in_ledger(revision, self._ledger)
+        require_current_acquisition_evidence(revision, self._ledger)
         return self._service.apply(
             lambda current: current.append_revision(revision, recorded_at=recorded_at, origin=origin).describe(
                 revision.asset_id,
@@ -302,6 +303,7 @@ class ActivityAssetOperations:
                 translated_message="ledger.actividad_asset.errors.correction_must_supersede_current"
             )
         require_acquisition_in_ledger(revision, self._ledger)
+        require_current_acquisition_evidence(revision, self._ledger, recorded=current)
         baja_claims = self._changed_disposal_claims(revision, current, history, origin=origin)
         replaced = {claim.supersedes_claim_id for claim in baja_claims}
         claims = (

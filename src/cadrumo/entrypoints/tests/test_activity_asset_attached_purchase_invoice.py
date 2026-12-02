@@ -41,6 +41,7 @@ from ...application.actividad_asset.operation_dtos import ActivityAssetRevisionS
 from ...application.ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
 from ...application.ledger.manual_update import attach_manual_transaction_evidence
 from ...application.ledger.models import ManualLedgerTransactionCommand
+from ...application.ledger.purchase_evidence_release import release_manual_transaction_purchase_evidence
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...application.operations.models import OperationIdentity, OperationRequest
 from ...application.operations.owner import OperationExecutorContext
@@ -51,7 +52,6 @@ from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
-from ...domain.renta.actividad_asset.election import ActivityAssetAmortizationElection
 from ...domain.renta.actividad_asset.lifecycle import (
     ActivityAssetBasis,
     ActivityAssetRevision,
@@ -64,7 +64,7 @@ from ...tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..actividad_asset_composition import build_activity_asset_operation_ports
 from ..adapter_composition_work_ports import build_ledger_evidence_ports
 from ..ledger_action_composition import compose_ledger_action_ports
-from .activity_asset_operation_test_support import activity_asset_revision
+from .activity_asset_operation_test_support import SeededAcquisition, activity_asset_revision
 from .executor_context_stand_ins import RecordedEvents, RecordedOperands, UninterruptedCancellation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -95,15 +95,9 @@ def profile(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> It
 
 
 def _first_revision() -> ActivityAssetRevision:
-    """The register's first revision of an information-processing machine; year and class from the shared builder.
-
-    The linear coefficient is the class's 25 % maximum in the LIS art. 12.1.a table.
-    """
-    revision = activity_asset_revision("torno-255", acquisition_transaction_id="0" * 64)
-    election = ActivityAssetAmortizationElection.model_validate(
-        {**revision.amortization.model_dump(), "linear_coefficient": Decimal("0.25")}
-    )
-    return revision.model_copy(update={"amortization": election})
+    """The register's first revision of a machine; its year, class and coefficient come from the shared builder."""
+    unseen = SeededAcquisition(transaction_id="0" * 64, evidence_id="unseen", evidence_fingerprint="0" * 64)
+    return activity_asset_revision("torno-255", acquisition=unseen)
 
 
 def _payment(operation: PinnedAuthorityOperation, description: str) -> str:
@@ -134,6 +128,23 @@ def _attach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_i
         actor=_ACTOR,
         purchase_invoice_evidence_id=evidence_id,
         ports=compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation),
+    )
+
+
+def _detach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_id: str) -> None:
+    """Release the payment's purchase invoice, as the ledger's evidence release does before another is attached."""
+    ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation)
+    current = ports.transaction_repository.load().get(transaction_id)
+    assert current is not None
+    release_manual_transaction_purchase_evidence(
+        bucket_id=_BUCKET,
+        transaction_id=transaction_id,
+        expected_purchase_invoice_evidence_id=evidence_id,
+        expected_modified_at=current.modified_at,
+        disposition="detach",
+        actor=_ACTOR,
+        source_command="aeat app ledger evidence release",
+        ports=ports,
     )
 
 
@@ -310,3 +321,48 @@ def test_a_payment_without_a_purchase_invoice_offers_no_fingerprint_and_cannot_b
     assert refused.outcome == "refused"
     assert refused.refusal is not None
     assert payment in _candidates(authority_operation)
+
+
+def test_a_wrong_fingerprint_is_refused_with_its_reason(
+    profile: TestRuntimeProfile, authority_operation: PinnedAuthorityOperation, tmp_path: Path
+) -> None:
+    del profile
+    evidence = _added_evidence(tmp_path)
+    payment = _payment(authority_operation, "Compra del torno")
+    _attach(authority_operation, payment, evidence.evidence_id)
+    candidate = _candidates(authority_operation)[payment]
+
+    refused = _create(authority_operation, candidate.model_copy(update={"evidence_fingerprint": "f" * 64}))
+
+    assert refused.outcome == "refused" and refused.refusal is not None
+    assert refused.refusal.reason_key == "ledger.actividad_asset.errors.acquisition_evidence_not_current"
+    assert refused.refusal.refusal_words is not None
+    assert refused.refusal.refusal_words.strip()
+    assert payment in _candidates(authority_operation)
+
+
+def test_a_candidate_read_before_its_invoice_was_replaced_is_refused_as_stale(
+    profile: TestRuntimeProfile, authority_operation: PinnedAuthorityOperation, tmp_path: Path
+) -> None:
+    del profile
+    first = _added_evidence(tmp_path)
+    payment = _payment(authority_operation, "Compra del torno")
+    _attach(authority_operation, payment, first.evidence_id)
+    stale = _candidates(authority_operation)[payment]
+    replacement = tmp_path / "factura-f-255-rectificada.pdf"
+    replacement.write_bytes(multi_page_text_pdf_bytes(("Factura rectificada F-255-R",)))
+    second = (
+        PurchaseInvoiceEvidenceService(ports=build_ledger_evidence_ports(bucket_id=_BUCKET))
+        .add(bucket_id=_BUCKET, source_path=replacement, actor=_ACTOR)
+        .record
+    )
+    _detach(authority_operation, payment, first.evidence_id)
+    _attach(authority_operation, payment, second.evidence_id)
+
+    refused = _create(authority_operation, stale)
+    current = _candidates(authority_operation)[payment]
+
+    assert refused.outcome == "refused" and refused.refusal is not None
+    assert refused.refusal.reason_key == "ledger.actividad_asset.errors.acquisition_evidence_not_current"
+    assert current.evidence_fingerprint == second.source_sha256
+    assert _create(authority_operation, current).outcome == "succeeded"

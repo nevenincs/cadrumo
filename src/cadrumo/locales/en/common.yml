@@ -6552,6 +6552,9 @@ ledger:
         transaction paid.
       acquisition_currency_unconverted: The acquisition transaction is in %{currency}
         and has no EUR conversion.
+      acquisition_evidence_not_current: The purchase invoice you named is not the
+        one the acquisition payment holds now, or its fingerprint does not match the
+        stored one. Choose the payment again to take its current invoice.
       acquisition_evidence_reference_required: Name the document that proves this
         acquisition.
       acquisition_iva_exceeds_transaction_iva: The stated non-deductible IVA %{non_deductible_iva}

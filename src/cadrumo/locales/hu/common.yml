@@ -6666,6 +6666,9 @@ ledger:
         által kifizetett %{paid} EUR-t.'
       acquisition_currency_unconverted: A beszerzési tranzakció %{currency} pénznemű,
         és nincs EUR-átváltása.
+      acquisition_evidence_not_current: A megadott beszerzési számla nem az, amely
+        most a beszerzési kifizetéshez van csatolva, vagy az ujjlenyomata nem egyezik
+        a tárolttal. Válaszd ki újra a kifizetést, hogy az aktuális számláját használd.
       acquisition_evidence_reference_required: Add meg a beszerzést igazoló bizonylatot.
       acquisition_iva_exceeds_transaction_iva: A megadott le nem vonható áfa (%{non_deductible_iva})
         meghaladja a beszerzési tranzakció %{iva_amount} összegű áfáját.

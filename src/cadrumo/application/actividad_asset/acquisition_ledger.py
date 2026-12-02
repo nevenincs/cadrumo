@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...domain.renta.actividad_asset.errors import ActividadAssetValidationError
-from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
+from ...domain.renta.actividad_asset.lifecycle import AcquisitionLineageReference, ActivityAssetRevision
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.models import Transaction
 from .ports import AcquisitionLedgerReader
@@ -58,6 +58,60 @@ def require_acquisition_in_ledger(
     primary = transactions[0]
     _require_declared_bounds(revision, transactions)
     return primary
+
+
+def require_current_acquisition_evidence(
+    revision: ActivityAssetRevision,
+    ledger: AcquisitionLedgerReader,
+    *,
+    recorded: ActivityAssetRevision | None = None,
+) -> None:
+    """Refuse a lineage whose evidence is not the purchase evidence its ledger row holds now.
+
+    A lineage that names a ledger row and a fingerprint observed that row's purchase
+    evidence: it must name the evidence the row holds and the digest the ledger's
+    resolver stores for it, so a wrong or stale fingerprint is refused.  A correction
+    re-checks only the lineages it changes; one carried unchanged from ``recorded``
+    was checked when it was recorded.
+
+    Raises:
+        ActividadAssetValidationError: When a row no longer holds the named evidence or
+            its stored digest differs from the stated fingerprint.
+    """
+    carried = () if recorded is None else _lineages(recorded)
+    observed = [
+        (lineage.observed_transaction_id, lineage)
+        for lineage in _lineages(revision)
+        if lineage.observed_transaction_id is not None
+        and lineage.evidence_fingerprint is not None
+        and lineage not in carried
+    ]
+    if not observed:
+        return
+    rows = ledger.load_by_ids(transaction_id for transaction_id, _ in observed).transactions
+    held: dict[str, str | None] = {
+        transaction_id: row.purchase_invoice_evidence_id
+        for transaction_id, _ in observed
+        if (row := rows.get(transaction_id)) is not None
+    }
+    fingerprints = ledger.purchase_evidence_fingerprints(
+        evidence_id for evidence_id in held.values() if evidence_id is not None
+    )
+    for transaction_id, lineage in observed:
+        evidence_id = held.get(transaction_id)
+        if (
+            evidence_id is None
+            or evidence_id != lineage.invoice_evidence_id
+            or fingerprints.get(evidence_id) != lineage.evidence_fingerprint
+        ):
+            raise ActividadAssetValidationError(
+                translated_message="ledger.actividad_asset.errors.acquisition_evidence_not_current",
+                context=_context(transaction_id=transaction_id),
+            )
+
+
+def _lineages(revision: ActivityAssetRevision) -> tuple[AcquisitionLineageReference, ...]:
+    return (revision.acquisition, *(row.lineage for row in revision.further_acquisitions))
 
 
 def _require_declared_bounds(revision: ActivityAssetRevision, transactions: list[Transaction]) -> None:
@@ -121,4 +175,4 @@ def _paid_in_euro(transaction: Transaction) -> Decimal:
     return transaction.value_in_eur
 
 
-__all__ = ["require_acquisition_in_ledger"]
+__all__ = ["require_acquisition_in_ledger", "require_current_acquisition_evidence"]

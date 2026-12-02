@@ -102,10 +102,14 @@ def build_forecast(
     )
 
 
-def build_operations(*, territory: ResidenceTerritory = ResidenceTerritory.COMMON) -> ActivityAssetOperations:
+def build_operations(
+    *,
+    territory: ResidenceTerritory = ResidenceTerritory.COMMON,
+    ledger: MemoryLedger | None = None,
+) -> ActivityAssetOperations:
     operations = ActivityAssetOperations(
         repository=MemoryRepository(),
-        ledger=MemoryLedger(ACQUISITION),
+        ledger=MemoryLedger(ACQUISITION) if ledger is None else ledger,
         forecast_operation=build_forecast,
         taxpayer_modality=lambda: DirectEstimationRegime.SIMPLIFIED,
         register_authority=memory_register_authority(territory=territory),

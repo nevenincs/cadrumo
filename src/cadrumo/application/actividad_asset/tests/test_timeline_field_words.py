@@ -22,6 +22,7 @@ from cadrumo.domain.renta.actividad_asset.lifecycle import (
 )
 from cadrumo.domain.renta.actividad_asset.register_records import ActivityAssetDescriptorFacts
 
+from .ledger_support import MemoryLedger
 from .operations_support import ACQUISITION, build_operations, build_revision
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -78,8 +79,10 @@ def test_a_path_that_is_no_fact_of_the_timeline_has_no_key() -> None:
 
 
 def test_the_timeline_states_the_key_of_each_change_and_never_shows_an_identity() -> None:
-    operations = build_operations()
+    ledger = MemoryLedger(ACQUISITION)
+    operations = build_operations(ledger=ledger)
     first = operations.inspect("laptop-1")[0]
+    ledger.attach(ACQUISITION.transaction_id, "invoice-2", "c" * 64)
     corrected = build_revision(number=2, supersedes=first.revision_id, basis="1500").model_copy(
         update={
             "acquisition": AcquisitionLineageReference(

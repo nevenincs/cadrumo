@@ -6699,6 +6699,9 @@ ledger:
         la transacción de adquisición.
       acquisition_currency_unconverted: La transacción de adquisición está en %{currency}
         y no tiene conversión a EUR.
+      acquisition_evidence_not_current: La factura de compra que indicaste no es la
+        que tiene adjunta ahora el pago de adquisición, o su huella no coincide con
+        la guardada. Vuelve a elegir el pago para tomar su factura actual.
       acquisition_evidence_reference_required: Indica el documento que acredita esta
         adquisición.
       acquisition_iva_exceeds_transaction_iva: El IVA no deducible indicado %{non_deductible_iva}

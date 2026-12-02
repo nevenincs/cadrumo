@@ -21,6 +21,7 @@ from typing import cast
 
 from dev.acceptance.assets.acquisition_seed import seed_machine_acquisition
 from dev.acceptance.assets.oracles import accrued_through, first_year_machinery_constant_percentage
+from dev.acceptance.assets.seeded_acquisition import SeededAcquisition
 from dev.acceptance.income_tax.cli_journey import (
     JourneyError,
     command_result,
@@ -126,8 +127,8 @@ class AssetExportEvidence:
         return cast("dict[str, object]", asdict(self))
 
 
-def _asset_revision_json(*, acquisition_transaction_id: str, year: int) -> str:
-    """Return a new machine, bought by the named ledger payment, under the constant-percentage method.
+def _asset_revision_json(*, acquisition: SeededAcquisition, year: int) -> str:
+    """Return a new machine, bought by the named ledger payment and its invoice, under the constant-percentage method.
 
     Machinery's 12% maximum implies 8.33 years, weighted 2.5 (RIS art. 5.1.c) to
     a 30% constant percentage, so a full year charges 1,000 x 30% = 300.00.
@@ -136,11 +137,7 @@ def _asset_revision_json(*, acquisition_transaction_id: str, year: int) -> str:
         {
             "asset_id": f"acceptance-constant-percentage-machine-{year}",
             "revision_number": 1,
-            "acquisition": {
-                "observed_transaction_id": acquisition_transaction_id,
-                "invoice_evidence_id": "synthetic-new-machine-invoice",
-                "evidence_fingerprint": "b" * 64,
-            },
+            "acquisition": acquisition.lineage(),
             "acquisition_shape": "primary_purchase",
             "asset_kind": "material",
             "basis": {
@@ -370,7 +367,9 @@ def run_asset_export_journey(
     report_stage("ledger.ingest_control")
     ingest_income_fixture(cli, year=year)
     report_stage("asset.acquisition")
-    acquisition_id = seed_machine_acquisition(cli, basis="1000.00", booked=f"{year}-01-01", label="export-machine")
+    acquisition = seed_machine_acquisition(
+        cli, basis="1000.00", booked=f"{year}-01-01", label="export-machine", invoice_directory=output_dir
+    )
     report_stage("asset.create")
     created = command_result(
         cli.run(
@@ -379,7 +378,7 @@ def run_asset_export_journey(
                 "ledger",
                 "actividad-asset",
                 "create",
-                _asset_revision_json(acquisition_transaction_id=acquisition_id, year=year),
+                _asset_revision_json(acquisition=acquisition, year=year),
                 "--name",
                 "Acceptance element",
             )
