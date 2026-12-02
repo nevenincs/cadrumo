@@ -11,10 +11,14 @@ one declaration of the ejercicio stands for it on the others too.
 Before a declaration is calculated, each attestable carry it does not state
 itself takes the figure stated for exactly the same earlier returns on another
 declaration of the same modelo and ejercicio: the nearest earlier period's,
-else the nearest later one's. The calculation records it on the declaration's
-own operator layer as its statement, so verification, the form and the
-withdrawal read it as they read any statement, and the filer can still change
-it on any one declaration. A carry whose earlier return the application now
+else the nearest later one's, a figure stated on a declaration itself before one
+it took in turn. The calculation records it on the declaration's own operator
+layer as its statement, naming the declaration it was stated on, so
+verification, the form and the withdrawal read it as they read any statement,
+and the filer can still change it on any one declaration. A figure taken this
+way is taken again on every later calculation, so it follows the declaration it
+was stated on; until then verification names the difference when that
+declaration states another figure. A carry whose earlier return the application now
 holds is never taken: the return decides it.
 """
 
@@ -86,7 +90,9 @@ def ejercicio_stated_carries(
     """The figures another declaration of the ejercicio states for carries ``work_unit`` does not state itself.
 
     ``stated_binding_ids`` are the bindings the declaration's own operator layer
-    already holds a value for, which are never replaced.
+    already holds a value for, which are never replaced. Each figure taken names
+    the declaration it was stated on, so verification can tell when that
+    declaration now states another.
     """
     if not work_unit.period.has_date_span():
         return {}
@@ -115,20 +121,30 @@ def ejercicio_stated_carries(
     if not siblings:
         return {}
     revisions = ports.calculation_repository.load(operation=operation)
+    layers = tuple(
+        (sibling.work_unit_id, layer)
+        for sibling in siblings
+        if (head := sibling.current_calculation_revision_id) is not None
+        and (revision := revisions.get(head)) is not None
+        and (layer := revision.operator_layer) is not None
+    )
     taken: dict[BindingId, EjercicioStatedCarry] = {}
-    for sibling in siblings:
-        head = sibling.current_calculation_revision_id
-        revision = None if head is None else revisions.get(head)
-        layer = None if revision is None else revision.operator_layer
-        if layer is None:
-            continue
-        for binding_id, sources in open_carries.items():
-            attestation = layer.value_attestations.get(binding_id)
-            value = layer.binding_overrides.get(binding_id)
-            if binding_id in taken or attestation is None or value is None:
-                continue
-            if _attestation_keys(attestation) == sources:
-                taken[binding_id] = EjercicioStatedCarry(value=Decimal(value), attestation=attestation)
+    # A figure stated on a declaration itself is preferred to one that declaration took from another.
+    for own_statements_only in (True, False):
+        for sibling_id, layer in layers:
+            for binding_id, sources in open_carries.items():
+                attestation = layer.value_attestations.get(binding_id)
+                value = layer.binding_overrides.get(binding_id)
+                if binding_id in taken or attestation is None or value is None:
+                    continue
+                if own_statements_only and attestation.taken_from_work_unit_id is not None:
+                    continue
+                if _attestation_keys(attestation) == sources:
+                    origin = attestation.taken_from_work_unit_id or sibling_id
+                    taken[binding_id] = EjercicioStatedCarry(
+                        value=Decimal(value),
+                        attestation=attestation.model_copy(update={"taken_from_work_unit_id": origin}),
+                    )
     return taken
 
 

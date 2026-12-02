@@ -3684,6 +3684,12 @@ application:
         %{source_filing_year}, period %{source_period}, so the figure %{value} it
         takes for %{stated_binding} is the one you stated. Keep the evidence for that
         figure.
+      cross_period_dependency_statement_drift: This declaration (modelo %{target_modelo}
+        for %{target_filing_year}, period %{target_period}) carries %{value} for %{stated_binding}
+        from modelo %{source_modelo} of %{source_filing_year}, period %{source_period},
+        the figure stated on period %{stated_on_period} when this declaration was
+        calculated. Period %{stated_on_period} now states %{current_value}. Calculate
+        this declaration again to take the current figure.
       cross_period_dependency_unclean: This declaration uses figures from modelo %{source_modelo}
         for %{source_filing_year}, period %{source_period}, and that declaration still
         has open issues. Resolve them there first.

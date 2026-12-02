@@ -3815,6 +3815,13 @@ application:
         %{source_period} időszak) bevallását, ezért ez a bevallás ehhez az általad
         megadott %{value} összeget veszi át: %{stated_binding}. Őrizd meg az összeg
         bizonyítékát.'
+      cross_period_dependency_statement_drift: 'Ez a bevallás (Modelo %{target_modelo},
+        %{target_filing_year}, %{target_period} időszak) %{value} összeget visz ehhez:
+        %{stated_binding}, a Modelo %{source_modelo} (%{source_filing_year}, %{source_period}
+        időszak) alapján; ezt az összeget a %{stated_on_period} időszaknál adtad meg,
+        amikor ez a bevallás kiszámításra került. A %{stated_on_period} időszaknál
+        most %{current_value} szerepel. Számítsd ki újra ezt a bevallást, hogy a jelenlegi
+        összeget vegye át.'
       cross_period_dependency_unclean: Ez a bevallás a Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) adatait használja, és abban még megoldatlan problémák
         vannak. Előbb ott oldd meg őket.

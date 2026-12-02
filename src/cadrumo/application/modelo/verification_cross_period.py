@@ -491,7 +491,8 @@ def _cross_period_evidence_findings(
 ) -> tuple[tuple[ModeloVerificationFinding, ...], bool]:
     findings: list[ModeloVerificationFinding] = []
     blocks_first_filer = False
-    if not evidence.clean and not _iva_wallet_decision_covers_cross_period_dependency(
+    unclean = bool(evidence.blockers or evidence.operator_attestation_conflict)
+    if unclean and not _iva_wallet_decision_covers_cross_period_dependency(
         verdict,
         evidence,
         iva_compensation_decision,
@@ -501,7 +502,10 @@ def _cross_period_evidence_findings(
         findings.append(finding)
         if blocking_finding_observer is not None:
             blocking_finding_observer(finding, evidence)
-    for finding in _cross_period_attestation_conflict_findings(verdict, evidence):
+    for finding in (
+        *_cross_period_attestation_conflict_findings(verdict, evidence),
+        *_cross_period_statement_drift_findings(verdict, evidence),
+    ):
         findings.append(finding)
         if blocking_finding_observer is not None:
             blocking_finding_observer(finding, evidence)
@@ -735,6 +739,34 @@ def _cross_period_attestation_conflict_findings(
     )
 
 
+def _cross_period_statement_drift_findings(
+    verdict: CrossPeriodCleanStateVerdict,
+    evidence: CrossPeriodDependencyEvidence,
+) -> tuple[ModeloVerificationFinding, ...]:
+    """Block on each figure taken from another declaration of the ejercicio that it now states differently.
+
+    Graded as a conflicting statement is: the carried figure is no longer the
+    one the filer states for that earlier return, so it cannot be filed until
+    this declaration is calculated again and takes the current figure.
+    """
+    requirement = evidence.requirement
+    return tuple(
+        ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN,
+            severity=ModeloVerificationFindingSeverity.BLOCKING,
+            message_locale_key="application.modelo.findings.cross_period_dependency_statement_drift",
+            message_facts={
+                **_stated_figure_facts(verdict, requirement, drift.stated),
+                "stated_on_period": drift.stated_on_period,
+                "current_value": drift.current_value,
+            },
+            legal_refs=_cross_period_requirement_legal_refs(requirement),
+            source_refs=_cross_period_requirement_source_refs(requirement),
+        )
+        for drift in evidence.operator_statement_drift
+    )
+
+
 def _cross_period_operator_attested_advisory_findings(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
@@ -883,6 +915,8 @@ _UNROUTED_SCENARIO: Final[str] = "unclean"
 _ATTEST_PRIOR_VALUE_SCENARIO: Final[str] = "attest_prior_value"
 _FILED_CAPTURE_SCENARIO: Final[str] = "filed_evidence_missing"
 _SOURCE_ABSENT_SCENARIO: Final[str] = "source_absent"
+_STATED_FIGURE_STALE_SCENARIO: Final[str] = "stated_figure_stale"
+"""A figure taken from another declaration of the ejercicio that it now states differently: calculate again."""
 _ATTESTABLE_SUFFIX: Final[str] = "_attestable"
 _ATTESTABLE_DOOR_SCENARIOS: Final[frozenset[str]] = frozenset({_SOURCE_ABSENT_SCENARIO, _FILED_CAPTURE_SCENARIO})
 """Doors of an absent earlier return beside which the filer's statement of its figure is offered when admitted."""
@@ -926,6 +960,10 @@ def cross_period_door(
     here. A member fan-in source, or any other blocker, names no command, as
     none settles it.
 
+    A figure the target took from another declaration of the ejercicio that it
+    now states differently is put right by calculating the target again, when
+    the ``target`` is known.
+
     A previous-filing source whose year the support envelope refuses cannot be
     created, filed or captured here, so no return can ever prove it. The door
     for it, when the ``target`` declaration is known, is the operator stating
@@ -937,6 +975,8 @@ def cross_period_door(
     first and offers the statement after it, when the ``target`` is known.
     """
     requirement = evidence.requirement
+    if target is not None and evidence.operator_statement_drift and not evidence.blockers:
+        return CrossPeriodDoor(_STATED_FIGURE_STALE_SCENARIO, {"work_unit_id": target.work_unit_id})
     if not evidence.blockers or requirement.requires_member_fan_in:
         return CrossPeriodDoor(_UNROUTED_SCENARIO, None)
     if target is not None and (

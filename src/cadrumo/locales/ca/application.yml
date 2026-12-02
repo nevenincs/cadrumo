@@ -3863,6 +3863,12 @@ application:
         de %{source_filing_year}, període %{source_period}, així que la xifra %{value}
         que pren per a %{stated_binding} és la que vas indicar tu. Conserva el justificant
         d'aquesta xifra.
+      cross_period_dependency_statement_drift: Aquesta declaració (model %{target_modelo}
+        de %{target_filing_year}, període %{target_period}) porta %{value} per a %{stated_binding}
+        a partir del model %{source_modelo} de %{source_filing_year}, període %{source_period},
+        la xifra indicada al període %{stated_on_period} quan es va calcular aquesta
+        declaració. El període %{stated_on_period} indica ara %{current_value}. Calcula
+        de nou aquesta declaració per prendre la xifra actual.
       cross_period_dependency_unclean: Aquesta declaració fa servir dades del model
         %{source_modelo} de %{source_filing_year}, període %{source_period}, i aquella
         declaració encara té incidències pendents. Resol-les allà primer.

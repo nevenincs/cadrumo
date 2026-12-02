@@ -59,6 +59,7 @@ from .cross_period_models import (
     CrossPeriodExpectedMemberSet,
     Modelo202InstalmentNotOwedProvenance,
     OperatorAttestedValue,
+    OperatorStatementDrift,
     StatedFigureGround,
     period_strictly_before_activity_start,
 )
@@ -842,6 +843,13 @@ def _evaluate_in_scope_requirement(
             work_catalogue=work_catalogue,
         )
     evidence = relax_same_year_local_chain(evidence, target_filing_year=target_filing_year)
+    drift = _operator_statement_drift(
+        evidence.operator_stated_upstream,
+        work_catalogue=work_catalogue,
+        calculation_catalogue=repositories.calculation_catalogue,
+    )
+    if drift:
+        evidence = evidence.model_copy(update={"operator_statement_drift": drift})
     if (
         evidence.blockers
         and not evidence.requirement.requires_member_fan_in
@@ -849,6 +857,44 @@ def _evaluate_in_scope_requirement(
     ):
         evidence = evidence.model_copy(update={"attestation_admitted": True})
     return evidence
+
+
+def _operator_statement_drift(
+    stated: tuple[OperatorAttestedValue, ...],
+    *,
+    work_catalogue: WorkUnitCatalogue,
+    calculation_catalogue: CalculationRevisionCatalogue,
+) -> tuple[OperatorStatementDrift, ...]:
+    """Return each figure taken from another declaration of the ejercicio that it now states differently.
+
+    The declaration the figure was taken from is read at its current
+    calculation: a statement there for the same earlier filings with another
+    figure is drift. A declaration that no longer states that figure, or no
+    longer exists, names nothing to follow, so it is not reported here.
+    """
+    drift: list[OperatorStatementDrift] = []
+    for item in stated:
+        if item.taken_from_work_unit_id is None:
+            continue
+        unit = work_catalogue.work_units.get(item.taken_from_work_unit_id)
+        head = None if unit is None else unit.current_calculation_revision_id
+        revision = None if head is None else calculation_catalogue.get(head)
+        layer = None if revision is None else revision.operator_layer
+        if unit is None or layer is None:
+            continue
+        attestation = layer.value_attestations.get(item.binding_id)
+        current = layer.binding_overrides.get(item.binding_id)
+        if attestation is None or current is None or attestation.sources != item.sources:
+            continue
+        try:
+            differs = Decimal(current) != Decimal(item.value)
+        except ArithmeticError:
+            differs = current != item.value
+        if differs:
+            drift.append(
+                OperatorStatementDrift(stated=item, stated_on_period=unit.period.registry_token, current_value=current)
+            )
+    return tuple(drift)
 
 
 def _evaluate_in_scope_dependencies(

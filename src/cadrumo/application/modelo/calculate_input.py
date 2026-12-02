@@ -364,7 +364,9 @@ def _with_ejercicio_statements(
 
     Only a run that records the operator layer takes them, so they persist as
     this declaration's statements; a carry the declaration states itself keeps
-    its own figure. See :mod:`.ejercicio_stated_carries`.
+    its own figure. A figure it took from another declaration on an earlier
+    calculation is taken again, so it follows that declaration. See
+    :mod:`.ejercicio_stated_carries`.
     """
     binding_values = dict(inputs.binding_values)
     value_attestations = dict(inputs.value_attestations)
@@ -373,8 +375,14 @@ def _with_ejercicio_statements(
     work_unit = ports.work_unit_repository.load().work_units.get(work_unit_id)
     if work_unit is None:
         return binding_values, value_attestations
-    stated = frozenset(
-        (*binding_values, *inputs.enum_binding_values, *value_attestations, *inputs.attested_binding_ids)
+    taken_before = frozenset(
+        binding_id
+        for binding_id, attestation in value_attestations.items()
+        if attestation.taken_from_work_unit_id is not None
+    )
+    stated = (
+        frozenset((*binding_values, *inputs.enum_binding_values, *value_attestations, *inputs.attested_binding_ids))
+        - taken_before
     )
     for binding_id, carry in ejercicio_stated_carries(work_unit, ports=ports, stated_binding_ids=stated).items():
         binding_values[binding_id] = carry.value
