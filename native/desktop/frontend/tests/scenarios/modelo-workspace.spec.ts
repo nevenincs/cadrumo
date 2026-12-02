@@ -111,7 +111,9 @@ test("a source group's box opens it in the form", async ({ page: target }) => {
 test("a declaration recorded as filed is read only and offers a correction", async ({
   page: target,
 }) => {
-  await openDeclaration(target, "130", "filed");
+  // Filed with its AEAT receipt verified, so the correction opens; one that
+  // still waits on the receipt is read in modelo-correction-waits.
+  await openDeclaration(target, "130", "receipt");
   await expect(workspace(target).getByRole("status").first()).toContainText(
     label("workspace.modelo.filed.read_only"),
   );
