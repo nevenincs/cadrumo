@@ -227,7 +227,7 @@ export const ReplaceSource: Story = {
 };
 
 export const Pages: Story = {
-  name: "303 · pages, grids, repeated records, unplaced boxes",
+  name: "303 · pages, grids, repeated records, other boxes",
   render: (_, { globals }) => <Form modelo="303" locale={language(globals)} />,
 };
 

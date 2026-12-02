@@ -208,7 +208,8 @@ export type ModeloForm = {
   inspection_reason: string | null;
   pages: FormPage[];
   working_figures: FormField[];
-  unplaced: { field: FormField; reason: string | null }[];
+  other_boxes: FormField[];
+  outline: { kind: string; heading: { text: string } }[];
   result_addresses: string[];
   counts: FormCounts;
   progress: {

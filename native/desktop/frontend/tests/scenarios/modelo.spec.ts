@@ -618,13 +618,13 @@ test("a return the AEAT holds that nothing here is linked to opens to read only"
   await expect(views(target)).toHaveCount(0);
 });
 
-test("a 303 names its own exercise and period before it is calculated, and lists no boxes apart as unplaced", async ({
+test("a 303 names its own exercise and period before it is calculated, and keeps no boxes apart from its pages", async ({
   page: target,
 }) => {
   const read = form("303-1T").form.form;
   expect(read.calculation_revision_id).toBeNull();
-  expect(read.unplaced).toEqual([]);
-  expect(read.outline.map((group) => group.kind)).not.toContain("unplaced");
+  expect(read.other_boxes).toEqual([]);
+  expect(read.outline.map((group) => group.kind)).not.toContain("other_boxes");
   // The identification boxes the declaration fills from its own address.
   const own = fields(read.pages).filter(
     (field) => field.source?.family === "this_declaration",

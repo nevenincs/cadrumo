@@ -50,7 +50,7 @@ import {
   editsAdmitted,
   fieldKey,
   ANSWERS_PAGE,
-  UNPLACED_PAGE,
+  OTHER_BOXES_PAGE,
   WORKING_FIGURES_PAGE,
   type FormSession,
 } from "./session";
@@ -119,13 +119,11 @@ function drawnPages(form: PublicModeloWorkForm, t: Translate): DrawnPage[] {
       counts: null,
     };
   };
-  if (form.unplaced.length)
+  // The declaration's other boxes are headed as the read's outline heads them.
+  const otherBoxes = form.outline.find((group) => group.kind === "other_boxes");
+  if (otherBoxes && form.other_boxes.length)
     pages.push(
-      apart(
-        UNPLACED_PAGE,
-        t("workspace.modelo.page.unplaced"),
-        form.unplaced.map((unplaced) => unplaced.field),
-      ),
+      apart(OTHER_BOXES_PAGE, otherBoxes.heading.text, form.other_boxes),
     );
   if (form.working_figures.length)
     pages.push(

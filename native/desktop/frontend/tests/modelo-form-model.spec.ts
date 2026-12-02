@@ -22,7 +22,7 @@ import {
   statementOf,
   wholeStatements,
   withdrawal,
-  UNPLACED_PAGE,
+  OTHER_BOXES_PAGE,
   valueIntent,
   WORKING_FIGURES_PAGE,
   type StagedEdit,
@@ -83,15 +83,15 @@ test("every box of every page is placed once, in reading order", () => {
   const placed = placedFields(form);
   const pages = [
     ...form.pages.map((page) => page.id),
-    UNPLACED_PAGE,
+    OTHER_BOXES_PAGE,
     WORKING_FIGURES_PAGE,
   ];
   const order = placed.map((p) => pages.indexOf(p.pageId));
   expect(
     order.every((at, i) => at >= 0 && (i === 0 || at >= order[i - 1]!)),
   ).toBe(true);
-  expect(placed.filter((p) => p.pageId === UNPLACED_PAGE)).toHaveLength(
-    form.unplaced.length,
+  expect(placed.filter((p) => p.pageId === OTHER_BOXES_PAGE)).toHaveLength(
+    form.other_boxes.length,
   );
   expect(placed.filter((p) => p.pageId === WORKING_FIGURES_PAGE)).toHaveLength(
     form.working_figures.length,

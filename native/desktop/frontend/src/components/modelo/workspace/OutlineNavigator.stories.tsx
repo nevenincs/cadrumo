@@ -153,7 +153,7 @@ export const RentaKeptApart: Story = {
   ),
   play: async ({ canvasElement }) => {
     const outline = await tree(canvasElement);
-    const kinds = ["unplaced", "working_figures", "answers"];
+    const kinds = ["other_boxes", "working_figures", "answers"];
     for (const kind of kinds) {
       const apart = outline.querySelector<HTMLElement>(
         `[data-outline-kind="${kind}"]`,

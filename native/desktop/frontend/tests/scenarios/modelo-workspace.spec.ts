@@ -443,7 +443,7 @@ test("the lists kept apart from the pages are reached through the outline", asyn
   );
   expect(apart.map((group) => group.kind).sort()).toEqual([
     "answers",
-    "unplaced",
+    "other_boxes",
     "working_figures",
   ]);
   for (const group of apart) {

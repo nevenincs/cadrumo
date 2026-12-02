@@ -95,7 +95,7 @@ export function fieldsOf(f: ModeloForm): FormField[] {
               if (cell.field && cell.kind !== "design_constant")
                 out.push(cell.field);
       }
-  out.push(...f.working_figures, ...f.unplaced.map((u) => u.field));
+  out.push(...f.working_figures, ...f.other_boxes);
   return out;
 }
 
