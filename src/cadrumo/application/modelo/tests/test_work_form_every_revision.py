@@ -9,7 +9,7 @@ historical editions no filer can select and are not part of this population.
 For each one the form must build without a layout refusal, from the generated
 layout rather than the inspection-only fallback, and account for every casilla
 of the revision, with repetitions limited to declared aliases: shown on a page, kept as a working figure, or
-declared unplaced with its reason. No field is ever labelled with its own
+listed among the declaration's other boxes. No field is ever labelled with its own
 identifier: a box the form gives no name says so in words.
 """
 
@@ -88,7 +88,7 @@ def _form(operation: PinnedAuthorityOperation, modelo: str, year: int, code: str
 
 
 def _shown_casillas(form: ModeloWorkForm) -> list[str]:
-    """Every casilla a form accounts for: fields, repeating-group columns, working figures and unplaced boxes."""
+    """Every casilla a form accounts for: fields, repeating-group columns, working figures and other boxes."""
     shown = [key[1] for key in (address_key(field.address) for field in form.fields()) if key[0] == "casilla"]
     # A repeating group may open the rows behind a box the form already shows as their total.
     fields = set(shown)
@@ -161,7 +161,7 @@ def test_no_field_of_any_reachable_revision_is_labelled_with_its_identifier(
     labelled_by_id: list[str] = []
     for (modelo, revision_id), (year, code) in sorted(_reachable_contexts(operation).items()):
         form, _declared = _form(operation, modelo, year, code)
-        for field in (*form.fields(), *form.working_figures, *(item.field for item in form.unplaced)):
+        for field in (*form.fields(), *form.working_figures, *form.other_boxes):
             identifier = address_key(field.address)[1]
             if field.label.text == identifier or field.label.disclosure is ModeloFormTextDisclosure.TECHNICAL:
                 labelled_by_id.append(f"{modelo}/{revision_id}: {identifier}")

@@ -227,7 +227,7 @@ class LayoutFactsWalker:
 def walk_layout_facts(
     layout: FormLayoutDefinition, context: WorkFormContext
 ) -> tuple[LayoutFactsWalker, tuple[ModeloFormPageFacts, ...], ModeloFormDetailFacts]:
-    """Classify every box a usable layout places: its pages', its working figures', its unplaced and its answers.
+    """Classify every box a usable layout places: its pages', its working figures', its other boxes and its answers.
 
     Raises:
         ModeloWorkFormLayoutError: the layout places a casilla the revision does
@@ -235,11 +235,11 @@ def walk_layout_facts(
     """
     walk = LayoutFactsWalker(layout, context)
     pages = tuple(walk.page(page) for page in layout.pages)
-    working, unplaced = _other_placements(layout, context, walk)
-    _ensure_layout_is_total(context, walk, (*working, *unplaced))
-    laid_out = (*(field for page in pages for field in page.fields), *working, *unplaced)
+    working, other_boxes = _other_placements(layout, context, walk)
+    _ensure_layout_is_total(context, walk, (*working, *other_boxes))
+    laid_out = (*(field for page in pages for field in page.fields), *working, *other_boxes)
     details = ModeloFormDetailFacts(
-        working_figures=working, unplaced=unplaced, answers=answer_facts(layout, context, laid_out)
+        working_figures=working, other_boxes=other_boxes, answers=answer_facts(layout, context, laid_out)
     )
     return walk, pages, details
 
@@ -248,20 +248,28 @@ def _other_placements(
     layout: FormLayoutDefinition, context: WorkFormContext, walk: LayoutFactsWalker
 ) -> tuple[tuple[ModeloFormFieldFacts, ...], tuple[ModeloFormFieldFacts, ...]]:
     working: list[ModeloFormFieldFacts] = []
-    unplaced: list[ModeloFormFieldFacts] = []
+    other_boxes: list[ModeloFormFieldFacts] = []
     for placement in layout.placements:
         casilla_id = placement.casilla_id
         if placement.kind is FormPlacementKind.WORKING_FIGURE:
             working.append(casilla_facts(casilla_id, context, placement))
         elif placement.kind is FormPlacementKind.UNPLACED:
-            unplaced.append(casilla_facts(casilla_id, context, placement))
+            # A casilla the layout declares without a position is still the filer's to see and give: it is shown
+            # among the declaration's other boxes, never as a list of what the layout could not place.
+            other_boxes.append(casilla_facts(casilla_id, context, placement))
         elif casilla_id not in walk.seen:
             raise ModeloWorkFormLayoutError(
                 f"casilla {casilla_id!r} is placed on the form but no page shows it",
                 translated_message="application.modelo.errors.work_form_layout_casilla_not_shown",
                 context={"casilla_id": str(casilla_id)},
             )
-    return tuple(working), tuple(unplaced)
+    return tuple(working), tuple(sorted(other_boxes, key=_casilla_number_order))
+
+
+def _casilla_number_order(facts: ModeloFormFieldFacts) -> tuple[int, int, str]:
+    """Order boxes by their casilla numbers as a person counts them: numbered boxes by value, then the rest by name."""
+    number = facts.box if facts.box is not None else facts_casilla_id(facts)
+    return (0, int(number), number) if number.isdigit() else (1, 0, number)
 
 
 def _ensure_layout_is_total(

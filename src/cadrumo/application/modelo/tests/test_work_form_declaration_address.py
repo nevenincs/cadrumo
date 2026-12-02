@@ -19,7 +19,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import EjercicioOrdenNotYetPublishedError, NoRevisionForPeriodError
 from ..source_policy import SourceFamily
 from ..work_form_field_vocabulary import ModeloFormOrigin
-from ..work_form_models import ModeloFormField, ModeloWorkForm
+from ..work_form_models import ModeloFormField, ModeloFormOutlineKind, ModeloWorkForm
 from ..work_form_wording import period_words, worded_form
 from .work_form_fixture import built_form, form_casilla
 
@@ -55,15 +55,16 @@ def _role_field(form: ModeloWorkForm, operation: PinnedAuthorityOperation, role:
 def test_no_edition_presents_a_list_of_unplaced_boxes(operation: PinnedAuthorityOperation) -> None:
     contexts = _contexts(operation)
     assert contexts, "the support envelope reaches no Modelo 303 edition, so this proves nothing"
-    with_unplaced = {
-        revision_id: [str(item.field.address) for item in form.unplaced]
+    kept_apart = {
+        revision_id: [str(field.address) for field in form.other_boxes]
         for revision_id, coordinates in contexts.items()
         for form in (built_form(operation, _MODELO, *coordinates[0]),)
-        if form.unplaced
+        if form.other_boxes
     }
-    assert with_unplaced == {}
+    assert kept_apart == {}
     for coordinates in contexts.values():
-        assert all(group.kind != "unplaced" for group in built_form(operation, _MODELO, *coordinates[0]).outline)
+        outline = built_form(operation, _MODELO, *coordinates[0]).outline
+        assert all(group.kind is not ModeloFormOutlineKind.OTHER_BOXES for group in outline)
 
 
 @pytest.mark.parametrize("language", [OutputLanguage.ES, OutputLanguage.EN])

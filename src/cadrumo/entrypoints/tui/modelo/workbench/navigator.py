@@ -186,7 +186,7 @@ def presented_form(form: ModeloWorkForm, *, recorded: bool = False) -> ModeloWor
     update: dict[str, object] = {"pages": tuple(pages)}
     if recorded:
         update["working_figures"] = tuple(_settled(field) for field in form.working_figures)
-        update["unplaced"] = tuple(item.model_copy(update={"field": _settled(item.field)}) for item in form.unplaced)
+        update["other_boxes"] = tuple(_settled(field) for field in form.other_boxes)
         update["answers"] = tuple(_settled(field) for field in form.answers)
     return form.model_copy(update=update)
 

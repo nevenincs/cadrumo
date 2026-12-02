@@ -85,7 +85,7 @@ def summarize_work_form(
     every = (
         *(field for page in pages for field in page.fields),
         *details.working_figures,
-        *details.unplaced,
+        *details.other_boxes,
         *details.answers,
     )
     review = context.review

@@ -46,7 +46,6 @@ from ...domain.calculations.registry.schema_form_layouts import (
     FormCellKind,
     FormLayoutSeedSource,
     FormPageCondition,
-    FormUnplacedReason,
 )
 from ...domain.iva.refund_eligibility import RefundEligibilityBasis, RefundEligibilityOutcome
 from ...domain.modelos.codes import ModeloCode
@@ -414,15 +413,6 @@ class PublicModeloFormPage(BaseModel):
     applicability_words: str | None
 
 
-class PublicModeloFormUnplacedField(BaseModel):
-    """Typed local-human workbench view of ModeloFormUnplacedField."""
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    field: PublicModeloFormField
-    reason: FormUnplacedReason | None
-
-
 class PublicModeloFormIssue(BaseModel):
     """Typed local-human workbench view of ModeloFormIssue."""
 
@@ -455,7 +445,7 @@ class PublicModeloWorkForm(BaseModel):
     pages: tuple[PublicModeloFormPage, ...]
     outline: tuple[ModeloFormOutlineGroup, ...]
     working_figures: tuple[PublicModeloFormField, ...]
-    unplaced: tuple[PublicModeloFormUnplacedField, ...]
+    other_boxes: tuple[PublicModeloFormField, ...]
     answers: tuple[PublicModeloFormField, ...] = ()
     result_addresses: tuple[CasillaId, ...]
     withholding_credits: tuple[ModeloFormCredit, ...] = ()
@@ -1025,11 +1015,11 @@ def _public_section_fields(section: PublicModeloFormSection) -> tuple[PublicMode
 
 
 def public_form_fields(form: PublicModeloWorkForm) -> tuple[PublicModeloFormField, ...]:
-    """Every field of ``form`` once, in reading order: pages, then working figures, unplaced, then answers."""
+    """Every field of ``form`` once, in reading order: pages, then working figures, other boxes, then answers."""
     placed = tuple(
         field for page in form.pages for section in page.sections for field in _public_section_fields(section)
     )
-    return (*placed, *form.working_figures, *(item.field for item in form.unplaced), *form.answers)
+    return (*placed, *form.working_figures, *form.other_boxes, *form.answers)
 
 
 __all__ = [
@@ -1055,7 +1045,6 @@ __all__ = [
     "PublicModeloFormRepeatingRow",
     "PublicModeloFormResult",
     "PublicModeloFormSection",
-    "PublicModeloFormUnplacedField",
     "PublicModeloFormValueSource",
     "PublicModeloWorkForm",
     "PublicModeloWorkFormLoadV1",
