@@ -9,6 +9,7 @@ from datetime import date
 import pytest
 from click.testing import Result
 
+from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
@@ -285,3 +286,36 @@ def test_preflight_takes_a_reta_cuota_outside_the_iva_taxable_event_without_a_ba
     assert report["checked_transaction_count"] == 2, report
     held = {issue["transaction_id"] for issue in report["issues"] if issue["reason"] == "missing_taxable_base"}
     assert len(held) == 1, report
+
+
+def test_preflight_serves_each_issue_in_the_persons_language_without_field_names() -> None:
+    """The issue's reason stays a token; its detail is the catalogue sentence in the chosen language."""
+    year = filing_year_envelope().horizon
+    added = _invoke(
+        [
+            "app", "ledger", "add",
+            "--date", date(year, 2, 10).isoformat(),
+            "--amount", "121.00",
+            "--direction", "OUTGOING",
+            "--description", "gasto sin categoria",
+            "--classification", "BUSINESS",
+            "--idempotency-key", "preflight-served-words",
+        ]
+    )  # fmt: skip
+    assert added.exit_code == 0, added.output
+
+    result = _invoke(
+        ["--language", "es", "--format", "json", "app", "ledger", "preflight", "--period", "1T", "--year", str(year)]
+    )
+
+    assert result.exit_code == 0, result.output
+    issues = json.loads(result.stdout)["result"]["issues"]
+    by_reason = {issue["reason"]: issue["detail"] for issue in issues}
+    assert by_reason["missing_category"] == tr("application.ledger.preflight_detail.missing_category", locale="es")
+    assert by_reason["missing_taxable_base"] == tr(
+        "application.ledger.preflight_detail.missing_taxable_base", locale="es"
+    )
+    for detail in by_reason.values():
+        assert "category_id" not in detail
+        assert "taxable_base" not in detail
+        assert "--" not in detail

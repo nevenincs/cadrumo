@@ -1560,6 +1560,107 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
+    preflight_detail:
+      anomaly_non_declarable_iva_category_erroneous_invoice: La seva categoria d'IVA
+        el marca com una factura errònia o anul·lada, així que no es declara.
+      anomaly_non_declarable_iva_category_unknown: La seva categoria d'IVA és desconeguda,
+        així que no es declara en cap model. Classifica el moviment.
+      anomaly_non_declarable_recargo_equivalencia: La seva categoria recàrrec d'equivalència
+        no es declara al model 303.
+      anomaly_non_declarable_recargo_equivalencia_purchase: 'És una compra amb recàrrec
+        d''equivalència: l''IVA i el recàrrec formen part del seu cost i no són IVA
+        suportat deduïble al model 303.'
+      anomaly_non_declarable_recargo_equivalencia_sale: La categoria recàrrec d'equivalència
+        és la de qui compra amb recàrrec. Si vas cobrar el recàrrec en una venda,
+        indica'l com a import de recàrrec d'aquesta venda.
+      censo_ratio_mismatch: La proporció desada per a l'habitatge on treballes no
+        coincideix amb la del teu cens. Actualitza les dades de l'habitatge al teu
+        perfil o treu aquesta proporció abans de calcular.
+      censo_ratio_unapplied: Tens una proporció desada per a l'habitatge on treballes,
+        però el teu perfil encara no té les dades de l'habitatge amb què comprovar-la.
+        Indica al teu perfil els metres de l'habitatge i del despatx, o treu aquesta
+        proporció abans de calcular.
+      invoice_cash_accounting_regime_unmodelled: El teu perfil declara el règim especial
+        del criteri de caixa, en què l'IVA es merita en cobrar o pagar, i les factures
+        no tenen un calendari de pagaments amb què situar-lo.
+      invoice_category_contradicted: La factura %{number} indica una categoria d'IVA
+        que no encaixa amb el país de la seva contrapart. Corregeix-ne una de les
+        dues.
+      invoice_deduction_family_unresolved: Cap prova indica quin tipus de deducció
+        té la factura rebuda %{number}. Classifica el moviment que la paga, per exemple
+        com a despesa corrent o com a bé d'inversió.
+      invoice_iva_category_unresolved: La factura %{number} no indica la seva categoria
+        d'IVA, així que no es compta en cap règim. Obre la factura i indica la seva
+        categoria d'IVA.
+      invoice_recargo_not_declarable: La factura emesa %{number} indica un recàrrec
+        d'equivalència que no és la seva base pel tipus de l'art. 161 LIVA per al
+        seu tipus d'IVA i la seva data. Corregeix la factura o emet una rectificativa.
+      invoice_recargo_split_unresolved: La factura emesa %{number} indica un únic
+        recàrrec d'equivalència per a diversos tipus d'IVA, diferent de la suma del
+        recàrrec de cada tipus (art. 161 LIVA). Corregeix el recàrrec a la factura.
+      invoice_rectificativa_deduction_row_undeclarable: 'La factura rebuda %{number}
+        és una rectificativa que es declara en aquest període, i les caselles 40 i
+        41 no la poden recollir: la factura que corregeix no correspon a una sola
+        de les teves factures, o una fila porta base sense quota deduïble.'
+      invoice_rectificativa_issued_row_undeclarable: 'La factura emesa %{number} és
+        una rectificativa que es declara en aquest període, i les caselles 14 i 15
+        no la poden recollir: una fila porta un tipus que no existeix en aquella data,
+        o la modificació mou un recàrrec d''equivalència, que va a les caselles 25
+        i 26.'
+      invoice_rectificativa_modification_unmodelled: 'La factura %{number} és rectificativa
+        i el seu registre no indica la modificació: les seves xifres es llegeixen
+        segons el mètode que registra (art. 15.5 RD 1619/2012), i una substitució
+        també necessita la factura que substitueix.'
+      invoice_rectificativa_period_needs_fact: La factura %{number} és rectificativa,
+        i el període de la seva modificació depèn del seu costat, de la seva causa
+        i de l'opció que donen els arts. 89.Cinco i 114.Dos LIVA, que el registre
+        encara no indica.
+      invoice_used_goods_margin_unmodelled: La factura emesa %{number} està en el
+        règim especial dels béns usats, la base del qual és el marge de benefici (art.
+        137 LIVA), que no es calcula. Anota la base del marge i la seva quota a les
+        caselles d'IVA meritat del model 303 per al seu tipus.
+      linked_movement_contradicts_invoice: Els moviments que paguen la factura %{number}
+        indiquen una base o una quota diferent de la de la factura.
+      missing_business_classification: Aquest moviment no indica si és de l'activitat,
+        personal o mixt, així que encara no compta en cap model.
+      missing_category: Aquesta despesa de l'activitat no té categoria. Tria'n una
+        perquè es pugui deduir.
+      missing_eur_tax_substrate: Està en moneda estrangera i li falten la base i la
+        quota en euros. Indica-les, o calcula-les amb el tipus de canvi desat.
+      missing_home_office_afectacion: Tens moviments de l'habitatge on treballes,
+        però no hi ha cap proporció d'afectació amb què deduir-los. Indica al teu
+        perfil els metres de l'habitatge i del despatx, o fixa una proporció per a
+        la seva categoria. Fins aleshores no dedueixen res; el que és deduïble és
+        el 30 % d'aquesta proporció (art. 30.2.5.b LIRPF).
+      missing_iva_amount: Aquest moviment no indica la seva quota d'IVA.
+      missing_iva_rate: Aquest moviment no indica el seu tipus d'IVA.
+      missing_proportionality_reference: Aquest moviment mixt no indica quina proporció
+        d'ús el reparteix. Tria'n una de les proporcions que tens configurades, o
+        crea'n una per a la seva categoria.
+      missing_taxable_base: Aquest moviment no indica la seva base imposable.
+      movement_invoice_double_count: Aquest moviment porta les seves pròpies xifres
+        d'IVA i fa parella amb la factura %{number}, que ja declara l'operació. Vincula'ls
+        o descarta la parella.
+      refusal:
+        rectification_art_80_tres_obligations_not_attested: indiques que no es van
+          complir les obligacions per client en concurs (art. 24 RIVA), així que no
+          es pot modificar
+        rectification_direction_contradicts_difference: la diferència amb la factura
+          original va en sentit contrari al que indica
+        rectification_facts_not_stated: no indica totes les dades de la rectificació
+        rectification_not_a_rectificativa: no és una factura rectificativa
+        rectification_original_ambiguous: la factura original que indica coincideix
+          amb més d'una de les teves factures
+        rectification_original_currency_differs: està en una moneda diferent de la
+          de la seva factura original
+        rectification_original_not_found: la factura original que indica no és entre
+          les teves factures
+        rectification_original_not_stated: és una substitució i no indica el número
+          de la factura original
+      unsupported_currency: La seva moneda, %{currency}, no es pot convertir a euros
+        per als models.
+      unsupported_period: Aquest període no té dates d'inici i de fi, així que els
+        teus moviments no es poden comprovar per a ell.
     reason:
       served:
         command: Registrat per una ordre, sense cap motiu indicat

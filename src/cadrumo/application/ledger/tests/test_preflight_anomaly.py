@@ -10,6 +10,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
+from ....core.i18n.render import tr
 from ....core.period import Period
 from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -79,6 +80,11 @@ def _tx(
     return Transaction.model_validate(payload)
 
 
+def _served(sentence: str) -> str:
+    """The catalogue sentence preflight serves for one issue, in the active language."""
+    return tr(f"application.ledger.preflight_detail.{sentence}")
+
+
 def _assert_single_issue(
     label: str,
     issues: tuple[LedgerPreflightIssue, ...],
@@ -102,8 +108,8 @@ def test_preflight_surfaces_non_declarable_iva_anomalies() -> None:
                 "outgoing-recargo",
                 _tx(iva_category=IvaCategory("recargo_equivalencia"), iva_amount=None, iva_rate=None),
                 R.ANOMALY_NON_DECLARABLE_RECARGO_EQUIVALENCIA,
-                ("non-deductible acquisition cost",),
-                (),
+                (_served("anomaly_non_declarable_recargo_equivalencia_purchase"),),
+                ("recargo_equivalencia", "M303"),
             ),
             (
                 "incoming-recargo",
@@ -114,22 +120,22 @@ def test_preflight_surfaces_non_declarable_iva_anomalies() -> None:
                     iva_rate=None,
                 ),
                 R.ANOMALY_NON_DECLARABLE_RECARGO_EQUIVALENCIA,
-                ("recargo_amount",),
-                ("purchase",),
+                (_served("anomaly_non_declarable_recargo_equivalencia_sale"),),
+                ("recargo_amount", "recargo_equivalencia"),
             ),
             (
                 "unknown",
                 _tx(iva_category=IvaCategory("unknown"), iva_amount=None, iva_rate=None, taxable_base=None),
                 R.ANOMALY_NON_DECLARABLE_IVA_CATEGORY,
-                (),
-                (),
+                (_served("anomaly_non_declarable_iva_category_unknown"),),
+                ("iva_category",),
             ),
             (
                 "erroneous-invoice",
                 _tx(iva_category=IvaCategory("erroneous_invoice"), iva_amount=None, iva_rate=None, taxable_base=None),
                 R.ANOMALY_NON_DECLARABLE_IVA_CATEGORY,
-                (),
-                (),
+                (_served("anomaly_non_declarable_iva_category_erroneous_invoice"),),
+                ("iva_category", "erroneous_invoice"),
             ),
         )
 
@@ -152,13 +158,13 @@ def test_foreign_currency_preflight_separates_converted_and_unconverted_rows() -
                 "converted",
                 _tx(currency="GBP", value_in_eur=Decimal("142.35"), fx_rate=Decimal("1.176")),
                 R.MISSING_EUR_TAX_SUBSTRATE,
-                ("value_in_eur", "explicit EUR tax substrate", "exclude the row"),
+                (_served("missing_eur_tax_substrate"),),
             ),
             (
                 "unconverted",
                 _tx(currency="GBP", value_in_eur=None, fx_rate=None),
                 R.UNSUPPORTED_CURRENCY,
-                (),
+                (_served("unsupported_currency").replace("%{currency}", "GBP"),),
             ),
         )
 
@@ -170,4 +176,5 @@ def test_foreign_currency_preflight_separates_converted_and_unconverted_rows() -
                 ),
                 expected_reason,
                 present_detail=present_detail,
+                absent_detail=("value_in_eur", "taxable_base", "--"),
             )

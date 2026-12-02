@@ -1489,6 +1489,104 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
+    preflight_detail:
+      anomaly_non_declarable_iva_category_erroneous_invoice: Its IVA category marks
+        it as a wrong or cancelled invoice, so it is not declared.
+      anomaly_non_declarable_iva_category_unknown: Its IVA category is unknown, so
+        it is declared in no modelo. Classify the movement.
+      anomaly_non_declarable_recargo_equivalencia: Its recargo de equivalencia category
+        is not declared in Modelo 303.
+      anomaly_non_declarable_recargo_equivalencia_purchase: 'It is a purchase with
+        recargo de equivalencia: the IVA and the recargo are part of its cost and
+        are not deductible input IVA in Modelo 303.'
+      anomaly_non_declarable_recargo_equivalencia_sale: The recargo de equivalencia
+        category belongs to the buyer who pays the recargo. If you charged the recargo
+        on a sale, state it as that sale's recargo amount.
+      censo_ratio_mismatch: The proportion stored for the home you work from differs
+        from the one in your censo. Update the home's details in your profile or remove
+        that proportion before calculating.
+      censo_ratio_unapplied: You have a proportion stored for the home you work from,
+        but your profile does not yet hold the home's details to check it against.
+        State the home's and the office's floor area in your profile, or remove that
+        proportion before calculating.
+      invoice_cash_accounting_regime_unmodelled: Your profile declares the régimen
+        especial del criterio de caja, where IVA accrues on payment, and the invoices
+        carry no payment schedule to place it by.
+      invoice_category_contradicted: Invoice %{number} states an IVA category its
+        counterparty's country cannot have. Correct one of the two.
+      invoice_deduction_family_unresolved: No evidence shows which kind of deduction
+        received invoice %{number} has. Classify the movement that pays it, for example
+        as a current expense or a bien de inversión.
+      invoice_iva_category_unresolved: Invoice %{number} states no IVA category, so
+        it is counted under no regime. Open the invoice and state its IVA category.
+      invoice_recargo_not_declarable: Issued invoice %{number} states a recargo de
+        equivalencia that is not its base times the LIVA art. 161 rate for its IVA
+        rate and date. Correct the invoice or issue a corrective invoice.
+      invoice_recargo_split_unresolved: Issued invoice %{number} states one recargo
+        de equivalencia over several IVA rates that differs from the sum of each rate's
+        recargo (LIVA art. 161). Correct the recargo on the invoice.
+      invoice_rectificativa_deduction_row_undeclarable: 'Received invoice %{number}
+        is a corrective invoice this period declares, and boxes 40 and 41 cannot hold
+        it: the invoice it corrects matches no single invoice of yours, or a row carries
+        a base with no deductible cuota.'
+      invoice_rectificativa_issued_row_undeclarable: 'Issued invoice %{number} is
+        a corrective invoice this period declares, and boxes 14 and 15 cannot hold
+        it: a row carries a rate that does not exist on that date, or the modification
+        moves a recargo de equivalencia, which goes in boxes 25 and 26.'
+      invoice_rectificativa_modification_unmodelled: 'Invoice %{number} is a corrective
+        invoice whose record states no modification: its figures read through the
+        method it records (RD 1619/2012 art. 15.5), and a substitution also needs
+        the invoice it replaces.'
+      invoice_rectificativa_period_needs_fact: Invoice %{number} is a corrective invoice,
+        and the period of its modification depends on its side, its cause and the
+        election LIVA arts. 89.Cinco and 114.Dos give, which the record does not state
+        yet.
+      invoice_used_goods_margin_unmodelled: Issued invoice %{number} is under the
+        régimen especial de los bienes usados, whose base is the profit margin (LIVA
+        art. 137), which is not calculated. Enter the margin base and its cuota in
+        the Modelo 303 output IVA boxes for its rate.
+      linked_movement_contradicts_invoice: The movements paying invoice %{number}
+        state a base or cuota that differs from the invoice's.
+      missing_business_classification: This movement does not state whether it is
+        business, personal or mixed, so it counts in no modelo yet.
+      missing_category: This business expense has no category. Choose one so it can
+        be deducted.
+      missing_eur_tax_substrate: It is in a foreign currency and lacks its base and
+        cuota in euros. State them, or work them out from the stored exchange rate.
+      missing_home_office_afectacion: You have movements for the home you work from,
+        but no afectación proportion to deduct them by. State the home's and the office's
+        floor area in your profile, or set a proportion for their category. Until
+        then they deduct nothing; the deductible share is 30 per cent of that proportion
+        (LIRPF art. 30.2.5.b).
+      missing_iva_amount: This movement does not state its IVA cuota.
+      missing_iva_rate: This movement does not state its IVA rate.
+      missing_proportionality_reference: This mixed movement does not state which
+        usage proportion splits it. Choose one of the proportions you have set up,
+        or create one for its category.
+      missing_taxable_base: This movement does not state its taxable base.
+      movement_invoice_double_count: This movement carries its own IVA figures and
+        pairs with invoice %{number}, which already declares the operation. Link the
+        two or dismiss the pair.
+      refusal:
+        rectification_art_80_tres_obligations_not_attested: you state that the obligations
+          for a customer in insolvency were not met (RIVA art. 24), so it cannot be
+          modified
+        rectification_direction_contradicts_difference: its difference from the original
+          invoice runs the opposite way to the one it states
+        rectification_facts_not_stated: it does not state every fact of the correction
+        rectification_not_a_rectificativa: it is not a corrective invoice
+        rectification_original_ambiguous: the original invoice it names matches more
+          than one of your invoices
+        rectification_original_currency_differs: it is in a different currency from
+          its original invoice
+        rectification_original_not_found: the original invoice it names is not among
+          your invoices
+        rectification_original_not_stated: it is a substitution and does not state
+          the original invoice's number
+      unsupported_currency: Its currency, %{currency}, cannot be converted to euros
+        for the modelos.
+      unsupported_period: This period has no start and end dates, so your movements
+        cannot be checked for it.
     reason:
       served:
         command: Recorded by a command, with no reason stated
