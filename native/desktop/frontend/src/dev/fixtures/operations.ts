@@ -1,3 +1,4 @@
+import { NAVIGATION } from "../../shell/navigation/projection";
 import type {
   OperationHistoryCursorV1,
   OperationHistoryRowV1,
@@ -10,7 +11,17 @@ import type {
 // placeholders, and the window draws exactly what is served. The first runs
 // stand for each state the page must keep apart; the rest only fill a second
 // page. One run names an operation the product no longer words, so it is
-// served without a name.
+// served without a name, and records a page the window no longer draws: the
+// first id the navigation register retired.
+
+/** A page the window does not draw: the register's retired ids are
+ * append-only, so its first stays retired. */
+function undrawnPage(): string {
+  const page = NAVIGATION.retired[0];
+  if (page === undefined)
+    throw new Error("the navigation register retires no page");
+  return page;
+}
 
 const PROFILE = "0b4f6c2e-8f0a-4a8e-9a43-5b1a6e0d7c11";
 
@@ -157,7 +168,7 @@ export function operationsHistory(): OperationHistoryRowV1[] {
         definition_id: "synthetic.installation.status",
         name: null,
         description: null,
-        register_page: "installation",
+        register_page: undrawnPage(),
       },
     ),
   ];

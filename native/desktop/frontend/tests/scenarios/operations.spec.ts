@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { buildPath } from "../../../scripts/build-paths.mjs";
+import type { NavigationRegister } from "../../src/shell/navigation/register";
 import { moreViewsButton, openRailView } from "../support/railViews";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
@@ -171,16 +175,29 @@ test("a run's page is the register's label and opens the page as a link does", a
   await expect(operationsPage(target)).toHaveCount(0);
 });
 
-test("a page the window does not draw is named by its label and cannot be opened", async ({
+// The register the build projected, read here rather than copied, so the
+// page the window does not draw is the one the register retired.
+const register = JSON.parse(
+  readFileSync(
+    resolve(buildPath("desktop_frontend_generated"), "navigation.json"),
+    "utf8",
+  ),
+) as NavigationRegister;
+
+test("a page the window no longer draws is shown as served and cannot be opened", async ({
   page: target,
 }) => {
+  const retired = register.retired[0];
+  expect(retired).toBeDefined();
+  expect(register.elements.map((element) => element.id)).not.toContain(retired);
   await seedLayout(target);
   await open(target, "signed-in");
   await openRailView(target, "desktop.operations.title");
   const undrawn = run(target, "synthetic-run-08");
-  await expect(undrawn.locator("[data-operation-page-label]")).toHaveText(
-    label("navigation.view.installation.label"),
-  );
+  await expect(
+    undrawn.locator(`[data-operation-page-token="${retired}"]`),
+  ).toHaveText(retired ?? "");
+  await expect(undrawn.locator("[data-operation-page]")).toHaveCount(0);
   await expect(undrawn.getByRole("button")).toHaveCount(0);
   // A run with no page says nothing of one.
   await expect(
