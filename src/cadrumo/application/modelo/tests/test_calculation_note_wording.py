@@ -81,6 +81,7 @@ _VALUES = {
     "party": "Cloud Ejemplo SL (B00015016)",
     "modelo": "100",
     "year": str(_YEAR - 1),
+    "ejercicio": str(_YEAR),
     "count": "2",
     "group": "renta_family.descendiente",
     "field": "irpf.estimation_regime",
