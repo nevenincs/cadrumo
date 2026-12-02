@@ -1197,9 +1197,11 @@ application:
         aquí, no presentat; el seu saldo a compensar s'arrossega a nivell de càlcul
         fins que el confirmin la cartera de l'AEAT, la declaració presentada o l'import
         que registris.
-      local_calculation_only: El saldo a compensar del Model 303 anterior només prové
-        del teu propi càlcul. Per verificar, presentar o exportar, registra al Saldo
-        d'IVA la cartera de l'AEAT, la declaració presentada o l'import que va declarar.
+      local_calculation_only: El saldo a compensar que arriba del Model 303 anterior
+        només prové del teu propi càlcul, perquè aquesta declaració no consta com
+        a presentada. Per comprovar, presentar o exportar aquesta, registra com a
+        presentada la declaració anterior, o indica al Saldo d'IVA l'import que va
+        declarar.
       local_calculation_redeme_unstated: El Model 303 anterior està calculat però
         no presentat, i no consta si estàs inscrit al Registre de devolució mensual
         (REDEME), de manera que no se sap si el seu saldo es compensa. Indica la teva
@@ -3009,8 +3011,8 @@ application:
         incompleta per al model {modelo} {period} {filing_year}; incidències pendents:
         {finding_count}.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma les declaracions
-        del seu exercici i encara li falten: %{sources}. Quan estiguin presentades,
-        torna a calcular-lo.'
+        presentades del seu exercici, i aquestes encara no consten com a presentades:
+        %{sources}. Quan ho estiguin, torna a calcular-lo.'
       deductible_iva_evidence_missing: 'Els apunts amb IVA deduïble dels teus registres
         requereixen una factura de compra vinculada. Vincula la factura a l''apunt
         i torna a executar aeat app modelo work verify: la comprovació no es completa
@@ -3799,6 +3801,9 @@ application:
         afegides: %{claims_added}, substituïdes o retirades: %{claims_removed}, quadres
         d''amortització modificats: %{schedules_changed}, baixes modificades: %{disposals_changed}).
         Torna a calcular-lo.'
+      advisory_boxes_disagree: 'La casella [%{box}] té %{casilla_value}, però la comprovació
+        amb altres caselles d''aquesta declaració dona %{computed_value}. Revisa els
+        valors que has donat a les caselles de què surt: potser en falta algun.'
       application_not_required_maximum: 'La casella [%{box}] té %{casilla_value},
         però ha de ser %{computed_value}: la llei exigeix aplicar la quantia més gran
         que permet aquest exercici, ni més ni menys.'
@@ -4429,9 +4434,12 @@ application:
         rebutjat amb %{error_code}.'
     reconciliation_sources:
       standing:
-        missing: '%{modelo}, %{period}: sense calcular'
-        unfiled: '%{modelo}, %{period}: comprovada, sense presentar'
-        unverified: '%{modelo}, %{period}: calculada, sense comprovar'
+        missing: '%{modelo}, %{period}: falta calcular-la, comprovar-la i registrar-la
+          com a presentada'
+        unfiled: '%{modelo}, %{period}: està comprovada, però falta registrar-la com
+          a presentada'
+        unverified: '%{modelo}, %{period}: està calculada, però falta comprovar-la
+          i registrar-la com a presentada'
     replaced_head:
       statement:
         absence_attestation: La teva indicació que un saldo d'una declaració anterior

@@ -29,6 +29,7 @@ function Line({
   onAnswer,
   onOpenInvoice,
   onOpenMovement,
+  onOpenWork,
 }: {
   line: ModeloFormIssueLine;
   onGo(line: ModeloFormIssueLine): void;
@@ -38,12 +39,16 @@ function Line({
   onAnswer: ((line: ModeloFormIssueLine) => void) | null;
   onOpenInvoice: ((invoiceId: string) => void) | null;
   onOpenMovement: ((transactionId: string) => void) | null;
+  onOpenWork: ((workUnitId: string) => void) | null;
 }) {
   const t = useStrings();
   const invoice = onOpenInvoice ? (line.invoice_id ?? null) : null;
   // The movement a line is about, with the words the read model serves for
   // opening it.
   const movement = onOpenMovement ? (line.movement ?? null) : null;
+  // Another declaration the line is settled in, such as the earlier 303 to
+  // register as presented, with the words the read model serves.
+  const work = onOpenWork ? (line.work ?? null) : null;
   // The profile detail a line waits on opens the profile at that detail,
   // with the words the read model serves, in place of the profile at large.
   const profileDoor = useProfileStepDoor();
@@ -84,6 +89,7 @@ function Line({
     compared ||
     invoice ||
     movement ||
+    work ||
     profileStep ||
     (line.recalculates && onRecalculate) ||
     offered) && (
@@ -107,6 +113,17 @@ function Line({
           onClick={() => onOpenMovement(movement.transaction_id)}
         >
           {movement.words}
+          <Icon name="forward" size="xs" />
+        </Button>
+      )}
+      {work && onOpenWork && (
+        <Button
+          size="sm"
+          variant="link"
+          data-line-door="open_work"
+          onClick={() => onOpenWork(work.work_unit_id)}
+        >
+          {work.words}
           <Icon name="forward" size="xs" />
         </Button>
       )}
@@ -206,6 +223,7 @@ export function CheckView({
   onAnswer = null,
   onOpenInvoice = null,
   onOpenMovement = null,
+  onOpenWork = null,
   onAmend = null,
   answers,
   recoveries,
@@ -229,6 +247,9 @@ export function CheckView({
   /** Opens the ledger movement a line is about, or null while this window
    * has no Libro. */
   onOpenMovement?: ((transactionId: string) => void) | null;
+  /** Opens another declaration a line is settled in, or null while this
+   * window cannot open declarations. */
+  onOpenWork?: ((workUnitId: string) => void) | null;
   /** Opens the correction of the recorded filing, when a finding of the
    * check is served with the amendment as its door; null when none is, or
    * while it cannot be opened from here. */
@@ -289,6 +310,7 @@ export function CheckView({
                   onAnswer={onAnswer}
                   onOpenInvoice={onOpenInvoice}
                   onOpenMovement={onOpenMovement}
+                  onOpenWork={onOpenWork}
                 />
               ))}
             </ul>

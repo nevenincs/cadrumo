@@ -451,6 +451,7 @@ export type ModeloFormIssueLine = {
   door: ModeloFormIssueDoorV1 | null;
   movement: OperationOpenMovementStepV1 | null;
   profile_step: OperationOpenProfileFieldStepV1 | null;
+  work: OperationOpenWorkStepV1 | null;
 };
 
 /**

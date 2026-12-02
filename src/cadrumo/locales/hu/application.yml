@@ -1188,9 +1188,10 @@ application:
         AEAT tárca, a benyújtott bevallás vagy az általad rögzített összeg meg nem
         erősíti.
       local_calculation_only: Az előző Modelo 303-ból áthozott compensación csak a
-        saját számításodon alapul. Ellenőrzéshez, benyújtáshoz vagy exportáláshoz
-        rögzítsd az IVA-egyenlegben az AEAT tárcát, a benyújtott bevallást vagy az
-        abban bevallott összeget.
+        saját számításodon alapul, mert az a bevallás nincs benyújtottként rögzítve.
+        Ennek a bevallásnak az ellenőrzéséhez, benyújtásához vagy exportálásához rögzítsd
+        az előző bevallást benyújtottként, vagy add meg az IVA-egyenlegben az abban
+        bevallott összeget.
       local_calculation_redeme_unstated: Az előző Modelo 303 ki van számítva, de nincs
         benyújtva, és nincs megadva, hogy szerepelsz-e a havi visszatérítési nyilvántartásban
         (REDEME), így nem tudni, továbbvihető-e az összege. Add meg a REDEME-tagságodat,
@@ -2966,9 +2967,9 @@ application:
       cross_period_clean_state_incomplete: A keresztidőszaki tiszta állapot igazolása
         hiányos a Modelo {modelo} ({period} {filing_year}) bevalláshoz; {finding_count}
         probléma maradt.
-      cross_period_sources_not_filed: 'A(z) %{modelo_words} (%{year}) az év bevallásait
-        összesíti, és ezek még nincsenek benyújtva: %{sources}. Ha benyújtottad őket,
-        számold újra.'
+      cross_period_sources_not_filed: 'A(z) %{modelo_words} (%{year}) az év benyújtott
+        bevallásait összesíti, de ezek még nincsenek benyújtottként rögzítve: %{sources}.
+        Ha már igen, számold újra.'
       deductible_iva_evidence_missing: 'A nyilvántartásaidban szereplő, levonható
         IVA-t tartalmazó tételekhez kapcsolt beszerzési számla szükséges. Kapcsold
         a számlát a tételhez, majd futtasd újra a aeat app modelo work verify parancsot:
@@ -3751,6 +3752,9 @@ application:
         (hozzáadott értékcsökkenési leírások: %{claims_added}, felváltott vagy törölt:
         %{claims_removed}, módosult leírási ütemtervek: %{schedules_changed}, módosult
         kivezetések: %{disposals_changed}). Számítsd ki újra.'
+      advisory_boxes_disagree: 'A(z) [%{box}] mező értéke %{casilla_value}, de a bevallás
+        más mezőivel összevetve %{computed_value} adódik. Nézd át a mezőkben megadott
+        értékeket, amelyekből származik: lehet, hogy valamelyik hiányzik.'
       application_not_required_maximum: 'A(z) [%{box}] rovatban %{casilla_value} szerepel,
         de %{computed_value} kell, hogy legyen: a törvény előírja, hogy az adott évben
         megengedett legnagyobb összeget kell alkalmazni, se többet, se kevesebbet.'
@@ -4379,9 +4383,12 @@ application:
         kóddal elutasították.'
     reconciliation_sources:
       standing:
-        missing: '%{modelo}, %{period}: nincs kiszámítva'
-        unfiled: '%{modelo}, %{period}: ellenőrizve, nincs benyújtva'
-        unverified: '%{modelo}, %{period}: kiszámítva, nincs ellenőrizve'
+        missing: '%{modelo}, %{period}: még ki kell számolni, ellenőrizni és benyújtottként
+          rögzíteni'
+        unfiled: '%{modelo}, %{period}: ellenőrizve, de még benyújtottként rögzíteni
+          kell'
+        unverified: '%{modelo}, %{period}: kiszámítva, de még ellenőrizni és benyújtottként
+          rögzíteni kell'
     replaced_head:
       statement:
         absence_attestation: A nyilatkozatod, hogy egy korábbi bevallásból áthozott

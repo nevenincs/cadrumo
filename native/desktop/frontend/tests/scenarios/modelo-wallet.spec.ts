@@ -732,3 +732,53 @@ test("a carry refusal's opening-balance door opens the entry at the period it se
     .click();
   await expect(dialog.getByRole("status")).toContainText(words("recorded"));
 });
+
+test("a refused declared amount shows the reason the backend served, not that it could not be read", async ({
+  page,
+}) => {
+  // The wallet writes serve their refusal's sentence; the dialog shows it as
+  // served, so the person reads why the amount was not recorded.
+  const reason =
+    "Override refused: a Modelo 303 already recorded as filed (3T) used this period's compensation basis.";
+  await openWallet(page);
+  await page.evaluate((reason) => {
+    const port = window.__fixtureModelo!;
+    const submit = port.submit;
+    port.submit = async (...args) => {
+      if (args[0] !== "modelo.iva-wallet.override") return submit(...args);
+      return {
+        kind: "refused",
+        operation_id: "override-refused",
+        revision: 3,
+        reason: "REFUSED_MODELO_IVA_WALLET_OVERRIDE_SEALED",
+        detail: {
+          detail_version: 1,
+          kind: "registered_error",
+          error_code: "REFUSED_MODELO_IVA_WALLET_OVERRIDE_SEALED",
+          refusal_words: reason,
+          refusal_words_language: "en",
+        },
+      } as never;
+    };
+  }, reason);
+  const dialog = await manage(page);
+  await dialog
+    .getByLabel(words("action"), { exact: true })
+    .selectOption("override");
+  await dialog
+    .getByLabel(words("amount"), { exact: true })
+    .fill(OVERRIDDEN.amount);
+  await dialog
+    .getByLabel(words("reason"), { exact: true })
+    .fill(OVERRIDDEN.reason!);
+  await dialog
+    .getByLabel(words("evidence_locator"), { exact: true })
+    .fill(OVERRIDDEN.evidence_locator!);
+  await dialog
+    .getByRole("button", { name: words("mode.override"), exact: true })
+    .click();
+  await expect(dialog.getByText(reason)).toBeVisible();
+  await expect(
+    dialog.getByText(label("workspace.modelo.outcome.refused_unread")),
+  ).toHaveCount(0);
+});

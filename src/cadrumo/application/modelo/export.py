@@ -1133,6 +1133,7 @@ def _prepare_modelo_export(
         history_repository=export_ports.iva_compensation_history,
         operation=operation,
         evaluated_at=evaluated_at,
+        work_unit_repository=export_ports.work_unit,
     )
     _require_modelo_export_clean_state(
         work_unit=work_unit,

@@ -39,6 +39,7 @@ export function withAssetNotes(
         door: null,
         movement: null,
         profile_step: null,
+        work: null,
       })),
     ],
   };
@@ -76,6 +77,7 @@ export function withWithholdingLine(
         door: null,
         movement: null,
         profile_step: null,
+        work: null,
       },
       ...form.issue_lines,
     ],

@@ -36,6 +36,7 @@ const line = (
   door: null,
   movement: null,
   profile_step: null,
+  work: null,
 });
 
 const BOTH = "Synthetic finding with two doors.";
@@ -144,5 +145,56 @@ export const OneDoor: Story = {
     ).toBeNull();
     await userEvent.click(first as HTMLElement);
     await expect(opened).toEqual(["withholding"]);
+  },
+};
+
+const EARLIER = "Synthetic finding settled in an earlier declaration.";
+const EARLIER_WORDS = "Synthetic words served for opening the earlier one.";
+const EARLIER_ID = "a".repeat(64);
+
+export const EarlierDeclaration: Story = {
+  name: "Check · a finding settled in an earlier declaration opens it",
+  render: () => {
+    const opened: string[] = [];
+    (window as unknown as { __openedWork: string[] }).__openedWork = opened;
+    return (
+      <CheckView
+        verdict={{
+          status: null,
+          words: "Synthetic verdict.",
+          unapplied_words: null,
+          checked_words: null,
+          checked_resolves: false,
+        }}
+        lines={[
+          {
+            ...line(EARLIER, null, null),
+            work: {
+              kind: "open_work",
+              work_unit_id: EARLIER_ID,
+              words: EARLIER_WORDS,
+            },
+          },
+        ]}
+        stagedCount={0}
+        onGo={() => undefined}
+        onOpenSurface={() => undefined}
+        canOpenSurface={() => true}
+        onRecalculate={null}
+        onOpenWork={(workUnitId) => {
+          opened.push(workUnitId);
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const opened = (window as unknown as { __openedWork: string[] })
+      .__openedWork;
+    const door = doorsOf(canvasElement, EARLIER).querySelector<HTMLElement>(
+      '[data-line-door="open_work"]',
+    );
+    await expect(door?.textContent).toBe(EARLIER_WORDS);
+    await userEvent.click(door as HTMLElement);
+    await expect(opened).toEqual([EARLIER_ID]);
   },
 };

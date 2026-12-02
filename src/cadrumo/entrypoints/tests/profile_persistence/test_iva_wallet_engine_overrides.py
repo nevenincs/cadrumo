@@ -241,7 +241,7 @@ def test_recorded_override_unblocks_carry_and_reduces_final_result(tmp_path: Pat
 
 
 def test_override_refused_when_sealed_303_consumed_the_basis(tmp_path: Path) -> None:
-    """Filed-immutability guard: an override is refused when a sealed Modelo 303 at or
+    """Filed-immutability guard: an override is refused when a filed Modelo 303 at or
     after the period has already consumed that period's compensación basis."""
     with frozen_clock(DECIDED_AT), secure_backend(tmp_path), bundled_indexed_authority().operation() as operation:
         store_operator_profile()
@@ -269,7 +269,7 @@ def test_override_refused_when_sealed_303_consumed_the_basis(tmp_path: Path) -> 
                     modelo_year=work_unit.filing_year,
                     period=work_unit.period.registry_token,
                 ),
-                "state": CalculationRevisionState.VERIFICADO_COMPLETO,
+                "state": CalculationRevisionState.PRESENTADO,
                 "input_values_by_casilla_id": {},
                 "binding_overrides": {},
                 "casilla_values": casilla_values,
@@ -284,6 +284,8 @@ def test_override_refused_when_sealed_303_consumed_the_basis(tmp_path: Path) -> 
                 "updated_at": DECIDED_AT,
                 "verified_at": DECIDED_AT,
                 "verified_by": "tester",
+                "filed_at": DECIDED_AT,
+                "filed_by": "tester",
                 "filing_instance_evidence": sealed_filing_instance_evidence,
             },
         )

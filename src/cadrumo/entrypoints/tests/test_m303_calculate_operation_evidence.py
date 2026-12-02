@@ -407,7 +407,9 @@ def test_a_refused_annual_summary_names_where_each_quarter_stands_and_offers_the
     assert all(isinstance(step, OperationCreateWorkStepV1) for step in steps[2:])
     assert context["missing_303_period_standings"] == ("1T:unverified", "2T:missing", "3T:missing", "4T:missing")
     sources = str(context["sources"])
-    assert "calculada, sin comprobar" in sources and "sin calcular" in sources
+    # Each one says what it still needs, not only that it is missing.
+    assert "está calculada, pero falta comprobarla y registrarla como presentada" in sources
+    assert "falta calcularla, comprobarla y registrarla como presentada" in sources
     assert "{" not in sources
     step = refused.value.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationOpenWorkStepV1)

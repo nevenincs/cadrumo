@@ -26,7 +26,11 @@ from ...operations.error_detail import build_operation_error_detail
 from ...operations.next_step import OperationOpenIvaWalletOpeningBalanceStepV1, error_next_step
 from ..iva_wallet_binding import apply_iva_compensation_decision_binding
 from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
-from ..iva_wallet_refusal_profiles import IVA_WALLET_OPENING_BALANCE_SCENARIOS, IVA_WALLET_OVERRIDE_SCENARIOS
+from ..iva_wallet_refusal_profiles import (
+    IVA_WALLET_DECLARED_CARRY_SCENARIOS,
+    IVA_WALLET_OPENING_BALANCE_SCENARIOS,
+    IVA_WALLET_OVERRIDE_SCENARIOS,
+)
 from ..preconditions import MODELO_PRECONDITION_PROFILES
 
 pytestmark = [pytest.mark.usefixtures("authority_operation"), pytest.mark.unit, pytest.mark.hex_application]
@@ -183,7 +187,7 @@ def test_every_refusal_the_opening_balance_settles_names_the_command_on_every_le
         if scenario in IVA_WALLET_OPENING_BALANCE_SCENARIOS:
             assert profile.action is not None, f"{leaf} {scenario} names no action"
             assert profile.action.action_id == "operator.modelo.iva_wallet.seed"
-        elif scenario in IVA_WALLET_OVERRIDE_SCENARIOS:
+        elif scenario in IVA_WALLET_OVERRIDE_SCENARIOS or scenario in IVA_WALLET_DECLARED_CARRY_SCENARIOS:
             assert profile.action is not None, f"{leaf} {scenario} names no action"
             assert profile.action.action_id == "operator.modelo.iva_wallet.override"
         else:

@@ -1136,8 +1136,9 @@ application:
         here, not filed; its credit is carried at calculation grade until the AEAT
         wallet, the filed return or the amount you record for it confirms it.
       local_calculation_only: The credit carried from the previous Modelo 303 comes
-        only from your own calculation of it. To check, file or export, record in
-        the IVA balance the AEAT wallet, the filed return or the amount it declared.
+        only from your own calculation, because that return is not recorded as filed.
+        To check, file or export this one, record the previous return as filed, or
+        state in the IVA balance the amount it declared.
       local_calculation_redeme_unstated: The previous Modelo 303 is calculated but
         not filed, and whether you are in the monthly refund register (REDEME) is
         not stated, so it is not known whether its credit carries forward. State your
@@ -2875,9 +2876,9 @@ application:
         boxes and cannot be overridden by an external value. Affected boxes: %{computed}.'
       cross_period_clean_state_incomplete: 'Cross-period clean-state proof is incomplete
         for modelo {modelo} {period} {filing_year}; open issues: {finding_count}.'
-      cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the declarations
-        of its year, and these are not filed yet: %{sources}. Once they are filed,
-        calculate it again.'
+      cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the filed declarations
+        of its year, and these are not recorded as filed yet: %{sources}. Once they
+        are, calculate it again.'
       deductible_iva_evidence_missing: 'Deductible IVA entries in your records require
         a linked purchase invoice. Link the invoice to the entry, then run aeat app
         modelo work verify again: the check refuses to complete while a deductible
@@ -3620,6 +3621,9 @@ application:
         %{claims_added}, replaced or removed: %{claims_removed}, schedules changed:
         %{schedules_changed}, disposals changed: %{disposals_changed}). Calculate
         it again.'
+      advisory_boxes_disagree: 'Box [%{box}] holds %{casilla_value}, but checking
+        it against other boxes of this declaration gives %{computed_value}. Review
+        the values you gave in the boxes it comes from: one may be missing.'
       application_not_required_maximum: 'Box [%{box}] holds %{casilla_value}, but
         it must be %{computed_value}: the law requires applying the largest amount
         this year allows, no more and no less.'
@@ -4218,9 +4222,10 @@ application:
         with %{error_code}.'
     reconciliation_sources:
       standing:
-        missing: '%{modelo}, %{period}: not calculated'
-        unfiled: '%{modelo}, %{period}: checked, not filed'
-        unverified: '%{modelo}, %{period}: calculated, not checked'
+        missing: '%{modelo}, %{period}: still to calculate, check and record as filed'
+        unfiled: '%{modelo}, %{period}: checked, but still to record as filed'
+        unverified: '%{modelo}, %{period}: calculated, but still to check and record
+          as filed'
     replaced_head:
       statement:
         absence_attestation: Your statement that a carry from an earlier return holds

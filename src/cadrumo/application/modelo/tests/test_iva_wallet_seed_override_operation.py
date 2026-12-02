@@ -20,14 +20,18 @@ from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationDecisi
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 
+from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operations.access_resolution import OperationAccessContext
 from ...operations.capabilities import OperationRequestStoragePolicy, OperationSensitiveInputPolicy
+from ...operations.error_detail import OperationErrorDetailV1
 from ...operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
 from ...operations.owner import OperationExecutorContext
+from ...operations.persistence.journal import OperationSecureReferenceStore
 from ...operations.public_period import PublicPeriod
-from ...operations.registry import OperationPublicDefinitionRegistrationV1
+from ...operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
+from ...operations.supervisor_execution import _stored_error_detail
 from ...tests.operation_host_fakes import IrreversibleSectionGrant, RecordingEvents
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..iva_wallet_override_operation import (
@@ -41,6 +45,7 @@ from ..iva_wallet_override_operation import (
     project_modelo_iva_wallet_override_result,
     resolve_modelo_iva_wallet_override_access,
 )
+from ..iva_wallet_seed import ModeloIvaWalletOverrideSealedError
 from ..iva_wallet_seed_operation import (
     MODELO_IVA_WALLET_SEED_OPERATION_DEFINITION_ID,
     ModeloIvaWalletSeedExecutor,
@@ -53,6 +58,7 @@ from ..iva_wallet_seed_operation import (
     resolve_modelo_iva_wallet_seed_access,
 )
 from ..iva_wallet_seed_ports import ModeloIvaWalletSeedPorts, ModeloIvaWalletSeedPortsFactory
+from ..lifecycle_view_refusal_doors import unit_status_verdict
 from .registration_access_context_support import registration_access_context
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -510,3 +516,56 @@ def test_override_executor_uses_pinned_authority_and_refuses_ungrounded_decision
         )
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
     assert operands.values == []
+
+
+class _OneDefinitionRegistry:
+    def __init__(self, definition: object) -> None:
+        self._definition = definition
+
+    def lookup(self, definition_id: str) -> object:
+        assert definition_id == MODELO_IVA_WALLET_OVERRIDE_OPERATION_DEFINITION_ID
+        return self._definition
+
+
+def test_a_refused_override_keeps_the_sentence_that_says_why() -> None:
+    # A frontend shows a refusal's served words; without a stored detail it can
+    # only say that the reason could not be read.
+    definition, _registration = _override_registration()
+    refusal = ModeloIvaWalletOverrideSealedError(
+        translated_message="application.modelo.iva_wallet.override_sealed_blocked",
+        context={
+            "filing_year": _PERIOD.filing_year,
+            "period": _PERIOD.code,
+            "blocking_work_unit_id": "a" * 24,
+            "blocking_calculation_revision_id": "b" * 64,
+            "blocking_filing_year": _PERIOD.filing_year,
+            "blocking_period": _PERIOD.code,
+        },
+        precondition_verdict=unit_status_verdict("iva_wallet_override_sealed", "a" * 24),
+    )
+    operands = _Operands()
+
+    stored = asyncio.run(
+        _stored_error_detail(
+            cast(OperationRegistry, _OneDefinitionRegistry(definition)),
+            MODELO_IVA_WALLET_OVERRIDE_OPERATION_DEFINITION_ID,
+            cast(OperationSecureReferenceStore, operands),
+            refusal,
+            effect=OperationEffect.NONE,
+            written_at=datetime(_PERIOD.filing_year, 7, 1, tzinfo=UTC),
+        )
+    )
+
+    assert definition.public_error_detail is True
+    assert stored is not None
+    (detail,) = operands.values
+    assert isinstance(detail, OperationErrorDetailV1)
+    assert detail.error_code == "REFUSED_MODELO_IVA_WALLET_OVERRIDE_SEALED"
+    assert detail.refusal_words is not None
+    assert detail.refusal_words_language is not None
+    assert detail.refusal_words == tr(
+        "application.modelo.iva_wallet.override_sealed_blocked",
+        locale=detail.refusal_words_language.value,
+        blocking_period=_PERIOD.code,
+        blocking_filing_year=str(_PERIOD.filing_year),
+    )

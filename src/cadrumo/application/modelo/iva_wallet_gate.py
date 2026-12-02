@@ -58,6 +58,7 @@ from ...domain.iva_compensation.reconciliation import (
     is_wallet_stale,
 )
 from ...domain.modelos.calculation_revision import CalculationRevision
+from ...domain.modelos.errors import ModeloError
 from ...domain.modelos.work_unit import WorkUnit
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from ..calculations.observations_repository import (
@@ -79,12 +80,14 @@ from .iva_wallet_decision_authority import (
     require_first_period_zero_decision_grounded,
     save_iva_compensation_decision,
 )
-from .iva_wallet_prior_period import PriorModeloCalculations
+from .iva_wallet_prior_period import PriorModeloCalculations, prior_compensation_source_period
 from .iva_wallet_refusal import blocked_iva_wallet_refusal, iva_wallet_door, raise_iva_wallet_precondition
 from .iva_wallet_values import revision_iva_compensation_amount, taxpayer_nif_from_path_values
+from .work_addressing import ModeloWorkAddress, resolve_optional_modelo_work_address
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 
 
 #: Names a ``taxpayer_override`` decision the filer's statement of the carry on one declaration recorded; the
@@ -439,6 +442,7 @@ def require_persisted_iva_compensation_decision_matches_revision(
     operation: PinnedAuthorityOperation,
     subject_leaf_key: str = "modelo.export",
     evaluated_at: datetime | None = None,
+    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
 ) -> IvaCompensationReconciliationDecision | None:
     """Return the IVA compensation decision when it matches the revision.
 
@@ -464,7 +468,27 @@ def require_persisted_iva_compensation_decision_matches_revision(
             operation=operation,
             subject_leaf_key=subject_leaf_key,
             evaluated_at=evaluated_at,
+            work_unit_repository=work_unit_repository,
         )
+
+
+def _earlier_declaration(
+    work_unit: WorkUnit,
+    revision: ModeloRevision,
+    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
+) -> WorkUnit | None:
+    """The declaration of the earlier Modelo 303 whose carry ``work_unit`` reads, where the profile holds one."""
+    source_period = prior_compensation_source_period(revision, work_unit.period)
+    if work_unit_repository is None or source_period is None:
+        return None
+    address = ModeloWorkAddress(modelo=work_unit.modelo, filing_year=source_period.filing_year, period=source_period)
+    try:
+        return resolve_optional_modelo_work_address(
+            address, catalogue=work_unit_repository.load(), bucket_id=work_unit.bucket_id
+        ).work_unit
+    except ModeloError:
+        # No single declaration answers the address; the declared-amount route still stands.
+        return None
 
 
 def _persisted_decision_matching_revision(
@@ -477,6 +501,7 @@ def _persisted_decision_matching_revision(
     operation: PinnedAuthorityOperation,
     subject_leaf_key: str = "modelo.export",
     evaluated_at: datetime | None = None,
+    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
 ) -> IvaCompensationReconciliationDecision | None:
     """The check behind :func:`require_persisted_iva_compensation_decision_matches_revision`, without its door."""
     if work_unit.modelo != form_for_role("iva.periodic"):
@@ -540,6 +565,12 @@ def _persisted_decision_matching_revision(
             translated_message="application.iva_wallet.decision_reason.local_calculation_only",
             evidence_values={"divergence_code": str(decision.divergence), "wallet_blocked": True},
             context={"divergence": str(decision.divergence), "reason": "local_calculation_only"},
+            # The amount the earlier calculation carries is what the taxpayer states, or corrects, as declared.
+            carry_period=work_unit.period,
+            carry_revision=snapshot.revision,
+            local_amount=decision.selected_amount,
+            # Registering that earlier return as presented is the first way on.
+            earlier_declaration=_earlier_declaration(work_unit, snapshot.revision, work_unit_repository),
         )
     if decision_is_first_period_zero(decision):
         require_first_period_zero_decision_grounded(

@@ -18,6 +18,7 @@ from cadrumo.application.calculations.observations_repository import (
 
 from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
+from ...core.external_constants import OutputLanguage
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ...domain.calculations.registry.applicability import derive_taxpayer_files_economic_activity
 from ...domain.calculations.registry.applicability_modelo202 import derive_modelo_202_modality
@@ -81,10 +82,12 @@ from ..calculations.cross_period_models import (
     operator_value_attestations,
 )
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
+from ..operations.next_step import OperationOpenWorkStepV1
 from .imputation_filings import imputation_filings_from_repositories
 from .incn_periodo_anterior_finding import incn_periodo_anterior_disagreement_finding
 from .invoice_drift_gate import invoice_drift_findings
 from .iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
+from .iva_wallet_prior_period import prior_compensation_source_period
 from .iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
 from .ledger_drift_gate import (
     ledger_drift_findings,
@@ -941,6 +944,7 @@ def collect_verification_gate_findings(
             operation=operation,
             subject_leaf_key="modelo.work.verify",
             evaluated_at=evaluated_at,
+            work_unit_repository=work_unit_repository,
         )
     except ModeloIvaWalletReconciliationBlocked as exc:
         finding = iva_wallet_error_verification_finding(exc, work_unit=work_unit, operation=operation)
@@ -1049,6 +1053,17 @@ def iva_wallet_error_verification_finding(
             no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
             record=ModeloValidatedRecord.REGISTRY_DECLARATION,
         )
+    facts: dict[str, str | int] = {
+        "condition_id": error.precondition_failure.verdict.failed_condition_id,
+        "scenario_id": error.precondition_failure.scenario_id,
+    }
+    # The earlier declaration the refusal opens first travels with the finding, so the check line opens it too.
+    earlier = error.operation_next_step(OutputLanguage.ES)
+    source_period = prior_compensation_source_period(snapshot.revision, work_unit.period)
+    if isinstance(earlier, OperationOpenWorkStepV1) and source_period is not None:
+        facts["source_work_unit_id"] = earlier.work_unit_id
+        facts["source_filing_year"] = source_period.filing_year
+        facts["source_period"] = source_period.registry_token
     return ModeloVerificationFinding(
         kind=ModeloVerificationFindingKind.BLOCKING_RULE,
         severity=ModeloVerificationFindingSeverity.BLOCKING,
@@ -1060,10 +1075,7 @@ def iva_wallet_error_verification_finding(
             if error.translated_message == "application.iva_wallet.decision_reason.local_calculation_only"
             else "application.modelo.findings.iva_wallet_precondition_failed"
         ),
-        message_facts={
-            "condition_id": error.precondition_failure.verdict.failed_condition_id,
-            "scenario_id": error.precondition_failure.scenario_id,
-        },
+        message_facts=facts,
         legal_refs=tuple(casilla_def.legal_refs),
         source_refs=tuple(casilla_def.source_refs),
     )

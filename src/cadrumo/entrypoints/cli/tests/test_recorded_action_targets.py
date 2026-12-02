@@ -23,6 +23,7 @@ from ....application.modelo.iva_wallet_refusal import (
     raise_iva_wallet_precondition,
 )
 from ....application.modelo.iva_wallet_refusal_profiles import (
+    IVA_WALLET_DECLARED_CARRY_SCENARIOS,
     IVA_WALLET_OPENING_BALANCE_SCENARIOS,
     IVA_WALLET_OVERRIDE_SCENARIOS,
 )
@@ -249,6 +250,35 @@ def test_each_real_override_refusal_records_an_action_prefilled_with_the_period_
         assert set(served.missing_argument_names) == {"reason", "evidence_locator"}
         assert leaf.input_schema is not None
         assert set(bound) == set(leaf.input_schema.required_input_names)
+
+
+def test_a_carry_from_a_calculated_return_records_the_override_prefilled_at_verification(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    assert operation is not None
+    envelope = published_supported_filing_years()
+    assert envelope is not None
+    for filing_year in envelope.years:
+        carry_period = Period.from_year_and_code(filing_year, "2T")
+        for reason_code in sorted(IVA_WALLET_DECLARED_CARRY_SCENARIOS):
+            with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as refused:
+                raise_iva_wallet_precondition(
+                    subject_leaf_key="modelo.work.verify",
+                    reason_code=reason_code,
+                    translated_message=f"application.iva_wallet.decision_reason.{reason_code}",
+                    evidence_values={"reason": reason_code},
+                    carry_period=carry_period,
+                    local_amount=Decimal("0"),
+                )
+            served = resolve_recorded_precondition_action(refused.value.precondition_failure.verdict)
+
+            assert served.action is not None, reason_code
+            assert served.action.action_id == "operator.modelo.iva_wallet.override", reason_code
+            bound = {item.argument_name: item for item in served.argument_bindings}
+            assert bound["filing_year"].value == filing_year
+            assert bound["period"].value == "2T"
+            assert bound["amount"].value == Decimal("0")
+            assert set(served.missing_argument_names) == {"reason", "evidence_locator"}
 
 
 def test_an_override_refusal_without_a_local_amount_leaves_the_amount_to_supply() -> None:

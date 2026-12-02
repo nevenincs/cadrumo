@@ -43,7 +43,9 @@ from ...core.i18n.render import tr
 from ...core.identifier_grammar import NamespacedId
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.period import Period
 from ...core.precondition_action_invariants import ServedActionWords
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ...domain.modelos.verification_report import (
     ModeloVerificationFinding,
@@ -54,6 +56,7 @@ from ..operations.next_step import (
     PROFILE_FIELD_PATH_PATTERN,
     OperationOpenMovementStepV1,
     OperationOpenProfileFieldStepV1,
+    OperationOpenWorkStepV1,
 )
 from ..operator_actions.served_actions import served_action_fields
 from .calculation_notes import (
@@ -69,6 +72,7 @@ from .disagreement_words import credit_resolution_lead_words
 from .export_content_findings import EXPORT_IDENTITY_MISSING_KEY
 from .finding_message_text import finding_message_text
 from .profile_readiness_gate import open_profile_path_step
+from .projection_next_steps import open_work_unit_step
 from .source_policy import SourceSurface, source_surface
 from .withholding_total_reconciliation import WITHHOLDING_TOTAL_MISMATCH_KEY
 from .work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormResolutionAnswer
@@ -263,6 +267,9 @@ class ModeloFormIssueLine(BaseModel):
     #: The profile detail this line waits on, to open the profile at with the words served for it; ``None``
     #: when the line names no profile detail.
     profile_step: OperationOpenProfileFieldStepV1 | None = None
+    #: Another declaration this line is settled in, to open with the words served for it; ``None`` when the
+    #: line names no other declaration.
+    work: OperationOpenWorkStepV1 | None = None
 
 
 class ModeloFormVerdict(BaseModel):
@@ -523,7 +530,32 @@ def _finding_line(issue: ModeloFormIssue, context: _Context) -> ModeloFormIssueL
         recalculates=finding.kind is ModeloVerificationFindingKind.STALE_CALCULATION,
         invoice_id=issue.open_invoice_id,
         door=_issue_door(issue, context),
+        work=_finding_work(finding, context),
     )
+
+
+_EARLIER_DECLARATION_FINDINGS: Final[frozenset[str]] = frozenset(
+    {"application.iva_wallet.decision_reason.local_calculation_only"}
+)
+"""Findings about a carry read from an earlier Modelo 303 not yet recorded as presented, which that one settles."""
+
+
+def _finding_work(finding: ModeloVerificationFinding, context: _Context) -> OperationOpenWorkStepV1 | None:
+    """The door to the earlier declaration a finding is settled in, where the finding names one."""
+    if finding.message_locale_key not in _EARLIER_DECLARATION_FINDINGS:
+        return None
+    facts = finding.message_facts
+    work_unit_id = facts.get("source_work_unit_id")
+    filing_year = facts.get("source_filing_year")
+    period_code = facts.get("source_period")
+    if not (isinstance(work_unit_id, str) and isinstance(filing_year, int) and isinstance(period_code, str)):
+        return None
+    step = open_work_unit_step(
+        work_unit_id,
+        modelo=form_for_role("iva.periodic"),
+        period=Period.from_year_and_code(filing_year, period_code),
+    )(context.language)
+    return step if isinstance(step, OperationOpenWorkStepV1) else None
 
 
 def _failed_result_line(field: ModeloFormField, context: _Context) -> ModeloFormIssueLine:
