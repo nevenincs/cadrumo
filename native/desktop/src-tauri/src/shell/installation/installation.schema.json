@@ -156,6 +156,21 @@
             }
           ]
         }
+      },
+      {
+        "args": [],
+        "command": "installation_pick_folder",
+        "description": "Opens the native dialog for one folder, for an act whose served form reads                  a backup folder; null when it closes without a choice.",
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstallationPickedFile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       }
     ],
     "description": "The installation commands as the host declares them. An act and its read-back take the exact document the command line reads as a raw body; the act, its confirmation, its language and whether it hands out a code travel as headers.",
@@ -235,6 +250,21 @@
             }
           }
         ],
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstallationPickedFile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      {
+        "description": "One folder, chosen in the native dialog, for an act that reads a backup                  folder; or null.",
+        "method": "pickFolder",
+        "parameters": [],
         "result": {
           "anyOf": [
             {

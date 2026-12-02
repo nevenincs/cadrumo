@@ -37,6 +37,8 @@ const SERVED = fixtures as unknown as Record<string, Served>;
  * form carries, and its name, which the field shows. */
 export const FIXTURE_PICKED_PATH = "synthetic-folder/resumen-sintetico.pdf";
 export const FIXTURE_PICKED_NAME = "resumen-sintetico.pdf";
+export const FIXTURE_PICKED_FOLDER_PATH = "synthetic-folder/copia-sintetica";
+export const FIXTURE_PICKED_FOLDER_NAME = "copia-sintetica";
 
 /** The synthetic code the made-up runtime hands out. */
 export const FIXTURE_RECOVERY_CODE = "SYNTH-0000-0000-0000";
@@ -94,6 +96,13 @@ export function installationFixture({
       return Promise.resolve({
         path: FIXTURE_PICKED_PATH,
         name: FIXTURE_PICKED_NAME,
+      });
+    },
+    pickFolder() {
+      say("installation.pick_folder");
+      return Promise.resolve({
+        path: FIXTURE_PICKED_FOLDER_PATH,
+        name: FIXTURE_PICKED_FOLDER_NAME,
       });
     },
     revealLogs() {

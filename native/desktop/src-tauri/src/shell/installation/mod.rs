@@ -311,14 +311,37 @@ pub async fn installation_pick_file<R: tauri::Runtime>(
     let kinds =
         super::picked_files::Kinds::narrowed(super::picked_files::Purpose::Installation, kinds)
             .map_err(|_| failure(ErrorCode::InvalidArguments))?;
-    let chosen = super::picked_files::choose_kinds(
+    picked(window, super::picked_files::Pick::File, kinds, filter_label).await
+}
+
+/// Opens the native dialog for one folder, for an act whose served form says
+/// it reads a backup folder as well as a file; null when it closes without a
+/// choice.
+#[tauri::command]
+pub async fn installation_pick_folder<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
+) -> std::result::Result<Option<PickedFile>, wire::CommandFailure> {
+    let kinds =
+        super::picked_files::Kinds::narrowed(super::picked_files::Purpose::Installation, None)
+            .map_err(|_| failure(ErrorCode::InvalidArguments))?;
+    picked(
         window,
-        super::picked_files::Pick::File,
+        super::picked_files::Pick::Folder,
         kinds,
-        filter_label,
+        String::new(),
     )
     .await
-    .map_err(|_| failure(ErrorCode::DesktopUnavailable))?;
+}
+
+async fn picked<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
+    pick: super::picked_files::Pick,
+    kinds: super::picked_files::Kinds,
+    filter_label: String,
+) -> std::result::Result<Option<PickedFile>, wire::CommandFailure> {
+    let chosen = super::picked_files::choose_kinds(window, pick, kinds, filter_label)
+        .await
+        .map_err(|_| failure(ErrorCode::DesktopUnavailable))?;
     let Some(path) = chosen.into_iter().next() else {
         return Ok(None);
     };
@@ -339,6 +362,7 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         installation_catalogue,
         installation_act,
         installation_recovery_read_back,
-        installation_pick_file
+        installation_pick_file,
+        installation_pick_folder
     ]
 }

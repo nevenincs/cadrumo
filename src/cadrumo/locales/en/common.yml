@@ -8128,6 +8128,7 @@ tui:
     file:
       change: Change file
       choose: Choose file
+      choose_folder: Choose folder
       filter: Files
     hint:
       file: Choose the file on this computer.

@@ -8318,6 +8318,7 @@ tui:
     file:
       change: Cambiar archivo
       choose: Elegir archivo
+      choose_folder: Elegir carpeta
       filter: Archivos
     hint:
       file: Elige el archivo en este equipo.

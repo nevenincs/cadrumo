@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  FIXTURE_PICKED_FOLDER_NAME,
+  FIXTURE_PICKED_FOLDER_PATH,
   FIXTURE_PICKED_NAME,
   FIXTURE_PICKED_PATH,
   FIXTURE_RECOVERY_CODE,
@@ -330,4 +332,25 @@ test("Volver from the task list returns to Settings", async ({ page }) => {
   await back(dialog).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator("[data-settings-installation]")).toBeVisible();
+});
+
+test("restoring a backup takes a sealed archive or a backup folder, each from its own chooser", async ({
+  page,
+}) => {
+  const dialog = await openInstallation(page);
+  await actButton(dialog, "archive_import_prepare").click();
+  const field = dialog.locator('[data-installation-field="path"]');
+  await expect(field.locator("input")).toHaveCount(0);
+  await expect(field.locator("[data-installation-choose-file]")).toBeVisible();
+  await field.locator("[data-installation-choose-folder]").click();
+  await expect(field.locator("[data-installation-file-name]")).toHaveText(
+    FIXTURE_PICKED_FOLDER_NAME,
+  );
+  await expect(field).not.toContainText(FIXTURE_PICKED_FOLDER_PATH);
+  expect(await calls(page)).toContain("installation.pick_folder");
+  await back(dialog).click();
+  await actButton(dialog, "archive_inspect").click();
+  await expect(dialog.locator("[data-installation-choose-folder]")).toHaveCount(
+    0,
+  );
 });

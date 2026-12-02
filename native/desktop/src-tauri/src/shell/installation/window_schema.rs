@@ -81,6 +81,12 @@ fn the_installation_schema_file_is_current() {
                 picked.clone(),
             ),
             method(
+                "pickFolder",
+                "One folder, chosen in the native dialog, for an act that reads a backup                  folder; or null.",
+                vec![],
+                picked.clone(),
+            ),
+            method(
                 "revealLogs",
                 "Opens the folder that holds the command line's activity log.",
                 vec![],
@@ -118,6 +124,12 @@ fn the_installation_schema_file_is_current() {
                 "installation_pick_file",
                 "Opens the native dialog for one file of the kinds the served form names;                  null when it closes without a choice.",
                 Some(vec![("filterLabel", text), ("kinds", kinds)]),
+                picked.clone(),
+            ),
+            command(
+                "installation_pick_folder",
+                "Opens the native dialog for one folder, for an act whose served form reads                  a backup folder; null when it closes without a choice.",
+                Some(vec![]),
                 picked,
             ),
         ],

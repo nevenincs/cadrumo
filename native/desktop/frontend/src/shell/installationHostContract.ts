@@ -74,6 +74,11 @@ export type InstallationPort = {
     kinds: readonly string[] | null,
   ): Promise<InstallationPickedFile | null>;
   /**
+   * One folder, chosen in the native dialog, for an act that reads a backup
+   * folder; or null.
+   */
+  pickFolder(): Promise<InstallationPickedFile | null>;
+  /**
    * Opens the folder that holds the command line's activity log.
    */
   revealLogs(): Promise<null>;
@@ -114,4 +119,9 @@ export interface InstallationCommands {
     args: { filterLabel: string; kinds: readonly string[] | null };
     result: InstallationPickedFile | null;
   };
+  /**
+   * Opens the native dialog for one folder, for an act whose served form reads
+   * a backup folder; null when it closes without a choice.
+   */
+  installation_pick_folder: { args: {}; result: InstallationPickedFile | null };
 }

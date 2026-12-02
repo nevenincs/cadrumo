@@ -129,6 +129,7 @@ export type InstallationFieldV1 = {
   choices: InstallationChoiceV1[];
   empty_choice: string | null;
   file_kinds: string[];
+  accepts_folder: boolean;
   hint: string | null;
 };
 
@@ -218,6 +219,7 @@ export type InstallationWordsV1 = {
   choose_file: string;
   change_file: string;
   file_filter: string;
+  choose_folder: string;
 };
 
 /**

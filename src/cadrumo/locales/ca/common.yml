@@ -8305,6 +8305,7 @@ tui:
     file:
       change: Canvia el fitxer
       choose: Tria un fitxer
+      choose_folder: Tria una carpeta
       filter: Fitxers
     hint:
       file: Tria el fitxer en aquest equip.

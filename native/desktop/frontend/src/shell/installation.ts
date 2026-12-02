@@ -72,6 +72,14 @@ export function tauriInstallation(token: ShellToken | null): InstallationPort {
             { token, filterLabel, kinds },
           )
         : missing(),
+    pickFolder: () =>
+      token
+        ? observedInvoke<InstallationPickedFile | null>(
+            token,
+            "installation_pick_folder",
+            { token },
+          )
+        : missing(),
     revealLogs: () =>
       token ? observedInvoke<null>(token, "logs_reveal", { token }) : missing(),
     readBack: (copy) =>

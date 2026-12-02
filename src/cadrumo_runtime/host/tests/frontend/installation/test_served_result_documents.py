@@ -160,3 +160,12 @@ def test_the_screen_asks_for_no_identifier_key_or_digest_and_words_its_choices()
     assert reclaim_area.empty_choice is None
     verify_path = next(field for field in offers[InstallationAct.REPORT_VERIFY_DOCUMENT].fields if field.name == "path")
     assert verify_path.kind == "path" and verify_path.file_kinds == ("pdf",)
+    assert not verify_path.accepts_folder
+    # A restore reads a backup folder as well as a sealed archive; an inspection reads only the archive.
+    for act, folder in (
+        (InstallationAct.ARCHIVE_IMPORT_PREPARE, True),
+        (InstallationAct.ARCHIVE_IMPORT, True),
+        (InstallationAct.ARCHIVE_INSPECT, False),
+    ):
+        path = next(field for field in offers[act].fields if field.name == "path")
+        assert (path.file_kinds, path.accepts_folder) == (("gz",), folder)

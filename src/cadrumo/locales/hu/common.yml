@@ -8277,6 +8277,7 @@ tui:
     file:
       change: Másik fájl
       choose: Fájl kiválasztása
+      choose_folder: Mappa kiválasztása
       filter: Fájlok
     hint:
       file: Válaszd ki a fájlt ezen a számítógépen.

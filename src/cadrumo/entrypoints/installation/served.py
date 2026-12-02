@@ -74,6 +74,8 @@ class InstallationFieldV1(BaseModel):
     empty_choice: str | None = None
     file_kinds: tuple[str, ...] = ()
     """For a file the person chooses, the extensions the chooser offers."""
+    accepts_folder: bool = False
+    """Whether the act also reads a folder in place of a file, so a folder chooser is offered beside the file one."""
     hint: str | None = None
     """What the person is told about the member: optional, a path, a JSON value, or read first."""
 
@@ -131,6 +133,7 @@ class InstallationWordsV1(BaseModel):
     choose_file: str
     change_file: str
     file_filter: str
+    choose_folder: str
 
 
 class InstallationCatalogueV1(OutputSchema):
@@ -271,6 +274,11 @@ _FILE_KINDS: Final[Mapping[InstallationAct, tuple[str, ...]]] = {
     InstallationAct.ARCHIVE_IMPORT: ("gz",),
 }
 
+#: The acts that read a backup folder as well as a sealed archive; inspection reads only an archive.
+_FOLDER_ACTS: Final[frozenset[InstallationAct]] = frozenset(
+    {InstallationAct.ARCHIVE_IMPORT_PREPARE, InstallationAct.ARCHIVE_IMPORT}
+)
+
 
 def _choices(field: ActField) -> tuple[InstallationChoiceV1, ...]:
     if field.name == "area":
@@ -318,6 +326,7 @@ def _offer(offered: OfferedAct) -> InstallationActOfferV1:
                 choices=_choices(field),
                 empty_choice=_empty_choice(field),
                 file_kinds=_FILE_KINDS.get(offered.act, ()) if field.kind is ActFieldKind.PATH else (),
+                accepts_folder=field.kind is ActFieldKind.PATH and offered.act in _FOLDER_ACTS,
                 hint=_hint(field),
             )
             for field in offered.fields
@@ -359,6 +368,7 @@ def installation_catalogue() -> InstallationCatalogueV1:
             choose_file=tr("tui.installation.file.choose"),
             change_file=tr("tui.installation.file.change"),
             file_filter=tr("tui.installation.file.filter"),
+            choose_folder=tr("tui.installation.file.choose_folder"),
         ),
         families=families,
     )

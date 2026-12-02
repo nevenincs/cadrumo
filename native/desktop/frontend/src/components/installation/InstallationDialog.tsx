@@ -81,18 +81,22 @@ function FileField({
 }) {
   const t = useStrings();
   const [failed, setFailed] = useState(false);
-  const choose = () => {
+  const settle = (picking: Promise<ChosenFile | null>) => {
     setFailed(false);
-    installation
-      .pickFile(
+    picking.then(
+      (picked) => picked && onChosen(picked),
+      () => setFailed(true),
+    );
+  };
+  const choose = () =>
+    settle(
+      installation.pickFile(
         words.file_filter,
         field.file_kinds.length > 0 ? field.file_kinds : null,
-      )
-      .then(
-        (picked) => picked && onChosen(picked),
-        () => setFailed(true),
-      );
-  };
+      ),
+    );
+  // An act that reads a backup folder as well as a file is offered both choosers.
+  const chooseFolder = () => settle(installation.pickFolder());
   return (
     <Field data-installation-field={field.name}>
       <FieldLabel>{field.label}</FieldLabel>
@@ -107,6 +111,18 @@ function FileField({
         >
           {chosen ? words.change_file : words.choose_file}
         </Button>
+        {field.accepts_folder && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-installation-choose-folder
+            aria-label={`${field.label}: ${words.choose_folder}`}
+            onClick={chooseFolder}
+          >
+            {words.choose_folder}
+          </Button>
+        )}
         {chosen && <span data-installation-file-name>{chosen.name}</span>}
       </div>
       {failed && (
