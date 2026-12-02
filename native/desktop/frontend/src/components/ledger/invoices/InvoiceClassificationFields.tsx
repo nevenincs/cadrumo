@@ -11,15 +11,23 @@ export function IvaCategoryField({
   value,
   onChange,
   unset,
+  required,
+  error,
 }: {
   value: string;
   onChange(value: string): void;
   unset: string;
+  required?: boolean;
+  error?: string | null;
 }) {
   const t = useStrings();
   const vocabulary = useVocabulary();
   return (
-    <FormField label={t("desktop.ledger.invoices.field.iva_category")}>
+    <FormField
+      label={t("desktop.ledger.invoices.field.iva_category")}
+      required={required}
+      error={error}
+    >
       {(control) => (
         <NativeSelect
           {...control}

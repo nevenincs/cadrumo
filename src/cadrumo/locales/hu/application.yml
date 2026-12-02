@@ -974,6 +974,8 @@ application:
       errors:
         elected_period_not_a_period: A(z) '{period}' nem időszak. Írd az évet és az
           időszak kódját szóközzel elválasztva, például 2026 2T.
+        iva_category_required: 'Add meg a számla IVA-kategóriáját: a tételsorai nem
+          mondják meg, melyik területre vagy rendszerbe tartozik a művelet.'
     bulk_import:
       errors:
         column_role_not_accepted: A számlakönyv importálásában nincs mező a(z) {role}

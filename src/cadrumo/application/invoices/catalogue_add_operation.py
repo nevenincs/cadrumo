@@ -213,9 +213,13 @@ async def _commit_invoice_add(
             or created.invoice.bucket_id != profile
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+        # The stored invoice is projected under the same reach that built it: its
+        # category is read on its own date, which may precede the filing years.
+        with validating_governed_facts(authority_operation), reading_dated_facts_below_support():
+            snapshot = CatalogueInvoiceSnapshot.from_invoice(created.invoice, documents=documents)
         result = InvoiceAddResult.created(
             payload.profile_id,
-            invoice=CatalogueInvoiceSnapshot.from_invoice(created.invoice, documents=documents),
+            invoice=snapshot,
             bucket_event_ids=created.bucket_event_ids,
             euro_value_pending=created.invoice.euro_value_pending,
             simplificada_tax_id_advisory_required=advisory_required,
@@ -439,6 +443,13 @@ def prepare_invoice_add(
     authority_operation: PinnedAuthorityOperation,
 ) -> tuple[CatalogueCreationPorts, Invoice, bool]:
     """Build the invoice, ports and advisory flag for an invoice add request."""
+    if payload.iva_category is None:
+        # No line fact places the operation in a territory or regime, and an
+        # invoice without a category is counted under none, so the add asks for it.
+        raise InvoiceValidationError(
+            "an invoice states its IVA category",
+            translated_message="application.invoices.add.errors.iva_category_required",
+        )
     # The transport carries plain text; re-enter the domain owner before port creation.
     business_premises_lease = invoice_add_lease(payload, authority_operation=authority_operation)
     ports = factory(bucket_id=profile)

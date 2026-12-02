@@ -72,6 +72,7 @@ def preview_draft(*lines: InvoiceFiguresPreviewLine, **overrides: object) -> Inv
         "counterparty_tax_id": "B00010157",
         "counterparty_country": "ES",
         "currency": "EUR",
+        "iva_category": "domestic_general",
         "lines": lines or (preview_line(),),
     }
     values.update(overrides)

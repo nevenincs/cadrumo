@@ -3998,6 +3998,7 @@ desktop:
       base: Base imponible
       cancel: Cancelar
       check: Comprobar
+      choose_iva_category: Elige una categoría de IVA
       class:
         ordinaria: Ordinaria
         rectificativa: Rectificativa
@@ -4075,7 +4076,6 @@ desktop:
       figures_updating: Actualizando las cifras…
       fixed: Forma parte de la identidad de la factura. Para cambiarlo, elimínala
         y vuelve a añadirla.
-      from_lines: Según las líneas
       gone: Esta factura ya no está en el catálogo.
       gone_title: Factura no encontrada
       grid: Facturas
@@ -4216,6 +4216,7 @@ desktop:
         invoice_class: Clase de factura
         invoice_number: Número de factura
         issued_at: Fecha de emisión
+        iva_category: Categoría de IVA
         kind: Emitida o recibida
         lines: Al menos una línea completa
       retention: Retención, fuera del total

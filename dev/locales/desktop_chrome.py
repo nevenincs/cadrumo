@@ -526,6 +526,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "invoice_number",
             "issued_at",
             "currency",
+            "iva_category",
             "lines",
             "invoice_class",
         ),

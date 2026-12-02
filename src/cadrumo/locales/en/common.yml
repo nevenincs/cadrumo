@@ -3912,6 +3912,7 @@ desktop:
       base: Taxable base
       cancel: Cancel
       check: Check
+      choose_iva_category: Choose an IVA category
       class:
         ordinaria: Full invoice
         rectificativa: Corrective invoice
@@ -3989,7 +3990,6 @@ desktop:
       figures_updating: Updating the figures…
       fixed: Part of the invoice's identity. Remove it and add it again to change
         it.
-      from_lines: From the lines
       gone: This invoice is no longer in the catalogue.
       gone_title: Invoice not found
       grid: Invoices
@@ -4129,6 +4129,7 @@ desktop:
         invoice_class: Invoice class
         invoice_number: Invoice number
         issued_at: Issue date
+        iva_category: IVA category
         kind: Issued or received
         lines: At least one complete line
       retention: Withholding tax, outside the total

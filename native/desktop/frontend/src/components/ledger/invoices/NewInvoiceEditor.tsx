@@ -416,7 +416,9 @@ export function NewInvoice({
           <IvaCategoryField
             value={draft.ivaCategory}
             onChange={(value) => edit("ivaCategory", value)}
-            unset={t("desktop.ledger.invoices.from_lines")}
+            unset={t("desktop.ledger.invoices.choose_iva_category")}
+            required
+            error={shown("iva_category")}
           />
           <OperationTypeField
             value={draft.operationType}

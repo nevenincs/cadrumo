@@ -986,6 +986,8 @@ application:
       errors:
         elected_period_not_a_period: '''{period}'' no es un periodo. Escribe el año
           y el código del periodo separados por un espacio, por ejemplo 2026 2T.'
+        iva_category_required: 'Indica la categoría de IVA de la factura: sus líneas
+          no dicen en qué territorio o régimen se encuadra la operación.'
     bulk_import:
       errors:
         column_role_not_accepted: La importación del libro de facturas no tiene ningún

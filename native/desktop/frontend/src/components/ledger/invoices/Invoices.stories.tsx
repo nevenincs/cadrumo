@@ -154,7 +154,7 @@ const corrected: NonNullable<Story["play"]> = async ({
   await pressIn(editor, t("desktop.ledger.invoices.save"));
 };
 
-/** Fills a new issued invoice with its four requirements and a line, then
+/** Fills a new issued invoice with its requirements and a line, then
  * adds it, as a person does. */
 const added: NonNullable<Story["play"]> = async ({
   canvasElement,
@@ -182,6 +182,13 @@ const added: NonNullable<Story["play"]> = async ({
   await typed("invoice_number", "F-2026-021");
   await typed("issued_at", fixtureDay(10, 23));
   await typed("currency", "EUR");
+  await userEvent.selectOptions(
+    within(editor).getByLabelText<HTMLSelectElement>(
+      t("desktop.ledger.invoices.field.iva_category"),
+      { exact: true, selector: "select" },
+    ),
+    "domestic_general",
+  );
   const cells = editor.querySelectorAll<HTMLElement>(
     ".ledger-invoice-lines tbody tr:first-child td",
   );

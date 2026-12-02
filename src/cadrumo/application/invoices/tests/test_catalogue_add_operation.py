@@ -73,6 +73,7 @@ def _request(**overrides: object) -> InvoiceAddRequest:
         "taxable_base": PublicDecimal(decimal="100.00"),
         "iva_rate": PublicDecimal(decimal="21"),
         "currency": "EUR",
+        "iva_category": "domestic_general",
     }
     values.update(overrides)
     return InvoiceAddRequest.model_validate(values)

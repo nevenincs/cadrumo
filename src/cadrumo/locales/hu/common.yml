@@ -3971,6 +3971,7 @@ desktop:
       base: Adóalap
       cancel: Mégse
       check: Ellenőrzés
+      choose_iva_category: Válassz IVA-kategóriát
       class:
         ordinaria: Teljes számla
         rectificativa: Rectificativa (helyesbítő)
@@ -4047,7 +4048,6 @@ desktop:
         megmaradt.
       figures_updating: A számok frissülnek…
       fixed: A számla azonosítójának része. Módosításhoz töröld, majd add hozzá újra.
-      from_lines: A tételsorok szerint
       gone: Ez a számla már nincs a katalógusban.
       gone_title: A számla nem található
       grid: Számlák
@@ -4187,6 +4187,7 @@ desktop:
         invoice_class: Számla típusa
         invoice_number: Számlaszám
         issued_at: Kiállítás dátuma
+        iva_category: IVA-kategória
         kind: Kiállított vagy befogadott
         lines: Legalább egy teljes tételsor
       retention: Retención, a végösszegen kívül

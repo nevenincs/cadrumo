@@ -145,6 +145,7 @@ function filled(
     // The code editors hold what is typed in capitals.
     country: "ES",
     currency: "EUR",
+    ivaCategory: "domestic_general",
     lines: [
       line(first),
       line({
@@ -338,6 +339,7 @@ test("an add carries the answer's figures, and only with an answer to this very 
     invoice_number: `F-${fixtureYear}-021`,
     issued_at: fixtureDay(10, 23),
     currency: "EUR",
+    iva_category: "domestic_general",
     notes: "",
     invoice_class: "ORDINARIA",
     lines: [
@@ -404,6 +406,8 @@ test("nothing is assumed: the ledger names what a bare draft lacks", () => {
   expect(check.problems.kind).toEqual({ kind: "rule", rule: "choose_kind" });
   expect(check.problems.counterparty_country).toEqual({ kind: "missing" });
   expect(check.problems.currency).toEqual({ kind: "missing" });
+  // No line fact places the operation: the category is asked for, never assumed.
+  expect(check.problems.iva_category).toEqual({ kind: "missing" });
   expect(check.problems.lines).toEqual({ kind: "rule", rule: "no_line" });
   // The checklist is the ledger's own requirement set, none of it met.
   expect(check.requirements.map(({ name }) => name)).toEqual(
