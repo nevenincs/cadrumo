@@ -158,6 +158,10 @@ export type HouseholdProps = {
    * this heading took focus, so the page keeps one stop in its tab order. */
   active?: string | null;
   onActive?: (id: string) => void;
+  /** The served key of a group a step asked the page to show: once the
+   * household is read and unfolded it focuses that group, then says so. */
+  focusGroup?: string | null;
+  onGroupFocused?: () => void;
 };
 
 /** The facts one person states, in the order their group serves its leaves. */
@@ -270,7 +274,8 @@ function Group({
       aria-labelledby={heading}
       data-household-group={group.group_key}
       data-household-state={group.state}
-      className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3"
+      tabIndex={-1}
+      className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h4 id={heading} className="text-base font-medium text-foreground">
@@ -466,6 +471,8 @@ export function Household({
   onToggle,
   active = null,
   onActive,
+  focusGroup = null,
+  onGroupFocused,
 }: HouseholdProps) {
   const t = useStrings();
   const heading = useId();
@@ -481,6 +488,20 @@ export function Household({
   const busy = useRef(false);
   const windowEnded = useRef(sessionEnded);
   windowEnded.current = sessionEnded;
+  const element = useRef<HTMLElement>(null);
+  const focused = useRef(onGroupFocused);
+  focused.current = onGroupFocused;
+  // A group a step names is focused once the read that serves it is drawn; a
+  // read that serves no such group answers the ask without moving focus.
+  useEffect(() => {
+    if (focusGroup === null || collapsed || read.phase === "reading") return;
+    const target = element.current?.querySelector<HTMLElement>(
+      `[data-household-group="${CSS.escape(focusGroup)}"]`,
+    );
+    target?.focus();
+    target?.scrollIntoView({ block: "nearest" });
+    focused.current?.();
+  }, [focusGroup, collapsed, read]);
 
   const load = useCallback(async (): Promise<boolean> => {
     // The read is wanted by this element, and only while its session lasts.
@@ -726,6 +747,7 @@ export function Household({
 
   return (
     <section
+      ref={element}
       aria-labelledby={heading}
       data-household=""
       className="flex flex-col gap-3 rounded-lg border bg-card p-4"

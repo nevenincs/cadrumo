@@ -56,6 +56,7 @@ import { ASSET_NOTES } from "./modeloAssetNotes";
 import {
   withAssetNotes,
   withProfileFactLine,
+  HOUSEHOLD_GROUP_PATH,
   withWithholdingLine,
 } from "./modeloIssueLineShapes";
 import { EXPORT_DISCLOSURE } from "./modeloExportDisclosure";
@@ -173,6 +174,9 @@ export const MODELO_SHAPES = [
   /** The income quarter, with its first noted box waiting on the profile's
    * imputation criterion, the profile detail the line serves a step to. */
   "income-profile-fact",
+  /** The same quarter, its noted box waiting instead on a group of the
+   * household, which the profile draws apart from its details. */
+  "household-profile-fact",
   "incomplete",
   "edit",
   "renewal",
@@ -549,6 +553,7 @@ export function modeloFixture(options: Options): ModeloPort {
       case "income":
         return `130-1T-${shape}`;
       case "income-profile-fact":
+      case "household-profile-fact":
         return "130-1T-income";
       case "receipt":
         return corrected ? "130-1T-correction-1-pending" : "130-1T-receipt";
@@ -628,6 +633,8 @@ export function modeloFixture(options: Options): ModeloPort {
       return withWithholdingLine(form);
     if (shape === "income-profile-fact" && name === LATER_STATES)
       return withProfileFactLine(form);
+    if (shape === "household-profile-fact" && name === LATER_STATES)
+      return withProfileFactLine(form, HOUSEHOLD_GROUP_PATH);
     return shape === "check-notes" && name === LATER_STATES
       ? withAssetNotes(form, options.translate(language))
       : form;

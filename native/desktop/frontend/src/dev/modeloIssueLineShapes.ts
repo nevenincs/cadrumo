@@ -88,10 +88,16 @@ export function withWithholdingLine(
  * calculation names the imputation criterion. */
 export const PROFILE_FACT_PATH = "irpf.activity_income_imputation_criterion";
 
-/** A form read whose first noted box waits on a profile detail: its line
- * leads to the profile and serves the step that opens that detail. */
+/** The household group a box waits on when the profile states none of its
+ * people and not that there are none: the descendants. */
+export const HOUSEHOLD_GROUP_PATH = "renta_family.descendiente";
+
+/** A form read whose first noted box waits on a profile detail, or on the
+ * household group at `path`: its line leads to the profile and serves the
+ * step that opens it. */
 export function withProfileFactLine(
   form: ModeloWorkbenchFormProjectionV1,
+  path: string = PROFILE_FACT_PATH,
 ): ModeloWorkbenchFormProjectionV1 {
   const at = form.issue_lines.findIndex(
     (line) =>
@@ -109,8 +115,11 @@ export function withProfileFactLine(
             surface: "profile",
             profile_step: {
               kind: "open_profile_field",
-              path: PROFILE_FACT_PATH,
-              words: "Fill in the income and expense allocation criterion",
+              path,
+              words:
+                path === PROFILE_FACT_PATH
+                  ? "Fill in the income and expense allocation criterion"
+                  : "Fill in Descendant",
             },
           }
         : line,
