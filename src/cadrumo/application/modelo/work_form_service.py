@@ -64,6 +64,7 @@ from ...domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionCatalogue,
     CalculationRevisionState,
+    derive_export_input_digest_from_revision,
 )
 from ...domain.modelos.calculation_revision_operator_layer import CalculationOperatorLayer
 from ...domain.modelos.codes import ModeloCode
@@ -615,7 +616,7 @@ def _read_form(
             head, modelo=str(modelo), filing_year=filing_year, period=period, operation=operation
         ),
         filed_findings=_filed_findings(head, review.work_unit_id, work_unit_repository, operation=operation),
-        last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, review.calculation_revision_id),
+        last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, review.calculation_revision_id, head),
         verification_out_of_date=_verification_out_of_date(review, head, transactions),
         sources_arrived=_calculation_sources_arrived(
             head, snapshot, review, bucket_id=bucket_id, observations=observations, operation=operation
@@ -911,8 +912,15 @@ def _last_export(
     bucket_id: BucketId,
     work_unit_id: str,
     current_revision_id: str | None,
+    head: CalculationRevision | None,
 ) -> ModeloFormExport | None:
-    """The latest export of this declaration, from its durable event, whatever calculation it was made from."""
+    """The latest export of this declaration, from its durable event, whatever calculation it was made from.
+
+    A file is current when the calculation it was made from is still the
+    declaration's, or when its recorded export input digest equals the current
+    calculation's: a recalculation that reaches the same figures leaves the file
+    as it was. An event without a digest is judged by revision identity alone.
+    """
     if bucket_events is None:
         return None
     exported = [
@@ -924,9 +932,11 @@ def _last_export(
         return None
     latest = exported[-1]
     revision_id = latest.payload["calculation_revision_id"]
-    return ModeloFormExport(
-        exported_at=latest.occurred_at, calculation_revision_id=revision_id, current=revision_id == current_revision_id
+    recorded_digest = latest.payload.get("export_input_digest")
+    current = revision_id == current_revision_id or (
+        bool(recorded_digest) and head is not None and recorded_digest == derive_export_input_digest_from_revision(head)
     )
+    return ModeloFormExport(exported_at=latest.occurred_at, calculation_revision_id=revision_id, current=current)
 
 
 def modelo_work_form_changes(before: ModeloWorkForm, after: ModeloWorkForm) -> tuple[ModeloFormValueChangeV1, ...]:

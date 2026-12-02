@@ -71,11 +71,12 @@ _ZERO_PRIOR_BINDINGS: dict[BindingId, str] = {
     "irpf.previous_year_economic_activity_net_income": "0",
 }
 _RESULT = Decimal("-50.00")
+_LATER_RESULT = Decimal("125.50")
 _EXPORTED_AT = datetime(_FILING_YEAR + 1, 1, 20, 12, 0, tzinfo=UTC)
 _REFERENCE_DAY = date(_FILING_YEAR + 1, 1, 20)
 
 
-def _seed(bucket_id: str, inputs: dict[CasillaId, str]) -> tuple[str, str]:
+def _seed(bucket_id: str, inputs: dict[CasillaId, str], result: Decimal = _RESULT) -> tuple[str, str]:
     return seed_revision(
         bucket_id=bucket_id,
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -84,7 +85,7 @@ def _seed(bucket_id: str, inputs: dict[CasillaId, str]) -> tuple[str, str]:
         period=_PERIOD_CODE,
         input_values_by_casilla_id=dict(inputs),
         binding_overrides=dict(_ZERO_PRIOR_BINDINGS),
-        casilla_values={_M130_RESULT_CASILLA: _RESULT},
+        casilla_values={_M130_RESULT_CASILLA: result},
     )
 
 
@@ -183,7 +184,7 @@ def test_an_export_of_an_earlier_calculation_reads_back_as_no_longer_current(
         work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
         _make_current(ports, work_unit_id, exported_revision_id)
         _export(tmp_path, ports, exported_revision_id, operation)
-        later_work_unit_id, later_revision_id = _seed(bucket_id, _LATER_INPUTS)
+        later_work_unit_id, later_revision_id = _seed(bucket_id, _LATER_INPUTS, _LATER_RESULT)
         assert later_work_unit_id == work_unit_id
         assert later_revision_id != exported_revision_id
         _make_current(ports, work_unit_id, later_revision_id)
@@ -194,6 +195,50 @@ def test_an_export_of_an_earlier_calculation_reads_back_as_no_longer_current(
     assert form.last_export.calculation_revision_id == exported_revision_id
     assert form.last_export.current is False
     assert form.last_export.exported_at == _EXPORTED_AT
+
+
+def test_a_recalculation_to_the_same_figures_leaves_the_exported_file_current(
+    isolated_backend: None, tmp_path: Path
+) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = seed_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        _make_current(ports, work_unit_id, exported_revision_id)
+        _export(tmp_path, ports, exported_revision_id, operation)
+        # Other inputs reach the same figure: a new revision identity, the same file content.
+        _, later_revision_id = _seed(bucket_id, _LATER_INPUTS)
+        assert later_revision_id != exported_revision_id
+        _make_current(ports, work_unit_id, later_revision_id)
+        form = _form(bucket_id, ports, operation)
+
+    assert form.calculation_revision_id == later_revision_id
+    assert form.last_export is not None
+    assert form.last_export.calculation_revision_id == exported_revision_id
+    assert form.last_export.current is True
+
+
+def test_a_recalculation_to_the_same_hand_figures_leaves_the_exported_file_current(
+    isolated_backend: None, tmp_path: Path
+) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = seed_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS, _LATER_RESULT)
+        _make_current(ports, work_unit_id, exported_revision_id)
+        _export(tmp_path, ports, exported_revision_id, operation)
+        _, same_figures_id = _seed(bucket_id, _LATER_INPUTS, _LATER_RESULT)
+        assert same_figures_id != exported_revision_id
+        _make_current(ports, work_unit_id, same_figures_id)
+        same = _form(bucket_id, ports, operation)
+        _, changed_id = _seed(bucket_id, _LATER_INPUTS, _LATER_RESULT + Decimal("0.01"))
+        _make_current(ports, work_unit_id, changed_id)
+        changed = _form(bucket_id, ports, operation)
+
+    assert same.last_export is not None
+    assert same.last_export.current is True
+    assert changed.last_export is not None
+    assert changed.last_export.current is False
 
 
 def _export_to(

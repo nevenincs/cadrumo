@@ -76,6 +76,7 @@ from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliat
 from ...domain.modelos.calculation_revision import (
     FILED_REVISION_STATES,
     CalculationRevision,
+    derive_export_input_digest_from_revision,
 )
 from ...domain.modelos.errors import (
     ModeloError,
@@ -303,6 +304,7 @@ def _persist_exported_draft(
         _emit_export_event,
         command=command,
         work_unit=work_unit,
+        export_input_digest=derive_export_input_digest_from_revision(revision),
         iva_wallet_provenance=iva_wallet_provenance,
         resolved_result_disposition=resolved_result_disposition,
         prior_domiciliation_election=prior_domiciliation_election,
@@ -753,6 +755,7 @@ def _emit_export_event(
     *,
     command: ModeloExportCommand,
     work_unit: WorkUnit,
+    export_input_digest: str,
     receipt: DeclaracionExportResult | FilingExportConsumedResult,
     iva_wallet_provenance: ModeloIvaWalletDecisionProvenance | None,
     resolved_result_disposition: ResultDisposition | None,
@@ -777,6 +780,7 @@ def _emit_export_event(
         "output_path": str(command.output_path),
         "byte_size": str(receipt.byte_size),
         "file_sha256": receipt.file_sha256,
+        "export_input_digest": export_input_digest,
         "format": receipt.format.value,
         "modelo": work_unit.modelo,
         "filing_year": str(work_unit.filing_year),
