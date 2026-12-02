@@ -85,6 +85,7 @@ from .lifecycle_view_refusal_doors import profile_facts_verdict
 from .preconditions import build_modelo_precondition_failure_for_scenario
 from .printed_boxes import PrintedBoxes, snapshot_printed_boxes
 from .profile_binding import resolve_profile_sourced_bindings
+from .profile_derived_facts import derived_household_group
 from .profile_readiness_gate import load_modelo_work_profile
 from .projection_declaration import ProjectionDeclaration, modelo_projection_available, registry_projection_declaration
 from .projection_next_steps import calculate_work_step, create_work_step, open_work_step
@@ -770,6 +771,8 @@ def _blocking_profile_fact_paths(
             continue
         profile_key = selector_as_dict(bindings_by_id[binding_id]).get("profile_key")
         fact_path = profile_key if isinstance(profile_key, str) else str(binding_id)
+        # A derived household figure is stated where its group's people, or that there are none, are.
+        fact_path = derived_household_group(fact_path) or fact_path
         if fact_path not in fact_paths:
             fact_paths.append(fact_path)
     return fact_paths

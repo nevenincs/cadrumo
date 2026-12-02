@@ -81,6 +81,8 @@ PROJECTION_YEAR = 2025
 _T0 = datetime(2026, 2, 2, 9, 0, tzinfo=UTC)
 _BUCKET_ID = "59659659-0596-4596-8596-596596596596"
 _TAXPAYER_TAX_ID = "12345678Z"
+_DESCENDANTS_COUNT = "renta_family.descendientes_count"
+_DESCENDANT_ROWS = "renta_family.descendiente."
 _M130_REVISION_ID = "2019-y-siguientes"
 ACTIVITY_ONLY = "actividad_economica"
 """Income categories that positively exclude every suffered-withholding credit class of Modelo 100."""
@@ -136,7 +138,11 @@ def _seed_profile(
         UserProfileFact(path="tax_residence.ccaa", value="madrid"),
         UserProfileFact(path="renta_filing.declaration_type", value="1"),
         UserProfileFact(path="renta_taxpayer.birth_date", value=date(1980, 1, 1)),
+        # A filer with no descendants says so; a scenario that records one replaces the statement.
+        UserProfileFact(path=_DESCENDANTS_COUNT, value=Decimal("0")),
     )
+    if any(path.startswith(_DESCENDANT_ROWS) for path in scenario_paths):
+        scenario_paths.add(_DESCENDANTS_COUNT)
     # The base list repeats some paths; the last occurrence is the one the original seeding stored.
     latest_by_path = {fact.path: fact for fact in base_facts if fact.path not in scenario_paths}
     seed_test_profile_record(

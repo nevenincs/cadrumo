@@ -709,6 +709,18 @@ def second_entitled_filer_indicated(fact_index: Mapping[str, UserProfileFactValu
     )
 
 
+_DESCENDANT_MINIMUM_DERIVED_STEM: Final = "renta_family.descendientes_minimos_aggregate"
+
+
+def derived_household_group(path: str) -> str | None:
+    """The household group a derived household figure at ``path`` is stated through, or ``None``.
+
+    The mínimo por descendientes is derived from the descendants the profile
+    records, so the place to state it is the descendants group, not the figure.
+    """
+    return DESCENDANT_GROUP_PATH if path.startswith(_DESCENDANT_MINIMUM_DERIVED_STEM) else None
+
+
 def descendant_household_stated(fact_index: Mapping[str, UserProfileFactValue]) -> bool:
     """Whether the profile states who the filer's descendants are, even as nobody.
 
