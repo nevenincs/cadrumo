@@ -36,7 +36,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
-from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from cadrumo.domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from cadrumo.domain.transactions.enums import TransactionDirection
@@ -88,6 +88,7 @@ def _invoice(number: str, *, purchase: Transaction, base: Decimal, iva: Decimal)
         counterparty_name="PROVEEDOR GRANDE SL",
         counterparty_tax_id=_SUPPLIER,
         counterparty_country="ES",
+        iva_category=IvaCategory("domestic_general"),
         base_total=base,
         iva_total=iva,
         grand_total=grand_total,

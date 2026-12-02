@@ -71,7 +71,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation,
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.deadlines.models import TaxpayerProfile
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
-from ....domain.iva.schema import InvoiceKind
+from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from ....domain.modelos.calculation_repository import upsert_calculation_revision
 from ....domain.modelos.calculation_revision import (
@@ -663,6 +663,7 @@ def test_a_linked_invoice_blocks_until_its_factura_is_stored_then_verifies_and_f
                 counterparty_name="Proveedor Ejemplo SL",
                 counterparty_tax_id="B00015016",
                 counterparty_country="ES",
+                iva_category=IvaCategory("domestic_general"),
                 invoice_number="F2026-0042",
                 issued_at=date(_YEAR, 2, 15),
                 taxable_base=Decimal("200.00"),
@@ -823,6 +824,7 @@ def test_an_issued_invoice_without_its_copy_warns_until_its_document_is_stored(
                 counterparty_name="Cliente Ejemplo SL",
                 counterparty_tax_id="B00015016",
                 counterparty_country="ES",
+                iva_category=IvaCategory("domestic_general"),
                 invoice_number="V-0001",
                 issued_at=date(_YEAR, 2, 10),
                 taxable_base=Decimal("1000.00"),

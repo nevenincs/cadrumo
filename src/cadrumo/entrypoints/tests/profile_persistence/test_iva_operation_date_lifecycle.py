@@ -47,7 +47,7 @@ from ....domain.deadlines.models import M303RegimeComposition, M303TaxTerritory,
 from ....domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
 from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
-from ....domain.iva.schema import InvoiceKind
+from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.modelos.calculation_repository import upsert_calculation_revision
 from ....domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from ....domain.modelos.verification_report import VerificationReport
@@ -213,6 +213,7 @@ def _issued_invoice(*, issued_at: date = date(2026, 3, 30)) -> Invoice:
         counterparty_name="CLIENTE EJEMPLO SL",
         counterparty_tax_id="B00015016",
         counterparty_country="ES",
+        iva_category=IvaCategory("domestic_general"),
         base_total=base,
         iva_total=iva,
         grand_total=grand_total,

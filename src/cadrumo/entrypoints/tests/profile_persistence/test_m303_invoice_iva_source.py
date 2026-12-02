@@ -236,7 +236,9 @@ def _invoice(
         iva_rate=rate,
         currency="EUR",
         retention_amount=retention or None,
-        iva_category=IvaCategory("intra_community_service_supply") if intra_community else None,
+        iva_category=IvaCategory("intra_community_service_supply")
+        if intra_community
+        else IvaCategory("domestic_general"),
         rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
     )
 

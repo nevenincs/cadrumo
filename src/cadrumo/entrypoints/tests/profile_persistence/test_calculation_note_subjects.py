@@ -50,7 +50,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.models import Invoice
-from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
     IvaCompensationReconciliationDecision,
@@ -114,7 +114,7 @@ def _invoice(row: _Row) -> Invoice:
         iva_rate=Decimal("21"),
         currency="EUR",
         retention_amount=None,
-        iva_category=None,
+        iva_category=IvaCategory("domestic_general"),
         rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
     )
 

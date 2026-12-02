@@ -60,7 +60,7 @@ from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.classification import TransactionKind
 from cadrumo.domain.iva.oss import OssIossRegime
-from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -162,6 +162,7 @@ def _invoice(
         counterparty_name="PROVEEDOR GRANDE SL",
         counterparty_tax_id=tax_id,
         counterparty_country="ES",
+        iva_category=IvaCategory("domestic_general"),
         base_total=base,
         iva_total=iva,
         grand_total=grand_total,
