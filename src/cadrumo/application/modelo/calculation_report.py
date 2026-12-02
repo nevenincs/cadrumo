@@ -95,6 +95,7 @@ from .edit_value_grammar import ratio_unit
 from .refusal_door_verdicts import registry_defect_verdict
 from .settlement_casilla import DECLARATION_RESULT_SEMANTIC_ROLES, SETTLEMENT_SEMANTIC_ROLES
 from .value_presentation import format_casilla_value
+from .work_form_scalar_values import holds_zero
 from .work_review import ModeloWorkReviewCasilla
 
 if TYPE_CHECKING:
@@ -800,7 +801,8 @@ def entered_casilla_ids(
     such as an invoice's base, and the zeros the calculation was given for
     boxes nobody filled. Only the operator layer records what the filer typed.
     A calculation saved without that layer cannot say; of its replay inputs,
-    a box the registry feeds from a source was never typed by hand.
+    a box the registry feeds from a source was never typed by hand, and a zero
+    there is as likely the calculation's own fill as a figure anyone gave.
     """
     layer = revision.operator_layer
     if layer is not None:
@@ -809,7 +811,9 @@ def entered_casilla_ids(
         return tuple(row.casilla_id for row in rows if row.casilla_id in entered)
     entered = {casilla_id for casilla_id, value in revision.input_values_by_casilla_id.items() if value.strip()}
     return tuple(
-        row.casilla_id for row in rows if row.casilla_id in entered and row.declared_input_kind is not InputKind.BOUND
+        row.casilla_id
+        for row in rows
+        if row.casilla_id in entered and row.declared_input_kind is not InputKind.BOUND and not holds_zero(row.value)
     )
 
 
