@@ -5,6 +5,7 @@ import sys
 from collections.abc import Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import date
 from importlib.metadata import version
 from pathlib import Path
 from threading import Event
@@ -23,6 +24,7 @@ from cadrumo.application.user_profile.profile_record_repository import (
     active_profile_record_session,
 )
 from cadrumo.core.config import override_settings
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.user_profile.values import UserProfileRecord
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -58,6 +60,12 @@ COMPLETE_NATURAL_PERSON_FLAGS = (
     "actividad_economica",
     "--activity",
     "Consultoria",
+    # The censo alta date and the IRPF estimation regime are owed by every
+    # natural person with economic activity (LIRPF art. 16.2).
+    "--activity-start-date",
+    date(filing_year_envelope().horizon, 1, 1).isoformat(),
+    "--irpf-estimation-regime",
+    "directa_simplificada",
     "--iva-regime",
     "GENERAL",
     "--iva-m303-regime-composition",
