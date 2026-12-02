@@ -190,3 +190,35 @@ def test_modelo_390s_named_first_page_inputs_keep_their_identifier_and_their_kin
         binding_locale_key("390", str(flag.address.binding_id), "label"), locale="es"
     )
     assert flag.data_type == "text", "the registry declares this input free text, and the form says the same"
+
+
+def test_every_reachable_revision_shows_only_unpositioned_casillas_among_its_other_boxes_in_number_order(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Across the support envelope, a box the design positions or does not print never lands among the other boxes.
+
+    The modelo 131 module inputs sit on the record design's activity record or, where an edition's design has no
+    such record, among the figures the form does not print; the modelo 100 support inputs the design has no field
+    for are figures the form does not print. Every other box kept apart is one the layout positions nowhere.
+    """
+    contexts = _reachable_contexts(operation)
+    assert contexts, "the support envelope reaches no revision, so this proves nothing"
+
+    misplaced: dict[str, list[str]] = {}
+    for (modelo, revision_id), (year, code) in sorted(contexts.items()):
+        form, _ = _form(operation, modelo, year, code)
+        if form.layout_provenance is ModeloFormLayoutProvenance.INSPECTION_ONLY:
+            continue
+        layout = operation.form_layout(modelo, revision_id)
+        assert layout is not None
+        unpositioned = {str(p.casilla_id) for p in layout.placements if p.kind.value == "unplaced"}
+        kept = [key[1] for key in (address_key(field.address) for field in form.other_boxes)]
+        if set(kept) != unpositioned:
+            misplaced[f"{modelo}/{revision_id}"] = sorted(set(kept) ^ unpositioned)
+        numbered = [int(box) for box in kept if box.isdigit()]
+        assert numbered == sorted(numbered), f"{modelo}/{revision_id}: other boxes out of number order"
+        if modelo == "131":
+            assert kept == [], f"131/{revision_id}: {kept}"
+        if modelo == "100":
+            assert set(kept) <= {"AJ"}, f"100/{revision_id}: {kept}"
+    assert misplaced == {}

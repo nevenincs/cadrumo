@@ -1357,3 +1357,4 @@ section = ["toma_datos_ampliada", "rdto_trabajo"]
 semantic_role = "irpf_rendimiento_trabajo_prestacion_inss_maternidad_paternidad_exenta"
 legal_refs = ["ley-35-2006:art-7-h"]
 source_refs = ["aeat-renta-2024-manual-parte1"]
+export_exemption_reason = "not_in_record_design"

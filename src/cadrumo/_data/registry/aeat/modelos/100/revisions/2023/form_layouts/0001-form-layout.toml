@@ -1979,7 +1979,7 @@ placements = [
     { casilla_id = "base-liq-neg-general-em2-aplicada-maxima", kind = "working_figure" },
     { casilla_id = "base-liq-neg-general-em3-aplicada-maxima", kind = "working_figure" },
     { casilla_id = "base-liq-neg-general-em4-aplicada-maxima", kind = "working_figure" },
-    { casilla_id = "eo-agraria-reduccion-irregularidad-base", kind = "unplaced", unplaced_reason = "no_official_anchor" },
+    { casilla_id = "eo-agraria-reduccion-irregularidad-base", kind = "working_figure" },
     { casilla_id = "rentas-distintas-del-trabajo", kind = "working_figure" },
     { casilla_id = "saldo-neg-gyp-ahorro-em1-paso1-maxima", kind = "working_figure" },
     { casilla_id = "saldo-neg-gyp-ahorro-em1-paso2-maxima", kind = "working_figure" },

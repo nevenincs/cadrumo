@@ -362,3 +362,10 @@ def test_a_group_of_a_list_kept_apart_names_no_section_and_the_form_holds_one_on
         ModeloWorkForm.model_validate(
             {**form.model_dump(), "outline": [item.model_dump() for item in _section_groups(form)]}
         )
+
+
+def test_no_form_can_serve_a_section_of_boxes_the_layout_left_unplaced() -> None:
+    """Leaving a casilla without a position is the registry's state; the form serves no such list or group kind."""
+    assert "unplaced" not in {kind.value for kind in ModeloFormOutlineKind}
+    assert not any("unplaced" in name for name in ModeloWorkForm.model_fields)
+    assert "other_boxes" in ModeloWorkForm.model_fields

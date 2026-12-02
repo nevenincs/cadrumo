@@ -28,19 +28,21 @@ placements = [
     { casilla_id = "13", kind = "on_form", box_number = "13" },
     { casilla_id = "14", kind = "on_form", box_number = "14" },
     { casilla_id = "15", kind = "on_form", box_number = "15" },
-    { casilla_id = "modulos-1-unidades", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-1-unidades-anterior", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-2-unidades", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-3-unidades", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-4-unidades", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-5-unidades", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-6-unidades", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-7-unidades", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-epigrafe", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-indice-inicio-actividad", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-indice-pequena-dimension", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-indice-temporada", kind = "unplaced", unplaced_reason = "no_official_anchor" },
-    { casilla_id = "modulos-minoracion-inversion", kind = "unplaced", unplaced_reason = "no_official_anchor" },
+    # The record design's DPA activity record holds every module input below except the previous year's units
+    # of module 1, which no field of the design carries; that one the form does not print.
+    { casilla_id = "modulos-1-unidades", kind = "on_form" },
+    { casilla_id = "modulos-1-unidades-anterior", kind = "working_figure" },
+    { casilla_id = "modulos-2-unidades", kind = "on_form" },
+    { casilla_id = "modulos-3-unidades", kind = "on_form" },
+    { casilla_id = "modulos-4-unidades", kind = "on_form" },
+    { casilla_id = "modulos-5-unidades", kind = "on_form" },
+    { casilla_id = "modulos-6-unidades", kind = "on_form" },
+    { casilla_id = "modulos-7-unidades", kind = "on_form" },
+    { casilla_id = "modulos-epigrafe", kind = "on_form" },
+    { casilla_id = "modulos-indice-inicio-actividad", kind = "on_form" },
+    { casilla_id = "modulos-indice-pequena-dimension", kind = "on_form" },
+    { casilla_id = "modulos-indice-temporada", kind = "on_form" },
+    { casilla_id = "modulos-minoracion-inversion", kind = "on_form" },
     { casilla_id = "modulos-pequena-dimension-ignorado-flag", kind = "working_figure" },
     { casilla_id = "modulos-rendimiento-neto-actividad", kind = "working_figure" },
     { casilla_id = "modulos-rendimiento-neto-minorado", kind = "working_figure" },
@@ -158,6 +160,28 @@ heading_key = "modelo.schema.131.form.section.liquidacion-3-i-activ-economicas-e
 official_heading = "Liquidación (3) - I. Activ. económicas estimac. objetiva"
 blocks = [
     { kind = "repeating", id = "modelo-131-dpa", row_source = "export_record", export_record_id = "modelo-131-dpa" },
+]
+
+# The activity's module data as the 2026 record design (DPA) lists them, in its order: epígrafe IAE
+# (offset 13), módulos 1 to 7 nº unidades (136 to 298), incentivos a la inversión (335) and the índices
+# correctores de pequeña dimensión, de temporada and de inicio de nueva actividad (349, 353, 361).
+[[revisions.2026.form_layouts.pages.sections]]
+id = "modulos-actividad"
+heading_key = "modelo.schema.131.form.section.modulos-actividad.heading"
+official_heading = "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad"
+blocks = [
+    { kind = "field", id = "field", casilla_id = "modulos-epigrafe" },
+    { kind = "field", id = "field-2", casilla_id = "modulos-1-unidades" },
+    { kind = "field", id = "field-3", casilla_id = "modulos-2-unidades" },
+    { kind = "field", id = "field-4", casilla_id = "modulos-3-unidades" },
+    { kind = "field", id = "field-5", casilla_id = "modulos-4-unidades" },
+    { kind = "field", id = "field-6", casilla_id = "modulos-5-unidades" },
+    { kind = "field", id = "field-7", casilla_id = "modulos-6-unidades" },
+    { kind = "field", id = "field-8", casilla_id = "modulos-7-unidades" },
+    { kind = "field", id = "field-9", casilla_id = "modulos-minoracion-inversion" },
+    { kind = "field", id = "field-10", casilla_id = "modulos-indice-pequena-dimension" },
+    { kind = "field", id = "field-11", casilla_id = "modulos-indice-temporada" },
+    { kind = "field", id = "field-12", casilla_id = "modulos-indice-inicio-actividad" },
 ]
 
 [[revisions.2026.form_layouts.pages]]

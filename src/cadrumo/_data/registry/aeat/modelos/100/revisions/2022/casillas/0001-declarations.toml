@@ -1695,6 +1695,7 @@ semantic_role_cardinality_reason = "EO-agraria art. 32.1 irregularidad reducció
 constraints = { sign = "non_negative", legal_refs = ["ley-35-2006:art-32-2015"], source_refs = ["aeat-renta-2022-manual-parte1"] }
 legal_refs = ["ley-35-2006:art-32-2015"]
 source_refs = ["aeat-renta-2022-manual-parte1"]
+export_exemption_reason = "not_in_record_design"
 # Working figures of the Ley 35/2006 art. 50.3 compensation (Anexo C, bases
 # liquidables generales negativas). "La compensación deberá efectuarse en la
 # cuantía máxima que permita cada uno de los ejercicios siguientes", and each
