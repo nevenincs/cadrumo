@@ -40,7 +40,7 @@ See Also:
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 from pathlib import Path
 
@@ -60,7 +60,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.export_semantics import ExportDraftAttribute
 from ...domain.calculations.registry.payment_instalment_split import first_instalment_share
 from ...domain.calculations.registry.schema_base import CasillaDataType
-from ...domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportLayoutDefinition
+from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.deadlines.models import ChargeAccount, RefundAccount, TaxpayerProfile
 from ...domain.filing.errors import (
     FilingExportDeclaredPartyNameError,
@@ -147,6 +147,7 @@ from .export_contracts import (
     PreparedModeloExport,
 )
 from .export_field_refusal import export_field_level_refusal
+from .export_input_scope import cited_producer_keys, export_layout_fields
 from .export_ports import ModeloExportPorts
 from .export_preparation import (
     approve_export_draft,
@@ -195,11 +196,6 @@ from .result_disposition_resolution import resolve_modelo_result_disposition
 from .selectors import require_work_unit_holds_a_calculation
 from .trabajo_income_findings import trabajo_recorded
 from .verification_cross_period import cross_period_expected_member_sets_from_profile, require_cross_period_clean_state
-
-
-def _layout_fields(subview: RegistryModeloSubview) -> Iterator[ExportFieldDefinition]:
-    """Every field of every export layout the selected edition declares."""
-    return (field for layout in subview.export_layouts for record in layout.records for field in record.fields)
 
 
 def _persist_exported_draft(
@@ -275,11 +271,10 @@ def _persist_exported_draft(
         export_ports=export_ports,
         operation=operation,
         export_layout=export_layout,
-        cited_producer_keys=frozenset(
-            field.producer_key for field in _layout_fields(export_subview) if field.producer_key is not None
-        ),
+        cited_producer_keys=cited_producer_keys(export_subview),
         cites_period_start=any(
-            field.draft_attribute is ExportDraftAttribute.PERIOD_START_DATE for field in _layout_fields(export_subview)
+            field.draft_attribute is ExportDraftAttribute.PERIOD_START_DATE
+            for field in export_layout_fields(export_subview)
         ),
     )
     selected_account = selected_account_reference(producer_snapshot, accounts=accounts)

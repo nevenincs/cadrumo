@@ -87,6 +87,7 @@ from ..filing.export_producer_m303 import (
     m303_evidence_lexicals,
     m303_filing_lexicals,
 )
+from ..filing.runtime import build_runtime_schema_provider
 from ..live.borrador_100_import import borrador_pdf_extraction_profile
 from ..user_profile.profile_read_ports import ProfileReadPorts
 from ..user_profile.projections import declared_redeme_enrolment, profile_path_values_for_bucket
@@ -102,6 +103,7 @@ from .credit_resolution import load_credit_resolutions
 from .credit_resolution_repository import CreditResolutionReader
 from .edit_models import ModeloEditAdmissionResultV1, ModeloEditAdmittedV1
 from .export_accounts import resolve_m303_filing_facts_from_arrivals
+from .export_input_scope import export_file_depends_on_revision_alone
 from .export_ports import M303ArrivalPorts
 from .profile_binding import resolve_profile_sourced_bindings
 from .profile_drift_gate import filed_profile_superseded_findings
@@ -616,7 +618,17 @@ def _read_form(
             head, modelo=str(modelo), filing_year=filing_year, period=period, operation=operation
         ),
         filed_findings=_filed_findings(head, review.work_unit_id, work_unit_repository, operation=operation),
-        last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, review.calculation_revision_id, head),
+        last_export=_last_export(
+            bucket_events,
+            bucket_id,
+            review.work_unit_id,
+            review.calculation_revision_id,
+            head,
+            modelo=modelo,
+            filing_year=filing_year,
+            period=period,
+            operation=operation,
+        ),
         verification_out_of_date=_verification_out_of_date(review, head, transactions),
         sources_arrived=_calculation_sources_arrived(
             head, snapshot, review, bucket_id=bucket_id, observations=observations, operation=operation
@@ -907,12 +919,40 @@ def _calculation_sources_arrived(
     return not lacked.isdisjoint(resolution.relation_values)
 
 
+def _same_file_from_another_revision(
+    recorded_digest: str | None,
+    head: CalculationRevision | None,
+    *,
+    modelo: ModeloCode,
+    filing_year: int,
+    period: Period,
+    operation: PinnedAuthorityOperation,
+) -> bool:
+    """Whether the current calculation would render the file an export of another one made.
+
+    Only a file rendered from the revision alone can say so: one that also reads
+    a register, the wallet decision or an amendment's record keeps the revision
+    identity rule, since those reads are not part of what the digest covers.
+    """
+    if recorded_digest is None or head is None or recorded_digest != derive_export_input_digest_from_revision(head):
+        return False
+    provider = build_runtime_schema_provider(
+        filing_year=filing_year, period=period, modelos=(str(modelo),), operation=operation
+    )
+    return export_file_depends_on_revision_alone(provider.get_subview(str(modelo)))
+
+
 def _last_export(
     bucket_events: BucketEventHistoryRepositoryProtocol | None,
     bucket_id: BucketId,
     work_unit_id: str,
     current_revision_id: str | None,
     head: CalculationRevision | None,
+    *,
+    modelo: ModeloCode,
+    filing_year: int,
+    period: Period,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloFormExport | None:
     """The latest export of this declaration, from its durable event, whatever calculation it was made from.
 
@@ -932,9 +972,13 @@ def _last_export(
         return None
     latest = exported[-1]
     revision_id = latest.payload["calculation_revision_id"]
-    recorded_digest = latest.payload.get("export_input_digest")
-    current = revision_id == current_revision_id or (
-        bool(recorded_digest) and head is not None and recorded_digest == derive_export_input_digest_from_revision(head)
+    current = revision_id == current_revision_id or _same_file_from_another_revision(
+        latest.payload.get("export_input_digest"),
+        head,
+        modelo=modelo,
+        filing_year=filing_year,
+        period=period,
+        operation=operation,
     )
     return ModeloFormExport(exported_at=latest.occurred_at, calculation_revision_id=revision_id, current=current)
 
