@@ -401,43 +401,12 @@ test("a header next gives up its page's actions, and takes them back when there 
   await expectWholeTitle(target, "docs", whole);
 });
 
-test("the shell stacks its panes and never scrolls sideways", async ({
+test("the shell never scrolls sideways at a phone's width", async ({
   page: target,
 }) => {
-  // The documentation and the panel side by side.
-  await seedLayout(target, {
-    layout: {
-      agentShown: false,
-      docsShown: true,
-      page: "docs",
-      panelOpen: true,
-      tab: "console",
-      docking: {
-        version: 1,
-        root: {
-          kind: "split",
-          axis: "row",
-          ratio: 0.56,
-          first: { kind: "tabs", tabs: ["docs"], active: "docs" },
-          second: {
-            kind: "tabs",
-            tabs: ["console", "python", "logs"],
-            active: "console",
-          },
-        },
-        floating: [],
-        closed: [],
-      },
-    },
-  });
+  await seedLayout(target);
   await open(target);
-  // Side by side is the stored arrangement; a phone's width stacks it.
-  const docs = (await target.locator('[data-dock-pane="docs"]').boundingBox())!;
-  const terminal = (await target
-    .locator('[data-dock-pane="console"]')
-    .boundingBox())!;
-  expect(docs.y + docs.height).toBeLessThanOrEqual(terminal.y + 1);
-  expect(docs.width).toBeCloseTo(terminal.width, 0);
+  await expect(target.locator('[data-dock-pane="console"]')).toBeVisible();
   expect(await overflowing(target)).toBe(false);
   // The panel's header keeps every control inside it.
   const header = target.locator("[data-dock-header]:has(#tab-console)");

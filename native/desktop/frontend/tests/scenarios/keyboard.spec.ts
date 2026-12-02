@@ -1,6 +1,6 @@
 import { openLogFilters, openPanelTab } from "../support/panel";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { seedLayout } from "../support/layout";
+import { paneWidth, seedLayout } from "../support/layout";
 import { label } from "../support/strings";
 
 // The shell by keyboard alone: tab stops, arrow-key patterns, shortcuts, and
@@ -328,6 +328,7 @@ test("F6 reaches the calendar where the documentation would be", async ({
   // Short enough that the calendar has more than it can show at once.
   await target.setViewportSize({ width: 1280, height: 520 });
   await open(target);
+  await paneWidth(target);
   await rail(target)
     .getByRole("button", { name: label("desktop.calendar.title") })
     .click();

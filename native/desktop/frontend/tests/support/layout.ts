@@ -48,6 +48,9 @@ export async function paneWidth(target: Page) {
         },
       }),
     );
+    // The window saves its own arrangement as it unloads; this page keeps
+    // the one just stored instead.
+    Storage.prototype.setItem = () => undefined;
   }, AGENT_SHARE);
   await target.reload();
 }
