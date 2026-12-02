@@ -4,7 +4,7 @@ Box 05 carries the payments of the year's earlier quarters. The first quarter
 has none, so the calculation holds the box at zero by the carry's own
 definition and refuses a stated figure for it. The form serves that zero as
 worked out, with its printed amount, never as a box left blank: a declaration
-recorded as filed shows it as 0,00. Driven over real encrypted storage through
+recorded as filed shows it as 0,00, and the box takes no edit. Driven over real encrypted storage through
 the production calculation and edit executors and the form loading service,
 for every supported filing year of the registry envelope.
 """
@@ -18,10 +18,15 @@ import pytest
 
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
+    ModeloEditAdmittedV1,
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
 )
-from ....application.modelo.work_form_field_vocabulary import ModeloFormOrigin
+from ....application.modelo.work_form_field_vocabulary import (
+    ModeloFormCasillaAddressV1,
+    ModeloFormEditability,
+    ModeloFormOrigin,
+)
 from ....application.modelo.work_form_models import ModeloWorkForm
 from ....application.modelo.work_form_service import load_modelo_work_form
 from ....application.modelo.work_form_wording import field_value_text
@@ -41,6 +46,8 @@ def _envelope_years() -> tuple[int, ...]:
 
 
 def _form(work: SeededOperatorWork) -> ModeloWorkForm:
+    admission = work.admit()
+    assert isinstance(admission, ModeloEditAdmittedV1)
     return load_modelo_work_form(
         work.work_unit.bucket_id,
         work.work_unit.modelo,
@@ -50,7 +57,7 @@ def _form(work: SeededOperatorWork) -> ModeloWorkForm:
         work_unit_repository=work.ports.work_unit_repository,
         calculation_repository=work.ports.calculation_repository,
         verification_repository=work.ports.verification_repository,
-        admission=None,
+        admission=admission,
         language=OutputLanguage.ES,
     ).form
 
@@ -78,5 +85,9 @@ def test_the_first_quarter_prints_its_earlier_payments_as_a_worked_out_zero(tmp_
     box = next(field for field in form.fields() if field.box == _EARLIER_PAYMENTS_BOX)
     assert box.origin is ModeloFormOrigin.CALCULATED
     assert box.held_zero
+    # No figure is taken for it, so the box is edited nowhere, never at the carry's binding.
+    assert box.editability is ModeloFormEditability.NOT_WRITABLE
+    assert isinstance(box.address, ModeloFormCasillaAddressV1)
+    assert box.edit_address == box.address
     text = field_value_text(box, OutputLanguage.ES, period=form.period)
     assert text is not None and text.startswith("0,00")

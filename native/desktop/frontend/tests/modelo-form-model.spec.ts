@@ -64,6 +64,13 @@ const box = (e: ModeloWorkbenchFormProjectionV1, number: string) => {
   return found.field;
 };
 
+// A box a source feeds that the filer may override: the 303's box 44, staged
+// at the binding the read names. A first-quarter 130 has none: its
+// earlier-quarter carries are a proven zero and its income comes from the
+// ledger. The 303's own box 150 is its typed counterpart.
+const fedBox = () => box(m303, "44");
+const ownBox = () => box(m303, "150");
+
 const staged = (
   field: PublicModeloFormField,
   intent: StagedEdit["intent"],
@@ -110,9 +117,9 @@ test("every box of every page is placed once, in reading order", () => {
 });
 
 test("a box fed by a source is staged at the binding the read names", () => {
-  const fed = box(m130, "05");
+  const fed = fedBox();
   expect(fed.edit_address.kind).toBe("binding");
-  expect(fieldKey(fed)).toBe("c:05");
+  expect(fieldKey(fed)).toBe("c:44");
   expect(editKey(fed)).toBe(
     `b:${fed.edit_address.kind === "binding" ? fed.edit_address.binding_id : ""}`,
   );
@@ -140,9 +147,9 @@ test("restore and confirm are offered only where the read offers them", () => {
 });
 
 test("the staged edits make one submission of typed values only", () => {
-  const baseline = m130.admitted_baseline!;
-  const own = box(m130, "06");
-  const fed = box(m130, "05");
+  const baseline = m303.admitted_baseline!;
+  const own = ownBox();
+  const fed = fedBox();
   const input = editSubmission(
     baseline,
     [
@@ -156,7 +163,7 @@ test("the staged edits make one submission of typed values only", () => {
   expect(input.submission.mutation_family).toBe(baseline.mutation_family);
   expect(input.submission.scalar_intents).toEqual([
     {
-      address: { kind: "scalar", casilla_id: "06" },
+      address: { kind: "scalar", casilla_id: "150" },
       kind: "set_typed_value",
       value: "1234.56",
     },
@@ -168,7 +175,7 @@ test("the staged edits make one submission of typed values only", () => {
 });
 
 test("a carry stated to hold nothing is sent as the statement, with no value", () => {
-  const fed = box(m130, "05");
+  const fed = box(m303, "110");
   const statement = {
     kind: "attest_no_amount",
     change: "set",
@@ -178,7 +185,7 @@ test("a carry stated to hold nothing is sent as the statement, with no value", (
   } as const;
   const edit = staged(fed, statement);
   expect(
-    editSubmission(m130.admitted_baseline!, [edit], "en").submission
+    editSubmission(m303.admitted_baseline!, [edit], "en").submission
       .binding_intents,
   ).toEqual([{ address: editAddress(fed), kind: "attest_no_amount" }]);
   // The staged edit says what the form served, never words of its own.
@@ -519,9 +526,9 @@ test("a confirmed value is dropped once the box holds it as the filer's own", ()
 });
 
 test("a preflight is told each held change at its edit address, an apply none", () => {
-  const baseline = m130.admitted_baseline!;
-  const own = box(m130, "06");
-  const fed = box(m130, "05");
+  const baseline = m303.admitted_baseline!;
+  const own = ownBox();
+  const fed = fedBox();
   const edits = [
     staged(own, valueIntent(own, "1")),
     staged(fed, { kind: "remove_override", change: "restore" }),
@@ -549,7 +556,7 @@ test("a renewal keeps a clear or a restore only where the box still offers it", 
     clearIntent(own),
   );
   expect(restaged(clear, { ...own, clearable: false })).toBeNull();
-  const fed = box(m130, "05");
+  const fed = fedBox();
   const restore = staged(fed, { kind: "remove_override", change: "restore" });
   expect(restaged(restore, { ...fed, restorable: false })).toBeNull();
   expect(restaged(restore, { ...fed, restorable: true })).toEqual(
@@ -559,7 +566,7 @@ test("a renewal keeps a clear or a restore only where the box still offers it", 
 
 test("a staged intent says the kind of change a renewal is told", () => {
   const own = box(m130, "06");
-  const fed = box(m130, "05");
+  const fed = fedBox();
   expect(valueIntent(own, "1").change).toBe("set");
   expect(clearIntent(own).change).toBe("clear");
   expect(clearIntent(fed).change).toBe("clear");
