@@ -234,14 +234,18 @@ export type InvoiceDocumentAttachRequest = {
   evidence_id?: string | null;
 };
 
+export type InvoiceDocumentFormat = "pdf" | "einvoice" | "image" | "other";
+
 /**
- * One stored document kept as an invoice's source, named by its file name
- * alone.
+ * One stored document kept as an invoice's source: its file name alone, what
+ * it is, and when it was stored.
  */
 export type InvoiceDocumentSnapshot = {
   attachment_id: string;
   name: string | null;
   media_type: string;
+  format: InvoiceDocumentFormat;
+  added_at: string;
 };
 
 /**

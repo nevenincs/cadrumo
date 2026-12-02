@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, PositiveInt, model_validator
 
@@ -109,8 +109,22 @@ def _document_file_name(attachment: Attachment) -> str | None:
     return name if name is not None and _is_bare_file_name(name) else None
 
 
+type InvoiceDocumentFormat = Literal["pdf", "einvoice", "image", "other"]
+"""What a stored invoice document is, read from its media type: a PDF, a structured e-invoice, a picture, or other."""
+
+
+def _document_format(media_type: str) -> InvoiceDocumentFormat:
+    if media_type == "application/pdf":
+        return "pdf"
+    if media_type in {"application/xml", "text/xml"} or media_type.endswith("+xml"):
+        return "einvoice"
+    if media_type.startswith("image/"):
+        return "image"
+    return "other"
+
+
 class InvoiceDocumentSnapshot(BaseModel):
-    """One stored document kept as an invoice's source, named by its file name alone."""
+    """One stored document kept as an invoice's source: its file name alone, what it is, and when it was stored."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -119,6 +133,10 @@ class InvoiceDocumentSnapshot(BaseModel):
     #: absent when the document did not come from a local file.
     name: NonEmptyStr | None
     media_type: NonEmptyStr
+    #: What the document is, read from ``media_type``.
+    format: InvoiceDocumentFormat
+    #: When the document was stored, as an aware instant.
+    added_at: datetime
 
     @model_validator(mode="after")
     def _bare_name(self) -> Self:
@@ -129,10 +147,13 @@ class InvoiceDocumentSnapshot(BaseModel):
     @classmethod
     def from_attachment(cls, attachment: Attachment) -> Self:
         """Copy the document's identity, file name and media type from its manifest."""
+        media_type = normalize_media_type(attachment.mime_type)
         return cls(
             attachment_id=attachment.attachment_id,
             name=_document_file_name(attachment),
-            media_type=normalize_media_type(attachment.mime_type),
+            media_type=media_type,
+            format=_document_format(media_type),
+            added_at=attachment.captured_at,
         )
 
 
@@ -421,6 +442,7 @@ def _require_snapshot_classification_and_source(snapshot: CatalogueInvoiceSnapsh
 
 __all__ = [
     "CatalogueInvoiceSnapshot",
+    "InvoiceDocumentFormat",
     "InvoiceDocumentIndex",
     "InvoiceDocumentSnapshot",
     "InvoiceLineSnapshot",

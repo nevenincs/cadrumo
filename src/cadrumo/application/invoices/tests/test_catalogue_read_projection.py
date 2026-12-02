@@ -26,6 +26,10 @@ from ..catalogue_read_projection import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 
+#: The moment every synthetic manifest here was stored.
+_EPOCH = datetime.fromtimestamp(0, UTC)
+
+
 def _invoice(*, kind: InvoiceKind = InvoiceKind.RECEIVED, lease: BusinessPremisesLease | None = None) -> Invoice:
     return build_catalogue_invoice(
         bucket_id="20202020-2020-4202-8202-202020202020",
@@ -139,7 +143,7 @@ def _manifest(
         sha256=digest,
         mime_type=mime_type,
         bytes_size=10,
-        captured_at=datetime.fromtimestamp(0, UTC),
+        captured_at=_EPOCH,
         linked_invoice_ids=invoices,
     )
 
@@ -153,8 +157,12 @@ def test_the_index_names_a_local_document_by_its_last_path_component_on_either_k
     )
 
     assert index.of("i1") == (
-        InvoiceDocumentSnapshot(attachment_id="a" * 64, name="emitida.xml", media_type="text/xml"),
-        InvoiceDocumentSnapshot(attachment_id="b" * 64, name="recibida.PDF", media_type="application/pdf"),
+        InvoiceDocumentSnapshot(
+            attachment_id="a" * 64, name="emitida.xml", media_type="text/xml", format="einvoice", added_at=_EPOCH
+        ),
+        InvoiceDocumentSnapshot(
+            attachment_id="b" * 64, name="recibida.PDF", media_type="application/pdf", format="pdf", added_at=_EPOCH
+        ),
     )
 
 
@@ -163,7 +171,11 @@ def test_a_document_not_read_from_a_local_file_is_served_without_a_name() -> Non
         (_manifest("c" * 64, invoices=("i1",), source=AttachmentSource.URL, reference="https://example.test/f.pdf"),)
     )
 
-    assert index.of("i1") == (InvoiceDocumentSnapshot(attachment_id="c" * 64, name=None, media_type="application/pdf"),)
+    assert index.of("i1") == (
+        InvoiceDocumentSnapshot(
+            attachment_id="c" * 64, name=None, media_type="application/pdf", format="pdf", added_at=_EPOCH
+        ),
+    )
 
 
 def test_one_document_kept_for_two_invoices_is_served_with_each_and_an_unlinked_one_with_none() -> None:
@@ -187,6 +199,8 @@ def test_the_snapshot_serves_exactly_the_documents_indexed_for_its_invoice() -> 
 
     assert documented.invoice_id == plain.invoice_id
     assert documented.documents == (
-        InvoiceDocumentSnapshot(attachment_id="f" * 64, name="factura.pdf", media_type="application/pdf"),
+        InvoiceDocumentSnapshot(
+            attachment_id="f" * 64, name="factura.pdf", media_type="application/pdf", format="pdf", added_at=_EPOCH
+        ),
     )
     assert plain.documents == ()
