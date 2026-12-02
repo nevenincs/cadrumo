@@ -16,6 +16,7 @@ from ....domain.deadlines.models import ObligationStatus
 from ....domain.modelos.filing_record import ExternalEvidenceKind
 from ...live.justificante import JustificanteCaptureSnapshot, derive_justificante_capture_snapshot_id
 from ...live.snapshot_base import SnapshotLifecycleState
+from ...modelo.work_form_wording import period_words
 from ..calendar_events import (
     calendar_events_from_justificante_capture_snapshots,
     calendar_events_from_modelo_records,
@@ -114,6 +115,17 @@ def test_modelo_record_projects_local_filing_calendar_event() -> None:
     assert event.aeat_submission_state is OverviewAeatSubmissionState.NOT_OBSERVED
     assert event.aeat_submitted_at is None
     assert event.justificante_verified is False
+
+
+def test_modelo_record_calendar_event_names_its_period_in_words() -> None:
+    """The event says the period as every other surface does, never its registry token."""
+    (event,) = calendar_events_from_modelo_records(
+        (modelo_record(),),
+        OverviewCalendarRange(from_date=date(_YEAR, 4, 1), to_date=date(_YEAR, 4, 30)),
+    )
+
+    assert period_words(PERIOD_2025_1T) in event.summary
+    assert PERIOD_2025_1T.registry_token not in event.summary
 
 
 def test_modelo_record_calendar_event_reports_verified_aeat_justificante_axis() -> None:

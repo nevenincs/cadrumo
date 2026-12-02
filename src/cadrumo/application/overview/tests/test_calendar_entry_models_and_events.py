@@ -16,6 +16,7 @@ from ...live.expedientes import PersistedExpedientesSnapshot
 from ...live.expedientes_ports import ExpedientesDeclaration
 from ...live.notification_ports import RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
+from ...modelo.work_form_wording import period_words
 from ..calendar_events import (
     calendar_events_from_expedientes_snapshots,
     calendar_events_from_notification_snapshots,
@@ -210,6 +211,9 @@ def test_expedientes_snapshots_project_filing_events_inside_range() -> None:
     assert event.reference_id == "12345678901234567890"
     assert event.aeat_submitted_at == datetime(_FILED_YEAR, 4, 15, 9, 30, tzinfo=UTC)
     assert event.authenticated_identity == "X0001500M"
+    # The period is said in words, as every other surface says it, never as its registry token.
+    assert period_words(PERIOD_2025_1T) in event.summary
+    assert PERIOD_2025_1T.registry_token not in event.summary
 
 
 def test_expedientes_snapshot_for_wrong_identity_does_not_project_filing_event() -> None:

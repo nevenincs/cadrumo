@@ -1652,11 +1652,6 @@ desktop:
       prompt_many: La página pide uno o varios archivos.
     waiting: Terminando la sesión anterior del navegador…
   calendar:
-    aeat:
-      accepted: Aceptada
-      justificante_verified: Justificante verificado
-      not_observed: Sin justificante observado
-      submitted_observed: Presentación observada
     as_of: Según los registros locales a {date}. Aquí no se ha consultado nada a la
       AEAT.
     coverage:
@@ -1676,11 +1671,8 @@ desktop:
       filing: Presentación
       message: Mensaje
     failed: No se ha podido cargar el calendario. Prueba a actualizarlo.
+    legend: Colores de los plazos
     loading: Cargando el calendario…
-    local:
-      external_baseline_imported: Importado de una presentación anterior
-      not_ready_to_file: Sin preparar
-      ready_to_file: Listo para presentar
     modelo: Modelo {modelo}
     more: '{count} más'
     moved: Trasladado desde el {date}
@@ -1694,9 +1686,11 @@ desktop:
     show_fewer: Mostrar menos
     signed_out: Inicia sesión para ver tu calendario de presentaciones.
     standing: Obligaciones por estado
+    standing_undetermined: Modelos que tu perfil aún no permite saber si debes presentar.
+      Completa tu perfil para aclararlo.
     state:
       due: Pendiente
-      filed: Presentado
+      filed: Registrada como presentada
       late: Fuera de plazo
       unknown: Desconocido
     support_above_ceiling: Los años posteriores a {ceiling} no están admitidos, así
@@ -11063,7 +11057,7 @@ workspace:
       count:
         due: '{count} en plazo'
         overdue: '{count} fuera de plazo'
-        undetermined: '{count} por comprobar'
+        undetermined: 'Sin saber si te corresponden: {count}'
       empty: Aún no tienes declaraciones.
       filter:
         all: Todas

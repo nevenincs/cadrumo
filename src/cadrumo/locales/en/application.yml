@@ -4518,10 +4518,9 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: Modelo %{modelo} %{period} %{year} filed at AEAT
-        filing_record: Modelo %{modelo} %{period} %{year} filing record
-        live_justificante: Modelo %{modelo} %{period} %{year} justificante read at
-          AEAT
+        declaration_filed: Modelo %{modelo}, %{period}, filed at AEAT
+        filing_record: 'Modelo %{modelo}, %{period}: filing record'
+        live_justificante: 'Modelo %{modelo}, %{period}: justificante read at AEAT'
       holiday_coverage:
         calendar_unavailable: holiday calendar unavailable; the original deadline
           has not been checked

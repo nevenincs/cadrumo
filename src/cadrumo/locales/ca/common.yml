@@ -1644,11 +1644,6 @@ desktop:
       prompt_many: La pàgina demana un o diversos fitxers.
     waiting: Acabant la sessió anterior del navegador…
   calendar:
-    aeat:
-      accepted: Acceptada
-      justificante_verified: Justificant verificat
-      not_observed: Sense justificant observat
-      submitted_observed: Presentació observada
     as_of: Segons els registres locals a {date}. Aquí no s'ha consultat res a l'AEAT.
     coverage:
       applicability_undetermined: 'No s''ha pogut determinar si has de presentar:
@@ -1667,11 +1662,8 @@ desktop:
       filing: Presentació
       message: Missatge
     failed: No s'ha pogut carregar el calendari. Prova d'actualitzar-lo.
+    legend: Colors dels terminis
     loading: S'està carregant el calendari…
-    local:
-      external_baseline_imported: Importat d'una presentació anterior
-      not_ready_to_file: Sense preparar
-      ready_to_file: A punt per presentar
     modelo: Modelo {modelo}
     more: '{count} més'
     moved: Traslladat des del {date}
@@ -1685,9 +1677,11 @@ desktop:
     show_fewer: Mostra'n menys
     signed_out: Inicia la sessió per veure el teu calendari de presentacions.
     standing: Obligacions per estat
+    standing_undetermined: Models que el teu perfil encara no permet saber si has
+      de presentar. Completa el teu perfil per aclarir-ho.
     state:
       due: Pendent
-      filed: Presentat
+      filed: Registrada com a presentada
       late: Fora de termini
       unknown: Desconegut
     support_above_ceiling: Els anys posteriors a {ceiling} no són admesos, així que
@@ -11039,7 +11033,7 @@ workspace:
       count:
         due: '{count} dins de termini'
         overdue: '{count} fora de termini'
-        undetermined: '{count} per comprovar'
+        undetermined: 'Sense saber si et corresponen: {count}'
       empty: Encara no tens declaracions.
       filter:
         all: Totes

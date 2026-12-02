@@ -197,9 +197,8 @@ export function calendarEntry(
         : productDaysUntilClose(served),
     filing_status: status,
     // SYNTHETIC: the product serves the words of its locale catalogue; the
-    // window does not draw them, so the fixture serves placeholder words.
-    filing_status_words:
-      words ?? `Synthetic words served for the ${status} filing status.`,
+    // fixture serves placeholder words, which the window draws as served.
+    filing_status_words: words ?? `Synthetic ${status} status`,
     filing_status_words_language: wordsLanguage ?? "en",
     scopes: scopes ?? productScopes(served),
   };

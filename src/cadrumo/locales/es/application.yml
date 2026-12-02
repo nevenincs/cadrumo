@@ -4753,10 +4753,10 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: Modelo %{modelo} %{period} %{year} presentado en la AEAT
-        filing_record: Registro de presentación del Modelo %{modelo} %{period} %{year}
-        live_justificante: Justificante del Modelo %{modelo} %{period} %{year} leído
-          en la AEAT
+        declaration_filed: Modelo %{modelo}, %{period}, presentado en la AEAT
+        filing_record: Registro de presentación del Modelo %{modelo}, %{period}
+        live_justificante: Justificante del Modelo %{modelo}, %{period}, leído en
+          la AEAT
       holiday_coverage:
         calendar_unavailable: calendario de festivos no disponible; el plazo original
           no se ha comprobado

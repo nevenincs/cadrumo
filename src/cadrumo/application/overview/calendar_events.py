@@ -21,6 +21,7 @@ from ...core.post_filing_event import (
     post_filing_event_is_actionable,
 )
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
+from ..modelo.work_form_wording import period_words
 from .calendar_evidence import (
     dedupe_calendar_events,
 )
@@ -127,8 +128,7 @@ def calendar_events_from_expedientes_snapshots(
             summary = tr(
                 "application.overview.calendar.event.declaration_filed",
                 modelo=declaration.modelo,
-                period=_period.registry_token,
-                year=declaration.ejercicio,
+                period=period_words(_period),
             )
             aeat_submission_state = (
                 OverviewAeatSubmissionState.SUBMITTED_OBSERVED
@@ -293,8 +293,7 @@ def calendar_events_from_justificante_capture_snapshots(
                 summary=tr(
                     "application.overview.calendar.event.live_justificante",
                     modelo=snapshot.modelo,
-                    period=snapshot.period.registry_token,
-                    year=snapshot.filing_year,
+                    period=period_words(snapshot.period),
                 ),
                 reference_id=snapshot.expediente_id,
                 snapshot_id=snapshot.snapshot_id,
@@ -479,8 +478,7 @@ def calendar_events_from_modelo_records(
                 summary=tr(
                     "application.overview.calendar.event.filing_record",
                     modelo=record.modelo,
-                    period=record.period.registry_token,
-                    year=record.filing_year,
+                    period=period_words(record.period),
                 ),
                 modelo=str(record.modelo),
                 filing_year=record.filing_year,

@@ -1590,11 +1590,6 @@ desktop:
       prompt_many: The page asks for one or more files.
     waiting: Finishing the previous browser session…
   calendar:
-    aeat:
-      accepted: Accepted
-      justificante_verified: Receipt verified
-      not_observed: No agency receipt seen
-      submitted_observed: Submission seen
     as_of: From local records as of {date}. Nothing here was asked of the tax agency.
     coverage:
       applicability_undetermined: 'Whether you need to file is undetermined: {modelos}.
@@ -1611,11 +1606,8 @@ desktop:
       filing: Filing
       message: Message
     failed: The calendar couldn't be loaded. Try refreshing it.
+    legend: Deadline colours
     loading: Loading the calendar…
-    local:
-      external_baseline_imported: Imported from an earlier filing
-      not_ready_to_file: Not ready to file
-      ready_to_file: Ready to file
     modelo: Modelo {modelo}
     more: '{count} more'
     moved: Moved from {date}
@@ -1629,9 +1621,11 @@ desktop:
     show_fewer: Show fewer
     signed_out: Sign in to see your filing calendar.
     standing: Obligations by state
+    standing_undetermined: Modelos your profile does not yet show you must file. Complete
+      your profile to settle them.
     state:
       due: Due
-      filed: Filed
+      filed: Recorded as filed
       late: Late
       unknown: Unknown
     support_above_ceiling: Years after {ceiling} are not supported, so this range
@@ -10821,7 +10815,7 @@ workspace:
       count:
         due: '{count} due'
         overdue: '{count} overdue'
-        undetermined: '{count} to check'
+        undetermined: 'Not known to apply: {count}'
       empty: You have no declarations yet.
       filter:
         all: All

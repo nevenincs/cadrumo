@@ -4744,10 +4744,9 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: Model %{modelo} %{period} %{year} presentat a l'AEAT
-        filing_record: Registre de presentació del Model %{modelo} %{period} %{year}
-        live_justificante: Justificant del Model %{modelo} %{period} %{year} llegit
-          a l'AEAT
+        declaration_filed: Model %{modelo}, %{period}, presentat a l'AEAT
+        filing_record: Registre de presentació del Model %{modelo}, %{period}
+        live_justificante: Justificant del Model %{modelo}, %{period}, llegit a l'AEAT
       holiday_coverage:
         calendar_unavailable: calendari de festius no disponible; el termini original
           no s'ha comprovat

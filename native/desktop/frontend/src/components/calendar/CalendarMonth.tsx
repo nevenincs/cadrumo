@@ -17,12 +17,7 @@ import { closeUnknown, entryKey, entrySpan } from "@/shell/calendarEntries";
 import { isoDay as day } from "@/shared/dates";
 import { dateFormats, weekdayLetters } from "@/shared/dateFormats";
 import { useStrings } from "@/shell/strings";
-import {
-  EVENT_MARK,
-  STATE_MARK,
-  STATE_TONE,
-  stateWords,
-} from "./calendarMarks";
+import { EVENT_MARK, STATE_MARK, STATE_TONE } from "./calendarMarks";
 
 export function CalendarMonth({
   month,
@@ -56,7 +51,8 @@ export function CalendarMonth({
   const weekdays = weekdayLetters(locale, weekStart);
   // What a window says for itself: its Modelo and period, the days it is
   // open, and where it stands. A close that is not known is said only as
-  // the earliest it can be, never as the window's last day.
+  // the earliest it can be, never as the window's last day. Where it stands
+  // is the product's one filing status, in the words it served.
   const describe = (bar: GridBar) => {
     const span = entrySpan(bar.entry);
     const earliest = t("desktop.calendar.earliest_close", {
@@ -71,7 +67,7 @@ export function CalendarMonth({
       modelo: t("desktop.calendar.modelo", { modelo: bar.entry.modelo }),
       period: bar.entry.period_words,
       days,
-      state: stateWords(t, bar.entry),
+      state: bar.entry.filing_status_words,
     });
   };
   const title = formats.month.format(new Date(month.year, month.month - 1, 1));
@@ -197,9 +193,10 @@ export function CalendarMonth({
                   data-entry={key}
                   data-state={bar.entry.user_state}
                   // An obligation crosses many weeks and is one deadline: the
-                  // part that ends on its closing day is what is named, what
-                  // the keyboard reaches and what is read aloud; the rest of
-                  // it is a bare span there for the eye and the pointer.
+                  // part that ends on its closing day is what the keyboard
+                  // reaches and what is read aloud. Every part shows its
+                  // name, so no week is drawn with bars nobody can read; the
+                  // rest are left to the eye and the pointer.
                   aria-label={stop ? said : undefined}
                   aria-pressed={stop ? selected === key : undefined}
                   aria-hidden={stop ? undefined : true}
@@ -240,22 +237,18 @@ export function CalendarMonth({
                         ?.focus({ preventScroll: true });
                   }}
                 >
-                  {stop && (
-                    <>
-                      {STATE_MARK[bar.entry.user_state] && (
-                        <Icon
-                          name={STATE_MARK[bar.entry.user_state] ?? "info"}
-                          size="xs"
-                          className="mr-1 shrink-0"
-                        />
-                      )}
-                      {/* The Modelo is what a window too short for more keeps. */}
-                      <span className="shrink-0">{bar.entry.modelo}</span>{" "}
-                      <span className="ml-1 min-w-0 truncate font-normal @max-calendar-bar:hidden">
-                        {bar.entry.period_words}
-                      </span>
-                    </>
+                  {STATE_MARK[bar.entry.user_state] && (
+                    <Icon
+                      name={STATE_MARK[bar.entry.user_state] ?? "info"}
+                      size="xs"
+                      className="mr-1 shrink-0"
+                    />
                   )}
+                  {/* The Modelo is what a window too short for more keeps. */}
+                  <span className="shrink-0">{bar.entry.modelo}</span>{" "}
+                  <span className="ml-1 min-w-0 truncate font-normal @max-calendar-bar:hidden">
+                    {bar.entry.period_words}
+                  </span>
                 </button>
               );
             })}

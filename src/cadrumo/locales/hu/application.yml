@@ -4689,10 +4689,9 @@ application:
   overview:
     calendar:
       event:
-        declaration_filed: 'Modelo %{modelo}, %{period} %{year}: benyújtva az AEAT-nál'
-        filing_record: 'Modelo %{modelo}, %{period} %{year}: benyújtási bejegyzés'
-        live_justificante: 'Modelo %{modelo}, %{period} %{year}: az AEAT-nál olvasott
-          igazolás'
+        declaration_filed: 'Modelo %{modelo}, %{period}: benyújtva az AEAT-nál'
+        filing_record: 'Modelo %{modelo}, %{period}: benyújtási bejegyzés'
+        live_justificante: 'Modelo %{modelo}, %{period}: az AEAT-nál olvasott igazolás'
       holiday_coverage:
         calendar_unavailable: az ünnepnapi naptár nem érhető el; az eredeti határidő
           nincs ellenőrizve

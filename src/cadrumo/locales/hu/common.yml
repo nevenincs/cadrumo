@@ -1622,11 +1622,6 @@ desktop:
       prompt_many: Az oldal egy vagy több fájlt kér.
     waiting: Az előző böngészőmunkamenet lezárása…
   calendar:
-    aeat:
-      accepted: Elfogadva
-      justificante_verified: Igazolás ellenőrizve
-      not_observed: Nincs megfigyelt igazolás
-      submitted_observed: Benyújtás megfigyelve
     as_of: A helyi adatok alapján, {date} állapot szerint. Itt semmit nem kérdeztünk
       le az AEAT-től.
     coverage:
@@ -1645,11 +1640,8 @@ desktop:
       filing: Bevallás
       message: Üzenet
     failed: A naptárt nem sikerült betölteni. Próbáld frissíteni.
+    legend: A határidők színei
     loading: A naptár betöltése…
-    local:
-      external_baseline_imported: Korábbi bevallásból importálva
-      not_ready_to_file: Nincs előkészítve
-      ready_to_file: Benyújtásra kész
     modelo: Modelo {modelo}
     more: még {count}
     moved: 'Áthelyezve erről: {date}'
@@ -1663,9 +1655,11 @@ desktop:
     show_fewer: Kevesebb megjelenítése
     signed_out: Jelentkezz be a bevallási naptárad megtekintéséhez.
     standing: Kötelezettségek állapot szerint
+    standing_undetermined: Modelók, amelyekről a profilod alapján még nem tudni, kell-e
+      benyújtanod őket. Egészítsd ki a profilodat a tisztázáshoz.
     state:
       due: Esedékes
-      filed: Benyújtva
+      filed: Benyújtottként rögzítve
       late: Lejárt
       unknown: Ismeretlen
     support_above_ceiling: 'Ez a tartomány nem támogatott adóévre esik (utolsó támogatott
@@ -11008,7 +11002,7 @@ workspace:
       count:
         due: '{count} határidőn belül'
         overdue: '{count} lejárt határidejű'
-        undetermined: '{count} ellenőrizendő'
+        undetermined: 'Nem tudni, kötelező-e: {count}'
       empty: Még nincs bevallásod.
       filter:
         all: Mind
