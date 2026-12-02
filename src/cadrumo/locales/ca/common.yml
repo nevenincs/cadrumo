@@ -4164,7 +4164,18 @@ desktop:
       not_saved: No s'ha desat. Els teus canvis es conserven.
       not_stated: Sense indicar
       open_duplicate: Obre-la
-      operation_key: Clau {key}
+      operation_word:
+        A: Adquisicions intracomunitàries subjectes
+        C: Substitucions del destinatari en vendes en consigna
+        D: Devolucions de béns en vendes en consigna
+        E: Lliuraments intracomunitaris exempts
+        H: Lliuraments intracomunitaris posteriors a una importació exempta, pel representant
+          fiscal
+        I: Adquisicions intracomunitàries de serveis
+        M: Lliuraments intracomunitaris posteriors a una importació exempta
+        R: Transferències de béns en vendes en consigna
+        S: Prestacions intracomunitàries de serveis realitzades
+        T: Lliuraments subsegüents en operacions triangulars
       outside_period: La factura {number} és de {period}, que no és el període que
         veus.
       outside_period_go: Ves a {period}

@@ -2,7 +2,7 @@ import { NotesEditor } from "@/components/editors/NotesEditor";
 import { NativeSelect } from "@/components/ui/native-select";
 import { OPERATION_TYPES } from "../../../shell/ledgerContract";
 import { useStrings } from "../../../shell/strings";
-import { ivaCategoryLabel } from "../movements/movementWords";
+import { ivaCategoryLabel, operationKeyLabel } from "../movements/movementWords";
 import { ServedOptions } from "../suggestions/ServedOptions";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { FormField, wired } from "./InvoiceFields";
@@ -65,7 +65,7 @@ export function OperationTypeField({
           <option value="">{t("desktop.ledger.invoices.none")}</option>
           {OPERATION_TYPES.map((key) => (
             <option key={key} value={key}>
-              {t("desktop.ledger.invoices.operation_key", { key })}
+              {operationKeyLabel(t, key)}
             </option>
           ))}
         </NativeSelect>

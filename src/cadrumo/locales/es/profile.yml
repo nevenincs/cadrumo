@@ -206,10 +206,27 @@ profile:
         base_imponible_assigned:
           label: Base imponible atribuida al socio
         clave:
+          choices:
+            A: Capital mobiliario
+            C: Capital inmobiliario
+            D: Actividades económicas
+            E: Rentas de instituciones de inversión colectiva
+            F: Ganancias y pérdidas patrimoniales no derivadas de transmisión
+            G: Ganancias y pérdidas patrimoniales derivadas de transmisión
+            I: Deducciones de la Ley del IRPF
+            J: Deducciones de la Ley del Impuesto sobre Sociedades
+            K: Retenciones e ingresos a cuenta
           label: Clave del rendimiento (Modelo 184)
         clave_declarado:
+          choices:
+            N: Nudo propietario
+            O: Otro derecho real
+            T: Titular
+            U: Usufructuario
           label: Clave de titularidad del inmueble
         codigo_provincia:
+          choices:
+            '99': No residente sin establecimiento permanente
           label: Código de provincia
         country_of_residence:
           label: País de residencia (sólo no residente sin establecimiento permanente)
@@ -224,10 +241,17 @@ profile:
         name:
           label: Nombre del socio
         naturaleza_inmueble:
+          choices:
+            '1': Inmueble urbano
+            '2': Inmueble rústico
           label: Naturaleza del inmueble
         nif:
           label: NIF del socio
         participe_clave:
+          choices:
+            '1': Residente
+            '2': No residente sin establecimiento permanente
+            '3': No residente con establecimiento permanente
           label: Clave tipo de partícipe
         porcentaje_titularidad_inmueble:
           label: Porcentaje de titularidad del inmueble
@@ -242,6 +266,12 @@ profile:
         share_pct:
           label: Porcentaje de participación
         situacion_inmueble:
+          choices:
+            '1': Con referencia catastral, en territorio común
+            '2': Con referencia catastral, en el País Vasco
+            '3': Con referencia catastral, en Navarra
+            '4': En España, sin referencia catastral
+            '5': En el extranjero
           label: Situación del inmueble
         subclave:
           label: Subclave del rendimiento (Modelo 184)
@@ -369,6 +399,18 @@ profile:
           label: Tipo de vía
       iae_local_superficie:
         clase:
+          choices:
+            '0_1': Sin reducción
+            '0_2': Hospedaje
+            '1_1': Descubierta
+            '1_2': Instalación deportiva descubierta
+            '1_3': Gradas descubiertas
+            '2_0': Puesto de temporada
+            '3_1': Cubierta de instalación deportiva y de espectáculo
+            '3_2': Gradas cubiertas
+            '4_0': Enseñanza
+            '5_0': Almacén
+            '6_0': Aparcamiento cubierto
           label: Clase de superficie (Regla 14)
         computable:
           label: Computable (m²)
@@ -501,6 +543,9 @@ profile:
         domicilio_fiscal:
           label: Domicilio fiscal del representante en España
         forma_juridica:
+          choices:
+            F: Persona física
+            J: Persona jurídica
           label: F/J (persona física o jurídica)
         nif:
           label: NIF
@@ -568,6 +613,10 @@ profile:
         codigo_provincia_pais:
           label: Código provincia/país
         forma_juridica:
+          choices:
+            F: Persona física
+            J: Persona jurídica
+            O: Otros
           label: F/J/Otra (forma jurídica)
         nif:
           label: NIF
@@ -858,6 +907,12 @@ profile:
         disability_grade:
           label: Grado de discapacidad
         marital_status:
+          choices:
+            '1': Soltero/a
+            '2': Casado/a
+            '3': Viudo/a
+            '4': Separado/a o divorciado/a
+            '5': Pareja de hecho registrada
           label: Estado civil
         marriage_date:
           label: Fecha de inicio del matrimonio

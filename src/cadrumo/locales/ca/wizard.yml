@@ -102,9 +102,9 @@ wizard:
       sex:
         choices:
           h:
-            label: H - home
+            label: Home
           m:
-            label: M - dona
+            label: Dona
     cotejo:
       adopt:
         label: Adoptar el valor del certificat
@@ -733,11 +733,11 @@ wizard:
           individual:
             description: Fes servir aquest valor quan presentis només la declaració
               individual
-            label: 1 - tributació individual
+            label: Tributació individual
           joint:
             description: Fes servir aquest valor només per a tributació conjunta de
               la unitat familiar
-            label: 2 - conjunta
+            label: Tributació conjunta
         prompt: Codi del tipus de tributació
       title: Identitat del perfil
     residence:
@@ -861,15 +861,15 @@ wizard:
       taxpayer-marital-status:
         choices:
           casado:
-            label: 2 - casat
+            label: Casat/da
           pareja-hecho:
-            label: 5 - parella de fet registrada
+            label: Parella de fet registrada
           separado-divorciado:
-            label: 4 - separat o divorciat
+            label: Separat/da o divorciat/da
           soltero:
-            label: 1 - solter
+            label: Solter/a
           viudo:
-            label: 3 - vidu
+            label: Vidu/Vídua
         prompt: Estat civil del primer declarant
       taxpayer-marriage-date:
         prompt: Data d'inici del matrimoni (AAAA-MM-DD)

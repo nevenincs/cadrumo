@@ -4143,7 +4143,17 @@ desktop:
       not_saved: Nem lett mentve. A módosításaid megmaradtak.
       not_stated: Nincs megadva
       open_duplicate: Megnyitás
-      operation_key: '{key} kulcs'
+      operation_word:
+        A: Adóköteles közösségen belüli beszerzések
+        C: A címzett cseréje készletre történő értékesítési megállapodás keretében
+        D: Áruvisszaküldések készletre történő értékesítési megállapodás keretében
+        E: Mentes közösségen belüli értékesítések
+        H: Mentes import utáni közösségen belüli értékesítések, adóképviselő által
+        I: Közösségen belüli szolgáltatás-igénybevételek
+        M: Mentes import utáni közösségen belüli értékesítések
+        R: Áruátadások készletre történő értékesítési megállapodás keretében
+        S: Nyújtott közösségen belüli szolgáltatások
+        T: Háromoldalú ügyletek követő értékesítései
       outside_period: A(z) {number} számla a(z) {period} időszakhoz tartozik, nem
         a megjelenítetthez.
       outside_period_go: 'Ugrás ide: {period}'

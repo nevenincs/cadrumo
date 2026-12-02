@@ -117,6 +117,7 @@ ENTRY_TOKEN_WORD_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyTy
         "desktop.ledger.invoices.class.": tuple(
             token.lower() for token in _ordered(_INVOICE_CLASS_FACT, "invoice_class.order")
         ),
+        "desktop.ledger.invoices.operation_word.": _ordered(_M210_FACT, "m349.operation_keys"),
         "desktop.ledger.invoices.situacion.s": _under(_PREMISES_FACT, "situacion_inmueble.", values=True),
         "desktop.ledger.prorrata.provenance.": _ordered(_PRORRATA_FACT, "prorrata.provisional_provenance_order"),
         "desktop.ledger.prorrata.letra.": _ordered(_PRORRATA_FACT, "prorrata.sector_diferenciado_letra_order"),

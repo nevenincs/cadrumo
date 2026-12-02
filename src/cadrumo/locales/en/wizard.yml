@@ -100,9 +100,9 @@ wizard:
       sex:
         choices:
           h:
-            label: H - male
+            label: Male
           m:
-            label: M - female
+            label: Female
     cotejo:
       adopt:
         label: Adopt the certificate value
@@ -712,10 +712,10 @@ wizard:
         choices:
           individual:
             description: Use when you are filing only your own individual return
-            label: 1 - individual
+            label: Individual taxation
           joint:
             description: Use only for joint family-unit taxation
-            label: 2 - joint
+            label: Joint taxation
         prompt: Taxation type code
       title: Profile identity
     residence:
@@ -839,15 +839,15 @@ wizard:
       taxpayer-marital-status:
         choices:
           casado:
-            label: 2 - married
+            label: Married
           pareja-hecho:
-            label: 5 - registered civil partnership
+            label: Registered domestic partnership
           separado-divorciado:
-            label: 4 - separated or divorced
+            label: Separated or divorced
           soltero:
-            label: 1 - single
+            label: Single
           viudo:
-            label: 3 - widowed
+            label: Widowed
         prompt: First taxpayer marital status
       taxpayer-marriage-date:
         prompt: Marriage start date (YYYY-MM-DD)

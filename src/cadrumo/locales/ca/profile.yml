@@ -205,10 +205,27 @@ profile:
         base_imponible_assigned:
           label: Base imposable atribuïda al soci
         clave:
+          choices:
+            A: Capital mobiliari
+            C: Capital immobiliari
+            D: Activitats econòmiques
+            E: Rendes d'institucions d'inversió col·lectiva
+            F: Guanys i pèrdues patrimonials no derivats de transmissió
+            G: Guanys i pèrdues patrimonials derivats de transmissió
+            I: Deduccions de la Llei de l'IRPF
+            J: Deduccions de la Llei de l'Impost sobre Societats
+            K: Retencions i ingressos a compte
           label: Clau del rendiment (Model 184)
         clave_declarado:
+          choices:
+            N: Nu propietari
+            O: Altre dret real
+            T: Titular
+            U: Usufructuari
           label: Clau de titularitat de l'immoble
         codigo_provincia:
+          choices:
+            '99': No resident sense establiment permanent
           label: Codi de província
         country_of_residence:
           label: País de residència (només no resident sense establiment permanent)
@@ -223,10 +240,17 @@ profile:
         name:
           label: Nom del soci
         naturaleza_inmueble:
+          choices:
+            '1': Immoble urbà
+            '2': Immoble rústic
           label: Naturalesa de l'immoble
         nif:
           label: NIF del soci
         participe_clave:
+          choices:
+            '1': Resident
+            '2': No resident sense establiment permanent
+            '3': No resident amb establiment permanent
           label: Clau tipus de partícip
         porcentaje_titularidad_inmueble:
           label: Percentatge de titularitat de l'immoble
@@ -241,6 +265,12 @@ profile:
         share_pct:
           label: Percentatge de participació
         situacion_inmueble:
+          choices:
+            '1': Amb referència cadastral, en territori comú
+            '2': Amb referència cadastral, al País Basc
+            '3': Amb referència cadastral, a Navarra
+            '4': A Espanya, sense referència cadastral
+            '5': A l'estranger
           label: Situació de l'immoble
         subclave:
           label: Subclau del rendiment (Model 184)
@@ -368,6 +398,18 @@ profile:
           label: Tipus de via
       iae_local_superficie:
         clase:
+          choices:
+            '0_1': Sense reducció
+            '0_2': Allotjament
+            '1_1': Descoberta
+            '1_2': Instal·lació esportiva descoberta
+            '1_3': Graderies descobertes
+            '2_0': Parada de temporada
+            '3_1': Coberta d'instal·lació esportiva i d'espectacle
+            '3_2': Graderies cobertes
+            '4_0': Ensenyament
+            '5_0': Magatzem
+            '6_0': Aparcament cobert
           label: Classe de superfície (Regla 14)
         computable:
           label: Computable (m²)
@@ -500,6 +542,9 @@ profile:
         domicilio_fiscal:
           label: Domicili fiscal del representant a Espanya
         forma_juridica:
+          choices:
+            F: Persona física
+            J: Persona jurídica
           label: F/J (persona física o jurídica)
         nif:
           label: NIF
@@ -567,6 +612,10 @@ profile:
         codigo_provincia_pais:
           label: Codi província/país
         forma_juridica:
+          choices:
+            F: Persona física
+            J: Persona jurídica
+            O: Altres
           label: F/J/Altra (forma jurídica)
         nif:
           label: NIF
@@ -857,6 +906,12 @@ profile:
         disability_grade:
           label: Grau de discapacitat
         marital_status:
+          choices:
+            '1': Solter/a
+            '2': Casat/da
+            '3': Vidu/Vídua
+            '4': Separat/da o divorciat/da
+            '5': Parella de fet registrada
           label: Estat civil
         marriage_date:
           label: Data d'inici del matrimoni

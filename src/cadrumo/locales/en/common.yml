@@ -4084,7 +4084,17 @@ desktop:
       not_saved: It wasn't saved. Your edits are kept.
       not_stated: Not stated
       open_duplicate: Open it
-      operation_key: Key {key}
+      operation_word:
+        A: Taxable intra-Community acquisitions
+        C: Replacement of the recipient under call-off stock arrangements
+        D: Returns of goods under call-off stock arrangements
+        E: Exempt intra-Community supplies
+        H: Intra-Community supplies following an exempt import, by the tax representative
+        I: Intra-Community acquisitions of services
+        M: Intra-Community supplies following an exempt import
+        R: Transfers of goods under call-off stock arrangements
+        S: Intra-Community services supplied
+        T: Subsequent supplies in triangular transactions
       outside_period: Invoice {number} is dated in {period}, which is not the period
         shown.
       outside_period_go: Go to {period}

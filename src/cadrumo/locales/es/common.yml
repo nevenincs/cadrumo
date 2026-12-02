@@ -4170,7 +4170,18 @@ desktop:
       not_saved: No se ha guardado. Tus cambios se conservan.
       not_stated: Sin indicar
       open_duplicate: Abrirla
-      operation_key: Clave {key}
+      operation_word:
+        A: Adquisiciones intracomunitarias sujetas
+        C: Sustituciones del destinatario en ventas en consigna
+        D: Devoluciones de bienes en ventas en consigna
+        E: Entregas intracomunitarias exentas
+        H: Entregas intracomunitarias posteriores a una importación exenta, por representante
+          fiscal
+        I: Adquisiciones intracomunitarias de servicios
+        M: Entregas intracomunitarias posteriores a una importación exenta
+        R: Transferencias de bienes en ventas en consigna
+        S: Prestaciones intracomunitarias de servicios realizadas
+        T: Entregas subsiguientes en operaciones triangulares
       outside_period: La factura {number} es de {period}, que no es el periodo que
         ves.
       outside_period_go: Ir a {period}

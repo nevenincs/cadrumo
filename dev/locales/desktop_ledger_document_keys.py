@@ -717,7 +717,6 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.invoices.not_saved",
         "desktop.ledger.invoices.not_stated",
         "desktop.ledger.invoices.open_duplicate",
-        "desktop.ledger.invoices.operation_key",
         "desktop.ledger.invoices.party",
         "desktop.ledger.invoices.payment.paid",
         "desktop.ledger.invoices.payment.pending",
