@@ -239,6 +239,9 @@ test("the months begin the week on the day the language does", async ({
 test("a maximized calendar shows the months and the list together, and one marks what the other chose", async ({
   page: target,
 }) => {
+  // Short enough that the list beside the months cannot show all of its
+  // rows at once: opening it on today's mark is something it has to do.
+  await target.setViewportSize({ width: 1440, height: 640 });
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
