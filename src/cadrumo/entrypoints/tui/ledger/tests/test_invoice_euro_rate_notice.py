@@ -54,6 +54,7 @@ async def test_the_entry_screen_shows_the_missing_rate_after_recording() -> None
                 "invoice_date": date(_YEAR, 3, 16).isoformat(),
                 "taxable_base": "100.00",
                 "iva_rate": "21",
+                "iva_category": "domestic_general",
                 "currency": "USD",
             }.items():
                 screen.query_one(f"#ledger-invoice-{name.replace('_', '-')}", Input).value = value
