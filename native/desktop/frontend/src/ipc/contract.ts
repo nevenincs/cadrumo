@@ -218,13 +218,7 @@ export type HostFailure = {
 
 /** `ProcessRole` in `native/application/src/process/status.rs`. */
 export type ProcessRole =
-  | "environment"
-  | "cli"
-  | "tui"
-  | "repl"
-  | "console"
-  | "sign_in"
-  | "manager_dispatch";
+  "environment" | "cli" | "repl" | "console" | "sign_in" | "manager_dispatch";
 
 // ---------------------------------------------------------------------------
 // Logs (logs_subscribe, logs_unsubscribe)

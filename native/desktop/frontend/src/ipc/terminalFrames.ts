@@ -17,9 +17,9 @@ import type {
 /**
  * At most one session per kind: `console` is the platform's interactive
  * shell and `python` the packaged interpreter's REPL, both started in the
- * user's home; `tui` is the Cadrumo TUI, started in the storage root.
+ * user's home.
  */
-export type TerminalKind = "console" | "python" | "tui";
+export type TerminalKind = "console" | "python";
 
 /** A session id from `terminal_open`; a replaced or closed id is refused. */
 export type TerminalSessionId = number;

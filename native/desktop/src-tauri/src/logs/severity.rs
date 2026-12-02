@@ -523,7 +523,6 @@ mod tests {
             ProcessRole::ManagerDispatch,
             ProcessRole::Cli,
             ProcessRole::AgentLauncher,
-            ProcessRole::Tui,
             ProcessRole::Repl,
             ProcessRole::Console,
         ] {

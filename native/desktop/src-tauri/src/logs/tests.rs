@@ -742,7 +742,7 @@ fn live_pty_bytes_never_reach_a_batch_while_host_events_do() {
     command.cwd(&scratch.0);
     let mut child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
-    let id = diagnostics.start(child.process_id().unwrap(), ProcessRole::Tui);
+    let id = diagnostics.start(child.process_id().unwrap(), ProcessRole::Repl);
     let mut reader = pair.master.try_clone_reader().unwrap();
     let mut writer = pair.master.take_writer().unwrap();
     let (sender, received) = std::sync::mpsc::channel();
@@ -796,15 +796,15 @@ fn live_pty_bytes_never_reach_a_batch_while_host_events_do() {
         host[0]["message"]
             .as_str()
             .unwrap()
-            .starts_with("child_started: tui pid")
+            .starts_with("child_started: repl pid")
     );
     assert!(
         host[1]["message"]
             .as_str()
             .unwrap()
-            .starts_with("child_exited: tui pid")
+            .starts_with("child_exited: repl pid")
     );
-    assert_eq!(host[1]["process"]["role"], "tui");
+    assert_eq!(host[1]["process"]["role"], "repl");
     assert_eq!(host[1]["process"]["pid"], host[0]["process"]["pid"]);
     assert!(host.iter().all(|record| record["timestampMs"].is_u64()));
 }

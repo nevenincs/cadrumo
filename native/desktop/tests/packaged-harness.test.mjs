@@ -1361,7 +1361,7 @@ test("panel navigation opens lazy panes through the localized visible rail", asy
   ]);
 });
 
-for (const kind of ["tui", "agent"])
+for (const kind of ["agent"])
   test(`${kind} navigation opens the lazy dock pane without hiding an already shown pane`, async () => {
     const { session } = await openWindow("refusing", { panels: true });
     await session.shell((kind) => {

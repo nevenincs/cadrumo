@@ -406,20 +406,19 @@ test("VT interpretation follows erase, alternate buffers, resize and replacement
   ]);
 });
 
-test("geometry is bounded in aggregate across both buffers and all three kinds", async (t) => {
+test("geometry is bounded in aggregate across both buffers and both kinds", async (t) => {
   const observer = new TerminalObserver();
   t.after(() => observer.dispose());
   await accept(observer, [
     ...open("python", 1, 200, 100),
     ...open("console", 2, 200, 100),
-    ...open("tui", 3, 200, 100),
   ]);
   assert.equal(observer.stats().cells, OBSERVER_CELLS);
   await accept(observer, [
     { type: "resize", kind: "python", generation: 1, cols: 201, rows: 100 },
   ]);
   refused(observer, "TerminalObservationGeometryLimit");
-  assert.equal(observer.stats().cells, 80000);
+  assert.equal(observer.stats().cells, 40000);
   assert.equal(observer.stats().peakCells, OBSERVER_CELLS);
   await accept(observer, [...open("python", 4, 1000, 1000)]);
   refused(observer, "TerminalObservationGeometryLimit");

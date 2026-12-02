@@ -11,6 +11,7 @@ use cadrumo_application::{
     process::status::{ProcessPhase, ProcessRole},
 };
 use std::{
+    ffi::OsString,
     path::PathBuf,
     str::FromStr,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -85,10 +86,10 @@ fn a_live_kind_is_refused_and_an_exited_one_replaced() {
         .unwrap_err();
     assert_eq!(refused.code, ErrorCode::SessionUnavailable);
     // Other kinds are independent.
-    let tui = registry
-        .open(Kind::Tui, scripted(&settles, &attempts))
+    let console = registry
+        .open(Kind::Console, scripted(&settles, &attempts))
         .unwrap();
-    assert_ne!(first, tui);
+    assert_ne!(first, console);
     // The child exits; the next open settles and replaces it.
     registry.session(first).unwrap().live = false;
     let second = registry
@@ -106,7 +107,7 @@ fn a_live_kind_is_refused_and_an_exited_one_replaced() {
         registry.close(second).unwrap_err().code,
         ErrorCode::SessionUnavailable
     );
-    assert_eq!(registry.occupied(), [Kind::Tui]);
+    assert_eq!(registry.occupied(), [Kind::Console]);
 }
 
 #[test]
@@ -121,13 +122,10 @@ fn closing_all_attempts_every_kind_when_one_fails() {
     registry
         .open(Kind::Python, scripted(&settles, &attempts))
         .unwrap();
-    registry
-        .open(Kind::Tui, scripted(&settles, &attempts))
-        .unwrap();
     let failures = registry.close_all();
     assert_eq!(
         attempts.load(Ordering::SeqCst),
-        3,
+        2,
         "every kind was attempted"
     );
     assert_eq!(failures.len(), 1);
@@ -156,11 +154,11 @@ fn a_session_that_cannot_settle_does_not_block_its_kind() {
     let attempts = Arc::new(AtomicUsize::new(0));
     let mut registry = Registry::default();
     let first = registry
-        .open(Kind::Tui, scripted(&stuck, &attempts))
+        .open(Kind::Python, scripted(&stuck, &attempts))
         .unwrap();
     registry.session(first).unwrap().live = false;
     let second = registry
-        .open(Kind::Tui, scripted(&settles, &attempts))
+        .open(Kind::Python, scripted(&settles, &attempts))
         .unwrap();
     assert!(second > first);
     assert_eq!(attempts.load(Ordering::SeqCst), 1);
@@ -332,7 +330,7 @@ fn an_open_for_a_replaced_document_is_refused_and_its_session_settled() {
         &registry,
         &documents,
         first,
-        Kind::Tui,
+        Kind::Console,
         scripted(&settles, &attempts),
     )
     .unwrap();
@@ -385,7 +383,7 @@ fn a_stale_session_that_cannot_settle_lingers_owned() {
     let registry = Mutex::new(Registry::default());
     let documents = Documents::default();
     let first = documents.current();
-    let error = open_for(&registry, &documents, first, Kind::Tui, || {
+    let error = open_for(&registry, &documents, first, Kind::Console, || {
         documents.replace();
         scripted(&stuck, &attempts)()
     })
@@ -442,7 +440,7 @@ fn open_request(frames: &str) -> InvokeRequest {
         .parse()
         .unwrap(),
         body: InvokeBody::Json(
-            serde_json::json!({"kind": "tui", "cols": 80, "rows": 24, "frames": frames}),
+            serde_json::json!({"kind": "python", "cols": 80, "rows": 24, "frames": frames}),
         ),
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_owned(),
@@ -483,8 +481,16 @@ fn terminal_open_answers_for_the_document_that_sent_it() {
     assert!(state.registry.lock().unwrap().occupied().is_empty());
     // Malformed arguments are refused at dispatch.
     let mut malformed = open_request("__CHANNEL__:22");
-    malformed.body = InvokeBody::Json(serde_json::json!({"kind": "tui"}));
+    malformed.body = InvokeBody::Json(serde_json::json!({"kind": "python"}));
     assert!(get_ipc_response(&window, malformed).is_err());
+    // The window has no TUI terminal: that kind is refused like any other
+    // unknown one, and nothing starts.
+    let mut retired = open_request("__CHANNEL__:23");
+    retired.body = InvokeBody::Json(
+        serde_json::json!({"kind": "tui", "cols": 80, "rows": 24, "frames": "__CHANNEL__:23"}),
+    );
+    assert!(get_ipc_response(&window, retired).is_err());
+    assert!(state.registry.lock().unwrap().occupied().is_empty());
     assert!(get_ipc_response(&window, open_request("not a channel")).is_err());
 }
 
@@ -700,7 +706,7 @@ fn printed(program: Program) -> String {
 
 #[test]
 fn an_inherited_colour_switch_never_reaches_a_terminal_child() {
-    for role in [ProcessRole::Tui, ProcessRole::Console, ProcessRole::Repl] {
+    for role in [ProcessRole::Console, ProcessRole::Repl] {
         let mut program = chatty_program();
         program.role = role;
         program
@@ -1036,7 +1042,7 @@ fn shutdown_refuses_new_children_and_retains_failed_cleanup_for_retry() {
     let attempts = Arc::new(AtomicUsize::new(0));
     let mut registry = Registry::default();
     registry
-        .open(Kind::Tui, scripted(&settles, &attempts))
+        .open(Kind::Python, scripted(&settles, &attempts))
         .unwrap();
     assert_eq!(registry.shutdown().len(), 1);
     assert!(registry.occupied().is_empty());
@@ -1055,7 +1061,7 @@ fn shutdown_refuses_new_children_and_retains_failed_cleanup_for_retry() {
     assert_eq!(registry.lingering(), 0);
     assert_eq!(
         registry
-            .open(Kind::Tui, || panic!("shutdown is permanent"))
+            .open(Kind::Python, || panic!("shutdown is permanent"))
             .unwrap_err()
             .code,
         ErrorCode::SessionUnavailable

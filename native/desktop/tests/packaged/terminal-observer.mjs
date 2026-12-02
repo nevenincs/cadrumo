@@ -13,9 +13,9 @@ export const OBSERVATION_LIMITS = Object.freeze({
   batchBytes: 64 * 1024,
   batchRecords: 64,
 });
-// Both normal and alternate buffers count. Three current kinds share this budget.
-export const OBSERVER_CELLS = 120000;
-const KINDS = ["console", "python", "tui"];
+// Both normal and alternate buffers count. Both current kinds share this budget.
+export const OBSERVER_CELLS = 80000;
+const KINDS = ["console", "python"];
 
 export class ObservationError extends Error {
   constructor(code) {

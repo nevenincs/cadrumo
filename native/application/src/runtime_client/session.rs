@@ -13,7 +13,6 @@ use std::time::Instant;
 pub enum Frontend {
     Desktop,
     Cli,
-    Tui,
 }
 
 impl Frontend {
@@ -21,7 +20,6 @@ impl Frontend {
         match self {
             Self::Desktop => "desktop",
             Self::Cli => "cli",
-            Self::Tui => "tui",
         }
     }
 }

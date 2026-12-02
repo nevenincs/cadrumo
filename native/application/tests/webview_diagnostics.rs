@@ -19,7 +19,7 @@ fn browser_failure_persists_only_closed_numeric_metadata() {
     let directory = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let diagnostics = Diagnostics::default();
     diagnostics.configure(directory.path(), 8192, 2).unwrap();
-    let child = diagnostics.start(9321, ProcessRole::Tui);
+    let child = diagnostics.start(9321, ProcessRole::Repl);
     diagnostics.capture(
         child,
         Stream::Terminal,

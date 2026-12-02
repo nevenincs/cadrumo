@@ -11,6 +11,9 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol, TypedDict
 
+from cadrumo.entrypoints.tui.module_arguments import TUI_SELF_TEST_FLAG
+from cadrumo_runtime.host.frontend.cli.tui_launcher import tui_root_command
+
 from ...command_execution import CommandResult, run_command
 from ..build_directory import require_enrolled_build
 from ..build_paths import build_paths
@@ -172,6 +175,23 @@ def verify_entrypoints(
         raise AssertionError(f"Runtime endpoint was served by another image: {served['runtime_image']}")
     observed["cadrumo-runtime"]["served"] = served
     return observed
+
+
+def tui_self_test_arguments() -> list[str]:
+    """The interpreter arguments ``aeat app tui`` starts, with the TUI's headless self-test."""
+    _interpreter, *arguments = tui_root_command()
+    return [*arguments, TUI_SELF_TEST_FLAG]
+
+
+def verify_tui_self_test(run: Callable[[list[str]], CommandResult]) -> dict[str, object]:
+    """Start the packaged TUI as ``aeat app tui`` does, headless, and require an orderly exit.
+
+    The desktop never starts the TUI, so this is the package's only check that
+    its console interface composes and ends in order.
+    """
+    arguments = tui_self_test_arguments()
+    result = run(arguments)
+    return {"arguments": arguments, "exit": result.returncode}
 
 
 class _VerificationLayout(TypedDict):
@@ -345,6 +365,7 @@ def _product_evidence(
     )
     evidence["cli_version"] = cli.stdout.strip()
     evidence["entrypoints"] = verify_entrypoints(destination, layout, cwd, environment, run)
+    evidence["tui_self_test"] = verify_tui_self_test(run)
     evidence["application_images"] = verify_application_images(
         destination,
         manifest,

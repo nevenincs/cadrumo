@@ -5,7 +5,7 @@
 //! host merges those names over the console's filtered environment, then applies
 //! the console's filter to the merged result, so a name the filter clears can
 //! only ever carry the value the console's own environment pinned. The `python`
-//! and `tui` kinds are never composed. Without a signed-in profile or a
+//! kind is never composed. Without a signed-in profile or a
 //! service, the console gets its base environment and the shared workspace.
 use super::{Kind, session::Program};
 use serde::Serialize;
@@ -272,14 +272,9 @@ mod tests {
     #[test]
     fn only_the_console_kind_is_composed() {
         let console = profile();
-        for (kind, role) in [
-            (Kind::Python, ProcessRole::Repl),
-            (Kind::Tui, ProcessRole::Tui),
-        ] {
-            let unchanged = composed(kind, program(role), &console, |_| true);
-            assert_eq!(unchanged.environment, base_environment());
-            assert_eq!(unchanged.directory, PathBuf::from(r"C:\root\workspace"));
-        }
+        let unchanged = composed(Kind::Python, program(ProcessRole::Repl), &console, |_| true);
+        assert_eq!(unchanged.environment, base_environment());
+        assert_eq!(unchanged.directory, PathBuf::from(r"C:\root\workspace"));
 
         let started = composed(
             Kind::Console,

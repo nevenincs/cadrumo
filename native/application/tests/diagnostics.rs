@@ -53,7 +53,7 @@ fn terminal_failures_keep_session_and_process_identity_without_changing_other_ev
 #[test]
 fn terminal_traffic_is_measured_without_retaining_screen_contents() {
     let diagnostics = Diagnostics::default();
-    let id = diagnostics.start(123, ProcessRole::Tui);
+    let id = diagnostics.start(123, ProcessRole::Repl);
     diagnostics.count(id, Stream::Terminal, 8192);
     diagnostics.count(id, Stream::Terminal, 17);
     diagnostics.finish(id, Some(0), ProcessPhase::Exited);
@@ -183,7 +183,7 @@ fn rotation_bounds_files_and_capture_reports_discarded_bytes() {
     }
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 4);
     let diagnostics = Diagnostics::default();
-    let id = diagnostics.start(100, ProcessRole::Tui);
+    let id = diagnostics.start(100, ProcessRole::Repl);
     diagnostics.capture(id, Stream::Terminal, &vec![b'x'; 512 * 1024]);
     let snapshot = diagnostics.snapshot(0);
     assert_eq!(
