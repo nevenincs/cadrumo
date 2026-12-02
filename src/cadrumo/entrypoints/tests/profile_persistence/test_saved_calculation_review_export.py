@@ -286,7 +286,7 @@ def test_real_saved_form_uses_same_native_transport_plan_and_preserves_notes(rep
         review_sheets_endpoint() as sheets,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=profile_id)
-        root_id = ensure_root_folder(drive.service, profile=str(profile_id), receipts=receipts)
+        root_id = ensure_root_folder(drive.service, name="Cadrumo", profile=str(profile_id), receipts=receipts)
         root = receipts.load(root_id)
         assert root is not None
         artifacts = ManagedGoogleArtifacts(

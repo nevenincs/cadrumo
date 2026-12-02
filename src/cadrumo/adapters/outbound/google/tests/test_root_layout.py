@@ -23,7 +23,7 @@ def test_move_preserves_root_children_and_creation_receipt(tmp_path: Path, lost_
         drive_files_endpoint() as drive,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=_PROFILE)
-        identifier = ensure_root_folder(drive.service, profile=str(_PROFILE), receipts=receipts)
+        identifier = ensure_root_folder(drive.service, name="Cadrumo", profile=str(_PROFILE), receipts=receipts)
         receipt = receipts.load(identifier)
         assert receipt is not None
         child: dict[str, object] = {"id": "child", "parents": [identifier], "name": "retain-me"}

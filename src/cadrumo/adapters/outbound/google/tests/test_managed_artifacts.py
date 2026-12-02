@@ -40,7 +40,7 @@ def _managed_artifacts(
         drive_files_endpoint() as drive,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=_PROFILE)
-        root_id = ensure_root_folder(drive.service, profile=str(_PROFILE), receipts=receipts)
+        root_id = ensure_root_folder(drive.service, name="Cadrumo", profile=str(_PROFILE), receipts=receipts)
         root = receipts.load(root_id)
         assert root is not None
         transport = ManagedGoogleArtifacts(

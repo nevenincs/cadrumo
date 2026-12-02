@@ -68,6 +68,7 @@ def test_a_profile_without_google_keeps_the_served_sentence_and_sign_in_step(
             operation=operation,
             load_snapshot=lambda _revision: snapshot,
             load_root=no_drive_folder,
+            root_folder_name=lambda: "Cadrumo",
             publish=unused,
             load_publication=unused,
         )

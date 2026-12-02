@@ -74,6 +74,7 @@ class GoogleReviewProposal(BaseModel):
     snapshot_ref: ContentDigest
     snapshot_digest: ContentDigest
     publication: PublicationReceipt
+    root_folder_name: str = Field(min_length=1)
     payload_categories: tuple[ReadablePayloadCategory, ...]
 
     @property
@@ -94,7 +95,7 @@ class GoogleReviewProjection(BaseModel):
     filing_record_id: Hex64Str | None = Field(default=None, exclude_if=lambda value: value is None)
     root_folder_id: str
     root_folder_name: str = Field(min_length=1)
-    """The name the profile's managed Drive folder was created with."""
+    """The plain-words name the profile's managed Drive folder carries after publication."""
     snapshot_digest: ContentDigest
     payload_categories: tuple[ReadablePayloadCategory, ...]
     readable_by_authorized_users: Literal[True] = True
@@ -150,11 +151,16 @@ class GoogleReviewPublish(Protocol):
         publication: PublicationReceipt,
         authorization: ReadableExportAuthorization,
         *,
+        root_folder_name: str,
         commit: GoogleConfigurationCommit,
         before_handoff: GoogleConfigurationHandoff,
         acknowledged: GoogleConfigurationAcknowledgement,
     ) -> PublicationReceipt:
-        """Return the persisted provider-verified publication receipt."""
+        """Return the persisted provider-verified publication receipt.
+
+        The profile root is retitled to the reviewed ``root_folder_name``
+        first, a guarded write reported through the same callbacks.
+        """
         ...
 
 
@@ -166,6 +172,7 @@ class GoogleReviewOperationPorts:
     operation: PinnedAuthorityOperation
     load_snapshot: Callable[[CalculationRevisionId], ReviewSnapshot]
     load_root: Callable[[], ArtifactCreationReceipt]
+    root_folder_name: Callable[[], str]
     publish: GoogleReviewPublish
     load_publication: Callable[[UUID], PublicationReceipt | None]
     load_filing_snapshot: Callable[[CalculationRevisionId, Hex64Str], ReviewSnapshot] | None = None

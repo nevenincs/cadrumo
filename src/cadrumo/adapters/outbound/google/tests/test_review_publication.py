@@ -71,7 +71,7 @@ def _publication_world(tmp_path: Path, failure_case: str) -> Generator[_Publicat
         review_sheets_endpoint() as sheets,
     ):
         receipts = GoogleArtifactReceiptStore(profile.repository, profile_id=profile_id)
-        root_id = ensure_root_folder(drive.service, profile=str(profile_id), receipts=receipts)
+        root_id = ensure_root_folder(drive.service, name="Cadrumo", profile=str(profile_id), receipts=receipts)
         root = receipts.load(root_id)
         assert root is not None
         artifacts = ManagedGoogleArtifacts(

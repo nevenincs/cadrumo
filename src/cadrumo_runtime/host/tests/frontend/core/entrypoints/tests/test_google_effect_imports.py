@@ -199,7 +199,8 @@ def test_prepared_export_preserves_a_preview_refusal(monkeypatch: pytest.MonkeyP
 
 
 def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monkeypatch: pytest.MonkeyPatch) -> None:
-    from cadrumo.adapters.outbound.google import api, calc_sheets_apply
+    from cadrumo.adapters.outbound.google import api, calc_sheets_apply, root_folder
+    from cadrumo.adapters.outbound.google.artifact_admission import GoogleArtifactAdmission
     from cadrumo.adapters.outbound.google.managed_artifacts import ManagedGoogleArtifacts
 
     snapshot = acceptance_snapshot()
@@ -276,6 +277,17 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
     monkeypatch.setattr(api, "drive_v3_service", lambda *args, **kwargs: drive)
     monkeypatch.setattr(api, "sheets_v4_service", lambda *args, **kwargs: sheets)
     monkeypatch.setattr(calc_sheets_apply, "publish_review_plan", publish_plan)
+
+    def retitle(admission: GoogleArtifactAdmission, *, name: str) -> bool:
+        assert admission.root is publication.root
+        assert admission.drive is drive
+        assert admission.before_handoff is handoff
+        assert admission.acknowledged is acknowledged
+        assert name == "Cadrumo - Ana"
+        calls.append("retitle")
+        return False
+
+    monkeypatch.setattr(root_folder, "retitle_root_folder", retitle)
     monkeypatch.setattr(review_composition, "publish_google_review", publish_review)
 
     class _Catalogue:
@@ -290,7 +302,13 @@ def test_review_publish_forwards_canonical_transport_and_custody_callbacks(monke
     monkeypatch.setattr(review_composition, "review_invoice_name", lambda invoice: f"named {invoice}")
     ports = review_composition.build_google_review_ports(profile_id=PROFILE_ID, operation=unread_authority_operation())
     result = ports.publish(
-        snapshot, publication, authorization, commit=commit, before_handoff=handoff, acknowledged=acknowledged
+        snapshot,
+        publication,
+        authorization,
+        root_folder_name="Cadrumo - Ana",
+        commit=commit,
+        before_handoff=handoff,
+        acknowledged=acknowledged,
     )
     assert result is completed
-    assert calls == ["publish_plan"]
+    assert calls == ["retitle", "publish_plan"]

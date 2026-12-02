@@ -14,6 +14,7 @@ from ..application.export.google_review_operation_contracts import (
     google_account_required,
 )
 from ..application.export.managed_artifact_ports import ArtifactCreationReceipt
+from ..application.export.profile_root_folder_title import profile_root_folder_title
 from ..application.export.publication_receipt import PublicationReceipt, ReadableExportAuthorization
 from ..application.export.review_snapshot import ReviewSnapshot
 from ..application.storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata
@@ -69,6 +70,7 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
         publication: PublicationReceipt,
         authorization: ReadableExportAuthorization,
         *,
+        root_folder_name: str,
         commit: GoogleConfigurationCommit,
         before_handoff: GoogleConfigurationHandoff,
         acknowledged: GoogleConfigurationAcknowledgement,
@@ -77,6 +79,7 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
         from ..adapters.outbound.google.artifact_admission import GoogleArtifactAdmission
         from ..adapters.outbound.google.calc_sheets_apply import publish_review_plan
         from ..adapters.outbound.google.managed_artifacts import ManagedGoogleArtifacts
+        from ..adapters.outbound.google.root_folder import retitle_root_folder
 
         credentials = build_google_credentials(profile=profile)
         drive = drive_v3_service(credentials, unavailable_condition_id="google.review.client_available")
@@ -84,17 +87,18 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
         store = GoogleArtifactReceiptStore(
             secure_object_repository_for_bucket(profile), profile_id=profile_id, commit=commit
         )
-        artifacts = ManagedGoogleArtifacts(
-            GoogleArtifactAdmission(
-                drive,
-                profile_id=profile_id,
-                root=publication.root,
-                receipts=store,
-                before_handoff=before_handoff,
-                acknowledged=acknowledged,
-            ),
+        admission = GoogleArtifactAdmission(
+            drive,
+            profile_id=profile_id,
+            root=publication.root,
             receipts=store,
+            before_handoff=before_handoff,
+            acknowledged=acknowledged,
         )
+        artifacts = ManagedGoogleArtifacts(admission, receipts=store)
+        # An older folder carries an identifier-suffixed name; the reviewed
+        # plain name replaces it on the same marked folder before publishing.
+        retitle_root_folder(admission, name=root_folder_name)
 
         class Prepared:
             def execute(
@@ -122,6 +126,7 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
             revision_id, profile_id=profile_id, operation=operation, filing_record_id=filing_record_id
         ),
         load_root=load_root,
+        root_folder_name=lambda: profile_root_folder_title(profile),
         load_publication=load_publication,
         publish=publish,
     )

@@ -13,16 +13,21 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.product_identity import PRODUCT_IDENTITY
 
-_PROFILE_DISCRIMINATOR_LENGTH: Final[int] = 8
+_FOLDER_NAME_SEPARATOR: Final[str] = " - "
 
 
-def profile_root_folder_name(profile: str) -> str:
-    """Return the name of the Drive folder created for ``profile``.
+def profile_root_folder_name(label: str | None) -> str:
+    """Return the plain-words name the person sees on a profile's Drive folder.
 
-    The start of the profile ID keeps two profiles signed in to one Google
-    account apart without putting the profile's label in the user's Drive.
+    The profile's own name keeps two profiles signed in to one Google account
+    apart in words the person chose. The name is presentation only: the folder
+    is found and owned through its retained creation receipt and the ownership
+    marker stamped in its properties, never through this text.
     """
-    return f"{PRODUCT_IDENTITY.prose_name} {profile[:_PROFILE_DISCRIMINATOR_LENGTH]}"
+    words = label.strip() if label is not None else ""
+    if not words:
+        return PRODUCT_IDENTITY.prose_name
+    return f"{PRODUCT_IDENTITY.prose_name}{_FOLDER_NAME_SEPARATOR}{words}"
 
 
 class ManagedArtifactKind(StrEnum):
