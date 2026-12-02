@@ -8,7 +8,7 @@ number, a position, or a label that reads like a total.
 
 Coverage is deliberately narrow and will stay that way until each modelo's
 settlement chain is modelled. `SETTLEMENT_SEMANTIC_ROLES` holds the grounded
-terminal-liquidación roles, Modelo 100 today; modelo 303's casillas carry
+terminal-liquidación roles, Modelo 100 and Modelo 390 today; modelo 303's casillas carry
 positional roles such as `dr303_23` that name no meaning, so this resolver
 returns nothing for them rather than guessing. A caller must render that
 absence as "not available", not as a blank or a zero.
@@ -43,15 +43,19 @@ SETTLEMENT_SEMANTIC_ROLES: Final = frozenset(
     {
         "irpf_cuota_resultante_autoliquidacion",
         "irpf_resultado_declaracion",
+        "iva_resultado_liquidacion",
     }
 )
 """Terminal-liquidación `semantic_role` values, per settlement-bearing modelo.
 
 Grounded in the #39 settlement-completeness audit: Modelo 100 cuota resultante
 de la autoliquidación (casilla 0595, the liability before pagos a cuenta) and
-resultado de la declaración (0670).
+resultado de la declaración (0670); Modelo 390 resultado de la liquidación
+(box 86), which its record design prints as "7. Resultado liquidación anual -
+Resultado de la liquidación [86]". The 390's record design states no "tipo de
+declaración", so its result is named by this role, never by a sign rule.
 
-Modelo 100 today. Extend as further modelos' settlement chains are modelled --
+Modelo 100 and Modelo 390 today. Extend as further modelos' settlement chains are modelled --
 and only from the official record design for that modelo, because the whole
 point of reading a declared role is that nobody has to infer which cell is the
 result. A modelo absent here yields no settlement casilla, which is a safe
@@ -60,7 +64,7 @@ no authority.
 """
 
 
-DECLARATION_RESULT_SEMANTIC_ROLES: Final = frozenset({"irpf_resultado_declaracion"})
+DECLARATION_RESULT_SEMANTIC_ROLES: Final = frozenset({"irpf_resultado_declaracion", "iva_resultado_liquidacion"})
 """The roles that name a declaration's FINAL result -- a strict subset of the above.
 
 Both settlement roles are terminal-liquidación cells, and both must be computed
