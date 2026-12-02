@@ -3889,6 +3889,7 @@ def _write_filed_part(directory: Path) -> None:
         _write(directory, "file-130.json", recorded)
         _write_form(directory, filed, "modelo-130-1T-filed")
         _write_waiting_correction(directory, filed, recorded)
+        _write_filing_reads(directory, filed, "130-filed")
         _write_receipt_import(directory, filed)
         # Nothing was ever read from the AEAT in this profile, so its list is incomplete.
         _write_list(directory, filed, "declarations-incomplete")

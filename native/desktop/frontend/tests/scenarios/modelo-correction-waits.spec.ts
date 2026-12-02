@@ -44,9 +44,12 @@ test("a correction that waits on the justificante says so and opens the step tha
   expect(waiting!.receipt_door_words).toBeTruthy();
   await openHistory(target);
 
-  const correct = target.getByRole("button", {
-    name: label("workspace.modelo.correction.title"),
-  });
+  // The history's own door, not the filed banner's, which only leads here.
+  const correct = target
+    .getByRole("tabpanel", { name: label("workspace.modelo.history.title") })
+    .getByRole("button", {
+      name: label("workspace.modelo.correction.title"),
+    });
   await expect(correct).toBeDisabled();
   const reason = target.locator(`[data-correction-waits=${waiting!.gap}]`);
   await expect(reason).toContainText(waiting!.words);
