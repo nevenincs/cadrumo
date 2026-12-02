@@ -943,6 +943,8 @@ mod tests {
             entries[0].message,
             "agent_admission_timing: admitted in 1310 ms"
         );
+        assert_eq!(entries[0].level, Some(Level::Debug));
+        assert_eq!(entries[1].level, Some(Level::Debug));
         assert_eq!(entries[0].context["service_admitted"], true);
         assert_eq!(entries[0].context["service_elapsed_ms"], 1310);
         assert_eq!(
@@ -972,7 +974,7 @@ mod tests {
             entries[0].message,
             "setup_admission_read: local_models read unanswered in 21000 ms"
         );
-        assert_eq!(entries[0].level, Some(Level::Info));
+        assert_eq!(entries[0].level, Some(Level::Debug));
         assert_eq!(entries[0].context["service_read"], "local_models");
         assert_eq!(entries[0].context["service_outcome"], "unanswered");
         assert_eq!(entries[0].context["service_elapsed_ms"], 21_000);
