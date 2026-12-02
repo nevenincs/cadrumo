@@ -116,3 +116,15 @@ export function entryField(
     ? { kind: "decimal" }
     : field;
 }
+
+/** What an editor for a new value is called: by its box number where the
+ * form prints one, else by the words the form shows it with, never a "box"
+ * with no number. */
+export const newValueLabel = (
+  t: Translate,
+  box: string | null | undefined,
+  words: string,
+): string =>
+  box
+    ? t("workspace.modelo.editor.new_value_for_box", { box })
+    : t("workspace.modelo.editor.new_value_for_named", { label: words });

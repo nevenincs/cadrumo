@@ -12649,6 +12649,7 @@ workspace:
         text: Text lliure.
         year: Un any de quatre xifres.
       new_value_for_box: 'Casella {box}: valor nou'
+      new_value_for_named: '{label}: valor nou'
       not_checked: Ara no s'ha pogut comprovar aquest valor, així que no s'ha desat.
         Torna-ho a provar.
       open_area: Obre {area}

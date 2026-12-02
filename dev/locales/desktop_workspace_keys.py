@@ -474,6 +474,7 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.editor.cancel",
         "workspace.modelo.editor.confirm",
         "workspace.modelo.editor.new_value_for_box",
+        "workspace.modelo.editor.new_value_for_named",
         "workspace.modelo.editor.not_checked",
         "workspace.modelo.editor.reading",
         "workspace.modelo.editor.replace_here",

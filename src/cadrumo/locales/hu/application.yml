@@ -3720,6 +3720,8 @@ application:
       lead: Ez a számítás korlátokat jelez, és az export változatlanul tartalmazza
         őket. Olvasd el őket, mielőtt támaszkodsz rá.
     finding_fact:
+      binding_box: a(z) [%{box}] rovat
+      binding_named: „%{label}”
       box_unnumbered: számozatlan
       date_unknown: nem rögzített
       modelo_unknown: ismeretlen
@@ -3797,23 +3799,22 @@ application:
         %{target_filing_year}, %{target_period} időszak) áthozott kompenzálandó egyenleg
         %{value}: ez a(z) %{source_filing_year}. évi %{source_period} időszakra általad
         megadott nyitóegyenleg, nem egy benyújtott bevallás.'
-      cross_period_dependency_attestation_conflict: A Modelo %{source_modelo} (%{source_filing_year},
-        %{source_period} időszak) alapján a(z) [%{stated_binding}] rovathoz %{value}
-        összeget adtál meg, de most már létezik hozzá bevallás más összeggel. Ennek
-        a bevallásnak (Modelo %{target_modelo}, %{target_filing_year}, %{target_period}
-        időszak) azt kell követnie, ezért add meg újra az összeget, vagy vond vissza
-        a megadásodat.
-      cross_period_dependency_operator_attested: Az alkalmazás nem tárol kiszámított
+      cross_period_dependency_attestation_conflict: 'A Modelo %{source_modelo} (%{source_filing_year},
+        %{source_period} időszak) alapján %{value} összeget adtál meg ehhez: %{stated_binding}.
+        Most azonban már létezik hozzá bevallás más összeggel. Ennek a bevallásnak
+        (Modelo %{target_modelo}, %{target_filing_year}, %{target_period} időszak)
+        azt kell követnie, ezért add meg újra az összeget, vagy vond vissza a megadásodat.'
+      cross_period_dependency_operator_attested: 'Az alkalmazás nem tárol kiszámított
         bevallást a Modelo %{source_modelo} (%{source_filing_year}, %{source_period}
-        időszak) számára, ezért a(z) %{value} összeg, amelyet ez a bevallás (Modelo
-        %{target_modelo}, %{target_filing_year}, %{target_period} időszak) belőle
-        a(z) [%{stated_binding}] rovatba átvesz, az általad megadott érték. Őrizd
-        meg a korábbi bevallást bizonyítékként.
-      cross_period_dependency_operator_attested_set_aside: Az ebben a bevallásban
+        időszak) számára, ezért ez a bevallás (Modelo %{target_modelo}, %{target_filing_year},
+        %{target_period} időszak) ehhez az általad megadott %{value} összeget veszi
+        át belőle: %{stated_binding}. Őrizd meg a korábbi bevallást bizonyítékként.'
+      cross_period_dependency_operator_attested_set_aside: 'Az ebben a bevallásban
         (Modelo %{target_modelo}, %{target_filing_year}, %{target_period} időszak)
         bejelölt rovataid félreteszik a Modelo %{source_modelo} (%{source_filing_year},
-        %{source_period} időszak) bevallását, ezért a(z) [%{stated_binding}] rovatba
-        átvett %{value} összeg az általad megadott érték. Őrizd meg az összeg bizonyítékát.
+        %{source_period} időszak) bevallását, ezért ez a bevallás ehhez az általad
+        megadott %{value} összeget veszi át: %{stated_binding}. Őrizd meg az összeg
+        bizonyítékát.'
       cross_period_dependency_unclean: Ez a bevallás a Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) adatait használja, és abban még megoldatlan problémák
         vannak. Előbb ott oldd meg őket.

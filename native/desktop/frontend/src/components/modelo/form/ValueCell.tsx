@@ -21,7 +21,7 @@ import type { SourceSurface } from "../../../shell/modeloContract/modeloWork";
 import type { PublicModeloFormField } from "../../../shell/modeloContract/modeloWorkForm";
 import { factsGap } from "../../../shell/compose";
 import { useStrings, type Translate } from "../../../shell/strings";
-import { entryField } from "./entryField";
+import { entryField, newValueLabel } from "./entryField";
 import { ORIGIN_LOOK, TONE_TEXT } from "./originLook";
 import type { EntryOutcome, FormSession, StagedEdit } from "./session";
 import { stagedText } from "./stagedWords";
@@ -287,9 +287,7 @@ export function ValueCell({
   const t = useStrings();
   const [replacing, setReplacing] = useState(false);
   const fromSource = field.editability === "overridable_source" && !staged;
-  const label = t("workspace.modelo.editor.new_value_for_box", {
-    box: field.box ?? "",
-  });
+  const label = newValueLabel(t, field.box, field.label.text);
   if (editing && editable && grammar && (!fromSource || replacing))
     return (
       <Editor

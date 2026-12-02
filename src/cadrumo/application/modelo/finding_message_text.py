@@ -354,9 +354,11 @@ def _box(value: FindingFactValue, box_words: Mapping[str, str], language: Output
 def _binding(
     value: FindingFactValue, box_words: Mapping[str, str], modelo: str | None, language: OutputLanguage
 ) -> str:
-    """The box the form fills from a binding, else the label the binding declares, never its identifier.
+    """The box the form fills from a binding, else the words it shows it with or its label, never its identifier.
 
-    Several bindings joined by ``|`` are each written so, in turn.
+    The result is a whole phrase the sentence names it by: a numbered box as
+    that box, words as a quoted name, so no sentence puts a name where a box
+    number goes. Several bindings joined by ``|`` are each written so, in turn.
     """
     if BINDING_LIST_SEPARATOR in str(value):
         return ", ".join(
@@ -367,12 +369,20 @@ def _binding(
     text = str(value)
     words = box_words.get(text)
     if words is not None and words:
-        return words
+        return _box_phrase(words, language) if _BOX_NUMBER.fullmatch(words) else _named_phrase(words, language)
     if modelo is not None:
         label = binding_label_text(modelo, text, locale=language.value)
         if label != text:
-            return label
-    return _in_words(_UNNUMBERED_BOX_LOCALE_KEY, language)
+            return _named_phrase(label, language)
+    return _box_phrase(_in_words(_UNNUMBERED_BOX_LOCALE_KEY, language), language)
+
+
+def _box_phrase(box: str, language: OutputLanguage) -> str:
+    return tr("application.modelo.finding_fact.binding_box", locale=language.value, box=box)
+
+
+def _named_phrase(words: str, language: OutputLanguage) -> str:
+    return tr("application.modelo.finding_fact.binding_named", locale=language.value, label=words)
 
 
 def _boxes(value: FindingFactValue, box_words: Mapping[str, str], language: OutputLanguage) -> str:

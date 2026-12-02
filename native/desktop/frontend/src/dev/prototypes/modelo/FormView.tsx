@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { TypedField } from "@/components/editors/TypedField";
-import { entryField } from "@/components/modelo/form/entryField";
+import { entryField, newValueLabel } from "@/components/modelo/form/entryField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -319,9 +319,11 @@ function ValueEditor({
         autoFocus
         value={text}
         onChange={setText}
-        aria-label={w("workspace.modelo.editor.new_value_for_box", locale, {
-          box: field.box ?? "",
-        })}
+        aria-label={newValueLabel(
+          translator(locale),
+          field.box,
+          field.label.text,
+        )}
       />
     </span>
   );

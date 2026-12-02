@@ -12597,6 +12597,7 @@ workspace:
         text: Szabad szöveg.
         year: Négyjegyű évszám.
       new_value_for_box: '{box}. rovat: új érték'
+      new_value_for_named: '{label}: új érték'
       not_checked: Ezt az értéket most nem sikerült ellenőrizni, ezért nem maradt
         meg. Próbáld újra.
       open_area: '{area} megnyitása'

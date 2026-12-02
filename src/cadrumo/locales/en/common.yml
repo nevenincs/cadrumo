@@ -12403,6 +12403,7 @@ workspace:
         text: Free text.
         year: A four-digit year.
       new_value_for_box: 'Box {box}: new value'
+      new_value_for_named: '{label}: new value'
       not_checked: This value could not be checked just now, so it was not kept. Try
         again.
       open_area: Open {area}

@@ -12681,6 +12681,7 @@ workspace:
         text: Texto libre.
         year: Un año de cuatro cifras.
       new_value_for_box: 'Casilla {box}: nuevo valor'
+      new_value_for_named: '{label}: nuevo valor'
       not_checked: Ahora no se ha podido comprobar este valor, así que no se ha guardado.
         Vuelve a intentarlo.
       open_area: Abrir {area}
