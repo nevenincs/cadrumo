@@ -724,6 +724,9 @@ modelo:
           field:
             title: 'Modelo 303: annual turnover, form applicable from February and
               Q2 2026'
+        modelo-303-tipo-rates-2022:
+          field:
+            title: 'Modelo 303: general regime, rate %, 2022'
       field:
         official_name: Modelo 303. Value Added Tax. Self-assessment.
         title: VAT. Self-assessment (quarterly)

@@ -739,6 +739,9 @@ modelo:
           field:
             title: 'Modelo 303: volumen anual de operaciones, formulario aplicable
               desde febrero y el segundo trimestre de 2026'
+        modelo-303-tipo-rates-2022:
+          field:
+            title: 'Modelo 303: régimen general, tipo %, ejercicio 2022'
       field:
         official_name: Modelo 303. Impuesto sobre el Valor Añadido. Autoliquidación.
         title: IVA. Autoliquidación (trimestral)
