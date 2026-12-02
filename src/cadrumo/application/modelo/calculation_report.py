@@ -797,7 +797,7 @@ def entered_casilla_ids(
 ) -> tuple[CasillaId, ...]:
     """The reported boxes the filer typed a figure for, in report order; a blank entry states nothing.
 
-    The revision's replay inputs also hold every figure a source fed a box,
+    The :class:`CalculationRevision`'s replay inputs also hold every figure a source fed a box,
     such as an invoice's base, and the zeros the calculation was given for
     boxes nobody filled. Only the operator layer records what the filer typed.
     A calculation saved without that layer cannot say; of its replay inputs,
