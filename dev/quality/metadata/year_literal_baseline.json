@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11750,
+  "count": 11748,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
