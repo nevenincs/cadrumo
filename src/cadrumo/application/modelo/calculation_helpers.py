@@ -36,10 +36,11 @@ from ...domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
     bundled_indexed_authority,
 )
-from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids
+from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, revision_bindings_by_id
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ...domain.calculations.registry.bindings import CasillaObservation, resolve_available_bound_inputs_by_casilla_id
 from ...domain.calculations.registry.casilla_membership import casillas_by_id, text_family_casilla_ids
+from ...domain.calculations.registry.formula_initial_values import previous_filing_has_no_source_period
 from ...domain.calculations.registry.formula_runtime import (
     RegistryCalculationEntry,
     RegistryCalculationResult,
@@ -532,6 +533,8 @@ def _recalculate_amendment(
     inputs = _amendment_numeric_inputs(
         source_revision, formulas, text_ids, {**stated_bound_inputs, **overrides, **prior_paid_values}
     )
+    for casilla_id in _proven_zero_carry_casilla_ids(snapshot, decimal_bindings):
+        inputs.pop(casilla_id, None)
     text_inputs = {key: raw for key, raw in source_revision.input_values_by_casilla_id.items() if key in text_ids}
     resolved_binding_ids = {*decimal_bindings, *enum_bindings, *date_bindings, *boolean_bindings}
     missing_binding_ids = tuple(
@@ -562,6 +565,31 @@ def _recalculate_amendment(
         recalculate_from_binding_ids=_changed_binding_ids(bindings, source_revision.binding_overrides),
     )
     return result, inputs, text_inputs
+
+
+def _proven_zero_carry_casilla_ids(
+    snapshot: RegistrySnapshot,
+    decimal_bindings: Mapping[BindingId, Decimal],
+) -> frozenset[CasillaId]:
+    """Return the bound casillas whose carry names no earlier period to read for this declaration's period.
+
+    Such a casilla (the first quarter's earlier-quarter carries) holds the zero
+    the calculation supplies by definition; the filed figure replayed as an
+    input would enter the box without the binding value that is its source of
+    truth, so the correction leaves the calculation to supply it again.
+    """
+    bindings_by_id = revision_bindings_by_id(snapshot.revision)
+    proven_zero: set[CasillaId] = set()
+    for casilla in snapshot.revision.casillas:
+        binding_ids = bound_casilla_binding_ids(casilla)
+        if not binding_ids or any(binding_id in decimal_bindings for binding_id in binding_ids):
+            continue
+        bindings = [bindings_by_id[binding_id] for binding_id in binding_ids if binding_id in bindings_by_id]
+        if bindings and all(
+            previous_filing_has_no_source_period(binding, target_period=snapshot.period) for binding in bindings
+        ):
+            proven_zero.add(casilla.id)
+    return frozenset(proven_zero)
 
 
 def _amendment_numeric_inputs(

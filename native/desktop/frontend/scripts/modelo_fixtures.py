@@ -111,19 +111,9 @@ RULES_INCOMPLETE_MANIFEST = "scenario-rules-incomplete"
 LANGUAGES = ("en", "es", "ca", "hu")
 #: The operator the desktop names on requests that take an actor, as src/shell/modelo.ts states it.
 ACTOR = "operator:desktop-modelo"
-#: What the operator answers for the filed 130: the earlier Renta's activity income and the earlier-filing figures.
-FILED_130_ANSWERS: tuple[tuple[str, str], ...] = (
-    ("irpf.previous_year_economic_activity_net_income", "13000"),
-    ("modelo-130-resultados-negativos-anteriores", "0"),
-    ("modelo-130-pagos-fraccionados-anteriores", "0"),
-)
-#: The earlier Renta's activity income, which a clean check reads from that Renta as filed rather than as an answer.
-FILED_RENTA_BINDING = "irpf.previous_year_economic_activity_net_income"
-#: What the operator answers for the cleanly checked 130: the earlier-filing figures no filed source states.
-#: An answer differing from a filed source's figure would block the check until it was resolved.
-CLEAN_130_ANSWERS: tuple[tuple[str, str], ...] = tuple(
-    answer for answer in FILED_130_ANSWERS if answer[0] != FILED_RENTA_BINDING
-)
+#: What the operator answers for the filed first-quarter 130: the earlier Renta's activity income. The first quarter's
+#: earlier-quarter carries (casillas 05 and 15) are a proven zero the calculation supplies and refuses as an answer.
+FILED_130_ANSWERS: tuple[tuple[str, str], ...] = (("irpf.previous_year_economic_activity_net_income", "13000"),)
 #: The catalogue persona every Modelo 130, 303, 347 and 390 profile starts from, whose fiscal year the declarations
 #: are of and whose clock every envelope is read on.
 ACTIVITY_PERSONA = "autonomo-fontanero"
@@ -1324,36 +1314,19 @@ def _check_refused_on_divergence(work: Any) -> None:
 
 
 def _check_clean(work: Any) -> Any:
-    """Answer the earlier-filing figures, calculate and check a Modelo 130 cleanly; the check's result.
+    """Calculate and check a first-quarter Modelo 130 cleanly; the check's result.
 
-    A clean check needs the operator's answers to the earlier-filing figures
-    and the earlier Renta the 130 reads present as filed AEAT evidence under
-    the persona's own tax id. That Renta's activity income is read from it, not
-    answered: an answer differing from the filed figure is a divergence the
-    check refuses. The profile books no activity in its ledger:
+    A clean check needs the earlier Renta the 130 reads present as filed AEAT
+    evidence under the persona's own tax id. That Renta's activity income is
+    read from it, not answered: an answer differing from the filed figure is a
+    divergence the check refuses. The first quarter's earlier-quarter carries
+    are a proven zero, so nothing is answered. The profile books no activity in its ledger:
     the bank-dated income, expense and retención boxes are capped below
     filing grade, so only their proven zero lets the check pass.
     """
     from cadrumo.adapters.persistence.profile.tests.cross_period_seeding import seed_clean_cross_period_sources
-    from cadrumo.application.modelo.edit_models import (
-        ModeloBindingEditIntentV1,
-        ModeloEditBindingAddressV1,
-        ModeloEditBindingIntentKind,
-    )
     from cadrumo.entrypoints.adapter_composition_work_ports import build_filing_action_ports
 
-    applied = work.apply(
-        binding=tuple(
-            ModeloBindingEditIntentV1(
-                address=ModeloEditBindingAddressV1(binding_id=binding_id),
-                kind=ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE,
-                value=value,
-            )
-            for binding_id, value in CLEAN_130_ANSWERS
-        )
-    )
-    if applied.refusal is not None:
-        raise SystemExit(f"the 130's answers were refused: {applied.refusal!r}")
     ports = build_filing_action_ports(bucket_id=work.work_unit.bucket_id, operation=work.operation)
     seed_clean_cross_period_sources(
         work.work_unit,
@@ -1969,7 +1942,7 @@ def _calculate_renta_with(work: Any, answers: tuple[tuple[str, str], ...], *, bo
 
 
 def _answer_quarter(work: Any) -> None:
-    """Calculate the first-quarter Modelo 130 with the answers to the earlier-filing figures it refuses without."""
+    """Calculate the first-quarter Modelo 130 with the earlier Renta's activity income it refuses without."""
     from cadrumo.application.modelo.edit_models import (
         ModeloBindingEditIntentV1,
         ModeloEditBindingAddressV1,
