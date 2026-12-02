@@ -83,7 +83,6 @@ from .preconditions import (
     build_modelo_precondition_failure_for_scenario,
 )
 from .reconciliation_sources import ReconciliationSourceNeed, source_declaration_need
-from .verification_finding_contracts import DECLARED_OPENING_BALANCE_CARRIED_KEY
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -640,7 +639,7 @@ def _cross_period_declared_opening_balance_finding(
     return ModeloVerificationFinding(
         kind=ModeloVerificationFindingKind.ADVISORY,
         severity=ModeloVerificationFindingSeverity.WARNING,
-        message_locale_key=DECLARED_OPENING_BALANCE_CARRIED_KEY,
+        message_locale_key="application.modelo.findings.cross_period_declared_opening_balance",
         message_facts={
             "source_modelo": requirement.source_modelo,
             "source_filing_year": requirement.filing_year,

@@ -1216,8 +1216,9 @@ application:
         de generar el resultat automàtic.
       local_recurrence_zero: La recurrència local del Model 303 estableix una compensació
         a traslladar de zero.
-      no_usable_authority: No hi ha cap observació de la cartera de l'AEAT ni recurrència
-        local utilitzable per a la compensació anterior del Model 303.
+      no_usable_authority: 'No hi ha cap saldo per compensar de períodes anteriors
+        del model 303 que es pugui fer servir: no hi ha cap lectura de la teva cartera
+        de l''AEAT, ni una declaració anterior, ni un saldo inicial que hagis registrat.'
       stale_wallet_local_recurrence_requires_override: L'observació de la cartera
         de l'AEAT està desactualitzada; la recurrència local requereix una anul·lació
         expressa del contribuent abans de generar el resultat automàtic.
@@ -3835,6 +3836,10 @@ application:
         declaració relacionada.'
       cross_period_activity_start_missing: El model %{target_modelo} de %{target_filing_year},
         període %{target_period}, necessita la data en què va començar la teva activitat.
+      cross_period_declared_opening_balance: 'El saldo per compensar que passa a aquesta
+        declaració (model %{target_modelo} de %{target_filing_year}, període %{target_period})
+        és %{value}: el saldo inicial que vas declarar per al període %{source_period}
+        de %{source_filing_year}, no una declaració presentada.'
       cross_period_dependency_attestation_conflict: Vas indicar %{value} per a la
         casella [%{stated_binding}] a partir del model %{source_modelo} de %{source_filing_year},
         període %{source_period}, però ara n'existeix una declaració amb una altra
@@ -3921,6 +3926,9 @@ application:
       invoice_source_document_missing: La factura rebuda %{invoice_number} dedueix
         IVA, però els teus registres no en guarden el document. Obre la factura i
         adjunta'n el PDF o la factura electrònica.
+      issued_invoice_source_document_missing: La factura emesa %{invoice_number} del
+        %{invoice_date}, per %{invoice_total}, repercuteix IVA, però els teus registres
+        no en guarden la còpia. Obre la factura i adjunta'n el PDF o la factura electrònica.
       iva_compensation_annual_source_evidence_failure: El model 390 necessita les
         dades dels teus models 303 de l'any, i encara hi ha incidències pendents amb
         aquestes dades (%{source_issue_count}), així que aquesta declaració no es
@@ -4596,6 +4604,7 @@ application:
         amend_filed_declaration: Comprova si el canvi del perfil afecta la declaració
           presentada i, si l'afecta, inicia una complementària o rectificació.
         attach_document: Adjunta el justificant a l'apunt dels teus registres.
+        attach_invoice_document: Obre la factura i adjunta'n el document.
         await_update: Encara no es pot resoldre aquí. Actualitza l'aplicació quan
           hi hagi una versió que ho cobreixi.
         calculate_again: Torna a calcular la declaració.
@@ -4603,6 +4612,9 @@ application:
           zero. Si no, corregeix-la allà i torna a calcular.
         check_condition: Comprova que es compleix la condició que indica. Si no, corregeix
           la casella i torna a calcular.
+        check_declared_opening_balance: Comprova el saldo inicial que vas declarar
+          al Saldo d'IVA per compensar. Si no és correcte, corregeix-lo allà i torna
+          a calcular.
         check_earlier_figures: Comprova'n les xifres amb la declaració que vas presentar
           a l'AEAT abans de registrar aquesta com a presentada.
         check_possible_reduction: Comprova si et correspon. Si és així, escriu-la

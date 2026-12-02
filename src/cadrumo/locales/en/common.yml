@@ -12776,12 +12776,12 @@ workspace:
           taxpayer_override: Taxpayer-declared amount
         divergence:
           override: Explicit taxpayer override
-        not_reported: Not reported
+        not_reported: Not checked with the AEAT
         provenance:
-          operator_correction: Opening balance corrected by an operator
-          operator_seed: Opening balance declared by an operator
+          operator_correction: Opening balance you corrected
+          operator_seed: Opening balance you declared
         reconciliation_outcome: Reconciliation outcome
-        register_status: Register status
+        register_status: Status at the AEAT
         selected_source: Selected source
         source: Source
       recorded: Recorded locally. This action does not recalculate the declaration.

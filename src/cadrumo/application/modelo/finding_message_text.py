@@ -196,8 +196,6 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "expected": FindingFactKind.OFFICIAL_CODE,
         # Numbers printed on the filer's own documents.
         "invoice_number": FindingFactKind.DOCUMENT_NUMBER,
-        # The other party printed on the filer's own invoice, kept as written.
-        "invoice_counterparty": FindingFactKind.DOCUMENT_NUMBER,
         # An invoice's total, written in the currency its own fact names.
         "invoice_total": FindingFactKind.MONEY,
         "invoice_currency": FindingFactKind.TECHNICAL,

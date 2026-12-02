@@ -12978,12 +12978,12 @@ workspace:
           taxpayer_override: Adózó által megadott összeg
         divergence:
           override: Kifejezett adózói felülbírálat
-        not_reported: Nincs megadva
+        not_reported: Az AEAT-nál nincs ellenőrizve
         provenance:
-          operator_correction: Kezelő által javított nyitóegyenleg
-          operator_seed: Kezelő által megadott nyitóegyenleg
+          operator_correction: Az általad javított nyitóegyenleg
+          operator_seed: Az általad megadott nyitóegyenleg
         reconciliation_outcome: Egyeztetés eredménye
-        register_status: Nyilvántartási állapot
+        register_status: Állapot az AEAT-nál
         selected_source: Kiválasztott forrás
         source: Forrás
       recorded: Helyileg rögzítve. Ez a művelet nem számítja újra a bevallást.

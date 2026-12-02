@@ -1154,8 +1154,9 @@ application:
         is produced.
       local_recurrence_zero: The local Modelo 303 recurrence establishes a zero compensación
         to carry forward.
-      no_usable_authority: There is no AEAT wallet observation and no usable local
-        recurrence for the previous Modelo 303 compensación.
+      no_usable_authority: 'There is no usable balance to offset from earlier Modelo
+        303 periods: no reading of your AEAT wallet, no earlier return and no opening
+        balance you recorded.'
       stale_wallet_local_recurrence_requires_override: The AEAT wallet observation
         is stale; the local recurrence requires an express taxpayer override before
         the automatic result is produced.
@@ -3655,6 +3656,10 @@ application:
         are missing.'
       cross_period_activity_start_missing: Modelo %{target_modelo} for %{target_filing_year},
         period %{target_period}, needs the date your activity started.
+      cross_period_declared_opening_balance: 'The balance to offset carried into this
+        declaration (modelo %{target_modelo} for %{target_filing_year}, period %{target_period})
+        is %{value}: the opening balance you declared for period %{source_period}
+        of %{source_filing_year}, not a filed return.'
       cross_period_dependency_attestation_conflict: You stated %{value} for box [%{stated_binding}]
         from modelo %{source_modelo} of %{source_filing_year}, period %{source_period},
         but a declaration for it now exists with another figure. This declaration
@@ -3736,6 +3741,9 @@ application:
       invoice_source_document_missing: Received invoice %{invoice_number} deducts
         IVA, but your records do not hold its document. Open the invoice and attach
         its PDF or e-invoice.
+      issued_invoice_source_document_missing: Issued invoice %{invoice_number} of
+        %{invoice_date}, for %{invoice_total}, charges IVA, but your records do not
+        hold its copy. Open the invoice and attach its PDF or e-invoice.
       iva_compensation_annual_source_evidence_failure: Modelo 390 needs figures from
         your modelo 303 returns for the year, and issues with them are still open
         (%{source_issue_count}), so this declaration cannot be completed.
@@ -4373,6 +4381,7 @@ application:
         amend_filed_declaration: Check whether the profile change affects the filed
           return, and if it does, start an amendment of it.
         attach_document: Attach the document to the entry in your records.
+        attach_invoice_document: Open the invoice and attach its document.
         await_update: This cannot be resolved here yet. Update the application once
           a version that covers it is available.
         calculate_again: Calculate the declaration again.
@@ -4380,6 +4389,9 @@ application:
           If it did not, correct it there, then calculate again.
         check_condition: Check that the condition it names is met. If it is not, correct
           the box, then calculate again.
+        check_declared_opening_balance: Check the opening balance you declared in
+          the IVA compensation balance. If it is wrong, correct it there, then calculate
+          again.
         check_earlier_figures: Check its figures against the declaration you submitted
           to AEAT before you record this one as filed.
         check_possible_reduction: Check whether it applies to you. If it does, enter

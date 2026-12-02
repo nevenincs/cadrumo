@@ -13060,12 +13060,12 @@ workspace:
           taxpayer_override: Importe declarado por el contribuyente
         divergence:
           override: Sustitución expresa del importe por el contribuyente
-        not_reported: No informado
+        not_reported: No consultado en la AEAT
         provenance:
-          operator_correction: Saldo inicial corregido por un operador
-          operator_seed: Saldo inicial declarado por un operador
+          operator_correction: Saldo inicial que corregiste
+          operator_seed: Saldo inicial que declaraste
         reconciliation_outcome: Resultado de la conciliación
-        register_status: Estado del registro
+        register_status: Estado en la AEAT
         selected_source: Origen seleccionado
         source: Origen
       recorded: Registrado localmente. Esta acción no recalcula la declaración.

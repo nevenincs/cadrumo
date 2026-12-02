@@ -14,10 +14,12 @@ from cadrumo.adapters.persistence.profile.calculation_observations import (
     IvaWalletDecisionRepository,
 )
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
+from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.application.calculations.binding_prefill import (
     BindingPrefillReport,
     extract_modelo_303_local_iva_compensation_recurrence,
 )
+from cadrumo.application.calculations.iva_compensation_history import seed_iva_compensation_period
 from cadrumo.application.calculations.iva_wallet_reconciliation import reconcile_modelo_303_iva_compensation
 from cadrumo.application.calculations.observations_repository import ObservationSourceKind, ResultDispositionProjection
 from cadrumo.application.calculations.tests.filing_evidence import general_m303_filing_evidence
@@ -26,6 +28,9 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
 )
 from cadrumo.application.modelo.iva_wallet_gate import resolve_iva_compensation_decision_for_calculation
 from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
+from cadrumo.application.modelo.verification_finding_contracts import DECLARED_OPENING_BALANCE_CARRIED_KEY
+from cadrumo.application.modelo.work_form_findings import ModeloFormIssue
 from cadrumo.application.persistence_errors import PersistenceDegradationError
 from cadrumo.application.user_profile.projections import profile_path_values_for_bucket
 from cadrumo.core.observed_header_fact import ObservedHeaderFact
@@ -40,6 +45,7 @@ from cadrumo.domain.iva_compensation.reconciliation import (
     IvaCompensationOverride,
     IvaCompensationReconciliationDecision,
 )
+from cadrumo.domain.modelos.verification_report import ModeloVerificationFinding, VerificationReport
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import calculation_ports_for_test
 from cadrumo.entrypoints.tests.profile_persistence.iva_wallet_engine_support import (
     DECIDED_AT,
@@ -62,11 +68,17 @@ from cadrumo.entrypoints.tests.profile_persistence.iva_wallet_engine_support imp
     wallet_observation,
     work_unit_repositories,
     work_unit_repositories_with_modelo_303_work_unit,
+    workflow_profile,
 )
 from cadrumo.entrypoints.tests.profile_persistence.m303_annual_ledger_support import (
     M303_LEDGER_CUOTA,
     seed_m303_period_cuotas,
 )
+from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
+    build_test_certificate_secret_backend_factory,
+    build_test_verification_repository_bundle,
+)
+from cadrumo.tests.env_scope import ready_clave_settings
 
 from ....application.modelo.tests.filed_observation_fixture import persist_filed_revision_observation
 from .iva_wallet_engine_support import resolve_without_caller_inputs
@@ -1005,3 +1017,120 @@ def test_persisted_wallet_refresh_uses_the_supplied_evaluation_instant(
             assert refreshed.reason_identity == "stale_wallet_no_local_recurrence"
         else:
             assert refreshed.selected_amount == Decimal("1200.00")
+
+
+_CARRIED_ZERO_KEY = "application.modelo.findings.cross_period_zero_value_previous_filing"
+
+
+def _calculate_and_verify_2t(
+    *, work_repo, calc_repo, event_repo, operation: PinnedAuthorityOperation
+) -> VerificationReport:
+    """Calculate the 2T return against the stored 1T carry, then check it."""
+    work_unit = create_modelo_303_work_unit(
+        snapshot_303(period="2T"), work_unit_repository=work_repo, operation=operation
+    )
+    with calculation_ports_for_test(
+        bucket_id=work_repo.bucket_id,
+        work_unit_repository=work_repo,
+        calculation_repository=calc_repo,
+        bucket_event_repository=event_repo,
+    ) as ports:
+        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+        revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
+            work_unit.work_unit_id,
+            actor="operator",
+            casilla_inputs={},
+            binding_values=modelo_303_engine_inputs(),
+            iva_compensation_decision=None,
+            filing_period_date=date(2026, 6, 30),
+            ports=ports,
+            clock=DECIDED_AT,
+            filing_instance_evidence=general_m303_filing_evidence(
+                work_unit.period, reference="test:iva-wallet-engine-integration", operation=operation
+            ),
+        ).revision
+    assert revision.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("0")
+    with bundled_indexed_authority().operation() as verify_operation:
+        return verify_modelo_revision_with_preconditions(
+            revision.calculation_revision_id,
+            certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
+            verification_repositories=build_test_verification_repository_bundle(),
+            actor="operator",
+            workflow_profile=workflow_profile(TAXPAYER_NIF),
+            settings=ready_clave_settings(TAXPAYER_NIF),
+            clock=DECIDED_AT,
+            operator_scope_ports=build_operator_scope_ports(),
+            operation=verify_operation,
+        ).report
+
+
+def _findings_keyed(report: VerificationReport, key: str) -> list[ModeloVerificationFinding]:
+    return [finding for finding in report.findings if finding.message_locale_key == key]
+
+
+def test_a_carried_zero_the_person_declared_is_named_as_their_opening_balance(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    """A zero carried from an opening balance the person declared is not said to come from an earlier return.
+
+    No Modelo 303 for 1T exists: the zero is the person's own statement (LIVA
+    art. 99 Cinco carries the balance; the person declared it), so checking 2T
+    names it as their declared opening balance and asks them to check that figure.
+    """
+    with secure_backend(tmp_path):
+        store_operator_profile()
+        seed_iva_compensation_period(
+            taxpayer_nif=TAXPAYER_NIF,
+            period=period(TARGET_YEAR, "1T"),
+            amount=Decimal("0"),
+            seeded_at=DECIDED_AT,
+            repository=IvaCompensationHistoryRepository(),
+            operation=operation,
+        )
+        work_repo, calc_repo, event_repo = work_unit_repositories()
+        report = _calculate_and_verify_2t(
+            work_repo=work_repo, calc_repo=calc_repo, event_repo=event_repo, operation=operation
+        )
+
+    assert _findings_keyed(report, _CARRIED_ZERO_KEY) == []
+    (declared,) = _findings_keyed(report, DECLARED_OPENING_BALANCE_CARRIED_KEY)
+    facts = declared.message_facts
+    assert (facts["source_modelo"], facts["source_filing_year"], facts["source_period"]) == ("303", TARGET_YEAR, "1T")
+    assert (facts["target_filing_year"], facts["target_period"]) == (TARGET_YEAR, "2T")
+    assert Decimal(str(facts["value"])) == Decimal("0")
+    assert (
+        ModeloFormIssue(finding=declared).action_locale_key
+        == "application.modelo.work_form.finding_action.check_declared_opening_balance"
+    )
+
+
+def test_a_zero_an_earlier_filed_return_carried_is_not_named_as_a_declared_balance(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    """A zero a filed 1T return passed on keeps the earlier-return wording.
+
+    The 1T return asked for a refund (LIVA art. 115), so nothing carries; that
+    zero comes from a real declaration, never from a balance the person declared.
+    """
+    with secure_backend(tmp_path):
+        work_unit_1t, revision_1t, work_repo, calc_repo, event_repo = _calculate_credit_1t(
+            taxpayer_nif=TAXPAYER_NIF, operation=operation
+        )
+        observations = CalculationObservationRepository()
+        persist_filed_revision_observation(
+            revision=revision_1t,
+            work_unit=work_unit_1t,
+            repository=observations,
+            captured_at=DECIDED_AT,
+            result_disposition=ResultDisposition.DEVOLUCION,
+            taxpayer_nif=TAXPAYER_NIF,
+            iva_compensation_history_repository=IvaCompensationHistoryRepository(
+                objects=observations.secure_object_repository
+            ),
+        )
+        report = _calculate_and_verify_2t(
+            work_repo=work_repo, calc_repo=calc_repo, event_repo=event_repo, operation=operation
+        )
+
+    assert _findings_keyed(report, DECLARED_OPENING_BALANCE_CARRIED_KEY) == []
+    assert len(_findings_keyed(report, _CARRIED_ZERO_KEY)) == 1

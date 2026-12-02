@@ -1206,8 +1206,9 @@ application:
         előtt.
       local_recurrence_zero: A helyi Modelo 303 ismétlődés nulla továbbvihető compensación
         összeget állapít meg.
-      no_usable_authority: Nincs sem AEAT tárcamegfigyelés, sem használható helyi
-        ismétlődés a korábbi Modelo 303 compensación összeghez.
+      no_usable_authority: 'Nincs felhasználható, korábbi Modelo 303 időszakokból
+        áthozott kompenzálandó egyenleg: nincs beolvasott AEAT-tárcaadat, korábbi
+        bevallás, sem általad rögzített nyitóegyenleg.'
       stale_wallet_local_recurrence_requires_override: Az AEAT tárcamegfigyelés elavult;
         a helyi ismétlődéshez az adózó kifejezett felülbírálata szükséges az automatikus
         eredmény előállítása előtt.
@@ -3788,6 +3789,10 @@ application:
         érték hiányzik.'
       cross_period_activity_start_missing: A Modelo %{target_modelo} bevalláshoz (%{target_filing_year},
         %{target_period} időszak) meg kell adni, mikor kezdte meg a tevékenységét.
+      cross_period_declared_opening_balance: 'Az ebbe a bevallásba (Modelo %{target_modelo},
+        %{target_filing_year}, %{target_period} időszak) áthozott kompenzálandó egyenleg
+        %{value}: ez a(z) %{source_filing_year}. évi %{source_period} időszakra általad
+        megadott nyitóegyenleg, nem egy benyújtott bevallás.'
       cross_period_dependency_attestation_conflict: A Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) alapján a(z) [%{stated_binding}] rovathoz %{value}
         összeget adtál meg, de most már létezik hozzá bevallás más összeggel. Ennek
@@ -3872,6 +3877,9 @@ application:
       invoice_source_document_missing: A(z) %{invoice_number} beérkezett számla IVA-t
         von le, de a nyilvántartásod nem őrzi a dokumentumát. Nyisd meg a számlát,
         és csatold a PDF-et vagy az e-számlát.
+      issued_invoice_source_document_missing: A(z) %{invoice_number} kiállított számla
+        (%{invoice_date}, %{invoice_total}) IVA-t számít fel, de a nyilvántartásod
+        nem őrzi a másolatát. Nyisd meg a számlát, és csatold a PDF-et vagy az e-számlát.
       iva_compensation_annual_source_evidence_failure: A Modelo 390-hez szükség van
         az év Modelo 303 bevallásainak adataira, és ezekkel kapcsolatban még %{source_issue_count}
         megoldatlan probléma van, ezért ez a bevallás nem fejezhető be.
@@ -4539,6 +4547,7 @@ application:
         amend_filed_declaration: Ellenőrizd, hogy a profil módosítása érinti-e a benyújtott
           bevallást, és ha igen, indíts önellenőrzést.
         attach_document: Csatold a bizonylatot a nyilvántartásaid megfelelő tételéhez.
+        attach_invoice_document: Nyisd meg a számlát, és csatold a dokumentumát.
         await_update: Ezt itt még nem lehet megoldani. Frissítsd az alkalmazást, amikor
           elérhető olyan verzió, amely kezeli.
         calculate_again: Számítsd ki újra a bevallást.
@@ -4546,6 +4555,8 @@ application:
           Ha nem, javítsd ki ott, majd számolj újra.
         check_condition: Ellenőrizd, hogy teljesül-e a megnevezett feltétel. Ha nem,
           javítsd a rovatot, majd számolj újra.
+        check_declared_opening_balance: Ellenőrizd az általad megadott nyitóegyenleget
+          a Továbbvihető IVA-egyenlegnél. Ha hibás, javítsd ki ott, majd számolj újra.
         check_earlier_figures: Mielőtt ezt a bevallást benyújtottként rögzíted, vesd
           össze a számaidat az AEAT-nál benyújtott bevallással.
         check_possible_reduction: Ellenőrizd, hogy vonatkozik-e rád. Ha igen, írd
