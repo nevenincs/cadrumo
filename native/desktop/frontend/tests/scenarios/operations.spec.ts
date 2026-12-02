@@ -202,7 +202,7 @@ test("more runs are read only when asked, after the continuation the page served
   await expect(runs(target)).toHaveCount(30);
   await expect(
     target.evaluate(() => window.__scenarioHostCalls ?? []),
-  ).resolves.toContain("operations 25 synthetic-run-24");
+  ).resolves.toContain("operations 25 synthetic-run-24 en");
   await expect(
     operationsPage(target).locator("[data-operations-count]"),
   ).toHaveText(label("desktop.operations.count", { shown: 30, total: 30 }));
