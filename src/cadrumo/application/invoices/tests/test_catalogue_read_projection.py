@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -217,8 +217,9 @@ def _paid_by(payment_id: str | None) -> Invoice:
 
 
 def test_a_stored_payment_reference_is_served_as_the_movement_it_names() -> None:
+    paid_on = _invoice().issued_at + timedelta(days=10)
     transfer = build_movement(
-        "cobro", amount="166.07", direction="INCOMING", on="2026-03-20", description="TRANSFERENCIA CLIENTE"
+        "cobro", amount="166.07", direction="INCOMING", on=paid_on.isoformat(), description="TRANSFERENCIA CLIENTE"
     )
     snapshot = CatalogueInvoiceSnapshot.from_invoice(
         _paid_by(transfer.transaction_id),
@@ -235,7 +236,7 @@ def test_a_stored_payment_reference_is_served_as_the_movement_it_names() -> None
         reference.movement.amount.decimal,
         reference.movement.currency,
         reference.movement.direction,
-    ) == (date(2026, 3, 20), "TRANSFERENCIA CLIENTE", "166.07", "EUR", TransactionDirection.INCOMING)
+    ) == (paid_on, "TRANSFERENCIA CLIENTE", "166.07", "EUR", TransactionDirection.INCOMING)
     assert CatalogueInvoiceSnapshot.model_validate_json(snapshot.model_dump_json()) == snapshot
 
 
@@ -265,7 +266,7 @@ def test_a_reference_refuses_a_movement_it_did_not_find() -> None:
             transaction_id="c" * 64,
             state="missing",
             movement=InvoiceReferencedMovementSnapshot(
-                date=date(2026, 3, 20),
+                date=_invoice().issued_at,
                 description="X",
                 amount=PublicDecimal(decimal="1.00"),
                 currency="EUR",
