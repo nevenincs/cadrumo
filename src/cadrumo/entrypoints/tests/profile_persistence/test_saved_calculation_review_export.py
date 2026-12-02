@@ -48,6 +48,8 @@ from ....application.modelo.calculation_summary_presentation import (
     COLUMN_CONCEPT_LOCALE_KEY,
     COLUMN_ORIGIN_LOCALE_KEY,
     COLUMN_SECTION_LOCALE_KEY,
+    FACT_MODELO_LOCALE_KEY,
+    FACT_PERIOD_LOCALE_KEY,
     FACT_REVISION_STATE_LOCALE_KEY,
     REVISION_STATE_LOCALE_KEYS,
 )
@@ -208,7 +210,8 @@ def test_new_calculation_retains_original_rendering_and_exports_its_saved_form(
         assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
         assert isinstance(operands.value, CalculationReviewXlsxExecutionResult)
         assert operands.value.result.snapshot_digest == baseline.snapshot_digest
-        assert "Modelo 130 · 2026 1T · Borrador" in operands.value.result.title
+        assert "Modelo 130 · " in operands.value.result.title
+        assert re.search(r" · 1\.er trimestre \d{4} · Borrador", operands.value.result.title)
         assert revision.calculation_revision_id[:12] not in operands.value.result.title
         workbook = load_workbook(BytesIO(Path(payload.output_path).read_bytes()), data_only=False)
         assert TabName.FORM.value in workbook.sheetnames
@@ -356,6 +359,15 @@ def test_saved_review_states_the_calculation_as_the_report_does(repos: Repos) ->
 
     assert guide[state_label] == report_catalogue_text(REVISION_STATE_LOCALE_KEYS[revision.state], OutputLanguage.ES)
     assert "Incompleto" not in {str(value) for value in guide.values()}
+    # The modelo and period read as the report reads them, never as a number and a token.
+    assert str(guide[report_catalogue_text(FACT_MODELO_LOCALE_KEY, OutputLanguage.ES)]).startswith("Modelo 130 · ")
+    assert re.fullmatch(
+        r"\S+ trimestre \d{4}", str(guide[report_catalogue_text(FACT_PERIOD_LOCALE_KEY, OutputLanguage.ES)])
+    )
+    # No internal caveat about how the review copy was put together reaches the guide.
+    shown = " ".join(str(value) for value in guide.values())
+    for fragment in ("decimales guardados", "filas cercanas", "no se deducen"):
+        assert fragment not in shown, fragment
 
 
 def test_saved_review_names_boxes_as_the_calculation_report_does(repos: Repos) -> None:

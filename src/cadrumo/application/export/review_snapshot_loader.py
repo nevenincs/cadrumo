@@ -83,13 +83,6 @@ def build_calculation_review_snapshot(
     contributions, amounts = _scalar_values(revision)
     _append_row_values(revision, contributions, amounts)
     text_values = _text_values(revision, contributions)
-    if any(item.kind is ReviewSourceKind.UNAVAILABLE for item in contributions):
-        findings.append(
-            ReviewFinding(
-                code="review.amount_attribution_unavailable",
-                detail="Unattributed amounts are saved results, not inferred totals from adjacent ledger rows.",
-            )
-        )
     return seal_review_snapshot(
         ReviewSnapshotContent(
             schema_version=2,
@@ -219,10 +212,6 @@ def _review_findings(
                 "Selection generation identifies the publication authority; registry digest identifies "
                 "retained coordinates only, not an original or current rendering schema."
             ),
-        ),
-        ReviewFinding(
-            code="review.saved_display_semantics_unavailable",
-            detail="Values retain their saved decimal precision; currency, unit and rounding policy are not inferred.",
         ),
         ReviewFinding(
             code="review.saved_form_layout_unavailable",

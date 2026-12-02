@@ -37,6 +37,7 @@ from ...modelo.calculation_report_form import report_form_reading
 from ...modelo.calculation_summary_presentation import exported_at_words
 from ...modelo.edit_value_grammar import ratio_unit
 from ...modelo.value_presentation import ValuePresentationKind, percentage_figure, value_presentation_kind
+from ...modelo.work_form_wording import modelo_title
 from .form_workbook import add_saved_review_form
 from .number_formats import NumericFormatKind, date_format, numeric_format, percent_format
 from .records import (
@@ -53,7 +54,7 @@ from .records import (
     TabName,
 )
 from .review_labels import review_value_word_key
-from .review_workbook_overview import append_calculation_overview
+from .review_workbook_overview import append_calculation_overview, review_period_words
 from .theme import StyleRole
 from .workbook_cells import SheetCellValue
 
@@ -410,8 +411,8 @@ def build_review_workbook(
             title=(
                 _PART_SEPARATOR.join(
                     (
-                        f"{label('modelo')} {selection.modelo}",
-                        f"{selection.filing_year} {selection.period}",
+                        modelo_title(selection.modelo, language),
+                        review_period_words(selection, language),
                         label("calculation_state_" + snapshot.calculation_lifecycle.state.value)
                         if snapshot.calculation_lifecycle
                         else label("not_captured"),
@@ -445,7 +446,7 @@ def _render_overview(
         (label("missing_data"), label("not_captured_notice")),
     ]
     if isinstance(selection, CalculationReviewSelection):
-        append_calculation_overview(overview, snapshot, selection, label)
+        append_calculation_overview(overview, snapshot, selection, label, language)
     else:
         overview.append((label("scope"), label("ledger_scope_notice")))
     overview.extend((label("finding"), _finding_words(item, label, names)) for item in snapshot.findings)

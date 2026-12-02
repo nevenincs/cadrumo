@@ -9,7 +9,7 @@ import pytest
 
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import MissingTranslationError, override_locales_root
-from ....export.review_snapshot import ReviewSnapshotContent, seal_review_snapshot
+from ....export.review_snapshot import CalculationReviewSelection, ReviewSnapshotContent, seal_review_snapshot
 from ..records import TabName
 from ..review_labels import REVIEW_LABEL_KEYS, ReviewWorkbookLabels
 from ..review_workbook import build_review_workbook
@@ -117,7 +117,13 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
     if ledger_only:
         assert plan.metadata.title == labels("ledger")
     else:
-        assert plan.metadata.title == labels("modelo") + " 303 · 2026 1T · " + labels("not_captured")
+        # The modelo and period are named in words, as the calculation report names them.
+        selection = review_snapshot().selection
+        assert isinstance(selection, CalculationReviewSelection)
+        year = selection.filing_year
+        assert plan.metadata.title == (
+            f"Modelo 303 · IVA. Autoliquidación (trimestral) · 1.er trimestre {year} · " + labels("not_captured")
+        )
     assert cells["'Guía'!A1"] == overview
     # The guide opens with the export time; it states no review quality of its own.
     assert cells["'Guía'!A5"] == labels("exported_at")
