@@ -358,6 +358,41 @@ async def test_catalogue_language_refresh_keeps_held_catalogue_and_semantic_sele
 
 
 @pytest.mark.asyncio
+async def test_operations_search_held_for_old_words_is_cleared_and_keeps_selection() -> None:
+    def unused_ports(**_kwargs: object):
+        raise AssertionError("catalogue presentation must not execute an operation")
+
+    definition = build_invoice_add_definition(cast(CatalogueCreationPortsFactory, unused_ports))
+    registry = OperationRegistry(
+        definitions=(definition,), public_registrations=(build_invoice_add_registration(definition),)
+    )
+    source = OperationCatalogueSourceV1(lambda: registry)
+    with override_settings(cadrumo_output_language="es"):
+        spanish = source.load().entries[0].text
+    with override_settings(cadrumo_output_language="en"):
+        screen = OperationsCatalogueScreen(cast(FrontendClient, object()), source)
+        async with ScreenHostApp(screen).run_test(size=(130, 45)) as pilot:
+            await settle(pilot)
+            assert screen._catalogue is not None
+            chosen = screen._catalogue.entries[0].definition_id
+            english = screen._catalogue.entries[0].text
+            # A word of the English copy that the Spanish copy does not contain.
+            held = next(word for word in english.casefold().split() if len(word) > 3 and word not in spanish.casefold())
+            query = screen.query_one("#operations-search", Input)
+            query.value = held
+            await settle(pilot)
+            listed = screen.query_one("#operations-list", OptionList)
+            listed.highlighted = listed.get_option_index(chosen)
+            with override_settings(cadrumo_output_language="es"):
+                await screen.refresh_language()
+                await settle(pilot)
+                # The old words no longer match; the list is not left empty.
+                assert query.value == ""
+                assert listed.highlighted is not None
+                assert listed.get_option_at_index(listed.highlighted).id == chosen
+
+
+@pytest.mark.asyncio
 async def test_home_factory_replacement_cannot_strand_inflight_language_refresh() -> None:
     entered, release, adopted = asyncio.Event(), asyncio.Event(), asyncio.Event()
     calls: list[str] = []
