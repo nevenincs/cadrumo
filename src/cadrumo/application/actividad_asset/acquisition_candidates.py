@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
 
 from ...core.external_constants import DEFAULT_CURRENCY
@@ -30,10 +31,13 @@ def _optional_amount(value: Decimal | None) -> PublicDecimal | None:
 def acquisition_candidates(
     catalogue: TransactionCatalogue,
     history: ActivityAssetHistory,
+    evidence_fingerprints: Mapping[str, str],
 ) -> tuple[ActivityAssetAcquisitionCandidate, ...]:
     """List the business payments in a :class:`TransactionCatalogue` not yet named as acquisitions.
 
-    The candidates are returned newest first.
+    The candidates are returned newest first.  A row's purchase evidence carries the
+    fingerprint ``evidence_fingerprints`` resolves for it from the stored evidence, so an
+    attached document counts whatever the shape of its id.
 
     Returns:
         One candidate per row.  What the ledger does not know is null, never zero.
@@ -52,7 +56,7 @@ def acquisition_candidates(
         and row.transaction_id not in owned
     )
     return tuple(
-        _candidate(row)
+        _candidate(row, evidence_fingerprints)
         for row in sorted(rows, key=lambda item: (item.raw.booked_date, item.transaction_id), reverse=True)
     )
 
@@ -71,7 +75,7 @@ def _non_deductible_iva(row: Transaction) -> Decimal | None:
     return None
 
 
-def _candidate(row: Transaction) -> ActivityAssetAcquisitionCandidate:
+def _candidate(row: Transaction, evidence_fingerprints: Mapping[str, str]) -> ActivityAssetAcquisitionCandidate:
     non_deductible = _non_deductible_iva(row)
     state = (
         ActivityAssetNonDeductibleIvaState.UNKNOWN
@@ -93,9 +97,5 @@ def _candidate(row: Transaction) -> ActivityAssetAcquisitionCandidate:
         non_deductible_iva_state_key=activity_asset_label_key(NON_DEDUCTIBLE_IVA_STATE_FAMILY, state),
         non_deductible_iva=_optional_amount(non_deductible),
         invoice_evidence_id=evidence_id,
-        evidence_fingerprint=evidence_id if _is_digest(evidence_id) else None,
+        evidence_fingerprint=None if evidence_id is None else evidence_fingerprints.get(evidence_id),
     )
-
-
-def _is_digest(value: str | None) -> bool:
-    return value is not None and len(value) == 64 and all(char in "0123456789abcdef" for char in value)

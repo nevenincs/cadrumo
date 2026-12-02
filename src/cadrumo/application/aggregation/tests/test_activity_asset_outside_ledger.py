@@ -190,6 +190,6 @@ def test_it_crosses_the_operation_boundary_unchanged() -> None:
 def test_it_leaves_every_ledger_payment_a_candidate() -> None:
     row = acquisition_transaction()
 
-    candidates = acquisition_candidates(MemoryLedger(row).load(), ActivityAssetHistory(revisions=(_element(),)))
+    candidates = acquisition_candidates(MemoryLedger(row).load(), ActivityAssetHistory(revisions=(_element(),)), {})
 
     assert [item.transaction_id for item in candidates] == [row.transaction_id]

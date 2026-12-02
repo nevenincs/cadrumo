@@ -839,7 +839,13 @@ class ActivityAssetOperations:
 
     def acquisition_candidates(self) -> tuple[ActivityAssetAcquisitionCandidate, ...]:
         """List the business payments no element names as its acquisition yet."""
-        return acquisition_candidates(self._ledger.load(), self._service.reopen())
+        catalogue = self._ledger.load()
+        fingerprints = self._ledger.purchase_evidence_fingerprints(
+            row.purchase_invoice_evidence_id
+            for row in catalogue.transactions.values()
+            if row.purchase_invoice_evidence_id is not None
+        )
+        return acquisition_candidates(catalogue, self._service.reopen(), fingerprints)
 
 
 __all__ = [

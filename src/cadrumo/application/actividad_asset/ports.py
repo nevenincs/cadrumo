@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
@@ -51,6 +51,10 @@ class AcquisitionLedgerReader(Protocol):
 
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         """Return the addressed rows; an absent identifier is omitted."""
+        ...
+
+    def purchase_evidence_fingerprints(self, evidence_ids: Iterable[str]) -> Mapping[str, str]:
+        """Return the stored digest each purchase-evidence id resolves to; an unresolved id is omitted."""
         ...
 
 

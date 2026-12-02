@@ -224,6 +224,15 @@ def _replay_element(
             raise ValueError(f"{asset_id}: a step creates, claims or corrects")
 
 
+def _catalogue_invoices(payments: dict[str, Transaction]) -> dict[str, str]:
+    """Hold each payment's evidence as a received catalogue invoice, whose fingerprint is its own id."""
+    return {
+        row.purchase_invoice_evidence_id: row.purchase_invoice_evidence_id
+        for row in payments.values()
+        if row.purchase_invoice_evidence_id is not None
+    }
+
+
 def replayed_register(
     frame: dict[str, Any], elements: tuple[dict[str, Any], ...]
 ) -> tuple[ActivityAssetOperations, date, tuple[dict[str, Any], ...]]:
@@ -239,7 +248,7 @@ def replayed_register(
     repository = MemoryRepository()
     operations = ActivityAssetOperations(
         repository=repository,
-        ledger=MemoryLedger(*owned.values(), *loose.values()),
+        ledger=MemoryLedger(*owned.values(), *loose.values(), evidence=_catalogue_invoices(loose)),
         forecast_operation=_published_forecast,
         taxpayer_modality=lambda: DirectEstimationRegime(frame["modality"]),
         register_authority=memory_register_authority(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -75,11 +75,12 @@ def acquisition_transaction(
 
 
 class MemoryLedger:
-    """Serve the supplied rows through the ledger read port."""
+    """Serve the supplied rows, and the stored digest of the purchase evidence they hold, through the ledger port."""
 
-    def __init__(self, *transactions: Transaction) -> None:
-        """Hold the rows by their content-derived identifiers."""
+    def __init__(self, *transactions: Transaction, evidence: Mapping[str, str] | None = None) -> None:
+        """Hold the rows by their content-derived identifiers and the evidence digests by evidence id."""
         self._transactions = {item.transaction_id: item for item in transactions}
+        self._evidence: dict[str, str] = {} if evidence is None else dict(evidence)
 
     def load(self) -> TransactionCatalogue:
         """Return every held row."""
@@ -91,3 +92,7 @@ class MemoryLedger:
             return TransactionCatalogue.from_transactions(
                 [self._transactions[item] for item in transaction_ids if item in self._transactions],
             )
+
+    def purchase_evidence_fingerprints(self, evidence_ids: Iterable[str]) -> Mapping[str, str]:
+        """Return the held digest of each addressed evidence id; an unheld id is omitted."""
+        return {item: self._evidence[item] for item in evidence_ids if item in self._evidence}
