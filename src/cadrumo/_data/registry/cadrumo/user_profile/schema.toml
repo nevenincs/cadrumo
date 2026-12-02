@@ -271,11 +271,18 @@ identity_documents = ["NIE"]
 value_format = "nie_numero_soporte"
 description = "Numero de soporte printed on a NIE document. Cl@ve asks a NIE holder for this and a DNI holder for fecha_validez, reading exactly one of the two, and only on the non-QR route."
 
+# The validity date is the contraste of a DNI, so it concerns a taxpayer whose
+# identity.tax_id is a DNI (NIF). AEAT's page "Identificarte mediante numero
+# de DNI/NIE y dato de contraste" asks a DNI holder for the fecha de validez
+# (the fecha de expedicion on a permanent DNI) and a NIE holder for the numero
+# de soporte; the Cl@ve registration guide (section 2.1.7) likewise takes one
+# of the two values according to the document.
 [[sections.fields]]
 key = "fecha_validez"
 type = "date"
 required = false
 sensitivity = "secret"
+identity_documents = ["NIF"]
 description = "Validity date printed on a DNI document. Cl@ve asks a DNI holder for this and a NIE holder for numero_soporte, reading exactly one of the two, and only on the non-QR route."
 
 [[sections]]

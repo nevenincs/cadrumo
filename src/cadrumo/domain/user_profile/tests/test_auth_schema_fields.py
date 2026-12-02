@@ -196,9 +196,9 @@ def test_the_support_number_takes_the_format_aeat_prints(
         assert value.strip() not in refusal.message
 
 
-def test_only_the_support_number_is_limited_to_a_nie_holder(schema: ProfileSchemaDefinition) -> None:
-    """The support number is printed only on a NIE holder's document; the other auth fields concern every taxpayer."""
+def test_each_contraste_is_limited_to_its_own_document_holder(schema: ProfileSchemaDefinition) -> None:
+    """Cl@ve asks a NIE holder for the support number and a DNI holder for the validity date; the method concerns all."""
     limited = {
         field.key: field.identity_documents for field in schema.section("auth").fields if field.identity_documents
     }
-    assert limited == {"numero_soporte": (IdentityDocument.NIE,)}
+    assert limited == {"numero_soporte": (IdentityDocument.NIE,), "fecha_validez": (IdentityDocument.NIF,)}

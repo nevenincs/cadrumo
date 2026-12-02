@@ -1,4 +1,4 @@
-"""A NIE's número de soporte is set, read back and refused through the registered profile field mutation."""
+"""A NIE's número de soporte and a DNI's validity date are set, read back and refused through the profile field mutation."""
 
 from __future__ import annotations
 
@@ -46,6 +46,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 _PASSWORD = "nie-support-number-passphrase"  # noqa: S105 - isolated test credential
 _SUPPORT = "auth.numero_soporte"
+_VALIDITY = "auth.fecha_validez"
 _TAX_ID = "identity.tax_id"
 _NIE = "X1234567L"
 """A synthetic checksum-valid NIE."""
@@ -195,7 +196,7 @@ def test_a_dni_holder_is_not_offered_nor_admitted_a_support_number(tmp_path: Pat
             offered = {view.path for section in overview.sections for view in section.fields}
             assert _SUPPORT not in offered
             # The DNI holder's own contraste stays offered.
-            assert "auth.fecha_validez" in offered
+            assert _VALIDITY in offered
 
             before = _current(profile_id, authority)
             detail = _refusal(door.write(_SUPPORT, "E00235566"), operands)
@@ -219,3 +220,47 @@ def test_a_support_number_stored_for_a_nie_blocks_turning_the_tax_id_into_a_dni(
             detail = _refusal(door.write(_TAX_ID, _DNI), operands)
             assert detail.message_key == "application.user_profile.errors.profile_field_identity_document"
             assert record_to_path_values(_current(profile_id, authority))[_TAX_ID] == _NIE
+
+
+def test_a_nie_holder_is_not_offered_nor_admitted_a_dni_validity_date(tmp_path: Path) -> None:
+    """The validity date is a DNI's contraste, as the support number is a NIE's."""
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _profile()
+        with (
+            bundled_indexed_authority().operation() as authority,
+            profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects,
+        ):
+            assert isinstance(objects, SecureObjectRepository)
+            supervisor, operands = _supervisor(root, objects, authority)
+            door = _Door(profile_id, supervisor, authority)
+            unstated = build_profile_overview(_current(profile_id, authority), schema=authority.profile_schema())
+            assert _VALIDITY in {view.path for section in unstated.sections for view in section.fields}
+
+            assert door.write(_TAX_ID, _NIE).terminal_condition is OperationTerminalCondition.SUCCEEDED
+            overview = build_profile_overview(_current(profile_id, authority), schema=authority.profile_schema())
+            offered = {view.path for section in overview.sections for view in section.fields}
+            assert _VALIDITY not in offered
+            assert _SUPPORT in offered
+
+            before = _current(profile_id, authority)
+            detail = _refusal(door.write(_VALIDITY, "2030-01-01"), operands)
+            assert detail.message_key == "application.user_profile.errors.profile_field_identity_document"
+            assert _current(profile_id, authority).content_digest == before.content_digest
+            assert _VALIDITY not in record_to_path_values(_current(profile_id, authority))
+
+
+def test_a_validity_date_stored_for_a_dni_blocks_turning_the_tax_id_into_a_nie(tmp_path: Path) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _profile()
+        with (
+            bundled_indexed_authority().operation() as authority,
+            profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects,
+        ):
+            assert isinstance(objects, SecureObjectRepository)
+            supervisor, operands = _supervisor(root, objects, authority)
+            door = _Door(profile_id, supervisor, authority)
+            assert door.write(_TAX_ID, _DNI).terminal_condition is OperationTerminalCondition.SUCCEEDED
+            assert door.write(_VALIDITY, "2030-01-01").terminal_condition is OperationTerminalCondition.SUCCEEDED
+            detail = _refusal(door.write(_TAX_ID, _NIE), operands)
+            assert detail.message_key == "application.user_profile.errors.profile_field_identity_document"
+            assert record_to_path_values(_current(profile_id, authority))[_TAX_ID] == _DNI
