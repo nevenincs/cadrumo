@@ -522,10 +522,18 @@ desktop:
       Try again.
     local_models_refused_committed_readback_failed: Your change was saved but couldn't
       be read back. Open this again to check it.
+    local_models_refused_effort_not_offered: The agent doesn't offer that effort for
+      this model. Choose another effort, or leave the provider's default.
     local_models_refused_full: The list is full. Take a model off it first.
     local_models_refused_invalid_name: That isn't a model name the local AI can use.
+    local_models_refused_lane_not_served: That provider isn't available to this profile.
+      If it runs on this computer, check which local AI engine is set in AI providers.
+    local_models_refused_model_not_listed: That model isn't on the provider's model
+      list. Add it to the list in AI providers first.
     local_models_refused_revision_conflict: Your list changed somewhere else. It's
       been read again, so try once more.
+    local_models_refused_task_kind_not_served: The agent no longer offers this kind
+      of task.
     local_models_refused_unknown: Couldn't change your list. Try again.
     local_models_reset: Reset the list
     local_models_title: Models on this computer
@@ -705,7 +713,9 @@ desktop:
     task_model_reading_chosen: 'Reading model: {model}'
     task_model_reading_default: 'Reading model: {model}, the default until you choose
       one'
-    task_model_reading_none: Reading model, once one is set up
+    task_model_reading_pick: Pick the reading model
+    task_model_reading_unpicked: 'Reading model: none picked yet. Pick it in the agent''s
+      model picker.'
     task_model_refused: Couldn't change what this task runs with. Try again.
     task_model_saved: Saved.
     task_model_stored_unoffered: '{model} on {lane}, which is no longer offered'

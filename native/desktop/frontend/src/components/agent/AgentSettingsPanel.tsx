@@ -88,6 +88,7 @@ export function AgentSettingsPanel({
   onLocalModelRemoved,
   service = null,
   onRetryService,
+  onChooseModel,
 }: {
   query: string;
   onQuery: (query: string) => void;
@@ -122,6 +123,8 @@ export function AgentSettingsPanel({
   /** Starts the service again after it published a refusal a new start can
    * move on. */
   onRetryService?: () => void;
+  /** Opens the agent's model picker, where the reading model is picked. */
+  onChooseModel?: () => void;
 }) {
   const t = useStrings();
   const offer = useAgentOffer();
@@ -348,6 +351,8 @@ export function AgentSettingsPanel({
             catalogFailure={catalogFailure}
             onRetryCatalog={onRetryCatalog}
             onShowProvider={providerSettings ? showProvider : undefined}
+            onChooseReadingModel={onChooseModel}
+            service={service}
           />
         </SettingsDisclosure>
       )}

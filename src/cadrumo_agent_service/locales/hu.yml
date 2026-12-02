@@ -532,11 +532,19 @@ desktop:
       Próbáld újra.
     local_models_refused_committed_readback_failed: A módosítás mentve, de nem sikerült
       visszaolvasni. Nyisd meg újra, hogy ellenőrizd.
+    local_models_refused_effort_not_offered: Az ügynök ennél a modellnél nem kínálja
+      ezt a ráfordítást. Válassz másikat, vagy hagyd a szolgáltató alapértelmezését.
     local_models_refused_full: A lista megtelt. Előbb vegyél le róla egy modellt.
     local_models_refused_invalid_name: Ez nem olyan modellnév, amelyet a helyi MI
       használni tud.
+    local_models_refused_lane_not_served: Ez a szolgáltató ebben a profilban nem érhető
+      el. Ha ezen a számítógépen fut, nézd meg az MI-szolgáltatók között, melyik helyi
+      MI-motor van beállítva.
+    local_models_refused_model_not_listed: Ez a modell nincs a szolgáltató modelllistáján.
+      Előbb add hozzá a listához az MI-szolgáltatók között.
     local_models_refused_revision_conflict: A listád máshol megváltozott. Újra beolvastuk,
       ezért próbáld meg még egyszer.
+    local_models_refused_task_kind_not_served: Az ügynök már nem kínálja ezt a feladattípust.
     local_models_refused_unknown: Nem sikerült módosítani a listádat. Próbáld újra.
     local_models_reset: Lista visszaállítása
     local_models_title: Modellek ezen a számítógépen
@@ -732,7 +740,9 @@ desktop:
     task_model_reading_chosen: 'Olvasási modell: {model}'
     task_model_reading_default: 'Olvasási modell: {model}, az alapértelmezett, amíg
       nem választasz egyet'
-    task_model_reading_none: Olvasási modell, amint beállítasz egyet
+    task_model_reading_pick: Olvasási modell kiválasztása
+    task_model_reading_unpicked: 'Olvasási modell: még nem választottál. Válaszd ki
+      az ügynök modellválasztójában.'
     task_model_refused: Nem sikerült módosítani, mivel fut ez a feladat. Próbáld újra.
     task_model_saved: Mentve.
     task_model_stored_unoffered: '{model} itt: {lane}, ami már nem érhető el'

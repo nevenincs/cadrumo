@@ -1025,6 +1025,7 @@ export function AgentColumn({
               onLocalModelRemoved={agentCatalog.refresh}
               service={status}
               {...(retryService ? { onRetryService: retryService } : {})}
+              onChooseModel={openModelPicker}
             />
           ) : documentsOpen ? (
             <ConversationDocuments
