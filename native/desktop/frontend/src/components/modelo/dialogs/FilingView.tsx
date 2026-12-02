@@ -60,6 +60,8 @@ import {
   ReconciliationResult,
   type ReconciliationReport,
 } from "./ReconciliationResult";
+import type { OperationRun } from "./operationRun";
+import { endBusy, writeEndLine } from "./writeEnd";
 import type {
   ModeloExportRequestField,
   ModeloFormArtefactOption,
@@ -308,8 +310,17 @@ export function FilingView({
     ) => {
       const mine = generation.current;
       setNotice({ kind: "busy", write });
-      const outcome = await runWrite(start, () => alive.current, review);
-      if (!outcome || !alive.current || mine !== generation.current) {
+      let outcome: OperationRun<Result> | null = null;
+      try {
+        outcome = await runWrite(start, () => alive.current, review);
+      } finally {
+        console.info(writeEndLine(write, outcome));
+        // The view is busy only while its write runs. A write that ended
+        // with nothing for this view to say no longer holds its steps; the
+        // declaration's hold says what is still to be done.
+        if (alive.current) setNotice((shown) => endBusy(shown, write));
+      }
+      if (!outcome || !alive.current) {
         void port.forgetFiles(tokens);
         if (alive.current && mine === generation.current)
           setNotice({ kind: "not_sent", write });
@@ -499,7 +510,8 @@ export function FilingView({
     const answer = answerReview.current;
     answerReview.current = null;
     setReviewing(null);
-    answer?.(decision);
+    if (answer) answer(decision);
+    else console.info(`google review ${decision}: no review is waiting`);
   };
 
   const publishToGoogle = async () => {
@@ -1184,8 +1196,8 @@ function ExportLimitations({
 /**
  * What a Google publication will make readable outside this computer, as the
  * operation's review states it, and the filer's answer: publish or cancel.
- * The destination is the profile's own managed Drive folder; what leaves is
- * said by the categories the review names.
+ * The destination is the profile's own managed Drive folder, named as the
+ * review serves it; what leaves is said by the categories the review names.
  */
 function GoogleReviewDialog({
   document,
@@ -1215,7 +1227,12 @@ function GoogleReviewDialog({
             <dt className="text-muted-foreground">
               {t("google_review.label.destination")}
             </dt>
-            <dd>{t("google_review.destination.managed_google_folder")}</dd>
+            <dd>
+              {t("google_review.destination.managed_google_folder")}
+              <span className="block font-medium" data-google-review="folder">
+                {review.root_folder_name}
+              </span>
+            </dd>
             <dt className="text-muted-foreground">
               {t("google_review.label.payload_categories")}
             </dt>

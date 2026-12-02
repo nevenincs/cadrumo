@@ -35,17 +35,19 @@ from ..google_operation import GoogleSheetsExportCapabilityDisabledError
 from ..google_review_operation import (
     build_google_review_operation_definition,
     build_google_review_operation_registration,
+    project_google_review,
     project_google_review_result,
 )
 from ..google_review_operation_contracts import (
     GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
     GoogleReviewOperationPorts,
+    GoogleReviewProjection,
     GoogleReviewProposal,
     GoogleReviewPublish,
     GoogleReviewRequest,
 )
 from ..google_review_operation_executor import GoogleReviewExecutor
-from ..managed_artifact_ports import ArtifactCreationReceipt, ManagedArtifactKind
+from ..managed_artifact_ports import ArtifactCreationReceipt, ManagedArtifactKind, profile_root_folder_name
 from ..publication_receipt import PublicationState
 from ..review_snapshot import ReviewSnapshot
 from .review_publication_fixture import PROFILE_ID, acceptance_publication, acceptance_snapshot
@@ -100,6 +102,41 @@ def test_optional_filing_selection_preserves_older_request_wire() -> None:
     request = GoogleReviewRequest(profile_id=PROFILE_ID, calculation_revision_id="c" * 64, publication_id=uuid4())
     assert "filing_record_id" not in request.model_dump(mode="json")
     assert GoogleReviewRequest.model_validate_json(request.model_dump_json()) == request
+
+
+def test_review_names_the_managed_folder_it_publishes_into(
+    authority_operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
+    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    snapshot = acceptance_snapshot()
+    publication = acceptance_publication(snapshot)
+    payload = GoogleReviewRequest(
+        profile_id=PROFILE_ID, calculation_revision_id="c" * 64, publication_id=publication.publication_id
+    )
+    request = _request(payload, GOOGLE_REVIEW_OPERATION_DEFINITION_ID)
+    _raw, context, _events, operands, _fence, interactions = _context(request, authority_operation)
+    publisher = _ReviewPublisher(failure=None, snapshot=snapshot, publication=publication, monkeypatch=monkeypatch)
+
+    def factory(*, profile_id, operation):
+        return GoogleReviewOperationPorts(
+            profile_id,
+            operation,
+            lambda _: snapshot,
+            lambda: publisher.root,
+            cast(GoogleReviewPublish, publisher),
+            lambda _: publisher.retained,
+        )
+
+    assert asyncio.run(GoogleReviewExecutor(factory).execute(request, context)) is None
+    pending = interactions.pending
+    assert pending is not None
+    review = project_google_review(operands.proposal, pending.request)
+    assert isinstance(review, GoogleReviewProjection)
+    # The folder the root bootstrap creates for this profile, by its served name.
+    assert review.root_folder_name == f"Cadrumo {str(PROFILE_ID)[:8]}"
+    assert review.root_folder_name == profile_root_folder_name(str(PROFILE_ID))
+    assert review.root_folder_id == publisher.root.artifact_id
 
 
 @pytest.mark.parametrize("loader_present", [False, True])

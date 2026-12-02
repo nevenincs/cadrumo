@@ -7,12 +7,13 @@ from uuid import UUID
 
 import pytest
 
+from .....application.export.managed_artifact_ports import profile_root_folder_name
 from ....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...storage.errors import OutboundStorageConflictError
 from ..artifact_admission import CREATION_MARKER, KIND_MARKER, PROFILE_MARKER
 from ..artifact_receipt_store import GoogleArtifactReceiptStore
 from ..drive_entries import OWNERSHIP_KEY, OWNERSHIP_VALUE
-from ..root_folder import ensure_root_folder, profile_root_folder_name
+from ..root_folder import ensure_root_folder
 from .drive_files_server import drive_files_endpoint
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_outbound_adapter]

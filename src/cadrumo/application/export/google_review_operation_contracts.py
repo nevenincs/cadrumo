@@ -93,6 +93,8 @@ class GoogleReviewProjection(BaseModel):
     calculation_revision_id: CalculationRevisionId
     filing_record_id: Hex64Str | None = Field(default=None, exclude_if=lambda value: value is None)
     root_folder_id: str
+    root_folder_name: str = Field(min_length=1)
+    """The name the profile's managed Drive folder was created with."""
     snapshot_digest: ContentDigest
     payload_categories: tuple[ReadablePayloadCategory, ...]
     readable_by_authorized_users: Literal[True] = True
