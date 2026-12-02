@@ -90,7 +90,8 @@ def test_every_language_axis_is_enrolled() -> None:
     assert set(LOCALE_NUMBER_FORMATS) == set(OutputLanguage)
     assert set(REVISION_STATE_LOCALE_KEYS) == set(CalculationRevisionState)
     assert set(VERIFICATION_OUTCOME_LOCALE_KEYS) == set(VerificationCompletenessStatus)
-    assert set(ROW_ORIGIN_LOCALE_KEYS) == set(CalculationReportRowRole)
+    # A supplied figure says who supplied it rather than its role.
+    assert set(ROW_ORIGIN_LOCALE_KEYS) == set(CalculationReportRowRole) - {CalculationReportRowRole.INPUT}
 
 
 @pytest.mark.parametrize("language", tuple(OutputLanguage))

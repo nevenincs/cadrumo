@@ -38,6 +38,8 @@ from pydantic import BaseModel, Field
 from ...core.external_constants import OutputLanguage
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import MADRID_TZ
+from ...domain.calculations.registry.schema_input_kind import InputKind
+from ...domain.filing.schema import ModeloValueKind
 from ...domain.filing.software_identity import AeatSoftwareIdentityGrade
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.verification_report import VerificationCompletenessStatus
@@ -50,7 +52,9 @@ from .calculation_report import (
     report_catalogue_text,
 )
 from .value_presentation import date_words
-from .work_form_wording import modelo_title, period_words
+from .work_form_field_vocabulary import ModeloFormOrigin
+from .work_form_scalar_values import holds_zero
+from .work_form_wording import FILED_LOCALE_KEYS, HELD_ZERO_LOCALE_KEYS, modelo_title, origin_words_key, period_words
 
 TITLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.title"
 NOTICE_TITLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.notice_title"
@@ -122,7 +126,6 @@ VERIFICATION_OUTCOME_LOCALE_KEYS: Final[Mapping[VerificationCompletenessStatus, 
 
 ROW_ORIGIN_LOCALE_KEYS: Final[Mapping[CalculationReportRowRole, str]] = MappingProxyType(
     {
-        CalculationReportRowRole.INPUT: "application.modelo.calculation_summary.origin_input",
         CalculationReportRowRole.COMPUTED: "application.modelo.calculation_summary.origin_computed",
         CalculationReportRowRole.SUBTOTAL: "application.modelo.calculation_summary.origin_subtotal",
         CalculationReportRowRole.RESULT: "application.modelo.calculation_summary.origin_result",
@@ -130,7 +133,25 @@ ROW_ORIGIN_LOCALE_KEYS: Final[Mapping[CalculationReportRowRole, str]] = MappingP
         CalculationReportRowRole.PROJECTION_ONLY: "application.modelo.calculation_summary.origin_projection_only",
     },
 )
-"""How each row's role is said in words, as the CSV states how a figure was obtained; total over the role axis."""
+"""How each derived row's role is said in words, as the CSV states how a figure was obtained.
+
+Total over every role but :attr:`CalculationReportRowRole.INPUT`: a supplied
+figure says who supplied it instead, through :data:`INPUT_ORIGIN_LOCALE_KEYS`.
+"""
+
+_ENTERED_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.ENTERED)
+_OVERRIDES_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.OVERRIDES_SOURCE)
+_IMPORTED_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.IMPORTED)
+_HELD_ZERO_ORIGIN_LOCALE_KEY: Final[str] = HELD_ZERO_LOCALE_KEYS[ModeloFormOrigin.OPTIONAL_EMPTY]
+_UNENTERED_ORIGIN_LOCALE_KEY: Final[str] = FILED_LOCALE_KEYS[ModeloFormOrigin.DEFAULT_TO_CONFIRM]
+INPUT_ORIGIN_LOCALE_KEYS: Final[tuple[str, ...]] = (
+    _ENTERED_ORIGIN_LOCALE_KEY,
+    _OVERRIDES_ORIGIN_LOCALE_KEY,
+    _IMPORTED_ORIGIN_LOCALE_KEY,
+    _HELD_ZERO_ORIGIN_LOCALE_KEY,
+    _UNENTERED_ORIGIN_LOCALE_KEY,
+)
+"""The words a supplied figure can carry, the ones the declaration's own form shows beside a box."""
 
 
 class CalculationSummaryFact(BaseModel):
@@ -351,10 +372,34 @@ def calculation_summary_document_facts(report: ModeloCalculationReport) -> tuple
     )
 
 
-def calculation_summary_row_origin(row: ModeloCalculationReportRow, language: OutputLanguage) -> str:
-    """How one row's figure was obtained, in the report's language: a role, or the design that fixes it."""
-    key = FIXED_BY_DESIGN_LOCALE_KEY if row.fixed_by_design else ROW_ORIGIN_LOCALE_KEYS[row.row_role]
-    return _text(key, language)
+def calculation_summary_row_origin(row: ModeloCalculationReportRow, language: OutputLanguage, *, entered: bool) -> str:
+    """How one row's figure was obtained, in the report's language: a role, or the design that fixes it.
+
+    A figure supplied to the calculation says who supplied it, in the words the
+    declaration's own form uses: the filer when ``entered``, a source when one
+    fed the box, and otherwise that nobody entered it, so a zero nobody gave
+    never reads as the filer's own figure.
+    """
+    if row.fixed_by_design:
+        return _text(FIXED_BY_DESIGN_LOCALE_KEY, language)
+    if row.row_role is not CalculationReportRowRole.INPUT:
+        return _text(ROW_ORIGIN_LOCALE_KEYS[row.row_role], language)
+    return _text(_input_origin_key(row, entered=entered), language)
+
+
+def _input_origin_key(row: ModeloCalculationReportRow, *, entered: bool) -> str:
+    """The form's words for where a supplied figure came from, read from the saved calculation alone.
+
+    Only a sealed calculation is reported, and verification refuses one whose
+    required box nobody typed, so a box nobody entered is one the filer could
+    leave: holding zero, it says so.
+    """
+    bound = row.declared_input_kind is InputKind.BOUND
+    if entered or (bound and row.realised_kind is ModeloValueKind.LITERAL):
+        return _OVERRIDES_ORIGIN_LOCALE_KEY if bound else _ENTERED_ORIGIN_LOCALE_KEY
+    if bound:
+        return _IMPORTED_ORIGIN_LOCALE_KEY
+    return _HELD_ZERO_ORIGIN_LOCALE_KEY if holds_zero(row.value) else _UNENTERED_ORIGIN_LOCALE_KEY
 
 
 def build_calculation_summary_presentation(
@@ -399,6 +444,7 @@ def build_calculation_summary_presentation(
 
 
 __all__ = [
+    "INPUT_ORIGIN_LOCALE_KEYS",
     "REVISION_STATE_LOCALE_KEYS",
     "ROW_ORIGIN_LOCALE_KEYS",
     "VERIFICATION_OUTCOME_LOCALE_KEYS",

@@ -67,6 +67,7 @@ from cadrumo.application.modelo.calculation_report_verification import (
 from cadrumo.application.modelo.calculation_screen import calculation_screen_outdated_message_key
 from cadrumo.application.modelo.calculation_summary_presentation import (
     FIXED_BY_DESIGN_LOCALE_KEY,
+    INPUT_ORIGIN_LOCALE_KEYS,
     ROW_ORIGIN_LOCALE_KEYS,
     calculation_summary_document_facts,
     calculation_summary_row_origin,
@@ -259,7 +260,8 @@ def _table_rows(payload: str) -> tuple[list[str], ...]:
 
 def _origin_words(language: OutputLanguage) -> set[str]:
     return {
-        report_catalogue_text(key, language) for key in (*ROW_ORIGIN_LOCALE_KEYS.values(), FIXED_BY_DESIGN_LOCALE_KEY)
+        report_catalogue_text(key, language)
+        for key in (*ROW_ORIGIN_LOCALE_KEYS.values(), *INPUT_ORIGIN_LOCALE_KEYS, FIXED_BY_DESIGN_LOCALE_KEY)
     }
 
 
@@ -530,7 +532,7 @@ def test_csv_rows_parse_back_to_the_builder_rows(repos: Repos) -> None:
             row.printed_number or "",
             row.label,
             row.value_text,
-            calculation_summary_row_origin(row, language),
+            calculation_summary_row_origin(row, language, entered=row.casilla_id in report.entered_casilla_ids),
         ]
         for row in report.rows
     )
@@ -731,6 +733,10 @@ def test_verified_modelo_303_reports_its_own_casillas_and_publishes_them(
     assert taxpayer_nif.encode("utf-8") in output_path.read_bytes()
     assert {cells[4] for cells in rows} <= _origin_words(OutputLanguage.ES)
     assert not {cells[4] for cells in rows} & {role.value for role in CalculationReportRowRole}
+    # A supplied figure says who supplied it: the filer's own entry, or a zero nobody entered.
+    origin_by_box = {cells[1]: cells[4] for cells in rows if cells[1]}
+    assert origin_by_box["109"] == "Introducida por ti"
+    assert origin_by_box["150"] == "Opcional, se queda en 0"
 
 
 def test_a_report_of_a_revision_with_no_disagreement_lists_no_acceptance_and_keeps_its_legacy_payload(
@@ -741,7 +747,10 @@ def test_a_report_of_a_revision_with_no_disagreement_lists_no_acceptance_and_kee
     report = _report(repos, work_unit, revision)
 
     assert report.credit_resolutions == ()
-    assert set(report.canonical_payload()) == {"content_version", "header", "rows"}
+    assert "credit_resolutions" not in report.canonical_payload()
+    # A report whose filer entered nothing keeps the payload it had before entries were listed.
+    unentered = report.model_copy(update={"entered_casilla_ids": ()})
+    assert set(unentered.canonical_payload()) == {"content_version", "header", "rows"}
 
 
 def test_a_signed_summary_listing_an_acceptance_stays_verified_whatever_the_store_holds_now(repos: Repos) -> None:

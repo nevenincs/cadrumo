@@ -445,6 +445,11 @@ class ModeloCalculationReport(BaseModel):
     document and not the current state of the resolutions. The section is left
     out of the canonical payload when empty, so a report that applies none has
     the bytes and the digest it had before the section existed.
+
+    ``entered_casilla_ids`` are the boxes whose figure the filer typed for the
+    calculation, so a reader can tell a figure the filer gave from one the
+    calculation held without anyone entering it. Like the resolutions, it is
+    left out of the canonical payload when empty.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -452,6 +457,7 @@ class ModeloCalculationReport(BaseModel):
     header: ModeloCalculationReportHeader
     rows: tuple[ModeloCalculationReportRow, ...]
     credit_resolutions: tuple[ModeloCalculationReportResolution, ...] = ()
+    entered_casilla_ids: tuple[CasillaId, ...] = ()
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -476,6 +482,8 @@ class ModeloCalculationReport(BaseModel):
         }
         if self.credit_resolutions:
             payload["credit_resolutions"] = [item.model_dump(mode="json") for item in self.credit_resolutions]
+        if self.entered_casilla_ids:
+            payload["entered_casilla_ids"] = list(self.entered_casilla_ids)
         return payload
 
     def canonical_bytes(self) -> bytes:
@@ -779,7 +787,16 @@ def build_modelo_calculation_report(
         credit_resolutions=tuple(
             _report_resolution(record, rows, language=report_language) for record in credit_resolutions
         ),
+        entered_casilla_ids=_entered_casilla_ids(revision, rows),
     )
+
+
+def _entered_casilla_ids(
+    revision: CalculationRevision, rows: tuple[ModeloCalculationReportRow, ...]
+) -> tuple[CasillaId, ...]:
+    """The reported boxes the filer typed a figure for, in report order; a blank entry states nothing."""
+    entered = {casilla_id for casilla_id, value in revision.input_values_by_casilla_id.items() if value.strip()}
+    return tuple(row.casilla_id for row in rows if row.casilla_id in entered)
 
 
 def _report_resolution(

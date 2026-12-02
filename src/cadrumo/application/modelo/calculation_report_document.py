@@ -198,6 +198,7 @@ def _facts_block(report: ModeloCalculationReport) -> _CsvBlock:
 
 def _casillas_block(report: ModeloCalculationReport) -> _CsvBlock:
     language = report.header.report_language
+    entered = frozenset(report.entered_casilla_ids)
     fieldnames = tuple(
         _text(key, language)
         for key in (
@@ -219,7 +220,7 @@ def _casillas_block(report: ModeloCalculationReport) -> _CsvBlock:
                         row.printed_number or "",
                         row.label,
                         row.value_text,
-                        calculation_summary_row_origin(row, language),
+                        calculation_summary_row_origin(row, language, entered=row.casilla_id in entered),
                     ),
                     strict=True,
                 )
