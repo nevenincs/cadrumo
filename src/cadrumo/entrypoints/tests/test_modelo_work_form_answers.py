@@ -1,12 +1,13 @@
-"""A first-quarter Modelo 130 can be given the earlier-filing answers its calculation needs, through its own form.
+"""A first-quarter Modelo 130 can be given the earlier-filing answer its calculation needs, through its own form.
 
-The quarter calculated without the previous year's activity income and the
-earlier negative results cannot work out boxes 13 and 15, so box 19 stays
-open. Its layout prints no field for either answer, so the form serves them
-among its answers. Driven over real encrypted storage through the production
-calculation and edit executors and read back through the form loading service:
-the answers the form serves are submitted at the edit address each field
-names, and after a recalculation boxes 13, 15 and 19 hold figures.
+The quarter calculated without the previous year's activity income cannot
+work out box 13, so box 19 stays open. Its earlier-quarter carries (boxes 05
+and 15) are a proven zero, as no earlier quarter of the year exists, so the
+form never asks for them. Its layout prints no field for the income, so the
+form serves it among its answers. Driven over real encrypted storage through
+the production calculation and edit executors and read back through the form
+loading service: the answer the form serves is submitted at the edit address
+its field names, and after a recalculation boxes 13, 15 and 19 hold figures.
 """
 
 from __future__ import annotations
@@ -47,10 +48,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _YEAR = 2025
 _PREVIOUS_YEAR_INCOME = "irpf.previous_year_economic_activity_net_income"
 _EARLIER_NEGATIVE_RESULTS = "modelo-130-resultados-negativos-anteriores"
-#: What the filer answers, by the box whose field takes it: the earlier year's income above the 12,000 euro
-#: ceiling of box 13's reduction, no earlier negative results, and no earlier payments for box 05.
-_GIVEN = {_PREVIOUS_YEAR_INCOME: "13000", _EARLIER_NEGATIVE_RESULTS: "0"}
-_EARLIER_PAYMENTS_BOX = "05"
+#: What the filer answers: the earlier year's income above the 12,000 euro ceiling of box 13's reduction.
+_GIVEN = {_PREVIOUS_YEAR_INCOME: "13000"}
 _FACTS = RENTA_UNMARRIED_TAXPAYER_FACTS
 
 
@@ -106,8 +105,12 @@ def test_the_quarter_serves_the_answers_its_open_boxes_need_as_editable_fields(t
     with _bare_quarter(tmp_path) as quarter:
         form = _form(quarter)
 
+        # Box 15 waits on box 13 through box 14, though nothing is asked for it.
         assert {_boxed(form, box).origin for box in ("13", "15")} == {ModeloFormOrigin.CALCULATION_FAILED}
         assert "19" not in quarter.require_head().casilla_values
+        assert all(
+            field.address != ModeloFormBindingAddressV1(binding_id=_EARLIER_NEGATIVE_RESULTS) for field in form.answers
+        )
         assert [group.kind for group in form.outline].count(ModeloFormOutlineKind.ANSWERS) == 1
         for binding_id in _GIVEN:
             answer = _answer(form, binding_id)
@@ -123,10 +126,7 @@ def test_the_quarter_serves_the_answers_its_open_boxes_need_as_editable_fields(t
 def test_answering_through_the_form_lets_the_quarter_work_out_its_result(tmp_path: Path) -> None:
     with _bare_quarter(tmp_path) as quarter:
         form = _form(quarter)
-        intents = (
-            *(_intent(_answer(form, binding_id), value) for binding_id, value in _GIVEN.items()),
-            _intent(_boxed(form, _EARLIER_PAYMENTS_BOX), "0"),
-        )
+        intents = tuple(_intent(_answer(form, binding_id), value) for binding_id, value in _GIVEN.items())
 
         applied = quarter.apply(binding=intents)
         assert applied.refusal is None
