@@ -279,6 +279,8 @@ class CalculationNoteSentence(StrEnum):
     """An ascendant the mínimo reaches has a disability, and its disability minimum is not computed."""
     PROFILE_FACT_UNRECORDED = "profile_fact_unrecorded"
     """A profile fact a calculation compares is unrecorded, so the box built on it stays open."""
+    PROFILE_FACT_UNRECORDED_FOR_EJERCICIO = "profile_fact_unrecorded_for_ejercicio"
+    """A profile fact stated per ejercicio states nothing for the ejercicio a box needs, so the box stays open."""
     INCOME_FAMILY_ROWS_CHANGED_SINCE_ENTRY = "income_family_rows_changed_since_entry"
     """An income family's ledger rows changed after the operator entered its figures by hand."""
     PRIOR_FILING_UNRECORDED = "prior_filing_unrecorded"

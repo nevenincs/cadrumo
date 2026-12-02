@@ -768,7 +768,7 @@ def imputation_blocking_diagnostics(
     )
     if shut or not hinges:
         return diagnostics
-    return tuple(_naming_the_criterion(diagnostic, revision) for diagnostic in diagnostics)
+    return tuple(_naming_the_criterion(diagnostic, revision, year) for diagnostic in diagnostics)
 
 
 def _at_routed_casilla(
@@ -782,16 +782,23 @@ def _at_routed_casilla(
 
 
 def _naming_the_criterion(
-    diagnostic: CalculationSourceDiagnostic, revision: ModeloRevision
+    diagnostic: CalculationSourceDiagnostic, revision: ModeloRevision, year: int
 ) -> CalculationSourceDiagnostic:
-    """State the note as the profile fact it waits on, by the box the form prints for it or nearest above it."""
+    """State the note as the profile fact it waits on, by the box the form prints for it or nearest above it.
+
+    The criterion is stated per ejercicio, so the note names the ejercicio it needs: one stated
+    for another year answers nothing here.
+    """
     box = None if diagnostic.casilla_id is None else first_printed_box_from(revision, diagnostic.casilla_id)
     if box is None:
         return diagnostic
     return diagnostic.model_copy(
         update={
             "fact": CalculationNoteFact.of(
-                CalculationNoteSentence.PROFILE_FACT_UNRECORDED, field=_CRITERION_PATH, box=box
+                CalculationNoteSentence.PROFILE_FACT_UNRECORDED_FOR_EJERCICIO,
+                field=_CRITERION_PATH,
+                box=box,
+                ejercicio=year,
             )
         }
     )

@@ -412,6 +412,7 @@ export type CalculationNoteSentence =
   | "household_row_fact_unstated"
   | "ascendant_disability_minimum_not_computed"
   | "profile_fact_unrecorded"
+  | "profile_fact_unrecorded_for_ejercicio"
   | "income_family_rows_changed_since_entry"
   | "prior_filing_unrecorded"
   | "withholding_invoice_kind_undeclared"

@@ -257,9 +257,13 @@ def _calculate(
 
 
 def _criterion_named(line: ModeloFormIssueLine, box: str) -> None:
+    """The line names the criterion and the ejercicio it is needed for: one stated for another year answers nothing."""
     label = tr(profile_field_label_key("irpf", "activity_income_imputation_criterion"), locale=OutputLanguage.ES.value)
-    sentence = fact_locale_key(CalculationNoteSentence.PROFILE_FACT_UNRECORDED)
-    assert line.message == tr(sentence, locale=OutputLanguage.ES.value, box=box, field=label)
+    sentence = fact_locale_key(CalculationNoteSentence.PROFILE_FACT_UNRECORDED_FOR_EJERCICIO)
+    assert line.message == tr(sentence, locale=OutputLanguage.ES.value, box=box, field=label, ejercicio=str(_year()))
+    assert line.message == (
+        f"Para calcular la casilla {box}, registra en tu perfil: {label}, para el ejercicio {_year()}."
+    )
     assert line.surface is SourceSurface.PROFILE
 
 
