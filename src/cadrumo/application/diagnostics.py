@@ -80,7 +80,7 @@ if TYPE_CHECKING:
 _log = get_logger(__name__)
 
 #: The sentence of a row whose check could not open the profile's stored data.
-_PROFILE_CLOSED_TO_CHECK_KEY = "cli.diagnostics.summary.profile_closed_to_check"
+_PROFILE_CLOSED_TO_CHECK_LOCALE_KEY = "cli.diagnostics.summary.profile_closed_to_check"
 
 
 def _profile_closed_check(name: str, *, detail: str | None = None) -> DiagnosticCheck:
@@ -92,7 +92,7 @@ def _profile_closed_check(name: str, *, detail: str | None = None) -> Diagnostic
     return DiagnosticCheck(
         name=name,
         status=DiagnosticStatus.NOT_CHECKED,
-        summary=tr(_PROFILE_CLOSED_TO_CHECK_KEY),
+        summary=tr(_PROFILE_CLOSED_TO_CHECK_LOCALE_KEY),
         detail=detail,
     )
 
@@ -297,7 +297,7 @@ def build_config_repair_report(
     checks.extend(secure_state_checks)
 
     secure_objects_probe = _probe_secure_objects(ports)
-    secure_objects = secure_objects_probe.report
+    secure_objects = secure_objects_probe.report if secure_objects_probe.complete else None
     checks.append(_secure_objects_integrity_check(secure_objects_probe))
     checks.extend(setup_checks)
 
@@ -398,6 +398,11 @@ class _SecureObjectsProbe:
     reachable: bool = True
     failed_namespaces: tuple[str, ...] = ()
     closed: bool = False
+
+    @property
+    def complete(self) -> bool:
+        """Whether every namespace was read, so the counts are the store's own totals."""
+        return self.reachable and not self.closed and not self.failed_namespaces
 
 
 def _probe_secure_objects(ports: DiagnosticsPorts) -> _SecureObjectsProbe:
@@ -974,8 +979,13 @@ def render_cli_version_text(report: CliVersionReport) -> str:
     return f"{report.package_name} {report.package_version}"
 
 
-def secure_object_unreadable_total(*, ports: DiagnosticsPorts) -> int:
-    """Return the count of rows the current master key cannot decrypt.
+def secure_object_unreadable_total(*, ports: DiagnosticsPorts) -> int | None:
+    """Return the count of rows the current master key cannot decrypt, or ``None`` when unknown.
+
+    ``None`` means the probe could not read every namespace and found no
+    unreadable row in what it did read: the store is not known to be sound,
+    so the answer is not zero. A positive count is returned even from a
+    partial read, because those rows are known to be unreadable.
 
     Lightweight wrapper over :func:`_probe_secure_objects_integrity` for
     consumers (notably ``aeat app overview status``) that want to surface
@@ -984,7 +994,10 @@ def secure_object_unreadable_total(*, ports: DiagnosticsPorts) -> int:
     themselves. The full breakdown remains the authority of
     :class:`ConfigRepairReport`.
     """
-    return _probe_secure_objects_integrity(ports).unreadable_total
+    probe = _probe_secure_objects(ports)
+    if probe.report.unreadable_total == 0 and not probe.complete:
+        return None
+    return probe.report.unreadable_total
 
 
 def preview_quarantine_unreadable_secure_objects(*, ports: DiagnosticsPorts) -> SecureObjectIntegrityReport:

@@ -88,7 +88,8 @@ class ProjectionWorkspaceSummary(BaseModel):
             :class:`~CalculationRevisionCatalogue`
             entries written by ``modelo work calculate``.
         unreadable_rows: Count of secure-object rows that failed to
-            decrypt — an integrity warning.
+            decrypt — an integrity warning. ``None`` when the store was not
+            read in full, so its integrity is unknown rather than sound.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -99,7 +100,7 @@ class ProjectionWorkspaceSummary(BaseModel):
     work_units: int = Field(default=0, ge=0)
     discarded_work_units: int = Field(default=0, ge=0)
     calculation_revisions: int = Field(default=0, ge=0)
-    unreadable_rows: int = Field(default=0, ge=0)
+    unreadable_rows: int | None = Field(default=None, ge=0)
 
 
 class ProjectionObligation(BaseModel):

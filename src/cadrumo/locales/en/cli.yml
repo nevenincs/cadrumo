@@ -4356,6 +4356,8 @@ cli:
       profile_active: You are working in profile `%{profile}`.
       profile_missing: No active profile is configured. Create one before importing
         data.
+      storage_not_checked: 'Local encrypted storage was not checked: it could not
+        be read in full, so it is not known to be readable.'
       storage_ok: Local encrypted storage is readable with the current master key.
       storage_warning:
         one: '%{count} encrypted local storage row cannot be read with the current

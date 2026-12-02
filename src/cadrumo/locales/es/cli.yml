@@ -4660,6 +4660,8 @@ cli:
       profile_active: Estas trabajando en el perfil `%{profile}`.
       profile_missing: No hay un perfil activo configurado. Crea uno antes de importar
         datos.
+      storage_not_checked: 'El almacenamiento local cifrado no se ha comprobado: no
+        se ha podido leer entero, así que no se sabe si es legible.'
       storage_ok: El almacenamiento local cifrado se puede leer con la clave maestra
         actual.
       storage_warning:

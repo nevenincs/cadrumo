@@ -324,8 +324,8 @@ def test_the_report_act_replies_with_the_diagnosis_the_command_prints(
     assert "operator.diagnostics.workflow.reset_progress" not in {
         _recommended(check.precondition_action) for check in reply.checks
     }
-    # No profile is open in the process that serves the act, so it reads no profile's rows.
-    assert (reply.setup, reply.secure_objects.namespaces) == (None, ())
+    # No profile is open in the process that serves the act, so it reads no profile's rows and states no totals.
+    assert (reply.setup, reply.secure_objects) == (None, None)
     assert Path(reply.log_file).is_relative_to(root)
     assert (pointer_after.bucket_id is None) == (kind == "fresh")
     _assert_prints(reply, commanded)

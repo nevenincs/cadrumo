@@ -143,10 +143,11 @@ def _build_workspace_summary(
     """Project the workspace facts supplied by the application read port.
 
     With no active profile bucket there is no bucket database to open,
-    so the counters are all zero without touching the encrypted stores.
+    so the counters are all zero without touching the encrypted stores, and
+    there is no stored row to be unreadable.
     """
     if bucket_id is None:
-        return ProjectionWorkspaceSummary()
+        return ProjectionWorkspaceSummary(unreadable_rows=0)
 
     workspace = read_ports.workspace.read_workspace(bucket_id=bucket_id)
     return ProjectionWorkspaceSummary(

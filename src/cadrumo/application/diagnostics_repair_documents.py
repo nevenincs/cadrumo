@@ -128,7 +128,8 @@ class RepairReportDocument(_RepairDocument):
     python_version: str
     log_file: str
     setup: RepairSetupDocument | None
-    secure_objects: RepairSecureObjectsDocument
+    secure_objects: RepairSecureObjectsDocument | None
+    """Integrity totals, or ``None`` when the store was not read in full."""
     checks: tuple[RepairCheckDocument, ...]
 
 
@@ -321,10 +322,14 @@ def repair_report_document(
                 login_ready=setup.login_ready,
             )
         ),
-        secure_objects=RepairSecureObjectsDocument(
-            namespaces=_namespaces(report.secure_objects.namespaces),
-            readable_total=report.secure_objects.readable_total,
-            unreadable_total=report.secure_objects.unreadable_total,
+        secure_objects=(
+            None
+            if report.secure_objects is None
+            else RepairSecureObjectsDocument(
+                namespaces=_namespaces(report.secure_objects.namespaces),
+                readable_total=report.secure_objects.readable_total,
+                unreadable_total=report.secure_objects.unreadable_total,
+            )
         ),
         checks=tuple(
             RepairCheckDocument(

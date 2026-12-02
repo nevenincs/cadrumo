@@ -168,7 +168,8 @@ class ConfigRepairResult(OutputSchema):
     python_version: str
     log_file: str
     setup: ConfigRepairSetupPayload | None
-    secure_objects: ConfigRepairSecureObjectsPayload
+    secure_objects: ConfigRepairSecureObjectsPayload | None
+    """Integrity totals, or ``None`` when the store was not read in full."""
     checks: list[ConfigRepairCheckPayload]
 
 

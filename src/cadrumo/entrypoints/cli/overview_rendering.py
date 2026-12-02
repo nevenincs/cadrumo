@@ -1003,8 +1003,11 @@ def _storage_line(report: OverviewStatusReport) -> str:
     The remedy is not stated here: unreadable rows raise a
     :attr:`~application.overview.next_actions.OverviewStatusNextStepId.REPAIR_STORAGE`
     guidance row, which carries the diagnostics action through the same one
-    projection every other row uses.
+    projection every other row uses. Storage that was not read in full is
+    said to be not checked, never readable.
     """
+    if report.unreadable_rows is None:
+        return tr("cli.overview.status.storage_not_checked")
     if report.unreadable_rows == 0:
         return tr("cli.overview.status.storage_ok")
     return tr(

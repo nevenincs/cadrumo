@@ -4606,6 +4606,8 @@ cli:
       profile_active: A(z) `%{profile}` profilban dolgozik.
       profile_missing: Nincs beállítva aktív profil. Hozzon létre egyet az adatok
         importálása előtt.
+      storage_not_checked: 'A helyi titkosított tároló nincs ellenőrizve: nem sikerült
+        teljesen beolvasni, így nem tudni, hogy olvasható-e.'
       storage_ok: A helyi titkosított tár olvasható az aktuális főkulccsal.
       storage_warning:
         one: Az aktuális főkulccsal nem olvasható %{count} titkosított rekord a helyi

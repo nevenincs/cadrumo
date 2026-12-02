@@ -228,7 +228,13 @@ class ConfigRepairReport(BaseModel):
     python_version: str
     log_file: str
     setup: WizardStatusReport | None
-    secure_objects: SecureObjectIntegrityReport
+    secure_objects: SecureObjectIntegrityReport | None
+    """Integrity totals, or ``None`` when the probe could not read every namespace.
+
+    Totals over a store the probe could not open, or only partly read, would
+    read as zero or as a complete count; the ``secure_objects.integrity`` row
+    says why they are absent.
+    """
     checks: tuple[DiagnosticCheck, ...]
 
 

@@ -744,7 +744,7 @@ export type OverviewStatusSnapshot = {
   work_units: number;
   discarded_work_units: number;
   calculation_revisions: number;
-  unreadable_rows: number;
+  unreadable_rows: number | null;
   filing_obligation_advisories: string[];
   unsupported_work_create_modelos: string[];
 };

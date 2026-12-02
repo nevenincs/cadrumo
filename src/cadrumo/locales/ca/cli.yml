@@ -4635,6 +4635,8 @@ cli:
       profile_active: Estàs treballant al perfil `%{profile}`.
       profile_missing: No hi ha cap perfil actiu configurat. Crea'n un abans d'importar
         dades.
+      storage_not_checked: 'L''emmagatzematge local xifrat no s''ha comprovat: no
+        s''ha pogut llegir sencer, així que no se sap si és llegible.'
       storage_ok: L'emmagatzematge local xifrat es pot llegir amb la clau mestra actual.
       storage_warning:
         one: '%{count} fila xifrada de l''emmagatzematge local no es pot llegir amb
