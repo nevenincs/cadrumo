@@ -31,6 +31,7 @@ from ...core.operator_action_enums import (
     ActionEvidenceProvenance,
 )
 from ...domain.calculations.registry.modelo_localization import binding_label_text
+from ...domain.user_profile.field_path_labels import PROFILE_FIELD_PATH_LIST_SEPARATOR, profile_field_paths_label
 from ..cli_exception_preconditions import nested_terminal_precondition_verdict
 from ..operations.error_detail import UNWORDED_REGISTERED_ERROR_LOCALE_KEY, served_words_language
 from ..operator_actions.models import ActionArgumentBinding, ActionReference, ConditionEvidence, PreconditionVerdict
@@ -40,6 +41,7 @@ from .edit_downstream_models import (
     ModeloEditDownstreamRefusalV1,
     modelo_edit_downstream_context_is_public,
 )
+from .period_wording import period_coordinate_words
 
 #: The one evidence a value-free door states: the edit's values were admitted before the stage refused.
 _DOOR_EVIDENCE_ID: Final[str] = "modelo.work.edit.downstream_refusal"
@@ -67,16 +69,37 @@ def _binding_label(coordinates: Mapping[str, str], language: OutputLanguage) -> 
     return binding_label_text(coordinates["modelo"], coordinates["binding_id"], locale=language.value)
 
 
+def _profile_facts(coordinates: Mapping[str, str], language: OutputLanguage) -> str:
+    paths = coordinates["profile_fields"].split(PROFILE_FIELD_PATH_LIST_SEPARATOR)
+    return profile_field_paths_label(paths, locale=language.value)
+
+
+def _period_words(code: str, year: str) -> _DerivedWords:
+    """The words of the period held under coordinates ``code`` and ``year``."""
+    return lambda coordinates, language: period_coordinate_words(coordinates[code], coordinates[year], language)
+
+
 #: Words a sentence may name that are worded from public coordinates alone, by name. Only the coordinates are
 #: kept; the words are worded again in the language served. The calculation's input-required sentences name the
 #: binding by its declared label under ``binding`` and hold the binding itself under ``binding_id``, so the label is
 #: worded again from it. They hold the box the binding feeds under ``boxes`` and, for a stored earlier return that
 #: does not show the boxes a carry reads, those boxes under ``source_boxes``: each travels as its own casilla
-#: coordinate, so the box fed and the boxes read never share one.
+#: coordinate, so the box fed and the boxes read never share one. A profile fact is named by its profile label,
+#: worded from its field path, and a period in words from its code and year.
 _DERIVED_WORDS: Final[Mapping[str, _Derivation]] = MappingProxyType(
     {
-        "binding_label": _Derivation(coordinates=("binding_id", "modelo"), words=_binding_label),
         "binding": _Derivation(coordinates=("binding_id", "modelo"), words=_binding_label),
+        "profile_facts": _Derivation(coordinates=("profile_fields",), words=_profile_facts),
+        "period_words": _Derivation(
+            coordinates=("period", "filing_year"), words=_period_words("period", "filing_year")
+        ),
+        "source_period_words": _Derivation(
+            coordinates=("source_period", "source_filing_year"),
+            words=_period_words("source_period", "source_filing_year"),
+        ),
+        "unfiled_period_words": _Derivation(
+            coordinates=("unfiled_period", "filing_year"), words=_period_words("unfiled_period", "filing_year")
+        ),
         "boxes": _Derivation(
             coordinates=("casilla_ids",),
             words=lambda coordinates, _language: coordinates["casilla_ids"],

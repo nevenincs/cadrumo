@@ -3074,15 +3074,15 @@ application:
       filed_observation_split_storage_context: The IVA compensation history store
         is a different database than the calculation observation store
       filing_record_not_found: No filing record found with id=%{filing_record_id}.
-      input_required: 'Modelo %{modelo} %{period} %{filing_year} cannot be calculated
-        yet: the input %{binding} (box %{boxes}) has no value. Supply it, then calculate
+      input_required: 'Modelo %{modelo} · %{period_words} cannot be calculated yet:
+        the input %{binding} (box %{boxes}) has no value. Supply it, then calculate
         again. Nothing was saved.'
-      input_required_profile_fact: 'Modelo %{modelo} %{period} %{filing_year} cannot
-        be calculated yet because your profile does not state this input: %{binding_label}.
-        State it in your profile, then calculate again. Nothing was saved.'
-      input_required_unprinted: 'Modelo %{modelo} %{period} %{filing_year} cannot
-        be calculated yet: the input %{binding} has no value. Supply it, then calculate
-        again. Nothing was saved.'
+      input_required_profile_fact: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet because your profile does not state this input: %{profile_facts}. State
+        it in your profile, then calculate again. Nothing was saved.'
+      input_required_unprinted: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet: the input %{binding} has no value. Supply it, then calculate again. Nothing
+        was saved.'
       iva_wallet_amount_mismatch: 'IVA wallet reconciliation is blocked for Modelo
         303: the supplied prior-compensation amount disagrees with the amount the
         wallet authority holds. Re-run the wallet reconciliation, or correct the supplied
@@ -3359,18 +3359,18 @@ application:
         %{revision_id}: %{novel_source_kinds}. The modelo definitions declare a value
         source that no calculation resolver handles. Add a resolver or mark it as
         deferred before calculating.'
-      previous_filing_unobserved: 'Modelo %{modelo} %{period} %{filing_year} cannot
-        be calculated yet: your stored Modelo %{source_modelo} for %{source_filing_year}
-        (%{source_period}) does not show boxes %{source_boxes}, which box %{boxes}
-        carries from it as the input %{binding}. A box it does not show is unknown,
-        not zero: record that return with those boxes, or state the amount of the
-        input %{binding} yourself, then calculate again. Nothing was saved.'
-      previous_filing_unobserved_unprinted: 'Modelo %{modelo} %{period} %{filing_year}
-        cannot be calculated yet: your stored Modelo %{source_modelo} for %{source_filing_year}
-        (%{source_period}) does not show boxes %{source_boxes}, which the input %{binding}
-        carries from it. A box it does not show is unknown, not zero: record that
-        return with those boxes, or state the amount of the input %{binding} yourself,
-        then calculate again. Nothing was saved.'
+      previous_filing_unobserved: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet: your stored Modelo %{source_modelo} · %{source_period_words} does not
+        show boxes %{source_boxes}, which box %{boxes} carries from it as the input
+        %{binding}. A box it does not show is unknown, not zero: record that return
+        with those boxes, or state the amount of the input %{binding} yourself, then
+        calculate again. Nothing was saved.'
+      previous_filing_unobserved_unprinted: 'Modelo %{modelo} · %{period_words} cannot
+        be calculated yet: your stored Modelo %{source_modelo} · %{source_period_words}
+        does not show boxes %{source_boxes}, which the input %{binding} carries from
+        it. A box it does not show is unknown, not zero: record that return with those
+        boxes, or state the amount of the input %{binding} yourself, then calculate
+        again. Nothing was saved.'
       prior_carries_amount_duplicate: In Modelo %{modelo} for %{filing_year}, the
         carry that box %{box} feeds already has an amount in this statement. Give
         each carry one amount. Nothing was changed.
@@ -3413,10 +3413,10 @@ application:
           gains and losses of the savings base from earlier years are still pending
           offset (boxes %{boxes}). Store the previous year''s return, or state in
           the declaration that none is pending. Nothing was saved.'
-      prior_period_unfiled: 'Modelo %{modelo} %{period} %{filing_year} cannot be calculated
-        yet: it carries figures from the return for %{unfiled_period}, which has not
-        been filed. File %{unfiled_period} first, then calculate again. Nothing was
-        saved.'
+      prior_period_unfiled: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet: it carries figures from the return for %{unfiled_period_words}, which
+        has not been filed. File that return first, then calculate again. Nothing
+        was saved.'
       profile_activity_tipo_not_censal: The activity type %{tipo} in your profile
         is not a census activity type. Correct the activity type of the activity in
         your profile and calculate again.
@@ -3429,13 +3429,13 @@ application:
       profile_jurisdiction_scope_unsupported: The tax territory %{scope} in your profile
         is not one for which the share of the result going to the State can be worked
         out. Correct the tax territory in your profile and calculate again.
-      profile_readiness_missing: 'Profile is incomplete for Modelo %{modelo} %{period}
-        %{filing_year}; complete these profile facts first: %{profile_requirements}.'
+      profile_readiness_missing: 'Profile is incomplete for Modelo %{modelo} · %{period_words};
+        complete these profile facts first: %{profile_requirements}.'
       profile_readiness_not_applicable: 'Modelo %{modelo} is not applicable to the
         active profile (%{applicability_verdict}); legal references: %{legal_refs}.'
-      profile_readiness_pre_activity: Modelo %{modelo} %{period} %{filing_year} is
-        before the profile activity-start date %{activity_start_date}; the filing
-        period ends on %{period_end_date}, so no Modelo %{modelo} work unit, calculation,
+      profile_readiness_pre_activity: Modelo %{modelo} · %{period_words} is before
+        the profile activity-start date %{activity_start_date}; the filing period
+        ends on %{period_end_date}, so no Modelo %{modelo} work unit, calculation,
         or verification may proceed for this pre-activity period.
       profile_readiness_profile_missing: No persisted active profile exists for this
         modelo work target; create or repair the profile before continuing.

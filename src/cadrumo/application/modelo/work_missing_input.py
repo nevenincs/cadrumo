@@ -28,6 +28,7 @@ from ..operations.next_step import OperationNextStepErrorMixin, OperationNextSte
 from .calculation_input_refusal_doors import missing_input_listing_verdict
 from .edit_admission import permitted_binding_entry
 from .edit_models import ModeloEditBindingIntentKind, ModeloEditWritableBindingOverrideSurfaceEntryV1
+from .period_wording import filing_period_words, period_coordinate_words
 from .precondition_action_bindings import AlternativeActionArguments
 from .preconditions import ATTEST_PRIOR_VALUE_ACTION_ID, build_modelo_precondition_failure_for_scenario
 from .printed_boxes import PrintedBoxes, first_printed_dependent
@@ -457,7 +458,9 @@ def prior_period_unfiled(
             "modelo": str(work_unit.modelo),
             "filing_year": work_unit.filing_year,
             "period": work_unit.period.registry_token,
+            "period_words": filing_period_words(work_unit.period, locale=served_words_language().value),
             "unfiled_period": first.period.registry_token,
+            "unfiled_period_words": filing_period_words(first.period, locale=served_words_language().value),
         },
         precondition_verdict=failure.verdict,
         next_step=first.next_step(),
@@ -511,12 +514,14 @@ def _input_words(
     settles.
     """
     modelo = str(work_unit.modelo)
+    language = served_words_language()
     context: dict[str, object] = {
         "modelo": modelo,
         "filing_year": work_unit.filing_year,
         "period": work_unit.period.registry_token,
+        "period_words": filing_period_words(work_unit.period, locale=language.value),
         "binding_id": missing.binding_id,
-        "binding": binding_label_text(modelo, missing.binding_id, locale=served_words_language().value),
+        "binding": binding_label_text(modelo, missing.binding_id, locale=language.value),
     }
     if box is not None:
         context["boxes"] = box
@@ -526,10 +531,13 @@ def _input_words(
             _INPUT_REQUIRED_MESSAGE_LOCALE_KEY if box is not None else _INPUT_REQUIRED_UNPRINTED_MESSAGE_LOCALE_KEY
         ), context
     source = cause.context or {}
+    source_filing_year = str(source.get("source_filing_year", ""))
+    source_period = str(source.get("source_period", ""))
     context |= {
         "source_modelo": source.get("source_modelo", ""),
-        "source_filing_year": source.get("source_filing_year", ""),
-        "source_period": source.get("source_period", ""),
+        "source_filing_year": source_filing_year,
+        "source_period": source_period,
+        "source_period_words": period_coordinate_words(source_period, source_filing_year, language),
         "source_boxes": str(source.get("casilla_ids", "")).replace(",", ", "),
     }
     return (_UNOBSERVED_MESSAGE_LOCALE_KEY if box is not None else _UNOBSERVED_UNPRINTED_MESSAGE_LOCALE_KEY), context

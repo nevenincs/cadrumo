@@ -60,6 +60,7 @@ from ....core.casilla_id import CasillaId
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ....domain.calculations.registry.modelo_localization import binding_label_text
+from ....domain.user_profile.field_path_labels import profile_field_path_label
 from ....domain.user_profile.values import UserProfileFact
 from ...adapter_composition import profile_adapter_composition
 from ..modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
@@ -82,6 +83,7 @@ _ENTITY = (
     UserProfileFact(path="taxpayer_type.incn_prior_12_months", value=Decimal("812345.67")),
 )
 _TWELVE_MONTH_TURNOVER_BINDING_ID = "modelo-200-profile-incn-prior-12-months"
+_TWELVE_MONTH_TURNOVER_PATH = "taxpayer_type.incn_prior_12_months"
 _INPUT_REQUIRED_MESSAGE_LOCALE_KEYS = frozenset(
     {"application.modelo.errors.input_required", "application.modelo.errors.input_required_unprinted"}
 )
@@ -305,9 +307,11 @@ def test_without_the_twelve_month_turnover_the_edit_settles_under_the_worded_pro
     assert detail.message_key == PROFILE_FACT_INPUT_REQUIRED_MESSAGE_LOCALE_KEY
     assert detail.refusal_words is not None
     assert detail.refusal_words_language is not None
-    label = binding_label_text(_MODELO, _TWELVE_MONTH_TURNOVER_BINDING_ID, locale=detail.refusal_words_language.value)
-    assert label != _TWELVE_MONTH_TURNOVER_BINDING_ID
+    label = profile_field_path_label(_TWELVE_MONTH_TURNOVER_PATH, locale=detail.refusal_words_language.value)
+    assert label != _TWELVE_MONTH_TURNOVER_PATH
     assert label in detail.refusal_words
+    assert _TWELVE_MONTH_TURNOVER_BINDING_ID not in detail.refusal_words
+    assert _TWELVE_MONTH_TURNOVER_PATH not in detail.refusal_words
     assert str(year) in detail.refusal_words
     assert "%{" not in detail.refusal_words
     assert detail.precondition_verdict_json is not None

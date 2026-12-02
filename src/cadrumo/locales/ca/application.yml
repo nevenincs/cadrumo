@@ -3218,15 +3218,14 @@ application:
       filed_observation_split_storage_context: El magatzem de l'historial de compensació
         d'IVA és una base de dades diferent de la d'observacions de càlcul
       filing_record_not_found: No s'ha trobat cap declaració registrada amb id=%{filing_record_id}.
-      input_required: 'Encara no es pot calcular el Model %{modelo} %{period} %{filing_year}:
+      input_required: 'Encara no es pot calcular el Model %{modelo} · %{period_words}:
         falta la dada %{binding} (casella %{boxes}). Indica-la i torna a calcular.
         No s''ha desat res.'
-      input_required_profile_fact: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year} perquè el teu perfil no indica aquesta dada: %{binding_label}.
+      input_required_profile_fact: 'Encara no es pot calcular el Model %{modelo} ·
+        %{period_words} perquè el teu perfil no indica aquesta dada: %{profile_facts}.
         Indica-la al teu perfil i torna a calcular. No s''ha desat res.'
-      input_required_unprinted: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year}: falta la dada %{binding}. Indica-la i torna a calcular. No
-        s''ha desat res.'
+      input_required_unprinted: 'Encara no es pot calcular el Model %{modelo} · %{period_words}:
+        falta la dada %{binding}. Indica-la i torna a calcular. No s''ha desat res.'
       iva_wallet_amount_mismatch: 'La conciliació de la cartera de compensació d''IVA
         està bloquejada per al Model 303: l''import de compensació anterior aportat
         no coincideix amb el que manté l''autoritat de la cartera. Torna a executar
@@ -3515,19 +3514,18 @@ application:
         %{novel_source_kinds}. Les definicions del model declaren un origen de valor
         que cap resolutor de càlcul gestiona. Afegeix un resolutor o marca''l com
         a ajornat abans de calcular.'
-      previous_filing_unobserved: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year}: la declaració del Model %{source_modelo} de %{source_filing_year}
-        (%{source_period}) que tens desada no mostra les caselles %{source_boxes},
-        que la casella %{boxes} arrossega d''ella com la dada %{binding}. Una casella
-        que no mostra és desconeguda, no zero: registra aquesta declaració amb aquestes
-        caselles o indica tu l''import de la dada %{binding}, i torna a calcular.
-        No s''ha desat res.'
-      previous_filing_unobserved_unprinted: 'Encara no es pot calcular el Model %{modelo}
-        %{period} %{filing_year}: la declaració del Model %{source_modelo} de %{source_filing_year}
-        (%{source_period}) que tens desada no mostra les caselles %{source_boxes},
-        que la dada %{binding} arrossega d''ella. Una casella que no mostra és desconeguda,
+      previous_filing_unobserved: 'Encara no es pot calcular el Model %{modelo} ·
+        %{period_words}: la declaració del Model %{source_modelo} · %{source_period_words}
+        que tens desada no mostra les caselles %{source_boxes}, que la casella %{boxes}
+        arrossega d''ella com la dada %{binding}. Una casella que no mostra és desconeguda,
         no zero: registra aquesta declaració amb aquestes caselles o indica tu l''import
         de la dada %{binding}, i torna a calcular. No s''ha desat res.'
+      previous_filing_unobserved_unprinted: 'Encara no es pot calcular el Model %{modelo}
+        · %{period_words}: la declaració del Model %{source_modelo} · %{source_period_words}
+        que tens desada no mostra les caselles %{source_boxes}, que la dada %{binding}
+        arrossega d''ella. Una casella que no mostra és desconeguda, no zero: registra
+        aquesta declaració amb aquestes caselles o indica tu l''import de la dada
+        %{binding}, i torna a calcular. No s''ha desat res.'
       prior_carries_amount_duplicate: Al Modelo %{modelo} de %{filing_year}, l'import
         que alimenta la casella %{box} ja té un import en aquesta declaració. Dona
         un sol import a cadascun. No s'ha canviat res.
@@ -3576,10 +3574,10 @@ application:
           de compensar (caselles %{boxes}). Desa la declaració de l''any anterior
           o indica a la declaració que no en queda cap de pendent. No s''ha desat
           res.'
-      prior_period_unfiled: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year}: arrossega imports de la declaració de %{unfiled_period}, que
-        no està presentada. Presenta primer %{unfiled_period} i torna a calcular.
-        No s''ha desat res.'
+      prior_period_unfiled: 'Encara no es pot calcular el Model %{modelo} · %{period_words}:
+        arrossega imports de la declaració de %{unfiled_period_words}, que no està
+        presentada. Presenta primer aquesta declaració i torna a calcular. No s''ha
+        desat res.'
       profile_activity_tipo_not_censal: El tipus d'activitat %{tipo} del teu perfil
         no és un tipus d'activitat censal. Corregeix el tipus de l'activitat al teu
         perfil i calcula de nou.
@@ -3593,15 +3591,15 @@ application:
         teu perfil no és un per al qual es pugui calcular la part del resultat que
         correspon a l'Estat. Corregeix el territori tributari al teu perfil i calcula
         de nou.
-      profile_readiness_missing: 'El perfil és incomplet per al model %{modelo} %{period}
-        %{filing_year}; completa abans aquestes dades de perfil: %{profile_requirements}.'
+      profile_readiness_missing: 'El perfil és incomplet per al model %{modelo} ·
+        %{period_words}; completa abans aquestes dades de perfil: %{profile_requirements}.'
       profile_readiness_not_applicable: 'El model %{modelo} no és aplicable al perfil
         actiu (%{applicability_verdict}); referències legals: %{legal_refs}.'
-      profile_readiness_pre_activity: El model %{modelo} %{period} %{filing_year}
-        és anterior a la data d'inici d'activitat del perfil, %{activity_start_date};
-        el període de declaració acaba el %{period_end_date}, de manera que cap unitat
-        de treball, càlcul ni verificació del model %{modelo} no pot avançar en aquest
-        període anterior a l'activitat.
+      profile_readiness_pre_activity: El model %{modelo} · %{period_words} és anterior
+        a la data d'inici d'activitat del perfil, %{activity_start_date}; el període
+        de declaració acaba el %{period_end_date}, de manera que cap unitat de treball,
+        càlcul ni verificació del model %{modelo} no pot avançar en aquest període
+        anterior a l'activitat.
       profile_readiness_profile_missing: No existeix cap perfil actiu persistit per
         a aquest treball de model; crea o repara el perfil abans de continuar.
       profile_readiness_setup_incomplete: La configuració del perfil encara no s'ha
