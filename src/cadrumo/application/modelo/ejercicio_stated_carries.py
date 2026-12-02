@@ -1,0 +1,135 @@
+"""A figure the filer stated for an earlier return, served to every declaration of the ejercicio that reads it.
+
+The quarters of one ejercicio read the same earlier return for some carries: each
+Modelo 130 quarter reads the previous ejercicio's Modelo 100 net activity income
+for casilla 13. Where the application holds no such return the filer states the
+figure (``attest_prior_value``), and that statement is recorded on the operator
+layer of the declaration it was made on. A statement is about the earlier
+return, not about the quarter, so the figure the filer stated for that return on
+one declaration of the ejercicio stands for it on the others too.
+
+Before a declaration is calculated, each attestable carry it does not state
+itself takes the figure stated for exactly the same earlier returns on another
+declaration of the same modelo and ejercicio: the nearest earlier period's,
+else the nearest later one's. The calculation records it on the declaration's
+own operator layer as its statement, so verification, the form and the
+withdrawal read it as they read any statement, and the filer can still change
+it on any one declaration. A carry whose earlier return the application now
+holds is never taken: the return decides it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from decimal import Decimal
+
+from ...core.authority_grade import RegistryAuthorityGrade
+from ...domain.calculations.registry.ids import BindingId
+from ...domain.modelos.calculation_revision_operator_layer import ValueAttestation
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
+from ..calculations.cross_period_clean_state import attestable_carry_sources
+from ..calculations.cross_period_models import CrossPeriodDependencyRequirement
+from .calculation_action_ports import CalculationActionPorts
+
+
+@dataclass(frozen=True, slots=True)
+class EjercicioStatedCarry:
+    """A figure stated on another declaration of the ejercicio for the earlier returns a carry reads."""
+
+    value: Decimal
+    attestation: ValueAttestation
+
+
+def _source_keys(requirements: tuple[CrossPeriodDependencyRequirement, ...]) -> frozenset[tuple[str, int, str]]:
+    return frozenset((item.source_modelo, item.filing_year, item.period.registry_token) for item in requirements)
+
+
+def _attestation_keys(attestation: ValueAttestation) -> frozenset[tuple[str, int, str]]:
+    return frozenset(
+        (source.source_modelo, source.source_filing_year, source.source_period) for source in attestation.sources
+    )
+
+
+def _siblings_nearest_first(work_unit: WorkUnit, units: Mapping[str, WorkUnit]) -> tuple[WorkUnit, ...]:
+    """The other live declarations of the same modelo and ejercicio: earlier periods nearest first, then later ones."""
+    siblings = [
+        unit
+        for unit in units.values()
+        if unit.work_unit_id != work_unit.work_unit_id
+        and unit.state is WorkUnitState.BORRADOR
+        and unit.bucket_id == work_unit.bucket_id
+        and unit.modelo == work_unit.modelo
+        and unit.filing_year == work_unit.filing_year
+        and unit.period != work_unit.period
+        and unit.current_calculation_revision_id is not None
+    ]
+    start = work_unit.period.start_date
+    earlier = sorted(
+        (unit for unit in siblings if unit.period.start_date < start),
+        key=lambda unit: (unit.period.start_date, unit.work_unit_id),
+        reverse=True,
+    )
+    later = sorted(
+        (unit for unit in siblings if unit.period.start_date >= start),
+        key=lambda unit: (unit.period.start_date, unit.work_unit_id),
+    )
+    return (*earlier, *later)
+
+
+def ejercicio_stated_carries(
+    work_unit: WorkUnit,
+    *,
+    ports: CalculationActionPorts,
+    stated_binding_ids: frozenset[BindingId],
+) -> dict[BindingId, EjercicioStatedCarry]:
+    """The figures another declaration of the ejercicio states for carries ``work_unit`` does not state itself.
+
+    ``stated_binding_ids`` are the bindings the declaration's own operator layer
+    already holds a value for, which are never replaced.
+    """
+    if not work_unit.period.has_date_span():
+        return {}
+    operation = ports.operation
+    snapshot = operation.snapshot(
+        str(work_unit.modelo),
+        filing_year=work_unit.filing_year,
+        period=work_unit.period.registry_token,
+        grade=RegistryAuthorityGrade.CALCULATION,
+    )
+    work_catalogue = ports.work_unit_repository.load()
+    open_carries = {
+        binding_id: _source_keys(requirements)
+        for binding_id, requirements in attestable_carry_sources(
+            snapshot,
+            operation=operation,
+            observation_repository=ports.observation_repository,
+            filing_catalogue=ports.filing_repository.load(),
+            work_catalogue=work_catalogue,
+        ).items()
+        if binding_id not in stated_binding_ids and requirements
+    }
+    if not open_carries:
+        return {}
+    siblings = _siblings_nearest_first(work_unit, work_catalogue.work_units)
+    if not siblings:
+        return {}
+    revisions = ports.calculation_repository.load(operation=operation)
+    taken: dict[BindingId, EjercicioStatedCarry] = {}
+    for sibling in siblings:
+        head = sibling.current_calculation_revision_id
+        revision = None if head is None else revisions.get(head)
+        layer = None if revision is None else revision.operator_layer
+        if layer is None:
+            continue
+        for binding_id, sources in open_carries.items():
+            attestation = layer.value_attestations.get(binding_id)
+            value = layer.binding_overrides.get(binding_id)
+            if binding_id in taken or attestation is None or value is None:
+                continue
+            if _attestation_keys(attestation) == sources:
+                taken[binding_id] = EjercicioStatedCarry(value=Decimal(value), attestation=attestation)
+    return taken
+
+
+__all__ = ["EjercicioStatedCarry", "ejercicio_stated_carries"]
