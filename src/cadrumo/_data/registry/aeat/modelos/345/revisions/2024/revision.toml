@@ -43,11 +43,13 @@ casilla_source_refs = ["aeat-dr-345-2024"]
 #
 # WHY THE GRADE IS 'applicability' AND NOT 'filing'. aeat-modelo-345-procedure
 # and aeat-modelo-345-deadlines both declare applies_from 2025-01-01 and so do
-# not cover this ejercicio. No binding, formula, export layout, application link
-# or completeness manifest is declared, every casilla is input_kind = "manual",
-# and the tipo-1 resumen totales are operator-supplied. Promoting this to filing
-# grade needs ONE acquisition: AEAT's modelo 345 procedure or instrucciones as
-# they stood for ejercicio 2024, registered as its own source with a window
+# not cover this ejercicio. No binding, formula or completeness manifest is
+# declared, every casilla is input_kind = "manual", and the tipo-1 resumen
+# totales are operator-supplied. The export layout is generated from
+# aeat-dr-345-2024, this ejercicio's own diseno de registro, and carries only
+# the operator's values: a layout is a geometry claim, not a filing-grade one.
+# Promoting this to filing grade needs ONE acquisition: AEAT's modelo 345
+# procedure or instrucciones as they stood for ejercicio 2024, registered as its own source with a window
 # covering 2024. The geometry above would not change.
 review_status = "agent_reviewed"
 reviewed_by = """\
@@ -94,6 +96,7 @@ source_refs = [
     "boe-modelo-345-2024-amendment-hac-1504",
 ]
 family_storage_baseline = "2023"
+scoped_families = ["workbook_parity_refs"]
 
 [revisions."2024".family_dispositions.formulas]
 reason = "This is an informational declaration reporting third-party data to AEAT; it computes no taxpayer liability of its own, so the formula family is inapplicable by this modelo's nature rather than merely absent."
@@ -319,6 +322,20 @@ selector = {revision = "2023", id = "modelo-345-filing"}
 sequence_additions = {source_refs = ["aeat-dr-345-2024"]}
 sequence_removals = {source_refs = [1]}
 sequence_order = {source_refs = [0, 2, 1]}
+
+[[revisions."2024".family_overrides]]
+family = "application_links"
+selector = {revision = "2023", id = "modelo-345-export"}
+sequence_additions = {source_refs = ["aeat-dr-345-2024"]}
+sequence_removals = {source_refs = [0]}
+
+[[revisions."2024".family_overrides]]
+family = "workbook_parity_refs"
+selector = {revision = "2023", id = "modelo-345-static-layout"}
+fields = {fixture_id = "modelo-345-2024-record-design-layout", workbook_source = "aeat-dr-345-2024"}
+sequence_additions = {legal_refs = ["orden-hac-1504-2024:art-octavo"], source_refs = ["aeat-dr-345-2024", "boe-modelo-345-2024-amendment-hac-1504"]}
+sequence_removals = {source_refs = [0]}
+sequence_order = {source_refs = [3, 0, 1, 2, 4]}
 
 [[revisions."2024".family_overrides]]
 family = "deadline_windows"

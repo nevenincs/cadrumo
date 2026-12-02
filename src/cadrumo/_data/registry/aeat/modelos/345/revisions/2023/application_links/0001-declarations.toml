@@ -1,0 +1,11 @@
+# The export surface is first declared here: aeat-dr-345-2023 is the earliest
+# AEAT diseno de registro bundled for this modelo, and the ejercicio-2022 anexo
+# is catalogued as provenance only, so no earlier edition generates a fichero.
+# Later editions inherit this link and patch only its design citation.
+[[revisions."2023".application_links]]
+id = "modelo-345-export"
+surface = "export"
+consumer = "cadrumo.application.filing.export_draft"
+requires_snapshot = true
+legal_refs = ["orden-hfp-823-2022:art-1"]
+source_refs = ["aeat-dr-345-2023"]

@@ -55,6 +55,7 @@ review_status = "agent_reviewed"
 reviewed_by = "agent-prepared-pending-operator"
 reviewed_at = 2026-09-12
 family_storage_baseline = "2024"
+scoped_families = ["workbook_parity_refs"]
 
 [revisions."2025".family_dispositions.formulas]
 reason = "This is an informational declaration reporting third-party data to AEAT; it computes no taxpayer liability of its own, so the formula family is inapplicable by this modelo's nature rather than merely absent."
@@ -305,6 +306,20 @@ selector = {revision = "2024", id = "modelo-345-filing"}
 sequence_additions = {source_refs = ["aeat-dr-345-2025"]}
 sequence_removals = {source_refs = [1]}
 sequence_order = {source_refs = [0, 2, 1]}
+
+[[revisions."2025".family_overrides]]
+family = "application_links"
+selector = {revision = "2024", id = "modelo-345-export"}
+sequence_additions = {source_refs = ["aeat-dr-345-2025"]}
+sequence_removals = {source_refs = [0]}
+
+[[revisions."2025".family_overrides]]
+family = "workbook_parity_refs"
+selector = {revision = "2024", id = "modelo-345-static-layout"}
+fields = {fixture_id = "modelo-345-2025-record-design-layout", workbook_source = "aeat-dr-345-2025"}
+sequence_additions = {legal_refs = ["orden-hac-1430-2025:art-septimo"], source_refs = ["aeat-dr-345-2025", "boe-modelo-345-2025-amendment-hac-1430"]}
+sequence_removals = {source_refs = [0]}
+sequence_order = {source_refs = [4, 0, 1, 2, 3, 5]}
 
 [[revisions."2025".family_removals]]
 family = "deadline_windows"

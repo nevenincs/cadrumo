@@ -46,11 +46,13 @@ casilla_source_refs = ["aeat-dr-345-2023"]
 #
 # WHY THE GRADE IS 'applicability' AND NOT 'filing'. aeat-modelo-345-procedure
 # and aeat-modelo-345-deadlines both declare applies_from 2025-01-01 and so do
-# not cover this ejercicio. No binding, formula, export layout, application link
-# or completeness manifest is declared, every casilla is input_kind = "manual",
-# and the tipo-1 resumen totales are operator-supplied. Promoting this to filing
-# grade needs ONE acquisition: AEAT's modelo 345 procedure or instrucciones as
-# they stood for ejercicio 2023, registered as its own source with a window
+# not cover this ejercicio. No binding, formula or completeness manifest is
+# declared, every casilla is input_kind = "manual", and the tipo-1 resumen
+# totales are operator-supplied. The export layout is generated from
+# aeat-dr-345-2023, this ejercicio's own diseno de registro, and carries only
+# the operator's values: a layout is a geometry claim, not a filing-grade one.
+# Promoting this to filing grade needs ONE acquisition: AEAT's modelo 345
+# procedure or instrucciones as they stood for ejercicio 2023, registered as its own source with a window
 # covering 2023. The geometry above would not change.
 #
 # NOTE ON ONE CITED SOURCE'S OWN WINDOW. boe-modelo-345-2023-amendment-hfp-1397
