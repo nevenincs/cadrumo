@@ -9,7 +9,6 @@ file is refused, and the refusal's served words name the file and the cause.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -38,8 +37,7 @@ __all__ = ["isolated_backend"]
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _SURFACE = "export again test"
-_FILING_YEAR = 2026
-# A synthetic third quarter: 1000.00 of income, no expenses and no earlier
+# A synthetic third quarter of the fixture's filing year: 1000.00 of income, no expenses and no earlier
 # payments give a 200.00 pago fraccionado to pay.
 _INPUTS = {
     validated_casilla_id("01", surface=_SURFACE): "1000.00",
@@ -52,7 +50,6 @@ _BINDINGS: dict[BindingId, str] = {
     "irpf.previous_year_economic_activity_net_income": "0",
 }
 _RESULT = {validated_casilla_id("19", surface=_SURFACE): Decimal("200.00")}
-_CLOCK = datetime(_FILING_YEAR, 10, 10, 12, tzinfo=UTC)
 
 
 class _ArchivedPayload:
@@ -83,7 +80,6 @@ def _export(
         ),
         workflow_profile=export_taxpayer_profile(),
         export_ports=modelo_export_ports_for_test(bucket_id=bucket_id),
-        clock=_CLOCK,
         operation=operation,
         payload_consumer=archived,
     )
@@ -104,7 +100,6 @@ def test_an_unchanged_declaration_exports_again_after_its_archive_and_over_its_e
             bucket_id=bucket_id,
             state=CalculationRevisionState.VERIFICADO_COMPLETO,
             modelo="130",
-            filing_year=_FILING_YEAR,
             period="3T",
             input_values_by_casilla_id=dict(_INPUTS),
             binding_overrides=dict(_BINDINGS),
