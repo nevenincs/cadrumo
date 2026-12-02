@@ -220,6 +220,16 @@ class ClaveCredentials(BaseModel):
             return bool(self.fecha_validez)
         return bool(self.numero_soporte or self.fecha_validez)
 
+    @property
+    def reads_numero_soporte(self) -> bool:
+        """Return whether the non-QR form would type the numero de soporte, which a DNI holder is never asked."""
+        if not self.numero_soporte:
+            return False
+        try:
+            return validate_runtime_identity(self.dni_nie.strip().upper()) is not IdentityDocument.NIF
+        except IdentityError:
+            return True
+
 
 class AuthenticatedAeatSessionResult(BaseModel):
     """Outcome of ensuring an authenticated AEAT session."""
@@ -877,6 +887,16 @@ def _require_clave_credentials(
                     profile_decode_context=profile_decode_context,
                 ),
             },
+        )
+    if credentials.reads_numero_soporte:
+        # A profile value was checked when it was saved; one from the
+        # environment settings reaches the form only through this check.
+        from ..user_profile.validation import refuse_value_outside_format
+
+        refuse_value_outside_format(
+            _CLAVE_NUMERO_SOPORTE_PATH,
+            credentials.numero_soporte,
+            schema=profile_decode_context.schema,
         )
 
 

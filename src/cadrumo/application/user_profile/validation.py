@@ -20,6 +20,7 @@ from ...domain.user_profile.schema import (
     ProfileValueRefusalKind,
     derived_selector_for_path,
     profile_value_refusal,
+    value_format_refusal,
 )
 from ...domain.user_profile.values import (
     UserProfileFact,
@@ -768,6 +769,39 @@ def _rewrites_identity_document_field(issue: ProfileValidationIssue, changed_pat
     return issue.path in changed_paths or PROFILE_TAX_ID_PATH in changed_paths
 
 
+def profile_value_format_error(path: str, *, schema: ProfileSchemaDefinition) -> ProfileSchemaValidationError:
+    """Return the refusal of a value outside ``path``'s printed format, naming the field and the format.
+
+    One reason serves every source of the value, a profile write or a setting
+    read at sign-in, so the operator is told the same thing either way. The
+    words say what the field takes rather than repeating the value, which is
+    identity material.
+    """
+    from ...core.i18n.render import tr
+    from ...domain.user_profile.labels import profile_field_format_key
+    from .preflight import build_profile_preflight_requirement
+
+    section_key, _, field_key = section_field_key(path).partition(".")
+    return ProfileSchemaValidationError(
+        f"profile field {path} does not take its printed format",
+        context={
+            "field": build_profile_preflight_requirement(path, schema=schema).label,
+            "format": tr(profile_field_format_key(section_key, field_key)),
+        },
+        translated_message="application.user_profile.errors.profile_value_format",
+    )
+
+
+def refuse_value_outside_format(path: str, value: object, *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse ``value`` for ``path`` when it does not take the field's declared printed format.
+
+    The same check a profile write runs, for a value that reaches a flow from
+    elsewhere, such as an environment setting.
+    """
+    if value_format_refusal(schema.field(path), value) is not None:
+        raise profile_value_format_error(path, schema=schema)
+
+
 def _refuse_first_field_issue(
     issues: tuple[ProfileValidationIssue, ...],
     *,
@@ -778,23 +812,13 @@ def _refuse_first_field_issue(
     The words say what the field takes rather than repeating the value, which
     is identity material.
     """
-    from ...core.i18n.render import tr
-    from ...domain.user_profile.labels import profile_field_format_key
     from .preflight import build_profile_preflight_requirement
 
     for issue in issues:
         if issue.path is None:
             continue
         if issue.code == FORMAT_VALUE_ISSUE_CODE:
-            section_key, _, field_key = section_field_key(issue.path).partition(".")
-            raise ProfileSchemaValidationError(
-                f"profile field {issue.path} does not take its printed format",
-                context={
-                    "field": build_profile_preflight_requirement(issue.path, schema=schema).label,
-                    "format": tr(profile_field_format_key(section_key, field_key)),
-                },
-                translated_message="application.user_profile.errors.profile_value_format",
-            )
+            raise profile_value_format_error(issue.path, schema=schema)
         if issue.code == IDENTITY_DOCUMENT_FIELD_CODE:
             raise ProfileSchemaValidationError(
                 f"profile field {issue.path} concerns another identity document's holder",
@@ -869,6 +893,8 @@ __all__ = [
     "UNKNOWN_FIELD_ISSUE_CODE",
     "ProfileValidationService",
     "profile_text_too_long_error",
+    "profile_value_format_error",
     "refuse_overlong_profile_text",
+    "refuse_value_outside_format",
     "reject_invalid_profile_facts",
 ]
