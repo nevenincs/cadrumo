@@ -521,6 +521,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "document_received_on",
             "payment_id",
             "fx_rate",
+            "taxable_base",
         ),
         "desktop.ledger.invoices.requirement.": (
             "kind",

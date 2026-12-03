@@ -50,6 +50,7 @@ const FIELD_LABELS: Record<InvoiceUpdateField, string> = {
   exercised_deduction_period: "exercised_deduction_period",
   payment_id: "payment_id",
   declared_fx_rate: "fx_rate",
+  taxable_base: "taxable_base",
 };
 
 export function Confirmation({
@@ -139,6 +140,7 @@ export function Confirmation({
       case "recipient_increase_period":
       case "art_80_tres_obligations_attested":
       case "exercised_deduction_period":
+      case "taxable_base":
         // The window's correction draft has no field for these yet, so it
         // never lists their change; the CLI and the operation carry them.
         return "";

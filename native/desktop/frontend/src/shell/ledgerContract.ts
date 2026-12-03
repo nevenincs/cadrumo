@@ -438,6 +438,7 @@ export const INVOICE_UPDATE_FIELDS = [
   "exercised_deduction_period",
   "payment_id",
   "declared_fx_rate",
+  "taxable_base",
 ] as const;
 export type InvoiceUpdateField = (typeof INVOICE_UPDATE_FIELDS)[number];
 

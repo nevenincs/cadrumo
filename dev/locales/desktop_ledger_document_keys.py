@@ -636,6 +636,7 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.invoices.field.retention_rate",
         "desktop.ledger.invoices.field.series",
         "desktop.ledger.invoices.field.situacion",
+        "desktop.ledger.invoices.field.taxable_base",
         "desktop.ledger.invoices.fixed",
         "desktop.ledger.invoices.choose_iva_category",
         "desktop.ledger.invoices.gone",
