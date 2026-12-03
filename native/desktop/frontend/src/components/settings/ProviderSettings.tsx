@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -330,6 +331,7 @@ function LaneRow({
   models,
   engine,
   setup,
+  revealLane,
 }: {
   provider: ProviderStatus;
   hidden?: boolean;
@@ -354,11 +356,15 @@ function LaneRow({
   engine: AgentEngineHealth | null;
   /** The setup row of the local AI that runs this lane's engine, where it has one. */
   setup: SetupRow | null;
+  revealLane?: { id: string; request: number } | null;
 }) {
   const t = useStrings();
   const headingId = useId();
   const bodyId = useId();
   const [expanded, setExpanded] = useState(false);
+  useLayoutEffect(() => {
+    if (revealLane?.id === provider.id) setExpanded(true);
+  }, [revealLane, provider.id]);
   const [editing, setEditing] = useState(false);
   // A save the form handed on: once its answer comes, the form closes,
   // unless the agent was starting, when it stays open with what was typed.
@@ -412,7 +418,12 @@ function LaneRow({
   const action =
     off || busy ? null : status === "sign_in_needed" &&
       signInState === "offered" ? (
-      <Button variant="outline" size="xs" onClick={onSignIn}>
+      <Button
+        data-settings-action="sign-in"
+        variant="outline"
+        size="xs"
+        onClick={onSignIn}
+      >
         {t("desktop.providers.sign_in_action")}
       </Button>
     ) : status === "signed_in" && provider.signOutAvailable && onSignOut ? (
@@ -423,11 +434,17 @@ function LaneRow({
           provider: provider.name,
         })}
         onClick={onSignOut}
+        data-settings-action="sign-out"
       >
         {t("desktop.providers.sign_out_action")}
       </Button>
     ) : keyed && !hasKey && !editing ? (
-      <Button variant="outline" size="xs" onClick={addKey}>
+      <Button
+        data-settings-action="key"
+        variant="outline"
+        size="xs"
+        onClick={addKey}
+      >
         {t("desktop.providers.add_key")}
       </Button>
     ) : status === "engine_not_running" && engine?.state === "not_running" ? (
@@ -607,6 +624,7 @@ function LaneRow({
                     size="sm"
                     disabled={busy}
                     onClick={addKey}
+                    data-settings-action="key"
                   >
                     {t("desktop.providers.replace_key")}
                   </Button>
@@ -615,6 +633,7 @@ function LaneRow({
                     size="sm"
                     disabled={busy}
                     onClick={onReset}
+                    data-settings-action="remove"
                   >
                     {t("desktop.providers.remove_key")}
                   </Button>
@@ -755,6 +774,7 @@ export function ProviderSettings({
   query = "",
   embedded = false,
   onMatch,
+  revealLane,
 }: {
   providers: readonly ProviderStatus[];
   /** The way whose change is on its way. */
@@ -799,6 +819,7 @@ export function ProviderSettings({
   query?: string;
   embedded?: boolean;
   onMatch?: (matches: boolean) => void;
+  revealLane?: { id: string; request: number } | null;
 }) {
   const t = useStrings();
   const titleId = useId();
@@ -864,6 +885,7 @@ export function ProviderSettings({
       <ul className="grid gap-2">
         {ordered.map((lane) => (
           <LaneRow
+            revealLane={revealLane}
             // The local engine's lane is one row whichever engine serves it:
             // choosing the other engine, from inside its details, keeps the
             // row and its details open.

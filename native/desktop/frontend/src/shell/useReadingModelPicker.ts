@@ -4,6 +4,7 @@ import type { AgentHandoff } from "./agentHandoff";
 import type { ModelList } from "./agentModelList";
 import type { Host } from "./host";
 import type { useNavigator } from "./navigation/useNavigator";
+import type { SettingsNavigation } from "./settingsNavigation";
 
 /** The model documents are read with is picked in the agent column's model
  * picker; a page beside a reading with no model leads to the picker. A page
@@ -11,6 +12,7 @@ import type { useNavigator } from "./navigation/useNavigator";
 export function useReadingModelPicker(
   agentSession: Host["agentSession"],
   openView: ReturnType<typeof useNavigator>["openView"],
+  settingsNavigation?: SettingsNavigation,
 ) {
   const agentControl = useRef<AgentColumnControl>(null);
   const modelList = useMemo<ModelList | null>(
@@ -18,12 +20,16 @@ export function useReadingModelPicker(
       agentSession?.localModels && agentSession.chooseReadingModel
         ? {
             open: () => {
-              openView("agent");
-              agentControl.current?.openModelPicker();
+              const open = () => {
+                openView("agent");
+                agentControl.current?.openModelPicker();
+              };
+              if (settingsNavigation) settingsNavigation.handoff(open);
+              else open();
             },
           }
         : null,
-    [agentSession, openView],
+    [agentSession, openView, settingsNavigation],
   );
   const agentHandoff = useMemo<AgentHandoff | null>(
     () =>

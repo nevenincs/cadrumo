@@ -230,7 +230,10 @@ export function TaskAssignments({
   return (
     // Narrow, a task is a block of its own: its name over what it runs
     // with, so neither is squeezed into a column of a few words.
-    <div className="@container/tasks grid gap-3">
+    <div
+      data-settings-tasks-read="ready"
+      className="@container/tasks grid gap-3"
+    >
       <p className="text-sm text-muted-foreground">
         {t("desktop.providers.task_models_intro")}
       </p>
@@ -350,6 +353,7 @@ export function TaskAssignments({
         <PopoverAnchor virtualRef={placement} />
         {task && (
           <PopoverContent
+            data-settings-agent-layer
             align="end"
             side="bottom"
             aria-labelledby={headingId}

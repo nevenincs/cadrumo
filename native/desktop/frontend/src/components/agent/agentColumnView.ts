@@ -5,7 +5,7 @@ import type { AgentSelection } from "./types";
 import type { AgentDocumentReference } from "../../shell/agentSnapshotContract";
 
 /** What the agent column shows beside its conversation. */
-export type Panel = "none" | "history" | "settings" | "documents";
+export type Panel = "none" | "history" | "documents";
 
 /** A message sent and not yet in the conversation's history. */
 export type PendingSend = {

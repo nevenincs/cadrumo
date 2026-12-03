@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
@@ -24,17 +31,20 @@ import { TaskAssignments } from "../settings/TaskAssignments";
 import { LocalAi } from "../setup/LocalAi";
 import { serviceWords } from "./agentRefusalWords";
 import { ReadState, SectionFailure } from "./ReadState";
+import type { SettingsNavigation } from "../../shell/settingsNavigation";
 
 function SettingsDisclosure({
   title,
   visible,
   searching,
   children,
+  item,
 }: {
   title: string;
   visible: boolean;
   searching: boolean;
   children: ReactNode;
+  item: string;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -47,7 +57,10 @@ function SettingsDisclosure({
       hidden={!visible}
       className="group/settings rounded-lg bg-card p-3"
     >
-      <summary className="flex min-h-control-lg cursor-pointer items-center justify-between gap-2 rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <summary
+        data-settings-item={item}
+        className="flex min-h-control-lg cursor-pointer items-center justify-between gap-2 rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {title}
         <Icon
           name="chevronDown"
@@ -66,11 +79,11 @@ function SettingsDisclosure({
  * outside Cadrumo.
  */
 export function AgentSettingsPanel({
-  query: settingsQuery,
+  query: settingsQuery = "",
   onQuery,
-  providerMatches,
+  providerMatches = true,
   onProviderMatch,
-  accessMatches,
+  accessMatches = true,
   onAccessMatch,
   providerSettings,
   settings,
@@ -89,13 +102,15 @@ export function AgentSettingsPanel({
   service = null,
   onRetryService,
   onChooseModel,
+  navigation,
 }: {
-  query: string;
-  onQuery: (query: string) => void;
-  providerMatches: boolean;
-  onProviderMatch: (matches: boolean) => void;
-  accessMatches: boolean;
-  onAccessMatch: (matches: boolean) => void;
+  query?: string;
+  onQuery?: (query: string) => void;
+  providerMatches?: boolean;
+  onProviderMatch?: (matches: boolean) => void;
+  accessMatches?: boolean;
+  onAccessMatch?: (matches: boolean) => void;
+  navigation?: SettingsNavigation;
   providerSettings: ProviderSettings | undefined;
   settings: ReturnType<typeof useProviderSettings>;
   agentAccess: AgentAccess | undefined;
@@ -130,6 +145,210 @@ export function AgentSettingsPanel({
   const offer = useAgentOffer();
   const searchId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const [revealLane, setRevealLane] = useState<{
+    id: string;
+    request: number;
+  } | null>(null);
+  const revealRequest = useRef(0);
+  useLayoutEffect(() => {
+    if (!navigation || reader === null) return;
+    let cancelPending: (() => void) | null = null;
+    const unregister = navigation.registerReveal(
+      "agent",
+      reader,
+      (item) =>
+        new Promise<HTMLElement | null>((resolve) => {
+          cancelPending?.();
+          const root = panel.current;
+          if (!root) {
+            resolve(null);
+            return;
+          }
+          const parts = item.split(":");
+          const lane =
+            parts[0] === "agent-provider" || parts[0] === "agent-model"
+              ? decodeURIComponent(parts[1] ?? "")
+              : null;
+          if (lane)
+            setRevealLane({ id: lane, request: ++revealRequest.current });
+          let observer: MutationObserver | null = null;
+          let alive = true;
+          const cancel = () => {
+            alive = false;
+            observer?.disconnect();
+            resolve(null);
+          };
+          const finish = (target: HTMLElement | null) => {
+            if (!alive) return;
+            alive = false;
+            observer?.disconnect();
+            if (cancelPending === cancel) cancelPending = null;
+            resolve(target);
+          };
+          cancelPending = cancel;
+          const attempt = () => {
+            if (!alive) return;
+            const byAttribute = (
+              scope: ParentNode,
+              selector: string,
+              key: string,
+              value: string,
+            ) =>
+              [...scope.querySelectorAll<HTMLElement>(selector)].find(
+                (element) => element.getAttribute(key) === value,
+              ) ?? null;
+            const group = lane
+              ? byAttribute(root, "[data-lane]", "data-lane", lane)
+              : null;
+            let target = byAttribute(
+              root,
+              "[data-settings-item]",
+              "data-settings-item",
+              item,
+            );
+            if (group && parts[0] === "agent-provider") {
+              const action = parts[2] ?? "details";
+              target =
+                action === "details"
+                  ? group.querySelector<HTMLElement>(
+                      '[data-slot="lane-expander"]',
+                    )
+                  : action === "toggle"
+                    ? group.querySelector<HTMLElement>('[role="switch"]')
+                    : action === "models"
+                      ? group.querySelector<HTMLElement>(
+                          '[data-slot="local-ai"], [data-slot="local-models"]',
+                        )
+                      : action === "model-add"
+                        ? group.querySelector<HTMLElement>(
+                            '[data-slot="local-model-add"] input',
+                          )
+                        : action === "key" &&
+                            group.querySelector('input[type="password"]')
+                          ? group.querySelector<HTMLInputElement>(
+                              'input[type="password"]',
+                            )
+                          : byAttribute(
+                              group,
+                              "[data-settings-action]",
+                              "data-settings-action",
+                              action,
+                            );
+            } else if (group && parts[0] === "agent-model") {
+              const model = byAttribute(
+                group,
+                "[data-model]",
+                "data-model",
+                decodeURIComponent(parts[2] ?? ""),
+              );
+              target =
+                model && parts[3]
+                  ? byAttribute(
+                      model,
+                      "[data-settings-action]",
+                      "data-settings-action",
+                      parts[3],
+                    )
+                  : (model?.querySelector<HTMLElement>("h6") ?? null);
+              if (target?.matches(":disabled"))
+                target = model?.querySelector<HTMLElement>("h6") ?? null;
+            } else if (parts[0] === "agent-task") {
+              const task = byAttribute(
+                root,
+                "[data-task-kind]",
+                "data-task-kind",
+                decodeURIComponent(parts[1] ?? ""),
+              );
+              target =
+                task?.querySelector<HTMLElement>("button:not(:disabled), th") ??
+                null;
+            }
+            if (
+              !target &&
+              group &&
+              parts[0] === "agent-provider" &&
+              !["models", "model-add"].includes(parts[2] ?? "") &&
+              group.querySelector('[data-slot="lane-details"]')
+            )
+              target = group.querySelector<HTMLElement>(
+                '[data-slot="lane-expander"]',
+              );
+            if (target?.matches(":disabled"))
+              target =
+                group?.querySelector<HTMLElement>(
+                  '[data-slot="lane-expander"]',
+                ) ??
+                target
+                  .closest("details")
+                  ?.querySelector<HTMLElement>("summary") ??
+                null;
+            if (target) {
+              for (
+                let details = target.closest("details");
+                details;
+                details = details.parentElement?.closest("details") ?? null
+              )
+                if (!details.open) details.open = true;
+              if (
+                !target.matches(
+                  "button, input, select, textarea, summary, [tabindex]",
+                )
+              )
+                target.tabIndex = -1;
+              finish(target);
+              return;
+            }
+            const source = navigation
+              .getSnapshot()
+              .sources.find((source) =>
+                source.items.some((entry) => entry.id === item),
+              );
+            const modelTarget =
+              parts[0] === "agent-model" ||
+              (parts[0] === "agent-provider" && parts[2] === "model-add");
+            const modelUnavailable =
+              modelTarget &&
+              group?.querySelector(
+                '[data-slot="local-models-read"], [data-slot="local-models-lane"], [data-slot="local-models-unreadable"], [data-slot="local-models-lanes"]',
+              );
+            const taskUnavailable =
+              parts[0] === "agent-task" &&
+              root.querySelector(
+                '[data-slot="task-models-lists"], [data-slot="task-models-catalog"], [data-slot="task-models-unreadable"]',
+              );
+            const modelSettled =
+              modelTarget &&
+              group?.querySelector(
+                '[data-slot="local-models"][data-settings-read="ready"]',
+              );
+            const taskSettled =
+              parts[0] === "agent-task" &&
+              root.querySelector('[data-settings-tasks-read="ready"]');
+            if (
+              !source ||
+              modelUnavailable ||
+              taskUnavailable ||
+              modelSettled ||
+              taskSettled ||
+              source.state === "failed" ||
+              source.state === "unavailable"
+            )
+              finish(null);
+          };
+          observer = new MutationObserver(attempt);
+          observer.observe(root, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+          });
+          attempt();
+        }),
+    );
+    return () => {
+      unregister();
+      cancelPending?.();
+    };
+  }, [navigation, reader]);
   // The way on for a lane a task cannot run on yet is in that provider's
   // own settings above: they are opened and brought into view.
   const showProvider = (provider: string) => {
@@ -209,19 +428,22 @@ export function AgentSettingsPanel({
       access.read.kind === "loading");
   return (
     <div ref={panel} className="grid gap-6 p-3">
-      <Field>
-        <FieldLabel htmlFor={searchId}>
-          {t("desktop.settings.agent_search")}
-        </FieldLabel>
-        <Input
-          id={searchId}
-          type="search"
-          value={settingsQuery}
-          onChange={(event) => onQuery(event.currentTarget.value)}
-        />
-      </Field>
+      {onQuery && (
+        <Field>
+          <FieldLabel htmlFor={searchId}>
+            {t("desktop.settings.agent_search")}
+          </FieldLabel>
+          <Input
+            id={searchId}
+            type="search"
+            value={settingsQuery}
+            onChange={(event) => onQuery(event.currentTarget.value)}
+          />
+        </Field>
+      )}
       {providerSettings && (
         <SettingsDisclosure
+          item="agent-providers"
           title={t("desktop.providers.title")}
           visible={providerVisible}
           searching={Boolean(query)}
@@ -229,6 +451,7 @@ export function AgentSettingsPanel({
           {providerSettings &&
             (settings.read.kind === "ready" ? (
               <ProviderSettingsSection
+                revealLane={revealLane}
                 query={providerTitleMatches ? "" : query}
                 embedded
                 onMatch={onProviderMatch}
@@ -306,6 +529,7 @@ export function AgentSettingsPanel({
       )}
       {agentAccess && (
         <SettingsDisclosure
+          item="agent-access"
           title={t("desktop.automation_access.title")}
           visible={accessVisible}
           searching={Boolean(query)}
@@ -341,6 +565,7 @@ export function AgentSettingsPanel({
       )}
       {localModelHost && tasksOffered && (
         <SettingsDisclosure
+          item="agent-tasks"
           title={t("desktop.providers.task_models_title")}
           visible={tasksVisible}
           searching={Boolean(query)}

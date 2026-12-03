@@ -116,6 +116,19 @@ export function WindowOverlays({
     <>
       {settingsOpen && (
         <Settings
+          sections={
+            signedIn &&
+            reader !== null &&
+            (host.providerSettings || host.agentAccess)
+              ? [
+                  {
+                    id: "agent",
+                    label: t("desktop.pane.agent"),
+                    group: "preferences",
+                  },
+                ]
+              : []
+          }
           navigation={overlays.settings}
           prefs={prefs}
           setPrefs={setPrefs}

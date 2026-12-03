@@ -5,7 +5,7 @@ tags:
 date: '2026-12-03'
 modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:94912aa4579d22965a5bdbf6d4f2e1bb121e533cf0df9054e13dfe6ded3624a4'
+body_hash: 'sha256:f4b8e9cb1b80b03f7b28ce20008f4f6b99e3f5592250bd9551a213b5376c04cb'
 related:
   - "[[2026-12-03-desktop-unified-settings-plan]]"
 ---
@@ -93,7 +93,25 @@ related:
 - `S02` `verify:` `live Storybook Playwright font scale reset OS search no-results Spanish and Hungarian checks` -> `pass`
 - `S02` `verify:` `just check-locales` -> `fail`
 - `S02` `by:` `gpt-6.1-sol-medium`
+- `S03` `M` `native/desktop/frontend/src/App.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/AgentColumn.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/AgentPane.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/ShellDock.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/WindowOverlays.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/agent/AgentSettingsPanel.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/agent/AgentSettingsPopover.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/agent/agentColumnView.ts`
+- `S03` `M` `native/desktop/frontend/src/components/settings/AgentAccess.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/settings/LocalModels.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/settings/ProviderSettings.tsx`
+- `S03` `M` `native/desktop/frontend/src/components/settings/TaskAssignments.tsx`
+- `S03` `M` `native/desktop/frontend/src/shell/useReadingModelPicker.ts`
+- `S03` `A` `native/desktop/frontend/src/components/agent/AgentSettingsDestination.tsx`
+- `S03` `verify:` `scoped Prettier ESLint and 14-root TypeScript import graph` -> `pass`
+- `S03` `verify:` `real-App Agent parity across 16 distinct scenarios with resolved reruns` -> `pass`
+- `S03` `by:` `gpt-6.1-sol-high`
 
 ## Notes
 
 - `S02` Broad locale scan reported 180 aggregate findings; introduced Settings font/spelling observations resolved with focused actual-dictionary coverage in four locales. Broader inventory attribution and integrated gate remain S06 work; no broad pass claimed. App follow-system call-site hunk staged with its changed hook; remaining Agent composition belongs to S03.
+- `S03` Initial three scenario failures resolved: two obsolete modal selectors migrated in temporary parity copies and real task-picker outside-dismissal fixed. Permanent scenario migration is S05; destination LayerContainer and native hosting remain S06.

@@ -243,6 +243,7 @@ function CredentialRow({
             size="sm"
             pending={busy}
             onClick={() => setConfirming(true)}
+            data-settings-item="agent-access:revoke"
           >
             {busy
               ? t("desktop.automation_access.revoking")
@@ -291,6 +292,7 @@ function IssueForm({
       </p>
       <div className="flex items-start gap-2">
         <Checkbox
+          data-settings-item="agent-access:tax-values"
           id={taxId}
           className="mt-1"
           checked={taxValues}
@@ -335,7 +337,13 @@ function IssueForm({
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="submit" variant="primary" size="sm" pending={issuing}>
+        <Button
+          data-settings-item="agent-access:issue"
+          type="submit"
+          variant="primary"
+          size="sm"
+          pending={issuing}
+        >
           {issuing
             ? t("desktop.automation_access.issuing")
             : t("desktop.automation_access.issue_submit")}
@@ -401,13 +409,19 @@ function IssuedPanel({
                 () => setCopy("failed"),
               )
             }
+            data-settings-item="agent-access:copy"
           >
             {copy === "copied"
               ? t("desktop.automation_access.copied")
               : t("desktop.automation_access.copy")}
           </Button>
         )}
-        <Button variant="primary" size="sm" onClick={onDone}>
+        <Button
+          data-settings-item="agent-access:done"
+          variant="primary"
+          size="sm"
+          onClick={onDone}
+        >
           {t("desktop.automation_access.done")}
         </Button>
       </div>

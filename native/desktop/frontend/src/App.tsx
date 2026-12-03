@@ -377,6 +377,7 @@ export function App({ host }: { host: Host }) {
   const { agentControl, modelList, agentHandoff } = useReadingModelPicker(
     host.agentSession,
     openView,
+    overlays.settings,
   );
   const pastedLink = usePastedLink(t, resolveView, openViewLink);
 
@@ -743,6 +744,8 @@ export function App({ host }: { host: Host }) {
               bottom={railBottom}
             />
             <ShellDock
+              settingsNavigation={overlays.settings}
+              onChooseReadingModel={modelList?.open}
               cancelDrag={arrangement.resetOpen}
               host={host}
               t={t}

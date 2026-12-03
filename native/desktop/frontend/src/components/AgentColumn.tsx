@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type Ref,
 } from "react";
@@ -62,7 +63,11 @@ import {
   modelListStateWords,
 } from "../shell/modelListState";
 import { agentSending } from "./agent/agentSending";
-import { AgentSettingsPanel } from "./agent/AgentSettingsPanel";
+import { AgentSettingsDestination } from "./agent/AgentSettingsDestination";
+import type {
+  SettingsNavigation,
+  SettingsSnapshot,
+} from "../shell/settingsNavigation";
 import { AgentWelcome } from "./agent/AgentWelcome";
 import { Composer } from "./agent/Composer";
 import { documentSource } from "./agent/DocumentMentions";
@@ -95,6 +100,18 @@ const NO_SELECTION: AgentSelection = {
   wayId: "",
   modelId: "",
 };
+const CLOSED_SETTINGS: SettingsSnapshot = {
+  isOpen: false,
+  visit: 0,
+  request: 0,
+  location: { section: "appearance" },
+  takeFocus: false,
+  query: "",
+  sources: [],
+  mounts: {},
+};
+const noSettingsSubscription = () => () => {};
+const closedSettingsSnapshot = () => CLOSED_SETTINGS;
 // What a new conversation sets: the column already holding all of it is on a
 // new conversation, and starting one there would change nothing.
 const NEW_CONVERSATION = {
@@ -118,8 +135,8 @@ export type AgentColumnControl = {
 };
 
 /**
- * The agent column's content: its header, the conversation or the history or
- * the settings, and the composer. What it shows comes from the host's agent
+ * The agent column's content: its header, the conversation or the history,
+ * and the composer; it also owns the portalled settings. What it shows comes from the host's agent
  * views, read as the signed-in profile's, and a conversation is kept up to
  * date from the host's agent session as replies are written. A host that
  * serves neither leaves every one of its doors saying it is not available
@@ -146,6 +163,8 @@ export function AgentColumn({
   onOpenView,
   control,
   setupSettled = null,
+  settingsNavigation,
+  onChooseReadingModel,
 }: {
   agent: AgentViews | undefined;
   /** Sending and the live stream, where the host offers them. */
@@ -183,8 +202,20 @@ export function AgentColumn({
    * have changed, so the catalog is read again. */
   setupSettled?: string | null;
   control?: Ref<AgentColumnControl>;
+  settingsNavigation?: SettingsNavigation;
+  onChooseReadingModel?: () => void;
 }) {
   const t = useStrings();
+  const destination = useSyncExternalStore(
+    settingsNavigation?.subscribe ?? noSettingsSubscription,
+    settingsNavigation?.getSnapshot ?? closedSettingsSnapshot,
+  );
+  const settingsEligible =
+    reader !== null && Boolean(providerSettings || agentAccess);
+  const settingsOpen =
+    settingsEligible &&
+    destination.isOpen &&
+    destination.location.section === "agent";
   const [setupCheck, setSetupCheck] = useState<{
     reader: string;
     conversation: string | null;
@@ -263,7 +294,7 @@ export function AgentColumn({
     setView((held) => ({ ...held, ...next }));
 
   const readable = agent !== undefined && reader !== null && shown;
-  const status = useAgentStatus(session, reader, readable);
+  const status = useAgentStatus(session, reader, readable || settingsOpen);
   const ready = status?.state === "ready";
   const unsupported =
     status?.state === "refused" && status.code === "agent_platform_unsupported";
@@ -351,9 +382,6 @@ export function AgentColumn({
     [session],
   );
   const [skillShown, setSkillShown] = useState<SkillCommand | null>(null);
-  const [settingsQuery, setSettingsQuery] = useState("");
-  const [providerMatches, setProviderMatches] = useState(true);
-  const [accessMatches, setAccessMatches] = useState(true);
   const [pickerRequests, setPickerRequests] = useState(0);
   // How many times the model picker opened: each opening reads the catalog.
   const [pickerOpened, setPickerOpened] = useState(0);
@@ -385,22 +413,38 @@ export function AgentColumn({
   // The agent's settings belong to the signed-in profile, and are read only
   // while they are open: the first time behind one loader, and after that
   // again behind what was read last, each time they open.
-  const settingsOpen = panel === "settings";
-  const [opens, setOpens] = useState({ open: false, count: 0 });
-  if (opens.open !== settingsOpen)
-    setOpens({
-      open: settingsOpen,
-      count: settingsOpen ? opens.count + 1 : opens.count,
-    });
+  const [opens, setOpens] = useState({
+    reader,
+    open: false,
+    request: 0,
+    count: 0,
+  });
   const opened =
-    opens.open !== settingsOpen && settingsOpen ? opens.count + 1 : opens.count;
+    opens.reader !== reader
+      ? Number(settingsOpen)
+      : opens.count +
+        Number(
+          settingsOpen &&
+            (!opens.open || opens.request !== destination.request),
+        );
+  if (
+    opens.reader !== reader ||
+    opens.open !== settingsOpen ||
+    opens.request !== destination.request
+  )
+    setOpens({
+      reader,
+      open: settingsOpen,
+      request: destination.request,
+      count: opened,
+    });
   const needsCredential =
     status?.state === "refused" &&
     status.code === "agent_provider_credential_missing";
   const settings = useProviderSettings(
     providerSettings,
     reader,
-    (settingsOpen && shown) || needsCredential,
+    settingsOpen || needsCredential,
     opened,
     status,
   );
@@ -591,12 +635,7 @@ export function AgentColumn({
     settings.read.kind === "ready"
       ? settings.read.value.providers.find((lane) => lane.authKind === "none")
       : undefined;
-  const access = useAgentAccess(
-    agentAccess,
-    reader,
-    settingsOpen && shown,
-    opened,
-  );
+  const access = useAgentAccess(agentAccess, reader, settingsOpen, opened);
   const refreshProviderAfterSignIn = async (
     providerId: string,
     identity: string | null,
@@ -631,11 +670,34 @@ export function AgentColumn({
       : undefined;
   };
   const openSettings =
-    (providerSettings || agentAccess) && reader !== null
+    settingsEligible && settingsNavigation
       ? () => {
-          change({ panel: "settings" });
+          settingsNavigation.open({
+            section: "agent",
+            item: "agent-providers",
+          });
         }
       : undefined;
+  const openAgentSettings =
+    settingsEligible && settingsNavigation
+      ? () => {
+          settingsNavigation.open({ section: "agent" });
+        }
+      : undefined;
+  const pickerSettings = (models: boolean) =>
+    settingsEligible && settingsNavigation
+      ? (lane?: { id: string }) => {
+          const id = lane?.id ?? (models ? localProvider?.id : undefined);
+          settingsNavigation.open({
+            section: "agent",
+            item: id
+              ? `agent-provider:${encodeURIComponent(id)}:${models ? "models" : "details"}`
+              : "agent-providers",
+          });
+        }
+      : undefined;
+  const openPickerSettings = pickerSettings(false);
+  const openModelSettings = pickerSettings(true);
 
   // The stored documents the next message names: chosen with `@`, or
   // attached and stored first. A send that does not go keeps them.
@@ -931,6 +993,63 @@ export function AgentColumn({
 
   return (
     <AgentOfferContext.Provider value={offer}>
+      {settingsNavigation && settingsEligible && view.reader === reader && (
+        <AgentSettingsDestination
+          key={reader}
+          navigation={settingsNavigation}
+          active={settingsOpen}
+          requested={opened > 0}
+          modelsOffered={Boolean(
+            session?.localModels &&
+            session.addLocalModel &&
+            session.removeLocalModel &&
+            session.resetLocalModels,
+          )}
+          tasksOffered={Boolean(
+            session?.localModels &&
+            session.addLocalModel &&
+            session.removeLocalModel &&
+            session.resetLocalModels &&
+            session.chooseTaskModel,
+          )}
+          providerRequested={opened > 0 || needsCredential}
+          providerReading={settingsOpen || needsCredential}
+          publicCatalog={catalog.kind === "ready" ? catalog.value : null}
+          listsRead={
+            !readingHost
+              ? "idle"
+              : lists.failure || offer?.listsUnreadable
+                ? "failed"
+                : offer?.listsRevision
+                  ? "ready"
+                  : "loading"
+          }
+          providerSettings={providerSettings}
+          settings={settings}
+          agentAccess={agentAccess}
+          access={access}
+          reader={reader}
+          locale={locale}
+          writeClipboard={writeClipboard}
+          onSignInTerminal={refreshProviderAfterSignIn}
+          localModelHost={localModelHost}
+          localProviderId={localProvider?.id}
+          catalogStatus={
+            catalog.kind === "ready"
+              ? "ready"
+              : catalog.kind === "loading"
+                ? "loading"
+                : "failed"
+          }
+          catalogFailure={catalog.kind === "failed" ? catalog.code : null}
+          catalogRead={catalog.kind}
+          onRetryCatalog={agentCatalog.retry}
+          onLocalModelRemoved={agentCatalog.refresh}
+          service={status}
+          onRetryService={retryService}
+          onChooseModel={onChooseReadingModel}
+        />
+      )}
       <div
         ref={dropping.target}
         className="relative flex min-h-0 flex-1 flex-col"
@@ -975,7 +1094,7 @@ export function AgentColumn({
           }
           onToggleHistory={agent ? () => toggle("history") : undefined}
           settingsOpen={settingsOpen}
-          onToggleSettings={openSettings ? () => toggle("settings") : undefined}
+          onToggleSettings={openAgentSettings}
           onToggleMaximize={onToggleMaximize}
           trailing={trailing}
         />
@@ -995,39 +1114,7 @@ export function AgentColumn({
           aria-label={t("desktop.pane.agent")}
           className="agent-body flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:-outline-offset-2"
         >
-          {settingsOpen ? (
-            <AgentSettingsPanel
-              query={settingsQuery}
-              onQuery={setSettingsQuery}
-              providerMatches={providerMatches}
-              onProviderMatch={setProviderMatches}
-              accessMatches={accessMatches}
-              onAccessMatch={setAccessMatches}
-              providerSettings={providerSettings}
-              settings={settings}
-              agentAccess={agentAccess}
-              access={access}
-              reader={reader}
-              locale={locale}
-              writeClipboard={writeClipboard}
-              onSignInTerminal={refreshProviderAfterSignIn}
-              localModelHost={localModelHost}
-              localProviderId={localProvider?.id}
-              catalogStatus={
-                catalog.kind === "ready"
-                  ? "ready"
-                  : catalog.kind === "loading"
-                    ? "loading"
-                    : "failed"
-              }
-              catalogFailure={catalog.kind === "failed" ? catalog.code : null}
-              onRetryCatalog={agentCatalog.retry}
-              onLocalModelRemoved={agentCatalog.refresh}
-              service={status}
-              {...(retryService ? { onRetryService: retryService } : {})}
-              onChooseModel={openModelPicker}
-            />
-          ) : documentsOpen ? (
+          {documentsOpen ? (
             <ConversationDocuments
               documents={documents}
               reader={reader}
@@ -1136,9 +1223,9 @@ export function AgentColumn({
             <ReadState read={history} icon="agent" />
           )}
         </section>
-        {/* The history and the settings take the column's whole height, as the
+        {/* The history takes the column's whole height, as the
           composer would sit under a list it does not write to. */}
-        {!historyOpen && !settingsOpen && (
+        {!historyOpen && (
           <div className="grid shrink-0 gap-2 p-3 pt-0">
             {setupCheck?.reader === reader &&
               setupCheck?.conversation === conversationId && (
@@ -1195,7 +1282,7 @@ export function AgentColumn({
                   ? openSettings
                   : undefined
               }
-              onDownloadModels={noModelHeld ? openSettings : undefined}
+              onDownloadModels={noModelHeld ? openModelSettings : undefined}
               onOpenModelSettings={openSettings}
               onOpenProviderSettings={openSettings}
             />
@@ -1284,9 +1371,9 @@ export function AgentColumn({
               pickerRequests={pickerRequests}
               onPickerClosed={() => setPickerRequests(0)}
               onPickerOpened={onPickerOpened}
-              onDownloadModels={openSettings}
+              onDownloadModels={openModelSettings}
               onRetryCatalog={agentCatalog.refresh}
-              onSignIn={openSettings}
+              onSignIn={openPickerSettings}
               listsFailure={lists.failure}
               onRetryLists={lists.retry}
             />

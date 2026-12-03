@@ -57,12 +57,12 @@ export function AgentSettingsPopover({
   /** Called each time the popover opens, however it was asked to. */
   onOpened?: () => void;
   /** Opens the settings where a model this computer lacks is downloaded. */
-  onDownloadModels?: () => void;
+  onDownloadModels?: (lane?: { id: string }) => void;
   /** Reads the catalog again, the way on for a lane whose models could not
    * be read. */
   onRetryCatalog?: () => void;
   /** Opens the settings where a lane is signed in to, set up or turned on. */
-  onSignIn?: () => void;
+  onSignIn?: (lane?: { id: string }) => void;
   /** Why the person's model lists could not be read: until they are, a lane
    * on this computer offers what the catalog lists rather than the person's
    * list, which is said here. Null once they are read. */
@@ -73,6 +73,7 @@ export function AgentSettingsPopover({
   const t = useStrings();
   const offer = useAgentOffer();
   const [open, setOpen] = useState(false);
+  const afterClose = useRef<(() => void) | null>(null);
   const [requestsSeen, setRequestsSeen] = useState(0);
   if (requestsSeen !== openRequests) {
     setRequestsSeen(openRequests);
@@ -91,12 +92,13 @@ export function AgentSettingsPopover({
     (held) => held.wayId === selection.wayId,
   );
   // A step taken in the settings closes the popover first.
-  const away = (act: (() => void) | undefined) =>
+  const away = (act: ((lane?: { id: string }) => void) | undefined) =>
     act
-      ? () => {
+      ? (lane?: { id: string }) => {
           setOpen(false);
           onClosed?.();
-          act();
+          const target = typeof lane?.id === "string" ? lane : undefined;
+          afterClose.current = () => act(target);
         }
       : undefined;
   const settingsStep = away(onSignIn);
@@ -112,6 +114,11 @@ export function AgentSettingsPopover({
     >
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
+        onCloseAutoFocus={() => {
+          const act = afterClose.current;
+          afterClose.current = null;
+          if (act) queueMicrotask(act);
+        }}
         side="top"
         align="start"
         aria-label={t("desktop.agent.settings_title")}

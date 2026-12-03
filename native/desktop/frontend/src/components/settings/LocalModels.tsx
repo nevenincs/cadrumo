@@ -172,12 +172,19 @@ function LocalModelRow({
             size="sm"
             disabled={busy || inProgress || !onDownload}
             onClick={onDownload}
+            data-settings-action="download"
           >
             {t("desktop.providers.local_model_download")}
           </Button>
         )}
         {onRemove && (
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onRemove}>
+          <Button
+            data-settings-action="remove"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onRemove}
+          >
             {t("desktop.providers.local_model_remove")}
           </Button>
         )}
@@ -626,7 +633,17 @@ export function LocalModels({
   };
   const working = busy !== null || removing !== null;
   return (
-    <section data-slot="local-models" className="grid gap-2 pt-1">
+    <section
+      data-slot="local-models"
+      data-settings-read={
+        laneStatus !== "ready"
+          ? laneStatus
+          : !lane
+            ? "unavailable"
+            : snapshot.kind
+      }
+      className="grid gap-2 pt-1"
+    >
       <h6 className="text-sm font-medium text-foreground">
         {t("desktop.providers.local_models_title")}
       </h6>
