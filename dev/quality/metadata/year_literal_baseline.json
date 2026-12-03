@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11720,
+  "count": 11717,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -11122,7 +11122,6 @@
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_spreadsheet_export.py: year text: '2025'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_typed_observations.py: year text: '2024'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_calculate_loads_profile_once.py: date text: '2025-02-15'",
-    "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_calculate_loads_profile_once.py: date text: '2025-12-31T12:00:00+00:00'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_calculate_loads_profile_once.py: year bound: accrual_year=2025",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_calculate_loads_profile_once.py: year bound: filing_year=2025",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_calculate_loads_profile_once.py: year bound: filing_year=2025",
@@ -11195,8 +11194,6 @@
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_report_pdf_verb.py: year bound: filing_year=2026",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_report_pdf_verb.py: year date: date(2026, 2, 15)",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_report_verb.py: year compared: payload['filing_year'] == 2026",
-    "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_revision_selector_action_envelope.py: year bound: filing_year=2025",
-    "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_revision_selector_action_envelope.py: year text: '2025'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_ux.py: date text: '2025-01-01'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_ux.py: date text: '2025-01-15'",
     "src/cadrumo_runtime/host/tests/frontend/cli/test_modelo_work_ux.py: date text: '2025-01-15'",
