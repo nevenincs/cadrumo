@@ -17,8 +17,9 @@ const SAMPLE_MS = 300;
 
 const workspace = (target: Page) => target.locator(".declarations-workspace");
 const header = (target: Page) => workspace(target).locator("header").first();
+// The fresh read is the window's own work: the header says it is in progress.
 const busy = (target: Page) =>
-  header(target).getByText(label("desktop.navigation.busy"));
+  header(target).getByText(label("desktop.navigation.in_progress"));
 const cell = (target: Page) =>
   boxRow(target, "06").getByRole("gridcell").nth(2).getByRole("button");
 const nextSteps = (target: Page): Locator =>
